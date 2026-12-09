@@ -221,8 +221,22 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | MenuFlyoutItem "Edit…" (row menu, created in code) | `supports.edit-menu-item` | MenuItem | Edit (opens the editor of the support, read-only in a light project) |
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
 | DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support, shown as + (opens the kind menu below; tooltip Add support) |
-| MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the editor of a new support) |
+| MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the shape picker of a new support, `supports.shape-picker`) |
 | MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
+| ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by 2D, replaces the list while it is open) |
+| Button "Back to the supports" (of the picker) | `supports.shape-picker-back-button` | Button | Back to the supports (returns to the list) |
+| ItemsControl `ShapeTiles` | `supports.shape-picker-grid` | Group | Shapes of a new support (one tile per shape, in the order of the shape box) |
+| Button tile "Circle" | `supports.shape-circle` | Button | Circle (opens the editor of a new support on this shape) |
+| Button tile "Ellipse" | `supports.shape-ellipse` | Button | Ellipse (opens the editor of a new support on this shape) |
+| Button tile "Rectangle" | `supports.shape-rectangle` | Button | Rectangle (opens the editor of a new support on this shape) |
+| Button tile "Square" | `supports.shape-square` | Button | Square (opens the editor of a new support on this shape) |
+| Button tile "Regular polygon" | `supports.shape-regular-polygon` | Button | Regular polygon (opens the editor of a new support on this shape) |
+| Button tile "Heart" | `supports.shape-heart` | Button | Heart (opens the editor of a new support on this shape) |
+| Button tile "Drop" | `supports.shape-drop` | Button | Drop (opens the editor of a new support on this shape) |
+| Button tile "Star" | `supports.shape-star` | Button | Star (opens the editor of a new support on this shape) |
+| Button tile "Clover" | `supports.shape-clover` | Button | Clover (opens the editor of a new support on this shape) |
+| Button tile "Crescent moon" | `supports.shape-crescent-moon` | Button | Crescent moon (opens the editor of a new support on this shape) |
+| Button tile "CSV coordinates" | `supports.shape-csv-coordinates` | Button | CSV coordinates (disabled: its help text is the reason of `support.csv`, not available in this version) |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | Button `ColourButton` | `supports.colour-button` | Button | Colour (opens the colour picker; the support takes the colour confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the colour |
 | TextBlock `ColourHex` | `supports.colour-hex-text` | Text | The colour of the support, `#rrggbb` (lower case) |
@@ -613,7 +627,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page). Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), Initial shape on the Nail layouts page (the header of the box, set by the page). Each item shows a pictogram and its shape name, which is the accessible name of the item |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |

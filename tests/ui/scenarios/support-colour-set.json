@@ -3,11 +3,11 @@
   "description": "The editor of a support has a colour: a button (supports.colour-button, named Colour) that opens the colour picker, and the hex text it shows (supports.colour-hex-text). A new support starts at #ffffff, and the stage fills its outline with that colour (the fill is also written in the accessible name of supports.support-outline, the only way UI Automation sees it). The colour picker is not driven by the runner (no step types or picks a colour, as for the spool colour), so this scenario checks the default colour and the button only. The project is left unchanged and not saved.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50, as in supports-default-name.json",
-    "a new support starts on a Rectangle of 200 mm by 200 mm with the colour #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenEditor)",
+    "a new support starts on the Rectangle tile of the picker (supports.shape-rectangle): a Rectangle of 200 mm by 200 mm with the colour #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenNewEditor)",
     "the hex text (supports.colour-hex-text) reads the colour in lower case, #rrggbb",
     "the outline (supports.support-outline) has the accessible name \"Support outline, solid line, fill #rrggbb\", the fill in lower case",
     "the colour button is enabled in an editable project (ReadOnly.Apply, the reason of a light project is its help text)",
-    "the project is left unchanged and not saved; the editor is closed by Back without saving, so no prompt"
+    "the project is left unchanged and not saved. The editor is closed by Back, which returns to the picker, and the picker is closed by its own Back, so no prompt"
   ],
   "files": [
     "refgen/basic.loomora"
@@ -20,12 +20,16 @@
     {"go": "shell.nav-supports"},
     {"invoke": "supports.add-support-menu-button"},
     {"invoke": "supports.2d-menu-item"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
     {"expect_enabled": "supports.colour-button"},
     {"expect": "supports.colour-hex-text", "value": "#ffffff"},
     {"expect": "supports.support-outline", "contains": "fill #ffffff"},
 
     {"invoke": "supports.back-to-the-supports-button"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-picker-back-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
   ]
 }

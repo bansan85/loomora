@@ -17,6 +17,7 @@
     "Transfer: shell.nav-transfer stays visible and unselectable (T089); go on it is not used because go fails when the item is unavailable",
     "Support CSV: the button supports.choose-csv-file-button (accessible name Choose CSV file, in FreeCsvPanel of SupportsPage.xaml) is collapsed unless the shape is CSV coordinates, so the step first sets shape.shape-combo (ShapeConfigPanel) to CSV coordinates, checks its hint, its details text and the free-shape text, checks the button disabled with the reason of Unavailable.cs (support.csv), then sets the shape back to Square, the shape of Square 50 (the ComboBoxItem names of ShapeConfigPanel.xaml); the revert is not checked in the session",
     "Support 3D: the 3D choice supports.3d-menu-item is in the menu of the Add support button (supports.add-support-menu-button), reached from the list through the back button of the editor of the 2D row Square 50; the \"...\" button of the 3D row (supports.support3-actions-button, id 3 of Cube 100) is disabled with the reason as help text (SupportZones.cs, ActionsHelp). supports.import-mesh-button is not checked: it sits in Shape3DPanel, which SupportsPage.xaml.cs keeps collapsed (line 200) and a 3D row opens no editor, so the runner cannot reach it; the page owner must decide how the mesh action of a 3D support is shown",
+    "Support 2D: the 2D item opens the shape picker (supports.shape-picker), checked as shown. Its back button (supports.shape-picker-back-button) returns to the list",
     "Persistence: the title is changed so that Save writes the file; restart, then Open on the same file (a restart does not reopen the last project); the values read back are the ones saved in the project; expect_file validate checks the saved file. The bytes of compute.json are compared by roundtrip-matrix (T096), not here; the Settings not-stored check of Voice and Language belongs to settings.json (T091)",
     "this scenario cannot pass until the Phase 8 pages are bound: T085 (Network), T086 (Compute nails), T087 (Compute path), T088 (Nail positioning, with the group shown disabled), T089 (Transfer), T090 (Settings list); the Settings Voice and Language controls are bound by T093; the Workshop Voice mode radio and the Supports 3D choice are still to be checked against their binding tasks",
     "no unsaved prompt is armed before the open of path-reference: the project is not dirty at that point (nothing the scenario does after the restart edits it), so Session/ProjectCommands.cs OpenFileAsync opens the file without asking; an answer step failed with no dialog"
@@ -42,7 +43,8 @@
     {"invoke": "supports.add-support-menu-button"},
     {"expect_disabled": "supports.3d-menu-item", "reason": "3D supports are planned and not available in this version."},
     {"invoke": "supports.2d-menu-item"},
-    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-picker-back-button"},
     {"expect_disabled": "supports.support3-actions-button", "reason": "3D supports are planned and not available in this version."},
 
     {"pick": "refgen/basic.loomora"},

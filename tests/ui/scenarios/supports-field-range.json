@@ -3,12 +3,13 @@
   "description": "Each number field of the support shape and of the exclusion zone holds a value the shape module takes, or it is flagged: its frame turns to the error colour and the shape problem notice names the field and the bound. A value out of range is never clamped and never taken: the preview keeps the last valid shape, and OK refuses to save while a field is flagged. A flagged field is flagged again as soon as the value is out of range, and the notice closes when the last flagged field is corrected.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50",
-    "the editor of a new support opens on a Rectangle of 200 mm by 200 mm (SupportsPage.OpenEditor)",
+    "the Rectangle tile of the picker (supports.shape-rectangle) opens a new support on a Rectangle of 200 mm by 200 mm (SupportsPage.OpenNewEditor). A new support keeps the shape of its tile and hides its shape box, so each shape of this scenario is a new support of its own tile (supports.shape-regular-polygon, supports.shape-crescent-moon), reached with Back to the supports, which returns to the picker",
     "the messages are those of ShapeFieldRules (Prototype/ShapeFieldRules.cs): the label of the field, then the bound, for example 'Corner radius (%): must be from 0 to 50'; the labels are the accessible names of the fields",
     "the bounds are the ones the shape module takes (core/src/shape/shape.cpp, loomora_shape.h): width and height 10 to 2000 mm, sides 3 to 12 (whole), corner radius 0 to 50 %, inner circle radius 10 to 100 %, offset 0 to 100 % with the circles crossing (inner circle radius + offset above 100)",
     "a zone position is 'X (mm from the centre)' from -1000 to 1000 mm (the UI bound, narrower than the module's)",
     "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the reviewer, the scenario checks the value and the notice",
-    "the project is left unchanged and not saved; OK refuses the save while a field is flagged, so the editor stays open"
+    "the project is left unchanged and not saved; OK refuses the save while a field is flagged, so the editor stays open",
+    "the zone steps run on the Crescent moon support: a zone check does not depend on the shape, so no shape change is needed for them"
   ],
   "files": [
     "refgen/basic.loomora"
@@ -21,6 +22,8 @@
     {"go": "shell.nav-supports"},
     {"invoke": "supports.add-support-menu-button"},
     {"invoke": "supports.2d-menu-item"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
 
     {"set": "shape.corner-number", "value": 60},
@@ -38,13 +41,17 @@
     {"set": "shape.corner-number", "value": 50},
     {"expect_absent": "supports.shape-problem-notice"},
 
-    {"set": "shape.shape-combo", "value": "Regular polygon"},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-regular-polygon"},
     {"set": "shape.sides-number", "value": 4.5},
     {"expect": "supports.shape-problem-notice", "contains": "Sides: must be a whole number from 3 to 12"},
     {"set": "shape.sides-number", "value": 5},
     {"expect_absent": "supports.shape-problem-notice"},
 
-    {"set": "shape.shape-combo", "value": "Crescent moon"},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-crescent-moon"},
     {"set": "shape.crescent-number", "value": 80},
     {"set": "shape.offset-number", "value": 20},
     {"expect": "supports.shape-problem-notice", "contains": "Offset of the inner circle (%): must be above 20 so that the two circles cross"},
@@ -53,7 +60,6 @@
     {"set": "shape.offset-number", "value": 21},
     {"expect_absent": "supports.shape-problem-notice"},
 
-    {"set": "shape.shape-combo", "value": "Rectangle"},
     {"invoke": "supports.add-zone-button"},
     {"set": "supports.zone-x-number", "value": 1001},
     {"expect": "supports.zone-x-number", "value": 1001},
@@ -62,6 +68,7 @@
     {"expect_absent": "supports.shape-problem-notice"},
 
     {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "supports.shape-picker-back-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
   ]
 }
