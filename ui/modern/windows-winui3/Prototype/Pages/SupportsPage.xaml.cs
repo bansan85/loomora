@@ -611,7 +611,6 @@ public sealed partial class SupportsPage : Page
             ZoneXBox.Value = zone.X;
             ZoneYBox.Value = zone.Y;
         }
-        NoZonesText.Visibility = Show(_zones.Count == 0);
         _zoneGate.Check();
         _loadingZone = false;
     }

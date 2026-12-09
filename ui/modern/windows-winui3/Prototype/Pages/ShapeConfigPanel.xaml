@@ -17,7 +17,7 @@
     </UserControl.Resources>
 
     <!-- The shape fields of a support, copied from the 2D editor of the supports page. Only the fields of the chosen
-         shape show. The text below them gives the values the shape is drawn with, from the sizes above. -->
+         shape show. -->
     <StackPanel Spacing="16">
         <!-- Each item holds its English shape name in Tag (the name the code and the tests use), and the name as its accessible name. -->
         <ComboBox x:Name="ShapeBox" SelectedIndex="0" MinWidth="240"
@@ -183,7 +183,5 @@
                        ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m"
                        AutomationProperties.AutomationId="shape.exponent-number" />
         </Border>
-        <TextBlock x:Name="DetailsHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                   AutomationProperties.AutomationId="shape.details-hint-text" />
     </StackPanel>
 </UserControl>

@@ -353,8 +353,6 @@
                                   AutomationProperties.Name="Exclusion zones"
                                   AutomationProperties.AutomationId="supports.exclusion-zones-section">
                             <StackPanel Spacing="16">
-                                <TextBlock Text="No nail is placed inside these zones. X and Y are in mm from the centre of the support."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
                                 <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
                                           CanReorderItems="True" AllowDrop="True" DragItemsCompleted="ZoneList_DragItemsCompleted"
                                           AutomationProperties.Name="Exclusion zones of the support"
@@ -362,8 +360,6 @@
                                           AutomationProperties.AutomationId="supports.zone-list">
                                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                                 </ListView>
-                                <TextBlock x:Name="NoZonesText" Text="No exclusion zone yet." Style="{StaticResource Hint}"
-                                    AutomationProperties.AutomationId="supports.no-zones-text" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="AddZoneButton" Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone"
                                         AutomationProperties.AutomationId="supports.add-zone-button" />

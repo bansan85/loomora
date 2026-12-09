@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -205,23 +204,17 @@ internal sealed partial class ShapeConfigPanel : UserControl
         Refresh();
     }
 
-    // Shows the fields of the chosen shape, redraws the description and raises SpecChanged.
+    // Shows the fields of the chosen shape and raises SpecChanged.
     // These events also fire while the page is parsed (the first selection and the first values), when the named
     // fields are not set yet: nothing is done until the panel is built.
     private void Refresh()
     {
         if (!IsBuilt())
             return;
-        string shape = CurrentShape();
-        ShowFields(shape);
+        ShowFields(CurrentShape());
         Problem = _gate.Check();
         if (Problem == null)
-        {
             _lastValid = ReadSpec();
-            DetailsHint.Text = Describe(shape, _lastValid.WidthMm, _lastValid.HeightMm, _lastValid.Details);
-        }
-        else
-            DetailsHint.Text = "The shape keeps its last valid values until the flagged field is corrected.";
         if (!_loading)
             SpecChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -231,7 +224,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         return ShapeBox != null && WidthBox != null && HeightBox != null && DiameterBox != null && SideBox != null
             && SizePanel != null && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null
             && CurveBox != null && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
-            && DetailsHint != null && FreeShapeHint != null;
+            && FreeShapeHint != null;
     }
 
     // The English name of the selected shape: the Tag of its item.
@@ -321,55 +314,5 @@ internal sealed partial class ShapeConfigPanel : UserControl
     private static Visibility Show(bool shown)
     {
         return shown ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // The values of the shape, in mm, from the sizes and the details, to be checked against §3.2.
-    private static string Describe(string shape, double widthMm, double heightMm, ShapeDetails d)
-    {
-        double side = Math.Min(widthMm, heightMm);
-        switch (shape)
-        {
-            case "Circle":
-                return "Radius " + Mm(side / 2) + ": half the shorter side. Drawn as a circle, never as an ellipse.";
-            case "Ellipse":
-                return "Radius X " + Mm(widthMm / 2) + ", radius Y " + Mm(heightMm / 2) + ": half the width and half the height.";
-            case "Rectangle":
-                return "Corner radius " + Mm(d.CornerPercent / 100 * side) + ": " + Num(d.CornerPercent)
-                    + " % of the shorter side (" + Mm(side) + ").";
-            case "Square":
-                return "Side " + Mm(side) + ", the shorter side. Corner radius " + Mm(d.CornerPercent / 100 * side) + ": "
-                    + Num(d.CornerPercent) + " % of the side.";
-            case "Regular polygon":
-                return d.Sides + " sides, circumscribed radius " + Mm(side / 2) + ", one corner at the top.";
-            case "Heart":
-                return "Fixed by the formula of §3.2, scaled to the width and the height. No detail to set.";
-            case "Drop":
-                return "a = " + Mm(widthMm / 2) + ", b = " + Mm(heightMm / 2) + ", exponent m = " + Num(d.Exponent) + ".";
-            case "Star":
-                return d.Points + " points, outer radius R = " + Mm(side / 2) + ", inner radius r = " + Num(d.InnerPercent)
-                    + " % of R = " + Mm(side / 2 * d.InnerPercent / 100) + ".";
-            case "Clover":
-                string wave = (d.Sine ? "sin" : "cos") + "(" + d.Petals + "θ)";
-                return d.Petals % 2 == 1
-                    ? "r = " + wave + ": " + d.Petals + " petals. Scaled to the width and the height."
-                    : "r = 1 + " + wave + " / 2: " + d.Petals + " lobes. Scaled to the width and the height.";
-            case "Crescent moon":
-                return "Outer radius " + Mm(side / 2) + ", inner circle radius " + Mm(side / 2 * d.CrescentPercent / 100)
-                    + ", centre moved " + Mm(side / 2 * d.OffsetPercent / 100) + " from the outer centre.";
-            case FreeSilhouette:
-                return "No detail: the outline is a polyline in mm read from a CSV file, scaled when both sizes are given.";
-            default:
-                return string.Empty;
-        }
-    }
-
-    private static string Mm(double value)
-    {
-        return value.ToString("0.#", CultureInfo.InvariantCulture) + " mm";
-    }
-
-    private static string Num(double value)
-    {
-        return value.ToString("0.##", CultureInfo.InvariantCulture);
     }
 }
