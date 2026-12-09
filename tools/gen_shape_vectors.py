@@ -3,7 +3,7 @@
 
 For each parameter set of the 11 outline shapes of core/include/loomora_shape.h it computes the expected
 area, centroid and bounding box of the resolved outline, WITHOUT any code of the C++ backend and without its
-sampling: areas come from closed forms (circle, ellipse, rounded rectangle, regular polygon, star, rose,
+sampling: areas come from closed forms (circle, ellipse, rounded rectangle, regular polygon, star, rose or lobed curve (clover),
 heart, lens of two circles, circular segments) and, where no closed form is used, from a polygon of 200,000
 points of the ideal curve (the backend samples 96 to 192 points). Every value that has both is cross-checked
 and the generator fails when they disagree, so the reference does not depend on one derivation.
@@ -15,8 +15,8 @@ The geometry follows the contract of the module (the shapes of section 3.2 of th
   - a regular shape (circle, square, regular polygon, star, crescent) fills a square whose side is the shorter
     of width and height; the others fill width x height;
   - rectangle and square are already in mm: only the corner radius (a percentage of the shorter side) matters;
-  - the star has `points` points, inner radius `inner_percent` of the outer; the clover is r = cos(k t) or
-    sin(k t); the drop is x = cos t, y = -sin t sin^m(t/2); the crescent is the unit disc minus a disc of
+  - the star has `points` points, inner radius `inner_percent` of the outer; the clover with an odd count n is
+    r = cos(n t) or sin(n t), with an even count r = 1 + cos(n t) / 2 or 1 + sin(n t) / 2; the drop is x = cos t, y = -sin t sin^m(t/2); the crescent is the unit disc minus a disc of
     radius `crescent_percent` % centred `offset_percent` % to the right; the heart is x = 16 sin^3 t,
     y = -(13 cos t - 5 cos 2t - 2 cos 3t - cos 4t).
 
@@ -105,10 +105,12 @@ def cases():
     out.append(case("star 4 points inner 1 (minimum)", "star", 200, 200, points=4, inner_percent=1))
     out.append(case("star 12 points inner 99 (maximum)", "star", 2000, 2000, points=12, inner_percent=99))
     out.append(case("star 7 points inner 38 from 300x200", "star", 300, 200, points=7, inner_percent=38))
-    # clover: 3 to 5 petals, cosine or sine
-    for k in (3, 4, 5):
-        out.append(case("clover %d cos" % k, "clover", 200, 200, petals=k, sine=False))
-        out.append(case("clover %d sin" % k, "clover", 250, 150, petals=k, sine=True))
+    # clover: 2 to 20 petals, cosine or sine; an odd count is a rose, an even count a curve of lobes
+    out.append(case("clover 2 cos (minimum)", "clover", 200, 200, petals=2, sine=False))
+    for n in (3, 4, 5):
+        out.append(case("clover %d cos" % n, "clover", 200, 200, petals=n, sine=False))
+        out.append(case("clover %d sin" % n, "clover", 250, 150, petals=n, sine=True))
+    out.append(case("clover 20 cos (maximum)", "clover", 200, 200, petals=20, sine=False))
     # crescent: inner radius 10 to 100 %, offset 0 to 100 %, the inner circle must cross the outer one
     out.append(case("crescent 80 50", "crescent", 200, 200, crescent_percent=80, offset_percent=50))
     out.append(case("crescent 10 100 (small inner disc)", "crescent", 200, 200,
@@ -218,15 +220,25 @@ def natural_drop(m):
     return numeric_natural(dense_curve(pt, 2 * math.pi))
 
 
-def natural_clover(k, sine):
-    period = math.pi if k % 2 == 1 else 2 * math.pi
+def natural_clover(n, sine):
+    wave = math.sin if sine else math.cos
+    if n % 2 == 1:
+        period = math.pi
 
-    def pt(t):
-        r = math.sin(k * t) if sine else math.cos(k * t)
-        return (r * math.cos(t), r * math.sin(t))
+        def pt(t):
+            r = wave(n * t)
+            return (r * math.cos(t), r * math.sin(t))
+        # the polar area of a rose: 1/2 integral of r^2 over the period, a quarter of the disc
+        closed = math.pi / 4
+    else:
+        period = 2 * math.pi
+
+        def pt(t):
+            r = 1 + wave(n * t) / 2
+            return (r * math.cos(t), r * math.sin(t))
+        # 1/2 integral of (1 + cos(n t) / 2)^2 over 2 pi: pi + pi / 8
+        closed = 9 * math.pi / 8
     nat = numeric_natural(dense_curve(pt, period))
-    # the polar area of a rose: 1/2 integral of r^2 over the period, a quarter of the disc for odd k
-    closed = math.pi / 4 if k % 2 == 1 else math.pi / 2
     agree("clover area", nat.area, closed, 1e-7)
     return Natural(closed, nat.cx, nat.cy, nat.box)
 
