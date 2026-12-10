@@ -43,19 +43,19 @@ struct ItemIds {
 // an entry saved before ADR 0028 lacks get the defaults of the page, added at the end of their object, so the text
 // returned is complete.
 // The entries that name an id absent from `items` are removed, one warning of code "jobs.pruned" added to
-// `warnings` for each such id: a layouts or images entry, a compute_nails object, a frame, layout or image member
-// of compute_path, an entry of the spools array of compute_path (the others keep their order), and the composition
-// member of compute_nails or compute_path when no composition has its id (that member only, ADR 0035, decision C of
-// spec 007). The pruning is done here, when the caller validates, not on save; compute_path.start_nail is never pruned
-// (ADR 0028, point 3).
+// `warnings` for each such id: a layouts or images entry, a frame, layout or image member of compute_path, an entry of
+// the spools array of compute_path (the others keep their order), and the composition member of compute_path when no
+// composition has its id (that member only, ADR 0035, decision C of spec 007). The pruning is done here, when the
+// caller validates, not on save; compute_path.start_nail is never pruned (ADR 0028, point 3).
 // A composition is never pruned (ADR 0035): one that names a missing item is kept, with one warning of code
 // "jobs.composition_incomplete" for the first missing item. The rotation of a composition is normalised to [0, 360).
+// A composition without its fill (spec 011, section H) is incomplete, and kept as above.
 // Nothing else is clamped or repaired: anything else
 // wrong (syntax, a number that is not finite, a type, a range, a token outside its closed list, a missing
-// member of a present object, an object that does not match its placement, pattern or algorithm, a reference of
-// a composition to an item of another kind, a duplicate composition name, a picture-dependent fill (edge, density,
-// motif, mesh with contours) without its composition or with a nails member, or a fill the picture type does not allow
-// (codes jobs.composition_required, jobs.nails_not_allowed, jobs.fill_not_allowed, ADR 0044)) throws
+// member of a present object, an object that does not match its placement or pattern or algorithm, a reference of
+// a composition to an item of another kind, a duplicate composition name, a fill with a nails member, a motif object
+// that placement::parse_motif refuses, or a fill the picture type does not allow (codes jobs.nails_not_allowed,
+// jobs.fill_not_allowed, ADR 0044)) throws
 // FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue (code "jobs.*", entry kEntryName) has a message that starts with
 // the field name, such as "compute_path.resolution". A number that is not finite is refused by the JSON reader before
 // any field is read: its message names no field.
