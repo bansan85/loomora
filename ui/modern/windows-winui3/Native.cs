@@ -586,6 +586,13 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial uint PlacementDefaultThreshold(byte* rgba, int width, int height);
 
+    // loomora_fill_check (loomora_placement.h, spec 011, Q10): 1 when the fill is allowed on the picture type, 0 when it
+    // is refused (reason holds the NUL-terminated text, truncated to reasonSize), -1 for a NULL argument or an unknown name.
+    [LibraryImport(Library, EntryPoint = "loomora_fill_check")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int FillCheck([MarshalAs(UnmanagedType.LPUTF8Str)] string pictureType,
+                                          [MarshalAs(UnmanagedType.LPUTF8Str)] string fill, byte* reason, nuint reasonSize);
+
     // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------
     internal const int NailsCsv = 1;
     internal const int NailsTsv = 2;
