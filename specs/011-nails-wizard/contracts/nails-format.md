@@ -52,4 +52,4 @@ The codes follow the existing `jobs.*` naming of `jobs.composition_incomplete` (
 ## 5. What a reader must not assume
 
 - A layout's `nails` for a picture-dependent placement are not the nails of the composition. They can be stale from an old file (ADR 0044, point 6). A reader ignores them for those fills.
-- The nails of a picture-dependent composition are the output of the placement run with the composition's picture, offset, settings and seed (ADR 0034).
+- The nails of a picture-dependent composition are the output of the placement run with the composition's picture, the zone offset, settings and seed (ADR 0034).

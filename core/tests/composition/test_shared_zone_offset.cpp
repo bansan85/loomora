@@ -1,7 +1,6 @@
-// Shared zone of the compositions (spec 011, ADR 0044 point 2, ADR 0035 point 4): the nails of a zone are checked
-// against the support with the offset of each composition that uses the zone. The zone nails are the same for every
-// composition, and the offset of one composition does not change them for the others. Internal unit test of
-// composition/fit.hpp, which takes the offset as an argument. Tagged [composition][shared-zone].
+// Shared zone of the compositions (spec 011, ADR 0044 point 2, ADR 0038): the nails of a zone are stored once, and the
+// zone offset moves them for every composition that uses the zone. Internal unit test of composition/fit.hpp, which
+// takes the zone offset as an argument. Tagged [composition][shared-zone].
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -45,7 +44,7 @@ model::NailTable zone_nails() {
     return nails;
 }
 
-// The nails of a composition with the offset (x, y) in mm: every zone nail moved by the offset, as a table of its own.
+// The nails of the zone moved by the offset (x, y) in mm, as a table of its own.
 model::NailTable shifted(const model::NailTable &zone, double offset_x_mm, double offset_y_mm) {
     model::NailTable moved;
     for (std::size_t i = 0; i < zone.size(); ++i) {
@@ -61,25 +60,32 @@ double tolerance_mm() { return loomora::format::limits().nail_in_frame_tolerance
 
 } // namespace
 
-TEST_CASE("two compositions sharing a zone check its nails with their own offsets", "[composition][shared-zone]") {
+TEST_CASE("two compositions on one zone share the zone nails shifted by the zone offset", "[composition][shared-zone]") {
     const std::vector<model::Point> support = square_support();
     const model::NailTable zone = zone_nails();
-    // Offset zero: every nail fits. Offset +0.5 mm on x: nail 1 (at 100 mm) is 0.5 mm beyond its edge, index 0.
-    // Offset -0.5 mm on x: nail 3 (at -100 mm) is 0.5 mm beyond its edge, index 2.
+    // The offset belongs to the zone, so both compositions pass the same offset. With offset zero every nail fits.
+    // An offset of +0.5 mm on x moves nail 1 (at 100 mm) 0.5 mm beyond its edge, index 0. An offset of -0.5 mm on x
+    // moves nail 3 (at -100 mm) 0.5 mm beyond its edge, index 2.
     CHECK(composition::first_nail_outside(support, zone, 0.0, 0.0, tolerance_mm()) == zone.size());
     CHECK(composition::first_nail_outside(support, zone, 0.5, 0.0, tolerance_mm()) == 0u);
     CHECK(composition::first_nail_outside(support, zone, -0.5, 0.0, tolerance_mm()) == 2u);
-    // The check left the zone as it was: the offsets of the compositions do not change the zone nails.
+    // The first and the second composition get the same answer, equal to the check of the moved zone nails.
+    const std::size_t first_composition = composition::first_nail_outside(support, zone, 0.5, 0.0, tolerance_mm());
+    const std::size_t second_composition = composition::first_nail_outside(support, zone, 0.5, 0.0, tolerance_mm());
+    const model::NailTable moved = shifted(zone, 0.5, 0.0);
+    CHECK(second_composition == first_composition);
+    CHECK(first_composition == composition::first_nail_outside(support, moved, 0.0, 0.0, tolerance_mm()));
+    // The check does not change the zone nails.
     REQUIRE(zone.size() == 4u);
     CHECK(zone.x[0] == 100.0);
     CHECK(zone.y[1] == 100.0);
 }
 
-TEST_CASE("a composition checks the zone nails as if they were shifted by its offset", "[composition][shared-zone]") {
+TEST_CASE("the zone offset moves every zone nail alike", "[composition][shared-zone]") {
     const std::vector<model::Point> support = square_support();
     const model::NailTable zone = zone_nails();
-    // Offsets from -1 mm to +1 mm on x, and on y in steps of 0.2 mm: the check with the offset gives the same answer as
-    // the check of the zone nails moved by that offset, with no offset.
+    // Offsets from -1 mm to +1 mm on x, and on y in steps of 0.2 mm: the check with the zone offset gives the same
+    // answer as the check of the zone nails moved by that offset, at zero offset.
     for (int ix = -20; ix <= 20; ++ix) {
         for (int iy = -5; iy <= 5; ++iy) {
             const double ox = ix * 0.05;
@@ -92,13 +98,13 @@ TEST_CASE("a composition checks the zone nails as if they were shifted by its of
     }
 }
 
-TEST_CASE("a composition offset beyond the tolerance refuses a shared zone nail", "[composition][shared-zone]") {
+TEST_CASE("a zone offset beyond the tolerance refuses a zone nail", "[composition][shared-zone]") {
     const std::vector<model::Point> support = square_support();
     const model::NailTable zone = zone_nails();
     // Nail 1 moved by 0.005 mm lies inside the 0.01 mm tolerance of the format. Moved by 0.02 mm it lies outside.
     CHECK(composition::first_nail_outside(support, zone, 0.005, 0.0, tolerance_mm()) == zone.size());
     CHECK(composition::first_nail_outside(support, zone, 0.02, 0.0, tolerance_mm()) == 0u);
-    // A composition at offset zero, checked after that refusal, still accepts the zone.
+    // The zone at zero offset is still accepted after that refusal.
     CHECK(composition::first_nail_outside(support, zone, 0.0, 0.0, tolerance_mm()) == zone.size());
 }
 

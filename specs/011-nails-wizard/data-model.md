@@ -22,7 +22,7 @@ Meaning: a shape on one support, the place of its nails, and its nails when the 
 
 ## Composition (entry of `compositions` in `compute.json`)
 
-Meaning: a zone, at most one picture with its adjustments, an offset and the settings of one fill.
+Meaning: a zone, at most one picture with its adjustments and the settings of one fill. The offset belongs to the zone (see the zone table).
 
 | Field | Type | Rule |
 |---|---|---|
@@ -30,7 +30,6 @@ Meaning: a zone, at most one picture with its adjustments, an offset and the set
 | `layout` | id of a zone | Required. Must be a zone of the same frame (FR-015). |
 | `image` | id of a picture, optional | Required when the fill reads the picture (FR-007). Absent for no picture. |
 | `adjustments` | object | Existing picture adjustments (brightness, contrast, and others of spec 007). |
-| `offset_mm` | `[x, y]` | Existing composition offset. |
 
 **Validation**: a composition whose picture type does not allow its fill is refused (table in `contracts/nails-format.md`). A composition whose zone or picture is missing is kept and reported as incomplete (ADR 0035 point 3, unchanged).
 
