@@ -1396,7 +1396,6 @@ def jobs_doc(case):
                             layout=U32, image=U32, spools=[0, 1, U32], result_name=longest(256)))
         return _jobs(layouts, images, nails, path)
     if case == "triangulation":
-        # nothing chosen for the frame, the layout, the image and the spools: the page takes the first ones
         path = _path(**dict(PATH_TYPICAL, fill_pattern="triangulation", algorithm="greedy", resolution="standard"))
         nails = _nails("density", u"Computed nails",
                        ("density", _od(("method", "voronoi_halftoning"), ("percent", 0))), count=300,
