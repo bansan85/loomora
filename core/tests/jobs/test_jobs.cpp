@@ -4,9 +4,9 @@
 // that are not x-<namespace>/<path> are refused by loomora_editor_set_extension. Everything goes through the public C API.
 // The loomora_jobs_validate cases (T016: the frozen schema of ADR 0025, ranges, closed token lists, edge /
 // density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API, then the cases of
-// ADR 0028 (targets and computed_name, the pattern and algorithm objects, seed, compare_strategies, the item ids,
-// spools and result_name of compute_path, and the defaults an old file is read with), then the cases of ADR 0033
-// (count and seed of compute_nails, image by placement, the threshold rule for both detectors, the minimum distance).
+// ADR 0028 (targets, the pattern and algorithm objects, seed, compare_strategies, the item ids, spools and
+// result_name of compute_path, and the defaults an old file is read with), then the cases of ADR 0033 (count and
+// seed of a fill, the threshold rule for both detectors, the minimum distance).
 // Then the cases of spec 007 (compositions in compute.json, T006 and T035), then the cases of spec 010 (the pairing
 // member of compute_path, and a layout motif seen by a vector request, T009), at the end of the file.
 #include <catch2/catch.hpp>
@@ -377,11 +377,10 @@ const char kDensity[] = ",\"density\":{\"method\":\"blue_noise\",\"percent\":40}
 const char kMesh[] = ",\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":10}";
 // A targets member of a file written before spec 008: it is no longer written and is ignored when read.
 const char kTargets[] = ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
-const char kComputedName[] = ",\"computed_name\":\"Computed nails\"";
 const char kSeedCompare[] = ",\"seed\":42,\"compare_strategies\":false";
-// The stored count and seed of compute_nails (ADR 0033, point 1): both required.
+// The count and seed of a fill (ADR 0033, point 1; spec 011, section H): both required.
 const char kCountSeed[] = ",\"count\":200,\"seed\":\"0123456789abcdef\"";
-// The motif object of a compute_nails motif placement (spec 011, data-model.md): a member of its own, beside edge.
+// The motif object of a motif fill (spec 011, data-model.md): a member of its own, beside edge.
 const char kMotifObject[] = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}";
 
 // The composition of the valid document (spec 007, ADR 0035), over the picture `image` of build_small. A picture of
@@ -393,11 +392,12 @@ std::string valid_composition(const std::string &frame, const std::string &layou
            "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5},"
            "\"fit\":\"circular\",\"centring\":\"subject\"},"
            "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
-           "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}}";
+           "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"},"
+           "\"fill\":{\"placement\":\"edge\"" + std::string(kCountSeed) + kEdge + "}}";
 }
 
-// A complete valid document over the items of build_small: every member of the schema, placement "edge". Its
-// composition 1 is the picture of the document (ADR 0044: the edge fill reads the picture).
+// A complete valid document over the items of build_small: every member of the schema. Its composition 1 holds the
+// fill of the document, placement "edge" (spec 011, section H): the edge fill reads the picture (ADR 0044).
 struct Doc {
     multi_project::Ids ids;
     loomora_editor *e;
@@ -412,9 +412,7 @@ struct Doc {
                "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2}},\"images\":{\"" + image() +
                "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
-               "\"mode\":\"gray\"}}},\"compute_nails\":{\"frame\":" + frame() + ",\"layout\":" + layout() +
-               ",\"image\":" + image() + ",\"placement\":\"edge\",\"composition\":1" + kEdge + kCountSeed + kComputedName +
-               "},\"compute_path\":{\"mode\":\"photo\","
+               "\"mode\":\"gray\"}}},\"compute_path\":{\"mode\":\"photo\","
                "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
                "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
                "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
@@ -454,7 +452,7 @@ void refuse_code(const Doc &d, const std::string &text, const char *code) {
     CHECK(v.mentions(code));
 }
 
-// `base` (a document of d.valid()) with its compute_nails placement set to `placement` and its edge object replaced by
+// `base` (a document of d.valid()) with the placement of its fill set to `placement` and its edge object replaced by
 // `object` (a member text with its leading comma, or empty).
 std::string placed_on(const std::string &base, const char *placement, const std::string &object) {
     return replaced(replaced(base, "\"placement\":\"edge\"", std::string("\"placement\":\"") + placement + "\""), kEdge,
@@ -509,10 +507,16 @@ TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
     d.refuse("{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"nail_diameter_mm\":2}}}", "min_distance_mm");
     d.refuse("{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5}}}", "nail_diameter_mm");
     d.refuse("{\"version\":1,\"images\":{\"" + d.image() + "\":{}}}", "adjustments");
-    d.refuse(d.with("\"frame\":" + d.frame() + ",", ""), "compute_nails.frame");
-    d.refuse(d.with("\"layout\":" + d.layout() + ",\"image\"", "\"image\""), "compute_nails.layout");
-    d.refuse(d.with("\"image\":" + d.image() + ",\"placement\"", "\"placement\""), "compute_nails.image");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "compute_nails.placement");
+    // The references of composition 1 (compute_path has the same text before it, so the geometry member anchors them).
+    d.refuse(replaced(d.valid(), "\"frame\":" + d.frame() + ",\"layout\":" + d.layout() + ",\"image\":" + d.image() +
+                                     ",\"geometry\"",
+                      "\"layout\":" + d.layout() + ",\"image\":" + d.image() + ",\"geometry\""),
+             "compositions.1.frame");
+    d.refuse(replaced(d.valid(), "\"layout\":" + d.layout() + ",\"image\":" + d.image() + ",\"geometry\"",
+                      "\"image\":" + d.image() + ",\"geometry\""),
+             "compositions.1.layout");
+    d.refuse(replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"geometry\""), "compositions.1.image");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "compositions.1.fill.placement");
     const char *const members[] = {"\"mode\":\"photo\",",
                                    "\"algorithm\":\"greedy\",",
                                    "\"fill_pattern\":\"none\",",
@@ -650,9 +654,9 @@ TEST_CASE("jobs_validate: every other token list is closed", "[jobs]") {
     }
     // placement: each value of the closed list (the objects it needs are in the placement test), no other.
     d.accept(d.placed("outline", ""));
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"random\""), "compute_nails.placement");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"Edge\""), "compute_nails.placement");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":3"), "compute_nails.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"random\""), "compositions.1.fill.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"Edge\""), "compositions.1.fill.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":3"), "compositions.1.fill.placement");
 }
 
 TEST_CASE("jobs_validate: a number out of its range is refused and never repaired", "[jobs]") {
@@ -696,9 +700,9 @@ TEST_CASE("jobs_validate: a number out of its range is refused and never repaire
         for (int i = 0; i < 6; ++i) {
             const std::string text = d.valid();
             const std::string key = std::string("\"") + id_members[m] + "\":";
-            const std::size_t at = text.find(key, text.find("\"compute_nails\"")) + key.size();
+            const std::size_t at = text.find(key, text.find("\"compositions\"")) + key.size();
             const std::size_t end = text.find_first_of(",}", at);
-            d.refuse(text.substr(0, at) + bad_ids[i] + text.substr(end), std::string("compute_nails.") + id_members[m]);
+            d.refuse(text.substr(0, at) + bad_ids[i] + text.substr(end), std::string("compositions.1.") + id_members[m]);
         }
     // A wrong type is refused too.
     d.refuse(d.with("\"gamma\":1.5", "\"gamma\":\"1.5\""), "adjustments.gamma");
@@ -727,49 +731,49 @@ TEST_CASE("jobs_validate: edge, density and mesh follow the placement", "[jobs]"
     d.accept(d.placed("density", density));
     d.accept(d.placed("mesh", mesh));
     // A missing object, or an object for another placement, is refused.
-    d.refuse(d.placed("edge", ""), "compute_nails.edge");
-    d.refuse(d.placed("density", ""), "compute_nails.density");
-    d.refuse(d.placed("mesh", ""), "compute_nails.mesh");
-    d.refuse(d.placed("outline", edge), "compute_nails.edge");
-    d.refuse(d.placed("outline", density), "compute_nails.density");
-    d.refuse(d.placed("outline", mesh), "compute_nails.mesh");
-    d.refuse(d.placed("edge", edge + density), "compute_nails.density");
-    d.refuse(d.placed("density", density + mesh), "compute_nails.mesh");
-    d.refuse(d.placed("mesh", edge + mesh), "compute_nails.edge");
-    d.refuse(d.with(edge, ",\"edge\":5"), "compute_nails.edge");
+    d.refuse(d.placed("edge", ""), "compositions.1.fill.edge");
+    d.refuse(d.placed("density", ""), "compositions.1.fill.density");
+    d.refuse(d.placed("mesh", ""), "compositions.1.fill.mesh");
+    d.refuse(d.placed("outline", edge), "compositions.1.fill.edge");
+    d.refuse(d.placed("outline", density), "compositions.1.fill.density");
+    d.refuse(d.placed("outline", mesh), "compositions.1.fill.mesh");
+    d.refuse(d.placed("edge", edge + density), "compositions.1.fill.density");
+    d.refuse(d.placed("density", density + mesh), "compositions.1.fill.mesh");
+    d.refuse(d.placed("mesh", edge + mesh), "compositions.1.fill.edge");
+    d.refuse(d.with(edge, ",\"edge\":5"), "compositions.1.fill.edge");
     // edge members.
-    d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""), "compute_nails.edge.detector");
+    d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""), "compositions.1.fill.edge.detector");
     d.accept(d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\""));
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":-1"), "compute_nails.edge.low_threshold");
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":256"), "compute_nails.edge.low_threshold");
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":50.5"), "compute_nails.edge.low_threshold");
-    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":256"), "compute_nails.edge.high_threshold");
-    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":49"), "compute_nails.edge.high_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":-1"), "compositions.1.fill.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":256"), "compositions.1.fill.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":50.5"), "compositions.1.fill.edge.low_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":256"), "compositions.1.fill.edge.high_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":49"), "compositions.1.fill.edge.high_threshold");
     d.accept(d.with("\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
     d.accept(d.with("\"low_threshold\":50", "\"low_threshold\":0"));
-    d.refuse(d.with("\"low_threshold\":50,", ""), "compute_nails.edge.low_threshold");
-    d.refuse(d.with("\"detector\":\"canny\",", ""), "compute_nails.edge.detector");
-    d.refuse(d.with("\"high_threshold\":150}", "\"high_threshold\":150,\"extra\":1}"), "compute_nails.edge.extra");
+    d.refuse(d.with("\"low_threshold\":50,", ""), "compositions.1.fill.edge.low_threshold");
+    d.refuse(d.with("\"detector\":\"canny\",", ""), "compositions.1.fill.edge.detector");
+    d.refuse(d.with("\"high_threshold\":150}", "\"high_threshold\":150,\"extra\":1}"), "compositions.1.fill.edge.extra");
     // density members.
     const char *const methods[] = {"blue_noise", "voronoi_halftoning", "poisson_disk_sampling"};
     for (int i = 0; i < 3; ++i)
         d.accept(d.placed("density", replaced(density, "blue_noise", methods[i])));
-    d.refuse(d.placed("density", replaced(density, "blue_noise", "white_noise")), "compute_nails.density.method");
+    d.refuse(d.placed("density", replaced(density, "blue_noise", "white_noise")), "compositions.1.fill.density.method");
     d.accept(d.placed("density", replaced(density, "40", "0")));
     d.accept(d.placed("density", replaced(density, "40", "100")));
-    d.refuse(d.placed("density", replaced(density, "40", "100.5")), "compute_nails.density.percent");
-    d.refuse(d.placed("density", replaced(density, "40", "-1")), "compute_nails.density.percent");
-    d.refuse(d.placed("density", replaced(density, ",\"percent\":40", "")), "compute_nails.density.percent");
-    d.refuse(d.placed("density", replaced(density, "}", ",\"levels\":3}")), "compute_nails.density.levels");
+    d.refuse(d.placed("density", replaced(density, "40", "100.5")), "compositions.1.fill.density.percent");
+    d.refuse(d.placed("density", replaced(density, "40", "-1")), "compositions.1.fill.density.percent");
+    d.refuse(d.placed("density", replaced(density, ",\"percent\":40", "")), "compositions.1.fill.density.percent");
+    d.refuse(d.placed("density", replaced(density, "}", ",\"levels\":3}")), "compositions.1.fill.density.levels");
     // mesh members.
     d.accept(d.placed("mesh", replaced(mesh, "adaptive_grid", "delaunay_triangulation")));
-    d.refuse(d.placed("mesh", replaced(mesh, "adaptive_grid", "quad")), "compute_nails.mesh.method");
+    d.refuse(d.placed("mesh", replaced(mesh, "adaptive_grid", "quad")), "compositions.1.fill.mesh.method");
     d.accept(d.placed("mesh", replaced(mesh, "10", "1")));
     d.accept(d.placed("mesh", replaced(mesh, "10", "100")));
-    d.refuse(d.placed("mesh", replaced(mesh, "10", "0.99")), "compute_nails.mesh.grid_spacing_mm");
-    d.refuse(d.placed("mesh", replaced(mesh, "10", "100.1")), "compute_nails.mesh.grid_spacing_mm");
-    d.refuse(d.placed("mesh", replaced(mesh, ",\"grid_spacing_mm\":10", "")), "compute_nails.mesh.grid_spacing_mm");
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"subdivisions\":2}")), "compute_nails.mesh.subdivisions");
+    d.refuse(d.placed("mesh", replaced(mesh, "10", "0.99")), "compositions.1.fill.mesh.grid_spacing_mm");
+    d.refuse(d.placed("mesh", replaced(mesh, "10", "100.1")), "compositions.1.fill.mesh.grid_spacing_mm");
+    d.refuse(d.placed("mesh", replaced(mesh, ",\"grid_spacing_mm\":10", "")), "compositions.1.fill.mesh.grid_spacing_mm");
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"subdivisions\":2}")), "compositions.1.fill.mesh.subdivisions");
 }
 
 TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[jobs]") {
@@ -799,13 +803,13 @@ TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[
         CHECK(v.warnings == 1);
         CHECK(v.mentions("images." + gone));
     }
-    // compute_nails with a dangling frame, layout or image loses the whole object: its ids are all required,
-    // so it cannot be used without one of them.
+    // A composition with a dangling frame, layout or image is kept incomplete (ADR 0035): its fill and its members stay,
+    // and the one warning names the missing item. compute_path keeps its own ids as they are.
     const char *const members[] = {"frame", "layout", "image"};
     for (int i = 0; i < 3; ++i) {
         std::string text = d.valid();
         const std::string key = std::string("\"") + members[i] + "\":";
-        const std::size_t at = text.find(key, text.find("\"compute_nails\"")) + key.size();
+        const std::size_t at = text.find(key, text.find("\"compositions\"")) + key.size();
         const std::size_t end = text.find_first_of(",}", at);
         text = text.substr(0, at) + gone + text.substr(end);
         const Validated v = validate(d.e, text);
@@ -813,8 +817,10 @@ TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[
         REQUIRE(v.status >= 0);
         CHECK(v.errors == 0);
         CHECK(v.warnings == 1);
-        CHECK(v.mentions(std::string("compute_nails.") + members[i]));
-        CHECK(v.json.find("compute_nails") == std::string::npos);
+        CHECK(v.mentions("jobs.composition_incomplete"));
+        const char *const what[] = {"frame", "layout", "picture"};
+        CHECK(v.mentions(std::string("compositions.1.") + members[i] + ": no " + what[i] + " " + gone));
+        CHECK(v.json.find("\"fill\"") != std::string::npos);
         CHECK(v.json.find("compute_path") != std::string::npos);
     }
     // id 0 never names an item.
@@ -848,7 +854,7 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     const Validated v = validate(d.e, d.valid());
     REQUIRE(v.status >= 0);
     // images.<id> and compute_path.image are pruned. The composition 1 names the removed picture, so it is kept
-    // incomplete (one warning), and compute_nails, which names that composition, is kept with its picture.
+    // incomplete (one warning), and its fill is kept with it, unchecked.
     CHECK(v.warnings == 3);
     CHECK(v.mentions("images." + d.image()));
     CHECK(v.mentions("compositions.1.image: no picture " + d.image()));
@@ -943,16 +949,6 @@ TEST_CASE("jobs_validate: a targets member opens, is ignored and is not written 
     d.accept(d.with(kCountSeed, std::string(kCountSeed) + ",\"targets\":{\"outer\":1}"));
 }
 
-TEST_CASE("jobs_validate: complete_compute_nails adds no targets member (FR-013)", "[jobs]") {
-    Doc d;
-    // compute_nails without computed_name: the page's default is added, and no targets member with it.
-    const Validated v = validate(d.e, d.with(kComputedName, ""));
-    REQUIRE(v.status >= 0);
-    CHECK(v.errors == 0);
-    CHECK(v.json.find("\"computed_name\":\"Computed nails\"") != std::string::npos);
-    CHECK(v.json.find("\"targets\"") == std::string::npos);
-}
-
 TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, from 0 to 255 (FR-010)", "[jobs]") {
     Doc d;
     const std::string edge_200 =
@@ -967,29 +963,14 @@ TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, f
                               "\"black_white_threshold\":255}"));
     d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
                               "\"black_white_threshold\":256}"),
-             "compute_nails.edge.black_white_threshold");
+             "compositions.1.fill.edge.black_white_threshold");
     d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
                               "\"black_white_threshold\":-1}"),
-             "compute_nails.edge.black_white_threshold");
+             "compositions.1.fill.edge.black_white_threshold");
     // An absent member is not added: the placement then uses the automatic threshold of the picture.
     const Validated absent = validate(d.e, d.valid());
     REQUIRE(absent.status >= 0);
     CHECK(absent.json.find("black_white_threshold") == std::string::npos);
-}
-
-TEST_CASE("jobs_validate: computed_name is 1 to 256 bytes of UTF-8", "[jobs]") {
-    Doc d;
-    const std::string from = "\"computed_name\":\"Computed nails\"";
-    d.accept(d.with(from, "\"computed_name\":\"Nails 1\""));
-    d.accept(d.with(from, "\"computed_name\":" + quoted(ascii(256))));
-    d.refuse(d.with(from, "\"computed_name\":" + quoted(ascii(257))), "compute_nails.computed_name");
-    d.accept(d.with(from, "\"computed_name\":" + quoted(utf8_e(128)))); // 256 bytes
-    d.refuse(d.with(from, "\"computed_name\":" + quoted(utf8_e(129))), "compute_nails.computed_name"); // 258 bytes
-    d.refuse(d.with(from, "\"computed_name\":\"\""), "compute_nails.computed_name");
-    d.refuse(d.with(from, "\"computed_name\":1"), "compute_nails.computed_name");
-    d.refuse(d.with(from, "\"computed_name\":null"), "compute_nails.computed_name");
-    const std::string text = d.with(from, "\"computed_name\":\"Nails 1\"");
-    CHECK(validate(d.e, text).json == text);
 }
 
 TEST_CASE("jobs_validate: hatching is present exactly when fill_pattern is hatching", "[jobs]") {
@@ -1129,7 +1110,7 @@ TEST_CASE("jobs_validate: compute_path frame, layout and image are pruned when t
         CHECK(v.warnings == 1);
         CHECK(v.mentions("jobs.pruned"));
         CHECK(v.mentions(std::string("compute_path.") + members[i]));
-        // Only that member goes: the other members of compute_path and compute_nails stay.
+        // Only that member goes: the other members of compute_path stay.
         CHECK(v.json == in_path(d.valid(), key + ",", ""));
     }
     // A refusal wins over the pruning: nothing is pruned when another member of compute_path is wrong.
@@ -1227,10 +1208,9 @@ TEST_CASE("jobs_validate: compute_path result_name is 1 to 256 bytes of UTF-8", 
 
 TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaults of the page", "[jobs]") {
     Doc d;
-    // compute_nails without targets and computed_name, compute_path without seed and compare_strategies: the
-    // defaults are written at the end of each object, in this order, so the normalised text is the complete one.
-    const std::string old = replaced(d.valid(), kComputedName, "");
-    const Validated v = validate(d.e, replaced(old, kSeedCompare, ""));
+    // compute_path without seed and compare_strategies: the defaults are written at the end of each object, in this
+    // order, so the normalised text is the complete one.
+    const Validated v = validate(d.e, replaced(d.valid(), kSeedCompare, ""));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.warnings == 0);
@@ -1266,7 +1246,7 @@ TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaul
 
 // ---- loomora_jobs_validate, ADR 0033 ---------------------------------------------------------------------------
 
-TEST_CASE("jobs_validate: compute_nails count is an integer from 5 to 100000, required", "[jobs]") {
+TEST_CASE("jobs_validate: fill count is an integer from 5 to 100000, required", "[jobs]") {
     Doc d;
     d.accept(d.with("\"count\":200", "\"count\":5"));
     d.accept(d.with("\"count\":200", "\"count\":100000"));
@@ -1274,12 +1254,12 @@ TEST_CASE("jobs_validate: compute_nails count is an integer from 5 to 100000, re
     const char *const bad[] = {"4", "0", "-1", "100001", "200.5", "1e2", "\"200\"", "null", "true"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("count " << bad[i]);
-        d.refuse(d.with("\"count\":200", std::string("\"count\":") + bad[i]), "compute_nails.count");
+        d.refuse(d.with("\"count\":200", std::string("\"count\":") + bad[i]), "compositions.1.fill.count");
     }
-    d.refuse(d.with("\"count\":200,", ""), "compute_nails.count");
+    d.refuse(d.with("\"count\":200,", ""), "compositions.1.fill.count");
 }
 
-TEST_CASE("jobs_validate: compute_nails seed is a string of 16 lowercase hex digits, required", "[jobs]") {
+TEST_CASE("jobs_validate: fill seed is a string of 16 lowercase hex digits, required", "[jobs]") {
     Doc d;
     const std::string from = "\"seed\":\"0123456789abcdef\"";
     d.accept(d.with(from, "\"seed\":\"ffffffffffffffff\""));
@@ -1288,28 +1268,28 @@ TEST_CASE("jobs_validate: compute_nails seed is a string of 16 lowercase hex dig
                                "",                 " 0123456789abcde", "0x123456789abcdef"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("seed " << bad[i]);
-        d.refuse(d.with(from, std::string("\"seed\":\"") + bad[i] + "\""), "compute_nails.seed");
+        d.refuse(d.with(from, std::string("\"seed\":\"") + bad[i] + "\""), "compositions.1.fill.seed");
     }
-    d.refuse(d.with(from, "\"seed\":1234567890123456"), "compute_nails.seed"); // a number, not a string
-    d.refuse(d.with(from, "\"seed\":null"), "compute_nails.seed");
-    d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "compute_nails.seed");
+    d.refuse(d.with(from, "\"seed\":1234567890123456"), "compositions.1.fill.seed"); // a number, not a string
+    d.refuse(d.with(from, "\"seed\":null"), "compositions.1.fill.seed");
+    d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "compositions.1.fill.seed");
 }
 
-TEST_CASE("jobs_validate: image is optional for outline, required for edge, density and mesh", "[jobs]") {
+TEST_CASE("jobs_validate: the picture of a fill is the picture of its composition, required for every placement",
+          "[jobs]") {
     Doc d;
-    const std::string no_image = "\"image\":" + d.image() + ",\"placement\":\"edge\"";
-    d.accept(replaced(replaced(d.valid(), no_image, "\"placement\":\"outline\""), kEdge, ""));
-    d.refuse(replaced(d.valid(), no_image, "\"placement\":\"edge\""), "compute_nails.image");
-    d.refuse(replaced(replaced(d.valid(), no_image, "\"placement\":\"density\""), kEdge, kDensity),
-             "compute_nails.image");
-    d.refuse(replaced(replaced(d.valid(), no_image, "\"placement\":\"mesh\""), kEdge, kMesh), "compute_nails.image");
+    // The picture is a member of composition 1 (spec 011, section H), so every fill needs it, outline included.
+    const std::string no_image = "\"image\":" + d.image() + ",\"geometry\"";
+    d.refuse(replaced(d.valid(), no_image, "\"geometry\""), "compositions.1.image");
+    d.refuse(replaced(d.placed("outline", ""), no_image, "\"geometry\""), "compositions.1.image");
+    d.refuse(replaced(d.placed("density", kDensity), no_image, "\"geometry\""), "compositions.1.image");
 }
 
 TEST_CASE("jobs_validate: high_threshold below low_threshold is refused for sobel too", "[jobs]") {
     Doc d;
     const std::string sobel = d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\"");
     d.accept(sobel);
-    d.refuse(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":49"), "compute_nails.edge.high_threshold");
+    d.refuse(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":49"), "compositions.1.fill.edge.high_threshold");
     d.accept(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
 }
 
@@ -1357,11 +1337,12 @@ const char kCompGeometry[] = "\"geometry\":{\"rotation\":90,\"flip_horizontal\":
 const char kCompAdjustments[] = "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
                                 "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
 
-// A complete composition named by the JSON value `name_json`, over the three references given as text.
+// A complete composition named by the JSON value `name_json`, over the three references given as text, with an outline
+// fill (the fill is a member of a complete composition, spec 011, section H).
 std::string composition(const std::string &name_json, const std::string &frame, const std::string &layout,
                         const std::string &image) {
     return "{\"name\":" + name_json + ",\"frame\":" + frame + ",\"layout\":" + layout + ",\"image\":" + image + "," +
-           kCompGeometry + "," + kCompAdjustments + "}";
+           kCompGeometry + "," + kCompAdjustments + ",\"fill\":{\"placement\":\"outline\"" + kCountSeed + "}}";
 }
 
 // The number written after the first occurrence of `key` in `json`; NaN when there is none.
@@ -1759,37 +1740,19 @@ TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][compo
 TEST_CASE("compositions: a job member pointing to a missing composition is pruned with a warning",
           "[jobs][composition]") {
     Doc d;
-    // compute_path and compute_nails name the composition 4, which does not exist (decision C): the member is removed
-    // with one warning, and the job is kept. The valid document names its composition 1, which is kept.
+    // compute_path names the composition 4, which does not exist (decision C): the member is removed with one warning,
+    // and the job is kept. The valid document has no such member, so its text is unchanged. A fill has no composition
+    // member: the composition that holds it is its composition (spec 011, section H).
     const Validated kept = validate(d.e, d.valid());
     REQUIRE(kept.status >= 0);
     CHECK(kept.errors == 0);
     CHECK(kept.warnings == 0);
-    // The document without the member of compute_nails, the text the pruned nails object keeps.
-    const std::string stripped = replaced(kept.json, ",\"composition\":1", "");
-    // compute_path.composition alone: the member is removed, the job stays.
     const Validated path = validate(d.e, add_to_path(d.valid(), "\"composition\":4"));
     REQUIRE(path.status >= 0);
     CHECK(path.errors == 0);
     CHECK(path.warnings == 1);
     CHECK(path.mentions("compute_path.composition: no composition 4, pruned"));
     CHECK(path.json == kept.json);
-    // compute_nails.composition alone: the same, the compute_nails object stays.
-    const std::string nails_text = replaced(d.valid(), "\"composition\":1", "\"composition\":4");
-    const Validated nails = validate(d.e, nails_text);
-    REQUIRE(nails.status >= 0);
-    CHECK(nails.errors == 0);
-    CHECK(nails.warnings == 1);
-    CHECK(nails.mentions("compute_nails.composition: no composition 4, pruned"));
-    CHECK(nails.json == stripped);
-    // Both: two warnings, the same text once pruned.
-    const Validated both = validate(d.e, add_to_path(nails_text, "\"composition\":4"));
-    REQUIRE(both.status >= 0);
-    CHECK(both.errors == 0);
-    CHECK(both.warnings == 2);
-    CHECK(both.mentions("compute_path.composition: no composition 4, pruned"));
-    CHECK(both.mentions("compute_nails.composition: no composition 4, pruned"));
-    CHECK(both.json == stripped);
 }
 
 TEST_CASE("compositions: a job on an incomplete composition is kept with a warning", "[jobs][composition]") {
@@ -1799,17 +1762,15 @@ TEST_CASE("compositions: a job on an incomplete composition is kept with a warni
     const std::string gone = "4000";
     const std::string base =
         replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"image\":" + gone + ",\"geometry\"");
-    // compute_nails names the composition 1 and the missing picture.
-    const std::string nails_text =
-        replaced(base, "\"image\":" + d.image() + ",\"placement\"", "\"image\":" + gone + ",\"placement\"");
-    const Validated nails = validate(d.e, nails_text);
-    REQUIRE(nails.status >= 0);
-    CHECK(nails.errors == 0);
-    CHECK(nails.warnings == 1);
-    CHECK(nails.mentions("jobs.composition_incomplete"));
-    CHECK(nails.mentions("compositions.1.image: no picture " + gone));
-    CHECK(nails.json == nails_text); // the job and the composition are kept as they are
-    // compute_path names the composition 1 and the missing picture, and so does compute_nails: both are kept.
+    // The fill of the incomplete composition is kept as it is and not checked against the picture (ADR 0035, point 3).
+    const Validated fill = validate(d.e, base);
+    REQUIRE(fill.status >= 0);
+    CHECK(fill.errors == 0);
+    CHECK(fill.warnings == 1);
+    CHECK(fill.mentions("jobs.composition_incomplete"));
+    CHECK(fill.mentions("compositions.1.image: no picture " + gone));
+    CHECK(fill.json == base); // the composition and its fill are kept as they are
+    // compute_path names the composition 1 and the missing picture: both are kept.
     const std::string path_text =
         add_to_path(in_path(base, "\"image\":" + d.image() + ",", "\"image\":" + gone + ","), "\"composition\":1");
     const Validated path = validate(d.e, path_text);
@@ -1834,11 +1795,11 @@ TEST_CASE("jobs_validate: mesh.contours is an optional boolean of the mesh objec
     d.accept(placed_on(solid, "mesh", replaced(mesh, "}", ",\"contours\":true}")));
     d.accept(placed_on(solid, "mesh", mesh));
     // Any other value is refused with its path.
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":1}")), "compute_nails.mesh.contours");
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":\"yes\"}")), "compute_nails.mesh.contours");
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":null}")), "compute_nails.mesh.contours");
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":1}")), "compositions.1.fill.mesh.contours");
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":\"yes\"}")), "compositions.1.fill.mesh.contours");
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":null}")), "compositions.1.fill.mesh.contours");
     // The member belongs to the mesh object only: a density object with it is an unknown member (ADR 0025).
-    d.refuse(d.placed("density", replaced(kDensity, "}", ",\"contours\":true}")), "compute_nails.density.contours");
+    d.refuse(d.placed("density", replaced(kDensity, "}", ",\"contours\":true}")), "compositions.1.fill.density.contours");
 }
 
 // ---- spec 010, vector path mode (T009, data-model.md sections 2 and 3, contracts/vector-run.md, motif-layout.md) ----
@@ -1958,35 +1919,30 @@ TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
     CHECK(std::strstr(msg, "angle_deg") != nullptr);
 }
 
-// ---- spec 011, the nails wizard: the fills of compute_nails and the layout kept by a composition (ADR 0044) ------------
+// ---- spec 011, the nails wizard: the fill of each composition (ADR 0044, section H) -----------------------------------
 
-TEST_CASE("compute_nails: a picture-dependent fill needs a composition (jobs.composition_required)", "[jobs][nails]") {
+TEST_CASE("fill: every placement the picture type allows is accepted in its composition", "[jobs][nails]") {
     Doc d;
-    // edge without its composition 1.
-    refuse_code(d, replaced(d.valid(), "\"composition\":1,", ""), "jobs.composition_required");
-    // density, motif and mesh with contours read the picture too.
-    refuse_code(d, replaced(d.placed("density", kDensity), "\"composition\":1,", ""), "jobs.composition_required");
-    refuse_code(d, replaced(placed_on(d.valid(), "motif", kMotifObject), "\"composition\":1,", ""),
-                "jobs.composition_required");
-    refuse_code(d, replaced(d.placed("mesh", replaced(kMesh, "}", ",\"contours\":true}")), "\"composition\":1,", ""),
-                "jobs.composition_required");
-    // A mesh without contours is the grid, zone only: it needs no composition on the photograph.
-    d.accept(replaced(d.placed("mesh", kMesh), "\"composition\":1,", ""));
-    // Outline needs none either.
-    d.accept(replaced(d.placed("outline", ""), "\"composition\":1,", ""));
+    // The composition holds its fill: no member of the fill names a composition (the composition is its composition).
+    d.accept(d.valid());
+    d.accept(d.placed("outline", ""));
+    d.accept(d.placed("density", kDensity));
+    d.accept(d.placed("mesh", kMesh)); // the grid, zone only, is allowed on a photograph
 }
 
-TEST_CASE("compute_nails: a picture-dependent fill holds no nails member (jobs.nails_not_allowed)", "[jobs][nails]") {
+TEST_CASE("fill: a nails member is refused on every fill (jobs.nails_not_allowed)", "[jobs][nails]") {
     Doc d;
-    refuse_code(d, replaced(d.valid(), "\"count\":200", "\"nails\":[],\"count\":200"), "jobs.nails_not_allowed");
-    refuse_code(d, replaced(d.placed("density", kDensity), "\"count\":200", "\"nails\":[],\"count\":200"),
-                "jobs.nails_not_allowed");
+    const std::string nails = "\"nails\":[],\"count\":200";
+    refuse_code(d, replaced(d.valid(), "\"count\":200", nails), "jobs.nails_not_allowed");
+    refuse_code(d, replaced(d.placed("density", kDensity), "\"count\":200", nails), "jobs.nails_not_allowed");
+    // A zone-only fill holds no nails member either: its nails are stored in the layout (ADR 0044, Q14).
+    refuse_code(d, replaced(d.placed("outline", ""), "\"count\":200", nails), "jobs.nails_not_allowed");
+    refuse_code(d, replaced(d.placed("mesh", kMesh), "\"count\":200", nails), "jobs.nails_not_allowed");
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    refuse_code(d, replaced(placed_on(solid, "motif", kMotifObject), "\"count\":200", "\"nails\":[],\"count\":200"),
-                "jobs.nails_not_allowed");
+    refuse_code(d, replaced(placed_on(solid, "motif", kMotifObject), "\"count\":200", nails), "jobs.nails_not_allowed");
 }
 
-TEST_CASE("compute_nails: a fill the picture type does not allow is refused (jobs.fill_not_allowed)", "[jobs][nails]") {
+TEST_CASE("fill: a fill the picture type does not allow is refused (jobs.fill_not_allowed)", "[jobs][nails]") {
     Doc d;
     // The motif and the grid following the contours are the fills of solid shapes: on the photograph they are refused.
     refuse_code(d, placed_on(d.valid(), "motif", kMotifObject), "jobs.fill_not_allowed");
@@ -1999,18 +1955,45 @@ TEST_CASE("compute_nails: a fill the picture type does not allow is refused (job
     d.accept(d.placed("mesh", kMesh));
 }
 
-TEST_CASE("compute_nails: the motif placement needs its motif object (spec 011, data-model.md)", "[jobs][nails]") {
+TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-model.md)", "[jobs][nails]") {
     Doc d;
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
     // The motif object is required by the placement and refused for any other placement.
     d.accept(placed_on(solid, "motif", kMotifObject));
-    d.refuse(placed_on(solid, "motif", ""), "compute_nails.motif");
-    d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "compute_nails.motif");
-    d.refuse(placed_on(solid, "outline", kMotifObject), "compute_nails.motif");
-    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "compute_nails.motif");
+    d.refuse(placed_on(solid, "motif", ""), "compositions.1.fill.motif");
+    d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "compositions.1.fill.motif");
+    d.refuse(placed_on(solid, "outline", kMotifObject), "compositions.1.fill.motif");
+    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "compositions.1.fill.motif");
 }
 
-TEST_CASE("compute_nails: a job on an incomplete composition is not checked against the picture", "[jobs][nails]") {
+TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)", "[jobs][nails]") {
+    Doc d;
+    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    // A hatching step is from 1 to 100 mm (spec 010, placement::parse_motif): the bounds are accepted, the others not.
+    const std::string step_0 = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":0}}";
+    const std::string step_101 = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":101}}";
+    const std::string step_100 = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":100}}";
+    const std::string step_1 = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":1}}";
+    refuse_code(d, placed_on(solid, "motif", step_0), "jobs.value");
+    refuse_code(d, placed_on(solid, "motif", step_101), "jobs.value");
+    d.refuse(placed_on(solid, "motif", step_101), "compositions.1.fill.motif");
+    d.accept(placed_on(solid, "motif", step_1));
+    d.accept(placed_on(solid, "motif", step_100));
+}
+
+TEST_CASE("fill: a composition without its fill is incomplete (ADR 0035)", "[jobs][nails]") {
+    Doc d;
+    // The fill of composition 1 is removed: the composition is kept with one warning, and nothing is refused.
+    const std::string fill = std::string(",\"fill\":{\"placement\":\"edge\"") + kCountSeed + kEdge + "}";
+    const Validated v = validate(d.e, replaced(d.valid(), fill, ""));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.composition_incomplete"));
+    CHECK(v.mentions("compositions.1.fill"));
+}
+
+TEST_CASE("fill: a job on an incomplete composition is not checked against the picture", "[jobs][nails]") {
     Doc d;
     // An edge fill over a composition that names no picture is not checked against the picture (the composition is
     // incomplete, ADR 0035): the warning reports it, and the fill is not refused.
