@@ -131,7 +131,7 @@ CIRCLE_NAIL_DIAMETER_MM = 2
 CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composition crops at least 16 px (jobs.cpp)
 CIRCLE_PICTURE_PX = 32
 CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
-CIRCLE_PICTURE_TYPE = "solid_shapes"   # saved type of the picture: edge and mesh placements need solid shapes (ComputeNailsPage.GreyReason)
+CIRCLE_PICTURE_TYPE = "solid_shapes"   # saved type of the picture: edge and mesh placements need solid shapes (Nails page, GreyReason)
 CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
 
 # The composition of refgen/basic.loomora (scenario nails-density-recomputed).
@@ -145,7 +145,7 @@ BASIC_PICTURE_TYPE = "photograph"
 BASIC_PICTURE_TEXT = "Photograph"
 # refgen/basic-solid.loomora (scenarios nails-refusals, nails-fill-availability and nails-compute-path-source): the composed basic project with a second
 # picture and a second composition on it. The edge and mesh placements need a solid shapes picture and the density placement
-# needs a photograph (ComputeNailsPage.GreyReason), so the scenarios choose BASIC_COMPOSITION for density and SOLID_COMPOSITION
+# needs a photograph (Nails page, GreyReason), so the scenarios choose BASIC_COMPOSITION for density and SOLID_COMPOSITION
 # for edge and mesh. The other scenarios keep refgen/basic.loomora, whose Images page lists one picture.
 BASIC_SOLID_FIXTURES = ("refgen/basic-solid.loomora",)
 SOLID_PICTURE = "Portrait solid"       # image 2: the pixels of the Portrait, saved as solid shapes
@@ -213,21 +213,20 @@ _PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
 _THREAD = ", 0.3 mm, 200 m"
 _RGB = ["#000000" + _THREAD, "#ff0000" + _THREAD, "#0000ff" + _THREAD]
-_MULTI_DETAILS = dict(layout_details=["Support: Square 50", "Support: Square 50", "Support: Wide 60", "Support: Wide 60",
-                                      "Support: Cube 100, 3D, planned"], image_details=[_PORTRAIT] + [_SIZE] * 3,
+_MULTI_DETAILS = dict(image_details=[_PORTRAIT] + [_SIZE] * 3,
                       spool_details=[c + _THREAD for c in ("#000000", "#ff0000", "#0000ff", "#00aa00", "#ffaa00", "#808080")],
                       result_facts=["400 steps, 2 spools", "600 steps, 3 spools", "300 steps, 2 spools",
                                     "240 steps, 2 spools", "500 steps, 4 spools"])
 REFGEN = {
     "basic": dict(title="Living room", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                   images=["Portrait"], spools=["Spool 1", "Spool 2", "Spool 3"],
-                  results=[("Portrait on circle", False)], layout_details=["Support: Square 50"], image_details=[_PORTRAIT],
+                  results=[("Portrait on circle", False)], image_details=[_PORTRAIT],
                   spool_details=_RGB, result_facts=["5000 steps, 3 spools"]),
     "empty": dict(title="", editable=True, frames=[], layouts=[], images=[], spools=[], results=[],
-                  layout_details=[], image_details=[], spool_details=[], result_facts=[]),
+                  image_details=[], spool_details=[], result_facts=[]),
     "escape40": dict(title="Forty spools", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                      images=["Portrait"], spools=["Spool %d" % i for i in range(1, 41)],
-                     results=[("Portrait on circle", False)], layout_details=["Support: Square 50"], image_details=[_PORTRAIT],
+                     results=[("Portrait on circle", False)], image_details=[_PORTRAIT],
                      spool_details=[_RGB[i % 3] for i in range(40)], result_facts=["400 steps, 40 spools"]),
     "multi": dict(title="Several items", editable=True, frames=_MULTI_FRAMES, layouts=_MULTI_LAYOUTS,
                   images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
@@ -235,7 +234,7 @@ REFGEN = {
                         images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
     "one": dict(title="Several items", editable=False, frames=[("Cube 100", True)], layouts=["Top ring"],
                 images=["Color", "Square"], spools=["Spool 5", "Spool 6"], results=[("Cube", True)],
-                layout_details=["Support: Cube 100, 3D, planned"], image_details=[_SIZE] * 2,
+                image_details=[_SIZE] * 2,
                 spool_details=["#ffaa00" + _THREAD, "#808080" + _THREAD], result_facts=["240 steps, 2 spools"]),
 }
 
@@ -291,18 +290,14 @@ def describe(data):
     if "compute.json" in names:
         raise Fail("a fixture with a compute.json entry: the Images page adds its type to the row, describe() does not know them")
     frames = []
-    frame_names, frame_3d = {}, {}
+    frame_3d = {}
     for i in order.get("frames", []):
         f = j(find(r"frames/%d/frame\.json", i))
         frames.append((f["name"], f["kind"] == "3d"))
-        frame_names[i] = f["name"]
         frame_3d[i] = f["kind"] == "3d"
-    layouts, layout_details = [], []
+    layouts = []
     for i in order.get("layouts", []):
-        entry = find(r"frames/\d+/layouts/%d/layout\.json", i)
-        frame = int(entry.split("/")[1])
-        layouts.append(j(entry)["name"])
-        layout_details.append(support_detail(frame_names[frame], frame_3d[frame]))
+        layouts.append(j(find(r"frames/\d+/layouts/%d/layout\.json", i))["name"])
     images, image_details = [], []
     for i in order.get("images", []):
         image = j(find(r"images/%d/image\.json", i))
@@ -317,19 +312,13 @@ def describe(data):
         results.append((r["name"], frame_3d.get(r["frame"], False)))
         result_facts.append(result_detail(r))
     return dict(title=man["title"], editable=bool(man.get("editable", True)), frames=frames, layouts=layouts,
-                images=images, spools=spools, results=results, layout_details=layout_details,
+                images=images, spools=spools, results=results,
                 image_details=image_details, spool_details=spool_details, result_facts=result_facts)
 
 
 # The second cell of a row of a list, as the pages show it (Images: ImagesPage.Summary; Spools: SpoolItem.Summary;
-# Workshop: ResultRow.Facts; 3D frames: "3D, planned"; Nail layouts: support_detail). Empty when the row has only its name.
+# Workshop: ResultRow.Facts; 3D frames: "3D, planned"). Empty when the row has only its name.
 DETAIL_3D = "3D, planned"
-
-
-def support_detail(name, is_3d):
-    """The second cell of a row of the Nail layouts list (LayoutListRow.Summary): the name of the support of the layout,
-    then ", 3D, planned" when the support is 3D."""
-    return "Support: " + name + (", " + DETAIL_3D if is_3d else "")
 
 
 def image_detail(image):
