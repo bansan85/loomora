@@ -151,7 +151,8 @@ bool open_reference(const std::string &path, std::uint32_t nails, path_reference
 // A photographic CPU run of `line_count` lines on the reference project. `extra` is appended after the members of the
 // run, and starts with a comma (the nails member, the start nail).
 std::string request_text(const path_reference::Ids &ids, unsigned line_count, const std::string &extra) {
-    return "{\"frame\":" + path_reference::uint_text(ids.frame) + ",\"layout\":" + path_reference::uint_text(ids.layout) +
+    return "{\"frame\":" + path_reference::uint_text(ids.frame) +
+           ",\"layout\":" + path_reference::uint_text(ids.layout) +
            ",\"image\":" + path_reference::uint_text(ids.image) + ",\"spools\":[" +
            path_reference::uint_text(ids.spool) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
            path_reference::uint_text(line_count) +
@@ -260,7 +261,7 @@ TEST_CASE("path job: without the member the nails of the layout are used", "[pat
 
     const std::vector<std::uint32_t> used = step_nails(job);
     for (std::size_t i = 0; i < used.size(); ++i)
-        CHECK(used[i] < path_reference::kSmallNailCount); // the layout has ids 0 to 23
+        CHECK(used[i] < path_reference::kSmallNailCount); // the layout has ids 0 to 23 (fixture)
 
     loomora_path_job_free(job);
     loomora_project_close(project);
