@@ -398,8 +398,8 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
             return refuse_vector(refusal, msg, cap);
     }
 
-    // V3 at the run, the part that is known here: the nails of the layout alone are above the cap. The nails that the
-    // run adds to a contour layout are counted where the run places them.
+    // V3 at the run, the part that is known here: the job's nails alone are above the cap. The nails that the run
+    // adds to a contour layout are counted where the run places them.
     const std::size_t nail_cap = layout_nail_cap(*checked);
     if (nail_cap != 0 && !placement::check_run_nail_cap(checked->nails.size(), nail_cap, refusal))
         return refuse_vector(refusal, msg, cap);
@@ -604,7 +604,7 @@ int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
 }
 
 // What the size of the computation of a request depends on, apart from the resolution level: the frame in micrometres,
-// the string diameter in micrometres, the nail count of the layout, and the string layers K = max_layers_q8(opacity) + 1
+// the string diameter in micrometres, the nail count of the job, and the string layers K = max_layers_q8(opacity) + 1
 // (data-model, Memory estimate).
 struct JobGeometry {
     std::int64_t width_um;
@@ -630,11 +630,16 @@ int32_t job_geometry_of(const loomora::format::ProjectReader &reader, const loom
     geometry->e_um = loomora::path::mm_to_um(spool->spool.diameter_mm);
     if (geometry->e_um < 1)
         return LOOMORA_ERR_INVALID_ITEM;
-    loomora::format::model::NailTable nails;
-    reader.load_nails(layout_id, nails);
+    // The job's nails: the request's "nails" member when given, else the layout's (Q33).
+    if (rq.has_nails) {
+        geometry->nails = rq.nails.size();
+    } else {
+        loomora::format::model::NailTable nails;
+        reader.load_nails(layout_id, nails);
+        geometry->nails = nails.size();
+    }
     geometry->width_um = loomora::path::mm_to_um(frame->frame.width_mm);
     geometry->height_um = loomora::path::mm_to_um(frame->frame.height_mm);
-    geometry->nails = nails.size();
     geometry->layers = static_cast<std::uint64_t>(loomora::path::max_layers_q8(spool->spool.opacity)) + 1u;
     return 0;
 }
