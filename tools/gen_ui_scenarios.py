@@ -23,7 +23,7 @@ Usage:
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (circle-outline.loomora, see circle_outline_bytes; refgen/basic.loomora gets the
                          composition Test, see add_basic_composition), path/ (path-unsaved.loomora, see
-                         path_unsaved_bytes, path-gpu-refused.loomora, see path_project_bytes), and with --path-fixture, the
+                         path_unsaved_bytes, path-gpu-refused.loomora, see path_project_bytes, solid-vector.loomora, see vector_project_bytes), and with --path-fixture, the
                          path-reference.loomora of spec 006, with the composition Test (the outputs of the host
                          program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
                          scenario)
@@ -175,6 +175,7 @@ SPOOLS_OVER_THRESHOLD = WARN_ITEMS_PER_KIND + 1
 ENGINE_FIXTURE = PATH_FIXTURES[0]
 ENGINE_REFUSED_FIXTURE = "path/path-gpu-refused.loomora"
 ENGINE_FIXTURES = (ENGINE_REFUSED_FIXTURE,)
+VECTOR_FIXTURES = ("path/solid-vector.loomora",)
 # Edge values of the time rule of the Compute path page: elapsed_ms, then the text the rule gives.
 ENGINE_TIME_CASES = ((0, "0.0 s"), (59940, "59.9 s"), (59999, "59.9 s"), (60000, "1 min 0 s"),
                      (61500, "1 min 1 s"), (3600000, "60 min 0 s"))
@@ -1444,6 +1445,157 @@ def check_engine_refused(data):
     return side
 
 
+# ---- the solid vector project (compute-path-vector) ---------------------------------------------
+# A square support of 100 mm with a solid shapes picture of 64 x 64 px, black in its centred square of 50 mm (32 px) and
+# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the composition VECTOR_COMPOSITION and one
+# spool of 0.2 mm. Written by vector_project_bytes(), checked by check_vector_project().
+VECTOR_TITLE = "Solid vector"
+VECTOR_SUPPORT = "Square 100"
+VECTOR_SIDE_MM = 100
+VECTOR_PICTURE = "Solid"
+VECTOR_PX = 64
+VECTOR_BLACK_PX = VECTOR_PX // 2       # 32 px, the 50 mm square of the 100 mm support
+VECTOR_LAYOUT = "Vector layout"
+VECTOR_NAILS_MM = ((-25, 0), (25, 0), (0, -25), (0, 25))
+VECTOR_NAIL_MM = 2
+VECTOR_MIN_DISTANCE_MM = 2
+VECTOR_STRING_MM = 0.2
+VECTOR_COMPOSITION = "Test"
+VECTOR_PICTURE_TYPE = "solid_shapes"
+
+
+def vector_png(side, black):
+    """A grey PNG of side x side px, black (0) in the centred square of black px and white (255) around it, written with
+    stored deflate blocks (the bytes do not depend on the zlib build)."""
+    import gen_field_matrix as gfm
+    lo, hi = (side - black) // 2, (side + black) // 2
+    raw = bytearray()
+    for y in range(side):
+        raw.append(0)
+        for x in range(side):
+            raw.append(0 if lo <= x < hi and lo <= y < hi else 255)
+
+    def chunk(tag, body):
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", gfm._stored_zlib(bytes(raw))) + chunk(b"IEND", b""))
+
+
+def vector_compute():
+    """The compute.json of the solid vector project: the layout settings, the composition on the support 1, the layout 1
+    and the picture 1 (fit rectangular), and the picture type solid shapes."""
+    return OrderedDict([("version", 1), ("next_composition_id", 2),
+                        ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
+                                                                   ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
+                        ("compositions", OrderedDict([("1", composition(VECTOR_COMPOSITION, 1, 1, 1, "rectangular"))])),
+                        ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
+                            [("type", VECTOR_PICTURE_TYPE)]))]))]))])
+
+
+def vector_project_bytes():
+    """path/solid-vector.loomora, the project of compute-path-vector (see the block above). Built with the entries of the
+    field matrix (gen_field_matrix.assemble) and written by its write_loomora: the same bytes at every run."""
+    import gen_field_matrix as gfm
+    model = gfm.Model()
+    png = vector_png(VECTOR_PX, VECTOR_BLACK_PX)
+    gen = {"format": "png", "width": VECTOR_PX, "height": VECTOR_PX, "channels": 1}
+    picture = OrderedDict([("id", 1), ("name", VECTOR_PICTURE), ("color_mode", "gray"), ("shape", "square"),
+                           ("width_px", VECTOR_PX), ("height_px", VECTOR_PX)] +
+                          [(part, OrderedDict([("entry", "images/1/%s.png" % part), ("format", "png"), ("size", len(png))]))
+                           for part in ("source", "target", "thumbnail")])
+    model.images = [dict(case="vector", id=1, source=("png", png, gen), target=(png, gen), thumb=(png, gen), doc=picture)]
+    nails = [OrderedDict([("id", k), ("x", gfm.num(x)), ("y", gfm.num(y)),
+                          ("diameter", VECTOR_NAIL_MM), ("kind", "interior")])
+             for k, (x, y) in enumerate(VECTOR_NAILS_MM, 1)]
+    layout = dict(case="vector", id=1, nails=OrderedDict([("nails", nails)]),
+                  doc=OrderedDict([("id", 1), ("name", VECTOR_LAYOUT), ("frame", 1), ("nail_count", len(nails))]))
+    model.frames = [dict(case="vector", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[layout],
+                         doc=OrderedDict([("id", 1), ("name", VECTOR_SUPPORT), ("kind", "2d"),
+                                          ("dimensions", OrderedDict([("width_mm", VECTOR_SIDE_MM),
+                                                                      ("height_mm", VECTOR_SIDE_MM)])),
+                                          ("background", "#ffffff"),
+                                          ("outline", gfm.shape("rectangle", VECTOR_SIDE_MM, VECTOR_SIDE_MM)),
+                                          ("exclusions", []), ("surface", "plane")]))]
+    typical = gfm.build_model()
+    spool = typical.spools[typical.spool_cases.index("typical")]
+    model.spools = [OrderedDict(spool, diameter_mm=VECTOR_STRING_MM)]
+    model.spool_cases = ["typical"]
+    entries = gfm.assemble(model, "typical", vector_compute())
+    entries["manifest.json"]["json"]["title"] = VECTOR_TITLE
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, entries)
+    return buf.getvalue()
+
+
+def check_vector_project(data):
+    """path/solid-vector.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
+    counts, size and SHA-256 of every entry), the 2D square support with no exclusion zone, the layout and its nails
+    (inside the support, at least the minimum distance apart), the picture (VECTOR_PX px, its target holds the black centre
+    square and white around it), one spool of VECTOR_STRING_MM and the composition of compute.json. Returns the number of nails."""
+    label = VECTOR_FIXTURES[0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+        names = set(z.namelist())
+
+        def j(name):
+            return json.loads(z.read(name).decode("utf-8"))
+        man = j("manifest.json")
+        want = {"frames": 1, "layouts": 1, "images": 1, "spools": 1, "results": 0}
+        if man["title"] != VECTOR_TITLE or dict(man["counts"]) != want:
+            raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
+        if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
+            raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
+        for name, entry in man["entries"].items():
+            content = z.read(name)
+            if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
+                raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
+        frame = j("frames/1/frame.json")
+        side = {"width_mm": VECTOR_SIDE_MM, "height_mm": VECTOR_SIDE_MM}
+        if frame["name"] != VECTOR_SUPPORT or frame["kind"] != "2d" or frame["exclusions"] != [] or frame["dimensions"] != side:
+            raise Fail("%s: the frame is %r, expected %r of %r with no exclusion zone" % (label, frame["name"], VECTOR_SUPPORT, side))
+        layout = j("frames/1/layouts/1/layout.json")
+        if layout["name"] != VECTOR_LAYOUT or layout["nail_count"] != len(VECTOR_NAILS_MM):
+            raise Fail("%s: the layout is %r with %r nails" % (label, layout["name"], layout["nail_count"]))
+        pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/1/nails.json")["nails"]]
+        half = VECTOR_SIDE_MM / 2.0
+        if len(pts) != len(VECTOR_NAILS_MM) or any(abs(x) > half or abs(y) > half for x, y in pts):
+            raise Fail("%s: the layout does not hold %d nails inside the support" % (label, len(VECTOR_NAILS_MM)))
+        for a in range(len(pts)):
+            for b in range(a + 1, len(pts)):
+                if math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < VECTOR_MIN_DISTANCE_MM:
+                    raise Fail("%s: two nails are closer than %d mm" % (label, VECTOR_MIN_DISTANCE_MM))
+        picture = j("images/1/image.json")
+        if picture["name"] != VECTOR_PICTURE or picture["width_px"] != VECTOR_PX or picture["height_px"] != VECTOR_PX:
+            raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], VECTOR_PICTURE, VECTOR_PX))
+        if not vector_centre_black(z.read("images/1/target.png"), VECTOR_PX, VECTOR_BLACK_PX):
+            raise Fail("%s: the target of the picture is not black in its centred square of %d px" % (label, VECTOR_BLACK_PX))
+        if len(j("spools.json")["spools"]) != 1 or j("spools.json")["spools"][0]["diameter_mm"] != VECTOR_STRING_MM:
+            raise Fail("%s: the project does not hold one spool of %g mm" % (label, VECTOR_STRING_MM))
+        if j("compute.json") != json.loads(json.dumps(vector_compute())):
+            raise Fail("%s: compute.json is not the one of vector_compute" % label)
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError, struct.error, zlib.error) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    return len(pts)
+
+
+def vector_centre_black(png, side, black):
+    """True when the grey PNG written by vector_png is black (0) in its centred square of black px and white (255) around it."""
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[24:25] != b"\x08" or png[25:26] != b"\x00":
+        raise Fail("the target of the picture is not an 8-bit grey PNG")
+    length = struct.unpack(">I", png[33:37])[0]
+    raw = zlib.decompress(png[41:41 + length])
+    lo, hi = (side - black) // 2, (side + black) // 2
+    for y in range(side):
+        row = raw[y * (side + 1) + 1:(y + 1) * (side + 1)]
+        for x in range(side):
+            if row[x] != (0 if lo <= x < hi and lo <= y < hi else 255):
+                return False
+    return True
+
+
+
 def warned_spools_bytes():
     """save/spools-over-threshold.loomora: the basic reference (tools/loomora_pyfmt.py) with SPOOLS_OVER_THRESHOLD spools, so
     that the one warning of the file is the count of spools above the threshold."""
@@ -2118,7 +2270,7 @@ def check_fixture_names(cases):
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
              | set(NAILS_FIXTURES) | set(BASIC_SOLID_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
-             | set(WARNED_SPOOLS_FIXTURES) | set(ENGINE_FIXTURES) | {COMMITTED_FIXTURE})
+             | set(WARNED_SPOOLS_FIXTURES) | set(ENGINE_FIXTURES) | set(VECTOR_FIXTURES) | {COMMITTED_FIXTURE})
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -2175,6 +2327,8 @@ def do_check():
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
     print("ok %s holds %d spools, above the %d items per kind of the format: valid, with the one warning warn.count"
           % (WARNED_SPOOLS_FIXTURES[0], check_warned_spools(warned_spools_bytes()), WARN_ITEMS_PER_KIND))
+    print("ok %s holds the support %s, the layout %s of %d nails, a black and white picture and one %g mm spool"
+          % (VECTOR_FIXTURES[0], VECTOR_SUPPORT, VECTOR_LAYOUT, check_vector_project(vector_project_bytes()), VECTOR_STRING_MM))
     side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
     print("ok %s holds the support %s, the composition %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
           % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.composition,
@@ -2256,6 +2410,14 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d project over the spool threshold into %s" % (len(WARNED_SPOOLS_FIXTURES), os.path.join(outdir, "save")))
+    for rel in VECTOR_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = vector_project_bytes()
+        check_vector_project(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d solid vector project into %s" % (len(VECTOR_FIXTURES), os.path.join(outdir, "path")))
     for rel in ENGINE_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
