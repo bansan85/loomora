@@ -101,6 +101,9 @@ SUBCODES = {
     "jobs.missing": "compute.json: required member missing", "jobs.type": "compute.json: wrong type",
     "jobs.token": "compute.json: value not in the closed list", "jobs.value": "compute.json: value out of its range or limit",
     "jobs.key": "compute.json: a key is not an item identifier", "jobs.unknown": "compute.json: unknown member",
+    "jobs.composition_required": "compute.json: a picture-dependent fill has no composition (ADR 0044)",
+    "jobs.nails_not_allowed": "compute.json: a picture-dependent fill has a nails member (ADR 0044)",
+    "jobs.fill_not_allowed": "compute.json: the fill is not allowed for the picture type (ADR 0044)",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
     "nail.axis": "axis is not a unit vector", "frame.exclusion_outside": "exclusion outside the outline",
@@ -374,12 +377,16 @@ def byte_errors(schema, v, path=(), out=None):
     return out
 
 
-def reader_code(key, keyword, path):
+def reader_code(key, keyword, path, message=""):
     """The code the reader gives to one violation of the schema `key` (ADR 0030): the byte limits are schema.value
     (manifest.value for the title), the next_id counters manifest.next_id, the mesh minimums schema.value; the other
-    violations keep schema_code."""
+    violations keep schema_code. The fill rules of compute_nails (ADR 0044) are told apart by path and message."""
     p = [str(x) for x in path]
     if key == "compute":  # the reader's jobs.* codes (core/src/jobs/jobs.cpp)
+        if keyword == "required" and p == ["compute_nails"] and message == "'composition' is a required property":
+            return "jobs.composition_required"
+        if keyword == "not" and p == ["compute_nails", "nails"]:
+            return "jobs.nails_not_allowed"
         if keyword == "required":
             return "jobs.missing"
         if keyword == "type":
@@ -398,6 +405,23 @@ def reader_code(key, keyword, path):
     if p[-2:] in (["mesh", "vertices"], ["mesh", "triangles"]):
         return "schema.value"
     return schema_code(keyword)
+
+
+# Fills each picture type allows (specs/011-nails-wizard/contracts/nails-format.md, section 2). The fill of a mesh
+# with contours is "mesh_contours" (tasks.md, fixed names A).
+FILLS_BY_PICTURE = {
+    "photograph": frozenset(["outline", "grid", "edge", "density"]),
+    "solid_shapes": frozenset(["outline", "grid", "edge", "density", "mesh_contours", "motif"]),
+}
+
+
+def fill_token(entry, picture):
+    """The fill of a compute_nails entry. An absent `contours` member means true for solid shapes and false for a
+    photograph (ADR 0033 point 6). `entry` has passed the compute schema."""
+    if entry["placement"] != "mesh":
+        return entry["placement"]
+    contours = entry["mesh"].get("contours", picture == "solid_shapes")
+    return "mesh_contours" if contours else "grid"
 
 
 # ---- strict JSON -----------------------------------------------------------------------------
@@ -985,7 +1009,8 @@ class Checker(object):
             return res.obj
         errs = self.schema_problems(schema_key, res.obj)
         for kw, path, msg in errs:
-            self.err(reader_code(schema_key, kw, path), entry, "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg), kind, ident)
+            self.err(reader_code(schema_key, kw, path, msg), entry,
+                     "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg), kind, ident)
         if errs:
             return None
         res.obj["__nonfinite__"] = res.nonfinite if isinstance(res.obj, dict) else 0
@@ -1108,6 +1133,7 @@ class Checker(object):
                     if int(key) > MAX_ID:
                         self.err("jobs.key", "compute.json", "the key %s must be an item identifier (decimal digits, at most "
                                  "4294967295)" % key)
+            self.check_fill(cp)
         # unknown entries and light-forbidden entries
         for z in self.files:
             kind, ids = classify(z.name)
@@ -1309,6 +1335,20 @@ class Checker(object):
             bad("num.not_finite", "mesh holds a non-finite float")
         f["__mesh_triangles__"] = nt
         f["__mesh_ok__"] = True
+
+    # compute.json fills (ADR 0044): the picture type of the composition must allow the fill of the entry
+    def check_fill(self, cp):
+        """Refuses a compute_nails fill that the picture type of its composition does not allow. Skips the
+        entry when it has no composition or the composition has no picture type."""
+        entry = cp.get("compute_nails")
+        if entry is None or "composition" not in entry:
+            return
+        composition = cp.get("compositions", {}).get(str(entry["composition"]), {})
+        picture = composition.get("adjustments", {}).get("type")
+        if picture is None:
+            return
+        if fill_token(entry, picture) not in FILLS_BY_PICTURE[picture]:
+            self.err("jobs.fill_not_allowed", "compute.json", "compute_nails: the picture is not solid shapes")
 
     # layouts and nails
     def check_layout(self, lay):
