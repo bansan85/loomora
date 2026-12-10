@@ -5,7 +5,7 @@ Universal String Art software (the art of stretched string).
 | | |
 |---|---|
 | Version | V6.8 — image import with a minimal edit, editing window for each job (§4), inputs and computation separated in the interface (§12); V6.7 — augmented-reality nail placement (§8.4, Annex B); V6.6 — `.loomora` format rewritten from spec 002 (Annex B); V6.5 was the update after the phase 0 probe (changes and sources in Annex B); V6.4 was the consolidation of versions V1 to V5 (Gemini export "String Art Requirements Document") + the decisions of §16.1; native interface per platform, themes, non-flat supports (3D, meshes) |
-| Date | 2026-11-21 (V6.8, with spec 007 added without a version bump; V6.7: 2026-11-20; V6.6: 2026-11-17; V6.5: 2026-11-15; V6.4: 2026-11-11) |
+| Date | 2026-12-11 (V6.8, with specs 007 and 011 added without a version bump; V6.7: 2026-11-20; V6.6: 2026-11-17; V6.5: 2026-11-15; V6.4: 2026-11-11) |
 | Status | Draft to be validated; the phase 0 probe settled only the points listed in Annex B, **every other technical choice stays provisional until the phase 0 PoC (§15.1)**; points still open in §16.2 |
 | Convention | **[P0]** essential · **[P1]** major · **[P2]** optional / V2 of the product. Unmarked: P1. |
 
@@ -180,27 +180,27 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
 
-**Composition tab postponed on the other UIs** (spec 007, FR-036, owner decision of 2026-11-27): the Composition tab of the Computation group (§12) and the composition input of Compute nails and Compute path (§9.1) are delivered on the Windows Modern UI (WinUI 3) only. Until a UI is specified, it keeps its current behaviour, and the phase is the one in which its UI is delivered (§15).
+**Nails page postponed on the other UIs** (spec 007, FR-036, owner decision of 2026-11-27, and spec 011): the Nails page of the Computation group (§12) and the composition input of Compute path (§9.1) are delivered on the Windows Modern UI (WinUI 3) only. Until a UI is specified, it keeps its current behaviour, and the phase is the one in which its UI is delivered (§15).
 
 | Platform (UI) | Postponed feature | Reason | Phase |
 |---|---|---|---|
-| Windows legacy (Win32, Windows 2000 and later) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 7 (Win32 Legacy UI) |
-| Linux (Legacy, Xlib; Modern, GTK) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
-| macOS, iOS and iPadOS (Apple) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
-| Android (Legacy and Modern) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
-| Windows MAUI (Modern) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
-| Web (PWA) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 7 (PWA / WebAssembly delivery) |
+| Windows legacy (Win32, Windows 2000 and later) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 7 (Win32 Legacy UI) |
+| Linux (Legacy, Xlib; Modern, GTK) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
+| macOS, iOS and iPadOS (Apple) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
+| Android (Legacy and Modern) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
+| Windows MAUI (Modern) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
+| Web (PWA) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 7 (PWA / WebAssembly delivery) |
 
-**Motif placement choice postponed on the other UIs** (spec 010): the Motif placement choice of Compute nails (§9.1) is delivered on the Windows Modern UI (WinUI 3) only. The other UIs do not offer it yet, and the phase is to be set by the owner.
+**Motif fill postponed on the other UIs** (spec 010, and spec 011): the motif fill of the Nails page (§12) is delivered on the Windows Modern UI (WinUI 3) only. The other UIs do not offer it yet, and the phase is to be set by the owner.
 
 | Platform (UI) | Postponed feature | Reason | Phase |
 |---|---|---|---|
-| Windows legacy (Win32, Windows 2000 and later) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
-| Linux (Legacy, Xlib, and Modern, GTK) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
-| macOS, iOS and iPadOS (Apple) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
-| Android (Legacy and Modern) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
-| Windows MAUI (Modern) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
-| Web (PWA) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Windows legacy (Win32, Windows 2000 and later) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
+| Linux (Legacy, Xlib, and Modern, GTK) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
+| macOS, iOS and iPadOS (Apple) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
+| Android (Legacy and Modern) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
+| Windows MAUI (Modern) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
+| Web (PWA) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
 
 **Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set on the Spools page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
 
@@ -805,16 +805,16 @@ The application must be translatable into **any language**.
 1. Inputs               2. Computation        3. Fabrication         4. Tracking
  - Images (import,       - Job: image, its   - PDF/CNC export  →   - Player
    minimal edit)           edit (§4.2),      - Printing             - Persistence
- - Supports, exclusions    support, nail     - BLE/QR transfer      - Unweaving
- - Nail layouts            layout, spools  - AR nail placing
+ - Supports, exclusions    composition       - BLE/QR transfer      - Unweaving
+ - Nails: zones, fills     spools          - AR nail placing
    (auto / import)       - CPU/GPU engine  →
  - Spools                - Algorithm
                          - Live preview
 ```
 
-The inputs (images, supports, nail layouts, spools) are data only: they are entered once and reused by any number of jobs. The computation (job) combines them and generates the string path; a nail layout is always used with the support it belongs to.
+The inputs (images, supports, zones, spools) are data only: they are entered once and reused by any number of jobs. The computation (job) combines them and generates the string path. A zone is always used with the support it belongs to.
 
-In the Computation group, the **Composition** tab (spec 007, WinUI 3 UI only) is placed between Network (§9.2) and Compute nails. It combines one support, one nail layout placed on it (centred by default, positioned in millimetres on the support), one image with its geometry and its adjustments, and saves the choice as a named composition, a reusable item of the project (§9.1). Compute nails and Compute path each take one composition as their input: Compute nails in place of its own image, support and nail layout selectors, and Compute path in place of its own image, support and nail layout selectors and of the Edit image for this job button, with a summary of the selected composition. A result records the composition it was computed with, so that editing a composition never changes an existing result. The preview of the composition (on the Composition tab, and read-only on Compute nails and Compute path) is drawn on millimetre rulers like the support editor's and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area): the wheel zooms the whole scene, rulers included, and never changes the size of the picture, which is set with the handles of its outline, the Size slider or the + and - keys. The outline of the picture is drawn in its own colour, clearly apart from the colour of the support outline in the light and the dark themes.
+In the Computation group, the **Nails** page (spec 011, WinUI 3 UI only) replaces the Nail layouts, Composition and Compute nails entries. It lists the compositions and the zones of the project. A **zone** is an area of one support, set by its shape, its size and its offset. A **composition** combines one zone, one picture (photograph, solid shapes or none) and one fill, and is a reusable item of the project (§9.1). The fills, by their UI names, are **outline**, **grid** (a mesh that ignores the contours), **edge**, **density**, **motif** and **mesh** (a mesh that follows the contours of the picture). Outline and grid are stored in the zone and shared by every composition that uses it. Edge, density, motif and mesh depend on the picture: their nails are recomputed when needed and nothing is stored, so the same inputs give the same nails. The Nails wizard creates a composition in five steps: source, zone and picture, fill, options, then generate and save. Compute path takes one composition as its input, in place of its own image, support and nail layout selectors and of the Edit image for this job button, with a summary of the selected composition. A result records the composition it was computed with, so that editing a composition never changes an existing result. The preview of the composition (on the Nails page, and read-only on Compute path) is drawn on millimetre rulers like the support editor's and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area): the wheel zooms the whole scene, rulers included, and never changes the size of the picture, which is set with the handles of its outline, the Size slider or the + and - keys. The outline of the picture is drawn in its own colour, clearly apart from the colour of the support outline in the light and the dark themes.
 
 Main editing screen ("split screen"):
 - **Left**: source image and processed target image.
@@ -1087,3 +1087,4 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 | 2026-11-17 | V6.5 | iOS 5.0 Legacy target compiled with Xcode 5.1.1 (iOS 7.1 SDK, deployment 5.0, armv7 and armv7s); still not run on an iOS 5 device (§2.1, §16.1 no. 2) | Owner request 2026-11-17; procedure M.11 | Compiled, not run |
 | 2026-11-20 | V6.7 | Augmented-reality nail placement added **[P2]**: mode A (film the shape, detect the contour, match it to the frame, confirm) and mode B (four fiducial markers, identifiers 0 to 3, printable sheet); common pose, placement session, degradation; marker definition proposed (open item no. 15); §2.3, §8.1, §8.4, §12, §14, §16.2, §17 | Owner request 2026-11-20 |
 | 2026-11-17 | V6.6 | `.loomora` format: a project holds several frames, nail layouts, images, spools and results (one folder per item) instead of one support, one nail list and one sequence; `progress.json` and its merge rules removed, progress becomes application data keyed by project and result identifiers; hard limits (256 MB, 100,000 nails, 5,000,000 steps and triangles) replaced by warning thresholds and a decompression-ratio guard; `light` profile rules and result subsets; `GET export.loomora` selects results, no progress route; BLE metadata and transfer per result; §9.1, §9.2, §9.3, §10.2, §16.1 no. 5 | Spec 002 Clarifications 2026-11-17; `docs/implementation/specs/002-loomora-file-format/contracts/project-format.md` |
+| 2026-12-11 | V6.8 | Nail screens (§2.3, §12) replaced by the Nails page: zones, compositions and the six fills named by their UI names. The motif placement choice becomes the motif fill. Compute path keeps its composition input | Spec 011 (ADR 0044) |
