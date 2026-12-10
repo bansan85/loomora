@@ -1844,6 +1844,9 @@ def render(doc):
 #   derived      the application derives the value (from the picture, the shape, the content); expect_file compares it
 #   unreachable  no control types it (the reason is the detail); expect_file still checks that the saved file kept it
 #   blocked      left out until an owner decision (the reason is the detail)
+# The zone fields of the Nails page (spec 011, ADR 0044) replace the nail layouts page; the matrix does not type them yet.
+LAYOUT_BLOCKED = ("the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed "
+                  "by this matrix yet")
 UI_RULES = [
     ("manifest.title", "typed", "project.title-box"),
     ("manifest.profile", "unreachable", "chosen with the Save as options (scenario export-profiles)"),
@@ -1867,16 +1870,13 @@ UI_RULES = [
     ("frame.body", "unreachable", "3D, planned: read-only"),
     ("frame.mesh*", "unreachable", "3D, planned: read-only"),
     ("layout.id", "derived", "allocated by the editor"),
-    ("layout.name", "typed", "layouts.name-box"),
-    ("layout.frame", "read", "layouts.frame-combo"),
-    ("layout.nail_count", "read", "layouts.preview-hint-text"),
-    ("layout.motif*", "unreachable", "the motif is stored by Generate nails of the Motif placement (spec 010): the layout editor "
-                                    "has no control for it"),
-    ("layout.x_mm", "unreachable", "the offset fields are checked against the support before they are stored: "
-                                   "scenario layouts-offset-fields types other positions"),
-    ("layout.y_mm", "unreachable", "the offset fields are checked against the support before they are stored: "
-                                   "scenario layouts-offset-fields types other positions"),
-    ("nail.*", "unreachable", "the layout editor has no nail table (the nails come from Generate nails or the table import); "
+    ("layout.name", "blocked", LAYOUT_BLOCKED),
+    ("layout.frame", "blocked", LAYOUT_BLOCKED),
+    ("layout.nail_count", "blocked", LAYOUT_BLOCKED),
+    ("layout.motif*", "blocked", LAYOUT_BLOCKED),
+    ("layout.x_mm", "blocked", LAYOUT_BLOCKED),
+    ("layout.y_mm", "blocked", LAYOUT_BLOCKED),
+    ("nail.*", "unreachable", "the Nails page has no nail table (the nails come from Generate nails or the table import); "
                               "the 3D fields have no control"),
     ("image.id", "derived", "allocated by the editor"),
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
@@ -1912,14 +1912,6 @@ UI_FRAME_SKIPPED = OrderedDict([
     ("outline-svg", "free silhouette from an SVG file: the controls pick a file, not the points of the matrix"),
     ("outline-polygon", "free polygon: no control types the points of the matrix"),
     ("3d-*", "3D, planned: listed read-only, no control edits it")])
-UI_LAYOUT_CASES = ["typical", "absent", "text-combining", "text-emoji", "text-spaces"]
-# A case whose name is the one of an earlier case of its list cannot be selected again by name once restored: the
-# scenario edits it (the earlier one is renamed first) but does not read it back through the controls.
-UI_LAYOUT_SKIPPED = OrderedDict([
-    ("max", "its support is one of two supports with the same 256-character name: after Save the list does not show the new name of the layout (observed), and the longest-name layout cannot be reached by name"),
-    ("text-longest", "its name is the one of the max layout, which a selection by name reaches first, and the max layout cannot be renamed"),
-    ("min", "the name is empty: a list row cannot be selected by an empty name"),
-    ("3d", "3D layout of a 3D, planned support: read-only")])
 UI_SPOOL_CASES = ["typical", "absent", "text-combining", "text-emoji", "text-spaces"]
 UI_SPOOL_SKIPPED = OrderedDict([
     ("min", "the name is empty: a list row cannot be selected by an empty name"),
@@ -2046,18 +2038,6 @@ def build_values(model, fields):
         frames.append(item)
     out["frames"] = OrderedDict([("list", "supports.support-list"), ("name-box", "supports.name-box"),
                                  ("items", frames), ("skipped", UI_FRAME_SKIPPED)])
-
-    layouts = []
-    for case in UI_LAYOUT_CASES:
-        fe = [f for f in model.frames if any(l["case"] == case for l in f["layouts"])][0]
-        le = [l for l in fe["layouts"] if l["case"] == case][0]
-        item = OrderedDict([("case", case), ("id", le["id"]), ("name", le["doc"]["name"]),
-                            ("frame", fe["doc"]["name"]), ("nail_count", le["doc"]["nail_count"])])
-        item["read_back"] = le["doc"]["name"] not in [i["name"] for i in layouts]
-        layouts.append(item)
-    out["layouts"] = OrderedDict([("list", "layouts.layout-list"), ("name-box", "layouts.name-box"),
-                                  ("frame-combo", "layouts.frame-combo"), ("nail-count", "layouts.preview-hint-text"),
-                                  ("items", layouts), ("skipped", UI_LAYOUT_SKIPPED)])
 
     used = set()                               # the spools a result uses: changing their geometry removes results
     for r in model.results:

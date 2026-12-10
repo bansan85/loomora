@@ -1128,7 +1128,7 @@ CHANGE_MAP = (
     ("ui/legacy/windows-win32/*", ("build", "run-vectors-legacy", "ui-project")),
     ("ui/modern/windows-winui3/*", ("build-windows-modern", "ui-test-usual-project-timing")),
 )
-PAGE_PREFIX = {"ShapeConfigPanel": "shape", "ComputeNailsPage": "nails"}  # other pages: the lower-case name without Page
+PAGE_PREFIX = {"ShapeConfigPanel": "shape", "NailsPage": "nails"}  # other pages: the lower-case name without Page
 
 
 def page_scenario(page):
