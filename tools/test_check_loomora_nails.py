@@ -36,7 +36,6 @@ EDGE = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_
 DENSITY = {"method": "blue_noise", "percent": 20}
 MESH = {"method": "adaptive_grid", "grid_spacing_mm": 5}
 
-COMPOSITION_REQUIRED = "jobs.composition_required"
 NAILS_NOT_ALLOWED = "jobs.nails_not_allowed"
 FILL_NOT_ALLOWED = "jobs.fill_not_allowed"
 SOLID_REASON = "the picture is not solid shapes"
@@ -185,12 +184,7 @@ class NailsMemberTest(unittest.TestCase):
 
 
 class ReaderCodesTest(unittest.TestCase):
-    """The codes the reader gives to the fill members of compute.json (section H, Q12)."""
-
-    def test_missing_composition_of_a_fill_maps_to_composition_required(self):
-        code = cl.reader_code("compute", "required", ["compositions", "1", "fill"],
-                              "'composition' is a required property")
-        self.assertEqual(code, COMPOSITION_REQUIRED)
+    """The codes the reader gives to the fill members of compute.json (section H)."""
 
     def test_nails_member_of_a_fill_maps_to_nails_not_allowed(self):
         self.assertEqual(cl.reader_code("compute", "not", ["compositions", "1", "fill", "nails"]),

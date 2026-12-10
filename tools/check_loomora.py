@@ -101,7 +101,6 @@ SUBCODES = {
     "jobs.missing": "compute.json: required member missing", "jobs.type": "compute.json: wrong type",
     "jobs.token": "compute.json: value not in the closed list", "jobs.value": "compute.json: value out of its range or limit",
     "jobs.key": "compute.json: a key is not an item identifier", "jobs.unknown": "compute.json: unknown member",
-    "jobs.composition_required": "compute.json: a picture-dependent fill has no composition (ADR 0044)",
     "jobs.nails_not_allowed": "compute.json: a picture-dependent fill has a nails member (ADR 0044)",
     "jobs.fill_not_allowed": "compute.json: the fill is not allowed for the picture type (ADR 0044)",
     # others
@@ -377,16 +376,13 @@ def byte_errors(schema, v, path=(), out=None):
     return out
 
 
-def reader_code(key, keyword, path, message=""):
+def reader_code(key, keyword, path):
     """The code the reader gives to one violation of the schema `key` (ADR 0030): the byte limits are schema.value
     (manifest.value for the title), the next_id counters manifest.next_id, the mesh minimums schema.value; the other
-    violations keep schema_code. The fill rules of compositions.<id>.fill (ADR 0044) are told apart by path and
-    message."""
+    violations keep schema_code. The nails member of compositions.<id>.fill (ADR 0044) is told apart by its path."""
     p = [str(x) for x in path]
     if key == "compute":  # the reader's jobs.* codes (core/src/jobs/jobs.cpp)
         fill = len(p) >= 3 and p[0] == "compositions" and p[2] == "fill"
-        if keyword == "required" and fill and len(p) == 3 and message == "'composition' is a required property":
-            return "jobs.composition_required"
         if keyword == "not" and fill and p[3:] == ["nails"]:
             return "jobs.nails_not_allowed"
         if keyword == "required":
@@ -1011,7 +1007,7 @@ class Checker(object):
             return res.obj
         errs = self.schema_problems(schema_key, res.obj)
         for kw, path, msg in errs:
-            self.err(reader_code(schema_key, kw, path, msg), entry,
+            self.err(reader_code(schema_key, kw, path), entry,
                      "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg), kind, ident)
         if errs:
             return None
