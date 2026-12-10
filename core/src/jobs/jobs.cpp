@@ -8,6 +8,7 @@
 #include "loomora.h"
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
+#include "placement/fill_rules.hpp"
 #include "shape/shape.hpp"
 
 namespace loomora {
@@ -116,7 +117,7 @@ const char *const kNetworkModes[] = {"local", nullptr};
 const char *const kInvertModes[] = {"auto", "manual", nullptr};
 const char *const kPictureTypes[] = {"solid_shapes", "photograph", nullptr};
 const char *const kColourModes[] = {"gray", "color", nullptr};
-const char *const kPlacements[] = {"outline", "edge", "density", "mesh", nullptr};
+const char *const kPlacements[] = {"outline", "edge", "density", "mesh", "motif", nullptr};
 const char *const kFillPatterns[] = {"none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path", nullptr};
 const char *const kResolutions[] = {"standard", "high_quality", "low_memory", nullptr};
 // The pairing of the doubled strings of a vector run (spec 010, FR-021): the closed list of compute_path.pairing.
@@ -589,11 +590,117 @@ void check_compositions(const Value &list, const ItemIds &items, std::set<std::u
     }
 }
 
+// The picture kind of each complete composition whose picture has a type (ADR 0044): the type of its picture, in
+// images.<id>.adjustments.type (ADR 0025). A composition in `incomplete_ids` (ADR 0035, point 3), or one whose picture
+// has no type, has no entry.
+typedef std::map<std::uint32_t, loomora::placement::PictureKind> PictureKinds;
+
+// The member of `table` keyed by the canonical decimal id `id`, or null.
+const Value *member_of_id(const Value *table, std::uint64_t id) {
+    if (table == nullptr)
+        return nullptr;
+    const std::string key = format::json::dec(id);
+    Value::ConstMemberIterator it = table->FindMember(key.c_str());
+    return it == table->MemberEnd() ? nullptr : &it->value;
+}
+
+PictureKinds picture_kinds(const Value &doc, const std::set<std::uint32_t> &incomplete_ids) {
+    PictureKinds kinds;
+    const Value *compositions = find(doc, "compositions");
+    if (compositions == nullptr)
+        return kinds;
+    for (Value::ConstMemberIterator it = compositions->MemberBegin(); it != compositions->MemberEnd(); ++it) {
+        const std::uint32_t id = id_key(it->name, "compositions");
+        if (incomplete_ids.count(id) != 0)
+            continue;
+        // The image of a complete composition is a picture of the project (checked by check_composition).
+        const std::uint64_t image = static_cast<std::uint64_t>(find(it->value, "image")->GetInt64());
+        const Value *picture = member_of_id(find(doc, "images"), image);
+        const Value *adjustments = picture == nullptr ? nullptr : find(*picture, "adjustments");
+        const Value *type = adjustments == nullptr ? nullptr : find(*adjustments, "type");
+        if (type == nullptr)
+            continue;
+        kinds[id] = str_of(*type) == "solid_shapes" ? loomora::placement::PictureKind::kSolidShapes
+                                                    : loomora::placement::PictureKind::kPhotograph;
+    }
+    return kinds;
+}
+
+// The fill of a compute_nails object (spec 011, fixed names A). An absent `contours` member means yes on a solid shape
+// and no on a photograph (ADR 0033, point 6). Without a picture the mesh is the grid.
+loomora::placement::FillKind fill_of(const Value &n, const std::string &placement,
+                                     loomora::placement::PictureKind picture) {
+    using loomora::placement::FillKind;
+    if (placement == "outline")
+        return FillKind::kOutline;
+    if (placement == "edge")
+        return FillKind::kEdge;
+    if (placement == "density")
+        return FillKind::kDensity;
+    if (placement == "motif")
+        return FillKind::kMotif;
+    const Value *mesh = find(n, "mesh");
+    const Value *contours = mesh == nullptr ? nullptr : find(*mesh, "contours");
+    const bool on = contours != nullptr ? contours->GetBool() : picture == loomora::placement::PictureKind::kSolidShapes;
+    return on ? FillKind::kMeshContours : FillKind::kGrid;
+}
+
+// The fill against the picture of its composition (spec 011, ADR 0044, contracts/nails-format.md sections 1 and 2): a
+// picture-dependent fill needs its composition, holds no nails member, and must be allowed for the picture type. A
+// composition that is not in `kinds` is incomplete or has no picture type: the job is kept and not checked here.
+void check_nails_fill(const Value &n, const std::string &placement, const PictureKinds &kinds, const std::string &path) {
+    using loomora::placement::PictureKind;
+    const Value *composition = find(n, "composition");
+    PictureKind picture = PictureKind::kNone;
+    if (composition != nullptr) {
+        PictureKinds::const_iterator known = kinds.find(static_cast<std::uint32_t>(composition->GetInt64()));
+        if (known == kinds.end())
+            return;
+        picture = known->second;
+    }
+    const loomora::placement::FillKind fill = fill_of(n, placement, picture);
+    if (!loomora::placement::fill_is_dependent(fill))
+        return;
+    if (composition == nullptr)
+        refuse("jobs.composition_required", join(path, "composition"), "required by the placement " + placement);
+    if (find(n, "nails") != nullptr)
+        refuse("jobs.nails_not_allowed", join(path, "nails"), "not allowed for the placement " + placement);
+    if (const char *reason = loomora::placement::fill_refusal_reason(picture, fill))
+        refuse("jobs.fill_not_allowed", join(path, placement), reason);
+}
+
+// The parameter objects of compute_nails (ADR 0025, decision 6): the object of the placement is required and each other
+// is refused. The motif object is checked to be an object only: its members belong to the placement of spec 010.
+void check_placement_objects(const Value &n, const std::string &placement, const std::string &path) {
+    static const char *const names[] = {"edge", "density", "mesh", "motif", nullptr};
+    for (const char *const *name = names; *name != nullptr; ++name) {
+        const std::string field = join(path, *name);
+        const Value *o = find(n, *name);
+        const bool needed = placement == *name;
+        if (needed && o == nullptr)
+            refuse("jobs.missing", field, std::string("required by the placement ") + *name);
+        if (!needed && o != nullptr)
+            refuse("jobs.value", field, "not allowed for the placement " + placement);
+        if (o == nullptr)
+            continue;
+        const std::string kind = *name;
+        if (kind == "edge")
+            check_edge(*o, field);
+        else if (kind == "density")
+            check_density(*o, field);
+        else if (kind == "mesh")
+            check_mesh(*o, field);
+        else
+            object_at(*o, field);
+    }
+}
+
 // Checks compute_nails: the ids, the count and the seed, the placement, the picture and the object the placement needs,
-// the computed name (ADR 0025, 0026, 0028 and 0033). The members an old file lacks are supplied by
-// complete_compute_nails, except count and seed, which are never supplied (ADR 0033, point 6). The composition
-// (ADR 0035) is an id here; validate prunes it when no composition has that id.
-void check_compute_nails(const Value &n, const std::string &path) {
+// the computed name and the fill against the picture (ADR 0025, 0026, 0028, 0033 and 0044). The members an old file
+// lacks are supplied by complete_compute_nails, except count and seed, which are never supplied (ADR 0033, point 6).
+// The composition (ADR 0035) is an id here; validate prunes it when no composition has that id. `kinds` is the picture
+// kind of each complete composition (picture_kinds).
+void check_compute_nails(const Value &n, const std::string &path, const PictureKinds &kinds) {
     object_at(n, path);
     integer_in(required(n, kItemIds[0].name, path), join(path, kItemIds[0].name), 0, kMaxId);
     integer_in(required(n, kItemIds[1].name, path), join(path, kItemIds[1].name), 0, kMaxId);
@@ -610,29 +717,12 @@ void check_compute_nails(const Value &n, const std::string &path) {
         integer_in(*image, join(path, kItemIds[2].name), 0, kMaxId);
     else if (placement != "outline")
         refuse("jobs.missing", join(path, kItemIds[2].name), "required by the placement " + placement);
-    // Each of edge, density and mesh is required by its placement and refused for any other (ADR 0025,
-    // decision 6): what is stored is what is used.
-    static const char *const names[3] = {"edge", "density", "mesh"};
-    for (int i = 0; i < 3; ++i) {
-        const Value *o = find(n, names[i]);
-        const bool needed = placement == names[i];
-        if (needed && o == nullptr)
-            refuse("jobs.missing", join(path, names[i]), std::string("required by the placement ") + names[i]);
-        if (!needed && o != nullptr)
-            refuse("jobs.value", join(path, names[i]), "not allowed for the placement " + placement);
-        if (o == nullptr)
-            continue;
-        if (i == 0)
-            check_edge(*o, join(path, names[i]));
-        else if (i == 1)
-            check_density(*o, join(path, names[i]));
-        else
-            check_mesh(*o, join(path, names[i]));
-    }
+    check_placement_objects(n, placement, path);
     if (const Value *name = find(n, "computed_name"))
         text_in(*name, join(path, "computed_name"), 256);
     if (const Value *composition = find(n, "composition"))
         integer_in(*composition, join(path, "composition"), 0, kMaxId);
+    check_nails_fill(n, placement, kinds, path);
 }
 
 void warn(Report &warnings, const std::string &path, const char *what, format::ItemKind kind, std::uint32_t id) {
@@ -872,7 +962,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
                 refuse("jobs.value", "next_composition_id", "must be greater than every composition id");
 
     if (const Value *nails = find(doc, "compute_nails"))
-        check_compute_nails(*nails, "compute_nails");
+        check_compute_nails(*nails, "compute_nails", picture_kinds(doc, incomplete_ids));
     if (const Value *path = find(doc, "compute_path"))
         check_compute_path(*path, "compute_path");
 
@@ -987,6 +1077,22 @@ bool lowers_next_composition_id(const char *json, std::size_t len, std::uint64_t
     if (m == doc.MemberEnd())
         return true; // the counter would be lost
     return !m->value.IsUint64() || m->value.GetUint64() < than;
+}
+
+std::set<std::uint32_t> composition_layouts(const char *json, std::size_t len) {
+    std::set<std::uint32_t> layouts;
+    format::json::Document doc;
+    if (!parse_object(json, len, doc))
+        return layouts;
+    const Value *compositions = find(doc, "compositions");
+    if (compositions == nullptr || !compositions->IsObject())
+        return layouts;
+    for (Value::ConstMemberIterator it = compositions->MemberBegin(); it != compositions->MemberEnd(); ++it) {
+        const Value *layout = find(it->value, "layout");
+        if (layout != nullptr && layout->IsInt64() && layout->GetInt64() >= 0 && layout->GetInt64() <= kMaxId)
+            layouts.insert(static_cast<std::uint32_t>(layout->GetInt64()));
+    }
+    return layouts;
 }
 
 } // namespace jobs
