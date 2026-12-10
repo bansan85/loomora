@@ -35,17 +35,20 @@ GEOMETRY = {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zo
 EDGE = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
 DENSITY = {"method": "blue_noise", "percent": 20}
 MESH = {"method": "adaptive_grid", "grid_spacing_mm": 5}
+MOTIF = {"pattern": "hatching", "hatching": {"angle_deg": 45, "step_mm": 5}}
 
+RETIRED = "jobs.retired"
 NAILS_NOT_ALLOWED = "jobs.nails_not_allowed"
+UNKNOWN = "jobs.unknown"
 FILL_NOT_ALLOWED = "jobs.fill_not_allowed"
 SOLID_REASON = "the picture is not solid shapes"
 FILL_PATH = "compositions.1.fill"
 
 
-def adjustments(picture):
-    """The adjustments of composition 1. Its `type` does not set the picture kind of a fill (Q16)."""
+def adjustments():
+    """The adjustments of composition 1: closed object without a picture kind (the kind comes from the image, Q16)."""
     return {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True, "invert": False,
-            "invert_mode": "auto", "type": picture}
+            "invert_mode": "auto"}
 
 
 def image_adjustments(picture):
@@ -65,7 +68,7 @@ def compute_json(fill, picture="photograph"):
     """compute.json with composition 1 (frame 1, layout 1, image 1) holding `fill`, and images.1 of the
     given picture kind."""
     composition = {"name": "Portrait", "frame": 1, "layout": 1, "image": 1, "geometry": GEOMETRY,
-                   "adjustments": adjustments(picture), "fill": fill}
+                   "adjustments": adjustments(), "fill": fill}
     return {"version": 1, "compositions": {"1": composition}, "next_composition_id": 2,
             "images": {"1": {"adjustments": image_adjustments(picture)}}}
 
@@ -127,7 +130,7 @@ class DependentFillsTest(unittest.TestCase):
         self.assertEqual(rep.codes("error"), [])
 
     def test_motif_on_solid_shapes_is_accepted(self):
-        rep = check_project(compute_json(fill_entry("motif"), "solid_shapes"))
+        rep = check_project(compute_json(fill_entry("motif", motif=MOTIF), "solid_shapes"))
         self.assertEqual(rep.codes("error"), [])
 
     def test_mesh_contours_on_photograph_is_refused_with_fill_path(self):
@@ -137,7 +140,7 @@ class DependentFillsTest(unittest.TestCase):
         self.assertIn(FILL_PATH, rep.errors[0].message)
 
     def test_motif_on_photograph_is_refused(self):
-        rep = check_project(compute_json(fill_entry("motif"), "photograph"))
+        rep = check_project(compute_json(fill_entry("motif", motif=MOTIF), "photograph"))
         self.assertEqual(rep.codes("error"), [FILL_NOT_ALLOWED])
         self.assertIn(SOLID_REASON, rep.errors[0].message)
 
@@ -146,20 +149,14 @@ class DependentFillsTest(unittest.TestCase):
 class PictureKindTest(unittest.TestCase):
     """The picture kind of a fill is images.<id>.adjustments.type of compute.json (Q16)."""
 
-    def test_picture_kind_comes_from_the_image_not_the_composition(self):
-        doc = compute_json(fill_entry("motif"), "photograph")
-        doc["compositions"]["1"]["adjustments"]["type"] = "solid_shapes"
-        rep = check_project(doc)
-        self.assertEqual(rep.codes("error"), [FILL_NOT_ALLOWED])
-
-    def test_solid_shapes_image_allows_motif_whatever_the_composition_says(self):
-        doc = compute_json(fill_entry("motif"), "solid_shapes")
+    def test_a_type_in_the_composition_adjustments_is_an_unknown_member(self):
+        doc = compute_json(fill_entry("motif", motif=MOTIF), "solid_shapes")
         doc["compositions"]["1"]["adjustments"]["type"] = "photograph"
         rep = check_project(doc)
-        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.codes("error"), [UNKNOWN])
 
     def test_fill_is_not_checked_when_the_image_has_no_entry(self):
-        doc = compute_json(fill_entry("motif"), "photograph")
+        doc = compute_json(fill_entry("motif", motif=MOTIF), "photograph")
         del doc["images"]["1"]
         rep = check_project(doc)
         self.assertEqual(rep.codes("error"), [])
@@ -189,6 +186,33 @@ class ReaderCodesTest(unittest.TestCase):
     def test_nails_member_of_a_fill_maps_to_nails_not_allowed(self):
         self.assertEqual(cl.reader_code("compute", "not", ["compositions", "1", "fill", "nails"]),
                          NAILS_NOT_ALLOWED)
+
+
+@unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
+class OnePictureTest(unittest.TestCase):
+    """A composition refers to one zone and at most one picture (FR-015)."""
+
+    def test_a_composition_with_a_list_of_pictures_is_refused(self):
+        doc = compute_json(fill_entry("outline"))
+        doc["compositions"]["1"]["image"] = [1, 2]
+        rep = check_project(doc)
+        self.assertIn("jobs.type", rep.codes("error"))
+
+
+@unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
+class SavedBeforeSpec011Test(unittest.TestCase):
+    """A file saved before spec 011 keeps its top-level compute_nails, which is reported and not read (FR-020)."""
+
+    def test_top_level_compute_nails_is_reported_as_retired(self):
+        doc = compute_json(fill_entry("outline"))
+        doc["compute_nails"] = {"placement": "edge", "count": 200, "seed": SEED, "computed_name": "Old nails"}
+        rep = check_project(doc)
+        self.assertEqual(rep.codes("error"), [])
+        self.assertIn(RETIRED, rep.codes("warning"))
+
+    def test_compute_json_without_compute_nails_has_no_retired_warning(self):
+        rep = check_project(compute_json(fill_entry("outline")))
+        self.assertNotIn(RETIRED, rep.codes("warning"))
 
 
 if __name__ == "__main__":
