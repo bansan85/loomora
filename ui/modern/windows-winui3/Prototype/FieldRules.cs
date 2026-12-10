@@ -23,13 +23,9 @@ internal static class FieldRules
     // An empty start nail is the first nail of the layout.
     public static readonly FieldRule StartNail = new FieldRule("Start nail", 0, 4294967295, Whole: true, Optional: true);
 
-    // ---- Compute nails (ComputeNailsPage): core/src/placement/params.cpp ----
+    // ---- Nail placement: core/src/placement/params.cpp ----
 
-    public static readonly FieldRule LowThreshold = new FieldRule("Low threshold", 0, 255, Whole: true);
     public static readonly FieldRule HighThreshold = new FieldRule("High threshold", 0, 255, Whole: true);
-    public static readonly FieldRule BlackWhiteThreshold = new FieldRule("Black and white threshold", 0, 255, Whole: true);
-    public static readonly FieldRule Density = new FieldRule("Density (%)", 0, 100);
-    public static readonly FieldRule GridSpacing = new FieldRule("Grid spacing (mm)", 1, 100);
 
     // The triangulation spacing: the backend refuses a spacing below 0.002 mm (core/src/placement/mesh.cpp); no maximum.
     public static readonly FieldRule TriangulationSpacing = new FieldRule("Spacing (mm)", 0.002);
@@ -43,9 +39,9 @@ internal static class FieldRules
         return high < low ? HighThreshold.Label + ": must be at least the low threshold" : null;
     }
 
-    // ---- Layouts (LayoutsPage): core/src/placement/params.cpp, core/include/loomora_project.h ----
+    // ---- Nail layouts: core/src/placement/params.cpp, core/include/loomora_project.h ----
 
-    // 0 is no maximum on the page; the backend takes 1 to 100000 for a maximum (max_nails).
+    // 0 is no maximum. The backend takes 1 to 100000 for a maximum (max_nails).
     public static readonly FieldRule NailCount = new FieldRule("Number of nails", 0, 100000, Whole: true);
 
     public static readonly FieldRule NailDiameter = new FieldRule("Nail diameter (mm)", 0, 100, OpenMinimum: true);
