@@ -2032,9 +2032,15 @@ def selftest():
     nails = {"frame": 0, "layout": 0, "placement": "outline", "computed_name": "Nails", "count": 200,
              "seed": "a3f19c07e5b2d468"}
     edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
+    geometry = {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
+                "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
+                "fit": "rectangular", "centring": "subject"}
+    adjustments = {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True, "invert": False,
+                   "invert_mode": "auto", "type": "photograph"}
+    composition = {"name": "P", "frame": 0, "layout": 0, "image": 0, "geometry": geometry, "adjustments": adjustments}
 
     def jobs(member):
-        return {"version": 1, "compute_nails": member}
+        return {"version": 1, "compositions": {"0": composition}, "next_composition_id": 1, "compute_nails": member}
 
     def without(doc, member):
         return dict((k, v) for k, v in doc.items() if k != member)
@@ -2044,8 +2050,8 @@ def selftest():
                       ({"version": 1, "layouts": {"0": {"min_distance_mm": 0, "nail_diameter_mm": 1}}}, ["jobs.value"]),
                       (jobs(nails), []),
                       (jobs(dict(nails, image=0)), []),
-                      (jobs(dict(nails, placement="edge", image=0, edge=edge)), []),
-                      (jobs(dict(nails, placement="edge", edge=edge)), ["jobs.missing"]),
+                      (jobs(dict(nails, placement="edge", image=0, composition=0, edge=edge)), []),
+                      (jobs(dict(nails, placement="edge", composition=0, edge=edge)), ["jobs.missing"]),
                       (jobs(without(nails, "count")), ["jobs.missing"]),
                       (jobs(dict(nails, count=4)), ["jobs.value"]),
                       (jobs(dict(nails, count=100001)), ["jobs.value"]),
