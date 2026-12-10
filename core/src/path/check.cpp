@@ -158,6 +158,13 @@ bool inside_support(const format::Polygon &outline, double x, double y, double t
     return outline.contains(x, y) || outline.near_boundary(x, y, tolerance);
 }
 
+// The nails of the request as the nail table of the job.
+void set_nails(const std::vector<format::model::Nail> &from, format::model::NailTable &to) {
+    to = format::model::NailTable(false);
+    for (std::size_t i = 0; i < from.size(); ++i)
+        to.add(from[i]);
+}
+
 } // namespace
 
 std::int32_t check_project(const format::ProjectReader &project, const Request &rq, Checked *out, char *msg,
@@ -209,23 +216,33 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         if (spool == nullptr)
             return refuse(msg, cap, "spools", "no such spool in the project");
 
-        // The nails of the layout: at least 2, and the start nail among them.
-        project.load_nails(out->layout, out->nails);
+        // The nails of the job: the nails of the request when it gives them (research Q5), else those of the layout.
+        // At least 2 of them, and the start nail among them.
+        const bool given = rq.has_nails;
+        if (given)
+            set_nails(rq.nails, out->nails);
+        else
+            project.load_nails(out->layout, out->nails);
         if (out->nails.size() < 2)
-            return refuse(msg, cap, "layout", "at least 2 nails are needed");
-        // The composition (research D1, D6): the nails are stored relative to the support centre,
-        // and the offset moves them to their place on the support. The centre of each one must lie
-        // inside the support (FR-011), as the format requires of a layout on its frame.
-        if (rq.has_composition) {
-            const format::Polygon outline(frame->frame.outline.polyline);
-            const double tolerance = format::limits().nail_in_frame_tolerance_mm;
+            return refuse(msg, cap, given ? "nails" : "layout", "at least 2 nails are needed");
+        // The layout nails are stored relative to the support centre (research D1, D6): the offset of a composition
+        // moves them to their place on the support. The nails of the request are already on the support.
+        if (rq.has_composition && !given) {
             for (std::size_t i = 0; i < out->nails.size(); ++i) {
                 out->nails.x[i] += out->offset_x_mm;
                 out->nails.y[i] += out->offset_y_mm;
+            }
+        }
+        // The centre of each nail must lie inside the support (FR-011), as the format requires of a layout on its
+        // frame. The nails of the request get the same check: no layout check covers them.
+        if (rq.has_composition || given) {
+            const format::Polygon outline(frame->frame.outline.polyline);
+            const double tolerance = format::limits().nail_in_frame_tolerance_mm;
+            for (std::size_t i = 0; i < out->nails.size(); ++i) {
                 if (!inside_support(outline, out->nails.x[i], out->nails.y[i], tolerance)) {
                     const std::string reason =
                         "nail " + json::dec(out->nails.id[i]) + " would leave the support.";
-                    return refuse(msg, cap, "offset", reason.c_str());
+                    return refuse(msg, cap, given ? "nails" : "offset", reason.c_str());
                 }
             }
         }

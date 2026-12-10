@@ -15,7 +15,9 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include "format/codec/nails_codec.hpp"
 #include "format/json/json_in.hpp"
+#include "format/model/layout.hpp"
 #include "format/report.hpp"
 #include "placement/motif.hpp"
 
@@ -28,6 +30,9 @@ namespace json = format::json;
 
 // The entry name of the request text, in the issues of the JSON reader.
 const char kEntry[] = "request";
+
+// The entry name of the nails member, in the issues of the nails codec.
+const char kNailsEntry[] = "nails";
 
 // The longest string accepted for a member that takes one of a few words (mode, resolution, ...).
 const std::size_t kMaxWordBytes = 64;
@@ -282,6 +287,44 @@ void check_vector(const json::Fields &root, Request &r) {
                       "or eulerian_path");
 }
 
+// ---- the nails member (spec 011, Q5) ----
+
+// The nails of the member "nails": an array of nail objects in the layout form of nails.json (project-format 4.3). The
+// codec of nails.json reads them and model::check_nails checks their values, so a nail is accepted here exactly when a
+// layout nail would be. A refusal names the field nails and the first problem found.
+std::vector<format::model::Nail> nails_of(const json::Value &list) {
+    if (!list.IsArray())
+        refuse("nails", "must be an array of nails");
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    w.StartObject();
+    w.Key("nails");
+    list.Accept(w);
+    w.EndObject();
+    json::MemoryByteReader in(out.GetString(), out.GetSize());
+    format::model::NailTable table(false);
+    std::string rule;
+    bool failed = false;
+    try {
+        format::codec::read_nails(in, false, table, kNailsEntry);
+    } catch (const format::FormatError &e) {
+        rule = e.what();
+        failed = true;
+    }
+    if (failed)
+        refuse("nails", rule);
+    format::Report report;
+    format::model::check_nails(table, kNailsEntry, 0u, report);
+    for (std::size_t i = 0; i < report.count(); ++i)
+        if (report.at(i).severity == format::kError)
+            refuse("nails", report.at(i).message);
+    std::vector<format::model::Nail> nails;
+    nails.reserve(table.size());
+    for (std::size_t i = 0; i < table.size(); ++i)
+        nails.push_back(table.get(i));
+    return nails;
+}
+
 // Reads the members of the request text into `r`: the names, defaults and refusals of data-model.md, request table.
 void read_request(const char *text, std::size_t len, Request &r) {
     json::Document doc;
@@ -301,6 +344,12 @@ void read_request(const char *text, std::size_t len, Request &r) {
     const json::Value *start = root.find("start_nail");
     r.has_start_nail = start != nullptr && !json::is_null(*start);
     r.start_nail = r.has_start_nail ? id_of(*start, "start_nail") : 0u;
+
+    // nails: absent means the nails of the layout (research Q5).
+    const json::Value *list = root.find("nails");
+    r.has_nails = list != nullptr;
+    if (r.has_nails)
+        r.nails = nails_of(*list);
 
     // mode: photo (default) or vector (spec 010). The members of the vector mode are checked at the end. algorithm:
     // greedy only (least_squares and metaheuristic are refused).

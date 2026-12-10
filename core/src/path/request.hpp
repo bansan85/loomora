@@ -6,8 +6,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "../../include/loomora.h"
+#include "format/model/layout.hpp"
 #include "path/canvas.hpp"
 
 namespace loomora {
@@ -40,6 +42,8 @@ struct Request {
     std::uint32_t spool;           // the one id of "spools"
     bool has_start_nail;           // false when "start_nail" is null or absent: the first nail of the layout
     std::uint32_t start_nail;
+    bool has_nails;                // true when "nails" is given: its nails replace the nails of the layout
+    std::vector<format::model::Nail> nails; // the nails of "nails", in request order (layout form, nails.json)
     std::uint32_t line_count;      // default 3000
     double max_length_m;           // default 300
     double error_threshold_pct;    // default 1
