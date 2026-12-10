@@ -2397,6 +2397,74 @@ NAILS_SCENARIOS = (
         ]
     ),
 
+    (
+        "nails-edit-saved",
+        "Q42 of spec 011 (FR-014): the count and the brightness of a composition are loaded when it is opened, so a composition saved again keeps them. The count is set on Options and the brightness on step 2 of the composition Test, saved, and read back when Test is opened again.",
+        [
+            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test (photograph) on support Square 50 and zone 1, with its stored count and brightness",
+            "the brightness is nails.brightness-slider (step 2) and the count is nails.count-number (step 4, Options); both are part of the composition and of its fill settings, which nails.save-button stores in the project as it stands",
+            "a set on nails.composition-list chooses the composition and opens it in the wizard at step 1 (section D has no other id to open a row)",
+            "the values are read on the page when Test is opened again: a page that resets them to its defaults (OpenComposition, ShowNumbers) would fail the expect steps, and saving the composition would store the defaults",
+            "no file is written: the values are checked in the project as it stands, after the page reopens the composition"
+        ],
+        ["refgen/basic-solid.loomora"],
+        [
+            {"pick": "refgen/basic-solid.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-nails"},
+            {"set": "nails.composition-list", "value": "Test"},
+            {"invoke": "nails.step-2"},
+            {"set": "nails.brightness-slider", "value": 40},
+            {"expect": "nails.brightness-slider", "value": 40, "timeout_ms": 10000},
+            {"invoke": "nails.step-4"},
+            {"set": "nails.count-number", "value": 37},
+            {"expect": "nails.count-number", "value": 37, "timeout_ms": 10000},
+            {"invoke": "nails.step-5"},
+            {"invoke": "nails.save-button", "timeout_ms": 10000},
+            {"set": "nails.composition-list", "value": "Test"},
+            {"invoke": "nails.step-2"},
+            {"expect": "nails.brightness-slider", "value": 40, "timeout_ms": 10000},
+            {"invoke": "nails.step-4"},
+            {"expect": "nails.count-number", "value": 37, "timeout_ms": 10000}
+        ]
+    ),
+    (
+        "nails-restart-compute",
+        "Q36 of spec 011 and ADR 0044 point 3: a dependent composition is recomputed on use. Its density fill is saved, the application is restarted, and Compute path runs the saved composition with no nails held in memory from an earlier run.",
+        [
+            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test (photograph) on support Square 50 and zone 1",
+            "the fill of Test is set to density on step 3 and stored with nails.save-button; the project is saved with its title changed, so that the file holds the composition (as disabled-features does), and the file validates",
+            "after the restart the project is reopened from the file and Compute path chooses Test (compute.composition-combo): Start computation is enabled and the run finishes, so the run recomputes the density nails from the saved fill",
+            "before the change of Q36 the run was refused after the restart, because the nails of the last run were held in memory only"
+        ],
+        ["refgen/basic-solid.loomora"],
+        [
+            {"pick": "refgen/basic-solid.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-nails"},
+            {"set": "nails.composition-list", "value": "Test"},
+            {"invoke": "nails.step-3"},
+            {"set": "nails.fill-option-density", "value": True},
+            {"expect": "nails.fill-option-density", "value": True, "timeout_ms": 10000},
+            {"invoke": "nails.step-5"},
+            {"invoke": "nails.save-button", "timeout_ms": 10000},
+            {"set": "project.title-box", "value": "Living room saved"},
+            {"invoke": "project.save-button", "timeout_ms": 10000},
+            {"expect_file": "refgen/basic-solid.loomora", "check": "validate"},
+            {"restart": True},
+            {"pick": "refgen/basic-solid.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room saved", "timeout_ms": 10000},
+            {"go": "shell.nav-compute"},
+            {"set": "compute.composition-combo", "value": "Test"},
+            {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
+            {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+            {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000}
+        ]
+    ),
+
 )
 
 

@@ -1,0 +1,37 @@
+{
+  "name": "nails-restart-compute",
+  "description": "Q36 of spec 011 and ADR 0044 point 3: a dependent composition is recomputed on use. Its density fill is saved, the application is restarted, and Compute path runs the saved composition with no nails held in memory from an earlier run.",
+  "assumptions": [
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test (photograph) on support Square 50 and zone 1",
+    "the fill of Test is set to density on step 3 and stored with nails.save-button; the project is saved with its title changed, so that the file holds the composition (as disabled-features does), and the file validates",
+    "after the restart the project is reopened from the file and Compute path chooses Test (compute.composition-combo): Start computation is enabled and the run finishes, so the run recomputes the density nails from the saved fill",
+    "before the change of Q36 the run was refused after the restart, because the nails of the last run were held in memory only"
+  ],
+  "files": [
+    "refgen/basic-solid.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic-solid.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.composition-list", "value": "Test"},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-density", "value": true},
+    {"expect": "nails.fill-option-density", "value": true, "timeout_ms": 10000},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.save-button", "timeout_ms": 10000},
+    {"set": "project.title-box", "value": "Living room saved"},
+    {"invoke": "project.save-button", "timeout_ms": 10000},
+    {"expect_file": "refgen/basic-solid.loomora", "check": "validate"},
+    {"restart": true},
+    {"pick": "refgen/basic-solid.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room saved", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"set": "compute.composition-combo", "value": "Test"},
+    {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000}
+  ]
+}
