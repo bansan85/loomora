@@ -698,7 +698,7 @@ void check_placement_objects(const Value &n, const std::string &placement, const
 // Checks compute_nails: the ids, the count and the seed, the placement, the picture and the object the placement needs,
 // the computed name and the fill against the picture (ADR 0025, 0026, 0028, 0033 and 0044). The members an old file
 // lacks are supplied by complete_compute_nails, except count and seed, which are never supplied (ADR 0033, point 6).
-// The composition (ADR 0035) is an id here; validate prunes it when no composition has that id. `kinds` is the picture
+// The composition (ADR 0035) is an id here: validate prunes it when no composition has that id. `kinds` is the picture
 // kind of each complete composition (picture_kinds).
 void check_compute_nails(const Value &n, const std::string &path, const PictureKinds &kinds) {
     object_at(n, path);
