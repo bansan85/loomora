@@ -8,7 +8,7 @@
 
 One Nails page with a five-step wizard replaces the Nail layouts, Composition and Compute nails pages. The rules of ADR 0044 decide where nails live:
 
-- A zone-only fill (outline, grid, file import) stores its nails in the layout (the zone). Every composition that uses the zone shares them with its offset.
+- A zone-only fill (outline, grid, file import) stores its nails in the layout (the zone). Every composition that uses the zone shares them, shifted by the zone offset.
 - A picture-dependent fill (along the contour of the picture, density, motif, grid following the contours) is computed from its composition when needed. The project file stores only its settings. Same inputs and seed give the same nails (ADR 0034).
 
 The technical approach keeps the backend rules in the C++ core (principle II) and the page in WinUI 3. The core gains a composition-aware check of the fill settings and of the storage rule. The UI computes picture-dependent nails with the existing placement run, and passes them to Compute path as it does today. The file format keeps version 1.0. Files written before this change are not converted (ADR 0044).
