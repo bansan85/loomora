@@ -110,9 +110,11 @@ internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm,
 // MotifJson is the object of the layout member `motif` (spec 010, contracts/motif-layout.md section 1: the pattern token and the
 // one parameter object of that pattern), stored with the nails. Null keeps the motif the layout holds. ClearsMotif removes it
 // (the nails were placed by a method that has no motif) and is ignored when MotifJson is set.
+// WritesNails false keeps the nails of the layout: the nails of the edit are ignored and nothing is staged for them. Only a
+// zone-only fill writes nails (ADR 0044).
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
                                   double NailDiameterMm, int MaxNails = 0, string? ZoneJson = null, string? MotifJson = null,
-                                  bool ClearsMotif = false);
+                                  bool ClearsMotif = false, bool WritesNails = true);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
 // line, then warnings) and, on a refusal, the reason in one sentence.
@@ -322,6 +324,10 @@ internal sealed class LayoutStore
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return ensured;
+        // A save that writes no nails carries none: the nails of the layout are left as they are.
+        using NailSet? none = edit.WritesNails ? null : NailSet.Empty();
+        if (none != null)
+            edit = edit with { Nails = none };
         // The nails against the zone and the maximum of the layout, by the backend, before anything is staged. The maximum is
         // the number a computation places and what the table may grow to: lowering it below the nails a layout already holds
         // is allowed (the next computation replaces them), adding nails beyond it is not.
@@ -467,8 +473,12 @@ internal sealed class LayoutStore
             if (!stored.Succeeded)
                 failure = stored;
         }
-        nails.MarkCommitted();
-        session.StageNails(existing.Id, nails);
+        // The staged nails of a layout are its own nails: a save that writes none stages nothing.
+        if (edit.WritesNails)
+        {
+            nails.MarkCommitted();
+            session.StageNails(existing.Id, nails);
+        }
         return failure == null ? SessionResult.Ok() : WithUnchanged(failure, NailsKept);
     }
 
