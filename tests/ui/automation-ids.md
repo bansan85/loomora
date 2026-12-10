@@ -20,7 +20,7 @@ Not covered by this list, on purpose:
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `nails.refusal-text` (Assertive), `nails.report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
 The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
@@ -38,11 +38,10 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItemHeader | `shell.nav-header-inputs` | Text | Inputs |
 | NavigationViewItem "Supports" | `shell.nav-supports` | ListItem | Supports |
 | NavigationViewItem "Images" | `shell.nav-images` | ListItem | Images |
-| NavigationViewItem "Nail layouts" | `shell.nav-layouts` | ListItem | Nail layouts |
 | NavigationViewItem "Spools" | `shell.nav-spools` | ListItem | Spools |
 | NavigationViewItemHeader | `shell.nav-header-computation` | Text | Computation |
 | NavigationViewItem "Network" | `shell.nav-network` | ListItem | Network |
-| NavigationViewItem "Compute nails" | `shell.nav-compute-nails` | ListItem | Compute nails |
+| NavigationViewItem "Nails" | `shell.nav-nails` | ListItem | Nails |
 | NavigationViewItem "Compute path" | `shell.nav-compute` | ListItem | Compute path |
 | NavigationViewItemHeader | `shell.nav-header-realisation` | Text | Realisation |
 | NavigationViewItem "Workshop" | `shell.nav-workshop` | ListItem | Workshop |
@@ -145,60 +144,21 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 
 The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is replaced by the Back button.
 
-## Composition (`composition.`)
-
-Source: `ui/modern/windows-winui3/Prototype/Pages/CompositionPage.xaml` and `CompositionPage.List.cs` (the list and its row menu). The Composition tab has two views: the list of the compositions, which it shows first, and the editor of one composition, which replaces the list: Edit… in the menu of a row, or +. Back returns to the list without saving; Save keeps the editor open. The sections and the stage of the editor keep their ids (the Job stage section below).
-
-| Control | Id | Role | Accessible name |
-|---------|----|------|-----------------|
-| ListView `CompositionList` | `composition.list` | List | Compositions (a click on a row does nothing: Edit and Remove are in the menu of the row) |
-| Button "..." of a row | `composition.composition<N>-actions-button` | Button | Edit or remove <name of the composition> (`<N>` is the identifier of the composition; disabled with the reason as help text when the project is light) |
-| MenuFlyoutItem "Edit…" (row menu, created in code) | `composition.edit-menu-item` | MenuItem | Edit (opens the editor of the composition) |
-| MenuFlyoutItem "Remove" (row menu, created in code) | `composition.remove-menu-item` | MenuItem | Remove (removes the composition; the dependents dialog asks first when results were computed from it) |
-| Button "+" | `composition.add-button` | Button | Add composition (opens the editor on a new composition, named with the first free default name) |
-| Button "Back to the compositions" | `composition.back-to-the-compositions-button` | Button | Back to the compositions (leaves the editor without saving it) |
-| StackPanel `Rail` | `composition.rail-panel` | Group | Composition steps (the six numbered sections of the editor, in Tab order) |
-| ComboBox `LayoutBox` | `composition.layout-combo` | ComboBox | Nail layout |
-| NumberBox `XBox` | `composition.x-box` | NumberBox | x in millimetres (the offset of the chosen layout) |
-| NumberBox `YBox` | `composition.y-box` | NumberBox | y in millimetres (the offset of the chosen layout) |
-| ComboBox `ImageBox` | `composition.image-combo` | ComboBox | Image |
-| NumberBox `ImageXBox` | `composition.image-x-box` | NumberBox | Image x in millimetres |
-| NumberBox `ImageYBox` | `composition.image-y-box` | NumberBox | Image y in millimetres |
-| Button `RotateLeftButton` | `composition.rotate-left-button` | Button | Rotate left |
-| Button `RotateRightButton` | `composition.rotate-right-button` | Button | Rotate right |
-| ToggleButton `MirrorHorizontalButton` | `composition.mirror-horizontal-button` | Button | Mirror horizontal |
-| ToggleButton `MirrorVerticalButton` | `composition.mirror-vertical-button` | Button | Mirror vertical |
-| Slider `RotationSlider` | `composition.rotation-slider` | Slider | Rotation |
-| SizeSlider `ZoomSlider` | `composition.zoom-slider` | Slider | Size |
-| Slider `BrightnessSlider` | `composition.adjust-brightness-slider` | Slider | Brightness |
-| Slider `ContrastSlider` | `composition.adjust-contrast-slider` | Slider | Contrast |
-| Slider `GammaSlider` | `composition.adjust-gamma-slider` | Slider | Gamma |
-| Slider `BlurSlider` | `composition.adjust-blur-slider` | Slider | Blur |
-| Slider `ThresholdSlider` | `composition.adjust-threshold-slider` | Slider | Threshold (off until the slider is moved) |
-| CheckBox `GrayscaleCheck` | `composition.adjust-grayscale-check` | CheckBox | Grayscale |
-| CheckBox `InvertCheck` | `composition.adjust-invert-check` | CheckBox | Invert |
-| TextBox `NameBox` | `composition.name-box` | TextBox | Composition name |
-| Button `SaveButton` | `composition.save-button` | Button | Save composition |
-| TextBlock `StatusText` | `composition.status-text` | Text | the result of the last action, or the next step (live region) |
-| Button `RenameButton` | `composition.rename-button` | Button | Rename composition |
-| Button `DeleteButton` | `composition.delete-button` | Button | Delete composition |
-| TextBlock `EmptyText` | `composition.empty-text` | Text | what to choose first while no layout is chosen |
-
 ## Job stage (`imgedit.`)
 
-Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
+Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Nails and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
 
-On the Composition tab and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`, as the support editor); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Composition tab).
+On the Nails page and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`, as the support editor); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Composition tab).
 
-The outline of the picture on the Composition tab and its eight handles are drawn in `DrawingStyle.PictureColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
+The outline of the picture on the Nails page and its eight handles are drawn in `DrawingStyle.PictureColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
-| TextBlock `ZoomText` (of the strip `ViewTools`, in the stage of the Composition tab and of the read-only previews) | `composition.stage-zoom-text`, `nails.stage-zoom-text`, `compute.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; the prefix is the page's (`JobStage.ViewIdPrefix`): the Composition tab, the preview of Compute nails, the preview of Compute path |
-| Button `ZoomOutButton` (strip `ViewTools`) | `composition.zoom-out-button`, `nails.zoom-out-button`, `compute.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
-| Button `ZoomInButton` (strip `ViewTools`) | `composition.zoom-in-button`, `nails.zoom-in-button`, `compute.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (strip `ViewTools`) | `composition.reset-view-button`, `nails.reset-view-button`, `compute.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
+| TextBlock `ZoomText` (of the strip `ViewTools`, in the stage of the Nails page and of the read-only previews) | `nails.stage-zoom-text`, `compute.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; the prefix is the page's (`JobStage.ViewIdPrefix`): the Nails page, the preview of Compute path |
+| Button `ZoomOutButton` (strip `ViewTools`) | `nails.zoom-out-button`, `compute.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (strip `ViewTools`) | `nails.zoom-in-button`, `compute.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (strip `ViewTools`) | `nails.reset-view-button`, `compute.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
 | Button `RotateLeftButton` (added id) | `imgedit.rotate-left-button` | Button | Rotate left |
 | Button `RotateRightButton` (added id) | `imgedit.rotate-right-button` | Button | Rotate right |
 
@@ -259,54 +219,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button `SaveButton` | `supports.save-support-button` | Button | Add support (a new support) or Save support (an existing one), both shown as OK |
 | Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
 
-## Nail layouts (`layouts.`)
-
-Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
-
-| Control | Id | Role | Accessible name |
-|---------|----|------|-----------------|
-| Button "Back to the nail layouts" | `layouts.back-to-the-nail-layouts-button` | Button | Back to the nail layouts |
-| InfoBar `StatusBar` | `layouts.status-bar` | Group | Nail layouts status |
-| ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project (a click on a row does nothing: Edit and Delete are in the menu of the row) |
-| Button "..." of a row | `layouts.layout<N>-actions-button` | Button | Edit or delete <name of the layout> (`<N>` is the identifier of the layout; opens the menu below; disabled with the reason as help text when the project is light, the layout is on a 3D support or an operation is running) |
-| MenuFlyoutItem "Edit..." (row menu, created in code) | `layouts.edit-menu-item` | MenuItem | Edit (opens the editor of the layout) |
-| MenuFlyoutItem "Delete" (row menu, created in code) | `layouts.delete-menu-item` | MenuItem | Delete (removes the layout; the dependents dialog asks first when results were computed from it) |
-| Button "+" (tooltip Add layout) | `layouts.add-layout-button` | Button | Add layout (opens the editor of a new layout; disabled, with the reason as help text, with no project, in a light project or with no 2D support) |
-| TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
-| ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
-| LayoutStage `LayoutPreview` (canvas) | `layouts.layout-preview-canvas` | Image | Layout preview, the shape can be resized with its handles, the view can be zoomed and moved (the support, the shape of the layout and its nails on millimetre rulers, as the support editor draws its stage; a wide page, from 960 px, puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
-| TextBlock `ZoomText` (in the stage) | `layouts.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; it is reset when another editor is opened |
-| Button `ZoomOutButton` (in the stage) | `layouts.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
-| Button `ZoomInButton` (in the stage) | `layouts.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (in the stage) | `layouts.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
-| Polygon (in the stage) | `layouts.support-outline` | Image | Support outline, solid line |
-| Polygon (in the stage) | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
-| Path (in the stage) | `layouts.nails-dots` | Image | Nails of the layout, dots |
-| Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`; a single-size shape writes its one field, `shape.diameter-number` or `shape.side-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
-| TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
-| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
-| Button "Choose CSV file…" (under the shape panel, shown only for the shape CSV coordinates) | `layouts.choose-csv-file-button` | Button | Choose CSV file (runs the table import with the support of this layout chosen; the nails of the file become a new layout of that support, and the editor closes; disabled, with the reason as help text, in a light project) |
-| TextBlock (under the button) | `layouts.csv-hint-text` | Text | Nails come from a table file (CSV, TSV, JSON, SVG or DXF). They are added as a new layout of this support. |
-| NumberBox `OffsetXBox` | `layouts.offset-x-number` | Spinner/Edit | x (mm): the position of the layout on its support, x to the right; stored with the layout after the check, the stored position is shown when a value is refused; disabled for a new layout |
-| NumberBox `OffsetYBox` | `layouts.offset-y-number` | Spinner/Edit | y (mm): the position of the layout on its support, y downwards; as x (mm) |
-| Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Maximum number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
-| NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Maximum number of nails |
-| NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
-| TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
-| Button `SaveButton` | `layouts.save-layout-button` | Button | Add layout for a new layout, Save layout for an existing one, both with the content "OK" |
-
-The import dialog of "Import table" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). Choose CSV file opens it with the support of the layout chosen. The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
-
-| Control | Id | Role | Accessible name |
-|---------|----|------|-----------------|
-| ComboBox | `layouts.import-frame-combo` | ComboBox | Support of the imported layout |
-| Button "Choose table file…" | `layouts.import-file-button` | Button | Choose table file |
-| TextBlock | `layouts.import-file-text` | Text | name of the picked file, or No file chosen |
-| TextBlock | `layouts.import-summary-text` | Text | text shown |
-| StackPanel of the errors | `layouts.import-issues-list` | Group | Errors of the file |
-| Button (primary) "Import" | `layouts.import-confirm-button` | Button | Import |
-| Button (close) "Cancel" | `layouts.import-cancel-button` | Button | Cancel |
-
 ## Spools (`spools.`)
 
 Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
@@ -344,40 +256,37 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 | Button "Disconnect" | `network.disconnect-button` | Button | Disconnect |
 | ToggleSwitch "Remote TLS" | `network.remote-tls-toggle` | Toggle | Remote TLS |
 
-## Compute nails (`nails.`)
+## Nails (`nails.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
+Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.Stage.cs` (the stage of the wizard) and `NailsPage.Fills.cs` (the fill list). The page replaces the Nail layouts, Composition and Compute nails pages of spec 011 (ADR 0044), whose ids are removed. The page shows the list of the compositions and of the zones first. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the wizard at step 1, and `nails.add-button` opens the wizard on a new composition. The wizard has five steps, shown with the stage.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| TextBlock `StatusText` | `nails.status-text` | Text | the text itself: the refusal of the last save of the parameters, then why they cannot be saved (the outcome of the last Generate nails is in `nails.run-result-text`) |
-| ComboBox `CompositionBox` | `computenails.composition-combo` | ComboBox | Composition |
-| TextBlock `CompositionSummaryText` | `computenails.composition-summary` | Text | the text itself: the name, the support size, the layout and the rotation of the chosen composition (collapsed without one) |
-| TextBlock "Placement" | `nails.placement-heading` | Text | Placement |
-| RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement (the four placements, one list, one selection) |
-| RadioButton "Nails evenly spaced around the outline" | `nails.placement-outline-radio` | RadioButton | Nails evenly spaced around the outline (always enabled; disabled radios keep their id and give the reason as help text) |
-| RadioButton "Along the contour of the shape" | `nails.placement-edges-radio` | RadioButton | Along the contour of the shape (enabled for solid shapes only) |
-| RadioButton "Nails denser where the picture is dark" | `nails.placement-density-radio` | RadioButton | Nails denser where the picture is dark (enabled for photographs only) |
-| RadioButton "Nails on a regular grid across the shape" | `nails.placement-mesh-radio` | RadioButton | Nails on a regular grid across the shape (enabled for solid shapes only) |
-| ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
-| NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
-| NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |
-| TextBlock `SobelReasonText` | `nails.sobel-threshold-reason` | Text | Why the thresholds are disabled: "Low and high thresholds apply to Canny only, and Sobel keeps their values." (shown for Sobel with the edge placement only) |
-| NumberBox `ThresholdBox` | `nails.black-white-threshold-number` | Spinner/Edit | Black and white threshold (0 to 255; shown for a photograph with the singular-point placement only; its first value is the automatic one of the picture) |
-| ComboBox `DensityMethodBox` | `nails.density-method-combo` | ComboBox | Density method |
-| NumberBox `DensityBox` | `nails.density-number` | Spinner/Edit | Density (%) |
-| ComboBox `MeshBox` | `nails.mesh-combo` | ComboBox | Mesh |
-| NumberBox `GridSpacingBox` | `nails.grid-spacing-number` | Spinner/Edit | Grid spacing (mm) |
-| CheckBox `MeshContoursCheck` | `nails.mesh-contours-check` | CheckBox | Take the contours into account (checked by default; the mesh of a solid shape follows its contours, ADR 0036) |
-| TextBlock (hint) | `nails.replace-text` | Text | Where the generated nails go: they replace those of the nail layout of the composition (its number of nails, zone and minimum distance are set on the Nail layouts page) |
-| TextBlock `SeedText`, shows "Seed: " and the 16 hex digits of the seed of compute_nails (collapsed without a project) | `nails.seed-text` | Text | the text itself |
-| TextBlock `NotSavedText`, shows "Saved in the project: the composition, the placement and its parameters." | `nails.not-saved-text` | Text | What is saved |
-| Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_validate` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
-| TextBlock `RunResultText` | `nails.run-result-text` | Text | The outcome of the last Generate nails (the report, the stop text, the refusal), beside the button |
-| JobStage `Preview` (read-only, the Composition stage) | `nails.preview` | Image | Preview of the image, the support and the nails: the composition as the Composition tab shows it |
-| TextBlock `GenerateReasonText` | `nails.generate-reason-text` | Text | Why Generate nails is disabled (the message of the check, beside the button) |
-| ProgressBar `RunProgress` | `nails.run-progress-bar` | ProgressBar | Nails placed (shown while Generate nails runs; the same button then reads Stop) |
-| TextBlock `RunProgressText` | `nails.run-progress-text` | Text | Progress of Generate nails ("done of requested nails placed") |
+| Button `+` of the list | `nails.add-button` | Button | Add composition (opens the wizard on a new composition) |
+| ListView `CompositionList` | `nails.composition-list` | List | Compositions (name, support, zone, picture, fill, storage) |
+| ListView `ZoneList` | `nails.zone-list` | List | Zones (name, support, offset, number of compositions that use the zone) |
+| Button of the step rail | `nails.step-1` to `nails.step-5` | Button | Source, Zone and picture, Fill, Options, Generate (in the order of the steps) |
+| Button "Back" | `nails.back-button` | Button | Back |
+| Button "Next" | `nails.next-button` | Button | Next |
+| RadioButton (step 1) | `nails.support-option-a`, `nails.support-option-b` | RadioButton | Support A, Support B (the first and the second support of the project) |
+| RadioButton (step 1) | `nails.picture-option-photograph`, `nails.picture-option-solid`, `nails.picture-option-none` | RadioButton | Photograph, Solid shapes, No picture |
+| RadioButton (step 2) | `nails.zone-option-<zone id>`, `nails.zone-option-new` | RadioButton | Name of a stored zone of the support (read only), New zone |
+| RadioButton (step 2) | `nails.shape-option-rectangle`, `nails.shape-option-circle`, `nails.shape-option-file` | RadioButton | Rectangle, Circle, From file |
+| NumberBox (step 2) | `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Width (or diameter) in millimetres, Height in millimetres |
+| NumberBox (step 2) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | x in millimetres, y in millimetres (offset of the zone) |
+| Slider (step 2) | `nails.brightness-slider` | Slider | Brightness of the picture |
+| RadioButton (step 3) | `nails.fill-option-outline`, `nails.fill-option-grid`, `nails.fill-option-edge`, `nails.fill-option-density`, `nails.fill-option-motif`, `nails.fill-option-mesh` | RadioButton | Outline, Grid, Edge, Density, Motif, Mesh (grid following the contours). A disabled fill gives its reason as help text |
+| RadioButton (step 3) | `nails.density-option-blue`, `nails.density-option-voronoi`, `nails.density-option-poisson` | RadioButton | Blue noise, Voronoi halftoning, Poisson |
+| RadioButton (step 3) | `nails.motif-option-hatching`, `nails.motif-option-triangulation` | RadioButton | Hatching, Triangulation |
+| NumberBox (step 3) | `nails.grid-spacing-number` | NumberBox | Grid spacing in millimetres |
+| NumberBox (step 4) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000), Nail diameter in millimetres, Minimum distance in millimetres |
+| Button "Generate nails" (step 5) | `nails.generate-button` | Button | Generate nails |
+| Button "Save" (step 5) | `nails.save-button` | Button | Save |
+| TextBlock (step 5) | `nails.storage-text` | Text | Storage note of the fill: stored in the zone, or nothing is stored |
+| TextBlock | `nails.summary-text` | Text | Summary line: the support, the zone, the picture and the fill of the composition |
+| TextBlock | `nails.zone-note-text` | Text | Note on the zone (its use by the compositions) |
+| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, of Generate nails or of Save, shown beside the button |
+| TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
 
 ## Compute path (`compute.`)
 
