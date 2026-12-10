@@ -542,7 +542,9 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
     placement::MotifPlacement placed;
     placement::Refusal refusal;
     if (!placement::place_motif(solid_picture_of(shapes), motif, min_distance_um, placed, refusal)) {
-        if (refusal.code != placement::RefusalCode::kNoStringFits) {
+        // A pattern with no string or no nail in the shape adds no candidate and does not refuse the run.
+        if (refusal.code != placement::RefusalCode::kNoStringFits &&
+            refusal.code != placement::RefusalCode::kNoNailInShape) {
             result.has_refusal = true;
             result.refusal = refusal;
         }
@@ -1346,8 +1348,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
                 any_in_shape = shape_holding(s.v_shapes, static_cast<double>(nails[i].centre.x),
                                              static_cast<double>(nails[i].centre.y)) < s.v_shapes.size();
             if (!any_in_shape)
-                return refuse_vector(placement::RefusalCode::kNoNailInShape, "no nail of the layout lies in the shape",
-                                     msg, cap);
+                return refuse_vector(placement::RefusalCode::kNoNailInShape, placement::kNoNailInShapeReason, msg,
+                                     cap);
         }
         // A contour layout run (FR-019 b, research O-5 option A): the run places the nails of the pattern on the shapes
         // of the picture with the parameters of the request, keeps every layout nail and adds the candidates that lie

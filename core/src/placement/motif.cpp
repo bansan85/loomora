@@ -836,6 +836,9 @@ bool place_hatching(const Picture &picture, const HatchingParams &params,
             edges.push_back(edge);
         }
     }
+    // Lines cross the shape, but every chord is shorter than the minimum distance: no nail lies in the shape.
+    if (edges.empty() && dropped > 0)
+        return refuse(refusal, RefusalCode::kNoNailInShape, kNoNailInShapeReason);
     if (!check_hatching_lines(edges.size(), refusal))
         return false;
     out.nails = table.nails();
