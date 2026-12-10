@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1150,4 +1151,119 @@ TEST_CASE("vector request: the solid-shapes type is read from the picture of the
         CHECK(message.find("not solid shapes") == std::string::npos);
         loomora_project_close(project);
     }
+}
+
+// ---- nails of the layout (spec 011, task T006, research R1) ----
+// The path job reads the nails of its layout from the project (check.cpp, load_nails). The tests below give
+// the job a layout of known nails and check which nails the job uses.
+
+namespace {
+
+const unsigned kListedNailCount = 24;
+
+// A boundary nail of diameter 2 mm at (x, y) mm.
+loomora_nail nail_at(uint32_t id, double x, double y) {
+    loomora_nail n = loomora_nail();
+    n.id = id;
+    n.kind = 1;
+    n.x = x;
+    n.y = y;
+    n.diameter = 2.0;
+    return n;
+}
+
+// The nails of the listed layout, in ascending identifier order: identifier 2 * i + 1 at the angle of the
+// i-th nail of the 240 mm circle of the reference project. The first nail is at (first_x_mm, 0) mm instead.
+std::vector<loomora_nail> listed_nails(double first_x_mm) {
+    std::vector<loomora_nail> nails;
+    nails.push_back(nail_at(1u, first_x_mm, 0.0));
+    for (unsigned i = 1; i < kListedNailCount; ++i) {
+        const double a = 2.0 * path_reference::kPi * i / kListedNailCount;
+        const double x = path_reference::round3(path_reference::kNailRadiusMm * std::cos(a));
+        const double y = path_reference::round3(path_reference::kNailRadiusMm * std::sin(a));
+        nails.push_back(nail_at(2u * i + 1u, x, y));
+    }
+    return nails;
+}
+
+// Builds the reference project, adds a layout of `nails` on its frame and makes compute_path use that
+// layout. Saves the project to `path` and opens it read-only into *project. *ids holds the job identifiers.
+bool open_with_listed_nails(const std::string &path, const std::vector<loomora_nail> &nails,
+                            path_reference::Ids *ids, loomora_project **project) {
+    *project = nullptr;
+    loomora_editor *editor = nullptr;
+    if (path_reference::build_reference_project(&editor, path_reference::kSmallNailCount, ids) != 0)
+        return false;
+    const bool added = loomora_editor_add_layout(editor, ids->frame, "{\"name\":\"Listed nails\"}", &nails[0],
+                                                 nails.size(), &ids->layout) == 0;
+    const bool built = added && path_reference::set_compute(editor, *ids) == 0;
+    const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;
+    loomora_editor_close(editor);
+    if (!saved)
+        return false;
+    loomora_report *report = nullptr;
+    const int32_t rc = loomora_project_open_path(path.c_str(), nullptr, nullptr, project, &report);
+    loomora_report_free(report);
+    return rc == 0 && *project != nullptr;
+}
+
+} // namespace
+
+TEST_CASE("path job: the start nail and every step are nails of the layout", "[path][nails]") {
+    fstest::ScratchDir dir("path-api-listed-nails");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_with_listed_nails(dir.file("listed.loomora"), listed_nails(240.0), &ids, &project));
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    run_to_end(job);
+
+    // The start nail is null in the request: the first nail of the layout, which is identifier 1.
+    rapidjson::Document settings;
+    settings.Parse(settings_text(job).c_str());
+    REQUIRE_FALSE(settings.HasParseError());
+    CHECK(settings["start_nail"].GetUint() == 1u);
+
+    std::set<uint32_t> listed;
+    for (unsigned i = 0; i < kListedNailCount; ++i)
+        listed.insert(2u * i + 1u);
+    const int64_t n = loomora_path_job_step_count(job);
+    REQUIRE(n == 11);
+    std::vector<loomora_step> steps(static_cast<std::size_t>(n));
+    REQUIRE(loomora_path_job_read_steps(job, 0, steps.size(), &steps[0]) == n);
+    CHECK(steps[0].nail == 1u);
+    for (std::size_t i = 0; i < steps.size(); ++i)
+        CHECK(listed.count(steps[i].nail) == 1u); // even identifiers belong to the fixture layout
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path job: a nail list that differs in one nail gives a different job", "[path][nails]") {
+    fstest::ScratchDir dir("path-api-listed-differs");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_with_listed_nails(dir.file("listed.loomora"), listed_nails(240.0), &ids, &project));
+    loomora_path_job *first = nullptr;
+    loomora_path_job *second = nullptr;
+    REQUIRE(create_job(project, ids, 10, &first) == 0);
+    REQUIRE(create_job(project, ids, 10, &second) == 0);
+    run_to_end(first);
+    run_to_end(second);
+    const std::string text = result_text(first, kName, path_reference::kCreatedAt);
+    CHECK(result_text(second, kName, path_reference::kCreatedAt) == text); // same list, same job
+    loomora_path_job_free(first);
+    loomora_path_job_free(second);
+    loomora_project_close(project);
+
+    // The same list with its first nail moved from 240 mm to 200 mm on the x axis.
+    path_reference::Ids moved_ids;
+    loomora_project *moved = nullptr;
+    REQUIRE(open_with_listed_nails(dir.file("moved.loomora"), listed_nails(200.0), &moved_ids, &moved));
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(moved, moved_ids, 10, &job) == 0);
+    run_to_end(job);
+    CHECK(result_text(job, kName, path_reference::kCreatedAt) != text);
+    loomora_path_job_free(job);
+    loomora_project_close(moved);
 }
