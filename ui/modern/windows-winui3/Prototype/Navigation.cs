@@ -1,4 +1,4 @@
-// Navigation model of the prototype: the three parts, the 14 sections and their pages.
+// Navigation model of the prototype: the three parts, the 12 sections and their pages.
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype.Pages;
@@ -35,7 +35,7 @@ internal sealed record Section(string Tag, string Title, Part? Part, bool Planne
 
 internal static class Navigation
 {
-    // Inputs: the data entered once (images, supports, nail layouts, spools). Computation: the jobs built from them.
+    // Inputs: the data entered once (images, supports, spools). Computation: the jobs built from them.
     public static readonly Part Inputs = new Part("inputs", "Inputs", PartState.InProgress);
     public static readonly Part Computation = new Part("computation", "Computation", PartState.NotStarted);
     public static readonly Part Realisation = new Part("realisation", "Realisation", PartState.NotStarted);
@@ -47,11 +47,9 @@ internal static class Navigation
         new Section("project", "Home", null, false, typeof(HomePage)),
         new Section("supports", "Supports", Inputs, false, typeof(SupportsPage)),
         new Section("images", "Images", Inputs, false, typeof(ImagesPage)),
-        new Section("layouts", "Nail layouts", Inputs, false, typeof(LayoutsPage)),
         new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
         new Section("network", "Network", Computation, false, typeof(NetworkPage)),
-        new Section("composition", "Composition", Computation, false, typeof(CompositionPage)),
-        new Section("computenails", "Compute nails", Computation, false, typeof(ComputeNailsPage)),
+        new Section("nails", "Nails", Computation, false, typeof(NailsPage)),
         new Section("compute", "Compute path", Computation, false, typeof(ComputePage)),
         new Section("workshop", "Workshop", Realisation, false, typeof(WorkshopPage)),
         new Section("positioning", "Nail positioning", Realisation, false, typeof(PositioningPage)),

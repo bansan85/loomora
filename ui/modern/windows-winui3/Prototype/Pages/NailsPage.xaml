@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.NailsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype">
+
+    <!-- The Nails page (spec 011, ADR 0044, contracts/nails-page.md). Two views: the list of the zones and the compositions, and the
+         wizard of five steps (source, zone and picture, fill, options, generate). The stage shows the support, the zone, the nails
+         and the picture on every step. Wide (the page is 960 px or more): the rail of the steps is beside the stage. Narrow: the
+         rail goes under the stage. The state changes only the placement of the blocks (ApplyLayout). -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- The reason of a refusal, or the outcome of a delete or a save: shown beside the actions. -->
+        <TextBlock x:Name="RefusalText" Grid.Row="0" Margin="24,8,24,0" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+                   AutomationProperties.AutomationId="nails.refusal-text" />
+
+        <Grid Grid.Row="1">
+            <!-- The list: + starts a wizard. A row of compositions opens it for editing. A zone is deleted with its button. -->
+            <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+                    <TextBlock Text="A nail set is a zone with a fill. A zone that a fill stores is shared by every composition that uses it."
+                               Style="{StaticResource Lead}" TextWrapping="Wrap" />
+                    <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
+                            HorizontalAlignment="Left" Click="Add_Click"
+                            AutomationProperties.Name="Add nails"
+                            ToolTipService.ToolTip="Add nails"
+                            AutomationProperties.AutomationId="nails.add-button" />
+                    <TextBlock Text="Compositions" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <ListView x:Name="CompositionList" SelectionMode="Single" MaxHeight="240" DisplayMemberPath="Text"
+                              SelectionChanged="CompositionList_SelectionChanged"
+                              AutomationProperties.Name="Compositions"
+                              AutomationProperties.HelpText="Select a composition to edit it."
+                              AutomationProperties.AutomationId="nails.composition-list" />
+                    <TextBlock Text="Zones" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <ListView x:Name="ZoneList" SelectionMode="Single" MaxHeight="240" DisplayMemberPath="Text"
+                              SelectionChanged="ZoneList_SelectionChanged"
+                              AutomationProperties.Name="Zones"
+                              AutomationProperties.AutomationId="nails.zone-list" />
+                    <Button x:Name="DeleteZoneButton" Content="Delete zone" IsEnabled="False" Click="DeleteZone_Click"
+                            AutomationProperties.Name="Delete zone"
+                            AutomationProperties.AutomationId="nails.zone-delete-button" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- The wizard: the step buttons, the stage and the rail of the chosen step, then the summary and Back and Next. -->
+            <ScrollViewer x:Name="WizardScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled" Padding="24,8,24,24">
+                <StackPanel Spacing="24">
+                    <StackPanel Orientation="Horizontal" Spacing="8" AutomationProperties.Name="Nails steps">
+                        <Button Content="1 Source" Tag="1" Click="Step_Click"
+                                AutomationProperties.Name="Step 1, source"
+                                AutomationProperties.AutomationId="nails.step-1" />
+                        <Button Content="2 Zone and picture" Tag="2" Click="Step_Click"
+                                AutomationProperties.Name="Step 2, zone and picture"
+                                AutomationProperties.AutomationId="nails.step-2" />
+                        <Button Content="3 Fill" Tag="3" Click="Step_Click"
+                                AutomationProperties.Name="Step 3, fill"
+                                AutomationProperties.AutomationId="nails.step-3" />
+                        <Button Content="4 Options" Tag="4" Click="Step_Click"
+                                AutomationProperties.Name="Step 4, options"
+                                AutomationProperties.AutomationId="nails.step-4" />
+                        <Button Content="5 Generate" Tag="5" Click="Step_Click"
+                                AutomationProperties.Name="Step 5, generate"
+                                AutomationProperties.AutomationId="nails.step-5" />
+                    </StackPanel>
+
+                    <Grid x:Name="PageGrid" ColumnSpacing="24" RowSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="RailColumn" Width="340" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- The stage: the support outline, the zone and its nails, the picture under the zone. -->
+                        <Grid x:Name="StageHost" Grid.Row="0" Grid.Column="0" Height="560">
+                            <local:JobStage x:Name="Stage" />
+                        </Grid>
+
+                        <StackPanel x:Name="Rail" Grid.Row="0" Grid.Column="1" Spacing="16">
+
+                            <!-- Step 1: the support, the zone (a stored one or a new one) and the picture kind. -->
+                            <StackPanel x:Name="SourceStep" Spacing="8">
+                                <TextBlock Text="1 Source" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <RadioButton x:Name="SupportA" GroupName="Support" Tag="a" Checked="Support_Checked"
+                                             AutomationProperties.Name="Support A"
+                                             AutomationProperties.AutomationId="nails.support-option-a" />
+                                <RadioButton x:Name="SupportB" GroupName="Support" Tag="b" Checked="Support_Checked"
+                                             AutomationProperties.Name="Support B"
+                                             AutomationProperties.AutomationId="nails.support-option-b" />
+                                <TextBlock Text="Zone" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <StackPanel x:Name="ZoneOptions" Spacing="4">
+                                    <RadioButton x:Name="ZoneNewRadio" GroupName="Zone" Content="New zone" Tag="new"
+                                                 Checked="Zone_Checked"
+                                                 AutomationProperties.Name="New zone"
+                                                 AutomationProperties.AutomationId="nails.zone-option-new" />
+                                </StackPanel>
+                                <TextBlock Text="Picture" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <RadioButton x:Name="PictureNoneRadio" GroupName="Picture" Content="No picture" Tag="none"
+                                             Checked="Picture_Checked"
+                                             AutomationProperties.Name="No picture"
+                                             AutomationProperties.AutomationId="nails.picture-option-none" />
+                                <RadioButton x:Name="PicturePhotographRadio" GroupName="Picture" Content="Photograph" Tag="photograph"
+                                             Checked="Picture_Checked"
+                                             AutomationProperties.Name="Photograph"
+                                             AutomationProperties.AutomationId="nails.picture-option-photograph" />
+                                <RadioButton x:Name="PictureSolidRadio" GroupName="Picture" Content="Solid shapes" Tag="solid"
+                                             Checked="Picture_Checked"
+                                             AutomationProperties.Name="Solid shapes"
+                                             AutomationProperties.AutomationId="nails.picture-option-solid" />
+                            </StackPanel>
+
+                            <!-- Step 2: the zone (new: shape, size and offset. Stored: read only) and the brightness of the picture. -->
+                            <StackPanel x:Name="ZoneStep" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="2 Zone and picture" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="ZoneNote" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="nails.zone-note-text" />
+                                <TextBlock Text="Shape" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <RadioButton x:Name="ShapeRectangleRadio" GroupName="Shape" Content="Rectangle" Tag="rectangle"
+                                             Checked="Shape_Checked"
+                                             AutomationProperties.Name="Rectangle"
+                                             AutomationProperties.AutomationId="nails.shape-option-rectangle" />
+                                <RadioButton x:Name="ShapeCircleRadio" GroupName="Shape" Content="Circle" Tag="circle"
+                                             Checked="Shape_Checked"
+                                             AutomationProperties.Name="Circle"
+                                             AutomationProperties.AutomationId="nails.shape-option-circle" />
+                                <RadioButton x:Name="ShapeFileRadio" GroupName="Shape" Content="Shape from a file" Tag="file"
+                                             IsEnabled="False" Checked="Shape_Checked"
+                                             AutomationProperties.Name="Shape from a file"
+                                             AutomationProperties.HelpText="Not available on this page yet."
+                                             AutomationProperties.AutomationId="nails.shape-option-file" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <NumberBox x:Name="WidthBox" Header="Width (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone width in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-width-number" />
+                                    <NumberBox x:Name="HeightBox" Header="Height (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone height in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-height-number" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <NumberBox x:Name="OffsetXBox" Header="Zone x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone x offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-offset-x-number" />
+                                    <NumberBox x:Name="OffsetYBox" Header="Zone y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone y offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-offset-y-number" />
+                                </StackPanel>
+                                <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
+                                        Value="0" ValueChanged="Brightness_ValueChanged"
+                                        AutomationProperties.Name="Brightness"
+                                        AutomationProperties.AutomationId="nails.brightness-slider" />
+                            </StackPanel>
+
+                            <!-- Step 3: the six fills, each with its storage badge. The parameters of the chosen fill only. -->
+                            <StackPanel x:Name="FillStep" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="3 Fill" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <RadioButton x:Name="OutlineRadio" GroupName="Fill" Tag="outline" Checked="Fill_Checked"
+                                             AutomationProperties.AutomationId="nails.fill-option-outline" />
+                                <RadioButton x:Name="GridRadio" GroupName="Fill" Tag="grid" Checked="Fill_Checked"
+                                             AutomationProperties.AutomationId="nails.fill-option-grid" />
+                                <RadioButton x:Name="EdgeRadio" GroupName="Fill" Tag="edge" Checked="Fill_Checked"
+                                             AutomationProperties.AutomationId="nails.fill-option-edge" />
+                                <RadioButton x:Name="DensityRadio" GroupName="Fill" Tag="density" Checked="Fill_Checked"
+                                             AutomationProperties.AutomationId="nails.fill-option-density" />
+                                <RadioButton x:Name="MotifRadio" GroupName="Fill" Tag="motif" Checked="Fill_Checked"
+                                             AutomationProperties.AutomationId="nails.fill-option-motif" />
+                                <RadioButton x:Name="MeshRadio" GroupName="Fill" Tag="mesh" Checked="Fill_Checked"
+                                             AutomationProperties.AutomationId="nails.fill-option-mesh" />
+
+                                <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
+                                    <TextBlock Text="Density method" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <RadioButton x:Name="DensityBlueRadio" GroupName="Density" Content="Blue noise" Tag="blue"
+                                                 Checked="Density_Checked"
+                                                 AutomationProperties.AutomationId="nails.density-option-blue" />
+                                    <RadioButton x:Name="DensityVoronoiRadio" GroupName="Density" Content="Voronoi halftoning" Tag="voronoi"
+                                                 Checked="Density_Checked"
+                                                 AutomationProperties.AutomationId="nails.density-option-voronoi" />
+                                    <RadioButton x:Name="DensityPoissonRadio" GroupName="Density" Content="Poisson disk sampling" Tag="poisson"
+                                                 Checked="Density_Checked"
+                                                 AutomationProperties.AutomationId="nails.density-option-poisson" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
+                                    <TextBlock Text="Motif pattern" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <RadioButton x:Name="MotifHatchingRadio" GroupName="Motif" Content="Hatching" Tag="hatching"
+                                                 Checked="Motif_Checked"
+                                                 AutomationProperties.AutomationId="nails.motif-option-hatching" />
+                                    <RadioButton x:Name="MotifTriangulationRadio" GroupName="Motif" Content="Triangulation" Tag="triangulation"
+                                                 Checked="Motif_Checked"
+                                                 AutomationProperties.AutomationId="nails.motif-option-triangulation" />
+                                    <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Motif step in millimetres"
+                                               AutomationProperties.HelpText="From 1 to 100 mm."
+                                               AutomationProperties.AutomationId="nails.motif-step-number" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="GridOptions" Visibility="Collapsed">
+                                    <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Grid spacing in millimetres"
+                                               AutomationProperties.AutomationId="nails.grid-spacing-number" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Step 4: the number of nails, the nail diameter and the minimum distance. The core gives the ranges. -->
+                            <StackPanel x:Name="OptionsStep" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="4 Options" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <NumberBox x:Name="CountBox" Header="Number of nails" Width="200" Value="500" SmallChange="1" LargeChange="100"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
+                                           AutomationProperties.Name="Number of nails"
+                                           AutomationProperties.AutomationId="nails.count-number" />
+                                <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
+                                           AutomationProperties.Name="Nail diameter in millimetres"
+                                           AutomationProperties.AutomationId="nails.diameter-number" />
+                                <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="1" SmallChange="0.1"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
+                                           AutomationProperties.Name="Minimum distance in millimetres"
+                                           AutomationProperties.AutomationId="nails.min-distance-number" />
+                            </StackPanel>
+
+                            <!-- Step 5: the storage note of the fill, Generate (the report) and Save. -->
+                            <StackPanel x:Name="GenerateStep" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="5 Generate" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="StorageText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="nails.storage-text" />
+                                <Button x:Name="GenerateButton" Content="Generate nails" IsEnabled="False" Click="Generate_Click"
+                                        AutomationProperties.Name="Generate nails"
+                                        AutomationProperties.AutomationId="nails.generate-button" />
+                                <TextBlock x:Name="ReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="nails.report-text" />
+                                <Button x:Name="SaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" IsEnabled="False"
+                                        Click="Save_Click"
+                                        AutomationProperties.Name="Save"
+                                        AutomationProperties.AutomationId="nails.save-button" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- The summary of the choices so far, then Back and Next. Back on the first step returns to the list. -->
+                    <TextBlock x:Name="SummaryText" Style="{StaticResource Lead}" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="nails.summary-text" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button x:Name="BackButton" Content="Back" Click="Back_Click"
+                                AutomationProperties.Name="Back"
+                                AutomationProperties.AutomationId="nails.back-button" />
+                        <Button x:Name="NextButton" Content="Next" Style="{StaticResource AccentButtonStyle}" Click="Next_Click"
+                                AutomationProperties.Name="Next"
+                                AutomationProperties.AutomationId="nails.next-button" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>
