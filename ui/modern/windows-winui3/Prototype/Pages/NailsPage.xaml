@@ -228,6 +228,7 @@
                                 <NumberBox x:Name="CountBox" Header="Number of nails" Width="200" Value="500" SmallChange="1" LargeChange="100"
                                            SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
                                            AutomationProperties.Name="Number of nails"
+                                           AutomationProperties.HelpText="From 5 to 100000."
                                            AutomationProperties.AutomationId="nails.count-number" />
                                 <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
                                            SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"

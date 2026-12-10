@@ -1,5 +1,5 @@
 // The loading of a composition onto a stage (JobStage in LayoutMode): the support outline, the shape and the nails of the
-// zone at the composition's offset, and the picture with its geometry and adjustments. The Compute path page shows its
+// zone at its offset, and the picture with its geometry and adjustments. The Compute path page shows its
 // read-only preview with these helpers, and the Nails page reads the zones and their nails from them. The conversions
 // between the stage's fractions and the stored geometry are here too.
 using System;

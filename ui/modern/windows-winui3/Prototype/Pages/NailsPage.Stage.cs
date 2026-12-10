@@ -16,8 +16,8 @@ public sealed partial class NailsPage
 
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
 
-    // Draws the support, the zone at its offset, its nails and the composition offset. Nails of a dependent fill are not read from
-    // the zone: they exist only as the run of the page shows them.
+    // Draws the support, the zone at its offset and its nails. Nails of a dependent fill are not read from the zone: they exist
+    // only as the run of the page shows them.
     private async Task ShowStageAsync()
     {
         int ticket = ++_stageTicket;
