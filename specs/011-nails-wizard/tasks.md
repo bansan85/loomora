@@ -17,8 +17,12 @@ Each iteration runs after the previous one is complete. Tasks inside one iterati
 | Iteration | Tasks | Mode | Runs tests |
 |---|---|---|---|
 | 1 | T001 | sequential (one task) | no |
-| 2 | T002 to T010 | parallel (nine tasks) | no |
+| 2 | T002 to T010 | parallel (nine tasks), done | no |
+| 2b | T013, T014, T015, T016, T017a, T017c, T017e, T019 | parallel (eight tasks, disjoint scopes) | no |
+| 2c | T017b, T017d, T020 | parallel (three tasks, disjoint scopes) | no |
 | 3 (last) | T011, T012 | parallel (two tasks, disjoint scopes) | yes, exhaustive |
+
+Iterations 2b and 2c were added after iteration 2, following the reports of its tasks (`question.md`, Q5 to Q21). Iteration 2b starts after the merge of iteration 2, and iteration 2c after the merge of 2b.
 
 No validation or test-run task is placed before iteration 3, so none blocks an implementation task.
 
@@ -124,6 +128,45 @@ All ids of the Nails page start with `nails.`. The old prefixes `layouts.`, `com
 
 ---
 
+### F. Session interface v2 (`NailsSession.cs`, changed by T017b, used by T017d)
+
+Replaces the constructor and the records of section C. The other members of section C stay.
+
+```csharp
+internal sealed class NailsSession
+{
+    public NailsSession(ProjectSession session, XamlRoot xamlRoot);   // replaces the constructor of section C
+}
+
+// OffsetXmm and OffsetYmm are removed: the offset belongs to the zone (ADR 0038).
+// MotifStepMm is the motif step in millimetres, 1 to 100 (spec 010). GridSpacingMm is used by the grid only.
+// Seed is 16 lower-case hexadecimal digits (ADR 0034). The page draws it once, when a composition is created.
+internal sealed record CompositionDraft(int? Id, int FrameId, int LayoutId, int? ImageId, string Fill, string DensityMethod,
+                                        string MotifPattern, double GridSpacingMm, double MotifStepMm, int Count,
+                                        double DiameterMm, double MinDistanceMm, double Brightness, string Seed);
+
+internal sealed record CompositionSummary(int Id, string Name, int FrameId, int LayoutId, int? ImageId, string Fill, bool Dependent,
+                                          int Count, double DiameterMm, double MinDistanceMm, double Brightness, string Seed);
+```
+
+`FillsFor` takes its availability from section G, not from a C# table.
+
+### G. Native fill check (C function created by T016, declared in `Native.cs` by T016)
+
+```c
+int loomora_fill_check(const char *picture_type, const char *fill, char *reason, size_t reason_size);
+```
+
+- `picture_type`: `photograph`, `solid_shapes` or `none`. `fill`: the UI names of section A (`outline`, `grid`, `edge`, `density`, `motif`, `mesh`).
+- Returns 1 when the fill is allowed, 0 when it is refused. On refusal the reason text is written to `reason`, NUL-terminated and truncated to `reason_size`. Returns -1 for a NULL argument or an unknown name.
+- The rule is the one of `fill_allowed` (section B). `mesh` is the grid following the contours, so it is refused on a photograph.
+
+### H. Storage of the fills (`compute.json`, format in T017a, checks in T017e)
+
+- The member `compute_nails` is removed from `compute.json`.
+- Each entry of `compositions` gets a member `fill`: an object holding the members that `compute_nails` had, except `frame`, `layout`, `image`, `composition` and `computed_name`. `fill.seed` is required for a dependent fill.
+- The refusal codes keep their names (section E). Their field path is `compositions.<id>.fill` for the three fill codes and `compositions.<id>` for `jobs.zone_in_use`.
+
 ## Iteration 1: setup (sequential)
 
 - [X] T001 Create the worktree and the feature state in `../loomora-nails-wizard`. Report: `motif: present` (`core/src/c_api_placement.cpp` contains the motif method). Steps, in this order:
@@ -158,9 +201,37 @@ Every task of this iteration is `[P]`: it edits only the files it names. Each ta
 
 - [X] T010 [P] Update the documents that describe the nail screens. In `docs/requirements-specification.md` (main repository), replace the wording of §2.2 about the nail layouts, the composition and the compute nails by the Nails page of spec 011, and state the fills by their UI names of section A. In the worktree's `docs/implementation` submodule, add to `specs/005-nail-generation/contracts/ui-generate-nails.md` and to `specs/007-job-composition/contracts/ui-composition.md` a first line "Superseded by spec 011 (ADR 0044) for the nail pages." Do not commit. Do not remove the files.
 
+## Iteration 2b: fixes from the reports of iteration 2 (parallel)
+
+Every task of this iteration follows the rules of iteration 2: its own worktree and branch from `master`, its own submodule clone, English only, Conventional Commits, its line ticked. Each task writes its tests first and does not run them. The decisions behind each task are in `question.md`.
+
+- [ ] T013 [P] [US5] Add the optional `nails` member to the compute path request. Test first: create `core/tests/path/test_path_nails_member.cpp`. A request with a `nails` array gives a path job that uses exactly those nails. A request without it uses the layout nails, as now. A `nails` member that is not an array is refused with the code the request reader already uses for a malformed member. Code: read the member in `core/src/path/request.cpp`. In `core/src/path/check.cpp`, around line 213 (`project.load_nails`), use the member when it is present. Each nail has the object form of the layout `nails` entries (ADR 0033). Contract: add the member to the path request contract of spec 006 in the docs submodule, on the branch `docs/nails-wizard-t013`. No C signature changes.
+
+- [ ] T014 [P] [US4] Refuse the motif fill when no nail of the layout lies in the zone. Test first: create `core/tests/placement/test_motif_zone_nails.cpp`. A motif request on a zone with no nail inside the shape is refused with the reason "no nail of the layout lies in the shape" (the text of `core/src/path/job.cpp`, line 1349). A zone with a nail inside is accepted. Code: in `core/src/c_api_placement.cpp`, the motif request checks the zone before it runs. If the text must be shared, put one constant in a header that both modules include, and keep the vector run behaviour.
+
+- [ ] T015 [P] [US1] [US2] Use the zone offset only (ADR 0038). Documents in the main worktree: `specs/011-nails-wizard/spec.md` (remove the composition offset from US1 acceptance 2, SC-003, FR-010 and the Key Entities), `data-model.md` (the composition row) and `contracts/nails-format.md` and `contracts/nails-page.md` (no composition offset). ADR 0044 in the docs submodule, on the branch `docs/nails-wizard-t015`: point 2 says that shared zone nails are shifted by the zone offset of ADR 0038. Test: rewrite `core/tests/composition/test_shared_zone_offset.cpp`. Two compositions on one zone share the zone nails shifted by the zone offset. A zone offset beyond the tolerance is refused by the fit check. No code change.
+
+- [ ] T016 [P] [US1] [US3] Export the fill table through one C function (section G). Test first: create `core/tests/placement/test_c_api_fill.cpp`. `outline` is allowed on any picture. `mesh` is refused on a photograph, with its reason text. A NULL argument gives -1. A reason longer than `reason_size` is truncated and NUL-terminated. Code: create the function in `core/src/c_api_fill.cpp` (or in the placement C API file, and report which), declare it in the public C API header, and add the `[DllImport]` declaration in `ui/modern/windows-winui3/Native.cs`. Use `fill_allowed` and `fill_refusal_reason` of `core/src/placement/fill_rules.hpp`. Constitution II: additive only.
+
+- [ ] T017a [P] [US1] [US2] Store the fills per composition in the format (section H). Test first: create `core/tests/format/test_compute_fill.cpp`. A composition with a `fill` member reads its members. A `compute_nails` member is handled as the format reader handles other removed members (report which). Documents: change `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json` (remove `compute_nails`, add `fill` to the `compositions` entries, section H) on the branch `docs/nails-wizard-t017a`. Code: change `core/src/format/` only where the codec or the editor reads `compute_nails` (grep for it). Do not change `core/src/jobs/` (task T017e).
+
+- [ ] T017c [P] [US1] Align the file checker with section H and with Q14 and Q16. Files: `tools/check_loomora.py` and `tools/test_check_loomora_nails.py`. Update the cases to the field path `compositions.<id>.fill`. Rules: a `nails` member on any fill is refused with `jobs.nails_not_allowed`. A dependent fill without composition is refused with `jobs.composition_required`. A fill the picture kind does not allow is refused with `jobs.fill_not_allowed`, the picture kind coming from `images.<id>.adjustments.type`; the fill check is skipped when the image is absent. No other change.
+
+- [ ] T017e [P] [US1] [US2] Check the per-composition fills in the core (section H). Test first: update `core/tests/jobs/test_jobs.cpp`. Cover the four codes of section E for a `fill`. A dependent fill whose composition id names no composition is refused with `jobs.composition_required` (Q12). A `nails` member on any fill is refused (Q14). A motif object is validated with `placement::parse_motif` (Q13), so an out-of-range step is refused with `jobs.value`. A composition without `fill` is incomplete (ADR 0035, existing behaviour). Code: in `core/src/jobs/jobs.cpp` and `jobs.hpp`, replace `check_compute_nails` by a check of each composition fill, with the field path `compositions.<id>.fill`. Do not change the codec (task T017a). In `core/src/c_api_project_edit.cpp`, the `jobs.zone_in_use` check reads the compositions, not `compute_nails`.
+
+- [ ] T019 [P] [US1] [US2] [US3] [US4] Fix the generators and the UI ids of the Nails page (Q17, Q18). Files: `tools/gen_field_matrix.py` and `tools/gen_roundtrip_scenario.py` (remove the removed layout ids; the layout fields are blocked in `tests/ui/matrix-values.json`), `tests/ui/matrix-values.json` (regenerate with `python tools/gen_field_matrix.py`; do not regenerate `core/tests/format/field_matrix.json`), `tests/ui/automation-ids.md` (add `nails.zone-delete-button` and `nails.motif-step-number`), `tools/gen_ui_scenarios.py` and the scenarios `tests/ui/scenarios/nails-zone-shared.json` (the zone offset is set when the zone is created, not on a composition), `nails-refusals.json` (delete a zone with `nails.zone-delete-button`; the motif step with `nails.motif-step-number`) and `nails-fill-availability.json`. Also `tools/verify.py` line 1131: map `ComputeNailsPage` to `NailsPage`. Generate the scenario files with `tools/gen_ui_scenarios.py`. A generator run is not a test run.
+
+## Iteration 2c: interface and cleanup (parallel, after iteration 2b)
+
+- [ ] T017b [P] [US1] [US2] [US5] Use the fill check, the per-composition fills and the nails of Compute path in the session. Files: `ui/modern/windows-winui3/Session/NailsSession.cs` and `ui/modern/windows-winui3/Session/JobsEntry.cs`. Implement section F: the constructor, `CompositionDraft` without offsets and with `MotifStepMm` and `Seed`, `CompositionSummary` with the new fields. `FillsFor` calls `loomora_fill_check` (section G), and the C# copy of the fill table is deleted. Saving a composition writes its `fill` (section H) with the seed of the draft. A Compute path request for a dependent composition sends the run nails in the `nails` member of T013. A motif composition writes its motif object in its `fill`. The declarations in `Native.cs` come from T016. Tests: none, the scenarios are in T012. No build.
+
+- [ ] T017d [P] [US1] [US2] [US3] [US4] Adapt the Nails page to section F. Files: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, `NailsPage.xaml.cs`, `NailsPage.Stage.cs`, `NailsPage.Fills.cs` and `Prototype/Pages/CompositionStage.cs`. The page creates `NailsSession(session, XamlRoot)`, sends `MotifStepMm` from the motif step box (`nails.motif-step-number`) instead of `GridSpacingMm`, draws the seed of a new composition (16 hex digits), and sends no offset. Keep the automation ids of section D and the two ids added in T008. Tests: none.
+
+- [ ] T020 [P] Clean up what the removed pages left. Files: `ui/modern/windows-winui3/Prototype/Pages/LayoutStage.xaml` and `LayoutStage.xaml.cs` (delete them only when `grep` finds no reference, and report the result), the comments that name the removed pages in `Native.cs` (around line 584) and in `Prototype/JobStage.xaml.cs` (lines 366 and 1306), and the members of `Prototype/FieldRules.cs` that no file uses (`NailCount`, `NailDiameter`, `Offset`). Remove a member only when `grep` finds no reference, and report each grep. Tests: none.
+
 ## Iteration 3: validation (last, parallel, exhaustive)
 
-Both tasks run after every task of iteration 2 is complete. Their file scopes do not overlap. Each one runs the complete tests of its scope, and fixes a failure only inside its scope. A failure outside the scope is written in the final report with its exact message, and the task does not wait for it.
+Both tasks run after every task of iteration 2c is complete. Their file scopes do not overlap. Each one runs the complete tests of its scope, and fixes a failure only inside its scope. A failure outside the scope is written in the final report with its exact message, and the task does not wait for it.
 
 - [ ] T011 [US1] [US2] [US3] [US4] [US5] Exhaustive run of the core and tools tests, and iterative fix. Scope of the fixes: `core/src/`, `core/tests/`, `tools/`, `docs/implementation/specs/` (schemas). Steps:
   1. Coverage check of the core and tools requirements: FR-007, FR-008, FR-009, FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-016, FR-017, FR-018, FR-019, FR-020, FR-021 of `spec.md`. For each one, name the test that covers it. For each FR without a test, add the test to `core/tests/` or `tools/test_*.py`, run it with the rest, and report it.
@@ -170,7 +241,7 @@ Both tasks run after every task of iteration 2 is complete. Their file scopes do
   5. Write the outcome of each command in the final report, with the exact failing message for any failure left.
 
 - [ ] T012 [US1] [US2] [US3] [US4] [US5] Exhaustive run of the UI tests, and iterative fix. Scope of the fixes: `ui/modern/windows-winui3/`, `tests/ui/`, `tools/gen_ui_scenarios.py`. Steps:
-  1. Coverage check of the UI requirements: FR-001 to FR-006, FR-013 (display), FR-014 (save display), FR-019 (refusal display), FR-022 of `spec.md`. For each one, name the scenario that covers it. Add a scenario in `tests/ui/scenarios/nails-*.json` for each FR without one, and report it.
+  1. Coverage check of the UI requirements: FR-001 to FR-006, FR-013 (display), FR-014 (save display), FR-019 (refusal display), FR-022 of `spec.md`. For each one, name the scenario that covers it. Add a scenario in `tests/ui/scenarios/nails-*.json` for each FR without one, and report it. Also fix or delete the scenarios that still name removed ids (T009 report): `3d-preserved`, `a11y-names`, `compute-path-unsaved`, `compute-quality-no-contrast`, `dependents`, `disabled-features`, `large-project`, `shape-label`, `support-layouts-colour-stage`, `support-layouts-workshop-colour`, `workshop-unsaved`, and the generated `open-valid.json` and `roundtrip-matrix.json` (the generator was fixed in T019).
   2. Run `python tools/gen_ui_scenarios.py --check`. Fix the generator or the scenarios until it passes.
   3. Build the Modern UI with Visual Studio (`ui/modern/windows-winui3`), run `python tools/verify.py ui-project` and `python tools/verify.py ui-logic`.
   4. Run every UI scenario: `python tools/run_ui_tests.py` with no argument (all scenarios), not only the nails ones.
@@ -183,7 +254,9 @@ Both tasks run after every task of iteration 2 is complete. Their file scopes do
 
 - Iteration 1 (T001) runs first. It is the only sequential step.
 - Iteration 2 (T002 to T010) starts after T001. The tasks run in parallel. Their file scopes are disjoint; the fixed names of sections A to E are the only shared interface.
-- Iteration 3 (T011, T012) starts after every task of iteration 2 is complete. The two tasks run in parallel, on disjoint scopes.
+- Iteration 2b (T013, T014, T015, T016, T017a, T017c, T017e, T019) starts after the merge of iteration 2. Its tasks run in parallel, on disjoint scopes.
+- Iteration 2c (T017b, T017d, T020) starts after the merge of iteration 2b. It uses the interfaces of sections F, G and H.
+- Iteration 3 (T011, T012) starts after the merge of iteration 2c. The two tasks run in parallel, on disjoint scopes.
 - Motif tasks (T005 part, T008 motif button, T009 motif scenario) depend on the state reported by T001. They are skipped and reported when `motif: absent`. They do not block other tasks.
 
 ## Parallel example: iteration 2
