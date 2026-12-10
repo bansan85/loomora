@@ -5,6 +5,9 @@
 // the name rule reads the layouts of the editor here. A try / catch wraps every call, so no exception
 // crosses a function declared here; no C++ type appears in a signature.
 //
+// loomora_fill_check (spec 011, tasks.md section G) gives the fill rules of placement/fill_rules.hpp by name. It
+// needs no editor and allocates nothing.
+//
 // Method `motif` of Compute nails (spec 010, T051, contracts/motif-layout.md sections 2 and 3): a params_json
 // whose "method" member is "motif" is a motif request, read here and answered by loomora_placement_run with
 // the same handle as the other methods. The nails of the handle are the motif nails and the JSON report of the
@@ -34,6 +37,7 @@
 #include "path/geometry.hpp"
 #include "path/picture_shapes.hpp"
 #include "path/vector_pattern.hpp"
+#include "placement/fill_rules.hpp"
 #include "placement/fp_mode.hpp"
 #include "placement/limits.hpp"
 #include "placement/mesh.hpp"
@@ -705,6 +709,39 @@ int32_t motif_verdict(const MotifRequest &request, char *field, size_t field_cap
     return LOOMORA_ERR_INVALID_ITEM;
 }
 
+// The picture type name of loomora_fill_check. Returns false for an unknown name.
+bool picture_kind_of(const char *name, lp::PictureKind &kind) {
+    if (std::strcmp(name, "photograph") == 0)
+        kind = lp::PictureKind::kPhotograph;
+    else if (std::strcmp(name, "solid_shapes") == 0)
+        kind = lp::PictureKind::kSolidShapes;
+    else if (std::strcmp(name, "none") == 0)
+        kind = lp::PictureKind::kNone;
+    else
+        return false;
+    return true;
+}
+
+// The fill name of loomora_fill_check (the fixed names of spec 011). "mesh" is the mesh with contours, the grid
+// following the contours. Returns false for an unknown name.
+bool fill_kind_of(const char *name, lp::FillKind &kind) {
+    if (std::strcmp(name, "outline") == 0)
+        kind = lp::FillKind::kOutline;
+    else if (std::strcmp(name, "grid") == 0)
+        kind = lp::FillKind::kGrid;
+    else if (std::strcmp(name, "edge") == 0)
+        kind = lp::FillKind::kEdge;
+    else if (std::strcmp(name, "density") == 0)
+        kind = lp::FillKind::kDensity;
+    else if (std::strcmp(name, "motif") == 0)
+        kind = lp::FillKind::kMotif;
+    else if (std::strcmp(name, "mesh") == 0)
+        kind = lp::FillKind::kMeshContours;
+    else
+        return false;
+    return true;
+}
+
 } // namespace
 
 loomora_placement *new_placement_handle(const lp::Result &result, double diameter_mm) {
@@ -855,5 +892,26 @@ int64_t loomora_placement_report(const loomora_placement *p, char *buf, size_t c
 }
 
 void loomora_placement_free(loomora_placement *p) { delete p; }
+
+// The fill check of the nails wizard (spec 011, Q10, tasks.md section G): the rule of placement/fill_rules.hpp for the
+// names of a picture type and a fill. The reason is written only on a refusal, truncated to reason_size and
+// NUL-terminated. Allocates nothing, so no exception can leave it.
+int loomora_fill_check(const char *picture_type, const char *fill, char *reason, size_t reason_size) {
+    if (picture_type == NULL || fill == NULL || reason == NULL)
+        return -1;
+    lp::PictureKind picture = lp::PictureKind::kNone;
+    lp::FillKind kind = lp::FillKind::kOutline;
+    if (!picture_kind_of(picture_type, picture) || !fill_kind_of(fill, kind))
+        return -1;
+    const char *refusal = lp::fill_refusal_reason(picture, kind);
+    if (refusal == NULL)
+        return 1;
+    if (reason_size > 0) {
+        const size_t length = std::min(std::strlen(refusal), reason_size - 1);
+        std::memcpy(reason, refusal, length);
+        reason[length] = '\0';
+    }
+    return 0;
+}
 
 } // extern "C"
