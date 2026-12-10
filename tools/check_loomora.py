@@ -103,6 +103,7 @@ SUBCODES = {
     "jobs.key": "compute.json: a key is not an item identifier", "jobs.unknown": "compute.json: unknown member",
     "jobs.nails_not_allowed": "compute.json: a picture-dependent fill has a nails member (ADR 0044)",
     "jobs.fill_not_allowed": "compute.json: the fill is not allowed for the picture type (ADR 0044)",
+    "jobs.retired": "compute.json: a member retired by ADR 0044 (compute_nails), kept and not read",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
     "nail.axis": "axis is not a unit vector", "frame.exclusion_outside": "exclusion outside the outline",
@@ -1132,6 +1133,8 @@ class Checker(object):
                         self.err("jobs.key", "compute.json", "the key %s must be an item identifier (decimal digits, at most "
                                  "4294967295)" % key)
             self.check_fill(cp)
+            if "compute_nails" in cp:  # a file saved before spec 011 (FR-020): the core keeps it, nothing reads it
+                self.warn("jobs.retired", "compute.json", "compute_nails is retired (ADR 0044): kept, not read")
         # unknown entries and light-forbidden entries
         for z in self.files:
             kind, ids = classify(z.name)
