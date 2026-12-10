@@ -265,6 +265,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Button `+` of the list | `nails.add-button` | Button | Add composition (opens the wizard on a new composition) |
 | ListView `CompositionList` | `nails.composition-list` | List | Compositions (name, support, zone, picture, fill, storage) |
 | ListView `ZoneList` | `nails.zone-list` | List | Zones (name, support, offset, number of compositions that use the zone) |
+| Button "Delete zone" (under the list of zones) | `nails.zone-delete-button` | Button | Delete zone (refused while a composition uses the zone) |
 | Button of the step rail | `nails.step-1` to `nails.step-5` | Button | Source, Zone and picture, Fill, Options, Generate (in the order of the steps) |
 | Button "Back" | `nails.back-button` | Button | Back |
 | Button "Next" | `nails.next-button` | Button | Next |
@@ -278,6 +279,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | RadioButton (step 3) | `nails.fill-option-outline`, `nails.fill-option-grid`, `nails.fill-option-edge`, `nails.fill-option-density`, `nails.fill-option-motif`, `nails.fill-option-mesh` | RadioButton | Outline, Grid, Edge, Density, Motif, Mesh (grid following the contours). A disabled fill gives its reason as help text |
 | RadioButton (step 3) | `nails.density-option-blue`, `nails.density-option-voronoi`, `nails.density-option-poisson` | RadioButton | Blue noise, Voronoi halftoning, Poisson |
 | RadioButton (step 3) | `nails.motif-option-hatching`, `nails.motif-option-triangulation` | RadioButton | Hatching, Triangulation |
+| NumberBox (step 3) | `nails.motif-step-number` | NumberBox | Motif step in millimetres (1 to 100 mm) |
 | NumberBox (step 3) | `nails.grid-spacing-number` | NumberBox | Grid spacing in millimetres |
 | NumberBox (step 4) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000), Nail diameter in millimetres, Minimum distance in millimetres |
 | Button "Generate nails" (step 5) | `nails.generate-button` | Button | Generate nails |

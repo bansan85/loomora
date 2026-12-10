@@ -4,7 +4,7 @@
   "assumptions": [
     "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image 1 Portrait (a photograph), image 2 Portrait solid (solid shapes), compositions Test (photograph) and Test solid (solid shapes)",
     "a set on nails.composition-list chooses the composition by its name and opens it in the wizard at step 1, since section D has no other id to open a row",
-    "the reasons are the texts of the spec: Solid shapes only: a photograph is refused, for motif and mesh on a photograph (US3, acceptance 1), and a fill needs a picture, for every picture dependent fill with no picture (contracts/nails-format.md, section 2)",
+    "the reasons are the texts the core gives (contracts/nails-format.md, section 2): the picture is not solid shapes, for motif and mesh on a photograph (US3, acceptance 1), and a fill needs a picture, for every picture dependent fill with no picture. spec.md (US3, acceptance 1) words the first one as Solid shapes only: a photograph is refused, and the scenario follows the core text",
     "the motif fill is enabled for solid shapes: the scenario includes the motif steps because T001 reported motif: present (core/src/c_api_placement.cpp)",
     "acceptance 4: the page shows the change in the summary line of step 5 (nails.summary-text), which names the fill it now uses. The wording of that notice is the page's (T008)",
     "acceptance 3 uses a new composition with no picture, it is not saved, and the next choice in the list discards it"
@@ -25,8 +25,8 @@
     {"expect_enabled": "nails.fill-option-grid"},
     {"expect_enabled": "nails.fill-option-edge"},
     {"expect_enabled": "nails.fill-option-density"},
-    {"expect_disabled": "nails.fill-option-motif", "reason": "Solid shapes only: a photograph is refused"},
-    {"expect_disabled": "nails.fill-option-mesh", "reason": "Solid shapes only: a photograph is refused"},
+    {"expect_disabled": "nails.fill-option-motif", "reason": "the picture is not solid shapes"},
+    {"expect_disabled": "nails.fill-option-mesh", "reason": "the picture is not solid shapes"},
     {"set": "nails.composition-list", "value": "Test solid"},
     {"invoke": "nails.step-1"},
     {"expect": "nails.picture-option-solid", "value": true, "timeout_ms": 10000},
