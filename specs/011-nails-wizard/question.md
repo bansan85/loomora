@@ -433,3 +433,124 @@ Owner: tick the box and write your choice under the question. When an answer is 
 - B: leave them.
 
 **Decision applied**: A.
+
+## Q36 Compute path and dependent nails
+
+- [ ] Answered
+
+**Context**: T017b held the nails of the last run in memory, and refuses Compute path after a restart (T017b report). ADR 0044 point 3 says that picture-dependent nails are recomputed on use.
+
+**Options**:
+- A (Recommended): Compute path runs the saved fill first, through `NailsSession.RunFillAsync`. No held state.
+- B: keep the refusal and the held state.
+- C: store the nails with the fill. Reverses ADR 0044 point 3.
+
+**Decision applied**: A (T012, step 5a).
+
+## Q37 Motif run shape
+
+- [ ] Answered
+
+**Context**: T017b sends the motif request form, method "motif", as `read_motif_request` reads it (T017b report).
+
+**Options**:
+- A (Recommended): keep it.
+- B: send the regular placement form and let the core refuse it.
+
+**Decision applied**: A.
+
+## Q38 Message for a repeated id in the nails member
+
+- [ ] Answered
+
+**Context**: T021 reports "nails: nail <id>: identifier used twice in the nails".
+
+**Options**:
+- A (Recommended): keep it. It mirrors the layout form.
+- B: "identifier used twice in the member".
+
+**Decision applied**: A.
+
+## Q39 Reason of no_nail_in_shape
+
+- [ ] Answered
+
+**Context**: the text stays "no nail of the layout lies in the shape", although the nails of a job can come from the member (T021 report).
+
+**Options**:
+- A (Recommended): keep it. Change it later if the owner wants.
+- B: change it to "of the job" now. Changes a refusal message.
+
+**Decision applied**: A.
+
+## Q40 Order of the quickstart steps
+
+- [ ] Answered
+
+**Context**: quickstart step 2 now sets the zone offset before the composition, since the offset belongs to the zone (T021 report, Q6).
+
+**Options**:
+- A (Recommended): the new order.
+- B: the old order, with the offset on the composition.
+
+**Decision applied**: A.
+
+## Q41 Seed generation
+
+- [ ] Answered
+
+**Context**: T017d draws the seed with `Random.Shared.NextInt64().ToString("x16")` (T017d report).
+
+**Options**:
+- A (Recommended): keep it.
+- B: `RandomNumberGenerator`.
+
+**Decision applied**: A.
+
+## Q42 Defaults when a composition is opened
+
+- [ ] Answered
+
+**Context**: `OpenComposition` resets count, diameter, minimum distance and brightness to defaults, so saving an edited composition overwrites them (T017d report).
+
+**Options**:
+- A (Recommended): load them from the summary (T012, step 5a).
+- B: keep the defaults.
+
+**Decision applied**: A.
+
+## Q43 Unused field rules and the old layout scenario
+
+- [ ] Answered
+
+**Context**: `NailCount`, `NailDiameter` and `Offset` of `Prototype/FieldRules.cs` are used only by `Prototype/FieldRulesSelfTest.cs`. `tests/ui/scenarios/support-layouts-colour-stage.json` uses the removed `layouts.*` ids (T020 report).
+
+**Options**:
+- A (Recommended): delete them in T012, step 5a, and the scenario.
+- B: keep them.
+
+**Decision applied**: A.
+
+## Q44 Placement threshold and composition offset in the stage
+
+- [ ] Answered
+
+**Context**: `PlacementDefaultThreshold` has no caller yet (T020 report). `CompositionStage.ShowAsync` applies the layout offset only for a stored composition (T017d report).
+
+**Options**:
+- A (Recommended): keep the threshold, which the page uses later. Review the offset with the Compute path change (T012, step 5a).
+- B: delete the threshold now.
+
+**Decision applied**: A.
+
+## Q45 Removed page names outside the scope
+
+- [ ] Answered
+
+**Context**: the names `ComputeNailsPage` and `CompositionPage` remain in `tests/placement/composition/cases.json`, `tests/ui/scenarios/disabled-features.json`, `tools/gen_composition_placements.py`, `tools/gen_ui_scenarios.py` and `tools/test_composition_placements.py` (T020 report). The job comments "layout nails" remain in `core/src/path/job.cpp` (T021 report).
+
+**Options**:
+- A (Recommended): fix them in T011 and T012.
+- B: leave them.
+
+**Decision applied**: A.
