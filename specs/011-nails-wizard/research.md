@@ -8,11 +8,11 @@ Each entry gives the decision, the reason and the alternatives. No `NEEDS CLARIF
 
 **Decision**: the UI asks `loomora_placement_run` for the nails of a picture-dependent fill, with the picture of the composition (as edited), its offset and the fill settings. The result is kept in memory for the run. The UI passes it to Compute path as it passes zone nails today.
 
-**Reason**: the run contract already returns the nails in a handle, and the caller decides what to store (`c_api_placement.cpp`: "the caller keeps its layout as it was"). The path request already receives its nails from the caller. No new C API function is needed (constitution II).
+**Reason**: the run contract already returns the nails in a handle, and the caller decides what to store (`c_api_placement.cpp`: "the caller keeps its layout as it was"). Correction (T006): the path request does not receive its nails from the caller. The path job reads the nails of the project layout (`core/src/path/check.cpp`). Task T013 adds an optional `nails` member to the request. No C signature changes (constitution II).
 
 **Alternatives**: a new C function that computes a composition's nails from the project (rejected: it duplicates the composition reading of the run and adds an ABI surface). A path engine that calls the placement itself (rejected: a second caller of placement rules in the path module).
 
-**To verify at implementation**: the path request takes the nails as a list from its caller and does not read the layout. The test `core/tests/path/test_c_api_path.cpp` must still pass unchanged.
+**Verified in T006**: the path job reads the layout nails. The test `core/tests/path/test_c_api_path.cpp` checks that it uses exactly those nails. Task T013 adds the `nails` member.
 
 ## R2. Storage of picture-dependent nails: none
 
