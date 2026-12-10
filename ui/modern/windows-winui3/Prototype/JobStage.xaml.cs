@@ -363,7 +363,7 @@ public sealed partial class JobStage : UserControl
     public event EventHandler? AdjustmentsChanged;
 
     // The conversion of the stage's geometry to the stored one of a composition, given the size of the picture after its
-    // rotation. The page gives it (CompositionPage.ToStored, the only conversion); the stage draws the composition picture
+    // rotation. The page gives it (CompositionStage.ToStored, the only conversion); the stage draws the composition picture
     // from it on the Composition tab.
     internal Func<CompositionGeometry, (int Width, int Height), Loomora.WinUI.Session.CompositionGeometry>? StoredOf { get; set; }
 
@@ -1303,7 +1303,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // The rectangle the picture takes in the box once fitted (Stretch Uniform, centred on the box: no offset from its centre), for a
-    // picture of width x height pixels. CompositionPage's ScaleOf takes the same fit for the conversion of the stored fractions.
+    // picture of width x height pixels. CompositionStage's ScaleOf takes the same fit for the conversion of the stored fractions.
     private static (double Width, double Height) FittedSize(int width, int height, (double Width, double Height) box)
     {
         double fitWidth = Math.Min(box.Width, box.Height * width / (double)height);

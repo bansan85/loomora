@@ -581,7 +581,7 @@ internal static unsafe partial class Native
     internal static partial void PlacementFree(nint placement);
 
     // loomora_placement_default_threshold (loomora_placement.h, spec 008): the automatic black and white threshold of a picture
-    // as RGBA, row 0 at the top, from 0 to 255. Called by ComputeNailsPage.
+    // as RGBA, row 0 at the top, from 0 to 255.
     [LibraryImport(Library, EntryPoint = "loomora_placement_default_threshold")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial uint PlacementDefaultThreshold(byte* rgba, int width, int height);
