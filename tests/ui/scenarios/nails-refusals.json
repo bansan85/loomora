@@ -1,0 +1,48 @@
+{
+  "name": "nails-refusals",
+  "description": "US4 of spec 011, acceptance 1, 2 and 4: the Nails page refuses a value that cannot be computed before the run or the save, and shows the reason beside the button. Acceptance 3 (a motif step out of range) is not in this scenario: section D has no id for the motif step.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image Portrait (a photograph), composition Test (complete)",
+    "acceptance 1: a count of 4 nails is refused at Generate nails with the range of the spec, 5 to 100,000 (nails.count-number, section D). The refusal comes before the run, so no nail is replaced and no dependents dialog is asked",
+    "acceptance 2: a minimum distance of 0 mm is refused by Save. The count is first set to 100 so that only the distance is refused. The spec does not fix the wording of this reason, so the step only checks that the refusal is shown",
+    "acceptance 4: a new composition with no picture and a circle zone of 1 mm diameter, 20 nails with a minimum distance of 5 mm: no nail of the zone lies in the shape, so Generate nails refuses it with the reason of the spec (no nail of the layout lies in the shape)",
+    "a refused run or save stores nothing, so the project stays unsaved and no step reads the file"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.composition-list", "value": "Test"},
+    {"invoke": "nails.step-4"},
+    {"set": "nails.count-number", "value": 4},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.generate-button", "timeout_ms": 10000},
+    {"expect": "nails.refusal-text", "contains": "5 to 100,000", "timeout_ms": 10000},
+    {"invoke": "nails.step-4"},
+    {"set": "nails.count-number", "value": 100},
+    {"set": "nails.min-distance-number", "value": 0},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.save-button", "timeout_ms": 10000},
+    {"expect": "nails.refusal-text", "timeout_ms": 10000},
+    {"invoke": "nails.add-button", "timeout_ms": 10000},
+    {"set": "nails.support-option-a", "value": true},
+    {"invoke": "nails.step-1"},
+    {"set": "nails.picture-option-none", "value": true},
+    {"invoke": "nails.step-2"},
+    {"set": "nails.zone-option-new", "value": true},
+    {"set": "nails.shape-option-circle", "value": true},
+    {"set": "nails.zone-width-number", "value": 1},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-outline", "value": true},
+    {"invoke": "nails.step-4"},
+    {"set": "nails.count-number", "value": 20},
+    {"set": "nails.min-distance-number", "value": 5},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.generate-button", "timeout_ms": 10000},
+    {"expect": "nails.refusal-text", "contains": "no nail of the layout lies in the shape", "timeout_ms": 10000}
+  ]
+}
