@@ -256,60 +256,6 @@
       "3d-*": "3D, planned: listed read-only, no control edits it"
     }
   },
-  "layouts": {
-    "list": "layouts.layout-list",
-    "name-box": "layouts.name-box",
-    "frame-combo": "layouts.frame-combo",
-    "nail-count": "layouts.preview-hint-text",
-    "items": [
-      {
-        "case": "typical",
-        "id": 1,
-        "name": "Layout typical",
-        "frame": "Frame typical",
-        "nail_count": 10,
-        "read_back": true
-      },
-      {
-        "case": "absent",
-        "id": 2,
-        "name": "Layout absent",
-        "frame": "Frame absent",
-        "nail_count": 4,
-        "read_back": true
-      },
-      {
-        "case": "text-combining",
-        "id": 3,
-        "name": "Café résumé Å",
-        "frame": "Café résumé Å",
-        "nail_count": 4,
-        "read_back": true
-      },
-      {
-        "case": "text-emoji",
-        "id": 4,
-        "name": "Loom 🧵 🧶 weave 🧵",
-        "frame": "Loom 🧵 🧶 weave 🧵",
-        "nail_count": 4,
-        "read_back": true
-      },
-      {
-        "case": "text-spaces",
-        "id": 5,
-        "name": "  padded  text  ",
-        "frame": "  padded  text  ",
-        "nail_count": 4,
-        "read_back": true
-      }
-    ],
-    "skipped": {
-      "max": "its support is one of two supports with the same 256-character name: after Save the list does not show the new name of the layout (observed), and the longest-name layout cannot be reached by name",
-      "text-longest": "its name is the one of the max layout, which a selection by name reaches first, and the max layout cannot be renamed",
-      "min": "the name is empty: a list row cannot be selected by an empty name",
-      "3d": "3D layout of a 3D, planned support: read-only"
-    }
-  },
   "spools": {
     "list": "spools.spool-list",
     "name-box": "spools.name-box",
@@ -887,92 +833,92 @@
       "detail": "allocated by the editor"
     },
     "layout.name": {
-      "class": "typed",
-      "detail": "layouts.name-box"
+      "class": "blocked",
+      "detail": "the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
     },
     "layout.frame": {
-      "class": "read",
-      "detail": "layouts.frame-combo"
+      "class": "blocked",
+      "detail": "the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
     },
     "layout.nail_count": {
-      "class": "read",
-      "detail": "layouts.preview-hint-text"
+      "class": "blocked",
+      "detail": "the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
     },
     "layout.x_mm": {
-      "class": "unreachable",
-      "detail": "the offset fields are checked against the support before they are stored: scenario layouts-offset-fields types other positions"
+      "class": "blocked",
+      "detail": "the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
     },
     "layout.y_mm": {
-      "class": "unreachable",
-      "detail": "the offset fields are checked against the support before they are stored: scenario layouts-offset-fields types other positions"
+      "class": "blocked",
+      "detail": "the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
     },
     "layout.motif": {
-      "class": "unreachable",
-      "detail": "the motif is stored by Generate nails of the Motif placement (spec 010): the layout editor has no control for it"
+      "class": "blocked",
+      "detail": "the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
     },
     "nail.id": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.x": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.y": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.z": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.diameter": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.kind": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.corner": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.label": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.axis": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.axis[]": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.length": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.side": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.triangle": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.u": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.v": {
       "class": "unreachable",
-      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "image.id": {
       "class": "derived",

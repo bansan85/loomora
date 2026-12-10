@@ -13,10 +13,9 @@ controls and compared in the saved file with the independent expected content, `
   2 Images      one picture per name variant and the EXIF picture, imported into a new project; the saved file is
                 compared with matrix:images (case ui-images) and the checks image-fields and image-upright
   3 Supports    the matrix project: name of every support the controls can select, outline of the heart and the star
-  4 Layouts     the name of every layout the controls can select, read back with the nail count and the support
-  5 Spools      the name of every spool, the length and diameter where no result depends on them
-  6 Results     no step on Windows Modern: the Transfer page that lists the results is unavailable (requirements 2.3)
-  7 Settings    every token of every setting, three rounds with a restart between them, absent from the project file
+  4 Spools      the name of every spool, the length and diameter where no result depends on them
+  5 Results     no step on Windows Modern: the Transfer page that lists the results is unavailable (requirements 2.3)
+  6 Settings    every token of every setting, three rounds with a restart between them, absent from the project file
 Nothing of compute.json is typed or compared (blocked, see "blocked" of the values file); Compute nails,
 Compute path and Network are blocked too.
 
@@ -128,9 +127,9 @@ def scrambled(kind, item):
 
 
 def open_from_row_menu(prefix, noun):
-    """The way a row of the Nail layouts, Spools or Supports list opens its editor: its "..." button (the identifier of the
-    item is in the id of the button, so the name does not matter) and the Edit item of its menu. `noun` is "layout",
-    "spool" or "support"."""
+    """The way a row of the Spools or Supports list opens its editor: its "..." button (the identifier of the
+    item is in the id of the button, so the name does not matter) and the Edit item of its menu. `noun` is "spool"
+    or "support"."""
     return lambda item, name: [{"invoke": "%s.%s%d-actions-button" % (prefix, noun, file_id(item["id"]))},
                                {"invoke": "%s.edit-menu-item" % prefix}]
 
@@ -170,25 +169,8 @@ def part_supports(values):
         steps += [{"expect": f["name-box"], "value": item["name"]}]
         steps += [{"expect": c["id"], "value": c["value"]} for c in item["controls"]]
         steps += [{"invoke": "supports.back-to-the-supports-button"}]
-    steps += [{"expect_file": MATRIX, "check": "matrix:frames", "case": "matrix"}]
-    return steps
-
-
-def part_layouts(values):
-    lay = values["layouts"]
-    steps = open_matrix() + [{"go": "shell.nav-layouts"}]
-    steps += edit_items("Layout", open_from_row_menu("layouts", "layout"), lay["name-box"], "layouts.save-layout-button", lay["items"],
-                        lambda item: [], lambda item: [])
-    steps += save_and_restart() + open_matrix() + [{"go": "shell.nav-layouts"}]
-    for item in lay["items"]:
-        if not item["read_back"]:
-            continue
-        steps += open_from_row_menu("layouts", "layout")(item, item["name"])
-        steps += [{"expect": lay["name-box"], "value": item["name"]},
-                  {"expect": lay["nail-count"], "contains": "%d nails in the" % item["nail_count"], "timeout_ms": 10000},
-                  {"expect": lay["frame-combo"], "value": item["frame"]},
-                  {"invoke": "layouts.back-to-the-nail-layouts-button"}]
-    steps += [{"expect_file": MATRIX, "check": "matrix:layouts", "case": "matrix"},
+    steps += [{"expect_file": MATRIX, "check": "matrix:frames", "case": "matrix"},
+              {"expect_file": MATRIX, "check": "matrix:layouts", "case": "matrix"},
               {"expect_file": MATRIX, "check": "matrix:nails", "case": "matrix"}]
     return steps
 
@@ -266,11 +248,11 @@ DESCRIPTION = (
     "every text variant of the matrix, one project per variant. Part 2, Images (T051, T095): a picture with EXIF "
     "orientation 6 and one picture per name variant of the matrix are imported into a new project, saved, reopened, "
     "the name and the size of every image are compared in the saved file (expect_file matrix:images, case ui-images) "
-    "and the pictures are upright with no metadata in the file. Parts 3 to 5 (T051, T095), Supports, Nail layouts and "
+    "and the pictures are upright with no metadata in the file. Parts 3 and 4 (T051, T095), Supports and "
     "Spools: the matrix project (matrix/matrix.loomora) is opened and the fields the controls reach are set to "
     "their matrix values after being set to other values, then Save, restart, Open, expect each control and "
     "expect_file with matrix:<kind> on the file the application saved, so that every field the controls do not reach "
-    "is checked kept as well. Part 6, results (T096): no step, the Transfer page that lists the results is unavailable on Windows Modern (requirements section 2.3). Part 7, Settings (T096): every token of every setting is chosen in "
+    "is checked kept as well. Part 5, results (T096): no step, the Transfer page that lists the results is unavailable on Windows Modern (requirements section 2.3). Part 6, Settings (T096): every token of every setting is chosen in "
     "three rounds with a restart between them and read back, and no settings.json is written next to a saved "
     "project. Nothing of compute.json is typed or compared, Compute nails and Compute path are not covered and "
     "Network has no field outside compute.json: see the blocked and fields members of the values file. Run it with a "
@@ -281,10 +263,10 @@ ASSUMPTIONS = [
     "pick paths are relative to the work directory, which is created empty per run",
     "New over a saved project opens its replace question, answered Create: the answer is armed before each New that follows a saved project (parts project and images); the first New of the scenario has no project open and asks nothing",
     "case on expect_file names the variant of the field matrix the produced file is compared with; matrix:project compares the entries of the project kind only (mimetype and manifest.json, without the members that summarize the other entries); ignore lists the fields the application sets on its own and the Project page does not edit (the identifier, the two dates, the generator, the extensions), so the title is what is compared",
-    "parts 3 to 5 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295; the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
-    "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports, layouts and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
+    "parts 3 and 4 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295; the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
+    "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
     "the controls are first set to values that differ from the matrix (a scrambled name, other sizes), the item is saved, then selected again by its scrambled name and set to the matrix values: a control that is not wired to its field leaves the scrambled value and fails the comparison with the matrix",
-    "set on a list id selects the row whose name is the value and opens nothing; the editor of a row of the Supports, Nail layouts and Spools lists is opened with the \"...\" button of the row (supports.support<N>-actions-button, layouts.layout<N>-actions-button, spools.spool<N>-actions-button, N the identifier of the item) and supports.edit-menu-item, layouts.edit-menu-item or spools.edit-menu-item; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",
+    "set on a list id selects the row whose name is the value and opens nothing; the editor of a row of the Supports and Spools lists is opened with the \"...\" button of the row (supports.support<N>-actions-button, spools.spool<N>-actions-button, N the identifier of the item) and supports.edit-menu-item or spools.edit-menu-item; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",
     "the star of the matrix (5 points, 300 x 300 mm, inner radius 40 % of the outer radius) is typed as such; the file stores the parameters the application writes (shape, width_mm, height_mm and, for the star, points and inner_percent: no outer or inner diameter) and the polyline the backend shape module resolves from them (192 points for the heart, 10 for the star), compared with the independent values of the matrix",
     "a spool length is typed in metres; the name '  padded  text  ' keeps its leading and trailing spaces in the controls of the editors",
     "no dialog is expected from the editors: no step edits a field that removes a result, so an unexpected dependents dialog leaves the next step on a blocked page and fails it",
@@ -302,7 +284,7 @@ def build(values=None):
     values = values or load_values()
     files = [MATRIX, ORIENTATION_PICTURE] + picture_files(values)
     steps = []
-    for part in (part_project, part_images, part_supports, part_layouts, part_spools, part_results, part_settings):
+    for part in (part_project, part_images, part_supports, part_spools, part_results, part_settings):
         steps += part(values)
     return DESCRIPTION, ASSUMPTIONS, files, steps
 
