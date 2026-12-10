@@ -123,7 +123,7 @@ public sealed partial class ComputePage : Page
         // The preview is the stage of the Composition tab, read-only (as the Compute nails page sets it).
         PathStage.LayoutMode = true;
         PathStage.ReadOnly = true;
-        PathStage.StoredOf = (geometry, canvas) => CompositionPage.ToStored(geometry, canvas, PathStage.PictureBox);
+        PathStage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, PathStage.PictureBox);
         PathStage.PathOpened += PathStage_PathOpened;
         Loaded += (sender, e) =>
         {

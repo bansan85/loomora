@@ -1,7 +1,7 @@
-// The loading of a composition onto a stage of the Composition tab's kind (JobStage in LayoutMode): the support outline, the
-// shape and the nails of the layout at the composition's offset, and the picture with its geometry and adjustments. The
-// Composition page loads its editable stage with these helpers, and the Compute nails page its read-only preview, so both
-// show the same thing.
+// The loading of a composition onto a stage (JobStage in LayoutMode): the support outline, the shape and the nails of the
+// zone at the composition's offset, and the picture with its geometry and adjustments. The Compute path page shows its
+// read-only preview with these helpers, and the Nails page reads the zones and their nails from them. The conversions
+// between the stage's fractions and the stored geometry are here too.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -46,9 +46,56 @@ internal static class CompositionStage
         if (!current())
             return;
         stage.Start(null, ImageEdit.None, new ImageEditInput(null, session, image.Id));
-        stage.Adjustments = CompositionPage.ToStageAdjustments(stored.Adjustments);
+        stage.Adjustments = ToStageAdjustments(stored.Adjustments);
         if (canvas != null)
-            stage.Geometry = CompositionPage.ToStage(stored.Geometry, canvas.Value, stage.PictureBox);
+            stage.Geometry = ToStage(stored.Geometry, canvas.Value, stage.PictureBox);
+    }
+
+    // The stored adjustments as the stage's adjustments.
+    internal static StageAdjustments ToStageAdjustments(CompositionAdjustments stored) => new StageAdjustments(
+        stored.Brightness, stored.Contrast, stored.Gamma, stored.Blur, stored.Threshold, stored.Grayscale, stored.Invert);
+
+    // The factors between the stage's fractions and the fractions of the picture after its rotation, for a picture of
+    // width x height pixels after the rotation. The stage measures the picture in its box (the stage's PictureBox), where the
+    // picture is fitted: when its proportions differ from the box, the fitted size is smaller than the box along one side.
+    // The factor is the box over the fitted size.
+    private static (double X, double Y) ScaleOf(int width, int height, (double Width, double Height) box)
+    {
+        if (width <= 0 || height <= 0)
+            return (1, 1);
+        double fitWidth = Math.Min(box.Width, box.Height * width / (double)height);
+        double fitHeight = Math.Min(box.Height, box.Width * height / (double)width);
+        return (box.Width / fitWidth, box.Height / fitHeight);
+    }
+
+    // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
+    // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail). The other members stay as they
+    // are, the centring too. No caller sets it, so a new picture keeps the default and a reopened composition its own.
+    internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas,
+                                                                       (double Width, double Height) box)
+    {
+        (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height, box);
+        double left = 0.5 + (stage.CropX - 0.5) * kx;
+        double top = 0.5 + (stage.CropY - 0.5) * ky;
+        double width = stage.CropWidth * kx;
+        double height = stage.CropHeight * ky;
+        return new Loomora.WinUI.Session.CompositionGeometry(
+            stage.Rotation, stage.FlipHorizontal, stage.FlipVertical, stage.ZoomPercent,
+            new CompositionPoint(stage.PanX * kx, stage.PanY * ky),
+            new CompositionCrop(left, top, width, height), stage.Fit, stage.Centring);
+    }
+
+    // The inverse of ToStored: the stored geometry as the stage's fractions, to load a reopened composition.
+    internal static CompositionGeometry ToStage(Loomora.WinUI.Session.CompositionGeometry stored, (int Width, int Height) canvas,
+                                                (double Width, double Height) box)
+    {
+        (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height, box);
+        return new CompositionGeometry(
+            stored.Rotation, stored.FlipHorizontal, stored.FlipVertical, stored.Zoom,
+            stored.Pan.X / kx, stored.Pan.Y / ky,
+            0.5 + (stored.Crop.Left - 0.5) / kx, 0.5 + (stored.Crop.Top - 0.5) / ky,
+            stored.Crop.Width / kx, stored.Crop.Height / ky,
+            stored.Fit, stored.Centring);
     }
 
     // The canvas of a picture after its rotation: the size the geometry of a composition is stored against. Throws
@@ -74,8 +121,7 @@ internal static class CompositionStage
     }
 
     // The zone of a layout (the area its nails may lie in), in mm from the centre of the support as the stage draws it. A layout
-    // that keeps no zone, or one whose zone cannot be resolved, has the outline of its support as its shape (the shape that
-    // LayoutsPage shows for such a layout).
+    // that keeps no zone, or one whose zone cannot be resolved, has the outline of its support as its shape.
     internal static async Task<SupportOutlineMm> ReadZoneAsync(ProjectSession session, FrameInfo frame, uint layout)
     {
         LayoutParams parameters = await new LayoutStore(session).ParamsOfAsync(layout);

@@ -42,8 +42,6 @@
                     AutomationProperties.AutomationId="shell.nav-supports" />
                 <NavigationViewItem Content="Images" Tag="images" Icon="Pictures"
                     AutomationProperties.AutomationId="shell.nav-images" />
-                <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin"
-                    AutomationProperties.AutomationId="shell.nav-layouts" />
                 <NavigationViewItem Content="Spools" Tag="spools"
                     AutomationProperties.AutomationId="shell.nav-spools">
                     <!-- A spool with a white thread: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one colour. -->
@@ -56,10 +54,8 @@
                     AutomationProperties.AutomationId="shell.nav-header-computation" />
                 <NavigationViewItem Content="Network" Tag="network" Icon="Globe"
                     AutomationProperties.AutomationId="shell.nav-network" />
-                <NavigationViewItem Content="Composition" Tag="composition" Icon="Edit"
-                    AutomationProperties.AutomationId="shell.nav-composition" />
-                <NavigationViewItem Content="Compute nails" Tag="computenails" Icon="Pin"
-                    AutomationProperties.AutomationId="shell.nav-compute-nails" />
+                <NavigationViewItem Content="Nails" Tag="nails" Icon="Pin"
+                    AutomationProperties.AutomationId="shell.nav-nails" />
                 <NavigationViewItem Content="Compute path" Tag="compute" Icon="Calculator"
                     AutomationProperties.AutomationId="shell.nav-compute" />
 
