@@ -260,3 +260,176 @@ Owner: tick the box and write your choice under the question. When an answer is 
 - B: keep a new seed on each run.
 
 **Decision applied**: A.
+
+## Q22 Retire `jobs.composition_required`
+
+- [ ] Answered
+
+**Context**: a fill is stored inside its composition (section H), so a fill can never lack one. The rule of Q12 cannot occur (T017c and T017e reports). T017e removed its test; T017c kept a path mapping and a test.
+
+**Options**:
+- A (Recommended): retire the code, its row in section E, and the mapping and test in `tools/check_loomora.py` (step 0 of T011).
+- B: keep a mapping for a schema error on `compositions.<id>.fill`.
+- C: add a check that a fill's composition exists. It would always pass.
+
+**Decision applied**: A. This replaces Q12.
+
+## Q23 Coordinates of the nails of the path member
+
+- [ ] Answered
+
+**Context**: T013 uses the `nails` member as given, with the frame check (T013 report).
+
+**Options**:
+- A (Recommended): use the nails as given, and check that each lies in the frame.
+- B: add the composition offset to them, as for layout nails.
+- C: no frame check.
+
+**Decision applied**: A.
+
+## Q24 Null `nails` member
+
+- [ ] Answered
+
+**Context**: `"nails": null` is refused as not an array (T013 report).
+
+**Options**:
+- A (Recommended): refuse it, as the task text says.
+- B: treat it as absent, as `start_nail` and `composition` are.
+
+**Decision applied**: A.
+
+## Q25 Motif zone check and its reason
+
+- [ ] Answered
+
+**Context**: the motif request has no layout nails, so the empty zone is refused by the engine with `no_string_fits` (T014 report). Only the case where lines cross the zone but every chord is too short can reach the new check.
+
+**Options**:
+- A (Recommended): keep `no_string_fits` for the empty placements (spec 010 V4). The new check sits in `place_hatching` (`core/src/placement/motif.cpp`).
+- B: return the zone reason for every empty motif. Changes spec 010 V4 and its tests.
+- C: add a layout nails member to the motif request. Changes the spec 010 contract.
+
+**Decision applied**: A.
+
+## Q26 Count and seed on zone-only fills
+
+- [ ] Answered
+
+**Context**: the task text says the seed is dependent-only, but ADR 0033 requires count and seed on every compute fill (T017e report).
+
+**Options**:
+- A (Recommended): count and seed are required on every fill, as ADR 0033 says. The UI always draws a seed.
+- B: required only on dependent fills.
+- C: seed optional, count required.
+
+**Decision applied**: A.
+
+## Q27 Top-level `compute_nails` in files saved before
+
+- [ ] Answered
+
+**Context**: T017a keeps a top-level `compute_nails` as an unknown member. T017e would drop it on load (T017e report).
+
+**Options**:
+- A (Recommended): keep it as an unknown member, not checked, not refused (FR-020). No code change.
+- B: refuse the file.
+- C: drop it on load.
+
+**Decision applied**: A.
+
+## Q28 Image absent for the fill check
+
+- [ ] Answered
+
+**Context**: "absent" means the `images.<id>` entry of `compute.json` is missing, not a missing picture file (T017c report).
+
+**Options**:
+- A (Recommended): the entry check.
+- B: also check the picture file.
+
+**Decision applied**: A.
+
+## Q29 Wording of the photograph refusal
+
+- [ ] Answered
+
+**Context**: `spec.md` US3 said "Solid shapes only: a photograph is refused". The core and the page say "the picture is not solid shapes" (T019 report).
+
+**Options**:
+- A (Recommended): reword the spec to the core text.
+- B: change the core and the page to the spec text.
+
+**Decision applied**: A. `spec.md` line 93 was changed.
+
+## Q30 Wording of the count range
+
+- [ ] Answered
+
+**Context**: the core writes "5 to 100000"; the spec and the help text write "5 to 100,000" (T005 and T019 reports).
+
+**Options**:
+- A (Recommended): keep the core text. The help text of the page (T017d) uses the same text.
+- B: change the core to the grouped form.
+
+**Decision applied**: A.
+
+## Q31 Zone offset change and picture-dependent nails
+
+- [ ] Answered
+
+**Context**: T015 left FR-010 silent on whether a zone offset change recomputes the picture-dependent nails. ADR 0044 point 3 implies that it does.
+
+**Options**:
+- A (Recommended): a zone offset change recomputes them. FR-010 says so.
+- B: say nothing.
+
+**Decision applied**: A. The owner validates it.
+
+## Q32 Placement C API location and contract
+
+- [ ] Answered
+
+**Context**: T016 put `loomora_fill_check` in `core/src/c_api_placement.cpp`, and the placement contract in the docs submodule does not list it yet (T016 report).
+
+**Options**:
+- A (Recommended): add the entry to `specs/005-nail-generation/contracts/c-api-placement.md` in T020.
+- B: leave the contract unchanged.
+
+**Decision applied**: A. The function stays in `c_api_placement.cpp`, with no build change. NULL reason gives -1, the reason is written only on refusal, `reason_size` 0 writes nothing, and names are case-sensitive.
+
+## Q33 Follow-ups of the path and motif tasks
+
+- [ ] Answered
+
+**Context**: the job size estimate and the vector-mode checks in `core/src/c_api_path.cpp` (around line 634) still count the layout nails. `Checked::nails` in `core/src/path/check.hpp` has a stale comment. A duplicate id in the member gets the layout message. `docs/implementation/specs/010-vector-path-cpu/data-model.md` says that `no_nail_in_shape` is for the contour layout only (T013 and T014 reports).
+
+**Options**:
+- A (Recommended): fix them in a task of iteration 2c (T021).
+- B: leave them for later.
+
+**Decision applied**: A (T021).
+
+## Q34 Stale composition-offset wording
+
+- [ ] Answered
+
+**Context**: `quickstart.md` lines 28 and 29, `research.md` lines 9, 21 and 29, `plan.md` line 11, and checklist items CHK006, CHK012 and CHK018 still mention a composition offset (T015 report).
+
+**Options**:
+- A (Recommended): fix the wording in T021. The checklist markers stay unchanged.
+- B: leave them.
+
+**Decision applied**: A (T021).
+
+## Q35 Dead layout data in generators and ids
+
+- [ ] Answered
+
+**Context**: `tools/gen_ui_scenarios.py` keeps dead layout data (`describe`, `_MULTI`, `layout_details`). `tests/ui/automation-ids.md` has a `layouts.nail-shape-panel` section. `tools/gen_field_matrix.py` has a stale comment about the compute nails page (T019 report).
+
+**Options**:
+- A (Recommended): remove them in T012 (UI generator and ids) and T011 (tools comment).
+- B: leave them.
+
+**Decision applied**: A.

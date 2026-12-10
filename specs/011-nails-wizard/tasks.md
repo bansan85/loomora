@@ -18,11 +18,11 @@ Each iteration runs after the previous one is complete. Tasks inside one iterati
 |---|---|---|---|
 | 1 | T001 | sequential (one task) | no |
 | 2 | T002 to T010 | parallel (nine tasks), done | no |
-| 2b | T013, T014, T015, T016, T017a, T017c, T017e, T019 | parallel (eight tasks, disjoint scopes) | no |
-| 2c | T017b, T017d, T020 | parallel (three tasks, disjoint scopes) | no |
+| 2b | T013, T014, T015, T016, T017a, T017c, T017e, T019 | parallel (eight tasks, disjoint scopes), done | no |
+| 2c | T017b, T017d, T020, T021 | parallel (four tasks, disjoint scopes) | no |
 | 3 (last) | T011, T012 | parallel (two tasks, disjoint scopes) | yes, exhaustive |
 
-Iterations 2b and 2c were added after iteration 2, following the reports of its tasks (`question.md`, Q5 to Q21). Iteration 2b starts after the merge of iteration 2, and iteration 2c after the merge of 2b.
+Iterations 2b and 2c were added after iteration 2, following the reports of its tasks (`question.md`, Q5 to Q35). Iteration 2b starts after the merge of iteration 2, and iteration 2c after the merge of 2b.
 
 No validation or test-run task is placed before iteration 3, so none blocks an implementation task.
 
@@ -121,7 +121,7 @@ All ids of the Nails page start with `nails.`. The old prefixes `layouts.`, `com
 
 | Code | Condition |
 |---|---|
-| `jobs.composition_required` | a dependent fill has no composition |
+| `jobs.composition_required` | retired (Q22): a fill is stored in its composition, so it cannot lack one |
 | `jobs.nails_not_allowed` | a `nails` member is present on a dependent fill |
 | `jobs.fill_not_allowed` | the fill is not allowed for the picture kind (section B) |
 | `jobs.zone_in_use` | a zone is deleted while a composition uses it |
@@ -225,15 +225,18 @@ Every task of this iteration follows the rules of iteration 2: its own worktree 
 
 - [ ] T017b [P] [US1] [US2] [US5] Use the fill check, the per-composition fills and the nails of Compute path in the session. Files: `ui/modern/windows-winui3/Session/NailsSession.cs` and `ui/modern/windows-winui3/Session/JobsEntry.cs`. Implement section F: the constructor, `CompositionDraft` without offsets and with `MotifStepMm` and `Seed`, `CompositionSummary` with the new fields. `FillsFor` calls `loomora_fill_check` (section G), and the C# copy of the fill table is deleted. Saving a composition writes its `fill` (section H) with the seed of the draft. A Compute path request for a dependent composition sends the run nails in the `nails` member of T013. A motif composition writes its motif object in its `fill`. The declarations in `Native.cs` come from T016. Tests: none, the scenarios are in T012. No build.
 
-- [ ] T017d [P] [US1] [US2] [US3] [US4] Adapt the Nails page to section F. Files: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, `NailsPage.xaml.cs`, `NailsPage.Stage.cs`, `NailsPage.Fills.cs` and `Prototype/Pages/CompositionStage.cs`. The page creates `NailsSession(session, XamlRoot)`, sends `MotifStepMm` from the motif step box (`nails.motif-step-number`) instead of `GridSpacingMm`, draws the seed of a new composition (16 hex digits), and sends no offset. Keep the automation ids of section D and the two ids added in T008. Tests: none.
+- [ ] T017d [P] [US1] [US2] [US3] [US4] Adapt the Nails page to section F. Files: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, `NailsPage.xaml.cs`, `NailsPage.Stage.cs`, `NailsPage.Fills.cs` and `Prototype/Pages/CompositionStage.cs`. The page creates `NailsSession(session, XamlRoot)`, sends `MotifStepMm` from the motif step box (`nails.motif-step-number`) instead of `GridSpacingMm`, draws the seed of a new composition (16 hex digits), and sends no offset. Keep the automation ids of section D and the two ids added in T008. The count help text states the range as 5 to 100000, as the core does (Q30). Tests: none.
 
-- [ ] T020 [P] Clean up what the removed pages left. Files: `ui/modern/windows-winui3/Prototype/Pages/LayoutStage.xaml` and `LayoutStage.xaml.cs` (delete them only when `grep` finds no reference, and report the result), the comments that name the removed pages in `Native.cs` (around line 584) and in `Prototype/JobStage.xaml.cs` (lines 366 and 1306), and the members of `Prototype/FieldRules.cs` that no file uses (`NailCount`, `NailDiameter`, `Offset`). Remove a member only when `grep` finds no reference, and report each grep. Tests: none.
+- [ ] T020 [P] Clean up what the removed pages left. Files: `ui/modern/windows-winui3/Prototype/Pages/LayoutStage.xaml` and `LayoutStage.xaml.cs` (delete them only when `grep` finds no reference, and report the result), the comments that name the removed pages in `Native.cs` (around line 584) and in `Prototype/JobStage.xaml.cs` (lines 366 and 1306), and the members of `Prototype/FieldRules.cs` that no file uses (`NailCount`, `NailDiameter`, `Offset`). Remove a member only when `grep` finds no reference, and report each grep. Also add the entry of `loomora_fill_check` (section G) to `specs/005-nail-generation/contracts/c-api-placement.md` in the docs submodule, on the branch `docs/nails-wizard-t020` (Q32). Tests: none.
+
+- [ ] T021 [P] [US4] [US5] Finish the follow-ups of iteration 2b (Q33, Q34). Test first: create `core/tests/path/test_path_size_nails.cpp`. The size estimate of a path job with the `nails` member counts the member nails, not the layout nails. Code: in `core/src/c_api_path.cpp` (around line 634, `reader.load_nails`) and in the vector-mode checks, use the member when it is present. In `core/src/path/check.hpp`, replace the stale comment of `Checked::nails` (it says "the nails of the layout"). A duplicate id in the member gets its own message, not the layout message "identifier used twice in the layout": test it in `core/tests/path/test_path_nails_member.cpp`. No C signature change. Docs: in `docs/implementation/specs/010-vector-path-cpu/data-model.md`, correct the statement that `no_nail_in_shape` is for the contour layout only (docs branch `docs/nails-wizard-t021`). Wording only, in `specs/011-nails-wizard/quickstart.md` (lines 28 and 29), `research.md` (lines 9, 21 and 29), `plan.md` (line 11) and `checklists/nails.md` (items CHK006, CHK012 and CHK018): never change a checkbox. Tests: written, not run.
 
 ## Iteration 3: validation (last, parallel, exhaustive)
 
 Both tasks run after every task of iteration 2c is complete. Their file scopes do not overlap. Each one runs the complete tests of its scope, and fixes a failure only inside its scope. A failure outside the scope is written in the final report with its exact message, and the task does not wait for it.
 
 - [ ] T011 [US1] [US2] [US3] [US4] [US5] Exhaustive run of the core and tools tests, and iterative fix. Scope of the fixes: `core/src/`, `core/tests/`, `tools/`, `docs/implementation/specs/` (schemas). Steps:
+  0. Remove the mapping of `jobs.composition_required` (retired, section E, Q22) from `tools/check_loomora.py` and its test in `tools/test_check_loomora_nails.py`. Remove the stale comment about the compute nails page in `tools/gen_field_matrix.py`.
   1. Coverage check of the core and tools requirements: FR-007, FR-008, FR-009, FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-016, FR-017, FR-018, FR-019, FR-020, FR-021 of `spec.md`. For each one, name the test that covers it. For each FR without a test, add the test to `core/tests/` or `tools/test_*.py`, run it with the rest, and report it.
   2. Regenerate `core/tests/format/field_matrix.json` with `python tools/gen_field_matrix.py`.
   3. Run the complete battery: `python tools/verify.py all`. Then `ctest` in the build directory (all test executables: `loomora_tests`, `loomora_format_selftest`, `loomora_selftest`), `python tools/run_vectors.py`, `python tools/check_loomora.py` on the fixtures, and `python -m unittest discover -s tools -p "test_*.py"`.
@@ -242,7 +245,7 @@ Both tasks run after every task of iteration 2c is complete. Their file scopes d
 
 - [ ] T012 [US1] [US2] [US3] [US4] [US5] Exhaustive run of the UI tests, and iterative fix. Scope of the fixes: `ui/modern/windows-winui3/`, `tests/ui/`, `tools/gen_ui_scenarios.py`. Steps:
   1. Coverage check of the UI requirements: FR-001 to FR-006, FR-013 (display), FR-014 (save display), FR-019 (refusal display), FR-022 of `spec.md`. For each one, name the scenario that covers it. Add a scenario in `tests/ui/scenarios/nails-*.json` for each FR without one, and report it. Also fix or delete the scenarios that still name removed ids (T009 report): `3d-preserved`, `a11y-names`, `compute-path-unsaved`, `compute-quality-no-contrast`, `dependents`, `disabled-features`, `large-project`, `shape-label`, `support-layouts-colour-stage`, `support-layouts-workshop-colour`, `workshop-unsaved`, and the generated `open-valid.json` and `roundtrip-matrix.json` (the generator was fixed in T019).
-  2. Run `python tools/gen_ui_scenarios.py --check`. Fix the generator or the scenarios until it passes.
+  2. Remove the dead layout data of `tools/gen_ui_scenarios.py` (`describe`, `_MULTI`, `layout_details`) and the `layouts.nail-shape-panel` section of `tests/ui/automation-ids.md` (Q35). Run `python tools/gen_ui_scenarios.py --check`. Fix the generator or the scenarios until it passes.
   3. Build the Modern UI with Visual Studio (`ui/modern/windows-winui3`), run `python tools/verify.py ui-project` and `python tools/verify.py ui-logic`.
   4. Run every UI scenario: `python tools/run_ui_tests.py` with no argument (all scenarios), not only the nails ones.
   5. For each failure in scope, fix the page, the session or the scenario and run the failing scenario again. Repeat until every scenario passes. Report each fix with its file.
@@ -255,7 +258,7 @@ Both tasks run after every task of iteration 2c is complete. Their file scopes d
 - Iteration 1 (T001) runs first. It is the only sequential step.
 - Iteration 2 (T002 to T010) starts after T001. The tasks run in parallel. Their file scopes are disjoint; the fixed names of sections A to E are the only shared interface.
 - Iteration 2b (T013, T014, T015, T016, T017a, T017c, T017e, T019) starts after the merge of iteration 2. Its tasks run in parallel, on disjoint scopes.
-- Iteration 2c (T017b, T017d, T020) starts after the merge of iteration 2b. It uses the interfaces of sections F, G and H.
+- Iteration 2c (T017b, T017d, T020, T021) starts after the merge of iteration 2b. It uses the interfaces of sections F, G and H.
 - Iteration 3 (T011, T012) starts after the merge of iteration 2c. The two tasks run in parallel, on disjoint scopes.
 - Motif tasks (T005 part, T008 motif button, T009 motif scenario) depend on the state reported by T001. They are skipped and reported when `motif: absent`. They do not block other tasks.
 
