@@ -130,6 +130,13 @@ TEST_CASE("path request: two nails of the member with one id are refused", "[pat
     refused(request_with(",\"nails\":" + nails), "nails");
 }
 
+TEST_CASE("path request: a repeated id of the member has the member message, not the layout one", "[path]") {
+    const std::string nails = array_of({nail_text(7, 240.0, 0.0), nail_text(7, 0.0, 240.0)});
+    const std::string message = refused(request_with(",\"nails\":" + nails), "nails");
+    CHECK(message == "nails: nail 7: identifier used twice in the nails");
+    CHECK(message.find("layout") == std::string::npos);
+}
+
 // ---- the C API: the job uses the nails of the member ----
 
 // Builds the reference project with `nails` layout nails, saves it to `path` and opens it read-only.
