@@ -1,0 +1,52 @@
+{
+  "name": "nails-compute-path-source",
+  "description": "US5 of spec 011, acceptance 1 and 2: Compute path runs on a density composition, whose nails are computed from the composition, and on a grid composition with its own zone, and each run finishes.",
+  "assumptions": [
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image 1 Portrait (a photograph), image 2 Portrait solid, compositions Test (photograph) and Test solid (solid shapes)",
+    "acceptance 1: Test gets the density fill, which is dependent and stored nowhere. Generate nails runs and Compute path on Test runs to Finished. The equality of the nails of Compute path with the nails of Generate nails is a core test: no id gives the nails",
+    "acceptance 2: Test solid gets a new zone of 200 by 150 mm, so that its grid does not replace the nails of zone 1, which a result depends on. The grid nails are stored in that zone. Compute path on Test solid runs to Finished with these nails (offset 0)",
+    "a set on nails.composition-list opens the composition in the wizard at step 1 (section D has no other id to open a row)",
+    "compute.composition-combo, compute.start-computation-button, compute.progress-phase and shell.nav-compute are the ids of the Compute path page (tests/ui/automation-ids.md), outside section D: the scenario reads only the end of the run on that page"
+  ],
+  "files": [
+    "refgen/basic-solid.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic-solid.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.composition-list", "value": "Test"},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-density", "value": true},
+    {"expect": "nails.fill-option-density", "value": true},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "nails.report-text", "timeout_ms": 60000},
+    {"invoke": "nails.save-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"set": "compute.composition-combo", "value": "Test"},
+    {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.composition-list", "value": "Test solid"},
+    {"invoke": "nails.step-2"},
+    {"set": "nails.zone-option-new", "value": true},
+    {"set": "nails.shape-option-rectangle", "value": true},
+    {"set": "nails.zone-width-number", "value": 200},
+    {"set": "nails.zone-height-number", "value": 150},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-grid", "value": true},
+    {"expect": "nails.fill-option-grid", "value": true},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "nails.report-text", "timeout_ms": 60000},
+    {"invoke": "nails.save-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"set": "compute.composition-combo", "value": "Test solid"},
+    {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000}
+  ]
+}
