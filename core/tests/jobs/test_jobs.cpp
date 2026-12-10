@@ -11,6 +11,7 @@
 // member of compute_path, and a layout motif seen by a vector request, T009), at the end of the file.
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -380,8 +381,23 @@ const char kComputedName[] = ",\"computed_name\":\"Computed nails\"";
 const char kSeedCompare[] = ",\"seed\":42,\"compare_strategies\":false";
 // The stored count and seed of compute_nails (ADR 0033, point 1): both required.
 const char kCountSeed[] = ",\"count\":200,\"seed\":\"0123456789abcdef\"";
+// The motif object of a compute_nails motif placement (spec 011, data-model.md): a member of its own, beside edge.
+const char kMotifObject[] = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}";
 
-// A complete valid document over the items of build_small: every member of the schema, placement "edge".
+// The composition of the valid document (spec 007, ADR 0035), over the picture `image` of build_small. A picture of
+// build_small is 8 x 8 px and a crop is at least 16 px of it, so the crop is 2.5 times the picture (20 px).
+std::string valid_composition(const std::string &frame, const std::string &layout, const std::string &image) {
+    return "{\"name\":\"Portrait\",\"frame\":" + frame + ",\"layout\":" + layout + ",\"image\":" + image +
+           ",\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
+           "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5},"
+           "\"fit\":\"circular\",\"centring\":\"subject\"},"
+           "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
+           "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}}";
+}
+
+// A complete valid document over the items of build_small: every member of the schema, placement "edge". Its
+// composition 1 is the picture of the document (ADR 0044: the edge fill reads the picture).
 struct Doc {
     multi_project::Ids ids;
     loomora_editor *e;
@@ -397,13 +413,14 @@ struct Doc {
                "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
                "\"mode\":\"gray\"}}},\"compute_nails\":{\"frame\":" + frame() + ",\"layout\":" + layout() +
-               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + kCountSeed + kComputedName +
+               ",\"image\":" + image() + ",\"placement\":\"edge\",\"composition\":1" + kEdge + kCountSeed + kComputedName +
                "},\"compute_path\":{\"mode\":\"photo\","
                "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
                "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
                "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
                "\"strategy\":\"sequential\",\"frame\":" + frame() + ",\"layout\":" + layout() + ",\"image\":" +
                image() + ",\"spools\":[" + spool(0) + "," + spool(1) + "],\"result_name\":\"Run 1\"" + kSeedCompare +
+               "},\"next_composition_id\":2,\"compositions\":{\"1\":" + valid_composition(frame(), layout(), image()) +
                "}}";
     }
     // `valid()` with the first occurrence of `from` replaced by `to`.
@@ -428,6 +445,21 @@ struct Doc {
         CHECK(v.errors == 0);
     }
 };
+
+// Checks that `text` is refused with LOOMORA_ERR_INVALID_ITEM and that the report carries the code `code`.
+void refuse_code(const Doc &d, const std::string &text, const char *code) {
+    INFO("expected a refusal with code " << code << " for " << text);
+    const Validated v = validate(d.e, text);
+    CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(v.mentions(code));
+}
+
+// `base` (a document of d.valid()) with its compute_nails placement set to `placement` and its edge object replaced by
+// `object` (a member text with its leading comma, or empty).
+std::string placed_on(const std::string &base, const char *placement, const std::string &object) {
+    return replaced(replaced(base, "\"placement\":\"edge\"", std::string("\"placement\":\"") + placement + "\""), kEdge,
+                    object);
+}
 
 } // namespace
 
@@ -815,10 +847,15 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.ids.image[0], 1) == 0);
     const Validated v = validate(d.e, d.valid());
     REQUIRE(v.status >= 0);
-    CHECK(v.warnings == 3); // images.<id>, compute_nails.image and compute_path.image
+    // images.<id> and compute_path.image are pruned. The composition 1 names the removed picture, so it is kept
+    // incomplete (one warning), and compute_nails, which names that composition, is kept with its picture.
+    CHECK(v.warnings == 3);
+    CHECK(v.mentions("images." + d.image()));
+    CHECK(v.mentions("compositions.1.image: no picture " + d.image()));
+    CHECK(v.mentions("compute_path.image"));
     CHECK(v.json.find("\"images\"") != std::string::npos);
-    CHECK(v.json.find("compute_nails") == std::string::npos);
-    CHECK(v.json.find("\"image\":") == std::string::npos);
+    CHECK(v.json.find("\"placement\":\"edge\"") != std::string::npos);
+    CHECK(v.json.find("\"compute_path\"") != std::string::npos);
 }
 
 TEST_CASE("jobs_validate: compute_path start_nail, and nail_count of an old file", "[jobs]") {
@@ -1722,12 +1759,14 @@ TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][compo
 TEST_CASE("compositions: a job member pointing to a missing composition is pruned with a warning",
           "[jobs][composition]") {
     Doc d;
-    // The document has no composition, so compute_path and compute_nails name the composition 4, which does not exist
-    // (decision C): the member is removed with one warning, and the job is kept as a validated project.
+    // compute_path and compute_nails name the composition 4, which does not exist (decision C): the member is removed
+    // with one warning, and the job is kept. The valid document names its composition 1, which is kept.
     const Validated kept = validate(d.e, d.valid());
     REQUIRE(kept.status >= 0);
     CHECK(kept.errors == 0);
     CHECK(kept.warnings == 0);
+    // The document without the member of compute_nails, the text the pruned nails object keeps.
+    const std::string stripped = replaced(kept.json, ",\"composition\":1", "");
     // compute_path.composition alone: the member is removed, the job stays.
     const Validated path = validate(d.e, add_to_path(d.valid(), "\"composition\":4"));
     REQUIRE(path.status >= 0);
@@ -1736,14 +1775,13 @@ TEST_CASE("compositions: a job member pointing to a missing composition is prune
     CHECK(path.mentions("compute_path.composition: no composition 4, pruned"));
     CHECK(path.json == kept.json);
     // compute_nails.composition alone: the same, the compute_nails object stays.
-    const std::string nails_text =
-        replaced(d.valid(), "\"placement\":\"edge\"", "\"placement\":\"edge\",\"composition\":4");
+    const std::string nails_text = replaced(d.valid(), "\"composition\":1", "\"composition\":4");
     const Validated nails = validate(d.e, nails_text);
     REQUIRE(nails.status >= 0);
     CHECK(nails.errors == 0);
     CHECK(nails.warnings == 1);
     CHECK(nails.mentions("compute_nails.composition: no composition 4, pruned"));
-    CHECK(nails.json == kept.json);
+    CHECK(nails.json == stripped);
     // Both: two warnings, the same text once pruned.
     const Validated both = validate(d.e, add_to_path(nails_text, "\"composition\":4"));
     REQUIRE(both.status >= 0);
@@ -1751,7 +1789,7 @@ TEST_CASE("compositions: a job member pointing to a missing composition is prune
     CHECK(both.warnings == 2);
     CHECK(both.mentions("compute_path.composition: no composition 4, pruned"));
     CHECK(both.mentions("compute_nails.composition: no composition 4, pruned"));
-    CHECK(both.json == kept.json);
+    CHECK(both.json == stripped);
 }
 
 TEST_CASE("compositions: a job on an incomplete composition is kept with a warning", "[jobs][composition]") {
@@ -1760,13 +1798,10 @@ TEST_CASE("compositions: a job on an incomplete composition is kept with a warni
     // takes its support, layout and picture (ADR 0035, point 1), so the picture of the job is the missing one too.
     const std::string gone = "4000";
     const std::string base =
-        replaced(d.valid(), "\"version\":1,",
-                 "\"version\":1,\"next_composition_id\":2,\"compositions\":{\"1\":" +
-                     composition("\"Portrait\"", d.frame(), d.layout(), gone) + "},");
+        replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"image\":" + gone + ",\"geometry\"");
     // compute_nails names the composition 1 and the missing picture.
     const std::string nails_text =
-        replaced(replaced(base, "\"image\":" + d.image() + ",\"placement\"", "\"image\":" + gone + ",\"placement\""),
-                 "\"placement\":\"edge\"", "\"placement\":\"edge\",\"composition\":1");
+        replaced(base, "\"image\":" + d.image() + ",\"placement\"", "\"image\":" + gone + ",\"placement\"");
     const Validated nails = validate(d.e, nails_text);
     REQUIRE(nails.status >= 0);
     CHECK(nails.errors == 0);
@@ -1774,7 +1809,7 @@ TEST_CASE("compositions: a job on an incomplete composition is kept with a warni
     CHECK(nails.mentions("jobs.composition_incomplete"));
     CHECK(nails.mentions("compositions.1.image: no picture " + gone));
     CHECK(nails.json == nails_text); // the job and the composition are kept as they are
-    // compute_path names the composition 1 and the missing picture, compute_nails is complete.
+    // compute_path names the composition 1 and the missing picture, and so does compute_nails: both are kept.
     const std::string path_text =
         add_to_path(in_path(base, "\"image\":" + d.image() + ",", "\"image\":" + gone + ","), "\"composition\":1");
     const Validated path = validate(d.e, path_text);
@@ -1788,10 +1823,16 @@ TEST_CASE("compositions: a job on an incomplete composition is kept with a warni
 TEST_CASE("jobs_validate: mesh.contours is an optional boolean of the mesh object (ADR 0036)", "[jobs][contours]") {
     Doc d;
     const std::string mesh = kMesh;
-    // Absent is accepted (an older file, read as yes on a solid shape by the placement); true and false are accepted.
+    // Absent is accepted (an older file, read as yes on a solid shape by the placement), and false is accepted on the
+    // photograph of the valid document (a grid, zone only).
     d.accept(d.placed("mesh", mesh));
-    d.accept(d.placed("mesh", replaced(mesh, "}", ",\"contours\":true}")));
     d.accept(d.placed("mesh", replaced(mesh, "}", ",\"contours\":false}")));
+    // true is the grid following the contours, a fill of solid shapes only (ADR 0044): refused on the photograph,
+    // accepted on a solid shape, where an absent member means the same fill.
+    refuse_code(d, d.placed("mesh", replaced(mesh, "}", ",\"contours\":true}")), "jobs.fill_not_allowed");
+    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    d.accept(placed_on(solid, "mesh", replaced(mesh, "}", ",\"contours\":true}")));
+    d.accept(placed_on(solid, "mesh", mesh));
     // Any other value is refused with its path.
     d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":1}")), "compute_nails.mesh.contours");
     d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":\"yes\"}")), "compute_nails.mesh.contours");
@@ -1915,4 +1956,90 @@ TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
     msg[0] = '\0';
     CHECK(loomora_path_validate(saved.p, angle.c_str(), kVectorAvailableBytes, msg, sizeof msg) != 0);
     CHECK(std::strstr(msg, "angle_deg") != nullptr);
+}
+
+// ---- spec 011, the nails wizard: the fills of compute_nails and the layout kept by a composition (ADR 0044) ------------
+
+TEST_CASE("compute_nails: a picture-dependent fill needs a composition (jobs.composition_required)", "[jobs][nails]") {
+    Doc d;
+    // edge without its composition 1.
+    refuse_code(d, replaced(d.valid(), "\"composition\":1,", ""), "jobs.composition_required");
+    // density, motif and mesh with contours read the picture too.
+    refuse_code(d, replaced(d.placed("density", kDensity), "\"composition\":1,", ""), "jobs.composition_required");
+    refuse_code(d, replaced(placed_on(d.valid(), "motif", kMotifObject), "\"composition\":1,", ""),
+                "jobs.composition_required");
+    refuse_code(d, replaced(d.placed("mesh", replaced(kMesh, "}", ",\"contours\":true}")), "\"composition\":1,", ""),
+                "jobs.composition_required");
+    // A mesh without contours is the grid, zone only: it needs no composition on the photograph.
+    d.accept(replaced(d.placed("mesh", kMesh), "\"composition\":1,", ""));
+    // Outline needs none either.
+    d.accept(replaced(d.placed("outline", ""), "\"composition\":1,", ""));
+}
+
+TEST_CASE("compute_nails: a picture-dependent fill holds no nails member (jobs.nails_not_allowed)", "[jobs][nails]") {
+    Doc d;
+    refuse_code(d, replaced(d.valid(), "\"count\":200", "\"nails\":[],\"count\":200"), "jobs.nails_not_allowed");
+    refuse_code(d, replaced(d.placed("density", kDensity), "\"count\":200", "\"nails\":[],\"count\":200"),
+                "jobs.nails_not_allowed");
+    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    refuse_code(d, replaced(placed_on(solid, "motif", kMotifObject), "\"count\":200", "\"nails\":[],\"count\":200"),
+                "jobs.nails_not_allowed");
+}
+
+TEST_CASE("compute_nails: a fill the picture type does not allow is refused (jobs.fill_not_allowed)", "[jobs][nails]") {
+    Doc d;
+    // The motif and the grid following the contours are the fills of solid shapes: on the photograph they are refused.
+    refuse_code(d, placed_on(d.valid(), "motif", kMotifObject), "jobs.fill_not_allowed");
+    refuse_code(d, d.placed("mesh", replaced(kMesh, "}", ",\"contours\":true}")), "jobs.fill_not_allowed");
+    // The same fills on a solid shape are accepted, and so is every other fill of the photograph.
+    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    d.accept(placed_on(solid, "motif", kMotifObject));
+    d.accept(placed_on(solid, "edge", kEdge));
+    d.accept(d.placed("density", kDensity));
+    d.accept(d.placed("mesh", kMesh));
+}
+
+TEST_CASE("compute_nails: the motif placement needs its motif object (spec 011, data-model.md)", "[jobs][nails]") {
+    Doc d;
+    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    // The motif object is required by the placement and refused for any other placement.
+    d.accept(placed_on(solid, "motif", kMotifObject));
+    d.refuse(placed_on(solid, "motif", ""), "compute_nails.motif");
+    d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "compute_nails.motif");
+    d.refuse(placed_on(solid, "outline", kMotifObject), "compute_nails.motif");
+    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "compute_nails.motif");
+}
+
+TEST_CASE("compute_nails: a job on an incomplete composition is not checked against the picture", "[jobs][nails]") {
+    Doc d;
+    // An edge fill over a composition that names no picture is not checked against the picture (the composition is
+    // incomplete, ADR 0035): the warning reports it, and the fill is not refused.
+    const std::string gone = "4000";
+    const std::string text =
+        replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"image\":" + gone + ",\"geometry\"");
+    const Validated v = validate(d.e, text);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.mentions("jobs.composition_incomplete"));
+}
+
+TEST_CASE("compute.json: a layout used by a composition cannot be removed (jobs.zone_in_use)", "[jobs][composition]") {
+    Doc d;
+    // Composition 1 uses layout_a1 of frame_a: the layout and the frame that holds it are refused, with or without the
+    // confirmation of their results.
+    const std::string text = "{\"version\":1,\"next_composition_id\":2,\"compositions\":{\"1\":" +
+                             valid_composition(d.frame(), d.layout(), d.image()) + "}}";
+    REQUIRE(set_compute(d.e, text.c_str()) == 0);
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a1, 0) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a1, 1) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_FRAME, d.ids.frame_a, 1) == LOOMORA_ERR_INVALID_ITEM);
+    {
+        const Opened s(save_memory(d.e));
+        const std::vector<std::uint32_t> layouts = s.ids(LOOMORA_KIND_LAYOUT);
+        CHECK(std::find(layouts.begin(), layouts.end(), d.ids.layout_a1) != layouts.end());
+        const std::vector<std::uint32_t> frames = s.ids(LOOMORA_KIND_FRAME);
+        CHECK(std::find(frames.begin(), frames.end(), d.ids.frame_a) != frames.end());
+    }
+    // A layout that no composition uses is removed, with its results when they are confirmed.
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a2, 1) == 0);
 }

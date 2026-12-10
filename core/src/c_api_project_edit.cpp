@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "format/project_writer.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "jobs/jobs.hpp"
 
 static_assert(sizeof(loomora_nail) == 88, "loomora_nail is 88 bytes");
 static_assert(sizeof(loomora_step) == 12, "loomora_step is 12 bytes");
@@ -34,6 +36,35 @@ using loomora::format::Report;
 
 [[noreturn]] void invalid_item(const std::string &message) {
     throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
+}
+
+// Refuses the removal of `kind` `id` while a layout it removes is used by a composition of compute.json (spec 011,
+// FR-016, code jobs.zone_in_use): a composition never keeps a missing layout. The refusal does not depend on `confirm`.
+void require_layouts_unused(const loomora_editor *e, int32_t kind, uint32_t id) {
+    const std::string text = e->editor.compute_text();
+    const std::set<uint32_t> used = loomora::jobs::composition_layouts(text.data(), text.size());
+    if (used.empty())
+        return;
+    // The layouts the removal takes: the item itself when it is a layout, then the layouts of a frame (dependents).
+    std::vector<uint32_t> removed;
+    if (kind == LOOMORA_KIND_LAYOUT)
+        removed.push_back(id);
+    const std::vector<loomora::format::ItemRef> deps = e->editor.dependents(kind, id, LOOMORA_OP_REMOVE);
+    for (std::size_t i = 0; i < deps.size(); ++i)
+        if (deps[i].kind == LOOMORA_KIND_LAYOUT)
+            removed.push_back(deps[i].id);
+    for (std::size_t i = 0; i < removed.size(); ++i) {
+        if (used.count(removed[i]) == 0)
+            continue;
+        loomora::format::Issue issue;
+        issue.severity = loomora::format::kError;
+        issue.code = "jobs.zone_in_use";
+        issue.entry = loomora::jobs::kEntryName;
+        issue.item_kind = loomora::format::kItemLayout;
+        issue.item_id = removed[i];
+        issue.message = "layout " + std::to_string(removed[i]) + " is used by a composition of compute.json";
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, issue);
+    }
 }
 
 // The nails of the caller's array as a NailTable of the frame's dimension. On a 3D frame every nail
@@ -507,6 +538,7 @@ int32_t loomora_editor_remove_item(loomora_editor *e, int32_t kind, uint32_t id,
     if (LOOMORA_UNLIKELY(e == nullptr))
         return LOOMORA_ERR_INVALID;
     try {
+        require_layouts_unused(e, kind, id);
         e->editor.remove_item(kind, id, confirm_dependents != 0);
         return 0;
     } catch (...) {

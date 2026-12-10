@@ -246,6 +246,8 @@ class ProjectEditor {
     bool has_compute() const { return has_compute_; }
     // The bytes of compute.json (the entry of the opened archive, or the one set); valid when has_compute().
     const Blob &compute() const { return compute_; }
+    // The text of compute.json, read from the opened archive when the entry is kept. Empty when has_compute() is false.
+    std::string compute_text() const;
 
     // ---- editing (dependency rules in the file comment) ---------------------------------------
     // What `operation` (kOpRemove, kOpChange) on an item would remove: layouts first, then results,

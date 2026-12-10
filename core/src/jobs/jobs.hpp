@@ -53,7 +53,9 @@ struct ItemIds {
 // Nothing else is clamped or repaired: anything else
 // wrong (syntax, a number that is not finite, a type, a range, a token outside its closed list, a missing
 // member of a present object, an object that does not match its placement, pattern or algorithm, a reference of
-// a composition to an item of another kind, a duplicate composition name) throws
+// a composition to an item of another kind, a duplicate composition name, a picture-dependent fill (edge, density,
+// motif, mesh with contours) without its composition or with a nails member, or a fill the picture type does not allow
+// (codes jobs.composition_required, jobs.nails_not_allowed, jobs.fill_not_allowed, ADR 0044)) throws
 // FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue (code "jobs.*", entry kEntryName) has a message that starts with
 // the field name, such as "compute_path.resolution". A number that is not finite is refused by the JSON reader before
 // any field is read: its message names no field.
@@ -66,6 +68,10 @@ std::uint64_t next_composition_id(const char *json, std::size_t len);
 // (spec 007, data-model.md, rule 2: a value once saved is never lowered). A text that is not well-formed is not
 // reported here: the store refuses it.
 bool lowers_next_composition_id(const char *json, std::size_t len, std::uint64_t than);
+
+// The ids of the layouts that the compositions of the text `json` name (spec 011, FR-016). Empty when the text is not a
+// well-formed JSON object, or when no composition names a layout. The caller refuses to remove a layout of the set.
+std::set<std::uint32_t> composition_layouts(const char *json, std::size_t len);
 
 } // namespace jobs
 } // namespace loomora

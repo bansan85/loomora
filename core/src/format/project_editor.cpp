@@ -867,6 +867,22 @@ void ProjectEditor::set_extension(const std::string &name, const ByteSpan &data)
     extensions_[name].assign(data.data, data.data + data.len);
 }
 
+std::string ProjectEditor::compute_text() const {
+    if (!has_compute_)
+        return std::string();
+    if (!compute_.in_archive())
+        return std::string(compute_.bytes.begin(), compute_.bytes.end());
+    if (base_ == nullptr)
+        return std::string();
+    const ZipEntry *entry = base_->find_entry(compute_.from_archive);
+    if (entry == nullptr || entry->size == 0)
+        return std::string();
+    std::string text(static_cast<std::size_t>(entry->size), '\0');
+    if (base_->read_entry(compute_.from_archive, 0, &text[0], text.size()) != text.size())
+        throw FormatError(LOOMORA_ERR_CORRUPT, "the entry compute.json ended before its size");
+    return text;
+}
+
 void ProjectEditor::set_compute(const ByteSpan &data) {
     if (data.data == nullptr) {
         has_compute_ = false;
