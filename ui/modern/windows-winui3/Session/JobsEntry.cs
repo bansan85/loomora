@@ -4,10 +4,9 @@
 // the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetComputeAsync,
 // loomora_editor_set_compute), so that the Images, Nail layouts, Spools, Network and Compute pages all start
 // from what the others stored. A member this class does not edit is kept as it is. This file handles
-// compute_path (the Compute path page), compute_nails (the Compute nails
-// page) and network.mode (the Network page). It also handles the compositions of spec 007 (compute.json
-// compositions, and the composition member of compute_nails and compute_path, which copies the frame, layout
-// and image of the composition).
+// compute_path (the Compute path page), network.mode (the Network page), the compositions of spec 007 (compute.json
+// compositions) and the fill of each composition (compositions.<id>.fill, spec 011 section H). The composition member
+// of compute_path copies the frame, layout and image of the composition.
 // Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, 0026-compute-parameters-amendment.md and
 // 0028-compute-parameters-stored.md, tasks.md T065, T086, T087; docs/implementation/specs/007-job-composition/data-model.md and
 // contracts/compute-json.md.
@@ -86,24 +85,20 @@ internal sealed record CompositionParams(
     public override string ToString() => Name;
 }
 
-// The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
-// parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the black and
-// white threshold of the singular-point placement (spec 008, edge.black_white_threshold), the name of the computed nails
-// (ADR 0028, point 1), the number of nails requested and the seed (ADR 0033). The zones are not stored: each placement
-// uses the zones of its type (spec 008, FR-012, FR-013).
-// Frame, Layout and Image are not read from Default (the page takes the first item when nothing is stored). Image is
-// null when the project has no picture: only the outline placement is saved then (ADR 0033, point 2), and the member
-// is absent from the file. BlackWhiteThreshold is null when the file holds none: the page then computes the automatic
-// threshold of the picture. Seed is null while no seed is held: the page draws it once (JobsEntry.NewSeed).
+// The parameters of one nails placement: the fill of a composition (compositions.<id>.fill, spec 011 section H) and the
+// support, layout and picture it runs on. Frame, Layout and Image come from the composition, and ComputedName names the
+// computed nails of a run. Image is null when the project has no picture. BlackWhiteThreshold is null when the fill holds
+// none (the page then computes the automatic threshold). Motif is the object of a motif fill (spec 010), null for the
+// other placements. Seed is 16 lowercase hexadecimal digits (ADR 0033), null while the run has none.
 internal sealed record ComputeNailsParams(
     uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
     int? BlackWhiteThreshold, string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm, bool Contours,
-    string ComputedName, int Count, string? Seed)
+    string ComputedName, int Count, string? Seed, JsonObject? Motif)
 {
-    // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
+    // The values of a fill the project does not hold yet (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
         0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "voronoi_halftoning", 50, "adaptive_grid", 10, true,
-        "Computed nails", 200, null);
+        "Computed nails", 200, null, null);
 }
 
 internal static class JobsEntry
@@ -130,13 +125,18 @@ internal static class JobsEntry
     internal const string GeneticVariant = "genetic_algorithm";
     internal const string StandardResolution = "standard";
     internal const string AutoEngine = "auto";
-    // compute_nails.placement.
+    // The fill placements (compositions.<id>.fill.placement).
     internal const string PlacementOutline = "outline";
     internal const string PlacementEdge = "edge";
     internal const string PlacementDensity = "density";
     internal const string PlacementMesh = "mesh";
+    internal const string PlacementMotif = "motif";
+    // The kind tokens of a nail in the layout form (NailKind order in core/src/format/model/layout.hpp).
+    private static readonly string[] NailKindNames = { "boundary", "exclusion_boundary", "interior" };
 
     private const string Unchanged = "The project is unchanged.";
+    private const string MissingRunNails =
+        "The nails of this composition are not computed for its saved fill. Run its fill on the Nails page and save the composition.";
 
     // One change of the entry at a time: a change reads the entry, awaits the editor and the check, then stores.
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -214,82 +214,122 @@ internal static class JobsEntry
             EnsureLayoutParameters(root, path);
         });
 
-    // ---- compute_nails ----
+    // ---- fills of the compositions (spec 011, section H) ----
 
-    // The parameters of the nails computation as the project holds them, or null when it holds none (or one that
-    // cannot be read). The members of the objects of the placements other than the stored one are the defaults.
-    public static ComputeNailsParams? ComputeNails(ProjectSession session)
+    // The fill of a composition as the parameters of its run, with the frame, layout and image of the composition. Null
+    // when the composition holds no fill, or one that cannot be read.
+    public static ComputeNailsParams? CompositionFill(ProjectSession session, CompositionParams composition)
     {
-        if (ReadRoot(session)?["compute_nails"] is not JsonObject nails)
+        if (composition.Id is not uint id || ReadRoot(session)?["compositions"] is not JsonObject compositions ||
+            compositions[id.ToString(CultureInfo.InvariantCulture)] is not JsonObject entry ||
+            entry["fill"] is not JsonObject fill || Token(fill, "placement") is not string placement ||
+            Number(fill, "count") is not double count || Token(fill, "seed") is not string seed)
             return null;
-        if (Id(nails, "frame") is not uint frame || Id(nails, "layout") is not uint layout ||
-            Token(nails, "placement") is not string placement)
-            return null;
-        JsonObject edge = nails["edge"] as JsonObject ?? new JsonObject();
-        JsonObject density = nails["density"] as JsonObject ?? new JsonObject();
-        JsonObject mesh = nails["mesh"] as JsonObject ?? new JsonObject();
-        // A file that still holds the former `targets` member opens: the member is ignored and not written back (FillNails).
         ComputeNailsParams defaults = ComputeNailsParams.Default;
-        return new ComputeNailsParams(frame, layout, Id(nails, "image"), placement,
-            Token(edge, "detector") ?? "canny", (int?)Number(edge, "low_threshold") ?? 50,
-            (int?)Number(edge, "high_threshold") ?? 150, (int?)Number(edge, "black_white_threshold"),
-            Token(density, "method") ?? defaults.DensityMethod, Number(density, "percent") ?? 50,
-            Token(mesh, "method") ?? "adaptive_grid", Number(mesh, "grid_spacing_mm") ?? 10,
-            Flag(mesh, "contours") ?? defaults.Contours,
-            Token(nails, "computed_name") ?? defaults.ComputedName, (int?)Number(nails, "count") ?? defaults.Count,
-            Token(nails, "seed"));
-    }
-
-    // Saves compute_nails (FillNails): the one parameter object the placement needs is kept and the others are removed,
-    // so that what is stored is what is used. The members this class does not know are kept.
-    public static Task<(SessionResult Result, string? Problem)> SetComputeNailsAsync(ProjectSession session,
-                                                                                       ComputeNailsParams parameters) =>
-        UpdateAsync(session, root =>
+        JsonObject edge = Child(fill, "edge");
+        JsonObject density = Child(fill, "density");
+        JsonObject mesh = Child(fill, "mesh");
+        return defaults with
         {
-            JsonObject nails = root["compute_nails"] as JsonObject ?? new JsonObject();
-            FillNails(nails, parameters);
-            root["version"] = 1;
-            root["compute_nails"] = nails;
-        });
-
-    // The parameters of the placement check as JSON (contracts/c-api-placement.md, Check): the members of compute_nails,
-    // the image left out when there is no picture, and the minimum distance and the nail diameter of the chosen layout
-    // (data-model.md, sections 1 and 2).
-    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasPicture)
-    {
-        var json = new JsonObject();
-        FillNails(json, parameters);
-        if (!hasPicture)
-            json.Remove("image");
-        json["min_distance_mm"] = layout.MinDistanceMm;
-        json["nail_diameter_mm"] = layout.NailDiameterMm;
-        // The limits of the layout: the backend refuses a count above the maximum and drops the nails outside the zone.
-        if (layout.MaxNails > 0)
-            json["max_nails"] = layout.MaxNails;
-        if (layout.ZoneJson != null && JsonNode.Parse(layout.ZoneJson) is JsonObject zone)
-            json["shape"] = zone;
-        return json.ToJsonString();
+            Frame = composition.Frame,
+            Layout = composition.Layout,
+            Image = composition.Image == 0 ? null : (uint?)composition.Image,
+            Placement = placement,
+            Count = (int)count,
+            Seed = seed,
+            Detector = Token(edge, "detector") ?? defaults.Detector,
+            LowThreshold = (int?)Number(edge, "low_threshold") ?? defaults.LowThreshold,
+            HighThreshold = (int?)Number(edge, "high_threshold") ?? defaults.HighThreshold,
+            BlackWhiteThreshold = (int?)Number(edge, "black_white_threshold"),
+            DensityMethod = Token(density, "method") ?? defaults.DensityMethod,
+            DensityPercent = Number(density, "percent") ?? defaults.DensityPercent,
+            MeshMethod = Token(mesh, "method") ?? defaults.MeshMethod,
+            GridSpacingMm = Number(mesh, "grid_spacing_mm") ?? defaults.GridSpacingMm,
+            Contours = Flag(mesh, "contours") ?? defaults.Contours,
+            Motif = fill["motif"] as JsonObject,
+        };
     }
 
-    // A new seed: 8 of the system random bytes, as 16 lowercase hex digits (research R12).
-    internal static string NewSeed() => Convert.ToHexString(RandomBytes.Get16(), 0, 8).ToLowerInvariant();
-
-    // Sets the members of compute_nails from `parameters`, with the placement object of the chosen placement only. A seed
-    // already stored is kept: it is drawn once and never changes (ADR 0033).
-    private static void FillNails(JsonObject nails, ComputeNailsParams parameters)
+    // Saves the fill of a composition (compositions.<id>.fill, FillObject). The composition must be in the project: a
+    // fill is never stored for a composition that is not.
+    public static async Task<(SessionResult Result, string? Problem)> SetCompositionFillAsync(ProjectSession session,
+                                                                                              uint composition,
+                                                                                              ComputeNailsParams fill)
     {
-        nails["frame"] = parameters.Frame;
-        nails["layout"] = parameters.Layout;
-        SetOrRemove(nails, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
-        nails["placement"] = parameters.Placement;
-        // The zones are not stored (spec 008, FR-013): the former `targets` member is removed, never written.
-        nails.Remove("targets");
-        nails["computed_name"] = parameters.ComputedName;
-        nails["count"] = parameters.Count;
-        nails["seed"] = Token(nails, "seed") ?? parameters.Seed ?? NewSeed();
-        nails.Remove("edge");
-        nails.Remove("density");
-        nails.Remove("mesh");
+        string key = composition.ToString(CultureInfo.InvariantCulture);
+        bool found = false;
+        (SessionResult result, string? problem) = await UpdateAsync(session, root =>
+        {
+            if (root["compositions"] is JsonObject compositions && compositions[key] is JsonObject entry)
+            {
+                entry["fill"] = FillObject(fill);
+                found = true;
+            }
+        });
+        if (!found && result.Succeeded)
+        {
+            string missing = "This composition is not in the project.";
+            return (SessionResult.Fail(Native.ErrNotFound, missing, Unchanged), missing);
+        }
+        return (result, problem);
+    }
+
+    // Whether a fill reads the picture, so that its nails are computed when needed and not stored (ADR 0044, point 3).
+    internal static bool ReadsPicture(ComputeNailsParams fill) =>
+        fill.Placement is PlacementEdge or PlacementDensity or PlacementMotif || (fill.Placement == PlacementMesh && fill.Contours);
+
+    // The request of Compute path for a composition, with the nails of its picture-dependent fill in the `nails` member
+    // (spec 011 Q5, T013). The request is unchanged for a fill that reads no picture. Null with the reason when the nails
+    // of the saved fill are not held (NailsSession.SavedRunNails).
+    public static (string? Request, string? Refusal) WithRunNails(ProjectSession session, string? request,
+                                                                  CompositionParams composition)
+    {
+        if (request == null || CompositionFill(session, composition) is not ComputeNailsParams fill || !ReadsPicture(fill))
+            return (request, null);
+        IReadOnlyList<Native.LoomoraNail>? nails = NailsSession.SavedRunNails(composition.Id ?? 0u);
+        if (nails == null || JsonNode.Parse(request) is not JsonObject path)
+            return (null, MissingRunNails);
+        path["nails"] = NailsArray(nails);
+        return (path.ToJsonString(), null);
+    }
+
+    // The nails of the `nails` member: each nail in the layout form of nails.json (id, x, y, diameter, kind), as the codec reads it.
+    private static JsonArray NailsArray(IReadOnlyList<Native.LoomoraNail> nails)
+    {
+        var array = new JsonArray();
+        foreach (Native.LoomoraNail nail in nails)
+        {
+            array.Add(new JsonObject
+            {
+                ["id"] = nail.Id,
+                ["x"] = nail.X,
+                ["y"] = nail.Y,
+                ["diameter"] = nail.Diameter,
+                ["kind"] = NailKindNames[(int)nail.Kind],
+            });
+        }
+        return array;
+    }
+
+    // The motif object of a fill (spec 010, data-model section 2): the pattern and its one parameter object, with the step in
+    // millimetres. Throws for a pattern the Nails page does not offer (a caller error).
+    internal static JsonObject MotifObject(string pattern, double stepMm) => pattern switch
+    {
+        "hatching" => new JsonObject { ["pattern"] = pattern, ["hatching"] = new JsonObject { ["step_mm"] = stepMm } },
+        "triangulation" => new JsonObject { ["pattern"] = pattern, ["triangulation"] = new JsonObject { ["spacing_mm"] = stepMm } },
+        _ => throw new ArgumentOutOfRangeException(nameof(pattern), pattern, "The motif pattern is not hatching or triangulation."),
+    };
+
+    // The fill object of a composition (spec 011, section H): the placement, the count, the seed and the object of the
+    // placement (edge, density, mesh or motif). The frame, layout, image and computed name are not part of it.
+    internal static JsonObject FillObject(ComputeNailsParams parameters)
+    {
+        var fill = new JsonObject
+        {
+            ["placement"] = parameters.Placement,
+            ["count"] = parameters.Count,
+            ["seed"] = parameters.Seed ?? throw new InvalidOperationException("A fill needs a seed."),
+        };
         switch (parameters.Placement)
         {
             case PlacementEdge:
@@ -302,25 +342,60 @@ internal static class JobsEntry
                     };
                     if (parameters.BlackWhiteThreshold is int blackWhite)
                         edge["black_white_threshold"] = blackWhite;
-                    nails["edge"] = edge;
+                    fill["edge"] = edge;
                 }
                 break;
             case PlacementDensity:
-                nails["density"] = new JsonObject
+                fill["density"] = new JsonObject
                 {
                     ["method"] = parameters.DensityMethod,
                     ["percent"] = parameters.DensityPercent,
                 };
                 break;
             case PlacementMesh:
-                nails["mesh"] = new JsonObject
+                fill["mesh"] = new JsonObject
                 {
                     ["method"] = parameters.MeshMethod,
                     ["grid_spacing_mm"] = parameters.GridSpacingMm,
                     ["contours"] = parameters.Contours,
                 };
                 break;
+            case PlacementMotif:
+                {
+                    JsonObject motif = parameters.Motif ?? throw new InvalidOperationException("A motif fill needs its motif object.");
+                    // A copy: a JSON node has one parent, and the placement check takes the same object as well.
+                    fill["motif"] = JsonNode.Parse(motif.ToJsonString());
+                }
+                break;
         }
+        return fill;
+    }
+
+    // A new seed: 8 of the system random bytes, as 16 lowercase hex digits (research R12).
+    internal static string NewSeed() => Convert.ToHexString(RandomBytes.Get16(), 0, 8).ToLowerInvariant();
+
+    // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the
+    // layout and the computed name, the image left out when there is no picture, and the minimum distance and the nail
+    // diameter of the chosen layout (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif").
+    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasPicture)
+    {
+        JsonObject json = FillObject(parameters);
+        json["frame"] = parameters.Frame;
+        json["layout"] = parameters.Layout;
+        SetOrRemove(json, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
+        if (!hasPicture)
+            json.Remove("image");
+        json["computed_name"] = parameters.ComputedName;
+        if (parameters.Placement == PlacementMotif)
+            json["method"] = PlacementMotif;
+        json["min_distance_mm"] = layout.MinDistanceMm;
+        json["nail_diameter_mm"] = layout.NailDiameterMm;
+        // The limits of the layout: the backend refuses a count above the maximum and drops the nails outside the zone.
+        if (layout.MaxNails > 0)
+            json["max_nails"] = layout.MaxNails;
+        if (layout.ZoneJson != null && JsonNode.Parse(layout.ZoneJson) is JsonObject zone)
+            json["shape"] = zone;
+        return json.ToJsonString();
     }
 
     // ---- images ----
@@ -408,27 +483,8 @@ internal static class JobsEntry
         return (result, problem, result.Succeeded ? (uint?)id : null);
     }
 
-    // The composition of compute_nails (T048) or of compute_path (T056), or null when the job names none.
-    public static uint? ComputeNailsComposition(ProjectSession session) => JobComposition(session, "compute_nails");
-
+    // The composition of compute_path (T056), or null when the job names none.
     public static uint? ComputePathComposition(ProjectSession session) => JobComposition(session, "compute_path");
-
-    // Sets (or, with null, removes) compute_nails.composition. The frame, layout and image of the job are then
-    // those of the composition (DeriveFromComposition, in the write). A compute_nails object that does not exist
-    // is created only when a composition is set, and the backend then refuses it for the members it lacks.
-    public static Task<(SessionResult Result, string? Problem)> SetComputeNailsCompositionAsync(ProjectSession session,
-                                                                                               uint? composition) =>
-        UpdateAsync(session, root =>
-        {
-            if (root["compute_nails"] is not JsonObject nails)
-            {
-                if (composition == null)
-                    return;
-                nails = new JsonObject();
-                root["compute_nails"] = nails;
-            }
-            SetOrRemove(nails, "composition", composition is uint id ? JsonValue.Create(id) : null);
-        });
 
     // Sets (or, with null, removes) compute_path.composition: the object is completed with the defaults of the
     // members it does not hold, then the frame, layout and image follow the composition (T056).
@@ -471,12 +527,12 @@ internal static class JobsEntry
         return CompositionFitBackend.CheckAt(session.EditorHandle, frame, layout, stored, candidate);
     }
 
-    // The reason a composition cannot be deleted, shown by the page and enforced by DeleteCompositionAsync: a job
-    // names it (compute_nails or compute_path). The results check comes with the Compute pages (spec 007, iteration 6).
+    // The reason a composition cannot be deleted, shown by the page and enforced by DeleteCompositionAsync: compute_path
+    // names it. The results check comes with the Compute pages (spec 007, iteration 6).
     public const string InJobReason = "Remove this composition from its job first.";
 
     public static string? InJobReasonFor(ProjectSession session, uint id) =>
-        ComputeNailsComposition(session) == id || ComputePathComposition(session) == id ? InJobReason : null;
+        ComputePathComposition(session) == id ? InJobReason : null;
 
     // The results that name a composition (FR-031): a result computed from it carries the snapshot of the composition, its
     // "composition" member with the id (core/src/path/job.cpp). Read from the editor's items, so the staged results count too.
@@ -555,7 +611,6 @@ internal static class JobsEntry
                 return (SessionResult.Fail(Native.ErrInvalidItem, unreadable, Unchanged), unreadable);
             }
             change(root);
-            DeriveFromComposition(root, "compute_nails");
             DeriveFromComposition(root, "compute_path");
             JobsCheck check = await session.CheckJobsAsync(root.ToJsonString());
             if (!check.Succeeded || check.Normalised == null)
@@ -751,8 +806,8 @@ internal static class JobsEntry
 
     private static JsonObject FillPoint(CompositionPoint p) => new JsonObject { ["x"] = p.X, ["y"] = p.Y };
 
-    // The frame, layout and image of a job object (compute_nails or compute_path) that names a composition are
-    // copied from that composition (spec 007, D2): copied, never computed here. A composition the project does
+    // The frame, layout and image of the job object compute_path that names a composition are copied from that
+    // composition (spec 007, D2): copied, never computed here. A composition the project does
     // not hold is left alone: the backend removes the member with a warning (ADR 0035).
     private static void DeriveFromComposition(JsonObject root, string job)
     {
@@ -786,7 +841,7 @@ internal static class JobsEntry
         root["layouts"] = layouts;
     }
 
-    // The composition member of a job object of the project (compute_nails or compute_path), or null when none.
+    // The composition member of a job object of the project (compute_path), or null when none.
     private static uint? JobComposition(ProjectSession session, string job) =>
         ReadRoot(session)?[job] is JsonObject members ? Id(members, "composition") : null;
 
