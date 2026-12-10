@@ -1340,7 +1340,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             nails.push_back(n);
             s.nail_ids.push_back(nails_table.id[i]);
         }
-        // `no_nail_in_shape`: no nail of the layout lies in a shape of the picture (data-model.md section 3), checked
+        // `no_nail_in_shape`: no nail of the job lies in a shape of the picture (data-model.md section 3), checked
         // before the nails of a contour run are placed, so that a run with nothing to join is refused at once.
         if (s.vector_mode) {
             bool any_in_shape = false;
@@ -1353,8 +1353,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         }
         // A contour layout run (FR-019 b, research O-5 option A): the run places the nails of the pattern on the shapes
         // of the picture with the parameters of the request, keeps every layout nail and adds the candidates that lie
-        // at least the minimum distance from every layout nail. The added nails follow the layout nails in the nail
-        // list of the run, so the admissibility table covers them, and they have no nail identifier: the layout is
+        // at least the minimum distance from every nail of the job. The added nails follow the nails of the job in the
+        // nail list of the run, so the admissibility table covers them, and they have no nail identifier: the layout is
         // never written. They take the largest nail diameter of the layout.
         s.v_contour_run = s.vector_mode && is_contour_run(s.v_pattern, s.vector_input.has_motif);
         if (s.v_contour_run) {
@@ -1363,7 +1363,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             placement::Refusal fits;
             if (!check_contour_fits(s.v_pattern, s.v_contour, fits))
                 return refuse_vector(fits, msg, cap);
-            // V3 `nail_cap_exceeded` at the run: the layout nails plus the added nails against the Maximum number of
+            // V3 `nail_cap_exceeded` at the run: the nails of the job plus the added nails against the Maximum number of
             // nails of the layout (compute.json, layouts.<id>.max_nails, 0 or absent for no cap).
             const json::Value *layout_entry = entry_of(checked.compute, "layouts", checked.layout);
             const json::Value *cap_value = layout_entry != nullptr ? member(*layout_entry, "max_nails") : nullptr;
