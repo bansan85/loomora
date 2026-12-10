@@ -6,11 +6,13 @@
 // that would wrap them again, so the field name appears once.
 #include "path/request.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
@@ -289,6 +291,15 @@ void check_vector(const json::Fields &root, Request &r) {
 
 // ---- the nails member (spec 011, Q5) ----
 
+// Refuses a repeated id of the member. check_nails would give the layout message, so the member is checked here.
+void check_ids_unique(const format::model::NailTable &table) {
+    std::vector<std::uint32_t> ids(table.id);
+    std::sort(ids.begin(), ids.end());
+    for (std::size_t i = 1; i < ids.size(); ++i)
+        if (ids[i] == ids[i - 1])
+            refuse("nails", "nail " + std::to_string(ids[i]) + ": identifier used twice in the nails");
+}
+
 // The nails of the member "nails": an array of nail objects in the layout form of nails.json (project-format 4.3). The
 // codec of nails.json reads them and model::check_nails checks their values, so a nail is accepted here exactly when a
 // layout nail would be. A refusal names the field nails and the first problem found.
@@ -313,6 +324,7 @@ std::vector<format::model::Nail> nails_of(const json::Value &list) {
     }
     if (failed)
         refuse("nails", rule);
+    check_ids_unique(table);
     format::Report report;
     format::model::check_nails(table, kNailsEntry, 0u, report);
     for (std::size_t i = 0; i < report.count(); ++i)

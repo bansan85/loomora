@@ -21,7 +21,7 @@ struct Request;
 
 // What the checks read from the project for the job. The job copies it, so the project can be closed afterwards.
 struct Checked {
-    format::model::NailTable nails; // the nails of the layout, in the order of the layout
+    format::model::NailTable nails; // the nails of the job: the request's "nails" member when given, else the layout's
     std::size_t start;              // index in nails of the start nail (0 when the request names none)
     double min_distance_mm;         // compute.json, layouts.<lid>.min_distance_mm
     format::json::Document compute; // compute.json, normalised by the jobs module (image adjustments, research D2)

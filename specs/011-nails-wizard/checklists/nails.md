@@ -15,7 +15,7 @@
 - [ ] CHK003 Are the requirements for zone import (CSV, TSV, JSON, SVG, DXF) complete on what they store and where? [Completeness, Spec §FR-017]
 - [ ] CHK004 Is the behaviour defined when the picture of a composition is removed from the project? [Gap, Edge Case]
 - [ ] CHK005 Are the requirements for the report of Generate nails complete for both zone-only and picture-dependent fills? [Completeness, Spec §FR-013]
-- [ ] CHK006 Are requirements defined for the case where a composition's offset moves its nails outside its support? [Gap]
+- [ ] CHK006 Are requirements defined for the case where the zone offset moves the nails of a composition outside its support? [Gap]
 - [ ] CHK007 Is the storage of the seed defined in the requirements, given that it is not shown on the page? [Completeness, Spec §FR-012]
 
 ## Requirement Clarity
@@ -24,7 +24,7 @@
 - [ ] CHK009 Is "shared zone" defined precisely: which compositions, and whether a zone can be shared across supports? [Clarity, Spec §FR-015]
 - [ ] CHK010 Is "picture-dependent" defined by a rule that a reader can apply to a new placement, not only to the four named in the spec? [Clarity, Ambiguity, Spec §FR-009]
 - [ ] CHK011 Is "solid shapes" limited to the picture type of the Images page, with no other meaning in the spec? [Clarity, Spec §FR-007]
-- [ ] CHK012 Is "the same inputs" (FR-011) listed exhaustively, including the adjustments of the picture and the composition offset? [Clarity, Spec §FR-011]
+- [ ] CHK012 Is "the same inputs" (FR-011) listed exhaustively, including the adjustments of the picture and the zone offset? [Clarity, Spec §FR-011]
 - [ ] CHK013 Is the phrase "the nails of the composition" (FR-018) defined so that Compute path and Generate nails cannot read different sets? [Clarity, Spec §FR-018]
 
 ## Requirement Consistency
@@ -33,7 +33,7 @@
 - [ ] CHK015 Do the storage rules agree between ADR 0044 point 3, the data model and the format contract section 1? [Consistency]
 - [ ] CHK016 Does the spec exclude the Compute path page changes consistently with FR-018 (Compute path only changes its source of nails)? [Consistency, Spec §Scope]
 - [ ] CHK017 Does the Motif placement wording in FR-006 and FR-012 match the tokens and parameters that spec 010 defines? [Consistency, Dependency, Spec §FR-006, FR-012]
-- [ ] CHK018 Does the offset rule of zones (ADR 0038, applied rigidly) agree with the rule of picture-dependent nails in the same composition? [Consistency, ADR 0035 point 4]
+- [ ] CHK018 Does the zone offset rule (ADR 0038, applied rigidly) agree with the rule of picture-dependent nails of the same composition? [Consistency, ADR 0035 point 4]
 - [ ] CHK019 Does the mesh rule "with contours" (solid shapes only) agree between ADR 0033 point 6, the fill table and the page availability? [Consistency]
 
 ## Acceptance Criteria Quality
