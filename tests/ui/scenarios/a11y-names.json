@@ -1,13 +1,14 @@
 {
   "name": "a11y-names",
-  "description": "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (expect_named window: the shell and the page; the expanders are opened first so that their controls are shown; the rows of the lists are named too). Part 2: the status texts and info bars that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a refused open (a missing file, an invalid file) and the unsaved and saved notices of the shell. Part 4: Tab follows the reading order on the Home, Nail layouts (list and editor), Spools (list) and Workshop (paths and player) pages (expect_tab_order: the Tab key is posted to the window, each stop has a listed automation id, the stops follow the rows from the top and each row from the left, every working control of the page that takes the focus is reached).",
+  "description": "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (expect_named window: the shell and the page; the expanders are opened first so that their controls are shown; the rows of the lists are named too). Part 2: the status texts and info bars that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a refused open (a missing file, an invalid file) and the unsaved and saved notices of the shell. Part 4: Tab follows the reading order on the Home, Nails (list), Spools (list) and Workshop (paths and player) pages (expect_tab_order: the Tab key is posted to the window, each stop has a listed automation id, the stops follow the rows from the top and each row from the left, every working control of the page that takes the focus is reached).",
   "assumptions": [
     "MISSING STEP (contract), added with this scenario: expect_named, expect_live, expect_announced and expect_tab_order (contracts/ui-test-mode.md, UiTest/ScenarioRunnerA11y.cs). The runner reads the names through the automation peers (GetName), the live setting through the property and the peer, the live-region events through a UI Automation client event handler on the main window (a screen reader's way), and the Tab order by posting the Tab key to the window of the XAML content (WM_KEYDOWN, never SendInput: the system keyboard would go to the window in front, which another application or another test run may own).",
     "WinUI raises no LiveRegionChanged event when a TextBlock or an InfoBar that has a LiveSetting changes (observed with WinAppSDK 2.6.5: the handler received the invoke events and none of that kind). Prototype/LiveRegions.cs raises it, for every element of a page or of the shell whose LiveSetting is Polite or Assertive. Without that class the expect_announced steps of Part 3 fail.",
     "expect_named does not count the parts of a control's own template (the pane button of the navigation, the toggle of an expander, the scroll bars) nor the controls inside the rows of a list (their ids are bound, automation-ids.md: Not covered); it does check that each row of a list has a name that is not the name of its class (a row without ToString() is read as its class name).",
-    "refgen/basic.loomora (title Living room, one frame Square 50, one layout Circle 200, one image Portrait, three spools, one result Portrait on circle) is written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed). The editors that need a row (support, layout) are reached with set on the list and the row name, as in the other scenarios. The Workshop player is reached by invoke on workshop.result1-start-button (automation-ids.md, added with this scenario: a row button of a data template has no id otherwise).",
+    "refgen/basic.loomora (title Living room, one frame Square 50, one layout (zone) Circle 200, one image Portrait, three spools, one result Portrait on circle) is written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed). The editor that needs a row (support) is reached with set on the list and the row name, as in the other scenarios. The Workshop player is reached by invoke on workshop.result1-start-button (automation-ids.md, added with this scenario: a row button of a data template has no id otherwise).",
     "The Transfer page is not visited: its item is disabled in this version (disabled-features covers it).",
-    "Tab: a ListView takes the focus on its first row (a list itself is not a stop), an empty list takes none, the radio buttons of a group are one stop (the arrow keys move inside), the pages are checked in the states named in the steps (Project with its report and export options open; Layouts list; Layouts editor; Workshop paths; Workshop player)."
+    "Tab: a ListView takes the focus on its first row (a list itself is not a stop), an empty list takes none, the radio buttons of a group are one stop (the arrow keys move inside), the pages are checked in the states named in the steps (Project with its report and export options open; Nails list; Spools list; Workshop paths; Workshop player). The Nails page has no tab order check of its wizard: its first stop is the + button of the list, which is listed in automation-ids.md.",
+    "The Nail layouts page and the Compute nails page are removed (spec 011, FR-001): their steps are removed from the scenario, and the Nails page is checked in their place"
   ],
   "files": [
     "refgen/basic.loomora",
@@ -19,7 +20,6 @@
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-
     {"pick": "errors/missing.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "shell.notice-bar", "contains": "was not found", "timeout_ms": 10000},
@@ -27,42 +27,30 @@
     {"pick": "corpus/invalid-entry.size.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect_announced": "project.report-source-text"},
-
     {"expect_named": "project.report-panel"},
     {"expect_live": "shell.notice-bar", "setting": "polite"},
     {"expect_live": "project.report-source-text", "setting": "polite"},
     {"invoke": "project.close-report-button"},
-
     {"go": "shell.nav-images"},
     {"expect_named": "window"},
-
     {"go": "shell.nav-supports"},
     {"expect_named": "window"},
-    {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
+    {"invoke": "supports.support1-actions-button"},
+    {"invoke": "supports.edit-menu-item"},
     {"expect_named": "window"},
     {"expect_live": "supports.shape-problem-notice", "setting": "assertive"},
     {"expect_live": "supports.read-only-notice", "setting": "polite"},
     {"expect_live": "supports.planned-notice", "setting": "polite"},
-
-    {"go": "shell.nav-layouts"},
+    {"go": "shell.nav-nails"},
     {"expect_named": "window"},
-    {"expect_tab_order": "shell.content-frame", "first": "layouts.add-layout-button"},
-    {"expect_live": "layouts.status-bar", "setting": "polite"},
-    {"invoke": "layouts.layout1-actions-button"},
-    {"invoke": "layouts.edit-menu-item"},
-    {"expect_named": "window"},
-    {"expect_tab_order": "shell.content-frame", "first": "layouts.back-to-the-nail-layouts-button"},
-
+    {"expect_tab_order": "shell.content-frame", "first": "nails.add-button"},
+    {"expect_live": "nails.refusal-text", "setting": "assertive"},
+    {"expect_live": "nails.report-text", "setting": "polite"},
     {"go": "shell.nav-spools"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "spools.add-spool-button"},
-
     {"go": "shell.nav-network"},
     {"expect_named": "window"},
-
-    {"go": "shell.nav-compute-nails"},
-    {"expect_named": "window"},
-
     {"go": "shell.nav-compute"},
     {"invoke": "compute.weaving-and-limits-section"},
     {"invoke": "compute.quality-and-engine-section"},
@@ -71,7 +59,6 @@
     {"expect_live": "compute.ready-text", "setting": "polite"},
     {"expect_live": "compute.residual-text", "setting": "polite"},
     {"expect_live": "compute.engine-text", "setting": "polite"},
-
     {"go": "shell.nav-workshop"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "workshop.available-list"},
@@ -90,18 +77,14 @@
     {"expect_announced": "workshop.repeat-text"},
     {"invoke": "workshop.add-bookmark-button"},
     {"expect_announced": "workshop.bookmark-status-text"},
-
     {"go": "shell.nav-positioning"},
     {"expect_named": "window"},
-
     {"go": "shell.nav-path-export"},
     {"expect_named": "window"},
-
     {"go": "shell.nav-settings"},
     {"invoke": "settings.workshop-section"},
     {"expect_named": "window"},
     {"expect_live": "settings.register-files-text", "setting": "polite"},
-
     {"set": "project.title-box", "value": "Living room, renamed"},
     {"pick": "a11y-saved.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
