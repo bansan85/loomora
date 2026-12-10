@@ -56,16 +56,16 @@ No open question. The rules come from the prototype review and ADR 0044:
 
 ### User Story 1 - Zone-only nails are shared (Priority: P1)
 
-A person creates a zone on a support and fills it with an outline or a grid. The nails are stored in the zone. Another composition on the same support uses the zone, and its nails are the zone's nails shifted by its offset.
+A person creates a zone on a support and fills it with an outline or a grid. The nails are stored in the zone. Another composition on the same support uses the zone, and its nails are the zone's nails shifted by the zone offset.
 
 **Why this priority**: it is the base of the sharing. Without it, every nail set is a copy.
 
-**Independent Test**: a zone with a grid fill is generated and saved. A second composition uses it with an offset. The two sets of nails match once the offset is applied.
+**Independent Test**: a zone with a grid fill and an offset is generated and saved. A second composition uses it. The two sets of nails match once the zone offset is applied.
 
 **Acceptance Scenarios**:
 
 1. **Given** support A and no picture, **When** the person chooses a new rectangle of 200 by 150 mm, a grid fill, generates the nails and saves, **Then** the zone stores its nails and the composition refers to the zone.
-2. **Given** a zone stored with nails, **When** a second composition on the same support uses it with an offset of 10 mm on x, **Then** its nails are the stored nails shifted by 10 mm on x.
+2. **Given** a zone stored with nails and an offset of 10 mm on x, **When** a second composition on the same support uses it, **Then** its nails are the stored nails shifted by 10 mm on x.
 3. **Given** a zone used by two compositions, **When** the person deletes it, **Then** the deletion is refused and the refusal names both compositions.
 
 ### User Story 2 - Picture-dependent nails belong to one composition (Priority: P1)
@@ -108,12 +108,12 @@ A person enters a value that cannot be computed. The page refuses it before the 
 
 ### User Story 5 - Compute path uses the nails of the composition (Priority: P2)
 
-A person runs Compute path on a composition. For a picture-dependent fill, the path uses the nails computed from the composition as they are at that moment. For a zone-only fill, it uses the nails of the zone with the offset.
+A person runs Compute path on a composition. For a picture-dependent fill, the path uses the nails computed from the composition as they are at that moment. For a zone-only fill, it uses the nails of the zone with the zone offset.
 
 **Acceptance Scenarios**:
 
 1. **Given** a composition with a density fill, **When** Compute path runs, **Then** the nails it uses are the same as the nails that Generate nails reports for that composition.
-2. **Given** a composition with a grid fill, **When** Compute path runs, **Then** the nails it uses are the stored nails of the zone shifted by the offset.
+2. **Given** a composition with a grid fill, **When** Compute path runs, **Then** the nails it uses are the stored nails of the zone shifted by the zone offset.
 
 ### Edge Cases
 
@@ -136,9 +136,9 @@ A person runs Compute path on a composition. For a picture-dependent fill, the p
 - **FR-006**: Six fills are defined: outline, grid, motif (hatching or triangulation), along the contour of the picture, density, and grid following the contours.
 - **FR-007**: The availability of a fill follows the picture type: outline and grid are always available; along the contour and density need a picture; motif and grid following the contours need solid shapes. An unavailable fill is disabled and shows its reason.
 - **FR-008**: A zone-only fill (outline, grid) stores its nails in the zone when the nails are generated. Every composition that uses the zone shares them.
-- **FR-009**: A picture-dependent fill (along the contour of the picture, density, motif, grid following the contours) is computed from its composition: the picture as edited, the offset, the fill settings and the seed. Its nails are not written to any stored zone.
-- **FR-010**: A change to the picture, its adjustments or the composition offset changes the picture-dependent nails of that composition only. Stored zone nails do not change.
-- **FR-011**: The same inputs (picture, adjustments, offset, zone, fill, parameters and seed) give the same nails (ADR 0034).
+- **FR-009**: A picture-dependent fill (along the contour of the picture, density, motif, grid following the contours) is computed from its composition: the picture as edited, the zone offset, the fill settings and the seed. Its nails are not written to any stored zone.
+- **FR-010**: A change to the picture or its adjustments changes the picture-dependent nails of that composition only. Stored zone nails do not change.
+- **FR-011**: The same inputs (picture, adjustments, zone, zone offset, fill, parameters and seed) give the same nails (ADR 0034).
 - **FR-012**: The options are the number of nails (5 to 100,000, default 500), the nail diameter, and the minimum distance. Each fill adds only its own parameters: the density method (blue noise, Voronoi halftoning, Poisson disk sampling), the motif pattern and its parameters (spec 010), and the grid spacing for the grid and for the grid following the contours.
 - **FR-013**: Generate nails computes the nails and shows a report with the number placed and, when it is lower, the number missing and its reason. For a zone-only fill, the nails are stored in the zone. For a picture-dependent fill, nothing is stored.
 - **FR-014**: Save stores the zone when it is new or changed, the composition and the fill settings. It stores no list of nails for a picture-dependent fill.
@@ -154,7 +154,7 @@ A person runs Compute path on a composition. For a picture-dependent fill, the p
 ### Key Entities *(include if feature involves data)*
 
 - **Zone**: a shape on a support, with its size, its offset, its minimum distance and, when its fill reads only the zone, its nails. Shared by the compositions of its support.
-- **Composition**: a zone, at most one picture with its adjustments, an offset and the settings of one fill. Its nails are computed for a picture-dependent fill.
+- **Composition**: a zone, at most one picture with its adjustments and the settings of one fill. Its nails are computed for a picture-dependent fill.
 - **Fill settings**: the fill, its parameters, the number of nails, the nail diameter, the minimum distance and the seed. Stored with the composition.
 - **Picture**: the existing picture of the Images page, with its type (photograph or solid shapes). Not changed by this spec.
 
@@ -164,7 +164,7 @@ A person runs Compute path on a composition. For a picture-dependent fill, the p
 
 - **SC-001**: A person creates a composition with a picture-dependent fill in five steps or fewer, without leaving the page.
 - **SC-002**: Every refusal listed in User Story 4 shows its reason beside the control that caused it, in 100% of the cases tested.
-- **SC-003**: Two compositions that share a zone with the same offset show identical nails in 100% of the cases tested.
+- **SC-003**: Two compositions that share a zone show the same zone nails, shifted by the zone offset, in 100% of the cases tested.
 - **SC-004**: Changing the brightness of a picture changes the nails of its picture-dependent compositions only, and no stored zone changes.
 - **SC-005**: One hundred runs with the same inputs give identical nails.
 - **SC-006**: Deleting a zone used by a composition is refused in 100% of the cases tested.
