@@ -380,12 +380,14 @@ def byte_errors(schema, v, path=(), out=None):
 def reader_code(key, keyword, path, message=""):
     """The code the reader gives to one violation of the schema `key` (ADR 0030): the byte limits are schema.value
     (manifest.value for the title), the next_id counters manifest.next_id, the mesh minimums schema.value; the other
-    violations keep schema_code. The fill rules of compute_nails (ADR 0044) are told apart by path and message."""
+    violations keep schema_code. The fill rules of compositions.<id>.fill (ADR 0044) are told apart by path and
+    message."""
     p = [str(x) for x in path]
     if key == "compute":  # the reader's jobs.* codes (core/src/jobs/jobs.cpp)
-        if keyword == "required" and p == ["compute_nails"] and message == "'composition' is a required property":
+        fill = len(p) >= 3 and p[0] == "compositions" and p[2] == "fill"
+        if keyword == "required" and fill and len(p) == 3 and message == "'composition' is a required property":
             return "jobs.composition_required"
-        if keyword == "not" and p == ["compute_nails", "nails"]:
+        if keyword == "not" and fill and p[3:] == ["nails"]:
             return "jobs.nails_not_allowed"
         if keyword == "required":
             return "jobs.missing"
@@ -416,8 +418,8 @@ FILLS_BY_PICTURE = {
 
 
 def fill_token(entry, picture):
-    """The fill of a compute_nails entry. An absent `contours` member means true for solid shapes and false for a
-    photograph (ADR 0033 point 6). `entry` has passed the compute schema."""
+    """The fill of a composition (its `fill` member, spec 011 section H). An absent `contours` member means true for
+    solid shapes and false for a photograph (ADR 0033 point 6). `entry` has passed the compute schema."""
     if entry["placement"] != "mesh":
         return entry["placement"]
     contours = entry["mesh"].get("contours", picture == "solid_shapes")
@@ -1336,19 +1338,20 @@ class Checker(object):
         f["__mesh_triangles__"] = nt
         f["__mesh_ok__"] = True
 
-    # compute.json fills (ADR 0044): the picture type of the composition must allow the fill of the entry
+    # compute.json fills (ADR 0044): the picture kind of each fill is the one of its image
     def check_fill(self, cp):
-        """Refuses a compute_nails fill that the picture type of its composition does not allow. Skips the
-        entry when it has no composition or the composition has no picture type."""
-        entry = cp.get("compute_nails")
-        if entry is None or "composition" not in entry:
-            return
-        composition = cp.get("compositions", {}).get(str(entry["composition"]), {})
-        picture = composition.get("adjustments", {}).get("type")
-        if picture is None:
-            return
-        if fill_token(entry, picture) not in FILLS_BY_PICTURE[picture]:
-            self.err("jobs.fill_not_allowed", "compute.json", "compute_nails: the picture is not solid shapes")
+        """Refuses a composition fill that the picture kind of its image does not allow. The picture kind is
+        images.<id>.adjustments.type of compute.json (Q16). A fill whose image has no entry is not checked."""
+        images = cp.get("images", {})
+        for cid, composition in cp.get("compositions", {}).items():
+            fill = composition.get("fill")
+            image = images.get(str(composition["image"]))
+            if fill is None or image is None:
+                continue
+            picture = image["adjustments"]["type"]
+            if fill_token(fill, picture) not in FILLS_BY_PICTURE[picture]:
+                self.err("jobs.fill_not_allowed", "compute.json",
+                         "compositions.%s.fill: the picture is not solid shapes" % cid)
 
     # layouts and nails
     def check_layout(self, lay):
@@ -2067,20 +2070,22 @@ def selftest():
         check(st == 0 and obj["valid"] and obj["warnings"] == 1 and obj["issues"][0]["code"] == "warn.light_project",
               "--json output: %s" % buf.getvalue())
     # compute.json (ADR 0029): an official entry, checked against its schema; the keys are item identifiers
-    # compute_nails (ADR 0033): count and seed required, the picture required for edge, density and mesh only,
-    # min_distance_mm greater than 0; the codes are the reader's (jobs.*), the rules are those of the compute schema
-    nails = {"frame": 0, "layout": 0, "placement": "outline", "computed_name": "Nails", "count": 200,
-             "seed": "a3f19c07e5b2d468"}
+    # fills of the compositions (ADR 0044, spec 011 section H): count and seed required, a nails member refused on
+    # every fill, a fill allowed by the picture kind of its image; the codes are the reader's (jobs.*)
+    fill = {"placement": "outline", "count": 200, "seed": "a3f19c07e5b2d468"}
     edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
+    mesh = {"method": "adaptive_grid", "grid_spacing_mm": 5}
     geometry = {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
                 "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
                 "fit": "rectangular", "centring": "subject"}
     adjustments = {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True, "invert": False,
                    "invert_mode": "auto", "type": "photograph"}
+    image_adjustments = dict(adjustments, threshold=128, mode="gray")
     composition = {"name": "P", "frame": 0, "layout": 0, "image": 0, "geometry": geometry, "adjustments": adjustments}
 
-    def jobs(member):
-        return {"version": 1, "compositions": {"0": composition}, "next_composition_id": 1, "compute_nails": member}
+    def jobs(member, picture="photograph"):
+        return {"version": 1, "compositions": {"0": dict(composition, fill=member)}, "next_composition_id": 1,
+                "images": {"0": {"adjustments": dict(image_adjustments, type=picture)}}}
 
     def without(doc, member):
         return dict((k, v) for k, v in doc.items() if k != member)
@@ -2088,24 +2093,21 @@ def selftest():
                       ({"version": 1, "layouts": {"4294967295": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, []),
                       ({"version": 1, "layouts": {"4294967296": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, ["jobs.key"]),
                       ({"version": 1, "layouts": {"0": {"min_distance_mm": 0, "nail_diameter_mm": 1}}}, ["jobs.value"]),
-                      (jobs(nails), []),
-                      (jobs(dict(nails, image=0)), []),
-                      (jobs(dict(nails, placement="edge", image=0, composition=0, edge=edge)), []),
-                      (jobs(dict(nails, placement="edge", composition=0, edge=edge)), ["jobs.missing"]),
-                      (jobs(without(nails, "count")), ["jobs.missing"]),
-                      (jobs(dict(nails, count=4)), ["jobs.value"]),
-                      (jobs(dict(nails, count=100001)), ["jobs.value"]),
-                      (jobs(without(nails, "seed")), ["jobs.missing"]),
-                      (jobs(dict(nails, seed="A3F19C07E5B2D468")), ["jobs.value"]),
-                      (jobs(dict(nails, seed="a3f19c07e5b2d46")), ["jobs.value"])):
+                      (jobs(fill), []),
+                      (jobs(dict(fill, placement="edge", edge=edge)), []),
+                      (jobs(dict(fill, placement="mesh", mesh=dict(mesh, contours=True))), ["jobs.fill_not_allowed"]),
+                      (jobs(dict(fill, placement="mesh", mesh=dict(mesh, contours=True)), "solid_shapes"), []),
+                      (jobs(dict(fill, nails=[])), ["jobs.nails_not_allowed"]),
+                      (jobs(without(fill, "count")), ["jobs.missing"]),
+                      (jobs(dict(fill, count=4)), ["jobs.value"]),
+                      (jobs(dict(fill, count=100001)), ["jobs.value"]),
+                      (jobs(without(fill, "seed")), ["jobs.missing"]),
+                      (jobs(dict(fill, seed="A3F19C07E5B2D468")), ["jobs.value"]),
+                      (jobs(dict(fill, seed="a3f19c07e5b2d46")), ["jobs.value"])):
         cp = pf.basic_project()
         cp.set("compute.json", doc)
         rep = check_bytes(cp.build(), "compute")
         check(rep.codes("error") == want and not rep.warnings, "compute.json %r: %s" % (doc, rep.codes()))
-    # the limit of computed_name counts UTF-8 bytes (129 characters of 2 bytes); the reader's code is jobs.value
-    got = byte_errors(schemas["compute"], {"compute_nails": {"computed_name": "é" * 129}})
-    check([k for k, _, _ in got] == ["bytes"] and reader_code("compute", "bytes", ["compute_nails", "computed_name"])
-          == "jobs.value", "computed_name byte limit: %s" % got)
     # the built-in validator enforces anyOf (the compute schema uses it)
     check(schema_errors({"anyOf": [{"type": "integer"}, {"type": "null"}]}, "x", "mini") != []
           and schema_errors({"anyOf": [{"type": "integer"}, {"type": "null"}]}, None, "mini") == [],
