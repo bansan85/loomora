@@ -152,6 +152,10 @@ enum class RefusalCode {
     kUnknownToken,             // `unknown_token`: a token is not in its list
 };
 
+// The reason of no_nail_in_shape, shared by the vector run (path/job.cpp) and the motif fill. The text of
+// refusal_text keeps the period of spec 010 and is not this constant.
+constexpr char kNoNailInShapeReason[] = "no nail of the layout lies in the shape";
+
 // A refusal: the code and the English reason with every placeholder filled in. Contract: `code`
 // and `reason` are meaningful only after a function returned false, and a function that returns
 // true leaves them unchanged.
