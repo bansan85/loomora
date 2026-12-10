@@ -111,7 +111,7 @@ public sealed partial class NailsPage
     // The availability of a fill for the chosen picture kind. The motif fill is refused while the Motif placement of spec 010 is absent.
     private FillAvailability AvailabilityOf(string fill)
     {
-        FillAvailability entry = _nails.FillsFor(TypeOf(_picture)).First(candidate => candidate.Fill == fill);
+        FillAvailability entry = Nails.FillsFor(TypeOf(_picture)).First(candidate => candidate.Fill == fill);
         return fill == FillMotif && !MotifPlacementPresent ? entry with { Allowed = false, Reason = MotifReason } : entry;
     }
 
@@ -176,16 +176,12 @@ public sealed partial class NailsPage
         DraftChanged();
     }
 
-    // The spacing of the chosen fill: the step of the motif fill, or the grid spacing of the other fills. CompositionDraft has one
-    // spacing member for both.
-    private double SpacingMm => _fill == FillMotif ? MotifStepBox.Value : GridSpacingBox.Value;
-
-    // Whether every number box of the chosen fill holds a number. An empty box reads as NaN.
+    // Whether every number box of the wizard holds a number. An empty box reads as NaN.
     private bool NumbersFilled() =>
         new[]
         {
             WidthBox.Value, HeightBox.Value, OffsetXBox.Value, OffsetYBox.Value,
-            CountBox.Value, DiameterBox.Value, MinDistanceBox.Value, SpacingMm,
+            CountBox.Value, DiameterBox.Value, MinDistanceBox.Value, GridSpacingBox.Value, MotifStepBox.Value,
         }.All(value => !double.IsNaN(value));
 
     // The reason the run and the save cannot start, or null when they can. The core gives the ranges of the values.
@@ -207,22 +203,22 @@ public sealed partial class NailsPage
             OffsetXBox.Value, OffsetYBox.Value, MinDistanceBox.Value);
     }
 
-    // The composition carries no offset: the offset belongs to the zone (ADR 0038), so both offsets are zero.
+    // The composition carries no offset: the offset belongs to the zone (ADR 0038). The motif step and the grid spacing are both sent.
     private CompositionDraft CompositionDraftOf(FrameInfo support) => new CompositionDraft(
         _compositionId,
         (int)support.Id,
         _zoneId ?? throw new InvalidOperationException("The zone is stored before its composition is run or saved."),
         _imageId is uint imageId ? (int?)(int)imageId : null,
-        0,
-        0,
         _fill,
         _densityMethod,
         _motifPattern,
-        SpacingMm,
+        GridSpacingBox.Value,
+        MotifStepBox.Value,
         Whole(CountBox),
         DiameterBox.Value,
         MinDistanceBox.Value,
-        BrightnessSlider.Value);
+        BrightnessSlider.Value,
+        _seed);
 
     private async void Generate_Click(object sender, RoutedEventArgs e) => await GenerateAsync();
 
@@ -240,7 +236,7 @@ public sealed partial class NailsPage
             ShowRefusal(null);
             if (!await StoreZoneAsync(support))
                 return;
-            FillRunResult result = await _nails.RunFillAsync(CompositionDraftOf(support), _lifetime.Token);
+            FillRunResult result = await Nails.RunFillAsync(CompositionDraftOf(support), _lifetime.Token);
             if (result.Succeeded)
             {
                 _runNails = result.Nails.Select(nail => new LayoutNailMm((int)nail.Id, nail.X, nail.Y, nail.Diameter)).ToList();
@@ -277,7 +273,7 @@ public sealed partial class NailsPage
             ShowRefusal(null);
             if (!await StoreZoneAsync(support))
                 return;
-            SaveResult saved = await _nails.SaveCompositionAsync(CompositionDraftOf(support), _lifetime.Token);
+            SaveResult saved = await Nails.SaveCompositionAsync(CompositionDraftOf(support), _lifetime.Token);
             if (!saved.Succeeded)
             {
                 ShowRefusal(saved.Message);
@@ -304,7 +300,7 @@ public sealed partial class NailsPage
         if (_zoneId != null)
             return true;
         ZoneDraft draft = ZoneDraftOf(support);
-        SaveResult saved = await _nails.SaveZoneAsync(draft, _lifetime.Token);
+        SaveResult saved = await Nails.SaveZoneAsync(draft, _lifetime.Token);
         if (!saved.Succeeded)
         {
             ShowRefusal(saved.Message);

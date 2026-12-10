@@ -48,8 +48,10 @@ public sealed partial class NailsPage : Page
 
     private static ProjectSession Session => ProjectState.Session;
 
-    // The nails session of the project: the zones, the compositions, the fills and their runs.
-    private readonly NailsSession _nails = new NailsSession(ProjectState.Session);
+    // The nails session of the project: the zones, the compositions, the fills and their runs. It is made on first use, once the
+    // page is in its window, because the session needs the XAML root of the window for its save dialogs.
+    private NailsSession? _nailsSession;
+    private NailsSession Nails => _nailsSession ??= new NailsSession(Session, XamlRoot);
 
     // Ends the pending calls when the page is left. A new source starts each time the page is loaded.
     private CancellationTokenSource _lifetime = new CancellationTokenSource();
@@ -88,6 +90,9 @@ public sealed partial class NailsPage : Page
     private string _fill = FillOutline;
     private string _densityMethod = DensityBlue;
     private string _motifPattern = MotifHatching;
+
+    // The seed of the composition: drawn for a new one, read from a stored one (ADR 0034). Runs and saves send it unchanged.
+    private string _seed = NewSeed();
 
     // The nails of the last run, shown until a choice changes. Null when none is shown.
     private List<LayoutNailMm>? _runNails;
@@ -167,8 +172,8 @@ public sealed partial class NailsPage : Page
         var compositions = new List<CompositionSummary>();
         foreach (FrameInfo support in _supports)
         {
-            zones.AddRange(_nails.ZonesOf((int)support.Id));
-            compositions.AddRange(_nails.CompositionsOf((int)support.Id));
+            zones.AddRange(Nails.ZonesOf((int)support.Id));
+            compositions.AddRange(Nails.CompositionsOf((int)support.Id));
         }
         _zones = zones;
         _compositions = compositions;
@@ -218,7 +223,7 @@ public sealed partial class NailsPage : Page
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
 
-    // A new composition: the first support, no picture, the fill outline, and a new zone with the default size.
+    // A new composition: the first support, no picture, the fill outline, a new zone with the default size, and a new seed.
     private void StartNew()
     {
         _compositionId = null;
@@ -231,11 +236,12 @@ public sealed partial class NailsPage : Page
         _fill = FillOutline;
         _densityMethod = DensityBlue;
         _motifPattern = MotifHatching;
+        _seed = NewSeed();
         ShowNumbers(zone: null);
         OpenWizard();
     }
 
-    // Edits a composition: its support, its zone (read only), its picture and its fill. The stored zone offset is shown.
+    // Edits a composition: its support, its zone (read only), its picture, its fill and its seed. The stored zone offset is shown.
     private void OpenComposition(CompositionSummary composition)
     {
         _compositionId = composition.Id;
@@ -247,9 +253,13 @@ public sealed partial class NailsPage : Page
         _fill = composition.Fill;
         _densityMethod = DensityBlue;
         _motifPattern = MotifHatching;
+        _seed = composition.Seed;
         ShowNumbers(StoredZone);
         OpenWizard();
     }
+
+    // A seed of 16 lower-case hexadecimal digits (ADR 0034). The page draws it once per composition, so each run gives the same nails.
+    private static string NewSeed() => Random.Shared.NextInt64().ToString("x16", CultureInfo.InvariantCulture);
 
     private async void DeleteZone_Click(object sender, RoutedEventArgs e) => await DeleteZoneAsync();
 
@@ -261,7 +271,7 @@ public sealed partial class NailsPage : Page
         SetBusy(true);
         try
         {
-            SaveResult result = await _nails.DeleteZoneAsync(zone.Id, _lifetime.Token);
+            SaveResult result = await Nails.DeleteZoneAsync(zone.Id, _lifetime.Token);
             ShowRefusal(result.Succeeded ? null : result.Message);
             ReloadItems();
             ShowLists();
