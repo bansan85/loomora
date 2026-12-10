@@ -1,0 +1,43 @@
+{
+  "name": "nails-fill-run",
+  "description": "FR-006 and FR-014 of spec 011: the edge, mesh and motif fills of a solid shapes composition run and report the nails they place. Each fill depends on the picture, so nothing is stored, and the saved project validates.",
+  "assumptions": [
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test solid on support Square 50, zone 1 and the solid shapes picture Portrait solid, so edge, mesh and motif are enabled (nails-fill-availability)",
+    "a set on nails.composition-list chooses the composition and opens the wizard at step 1 (section D has no other id to open a row); nails.step-3 then shows the fills",
+    "the motif is hatching (nails.motif-option-hatching), with the motif step left at its default of the page",
+    "each run reports its nails in nails.report-text as 'N nails created in' the zone, for a complete run (PlacementRun.Text); the storage note of a picture-dependent fill is the recomputed note, which says Nothing is stored (nails.storage-text)",
+    "expect_file validates the saved project: the backend refuses a nails member on a picture-dependent fill (contracts/nails-format.md, section 1), so the saved file holds the fill settings only"
+  ],
+  "files": [
+    "refgen/basic-solid.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic-solid.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.composition-list", "value": "Test solid"},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-edge", "value": true},
+    {"expect": "nails.fill-option-edge", "value": true},
+    {"invoke": "nails.step-5"},
+    {"expect": "nails.storage-text", "contains": "Nothing is stored", "timeout_ms": 10000},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-mesh", "value": true},
+    {"expect": "nails.fill-option-mesh", "value": true},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-motif", "value": true},
+    {"set": "nails.motif-option-hatching", "value": true},
+    {"expect": "nails.motif-option-hatching", "value": true},
+    {"invoke": "nails.step-5"},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
+    {"invoke": "nails.save-button", "timeout_ms": 10000},
+    {"expect_file": "refgen/basic-solid.loomora", "check": "validate"}
+  ]
+}
