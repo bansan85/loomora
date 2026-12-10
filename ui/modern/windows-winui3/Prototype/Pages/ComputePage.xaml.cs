@@ -823,8 +823,9 @@ public sealed partial class ComputePage : Page
         CompositionParams? composition = SelectedComposition;
         if (composition == null)
             return ChooseComposition;
-        string? request = PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition);
-        return Problem() ?? (request == null ? null : await PathComputationSession.ValidateAsync(Session, request));
+        (string? request, string? missing) = JobsEntry.WithRunNails(
+            Session, PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition), composition);
+        return missing ?? Problem() ?? (request == null ? null : await PathComputationSession.ValidateAsync(Session, request));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
@@ -871,7 +872,8 @@ public sealed partial class ComputePage : Page
             return;
         }
         CompositionParams? composition = SelectedComposition;
-        string? request = composition == null ? null : PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition);
+        string? request = composition == null ? null
+            : JobsEntry.WithRunNails(Session, PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition), composition).Request;
         if (composition == null || request == null)
         {
             UpdateJob();

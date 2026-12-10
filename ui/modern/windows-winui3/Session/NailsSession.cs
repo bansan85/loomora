@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -14,9 +15,10 @@ namespace Loomora.WinUI.Session;
 // A zone of a support: Id is the layout, UseCount the number of compositions that use it.
 internal sealed record ZoneSummary(int Id, string Name, int FrameId, double OffsetXmm, double OffsetYmm, int UseCount);
 
-// A composition of a support. Fill is the UI name of its fill, or empty when no fill is saved for it. ImageId is null when
-// the composition has no picture.
-internal sealed record CompositionSummary(int Id, string Name, int FrameId, int LayoutId, int? ImageId, string Fill, bool Dependent);
+// A composition of a support. Fill is the UI name of its fill, or empty when it holds none. ImageId is null when the
+// composition has no picture. Count and Seed come from its fill. DiameterMm and MinDistanceMm come from its zone.
+internal sealed record CompositionSummary(int Id, string Name, int FrameId, int LayoutId, int? ImageId, string Fill, bool Dependent,
+                                          int Count, double DiameterMm, double MinDistanceMm, double Brightness, string Seed);
 
 // One fill for a picture type. Reason is empty when the fill is allowed, else the refusal shown beside it.
 internal sealed record FillAvailability(string Fill, bool Allowed, string Reason, bool Dependent);
@@ -34,18 +36,27 @@ internal sealed record ZoneDraft(int? Id, int FrameId, string Name, string Shape
                                  double OffsetXmm, double OffsetYmm, double MinDistanceMm);
 
 // The values of a composition as the page shows them. Fill is the UI name of section A of tasks.md. The picture type is read
-// from the image, not from this draft. DensityMethod follows the names of ComputeNailsParams.
-internal sealed record CompositionDraft(int? Id, int FrameId, int LayoutId, int? ImageId, double OffsetXmm, double OffsetYmm,
-                                        string Fill, string DensityMethod, string MotifPattern, double GridSpacingMm,
-                                        int Count, double DiameterMm, double MinDistanceMm, double Brightness);
+// from the image, not from this draft. DensityMethod follows the names of ComputeNailsParams. MotifPattern and MotifStepMm
+// are read for a motif fill only. Seed is 16 lowercase hexadecimal digits, drawn once by the page when the composition is created.
+internal sealed record CompositionDraft(int? Id, int FrameId, int LayoutId, int? ImageId, string Fill, string DensityMethod,
+                                        string MotifPattern, double GridSpacingMm, double MotifStepMm, int Count,
+                                        double DiameterMm, double MinDistanceMm, double Brightness, string Seed);
 
 // The Nails page session. Placement, offset checks and storage go through the existing native calls (the files each method
-// uses). The fill table of Allows has no native call yet and mirrors contracts/nails-format.md, section 2.
+// uses). The fill table is the native one (loomora_fill_check).
 internal sealed class NailsSession
 {
     // The UI names of the fills, in the order of the page.
     private static readonly string[] FillNames = { "outline", "grid", "edge", "density", "motif", "mesh" };
     private const string DefaultComputedName = "Computed nails";
+    // The size of the buffer the native fill check writes its reason to (NUL-terminated, truncated to this size).
+    private const int ReasonCapacity = 256;
+
+    // The last run of a picture-dependent fill, and the nails of each saved composition whose fill was run from the same
+    // draft (ADR 0044, point 3). Both are held in memory only, and are read and written on the UI thread only.
+    private static (CompositionDraft Draft, IReadOnlyList<Native.LoomoraNail> Nails)? lastRun;
+    private static readonly Dictionary<uint, IReadOnlyList<Native.LoomoraNail>> savedRunNails =
+        new Dictionary<uint, IReadOnlyList<Native.LoomoraNail>>();
 
     private readonly ProjectSession session;
     private readonly XamlRoot root;
@@ -76,20 +87,21 @@ internal sealed class NailsSession
         return zones;
     }
 
-    // The compositions of a support, in the order of the file. Fill is empty when the job holds no fill for the composition.
+    // The compositions of a support, in the order of the file. Fill is empty when the composition holds no fill.
     public IReadOnlyList<CompositionSummary> CompositionsOf(int frameId)
     {
-        uint? job = JobsEntry.ComputeNailsComposition(session);
-        ComputeNailsParams? saved = JobsEntry.ComputeNails(session);
         var list = new List<CompositionSummary>();
         foreach (CompositionParams composition in JobsEntry.Compositions(session))
         {
             if ((int)composition.Frame != frameId)
                 continue;
-            string fill = saved != null && composition.Id != null && composition.Id == job ? FillOf(saved) : string.Empty;
+            ComputeNailsParams? fill = JobsEntry.CompositionFill(session, composition);
+            LayoutParams zone = store.ParamsOf(composition.Layout);
+            string name = fill == null ? string.Empty : FillOf(fill);
             list.Add(new CompositionSummary((int)(composition.Id ?? 0u), composition.Name, (int)composition.Frame,
                                             (int)composition.Layout, composition.Image == 0 ? null : (int?)composition.Image,
-                                            fill, IsDependent(fill)));
+                                            name, IsDependent(name), fill?.Count ?? 0, zone.NailDiameterMm, zone.MinDistanceMm,
+                                            composition.Adjustments.Brightness, fill?.Seed ?? string.Empty));
         }
         return list;
     }
@@ -100,8 +112,8 @@ internal sealed class NailsSession
         var fills = new List<FillAvailability>();
         foreach (string fill in FillNames)
         {
-            bool allowed = Allows(pictureType, fill);
-            fills.Add(new FillAvailability(fill, allowed, allowed ? string.Empty : RefusalOf(pictureType, fill), IsDependent(fill)));
+            (bool allowed, string reason) = CheckFill(pictureType, fill);
+            fills.Add(new FillAvailability(fill, allowed, reason, IsDependent(fill)));
         }
         return fills;
     }
@@ -109,15 +121,17 @@ internal sealed class NailsSession
     // ---- changes ----
 
     // Computes the nails of the draft with the placement run. A zone-only fill replaces the nails of its zone. A dependent fill
-    // returns its nails and stores none. A refused run returns Succeeded false with the reason in Report.
+    // returns its nails and stores none: they are the nails of the composition until its fill is saved (KeepRunNails). A
+    // refused run returns Succeeded false with the reason in Report.
     public async Task<FillRunResult> RunFillAsync(CompositionDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         string? picture = PictureTypeOf(draft.ImageId);
         if (picture == null)
             return Refused("The picture type of the image cannot be read.");
-        if (!Allows(picture, draft.Fill))
-            return Refused(RefusalOf(picture, draft.Fill));
+        (bool allowed, string reason) = CheckFill(picture, draft.Fill);
+        if (!allowed)
+            return Refused(reason);
         LayoutInfo? zone = LayoutOf(draft.LayoutId);
         FrameInfo? frame = FrameOf(draft.FrameId);
         if (zone == null || frame == null)
@@ -143,7 +157,12 @@ internal sealed class NailsSession
         using NailSet nails = outcome.Nails!;
         string report = outcome.Report!.Text(ComputedNameOf(zone));
         IReadOnlyList<Native.LoomoraNail> copy = CopyOf(nails);
-        if (dependent || nails.Count == 0)
+        if (dependent)
+        {
+            lastRun = (draft, copy);
+            return new FillRunResult(true, report, copy, false);
+        }
+        if (nails.Count == 0)
             return new FillRunResult(true, report, copy, false);
 
         nails.MarkReplaced(zone.NailCount > 0);
@@ -151,6 +170,7 @@ internal sealed class NailsSession
             runParams.MinDistanceMm, runParams.NailDiameterMm, runParams.MaxNails, runParams.ZoneJson, ClearsMotif: true));
         if (!saved.Succeeded)
             return new FillRunResult(false, Text(saved), copy, false);
+        savedRunNails.Clear();
         Prototype.LayoutDrawing.Forget(zone.Id);
         return new FillRunResult(true, report, copy, true);
     }
@@ -180,38 +200,41 @@ internal sealed class NailsSession
             WritesNails: false));
         if (!saved.Succeeded)
             return new SaveResult(false, Text(saved));
+        // The zone moves or changes its distances: the nails held for its compositions no longer follow it.
+        savedRunNails.Clear();
         uint layoutId = existing?.Id ?? store.LastAddedId;
         return await MoveZoneAsync((uint)draft.FrameId, layoutId, offset);
     }
 
-    // Saves a composition and the fill it runs: its entry in compositions, the job that names it (compute_nails) and its
-    // offset, which is the offset of its zone. The nails are not stored here.
+    // Saves a composition and its fill: its entry in compositions, then its fill (section H). The nails are not stored here.
+    // The nails of the last run are kept for the composition when that run used this draft (KeepRunNails).
     public async Task<SaveResult> SaveCompositionAsync(CompositionDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (draft.Id is int existing)
+            savedRunNails.Remove((uint)existing);
         string? picture = PictureTypeOf(draft.ImageId);
         if (picture == null)
             return new SaveResult(false, "The picture type of the image cannot be read.");
-        if (!Allows(picture, draft.Fill))
-            return new SaveResult(false, RefusalOf(picture, draft.Fill));
+        (bool allowed, string reason) = CheckFill(picture, draft.Fill);
+        if (!allowed)
+            return new SaveResult(false, reason);
         LayoutInfo? zone = LayoutOf(draft.LayoutId);
         if (zone == null)
             return new SaveResult(false, "The zone is not in the project.");
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return new SaveResult(false, Text(ensured));
-        var offset = new CompositionPoint(draft.OffsetXmm, draft.OffsetYmm);
-        if (RefusedOffset((uint)draft.FrameId, zone.Id, offset) is SaveResult refusal)
-            return refusal;
 
         string name = ExistingComposition(draft.Id)?.Name ?? zone.Name + " " + draft.Fill;
         (SessionResult saved, string? problem, uint? savedId) = await JobsEntry.SaveCompositionAsync(session, CompositionFor(draft, name));
         if (!saved.Succeeded || savedId == null)
             return new SaveResult(false, problem ?? Text(saved));
-        (SessionResult stored, string? refused) = await StoreJobAsync(ParametersOf(draft), savedId.Value);
+        (SessionResult stored, string? refused) = await JobsEntry.SetCompositionFillAsync(session, savedId.Value, ParametersOf(draft));
         if (!stored.Succeeded)
             return new SaveResult(false, refused ?? Text(stored));
-        return await MoveZoneAsync((uint)draft.FrameId, zone.Id, offset);
+        KeepRunNails(savedId.Value, draft);
+        return Ok();
     }
 
     // Deletes a zone. A zone a composition uses is refused (jobs.zone_in_use). The dependents dialog lists the results that go with it.
@@ -228,24 +251,37 @@ internal sealed class NailsSession
         return removed.Succeeded ? Ok() : new SaveResult(false, Text(removed));
     }
 
+    // The nails a Compute path request of a saved composition takes for its picture-dependent fill (JobsEntry.WithRunNails).
+    // Null when none are held: the fill was not run from its saved draft since the last change of the composition or its zone.
+    internal static IReadOnlyList<Native.LoomoraNail>? SavedRunNails(uint composition) =>
+        savedRunNails.TryGetValue(composition, out IReadOnlyList<Native.LoomoraNail>? nails) ? nails : null;
+
     // ---- availability ----
 
-    // Whether a fill is allowed for a picture type (contracts/nails-format.md, section 2). Throws for an unknown type.
-    private static bool Allows(string pictureType, string fill) => pictureType switch
+    // The check of a fill for a picture type by the native fill table (loomora_fill_check, spec 011 section G): whether it is
+    // allowed, and the reason when it is not. Throws for a name the table does not know (a caller error).
+    private static unsafe (bool Allowed, string Reason) CheckFill(string pictureType, string fill)
     {
-        "solid_shapes" => true,
-        "photograph" => fill is "outline" or "grid" or "edge" or "density",
-        "none" => fill is "outline" or "grid",
-        _ => throw new ArgumentOutOfRangeException(nameof(pictureType), pictureType,
-                                                   "The picture type is not photograph, solid_shapes or none."),
-    };
+        byte[] buffer = new byte[ReasonCapacity];
+        int result;
+        fixed (byte* reason = buffer)
+            result = Native.FillCheck(pictureType, fill, reason, (nuint)buffer.Length);
+        return result switch
+        {
+            1 => (true, string.Empty),
+            0 => (false, ReasonText(buffer)),
+            _ => throw new ArgumentException($"loomora_fill_check refused the names \"{pictureType}\" and \"{fill}\".", nameof(fill)),
+        };
+    }
 
-    // The reason a fill is refused for a picture type: a fill that needs a picture, or a fill that needs solid shapes.
-    private static string RefusalOf(string pictureType, string fill) =>
-        Allows(pictureType, fill) ? string.Empty
-        : pictureType == "photograph" ? "the picture is not solid shapes" : "a fill needs a picture";
+    // The NUL-terminated text the native check wrote to its buffer.
+    private static string ReasonText(byte[] buffer)
+    {
+        int end = Array.IndexOf(buffer, (byte)0);
+        return Encoding.UTF8.GetString(buffer, 0, end < 0 ? buffer.Length : end);
+    }
 
-    // Whether a fill reads the picture, so its nails are computed when needed and not stored.
+    // Whether a fill reads the picture, so its nails are computed when needed and not stored (ADR 0044, point 3).
     private static bool IsDependent(string fill) => fill is "edge" or "density" or "motif" or "mesh";
 
     // The UI name of a saved fill: "mesh" with contours, "grid" without.
@@ -259,7 +295,7 @@ internal sealed class NailsSession
     // ---- run input ----
 
     // The parameters of the run for a draft (the job's own members are not changed by a run).
-    private ComputeNailsParams ParametersOf(CompositionDraft draft)
+    private static ComputeNailsParams ParametersOf(CompositionDraft draft)
     {
         (string placement, bool contours) = PlacementOf(draft.Fill);
         return ComputeNailsParams.Default with
@@ -272,7 +308,8 @@ internal sealed class NailsSession
             GridSpacingMm = draft.GridSpacingMm,
             Contours = contours,
             Count = draft.Count,
-            Seed = SeedOf(draft.Id),
+            Seed = draft.Seed,
+            Motif = placement == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(draft.MotifPattern, draft.MotifStepMm) : null,
         };
     }
 
@@ -284,25 +321,23 @@ internal sealed class NailsSession
         _ => (fill, false),
     };
 
-    // The seed of the job while it names this composition, so that the same inputs give the same nails (ADR 0034).
-    private string? SeedOf(int? compositionId)
-    {
-        ComputeNailsParams? saved = JobsEntry.ComputeNails(session);
-        return saved != null && compositionId is int id && JobsEntry.ComputeNailsComposition(session) == (uint)id
-            ? saved.Seed
-            : null;
-    }
-
     // The request of a run: the parameters, the support and the picture (read only for a dependent fill).
     private async Task<PlacementRequest> RequestAsync(CompositionDraft draft, FrameInfo frame, LayoutParams layout, bool dependent)
     {
         ComputeNailsParams parameters = ParametersOf(draft);
-        var offset = new CompositionPoint(draft.OffsetXmm, draft.OffsetYmm);
+        CompositionPoint offset = OffsetOfZone(draft.LayoutId);
         string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, layout, dependent), offset);
         PlacementPicture? picture = dependent
             ? await Prototype.ImageEditPipeline.LuminanceAsync(session, CompositionFor(draft, string.Empty))
             : null;
         return GeometryOf(frame, parameters.Placement, layout, json, picture, offset);
+    }
+
+    // The offset of a zone as the project holds it (ADR 0038: a composition has no offset of its own).
+    private CompositionPoint OffsetOfZone(int layoutId)
+    {
+        (double x, double y) = store.OffsetOf((uint)layoutId);
+        return new CompositionPoint(x, y);
     }
 
     // The box and the outline of the run. An outline run follows the zone, given at its place on the support (plus the offset,
@@ -382,21 +417,13 @@ internal sealed class NailsSession
 
     // ---- storage ----
 
-    // Stores the job of a composition (compute_nails) with its parameters. The order follows the backend: a job that does not
-    // exist yet is created before it can name the composition.
-    private async Task<(SessionResult Result, string? Problem)> StoreJobAsync(ComputeNailsParams parameters, uint composition)
+    // Keeps the nails of the last run for a composition just saved, when that run used the same draft. The identifier is not
+    // compared: a new composition has none in its run. Any other save drops the nails the composition held.
+    private static void KeepRunNails(uint composition, CompositionDraft saved)
     {
-        if (JobsEntry.ComputeNails(session) == null)
-        {
-            (SessionResult created, string? createdProblem) = await JobsEntry.SetComputeNailsAsync(session, parameters);
-            if (!created.Succeeded)
-                return (created, createdProblem);
-            return await JobsEntry.SetComputeNailsCompositionAsync(session, composition);
-        }
-        (SessionResult chosen, string? problem) = await JobsEntry.SetComputeNailsCompositionAsync(session, composition);
-        if (!chosen.Succeeded && !chosen.Cancelled)
-            return (chosen, problem);
-        return await JobsEntry.SetComputeNailsAsync(session, parameters);
+        savedRunNails.Remove(composition);
+        if (lastRun is { } run && IsDependent(saved.Fill) && (run.Draft with { Id = null }) == (saved with { Id = null }))
+            savedRunNails[composition] = run.Nails;
     }
 
     // Moves a zone to an offset. The move is refused when the nails of the zone would leave the support (CompositionFit).
