@@ -32,9 +32,10 @@ internal static class CompositionStage
             return;
         stage.SetLayoutShapes(OutlineOf(frame), nails ?? new List<LayoutNailMm>());
         stage.SetLayoutZone(zone);
+        // The offset belongs to the zone (ADR 0038): the zone is drawn at it, whether or not a composition is given.
+        stage.LayoutOffsetMm = (layout.Offset.X, layout.Offset.Y);
         if (stored == null)
             return;
-        stage.LayoutOffsetMm = (layout.Offset.X, layout.Offset.Y);
         if (image == null)
         {
             stage.ClearPicture();
