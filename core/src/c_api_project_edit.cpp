@@ -38,6 +38,29 @@ using loomora::format::Report;
     throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
 }
 
+// The issue of the refusal to remove `layout`, used by a composition of the text `compute` (compute.json). The message
+// names those compositions, in ascending id order.
+loomora::format::Issue zone_in_use_issue(const std::string &compute, uint32_t layout) {
+    using loomora::format::Issue;
+    const std::map<uint32_t, std::string> users =
+        loomora::jobs::compositions_using_layout(compute.data(), compute.size(), layout);
+    std::string named;
+    for (std::map<uint32_t, std::string>::const_iterator it = users.begin(); it != users.end(); ++it) {
+        if (!named.empty())
+            named += ", ";
+        named += "\"" + it->second + "\" (id " + std::to_string(it->first) + ")";
+    }
+    const std::string by = named.empty() ? std::string("a composition of compute.json") : "compositions " + named;
+    Issue issue;
+    issue.severity = loomora::format::kError;
+    issue.code = "jobs.zone_in_use";
+    issue.entry = loomora::jobs::kEntryName;
+    issue.item_kind = loomora::format::kItemLayout;
+    issue.item_id = layout;
+    issue.message = "layout " + std::to_string(layout) + " is used by " + by;
+    return issue;
+}
+
 // Refuses the removal of `kind` `id` while a layout it removes is used by a composition of compute.json (spec 011,
 // FR-016, code jobs.zone_in_use): a composition never keeps a missing layout. The refusal does not depend on `confirm`.
 void require_layouts_unused(const loomora_editor *e, int32_t kind, uint32_t id) {
@@ -56,14 +79,7 @@ void require_layouts_unused(const loomora_editor *e, int32_t kind, uint32_t id) 
     for (std::size_t i = 0; i < removed.size(); ++i) {
         if (used.count(removed[i]) == 0)
             continue;
-        loomora::format::Issue issue;
-        issue.severity = loomora::format::kError;
-        issue.code = "jobs.zone_in_use";
-        issue.entry = loomora::jobs::kEntryName;
-        issue.item_kind = loomora::format::kItemLayout;
-        issue.item_id = removed[i];
-        issue.message = "layout " + std::to_string(removed[i]) + " is used by a composition of compute.json";
-        throw FormatError(LOOMORA_ERR_INVALID_ITEM, issue);
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, zone_in_use_issue(text, removed[i]));
     }
 }
 
@@ -544,6 +560,31 @@ int32_t loomora_editor_remove_item(loomora_editor *e, int32_t kind, uint32_t id,
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
+}
+
+int32_t loomora_editor_remove_item_report(loomora_editor *e, int32_t kind, uint32_t id, int32_t confirm_dependents,
+                                          loomora_report **report) {
+    if (report != nullptr)
+        *report = nullptr;
+    if (LOOMORA_UNLIKELY(e == nullptr))
+        return LOOMORA_ERR_INVALID;
+    Report rep;
+    int32_t code = 0;
+    try {
+        require_layouts_unused(e, kind, id);
+        e->editor.remove_item(kind, id, confirm_dependents != 0);
+    } catch (const FormatError &ex) {
+        code = ex.code();
+        try {
+            rep.add(ex, "edit.remove_failed", "");
+        } catch (...) {
+            code = loomora::format::code_of_current_exception();
+        }
+    } catch (...) {
+        code = loomora::format::code_of_current_exception();
+    }
+    give_report(report, rep);
+    return code;
 }
 
 int64_t loomora_editor_dependents(const loomora_editor *e, int32_t kind, uint32_t id, int32_t operation,

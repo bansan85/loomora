@@ -1052,6 +1052,37 @@ bool lowers_next_composition_id(const char *json, std::size_t len, std::uint64_t
     return !m->value.IsUint64() || m->value.GetUint64() < than;
 }
 
+namespace {
+// The layout of a composition as an item id: false when the composition is not an object, or when its "layout"
+// member is missing or is not an item id.
+bool layout_of_composition(const Value &composition, std::uint32_t &layout) {
+    if (!composition.IsObject())
+        return false;
+    const Value *member = find(composition, "layout");
+    if (member == nullptr || !member->IsInt64() || member->GetInt64() < 0 || member->GetInt64() > kMaxId)
+        return false;
+    layout = static_cast<std::uint32_t>(member->GetInt64());
+    return true;
+}
+
+// The item id that the key `name` spells (canonical decimal, at most kMaxId): false for any other key.
+bool id_of_key(const Value &name, std::uint32_t &id) {
+    const std::string key(name.GetString(), name.GetStringLength());
+    if (key.empty() || key.size() > 10 || (key.size() > 1 && key[0] == '0'))
+        return false;
+    std::int64_t value = 0;
+    for (std::size_t i = 0; i < key.size(); ++i) {
+        if (key[i] < '0' || key[i] > '9')
+            return false;
+        value = value * 10 + (key[i] - '0');
+    }
+    if (value > kMaxId)
+        return false;
+    id = static_cast<std::uint32_t>(value);
+    return true;
+}
+} // namespace
+
 std::set<std::uint32_t> composition_layouts(const char *json, std::size_t len) {
     std::set<std::uint32_t> layouts;
     format::json::Document doc;
@@ -1061,11 +1092,32 @@ std::set<std::uint32_t> composition_layouts(const char *json, std::size_t len) {
     if (compositions == nullptr || !compositions->IsObject())
         return layouts;
     for (Value::ConstMemberIterator it = compositions->MemberBegin(); it != compositions->MemberEnd(); ++it) {
-        const Value *layout = find(it->value, "layout");
-        if (layout != nullptr && layout->IsInt64() && layout->GetInt64() >= 0 && layout->GetInt64() <= kMaxId)
-            layouts.insert(static_cast<std::uint32_t>(layout->GetInt64()));
+        std::uint32_t layout = 0;
+        if (layout_of_composition(it->value, layout))
+            layouts.insert(layout);
     }
     return layouts;
+}
+
+std::map<std::uint32_t, std::string> compositions_using_layout(const char *json, std::size_t len,
+                                                               std::uint32_t layout) {
+    std::map<std::uint32_t, std::string> named;
+    format::json::Document doc;
+    if (!parse_object(json, len, doc))
+        return named;
+    const Value *compositions = find(doc, "compositions");
+    if (compositions == nullptr || !compositions->IsObject())
+        return named;
+    for (Value::ConstMemberIterator it = compositions->MemberBegin(); it != compositions->MemberEnd(); ++it) {
+        std::uint32_t id = 0;
+        std::uint32_t used = 0;
+        if (!id_of_key(it->name, id) || !layout_of_composition(it->value, used) || used != layout)
+            continue;
+        const Value *name = find(it->value, "name");
+        const bool has_name = name != nullptr && name->IsString();
+        named[id] = has_name ? std::string(name->GetString(), name->GetStringLength()) : std::string();
+    }
+    return named;
 }
 
 } // namespace jobs

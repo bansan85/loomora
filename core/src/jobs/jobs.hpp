@@ -73,6 +73,11 @@ bool lowers_next_composition_id(const char *json, std::size_t len, std::uint64_t
 // well-formed JSON object, or when no composition names a layout. The caller refuses to remove a layout of the set.
 std::set<std::uint32_t> composition_layouts(const char *json, std::size_t len);
 
+// The compositions of the text `json` that name the layout `layout` (spec 011, FR-016): each composition id with its
+// name (the member "name", "" when it has none), in ascending id order. A key that is not an item id names no
+// composition. Empty when the text is not a well-formed JSON object.
+std::map<std::uint32_t, std::string> compositions_using_layout(const char *json, std::size_t len, std::uint32_t layout);
+
 } // namespace jobs
 } // namespace loomora
 
