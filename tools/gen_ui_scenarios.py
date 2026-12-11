@@ -2065,6 +2065,7 @@ NAILS_SCENARIOS = (
             {"invoke": "nails.step-5"},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.report-text", "timeout_ms": 60000},
+            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
             {"invoke": "nails.save-button", "timeout_ms": 10000},
             {"expect_file": "refgen/basic.loomora", "check": "validate"},
         ],
