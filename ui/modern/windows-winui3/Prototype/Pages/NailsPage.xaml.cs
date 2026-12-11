@@ -18,13 +18,15 @@ using Microsoft.UI.Xaml.Navigation;
 namespace Loomora.WinUI.Prototype.Pages;
 
 // A row of a list: the item it stands for, and the text it shows.
-internal sealed record NailsRow(object Item, string Text);
+// A row of the lists: the item, its name (the accessible name of the row) and the text it shows.
+internal sealed record NailsRow(object Item, string Name, string Text);
 
 public sealed partial class NailsPage : Page
 {
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string NumbersNeeded = "Type a number in every field of the wizard.";
     private const string NoSupport = "Choose a support first.";
+    private const string NoFill = "Choose a fill in step 3.";
     private const string NoPictureOfKind = "The Images page has no picture of this kind.";
     private const string NewZoneName = "Zone";
     private const double TwoColumnsMinWidth = 960;
@@ -187,8 +189,8 @@ public sealed partial class NailsPage : Page
         Quietly(() =>
         {
             CompositionList.ItemsSource = _compositions
-                .Select(composition => new NailsRow(composition, CompositionText(composition))).ToList();
-            ZoneList.ItemsSource = _zones.Select(zone => new NailsRow(zone, ZoneText(zone))).ToList();
+                .Select(composition => new NailsRow(composition, composition.Name, CompositionText(composition))).ToList();
+            ZoneList.ItemsSource = _zones.Select(zone => new NailsRow(zone, zone.Name, ZoneText(zone))).ToList();
             CompositionList.SelectedItem = null;
             ZoneList.SelectedItem = null;
         });
@@ -213,6 +215,13 @@ public sealed partial class NailsPage : Page
     {
         if (!_loading && CompositionList.SelectedItem is NailsRow { Item: CompositionSummary composition })
             OpenComposition(composition);
+    }
+
+    // The accessible name of a row is the name of its composition or zone, not the text it shows.
+    private void NailsList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue && args.Item is NailsRow row)
+            AutomationProperties.SetName(args.ItemContainer, row.Name);
     }
 
     private void ZoneList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -241,7 +250,8 @@ public sealed partial class NailsPage : Page
         OpenWizard();
     }
 
-    // Edits a composition: its support, its zone (read only), its picture, its fill and its seed. The stored zone offset is shown.
+    // Edits a composition: its support, its zone (read only), its picture, its fill, its seed and its numbers. The stored zone
+    // offset is shown.
     private void OpenComposition(CompositionSummary composition)
     {
         _compositionId = composition.Id;
@@ -251,10 +261,10 @@ public sealed partial class NailsPage : Page
         _picture = ChosenImage is ImageItem picture ? KindOf(picture) : PictureKind.None;
         _shape = ShapeRectangle;
         _fill = composition.Fill;
-        _densityMethod = DensityBlue;
-        _motifPattern = MotifHatching;
-        _seed = composition.Seed;
-        ShowNumbers(StoredZone);
+        _seed = composition.Seed ?? NewSeed();
+        _densityMethod = composition.DensityMethod ?? DensityBlue;
+        _motifPattern = composition.MotifPattern ?? MotifHatching;
+        ShowNumbers(StoredZone, composition);
         OpenWizard();
     }
 
@@ -472,18 +482,19 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
-    // Sets every number box to its default. The zone's offset comes from the zone when one is given.
-    private void ShowNumbers(ZoneSummary? zone)
+    // Shows the number boxes: the stored count, nail diameter, minimum distance and brightness of a composition, or the
+    // defaults of a new one. The zone's offset comes from the zone when one is given.
+    private void ShowNumbers(ZoneSummary? zone, CompositionSummary? composition = null)
     {
         ShowZoneBoxes(zone);
         Quietly(() =>
         {
-            CountBox.Value = DefaultCount;
-            DiameterBox.Value = DefaultDiameterMm;
-            MinDistanceBox.Value = DefaultMinDistanceMm;
+            CountBox.Value = composition?.Count ?? DefaultCount;
+            DiameterBox.Value = composition?.DiameterMm ?? DefaultDiameterMm;
+            MinDistanceBox.Value = composition?.MinDistanceMm ?? DefaultMinDistanceMm;
             GridSpacingBox.Value = DefaultGridSpacingMm;
             MotifStepBox.Value = DefaultMotifStepMm;
-            BrightnessSlider.Value = 0;
+            BrightnessSlider.Value = composition?.Brightness ?? 0;
         });
     }
 
@@ -605,11 +616,11 @@ public sealed partial class NailsPage : Page
         return $"{support.Name}, {zone}, {picture}, fill {FillLabel(_fill)}.";
     }
 
-    // Shows a refusal or a status line beside the actions. Null or empty hides it.
+    // Shows a refusal or a status line beside the actions. Null or empty shows nothing. The text stays in the tree, so that
+    // the screen reader announces each change of it.
     private void ShowRefusal(string? text)
     {
         RefusalText.Text = text ?? string.Empty;
-        RefusalText.Visibility = VisibleIf(!string.IsNullOrEmpty(text));
     }
 
     private void SetBusy(bool busy)

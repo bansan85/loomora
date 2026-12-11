@@ -533,11 +533,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 
 ## Shape configuration panel (`shape.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user control hosted by the Supports page (`supports.support-shape-panel`) and the Nail layouts page (`layouts.nail-shape-panel`). Its ids keep the `shape.` prefix on both pages; only one page is in the visual tree at a time, so they stay unique.
+Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user control hosted by the Supports page (`supports.support-shape-panel`). Its ids keep the `shape.` prefix.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), Initial shape on the Nail layouts page (the header of the box, set by the page). Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), the header of the box, set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |

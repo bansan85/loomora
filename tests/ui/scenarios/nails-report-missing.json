@@ -1,0 +1,39 @@
+{
+  "name": "nails-report-missing",
+  "description": "FR-013 of spec 011: when a run places fewer nails than asked, the report gives the number placed, the number asked and the reason. A 20 mm square zone with an outline fill and 50 nails at a minimum distance of 5 mm has room for fewer nails.",
+  "assumptions": [
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): support A is Square 50",
+    "a new zone of 20 by 20 mm (nails.shape-option-rectangle, nails.zone-width-number and nails.zone-height-number), no picture, the outline fill (zone only); the count is 50 (nails.count-number, Options) and the minimum distance 5 mm (nails.min-distance-number)",
+    "the report of a run that places fewer nails is 'N of 50 nails created: reason.' (PlacementRun.Text): the expect contains the text 'of 50 nails created'",
+    "nothing is saved: expect_file same-bytes checks that the report leaves the project as it was"
+  ],
+  "files": [
+    "refgen/basic-solid.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic-solid.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"invoke": "nails.add-button", "timeout_ms": 10000},
+    {"set": "nails.support-option-a", "value": true},
+    {"invoke": "nails.step-1"},
+    {"set": "nails.picture-option-none", "value": true},
+    {"invoke": "nails.step-2"},
+    {"set": "nails.zone-option-new", "value": true},
+    {"set": "nails.shape-option-rectangle", "value": true},
+    {"set": "nails.zone-width-number", "value": 20},
+    {"set": "nails.zone-height-number", "value": 20},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-outline", "value": true},
+    {"expect": "nails.fill-option-outline", "value": true},
+    {"invoke": "nails.step-4"},
+    {"set": "nails.count-number", "value": 50},
+    {"set": "nails.min-distance-number", "value": 5},
+    {"invoke": "nails.step-5"},
+    {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "nails.report-text", "contains": "of 50 nails created", "timeout_ms": 60000},
+    {"expect_file": "refgen/basic-solid.loomora", "check": "same-bytes"}
+  ]
+}

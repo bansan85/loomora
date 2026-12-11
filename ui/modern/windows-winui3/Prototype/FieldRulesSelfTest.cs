@@ -23,11 +23,6 @@ internal static class FieldRulesSelfTest
         Equal(failures, FieldRules.MaxLength.Problem(0), "Maximum string length (m): must be above 0 and at most 100000", "string length zero");
         Equal(failures, FieldRules.MaxLength.Problem(100000), null, "string length 100000 is taken");
         Equal(failures, FieldRules.ErrorThreshold.Problem(-0.1), "Error threshold (%): must be from 0 to 100", "error threshold below 0");
-        Equal(failures, FieldRules.NailCount.Problem(100001), "Number of nails: must be from 0 to 100000", "nail count above 100000");
-        Equal(failures, FieldRules.NailDiameter.Problem(0), "Nail diameter (mm): must be above 0 and at most 100", "nail diameter zero");
-        Equal(failures, FieldRules.Offset("x (mm)").Problem(double.NaN), "x (mm): must be a number", "offset empty");
-        Equal(failures, FieldRules.Offset("x (mm)").Problem(-12.5), null, "offset -12.5 is taken");
-        Equal(failures, FieldRules.Offset("x (mm)").Problem(double.PositiveInfinity), "x (mm): must be a number", "offset infinite");
         Equal(failures, FieldRules.TriangulationSpacing.Problem(0.001), "Spacing (mm): must be at least 0.002", "spacing below 0.002");
         Equal(failures, FieldRules.Opacity.Problem(0), "Opacity: must be from 0.001 to 1", "opacity zero");
         Equal(failures, FieldRules.FeedRate.Problem(0), "Feed rate: must be above 0 and at most 100000", "feed rate zero");

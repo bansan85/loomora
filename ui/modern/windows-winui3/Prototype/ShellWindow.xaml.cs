@@ -64,6 +64,8 @@ public sealed partial class ShellWindow : Window
         AddAccelerator(VirtualKey.P, () => _ = PrintAsync());
         // The status texts and info bars that are live regions raise the event a screen reader listens to.
         LiveRegions.Watch(NoticeBar);
+        // A closed bar is collapsed: it has no automation peer then, and a screen reader does not find an empty bar.
+        NoticeBar.Closed += (sender, args) => NoticeBar.Visibility = Visibility.Collapsed;
         ContentFrame.Navigated += (sender, args) => LiveRegions.WatchWhenLoaded(args.Content);
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
@@ -184,6 +186,7 @@ public sealed partial class ShellWindow : Window
 
     public void Notify(string message)
     {
+        NoticeBar.Visibility = Visibility.Visible;
         NoticeBar.Message = message;
         NoticeBar.IsOpen = true;
     }

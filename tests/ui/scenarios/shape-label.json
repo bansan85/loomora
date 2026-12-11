@@ -1,11 +1,11 @@
 {
   "name": "shape-label",
-  "description": "The shape box of the shape panel is labelled by the page that hosts the panel: \"Initial shape\" on the Nail layouts page (the zone the nails of a layout must lie in, layouts.nail-shape-panel) and \"Shape\" on the Supports page (supports.support-shape-panel). The label is the header of the box and its accessible name (ShapeConfigPanel.ShapeHeader). This scenario opens the editor of a new layout, the editor of an existing support (Edit), whose shape box is shown, and the editor of a new support, whose shape comes from its picker tile and whose shape box is hidden. It checks that each panel names its controls, and leaves every editor without saving. The two labels themselves cannot be read by a step yet (see the assumptions).",
+  "description": "The shape box of the shape panel is labelled by the page that hosts the panel: \"Shape\" on the Supports page (supports.support-shape-panel). The label is the header of the box and its accessible name (ShapeConfigPanel.ShapeHeader). The Nail layouts page, which hosted the panel for the nail layouts, is removed (spec 011, ADR 0044), and the Nails page does not use the panel. This scenario opens the editor of an existing support (Edit), whose shape box is shown, and the editor of a new support, whose shape comes from its picker tile and whose shape box is hidden. It checks that each panel names its controls, and leaves every editor without saving. The label itself cannot be read by a step yet (see the assumptions).",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50 (500 mm square), one layout Circle 200 on it",
-    "the editor of a new layout opens on the circle inscribed in its support, so shape.shape-combo reads Circle (LayoutsPage.ShowZone). The editor of the existing support Square 50 shows its shape box, which reads Rectangle (its outline is a rectangle of 500 by 500 mm, core/tests/basic_project.hpp). The editor of a new support takes its shape from its picker tile (the Rectangle tile here) and hides its shape box, so shape.shape-combo is absent (SupportsPage.OpenNewEditor, ShapeConfigPanel.ShowShape).",
-    "expect_named checks that each control of the panel has an accessible name, not which name: the texts 'Initial shape' (header and accessible name of shape.shape-combo on the Nail layouts page) and 'Shape' (the same on the Supports page) are not checked by this scenario",
-    "MISSING STEP, not added (UiTest/ScenarioRunner.cs has no step that reads a header or an exact accessible name): {\"expect_header\": \"shape.shape-combo\", \"value\": \"Initial shape\"} in the Nail layouts editor and {\"expect_header\": \"shape.shape-combo\", \"value\": \"Shape\"} in the editor of the existing support. Once the runner has the step, these two lines go after the expect steps below",
+    "the editor of the existing support Square 50 shows its shape box, which reads Rectangle (its outline is a rectangle of 500 by 500 mm, core/tests/basic_project.hpp). The editor of a new support takes its shape from its picker tile (the Rectangle tile here) and hides its shape box, so shape.shape-combo is absent (SupportsPage.OpenNewEditor, ShapeConfigPanel.ShowShape)",
+    "expect_named checks that each control of the panel has an accessible name, not which name: the text 'Shape' (header and accessible name of shape.shape-combo on the Supports page) is not checked by this scenario",
+    "MISSING STEP, not added (UiTest/ScenarioRunner.cs has no step that reads a header or an exact accessible name): {\"expect_header\": \"shape.shape-combo\", \"value\": \"Shape\"} in the editor of the existing support. Once the runner has the step, this line goes after the expect steps below",
     "the project is left unchanged and not saved. Every editor is closed with its Back without saving (the Back of a new support returns to the picker, whose own Back returns to the list), so no prompt"
   ],
   "files": [
@@ -15,14 +15,6 @@
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-
-    {"go": "shell.nav-layouts"},
-    {"invoke": "layouts.add-layout-button", "timeout_ms": 15000},
-    {"expect": "shape.shape-combo", "value": "Circle", "timeout_ms": 10000},
-    {"expect_named": "layouts.nail-shape-panel"},
-    {"invoke": "layouts.back-to-the-nail-layouts-button"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
-
     {"go": "shell.nav-supports"},
     {"invoke": "supports.support1-actions-button"},
     {"invoke": "supports.edit-menu-item"},
@@ -39,7 +31,6 @@
     {"invoke": "supports.back-to-the-supports-button"},
     {"invoke": "supports.shape-picker-back-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
-
     {"expect_file": "refgen/basic.loomora", "check": "same-bytes"}
   ]
 }

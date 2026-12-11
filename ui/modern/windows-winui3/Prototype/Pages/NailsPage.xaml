@@ -15,9 +15,9 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- The reason of a refusal, or the outcome of a delete or a save: shown beside the actions. -->
+        <!-- The reason of a refusal, or the outcome of a delete or a save: shown beside the actions, empty when there is none. -->
         <TextBlock x:Name="RefusalText" Grid.Row="0" Margin="24,8,24,0" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+                   AutomationProperties.LiveSetting="Assertive"
                    AutomationProperties.AutomationId="nails.refusal-text" />
 
         <Grid Grid.Row="1">
@@ -33,17 +33,31 @@
                             AutomationProperties.AutomationId="nails.add-button" />
                     <TextBlock Text="Compositions" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <ListView x:Name="CompositionList" SelectionMode="Single" MaxHeight="240" DisplayMemberPath="Text"
+                    <ListView x:Name="CompositionList" SelectionMode="Single" MaxHeight="240"
+                              ContainerContentChanging="NailsList_ContainerContentChanging"
                               SelectionChanged="CompositionList_SelectionChanged"
                               AutomationProperties.Name="Compositions"
                               AutomationProperties.HelpText="Select a composition to edit it."
-                              AutomationProperties.AutomationId="nails.composition-list" />
+                              AutomationProperties.AutomationId="nails.composition-list">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
                     <TextBlock Text="Zones" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <ListView x:Name="ZoneList" SelectionMode="Single" MaxHeight="240" DisplayMemberPath="Text"
+                    <ListView x:Name="ZoneList" SelectionMode="Single" MaxHeight="240"
+                              ContainerContentChanging="NailsList_ContainerContentChanging"
                               SelectionChanged="ZoneList_SelectionChanged"
                               AutomationProperties.Name="Zones"
-                              AutomationProperties.AutomationId="nails.zone-list" />
+                              AutomationProperties.AutomationId="nails.zone-list">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
                     <Button x:Name="DeleteZoneButton" Content="Delete zone" IsEnabled="False" Click="DeleteZone_Click"
                             AutomationProperties.Name="Delete zone"
                             AutomationProperties.AutomationId="nails.zone-delete-button" />
@@ -187,13 +201,13 @@
 
                                 <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
                                     <TextBlock Text="Density method" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <RadioButton x:Name="DensityBlueRadio" GroupName="Density" Content="Blue noise" Tag="blue"
+                                    <RadioButton x:Name="DensityBlueRadio" GroupName="Density" Content="Blue noise" Tag="blue_noise"
                                                  Checked="Density_Checked"
                                                  AutomationProperties.AutomationId="nails.density-option-blue" />
-                                    <RadioButton x:Name="DensityVoronoiRadio" GroupName="Density" Content="Voronoi halftoning" Tag="voronoi"
+                                    <RadioButton x:Name="DensityVoronoiRadio" GroupName="Density" Content="Voronoi halftoning" Tag="voronoi_halftoning"
                                                  Checked="Density_Checked"
                                                  AutomationProperties.AutomationId="nails.density-option-voronoi" />
-                                    <RadioButton x:Name="DensityPoissonRadio" GroupName="Density" Content="Poisson disk sampling" Tag="poisson"
+                                    <RadioButton x:Name="DensityPoissonRadio" GroupName="Density" Content="Poisson disk sampling" Tag="poisson_disk_sampling"
                                                  Checked="Density_Checked"
                                                  AutomationProperties.AutomationId="nails.density-option-poisson" />
                                 </StackPanel>

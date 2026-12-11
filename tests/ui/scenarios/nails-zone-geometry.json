@@ -1,0 +1,45 @@
+{
+  "name": "nails-zone-geometry",
+  "description": "FR-005 of spec 011: a new zone has a shape, a size, an offset x and y in millimetres and a minimum distance between nails. A circle zone of 60 mm with the offset (5 mm, -3 mm) and a minimum distance of 4 mm is filled with a grid: its nails are stored in the zone and the saved project validates.",
+  "assumptions": [
+    "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): frame Circle 200 (400 mm diameter), zone 1 Circle 5 mm with 12 nails, composition Test (solid shapes) and composition Without picture",
+    "support A is the first support of the project (nails.support-option-a), that is Circle 200; the new zone takes the default name of the page (nails.zone-option-new)",
+    "nails.zone-width-number is the diameter of a circle (its label is Width or diameter), and nails.zone-offset-y-number is the y offset of the zone in millimetres (ADR 0038)",
+    "the minimum distance is set in step 4 (nails.min-distance-number, Options), with a count of 100: the grid of a 60 mm circle at 4 mm holds 110 nails, so the run is complete at 100 (at the default count of 500 the report says 110 of 500 nails created); the grid fill of step 3 is zone only, so its storage note says the nails are stored in the zone (nails.storage-text)",
+    "nails.report-text names a complete run as 'N nails created in' the zone (PlacementRun.Text); expect_file validates the saved project"
+  ],
+  "files": [
+    "nails/circle-outline.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/circle-outline.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"invoke": "nails.add-button", "timeout_ms": 10000},
+    {"set": "nails.support-option-a", "value": true},
+    {"invoke": "nails.step-1"},
+    {"set": "nails.picture-option-none", "value": true},
+    {"invoke": "nails.step-2"},
+    {"set": "nails.zone-option-new", "value": true},
+    {"set": "nails.shape-option-circle", "value": true},
+    {"set": "nails.zone-width-number", "value": 60},
+    {"set": "nails.zone-offset-x-number", "value": 5},
+    {"set": "nails.zone-offset-y-number", "value": -3},
+    {"expect": "nails.zone-offset-y-number", "value": -3, "timeout_ms": 10000},
+    {"invoke": "nails.step-4"},
+    {"set": "nails.min-distance-number", "value": 4},
+    {"expect": "nails.min-distance-number", "value": 4, "timeout_ms": 10000},
+    {"set": "nails.count-number", "value": 100},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-grid", "value": true},
+    {"invoke": "nails.step-5"},
+    {"expect": "nails.storage-text", "contains": "stored in the zone", "timeout_ms": 10000},
+    {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "nails.report-text", "contains": "nails created in", "timeout_ms": 60000},
+    {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
+    {"invoke": "nails.save-button", "timeout_ms": 10000},
+    {"expect_file": "nails/circle-outline.loomora", "check": "validate"}
+  ]
+}

@@ -39,16 +39,6 @@ internal static class FieldRules
         return high < low ? HighThreshold.Label + ": must be at least the low threshold" : null;
     }
 
-    // ---- Nail layouts: core/src/placement/params.cpp, core/include/loomora_project.h ----
-
-    // 0 is no maximum. The backend takes 1 to 100000 for a maximum (max_nails).
-    public static readonly FieldRule NailCount = new FieldRule("Number of nails", 0, 100000, Whole: true);
-
-    public static readonly FieldRule NailDiameter = new FieldRule("Nail diameter (mm)", 0, 100, OpenMinimum: true);
-
-    // A position is any finite number: both values must be finite (loomora_project.h).
-    public static FieldRule Offset(string label) => new FieldRule(label);
-
     // ---- Path export (PathExportPage): core/src/exports/instructions.cpp, core/src/exports/machine.cpp ----
 
     public static readonly FieldRule SafetyMargin = new FieldRule("Safety margin (%)", 0, 100);

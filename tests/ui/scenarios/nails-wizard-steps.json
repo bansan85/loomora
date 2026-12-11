@@ -1,0 +1,39 @@
+{
+  "name": "nails-wizard-steps",
+  "description": "FR-001 to FR-003 of spec 011: the Nail layouts, Composition and Compute nails pages are not in the navigation, the wizard has five steps that the step buttons reach, Next and Back move one step, and the summary of step 5 names the support of the composition. Nothing is saved: the file stays as it is.",
+  "assumptions": [
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50 (support A), layout 1 Circle 200 (zone 1), the picture Portrait and the solid picture Portrait solid, the compositions Test and Test solid",
+    "FR-001: the three removed pages have no navigation item (shell.nav-layouts, shell.nav-composition, shell.nav-compute-nails): expect_absent with a short timeout, a missing item is not found",
+    "FR-002: nails.next-button and nails.back-button move one step; step 2 shows the zone radio buttons (nails.zone-option-new) and step 3 the fill radio buttons (nails.fill-option-outline), so the expect_enabled steps read the step that is shown",
+    "FR-003: the summary line of step 5 (nails.summary-text) begins with the name of the support, Square 50; the stage is shared by the five steps and has no check of its own",
+    "the picture is set to none in step 1 and kept when the wizard moves",
+    "the file is not saved: expect_file same-bytes checks that opening and moving through the wizard leaves the bytes of the project as they were"
+  ],
+  "files": [
+    "refgen/basic-solid.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic-solid.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect_absent": "shell.nav-layouts", "timeout_ms": 1000},
+    {"expect_absent": "shell.nav-composition", "timeout_ms": 1000},
+    {"expect_absent": "shell.nav-compute-nails", "timeout_ms": 1000},
+    {"go": "shell.nav-nails"},
+    {"invoke": "nails.add-button", "timeout_ms": 10000},
+    {"set": "nails.support-option-a", "value": true},
+    {"set": "nails.picture-option-none", "value": true},
+    {"invoke": "nails.next-button"},
+    {"expect_enabled": "nails.zone-option-new", "timeout_ms": 10000},
+    {"invoke": "nails.next-button"},
+    {"expect_enabled": "nails.fill-option-outline", "timeout_ms": 10000},
+    {"invoke": "nails.back-button"},
+    {"expect_enabled": "nails.zone-option-new", "timeout_ms": 10000},
+    {"invoke": "nails.back-button"},
+    {"expect": "nails.support-option-a", "value": true, "timeout_ms": 10000},
+    {"expect": "nails.picture-option-none", "value": true},
+    {"invoke": "nails.step-5"},
+    {"expect": "nails.summary-text", "contains": "Square 50", "timeout_ms": 10000},
+    {"expect_file": "refgen/basic-solid.loomora", "check": "same-bytes"}
+  ]
+}

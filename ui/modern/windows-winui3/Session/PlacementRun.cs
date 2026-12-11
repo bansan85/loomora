@@ -12,8 +12,8 @@ using System.Text.Json.Nodes;
 
 namespace Loomora.WinUI.Session;
 
-// What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the compute_nails block with the minimum
-// distance and the nail diameter of the chosen layout), the box of the support in mm, its outline and its exclusion
+// What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the fill of the composition with the minimum
+// distance and the nail diameter of the chosen zone), the box of the support in mm, its outline and its exclusion
 // polygons, as x, y pairs, and the picture of the run (null for the outline placement, which reads none).
 internal sealed record PlacementRequest(string ParamsJson, double WidthMm, double HeightMm, double[] Outline,
                                         IReadOnlyList<double[]> Exclusions, PlacementPicture? Picture = null);
@@ -220,7 +220,7 @@ internal static unsafe class PlacementRunBackend
     }
 
     // The parameters text of a run: the request's text, with the member picture_type added when the run reads a picture
-    // whose type is known. It is a run-time value only: the compute_nails block stored in the project never holds it. An
+    // whose type is known. It is a run-time value only: the fill stored in the project never holds it. An
     // outline-only run, or a picture with no known type, gets the text as it is.
     private static string ParamsOf(PlacementRequest request)
     {

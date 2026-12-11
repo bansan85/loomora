@@ -30,14 +30,17 @@
     {"expect": "nails.fill-option-density", "value": true},
     {"invoke": "nails.step-5"},
     {"expect": "nails.storage-text", "contains": "Nothing is stored", "timeout_ms": 10000},
+    {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
     {"invoke": "nails.generate-button", "timeout_ms": 60000},
     {"expect": "nails.report-text", "timeout_ms": 60000},
     {"invoke": "nails.step-2"},
     {"set": "nails.brightness-slider", "value": 80},
     {"expect": "nails.brightness-slider", "value": 80},
     {"invoke": "nails.step-5"},
+    {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
     {"invoke": "nails.generate-button", "timeout_ms": 60000},
     {"expect": "nails.report-text", "timeout_ms": 60000},
+    {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
     {"invoke": "nails.save-button", "timeout_ms": 10000},
     {"expect_file": "refgen/basic.loomora", "check": "validate"}
   ]

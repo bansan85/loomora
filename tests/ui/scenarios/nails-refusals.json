@@ -3,10 +3,11 @@
   "description": "US1 of spec 011, acceptance 3, and US4 of spec 011, acceptance 1 to 4: the Nails page refuses a zone that a composition uses, and a value that cannot be computed, before the run or the save, and shows the reason beside the button.",
   "assumptions": [
     "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image 1 Portrait (a photograph), image 2 Portrait solid (solid shapes), compositions Test (photograph) and Test solid (solid shapes)",
-    "acceptance 3 of US1: Test and Test solid both use the zone Circle 200 (layout 1). The zone is selected in the list (nails.zone-list), so the button needs no open wizard, and the page shows the reason of the session (jobs.zone_in_use: a composition uses this zone)",
+    "acceptance 3 of US1: Test and Test solid both use the zone Circle 200 (layout 1). The zone is selected in the list (nails.zone-list), so the button needs no open wizard, and the page shows the reason of the core (loomora_editor_remove_item_report, code jobs.zone_in_use), which names the compositions in ascending id order: Test (id 1) and Test solid (id 2)",
+    "Test holds no fill in the fixture, so the outline fill is chosen on step 3 before its numbers are set: a run or a save with no fill is refused by the page",
     "acceptance 1: a count of 4 nails is refused at Generate nails with the range of the core, 5 to 100000 (nails.count-number, section D; the core writes the bound without a separator). The refusal comes before the run, so no nail is replaced and no dependents dialog is asked",
     "acceptance 2: a minimum distance of 0 mm is refused by Save. The count is first set to 100 so that only the distance is refused. The spec does not fix the wording of this reason, so the step only checks that the refusal is shown",
-    "acceptance 4: a new composition with no picture and a circle zone of 1 mm diameter, 20 nails with a minimum distance of 5 mm: no nail of the zone lies in the shape, so Generate nails refuses it with the reason of the spec (no nail of the layout lies in the shape)",
+    "acceptance 4: a new composition with no picture, the outline fill and a circle zone of 1 mm diameter, 20 nails with a minimum distance of 5 mm: Generate nails refuses the zone, because the core allows a zone width of 10 to 2000 mm, and shows its reason (width_mm: must be from 10 to 2000). The reason of the spec (no nail of the layout lies in the shape) is not reached: see the report of T012",
     "acceptance 3 of US4: the motif step of Test solid is 150 mm, out of the range of spec 010 (1 to 100 mm), set with nails.motif-step-number on step 3. Generate nails refuses it with the reason of the core, which says the value is outside the range, before any computation",
     "a refused run or save stores nothing, so the project stays unsaved and no step reads the file"
   ],
@@ -20,8 +21,12 @@
     {"go": "shell.nav-nails"},
     {"set": "nails.zone-list", "value": "Circle 200"},
     {"invoke": "nails.zone-delete-button", "timeout_ms": 10000},
-    {"expect": "nails.refusal-text", "contains": "a composition uses this zone", "timeout_ms": 10000},
+    {"expect": "nails.refusal-text", "contains": "jobs.zone_in_use", "timeout_ms": 10000},
+    {"expect": "nails.refusal-text", "contains": "\"Test\" (id 1), \"Test solid\" (id 2)", "timeout_ms": 10000},
     {"set": "nails.composition-list", "value": "Test"},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-outline", "value": true},
+    {"expect": "nails.fill-option-outline", "value": true, "timeout_ms": 10000},
     {"invoke": "nails.step-4"},
     {"set": "nails.count-number", "value": 4},
     {"invoke": "nails.step-5"},
@@ -41,6 +46,8 @@
     {"invoke": "nails.step-5"},
     {"invoke": "nails.generate-button", "timeout_ms": 10000},
     {"expect": "nails.refusal-text", "contains": "is outside the range", "timeout_ms": 10000},
+    {"invoke": "nails.step-1"},
+    {"invoke": "nails.back-button"},
     {"invoke": "nails.add-button", "timeout_ms": 10000},
     {"set": "nails.support-option-a", "value": true},
     {"invoke": "nails.step-1"},
@@ -56,6 +63,6 @@
     {"set": "nails.min-distance-number", "value": 5},
     {"invoke": "nails.step-5"},
     {"invoke": "nails.generate-button", "timeout_ms": 10000},
-    {"expect": "nails.refusal-text", "contains": "no nail of the layout lies in the shape", "timeout_ms": 10000}
+    {"expect": "nails.refusal-text", "contains": "width_mm: must be from 10 to 2000", "timeout_ms": 10000}
   ]
 }

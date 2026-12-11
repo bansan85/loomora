@@ -19,7 +19,7 @@
         <!-- The title bar of the window: the project commands and the project title. The window drags by its empty parts. -->
         <local:ShellTitleBar x:Name="ShellBar" Grid.Row="0" />
 
-        <InfoBar x:Name="NoticeBar" Grid.Row="1" Severity="Informational" IsOpen="False"
+        <InfoBar x:Name="NoticeBar" Grid.Row="1" Severity="Informational" IsOpen="False" Visibility="Collapsed"
                  IsClosable="True" AutomationProperties.LiveSetting="Polite"
                  AutomationProperties.AutomationId="shell.notice-bar" AutomationProperties.Name="Notices" />
 

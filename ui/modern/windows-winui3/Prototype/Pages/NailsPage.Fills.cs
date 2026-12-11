@@ -22,10 +22,10 @@ public sealed partial class NailsPage
     private const string FillMotif = "motif";
     private const string FillMesh = "mesh";
 
-    // The method of the density fill and the pattern of the motif fill, by the suffix of their automation ids.
-    private const string DensityBlue = "blue";
-    private const string DensityVoronoi = "voronoi";
-    private const string DensityPoisson = "poisson";
+    // The density method tokens of the core (the names of ComputeNailsParams.DensityMethod) and the motif pattern tokens.
+    private const string DensityBlue = "blue_noise";
+    private const string DensityVoronoi = "voronoi_halftoning";
+    private const string DensityPoisson = "poisson_disk_sampling";
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
 
@@ -84,6 +84,7 @@ public sealed partial class NailsPage
 
     private static string FillLabel(string fill) => fill switch
     {
+        "" => "none",
         FillOutline => "Outline",
         FillGrid => "Grid",
         FillEdge => "Along the contour",
@@ -116,7 +117,8 @@ public sealed partial class NailsPage
     }
 
     // The reason a fill cannot be chosen for the chosen picture kind, or null when it can.
-    private string? FillRefusal(string fill) => AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
+    private string? FillRefusal(string fill) =>
+        fill.Length > 0 && AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
 
     // Enables the fills that the picture kind allows. Each fill shows its storage badge. A disabled one gives its reason.
     private void ShowFills()
@@ -189,6 +191,8 @@ public sealed partial class NailsPage
     {
         if (ChosenFrame == null)
             return NoSupport;
+        if (_fill.Length == 0)
+            return NoFill;
         return NumbersFilled() ? null : NumbersNeeded;
     }
 

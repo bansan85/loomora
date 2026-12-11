@@ -17,6 +17,7 @@ using System.Text;
 using System.Text.Json;
 using System.ComponentModel;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -101,6 +102,10 @@ public sealed partial class ComputePage : Page
     private int _previewTicket;
     private (uint Layout, int Handles, int Nails)? _nailPositionsKey;
     private Dictionary<uint, (double X, double Y)>? _nailPositions;
+    private NailsSession? _nails;
+
+    // The session of the Nails page, which runs the fill of a dependent composition for its request (WithRunNailsAsync).
+    private NailsSession Nails => _nails ??= new NailsSession(Session, XamlRoot);
 
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
@@ -276,7 +281,7 @@ public sealed partial class ComputePage : Page
             {
                 ShowParameters(saved, stored);
                 if (saved.StartNail == null)
-                    _ = ShowFirstNailAsync(SelectedComposition?.Layout);
+                    _ = ShowFirstNailAsync(SelectedComposition);
             }
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
@@ -373,7 +378,7 @@ public sealed partial class ComputePage : Page
         if (_loading || CompositionBox == null)
             return;
         // The start nail is shown before the composition is saved: the parameters saved after it must carry the new one.
-        await ShowFirstNailAsync(SelectedComposition?.Layout);
+        await ShowFirstNailAsync(SelectedComposition);
         await SaveCompositionChoiceAsync();
         _ = UpdateSummaryAsync();
         _ = UpdatePreviewAsync();
@@ -396,13 +401,18 @@ public sealed partial class ComputePage : Page
         UpdatePictureType();
     }
 
-    // The start nail is the first nail of the layout as the project stands, or empty when the layout has no nail. The box is
-    // set under the loading guard: its change would save the parameters. A read overtaken by a later one is dropped.
+    // The start nail is the first nail of the layout as the project stands, or empty when the layout has no nail. It is empty
+    // for a composition whose nails come from its fill run (the run starts at its own first nail: the nails of the layout are
+    // not the nails of the run). The box is set under the loading guard: its change would save the parameters. A read overtaken
+    // by a later one is dropped.
     private int _firstNailTicket;
 
-    private async Task ShowFirstNailAsync(uint? layout)
+    private async Task ShowFirstNailAsync(CompositionParams? composition)
     {
         int ticket = ++_firstNailTicket;
+        bool runNails = composition != null && JobsEntry.CompositionFill(Session, composition) is ComputeNailsParams fill &&
+                        JobsEntry.ReadsPicture(fill);
+        uint? layout = runNails ? null : composition?.Layout;
         uint? first = layout is uint id ? await PathComputationSession.FirstNailAsync(Session, id) : null;
         if (ticket != _firstNailTicket)
             return;
@@ -823,9 +833,10 @@ public sealed partial class ComputePage : Page
         CompositionParams? composition = SelectedComposition;
         if (composition == null)
             return ChooseComposition;
-        (string? request, string? missing) = JobsEntry.WithRunNails(
-            Session, PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition), composition);
-        return missing ?? Problem() ?? (request == null ? null : await PathComputationSession.ValidateAsync(Session, request));
+        (string? request, string? refusal) = await Nails.WithRunNailsAsync(
+            PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition), composition,
+            CancellationToken.None);
+        return refusal ?? Problem() ?? (request == null ? null : await PathComputationSession.ValidateAsync(Session, request));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
@@ -872,10 +883,16 @@ public sealed partial class ComputePage : Page
             return;
         }
         CompositionParams? composition = SelectedComposition;
-        string? request = composition == null ? null
-            : JobsEntry.WithRunNails(Session, PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition), composition).Request;
-        if (composition == null || request == null)
+        if (composition == null)
         {
+            UpdateJob();
+            return;
+        }
+        (string? request, string? runRefusal) = await Nails.WithRunNailsAsync(
+            PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition), composition, CancellationToken.None);
+        if (request == null)
+        {
+            _refusal = runRefusal;
             UpdateJob();
             return;
         }

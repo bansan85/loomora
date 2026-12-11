@@ -1,0 +1,39 @@
+{
+  "name": "nails-edit-saved",
+  "description": "Q42 of spec 011 (FR-014): the count and the brightness of a composition are loaded when it is opened, so a composition saved again keeps them. The count is set on Options and the brightness on step 2 of the composition Test, saved, and read back when Test is opened again.",
+  "assumptions": [
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test (photograph) on support Square 50 and zone 1, with its stored count and brightness",
+    "the brightness is nails.brightness-slider (step 2) and the count is nails.count-number (step 4, Options); both are part of the composition and of its fill settings, which nails.save-button stores in the project as it stands",
+    "a set on nails.composition-list chooses the composition and opens it in the wizard at step 1 (section D has no other id to open a row)",
+    "Test holds no fill in the fixture, so the page refuses Save until a fill is chosen: the outline fill is chosen on step 3 and Save is enabled on step 5",
+    "the values are read on the page when Test is opened again: a page that resets them to its defaults (OpenComposition, ShowNumbers) would fail the expect steps, and saving the composition would store the defaults",
+    "no file is written: the values are checked in the project as it stands, after the page reopens the composition"
+  ],
+  "files": [
+    "refgen/basic-solid.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic-solid.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.composition-list", "value": "Test"},
+    {"invoke": "nails.step-2"},
+    {"set": "nails.brightness-slider", "value": 40},
+    {"expect": "nails.brightness-slider", "value": 40, "timeout_ms": 10000},
+    {"invoke": "nails.step-4"},
+    {"set": "nails.count-number", "value": 37},
+    {"expect": "nails.count-number", "value": 37, "timeout_ms": 10000},
+    {"invoke": "nails.step-3"},
+    {"set": "nails.fill-option-outline", "value": true},
+    {"expect": "nails.fill-option-outline", "value": true, "timeout_ms": 10000},
+    {"invoke": "nails.step-5"},
+    {"expect_enabled": "nails.save-button", "timeout_ms": 10000},
+    {"invoke": "nails.save-button", "timeout_ms": 10000},
+    {"set": "nails.composition-list", "value": "Test"},
+    {"invoke": "nails.step-2"},
+    {"expect": "nails.brightness-slider", "value": 40, "timeout_ms": 10000},
+    {"invoke": "nails.step-4"},
+    {"expect": "nails.count-number", "value": 37, "timeout_ms": 10000}
+  ]
+}
