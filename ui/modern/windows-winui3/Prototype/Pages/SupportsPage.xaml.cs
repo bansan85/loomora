@@ -22,6 +22,10 @@ public sealed partial class SupportsPage : Page
     // The page is two columns (stage and options) from this width (px); under it, one under the other.
     private const double TwoColumnsMinWidth = 960;
     private const double StackedStageHeight = 360;
+
+    // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
+    private const double TileMinWidth = 144;
+    private const int MaxTilesPerRow = 5;
     private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
     private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the centre)");
@@ -242,6 +246,17 @@ public sealed partial class SupportsPage : Page
 
     // Back in the picker: the list.
     private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
+
+    // The tiles share the width the picker gives them: as many as fit at TileMinWidth, at most MaxTilesPerRow, each as wide as an
+    // equal share of the row. A narrower list holds one tile per row. The width is floored to whole pixels, so that the row holds
+    // the count it was sized for.
+    private void ShapeTiles_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
+            return;
+        int perRow = Math.Clamp((int)(e.NewSize.Width / TileMinWidth), 1, MaxTilesPerRow);
+        tiles.ItemWidth = Math.Floor(e.NewSize.Width / perRow);
+    }
 
     // Fills the editor with a support of the project: its shape, name, colour and zones. The shape box is shown, since the
     // shape of a support can change.
