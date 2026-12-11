@@ -1,6 +1,6 @@
 {
   "name": "3d-preserved",
-  "description": "A project with a 3D frame, its mesh, a 3D layout and results of that frame (the field matrix project, matrix/matrix.loomora: frames 11 to 20 are 3D, frame 11 has its mesh, mesh source and the 3D layout 7, results 8, 9 and 10 are computed on them) opens unchanged (the 3D layout is kept in the file, its page is removed with the Nail layouts page of spec 011); the frames are listed read-only as '3D, planned', the 3D support choice is disabled with its reason, the 3D results are not offered to the workshop or the path export page (the nail positioning page has no result list: it exports a layout of a 2D support), their check boxes of the Project page are disabled as '3D, planned', and Save, Save as full and Save as light carry the 3D frames, the layout and the results unchanged (compared with the independent checker). 52 steps.",
+  "description": "A project with a 3D frame, its mesh, a 3D layout and results of that frame (the field matrix project, matrix/matrix.loomora: frames 11 to 20 are 3D, frame 11 has its mesh, mesh source and the 3D layout 7, results 8, 9 and 10 are computed on them) opens unchanged (the 3D layout is kept in the file, its page is removed with the Nail layouts page of spec 011); the frames are listed read-only as '3D, planned', the 3D support choice is disabled with its reason, the 3D results are not offered to the workshop or the path export page (the nail positioning page has no result list: it exports a layout of a 2D support), their check boxes of the Project page are disabled as '3D, planned', and Save, Save as full and Save as light carry the 3D frames, the layout and the results unchanged (compared with the independent checker). 54 steps.",
   "assumptions": [
     "the fixture is matrix/matrix.loomora (python tools/gen_ui_scenarios.py --fixtures writes it with tools/gen_field_matrix.py --build); its 3D case is the matrix rows 3d-typical to 3d-text-longest (frames 11 to 20), the layout 3d (7, kept in the file: the Nail layouts page that listed it is removed, spec 011) and the results view-typical, view-min and view-max (8, 9, 10)",
     "the rows follow the display order of the manifest of the matrix (python tools/gen_ui_scenarios.py --check reads core/tests/format/field_matrix.json and compares them again); a row holds only the cells the data model fixes: the name, the label '3D, planned' of a 3D frame, and the steps and spools of a Workshop row (read from result.json of the fixture, in the form ResultRow.Facts shows)",
@@ -27,7 +27,6 @@
     {"invoke": "supports.2d-menu-item"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-picker-back-button"},
-    {"invoke": "supports.back-to-the-supports-button"},
     {"expect_absent": "project.save-as-options-section", "timeout_ms": 1000},
     {"expect_disabled": "shell.nav-transfer", "reason": "Transfer to a phone or a machine is not available in this version."},
     {"go": "shell.nav-workshop"},
@@ -59,6 +58,7 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"set": "project.title-box", "value": "Living room edited"},
+    {"expect_enabled": "project.save-button", "help": "Writes the changes", "timeout_ms": 10000},
     {"invoke": "project.save-button", "timeout_ms": 10000},
     {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 10000},
     {"restart": true},
