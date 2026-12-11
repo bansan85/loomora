@@ -6,10 +6,10 @@ Usage:
 
 Each test writes the basic reference project of tools/loomora_pyfmt.py (one frame, one layout with its
 nails, one image) and adds a compute.json with one composition whose `fill` member holds the fill
-(specs/011-nails-wizard/tasks.md, section H). The picture kind of a fill is read from
+(docs/implementation/specs/011-nails-wizard/tasks.md, section H). The picture kind of a fill is read from
 `images.<id>.adjustments.type` of compute.json, and the fill is not checked when that entry is absent
 (Q16). The tests check the error codes that the checker reports
-(specs/011-nails-wizard/contracts/nails-format.md, sections 1, 2 and 4). The tests need the docs
+(docs/implementation/specs/011-nails-wizard/contracts/nails-format.md, sections 1, 2 and 4). The tests need the docs
 submodule (the JSON schemas): they are skipped with a message when it is not checked out.
 
 Standard library only (Python 3.8+).
