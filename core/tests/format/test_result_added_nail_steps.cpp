@@ -118,3 +118,31 @@ TEST_CASE("test_add_result_refuses_a_nail_that_is_not_added", "[format][motif]")
     REQUIRE(add_result_with_steps(ed, kAddedNailsOne, nails_of(0, 4, 2), &id) == 0);
     CHECK(id == 1);
 }
+
+namespace {
+
+int32_t collect_bytes(void *user, const std::uint8_t *data, std::size_t len) {
+    Bytes *out = static_cast<Bytes *>(user);
+    out->insert(out->end(), data, data + len);
+    return 0;
+}
+
+} // namespace
+
+TEST_CASE("test_open_accepts_steps_on_added_nails", "[format][motif]") {
+    Editor ed;
+    uint32_t id = 0;
+    REQUIRE(add_result_with_steps(ed, kAddedNailsTwo, nails_of(0, 4, 5), &id) == 0);
+    Bytes bytes;
+    REQUIRE(loomora_editor_save_stream(ed.e, basic_project::kModifiedAt, 0, collect_bytes, &bytes, nullptr) == 0);
+
+    loomora_project *p = nullptr;
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_project_open_memory(bytes.data(), bytes.size(), nullptr, nullptr, &p, &report) == 0);
+    if (report != nullptr) {
+        CHECK(loomora_report_error_count(report) == 0);
+        loomora_report_free(report);
+    }
+    CHECK(loomora_result_step_count(p, 1) == 3);
+    loomora_project_close(p);
+}
