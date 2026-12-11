@@ -41,12 +41,12 @@
 
         <!-- Editor only: back to the list, and the name of the spool being edited. -->
         <Grid x:Name="EditorBar" Grid.Row="0" Visibility="Collapsed" ColumnSpacing="8"
-              Padding="24,16,24,0" MaxWidth="720" HorizontalAlignment="Left">
+              Padding="24,8,24,0" MaxWidth="720" HorizontalAlignment="Left">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Button Tag="window" Click="Back_Click" VerticalAlignment="Center"
+            <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                     AutomationProperties.Name="Back to the spools"
                     ToolTipService.ToolTip="Back to the spools"
                     AutomationProperties.AutomationId="spools.back-to-the-spools-button">
