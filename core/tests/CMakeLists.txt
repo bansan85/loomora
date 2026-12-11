@@ -168,7 +168,8 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_validate.cpp
     path/test_vector_pattern.cpp
     path/test_vector_route.cpp
-    path/test_vector_run.cpp)
+    path/test_vector_run.cpp
+    path/test_vector_thumbnail.cpp)
   # The GPU engine tests (spec 009, T001): path/gpu/test_gpu_*.cpp need Direct3D and are built only with
   # LOOMORA_GPU_ENGINE. path/gpu_pure/test_*.cpp are built on every target. path/gpu_off/test_*.cpp check
   # the build without the engine and are built only without it. spike_*.cpp files are not tests and are

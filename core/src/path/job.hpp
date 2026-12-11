@@ -60,6 +60,14 @@ struct JobProgress {
     std::uint32_t canvas_h;
 };
 
+// A nail that a vector run added to a contour layout (spec 010, FR-019 b): its index in the nails of the run and its
+// centre in millimetres, the frame centre being the origin, X to the right and Y up.
+struct JobAddedNail {
+    std::size_t index;
+    double x_mm;
+    double y_mm;
+};
+
 // The project values the job copied at creation, for the settings and the preview.
 struct JobSource {
     std::string spool_color;     // "#rrggbb" of the spool
@@ -135,6 +143,13 @@ public:
     std::uint64_t step_count() const;
     // Copies the steps [first, first + count) into out and returns how many were copied.
     std::size_t read_steps(std::uint64_t first, std::size_t count, JobStep *out) const;
+    // The index, in the nails of the run, of the nail that the string of step `step` reaches. The nails of the run
+    // are the nails of the layout in table order, then the added nails (added_nails). Pre: a vector run and
+    // step < step_count. Throws std::out_of_range when it does not hold.
+    std::size_t step_nail_index(std::uint64_t step) const;
+    // The nails that a vector run added to a contour layout, in index order, valid from creation. The nail at
+    // position k has the index (layout nail count + k). Empty for a photographic run and for a motif layout.
+    std::vector<JobAddedNail> added_nails() const;
 
     // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes; the job must be finished or
     // stopped with at least one line. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with msg. A vector run
