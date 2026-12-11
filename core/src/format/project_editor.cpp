@@ -468,7 +468,10 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource 
     staged.thumbnail.bytes = clean_thumbnail(thumbnail, kItemResult, r.id, entry);
 
     // The sequence: every record against the layout and the selection, then encoded.
+    // A step names a nail of the layout by identifier, or a nail the run added by index (`added_nails`).
     std::vector<std::uint32_t> nail_ids(layout_nails(r.layout).id);
+    for (std::size_t k = 0; k < r.added_nails.size(); ++k)
+        nail_ids.push_back(r.added_nails[k].index);
     std::sort(nail_ids.begin(), nail_ids.end());
     MemorySink sink;
     // A vector result (spec 010, research R-17) stores the kind of each step: its layout carries a motif, or the
@@ -487,7 +490,7 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource 
             invalid_item("seq.count", seq_entry, kItemResult, r.id, "fewer steps than the count given");
         if (!std::binary_search(nail_ids.begin(), nail_ids.end(), s.nail_id))
             invalid_item("ref.missing", seq_entry, kItemResult, r.id,
-                         "step " + dec(n) + " uses nail " + dec(s.nail_id) + ", which is not in the layout");
+                         "step " + dec(n) + " uses nail " + dec(s.nail_id) + ", which is neither in the layout nor an added nail");
         if (s.spool_index >= r.spools.size())
             invalid_item("ref.spool_not_selected", seq_entry, kItemResult, r.id,
                          "step " + dec(n) + " uses spool index " + dec(s.spool_index) + " outside the selection");

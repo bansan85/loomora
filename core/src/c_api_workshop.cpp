@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "c_api_project_reader_handle.hpp"
@@ -62,6 +63,14 @@ int32_t loomora_workshop_open(const loomora_project *p, uint32_t result, loomora
             at.x = n.x;
             at.y = n.y;
             w->seq.nails[n.id] = at;
+        }
+        // The nails a vector run added (named by index in the steps). A layout nail with the same number wins.
+        const std::vector<loomora::format::model::AddedNail> &added = r->result.added_nails;
+        for (std::size_t i = 0; i < added.size(); ++i) {
+            loomora::workshop::Point at;
+            at.x = static_cast<double>(added[i].x_um) / 1000.0;
+            at.y = static_cast<double>(added[i].y_um) / 1000.0;
+            w->seq.nails.insert(std::make_pair(added[i].index, at));
         }
         *ws = w.release();
         return 0;
