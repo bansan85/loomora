@@ -9,7 +9,7 @@
     "a zone position is 'X (mm from the centre)' from -1000 to 1000 mm (the UI bound, narrower than the module's). A zone at 1000 mm is in the range of the field but outside the outline of the 200 mm support: the shape module refuses it (is not inside the outline), so the notice is absent again at 0",
     "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the reviewer, the scenario checks the value and the notice",
     "the project is left unchanged and not saved; OK refuses the save while a field is flagged, so the editor stays open",
-    "the zone steps run on the Crescent moon support: a zone check does not depend on the shape, so no shape change is needed for them"
+    "the zone steps run on a new Rectangle support: the centre of the Crescent moon is outside its outline, so a zone at 0 is refused there"
   ],
   "files": [
     "refgen/basic.loomora"
@@ -60,6 +60,9 @@
     {"set": "shape.offset-number", "value": 21},
     {"expect_absent": "supports.shape-problem-notice"},
 
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-rectangle"},
     {"invoke": "supports.add-zone-button"},
     {"set": "supports.zone-x-number", "value": 1001},
     {"expect": "supports.zone-x-number", "value": 1001},
