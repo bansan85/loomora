@@ -6,6 +6,7 @@
     "WinUI raises no LiveRegionChanged event when a TextBlock or an InfoBar that has a LiveSetting changes (observed with WinAppSDK 2.6.5: the handler received the invoke events and none of that kind). Prototype/LiveRegions.cs raises it, for every element of a page or of the shell whose LiveSetting is Polite or Assertive. Without that class the expect_announced steps of Part 3 fail.",
     "expect_named does not count the parts of a control's own template (the pane button of the navigation, the toggle of an expander, the scroll bars) nor the controls inside the rows of a list (their ids are bound, automation-ids.md: Not covered); it does check that each row of a list has a name that is not the name of its class (a row without ToString() is read as its class name).",
     "refgen/basic.loomora (title Living room, one frame Square 50, one layout (zone) Circle 200, one image Portrait, three spools, one result Portrait on circle) is written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed). The editor that needs a row (support) is reached with set on the list and the row name, as in the other scenarios. The Workshop player is reached by invoke on workshop.result1-start-button (automation-ids.md, added with this scenario: a row button of a data template has no id otherwise).",
+    "after the Images page was visited, the row menu of support 1 opened right after the Supports page is shown was found closed in about three runs out of four (cause not found, a reload of the rows is suspected): the runner waits 1500 ms before it opens it, which gave 8 passes out of 8",
     "The Transfer page is not visited: its item is disabled in this version (disabled-features covers it).",
     "Tab: a ListView takes the focus on its first row (a list itself is not a stop), an empty list takes none, the radio buttons of a group are one stop (the arrow keys move inside), the pages are checked in the states named in the steps (Project with its report and export options open; Nails list; Spools list; Workshop paths; Workshop player). The Nails page has no tab order check of its wizard: its first stop is the + button of the list, which is listed in automation-ids.md.",
     "The Nail layouts page and the Compute nails page are removed (spec 011, FR-001): their steps are removed from the scenario, and the Nails page is checked in their place"
@@ -35,6 +36,8 @@
     {"expect_named": "window"},
     {"go": "shell.nav-supports"},
     {"expect_named": "window"},
+    {"expect_enabled": "supports.support1-actions-button", "timeout_ms": 10000},
+    {"wait": 1500},
     {"invoke": "supports.support1-actions-button"},
     {"invoke": "supports.edit-menu-item"},
     {"expect_named": "window"},
