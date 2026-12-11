@@ -586,6 +586,8 @@ public sealed partial class SupportsPage : Page
 
     private void ShowProblem(string? problem)
     {
+        // A closed bar is also collapsed: it has no automation peer then, and a screen reader does not find an empty bar.
+        ProblemBar.Visibility = problem != null ? Visibility.Visible : Visibility.Collapsed;
         ProblemBar.IsOpen = problem != null;
         ProblemBar.Message = problem ?? string.Empty;
     }
