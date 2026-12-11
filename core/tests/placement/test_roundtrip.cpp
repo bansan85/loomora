@@ -2,7 +2,7 @@
 // sections 1, 2 and 5). The nails of loomora_placement_run become a new layout through the editor, the
 // compute_nails block and the layout parameters are stored in compute.json, and the project is saved and
 // reopened. What reads back is identical to what was computed: the layout, its nails and the parameters
-// (count, seed, min_distance_mm, nail_diameter_mm, the targets). The stored compute_nails still passes
+// (count, seed, min_distance_mm, nail_diameter_mm). The stored compute_nails still passes
 // loomora_jobs_validate, and the layout that was there before is unchanged. Only the public C API is used.
 #include <catch2/catch.hpp>
 
@@ -111,7 +111,7 @@ bool same_2d_nail(const loomora_nail &stored, const loomora_nail &computed) {
 // minimum distance and the nail diameter of the chosen layout.
 std::string params_json(uint32_t frame, uint32_t layout) {
     return "{\"frame\":" + basic_project::num(frame) + ",\"layout\":" + basic_project::num(layout) +
-           ",\"placement\":\"outline\",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}" +
+           ",\"placement\":\"outline\"" +
            ",\"count\":" + basic_project::num(kCount) + ",\"seed\":\"" + kSeed + "\",\"computed_name\":\"" +
            kLayoutName + "\",\"min_distance_mm\":" + kMinDistance + ",\"nail_diameter_mm\":" + kNailDiameter + "}";
 }
@@ -124,7 +124,7 @@ std::string compute_json(uint32_t frame, uint32_t layout, uint32_t new_layout) {
     return "{\"version\":1,\"layouts\":{\"" + basic_project::num(layout) + "\":" + values + ",\"" +
            basic_project::num(new_layout) + "\":" + values + "}," +
            "\"compute_nails\":{\"frame\":" + basic_project::num(frame) + ",\"layout\":" + basic_project::num(layout) +
-           ",\"placement\":\"outline\",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}" +
+           ",\"placement\":\"outline\"" +
            ",\"computed_name\":\"" + kLayoutName + "\",\"count\":" + basic_project::num(kCount) + ",\"seed\":\"" +
            kSeed + "\"}}";
 }
@@ -236,7 +236,7 @@ TEST_CASE("outline placement: the layout, its nails and the parameters survive a
     REQUIRE(nails["frame"].GetUint() == frame);
     REQUIRE(nails["layout"].GetUint() == layout);
     REQUIRE(std::string(nails["placement"].GetString()) == "outline");
-    // The target zones are not stored (ADR 0036, FR-013): the zones come from the placement, so there is no targets member.
+    // No target zones are stored (ADR 0036, FR-013): the page writes no targets member.
     REQUIRE_FALSE(nails.HasMember("targets"));
     REQUIRE(nails["count"].GetUint() == kCount);
     REQUIRE(std::string(nails["seed"].GetString()) == kSeed);
