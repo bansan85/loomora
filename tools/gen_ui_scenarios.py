@@ -158,7 +158,7 @@ SOLID_COMPOSITION = "Test solid"       # composition 2: the support, the layout 
 PATH_FIXTURES = ("path-reference.loomora",)
 
 # The fixture of compute-path-unsaved.json (Compute path page): written by path_unsaved_bytes() into path/, checked by
-# check_path_unsaved(). The project is saved without compute.json: the path must read what the editor holds, not the file.
+# check_path_unsaved(). Its compute.json holds the picture type only (ADR 0025), no composition and no compute_path: the path must read what the editor holds.
 PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
 
@@ -1284,7 +1284,7 @@ def check_circle_outline(data):
 GPU_MAX_PIXELS = 2048 * 1024 * 1024 // 4
 # A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, the
 # string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the composition
-# that compute.json holds (None: the project is saved without a compute.json).
+# that compute.json holds (None: its compute.json holds the picture type only, no composition).
 PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm composition")
 PathSpec.__new__.__defaults__ = (None,)
 PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a composition
@@ -1298,7 +1298,7 @@ def path_project_bytes(spec):
     """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
     nails on a circle of spec.ring_mm, numbered from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px:
     its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
-    diameter spec.string_mm when it is set). Without spec.composition no compute.json: the project was saved without one.
+    diameter spec.string_mm when it is set). Without spec.composition the compute.json holds the picture type only (ADR 0025).
     With it, a compute.json holds that composition (support 1, layout 1, picture 1, fit circular), the settings of the
     layout and the picture type, as add_basic_composition does. Built with the entries of
     the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
@@ -1346,10 +1346,11 @@ def path_project_bytes(spec):
 
 
 def path_compute(spec):
-    """The compute.json document of a path project of spec (None without spec.composition): the composition on the
-    support 1, the layout 1 and the picture 1, the settings of the layout and the type of the picture."""
+    """The compute.json document of a path project of spec: the composition on the support 1, the layout 1 and the
+    picture 1, the settings of the layout and the type of the picture. Without spec.composition only the type of the picture."""
     if spec.composition is None:
-        return None
+        return OrderedDict([("version", 1), ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
+            [("type", BASIC_PICTURE_TYPE)]))]))]))])
     return OrderedDict([("version", 1), ("next_composition_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
@@ -1360,8 +1361,7 @@ def path_compute(spec):
 
 def check_path_project(data, label, spec):
     """A project of path_project_bytes read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
-    counts, and the size and SHA-256 of every entry it lists), no compute.json without spec.composition and with it the
-    compute.json of path_compute, the support of spec, the layout and its nails
+    counts, and the size and SHA-256 of every entry it lists), the compute.json of path_compute, the support of spec, the layout and its nails
     on the circle of spec.ring_mm, the picture (square, with a square PNG target: the support's aspect ratio) and the one
     spool. Returns the number of nails."""
     try:
@@ -1376,10 +1376,9 @@ def check_path_project(data, label, spec):
         want = {"frames": 1, "layouts": 1, "images": 1, "spools": 1, "results": 0}
         if man["title"] != spec.title or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
-        if (spec.composition is None) == ("compute.json" in names):
-            raise Fail("%s: compute.json is %s, expected %s" % (label, "present" if "compute.json" in names else "absent",
-                                                                 "absent" if spec.composition is None else "present"))
-        if spec.composition is not None and j("compute.json") != json.loads(json.dumps(path_compute(spec))):
+        if "compute.json" not in names:
+            raise Fail("%s: compute.json is absent" % label)
+        if j("compute.json") != json.loads(json.dumps(path_compute(spec))):
             raise Fail("%s: compute.json is not the one of path_compute (the composition %s)" % (label, spec.composition))
         if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
             raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
