@@ -337,6 +337,18 @@ LOOMORA_API int32_t loomora_editor_replace_thumbnail(loomora_editor *e, int32_t 
    spool: the results that use it; a result: nothing else). An identifier removed is never reused. */
 LOOMORA_API int32_t loomora_editor_remove_item(loomora_editor *e, int32_t kind, uint32_t id,
                                                int32_t confirm_dependents);
+/* loomora_editor_remove_item with a report of the refusal (spec 011, FR-016). The removal and its codes are those of
+   loomora_editor_remove_item. A layout removed directly or with its frame is refused with LOOMORA_ERR_INVALID_ITEM,
+   and nothing changes, while a composition of compute.json uses it. The report then holds one error issue: code
+   "jobs.zone_in_use", entry "compute.json", item_kind LOOMORA_KIND_LAYOUT, item_id the layout, and the message
+   layout <id> is used by compositions "<name>" (id <id>), ... The compositions are named in ascending id order. A
+   name is the "name" member of the composition, copied as stored and without escaping. A composition without a name
+   is named "". Any other failure holds its cause as an error issue with code "edit.remove_failed", except an
+   out-of-memory failure, which may leave the report empty. A successful call leaves the report empty. A NULL e gives
+   LOOMORA_ERR_INVALID. report may be NULL. Otherwise *report is set on every return to a report that
+   loomora_report_free frees, or to NULL when the report cannot be allocated (the code is still returned). */
+LOOMORA_API int32_t loomora_editor_remove_item_report(loomora_editor *e, int32_t kind, uint32_t id,
+                                                      int32_t confirm_dependents, loomora_report **report);
 /* What `operation` on an item would remove: pairs (kind, id) of layouts, then results, written to
    pairs[0 .. 2n) only when cap_pairs >= n. Returns n, or a negative error (LOOMORA_ERR_NOT_FOUND for an
    unknown item, LOOMORA_ERR_INVALID for an unknown operation). */

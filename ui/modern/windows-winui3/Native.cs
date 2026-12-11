@@ -403,6 +403,11 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorRemoveItem(nint editor, int kind, uint id, int confirmDependents);
 
+    [LibraryImport(Library, EntryPoint = "loomora_editor_remove_item_report")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorRemoveItemReport(nint editor, int kind, uint id, int confirmDependents,
+                                                       out nint report);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_dependents")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long EditorDependents(nint editor, int kind, uint id, int operation, uint* pairs,
