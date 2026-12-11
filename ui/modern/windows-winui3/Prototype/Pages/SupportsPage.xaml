@@ -292,7 +292,7 @@
                         <!-- The colour of the support, as on the Spools page: the button opens the colour picker, and shows the swatch
                              and the hex text of the colour. -->
                         <StackPanel Spacing="4" HorizontalAlignment="Left">
-                            <TextBlock Text="Colour" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Colour" />
                             <Button x:Name="ColourButton" Tag="window" Click="Colour_Click" MinWidth="200"
                                     HorizontalContentAlignment="Left"
                                     AutomationProperties.Name="Colour"
