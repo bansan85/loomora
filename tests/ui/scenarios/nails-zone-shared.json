@@ -1,14 +1,15 @@
 {
   "name": "nails-zone-shared",
-  "description": "US1 of spec 011, acceptance 1 and 2: a new rectangle zone filled with a grid stores its nails and the composition refers to the zone. A second composition on the same support uses the stored zone with an offset of 10 mm on x.",
+  "description": "US1 of spec 011, acceptance 1 and 2: a new rectangle zone filled with a grid stores its nails and the composition refers to the zone. The zone is created with an offset of 10 mm on x, and a second composition on the same support uses the stored zone.",
   "assumptions": [
     "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): frame Circle 200 (400 mm diameter), layout 1 Circle 5 mm with 12 nails, composition Test (solid shapes) and composition Without picture",
     "support A is the first support of the project (nails.support-option-a), that is Circle 200. The zone Circle 5 mm is zone 1 (nails.zone-option-1), whose 12 nails are stored",
     "acceptance 1: the rectangle of 200 by 150 mm fits the circle of 400 mm, the grid fill is zone only, so Generate nails stores its nails in the new zone. The storage note of step 5 says the nails are stored in the zone (contracts/nails-page.md, section 4)",
     "acceptance 1: expect_file validates the saved project with the backend, which refuses a nails member on a picture-dependent fill (contracts/nails-format.md, section 1). The zone and the composition are the ones the page writes",
-    "acceptance 2: the second composition has no picture, uses zone 1 and sets its offset x to 10 mm with nails.zone-offset-x-number. The offset of a composition is the one of the zone offset fields (section D has no other offset id). The grid fill of a stored zone is not generated again, so the zone keeps its nails",
+    "acceptance 2: the offset of a zone is set when the zone is created: the new zone of the first composition is set to 10 mm on x with nails.zone-offset-x-number (a composition has no offset control, Q6). The rectangle still fits the circle at that offset",
+    "acceptance 2: the second composition has no picture and uses the zone created above, which is zone 2 (nails.zone-option-2, the id after zone 1 of the fixture). The grid fill of a stored zone is not generated again, so the zone keeps its nails",
     "acceptance 2: the shifted nails are not read by the scenario, since no id gives the coordinates of the nails. The core tests check that the nails are the stored ones shifted by the offset",
-    "acceptance 3 of US1 (a zone used by two compositions cannot be deleted) is not in this scenario: section D has no id for deleting a zone"
+    "acceptance 3 of US1 (a zone used by two compositions cannot be deleted) is in nails-refusals, with nails.zone-delete-button"
   ],
   "files": [
     "nails/circle-outline.loomora"
@@ -27,6 +28,8 @@
     {"set": "nails.shape-option-rectangle", "value": true},
     {"set": "nails.zone-width-number", "value": 200},
     {"set": "nails.zone-height-number", "value": 150},
+    {"set": "nails.zone-offset-x-number", "value": 10},
+    {"expect": "nails.zone-offset-x-number", "value": 10},
     {"invoke": "nails.step-3"},
     {"set": "nails.fill-option-grid", "value": true},
     {"expect": "nails.fill-option-grid", "value": true},
@@ -43,10 +46,8 @@
     {"invoke": "nails.step-1"},
     {"set": "nails.picture-option-none", "value": true},
     {"invoke": "nails.step-2"},
-    {"set": "nails.zone-option-1", "value": true},
-    {"expect": "nails.zone-option-1", "value": true},
-    {"set": "nails.zone-offset-x-number", "value": 10},
-    {"expect": "nails.zone-offset-x-number", "value": 10},
+    {"set": "nails.zone-option-2", "value": true},
+    {"expect": "nails.zone-option-2", "value": true},
     {"invoke": "nails.step-3"},
     {"set": "nails.fill-option-grid", "value": true},
     {"invoke": "nails.step-5"},
