@@ -616,11 +616,11 @@ public sealed partial class NailsPage : Page
         return $"{support.Name}, {zone}, {picture}, fill {FillLabel(_fill)}.";
     }
 
-    // Shows a refusal or a status line beside the actions. Null or empty hides it.
+    // Shows a refusal or a status line beside the actions. Null or empty shows nothing. The text stays in the tree, so that
+    // the screen reader announces each change of it.
     private void ShowRefusal(string? text)
     {
         RefusalText.Text = text ?? string.Empty;
-        RefusalText.Visibility = VisibleIf(!string.IsNullOrEmpty(text));
     }
 
     private void SetBusy(bool busy)

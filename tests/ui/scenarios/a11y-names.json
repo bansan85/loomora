@@ -45,6 +45,8 @@
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "nails.add-button"},
     {"expect_live": "nails.refusal-text", "setting": "assertive"},
+    {"invoke": "nails.add-button"},
+    {"invoke": "nails.step-5"},
     {"expect_live": "nails.report-text", "setting": "polite"},
     {"go": "shell.nav-spools"},
     {"expect_named": "window"},
