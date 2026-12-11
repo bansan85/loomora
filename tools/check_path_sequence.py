@@ -124,9 +124,10 @@ def decode_sequence(data):
         raise ProjectError("sequence.bin: bad magic, or shorter than the header and the CRC")
     if data[4] != 1:
         raise ProjectError("sequence.bin: version %d, expected 1" % data[4])
-    if data[5] & ~1:
+    if data[5] & ~5:
         raise ProjectError("sequence.bin: reserved header flags are set")
     levels = bool(data[5] & 1)
+    kinds = bool(data[5] & 4)
     end = len(data) - 4
     stored = struct.unpack_from("<I", data, end)[0]
     computed = zlib.crc32(data[:end]) & 0xFFFFFFFF
@@ -152,6 +153,14 @@ def decode_sequence(data):
                 raise ProjectError("sequence.bin: the count is %d but the data ends at record %d"
                                    % (count, len(records)))
             level = data[pos]
+            pos += 1
+        if kinds:
+            if pos >= end:
+                raise ProjectError("sequence.bin: the count is %d but the data ends at record %d"
+                                   % (count, len(records)))
+            if data[pos] > 2:
+                raise ProjectError("sequence.bin: record %d has the unknown string kind %d"
+                                   % (len(records), data[pos]))
             pos += 1
         typ = (flags >> 1) & 3
         if typ == 3:
