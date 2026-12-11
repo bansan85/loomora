@@ -18,7 +18,8 @@ using Microsoft.UI.Xaml.Navigation;
 namespace Loomora.WinUI.Prototype.Pages;
 
 // A row of a list: the item it stands for, and the text it shows.
-internal sealed record NailsRow(object Item, string Text);
+// A row of the lists: the item, its name (the accessible name of the row) and the text it shows.
+internal sealed record NailsRow(object Item, string Name, string Text);
 
 public sealed partial class NailsPage : Page
 {
@@ -187,8 +188,8 @@ public sealed partial class NailsPage : Page
         Quietly(() =>
         {
             CompositionList.ItemsSource = _compositions
-                .Select(composition => new NailsRow(composition, CompositionText(composition))).ToList();
-            ZoneList.ItemsSource = _zones.Select(zone => new NailsRow(zone, ZoneText(zone))).ToList();
+                .Select(composition => new NailsRow(composition, composition.Name, CompositionText(composition))).ToList();
+            ZoneList.ItemsSource = _zones.Select(zone => new NailsRow(zone, zone.Name, ZoneText(zone))).ToList();
             CompositionList.SelectedItem = null;
             ZoneList.SelectedItem = null;
         });
@@ -213,6 +214,13 @@ public sealed partial class NailsPage : Page
     {
         if (!_loading && CompositionList.SelectedItem is NailsRow { Item: CompositionSummary composition })
             OpenComposition(composition);
+    }
+
+    // The accessible name of a row is the name of its composition or zone, not the text it shows.
+    private void NailsList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue && args.Item is NailsRow row)
+            AutomationProperties.SetName(args.ItemContainer, row.Name);
     }
 
     private void ZoneList_SelectionChanged(object sender, SelectionChangedEventArgs e)
