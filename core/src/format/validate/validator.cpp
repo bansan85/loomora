@@ -373,14 +373,24 @@ void Validator::steps(const ResultRecord &rr, const std::vector<std::uint32_t> &
     if (e == nullptr)
         return;
     const model::Result &r = rr.result;
+    // A step names a nail of the layout by identifier, or a nail the run added by index (`added_nails`).
+    std::vector<std::uint32_t> with_added;
+    if (!r.added_nails.empty()) {
+        with_added = sorted_ids;
+        for (std::size_t k = 0; k < r.added_nails.size(); ++k)
+            with_added.push_back(r.added_nails[k].index);
+        std::sort(with_added.begin(), with_added.end());
+    }
+    const std::vector<std::uint32_t> &nails = r.added_nails.empty() ? sorted_ids : with_added;
+    const bool is_dense = r.added_nails.empty() && dense;
     std::uint64_t index = 0, bad_nails = 0, bad_spools = 0;
     try {
         EntrySource src(rd.zip(), *e);
         SequenceReader sr(src);
         SequenceStep st;
         while (sr.next(&st)) {
-            const bool nail_ok = dense ? st.nail_id < sorted_ids.size()
-                                       : std::binary_search(sorted_ids.begin(), sorted_ids.end(), st.nail_id);
+            const bool nail_ok = is_dense ? st.nail_id < nails.size()
+                                          : std::binary_search(nails.begin(), nails.end(), st.nail_id);
             if (!nail_ok && bad_nails++ == 0)
                 error(report, "ref.missing", rr.sequence_entry, kItemResult, r.id,
                       "step " + num(index) + " uses nail " + num(st.nail_id) + ", which is not a nail of layout " +
