@@ -249,7 +249,8 @@ public sealed partial class NailsPage : Page
         OpenWizard();
     }
 
-    // Edits a composition: its support, its zone (read only), its picture, its fill and its seed. The stored zone offset is shown.
+    // Edits a composition: its support, its zone (read only), its picture, its fill, its seed and its numbers. The stored zone
+    // offset is shown.
     private void OpenComposition(CompositionSummary composition)
     {
         _compositionId = composition.Id;
@@ -262,7 +263,7 @@ public sealed partial class NailsPage : Page
         _densityMethod = DensityBlue;
         _motifPattern = MotifHatching;
         _seed = composition.Seed;
-        ShowNumbers(StoredZone);
+        ShowNumbers(StoredZone, composition);
         OpenWizard();
     }
 
@@ -480,18 +481,19 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
-    // Sets every number box to its default. The zone's offset comes from the zone when one is given.
-    private void ShowNumbers(ZoneSummary? zone)
+    // Shows the number boxes: the stored count, nail diameter, minimum distance and brightness of a composition, or the
+    // defaults of a new one. The zone's offset comes from the zone when one is given.
+    private void ShowNumbers(ZoneSummary? zone, CompositionSummary? composition = null)
     {
         ShowZoneBoxes(zone);
         Quietly(() =>
         {
-            CountBox.Value = DefaultCount;
-            DiameterBox.Value = DefaultDiameterMm;
-            MinDistanceBox.Value = DefaultMinDistanceMm;
+            CountBox.Value = composition?.Count ?? DefaultCount;
+            DiameterBox.Value = composition?.DiameterMm ?? DefaultDiameterMm;
+            MinDistanceBox.Value = composition?.MinDistanceMm ?? DefaultMinDistanceMm;
             GridSpacingBox.Value = DefaultGridSpacingMm;
             MotifStepBox.Value = DefaultMotifStepMm;
-            BrightnessSlider.Value = 0;
+            BrightnessSlider.Value = composition?.Brightness ?? 0;
         });
     }
 
