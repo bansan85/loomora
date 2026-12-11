@@ -187,13 +187,13 @@
 
                                 <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
                                     <TextBlock Text="Density method" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <RadioButton x:Name="DensityBlueRadio" GroupName="Density" Content="Blue noise" Tag="blue"
+                                    <RadioButton x:Name="DensityBlueRadio" GroupName="Density" Content="Blue noise" Tag="blue_noise"
                                                  Checked="Density_Checked"
                                                  AutomationProperties.AutomationId="nails.density-option-blue" />
-                                    <RadioButton x:Name="DensityVoronoiRadio" GroupName="Density" Content="Voronoi halftoning" Tag="voronoi"
+                                    <RadioButton x:Name="DensityVoronoiRadio" GroupName="Density" Content="Voronoi halftoning" Tag="voronoi_halftoning"
                                                  Checked="Density_Checked"
                                                  AutomationProperties.AutomationId="nails.density-option-voronoi" />
-                                    <RadioButton x:Name="DensityPoissonRadio" GroupName="Density" Content="Poisson disk sampling" Tag="poisson"
+                                    <RadioButton x:Name="DensityPoissonRadio" GroupName="Density" Content="Poisson disk sampling" Tag="poisson_disk_sampling"
                                                  Checked="Density_Checked"
                                                  AutomationProperties.AutomationId="nails.density-option-poisson" />
                                 </StackPanel>

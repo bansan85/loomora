@@ -22,10 +22,10 @@ public sealed partial class NailsPage
     private const string FillMotif = "motif";
     private const string FillMesh = "mesh";
 
-    // The method of the density fill and the pattern of the motif fill, by the suffix of their automation ids.
-    private const string DensityBlue = "blue";
-    private const string DensityVoronoi = "voronoi";
-    private const string DensityPoisson = "poisson";
+    // The density method tokens of the core (the names of ComputeNailsParams.DensityMethod) and the motif pattern tokens.
+    private const string DensityBlue = "blue_noise";
+    private const string DensityVoronoi = "voronoi_halftoning";
+    private const string DensityPoisson = "poisson_disk_sampling";
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
 
