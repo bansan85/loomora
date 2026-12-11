@@ -77,6 +77,16 @@
                                       AutomationProperties.AutomationId="compute.spool-list">
                                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                             </ListView>
+                            <!-- The opacity of the first spool chosen, the spool the job takes. It is saved in that spool and shown only with one chosen. -->
+                            <Border x:Name="OpacityFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left" Visibility="Collapsed">
+                                <NumberBox x:Name="OpacityBox" Header="Opacity" Value="1" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Compact" Width="160"
+                                       ValueChanged="Opacity_ValueChanged"
+                                       ToolTipService.ToolTip="1 = 100 % opaque, 0 = 100 % transparent"
+                                       AutomationProperties.Name="Opacity"
+                                       AutomationProperties.HelpText="How much of the picture one string covers, from 0.001 to 1. It is saved in the first spool chosen."
+                                       AutomationProperties.AutomationId="compute.opacity-number" />
+                            </Border>
                         </StackPanel>
 
                         <TextBlock x:Name="JobText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
@@ -406,7 +416,7 @@
                                AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the resolution and the engine."
+                               Text="Saved in the project: the picture type, the composition, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"

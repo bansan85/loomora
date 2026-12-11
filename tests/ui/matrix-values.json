@@ -1006,7 +1006,7 @@
     },
     "spool.opacity": {
       "class": "unreachable",
-      "detail": "no control"
+      "detail": "compute.opacity-number (Compute path page, Spools section)"
     },
     "spool.diameter_mm": {
       "class": "typed",

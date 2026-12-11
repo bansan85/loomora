@@ -1,10 +1,10 @@
 {
   "name": "compute-preview-colour",
-  "description": "Compute path preview: the strings of the job are drawn in the colour of its spool (A) and with the opacity of its spool (B). The fixture's one spool is \"Black 0.2 mm\", colour #101010, opacity 0.6; the scenario sets its opacity to 0.5 in the spool editor before the run, so the strings are drawn in #101010 at 0.5, not in the fixed red (#C42B1C).",
+  "description": "Compute path preview: the strings of the job are drawn in the colour of its spool (A) and with the opacity of its spool (B). The fixture's one spool is \"Black 0.2 mm\", colour #101010, opacity 0.6; the scenario sets its opacity to 0.5 in the Spools section of the Compute path page before the run, so the strings are drawn in #101010 at 0.5, not in the fixed red (#C42B1C).",
   "assumptions": [
     "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json: its spool is the one of core/tests/path/fixtures/reference_project.hpp (spool_json: name Black 0.2 mm, color #101010, opacity 0.6, diameter 0.2 mm), chosen by the request of the fixture, which holds string_diameter_mm 0.2.",
-    "the spool is the first one of the project, of identifier 1 (spools.spool1-actions-button): the editor of a fresh project gives its first spool the identifier 1, as in the refgen fixture of spools-opacity.json; spools.name-box shows Black 0.2 mm when the editor opens",
-    "the opacity 0.5 is saved in the spool editor (spools.opacity-number, spools.save-spool-button) and the project is not saved: the computation reads the project as it stands, unsaved changes included (PathComputationSession.StartAsync), and the stage reads the opacity of the spool when the run ends (ComputePage.PathViewOf)",
+    "the spool is the only one of the project, of identifier 1, and it is the spool of the job: compute.opacity-number shows its opacity 0.6 when the page opens",
+    "the opacity 0.5 is set in the Spools section of the Compute path page (compute.opacity-number) and written to the spool at once in the session, unsaved like the other edits: the computation reads the project as it stands, unsaved changes included (PathComputationSession.StartAsync), and the stage reads the opacity of the spool when the run ends (ComputePage.PathViewOf). The spool has no dependent result, so no dialog is asked",
     "the job holds one spool only (core/src/path/request.cpp: the spools array has exactly one identifier), so every string of a job has the colour of that spool: PathComputationSession.JobSpool gives its identifier, the page reads its colour (SpoolItems.Read) and gives it to the stage (JobStage.SetPath).",
     "the strings are one Path of the stage whose automation id is compute.path-strings (new id, to add to tests/ui/automation-ids.md); its automation name carries the colour, the opacity and the number of lines shown. expect reads it only if the runner reads the name of an element without a value pattern: Peers.ReadAsync returns an empty text for a Path today, so UiTest/Peers.cs needs a fallback to GetName before this scenario can pass (not done, not verified).",
     "the layer slider starts at 0, which shows no string; the block sets it to 500, the number of lines of the run, which shows every line.",
@@ -18,14 +18,9 @@
   "steps": [
     {"pick": "path-reference.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
-    {"go": "shell.nav-spools"},
-    {"invoke": "spools.spool1-actions-button"},
-    {"invoke": "spools.edit-menu-item"},
-    {"expect": "spools.name-box", "value": "Black 0.2 mm", "timeout_ms": 10000},
-    {"set": "spools.opacity-number", "value": 0.5},
-    {"invoke": "spools.save-spool-button"},
-
     {"go": "shell.nav-compute"},
+    {"expect": "compute.opacity-number", "value": 0.6, "timeout_ms": 10000},
+    {"set": "compute.opacity-number", "value": 0.5},
     {"set": "compute.result-name-box", "value": "Colour test"},
     {"set": "compute.lines-number", "value": 500},
     {"invoke": "compute.start-computation-button", "timeout_ms": 10000},

@@ -1,0 +1,35 @@
+{
+  "name": "compute-opacity",
+  "description": "The opacity of a spool is edited on the Compute path page, in its Spools section (compute.opacity-number, from 0.001 to 1, no minimum on the control so that a refused value is flagged and not clamped). The field shows the opacity of the first spool chosen, the spool of the job. A valid value is saved in that spool at once, after the dependents dialog when a result uses the spool. A value of 0.5 is shown again when the page is left and opened again. A value of 0.0005 is refused with the message \"Opacity: must be from 0.001 to 1.\" on the page (compute.problem-text): the box keeps 0.0005 and the spool keeps 0.5.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, Portrait on circle, as in spools-row-menu; the file holds no spool choice of the job, so every spool is chosen and the first one, Spool 1 (identifier 1), is the spool of the job",
+    "compute.opacity-number is the NumberBox of the opacity (Header Opacity, AutomationProperties.Name Opacity) in the Spools section of the Compute path page; it is shown only while a spool is chosen and holds the opacity of the first one",
+    "a changed opacity is a change that the result Portrait on circle depends on: the write asks through the dependents dialog (Session/DependentsDialog.cs, the core counts the colour, the opacity and the diameter of a spool), and the step confirms it",
+    "a refused value is not written: the page's save refuses while a field is out of range, and its message is shown in compute.problem-text (Problem() in ComputePage.xaml.cs). The step that sets compute.result-name-box runs that save",
+    "the Spools page has no opacity field: the stored value is read back on the Compute path page when it is opened again (its Loaded event runs Refresh)"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-compute"},
+    {"set": "compute.opacity-number", "value": 0.5},
+    {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+    {"invoke": "dependents.confirm-button"},
+    {"go": "shell.nav-spools"},
+    {"go": "shell.nav-compute"},
+    {"expect": "compute.opacity-number", "value": 0.5, "timeout_ms": 10000},
+
+    {"set": "compute.opacity-number", "value": 0.0005},
+    {"set": "compute.result-name-box", "value": "Opacity test"},
+    {"expect": "compute.problem-text", "contains": "Opacity: must be from 0.001 to 1.", "timeout_ms": 10000},
+    {"expect": "compute.opacity-number", "value": 0.0005, "timeout_ms": 10000},
+    {"go": "shell.nav-spools"},
+    {"go": "shell.nav-compute"},
+    {"expect": "compute.opacity-number", "value": 0.5, "timeout_ms": 10000}
+  ]
+}

@@ -202,7 +202,7 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
 | Web (PWA) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
 
-**Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set on the Spools page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
+**Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set in the Spools section of the Compute path page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
 Two engines behind one computation interface. The user chooses Auto, CPU or GPU. Auto uses the GPU when a usable GPU is detected and the computation fits in its memory, and the CPU otherwise. A forced GPU is refused, with its reason, when the GPU cannot run the computation. The GPU engine follows the owner decisions of 2026-12-06 (spec 009, ADR 0041).
@@ -670,7 +670,7 @@ A result refers to **one frame, one layout of that frame, one or more images and
 
 **`spools.json`** — an object `{ "spools": [ … ] }` whose array holds `{ id, name, color, opacity, diameter_mm, available_length_mm?, material?, domain? }` (`domain`: `exterior` | `interior` | `both`, §3.6.4).
 
-The opacity of a spool is from 0.001 to 1 (a new spool is opaque, 1) and is set on the Spools page of the Windows Modern UI (WinUI 3).
+The opacity of a spool is from 0.001 to 1 (a new spool is opaque, 1) and is set in the Spools section of the Compute path page of the Windows Modern UI (WinUI 3).
 
 **`nails.json`** (one per layout) — an object `{ "nails": [ … ] }` whose array holds `{ id, x, y, diameter, kind, label? }`; a 3D nail adds `z`, `axis`, `length`, `side`, `face` (§3.6.3):
 - `id`: unique u32 within the layout, not necessarily contiguous;
