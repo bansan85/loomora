@@ -210,6 +210,7 @@ def _load_schemas(schema_dir):
     for k in ("layout", "nails"):
         s = copy.deepcopy(lay["definitions"][k])
         s["$schema"] = lay.get("$schema", "")
+        s["definitions"] = copy.deepcopy(lay["definitions"])
         out[k] = s
     _schema_cache[key] = out
     return out
