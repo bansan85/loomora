@@ -35,6 +35,19 @@
                 </Button>
             </Grid>
         </DataTemplate>
+
+        <!-- The icons of the Picture type list (TypeItem in ImagesPage.Edit.cs), 16 px, in the text colour of the theme.
+             Solid shapes: a rounded square with diagonal hatching inside. Photograph: five bars, the lightest on top,
+             so that the line weight stands for the grey level. -->
+        <DataTemplate x:Key="SolidShapesIconTemplate">
+            <Path Width="16" Height="16" StrokeThickness="1"
+                  Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                  Data="M4,0.5 H12 A3.5,3.5 0 0 1 15.5,4 V12 A3.5,3.5 0 0 1 12,15.5 H4 A3.5,3.5 0 0 1 0.5,12 V4 A3.5,3.5 0 0 1 4,0.5 Z M3,6 L6,3 M3,9 L9,3 M3,12 L12,3 M5,13 L13,5 M8,13 L13,8" />
+        </DataTemplate>
+        <DataTemplate x:Key="PhotographIconTemplate">
+            <Path Width="16" Height="16" Fill="{ThemeResource TextFillColorPrimaryBrush}"
+                  Data="M1,1.25 H15 V1.75 H1 Z M1,3.25 H15 V4.25 H1 Z M1,5.75 H15 V7.25 H1 Z M1,8.75 H15 V10.75 H1 Z M1,12.25 H15 V14.75 H1 Z" />
+        </DataTemplate>
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is the first view; the editor of an image
@@ -67,7 +80,7 @@
         </ScrollViewer>
 
         <!-- The editor of one image: reached by a click on its row, or through Edit… in the "…" menu of the row. Back
-             leaves it without saving; Save stores what changed and goes back to the list. -->
+             leaves it without saving; OK stores what changed and goes back to the list. -->
         <ScrollViewer x:Name="EditorScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <Button x:Name="BackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
@@ -80,38 +93,41 @@
                 <TextBlock Text="Rename the image, change its picture type or replace the picture."
                            Style="{StaticResource Lead}" />
 
-                <TextBox x:Name="EditNameBox" Header="Name" HorizontalAlignment="Stretch"
-                         TextChanged="EditName_TextChanged"
-                         AutomationProperties.Name="Name"
-                         AutomationProperties.AutomationId="images.edit-name-box" />
-
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="EditImageText" TextWrapping="Wrap" VerticalAlignment="Center"
+                <StackPanel Spacing="4">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="EditNameBox" Header="Name" HorizontalAlignment="Stretch"
+                                 TextChanged="EditName_TextChanged"
+                                 AutomationProperties.Name="Name"
+                                 AutomationProperties.AutomationId="images.edit-name-box" />
+                        <Button x:Name="EditReplaceButton" Grid.Column="1" Content="Replace image…" Tag="window"
+                                VerticalAlignment="Bottom" Click="EditReplace_Click"
+                                AutomationProperties.Name="Replace image"
+                                AutomationProperties.HelpText="Chooses another picture (PNG, JPEG or WebP) for this image."
+                                AutomationProperties.AutomationId="images.edit-replace-button" />
+                    </Grid>
+                    <!-- The file name of the chosen replacement, under the name; collapsed while the picture stays. -->
+                    <TextBlock x:Name="EditImageText" Style="{StaticResource Hint}" Visibility="Collapsed"
                                AutomationProperties.AutomationId="images.edit-image-text" />
-                    <Button x:Name="EditReplaceButton" Grid.Column="1" Content="Replace image…" Tag="window"
-                            Click="EditReplace_Click"
-                            AutomationProperties.Name="Replace image"
-                            AutomationProperties.HelpText="Chooses another picture (PNG, JPEG or WebP) for this image."
-                            AutomationProperties.AutomationId="images.edit-replace-button" />
-                </Grid>
+                </StackPanel>
 
                 <ComboBox x:Name="EditTypeBox" Header="Picture type" MinWidth="260"
                           AutomationProperties.Name="Picture type"
                           AutomationProperties.AutomationId="images.edit-type-combo" />
 
-                <!-- Always in the tree (empty when there is no problem), so that a test can read it back. -->
-                <TextBlock x:Name="EditProblemText" TextWrapping="Wrap"
+                <!-- In the tree even when there is no problem, so that a test can read it back. Collapsed then, so that
+                     the gap above OK is the gap of the other pages (an empty block would add one). -->
+                <TextBlock x:Name="EditProblemText" TextWrapping="Wrap" Visibility="Collapsed"
                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                            AutomationProperties.LiveSetting="Polite"
                            AutomationProperties.AutomationId="images.edit-problem-text" />
 
-                <Button x:Name="EditSaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" Tag="window"
-                        Click="EditSave_Click"
-                        AutomationProperties.Name="Save"
+                <Button x:Name="EditSaveButton" Content="OK" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                        HorizontalAlignment="Left" Click="EditSave_Click"
+                        AutomationProperties.Name="OK"
                         AutomationProperties.AutomationId="images.edit-save-button" />
             </StackPanel>
         </ScrollViewer>

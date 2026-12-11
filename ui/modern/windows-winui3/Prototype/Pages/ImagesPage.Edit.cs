@@ -1,7 +1,7 @@
 // The editor of a picture of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
 // the editor, in the page itself (as the Supports page does): the name, the picture, its type. The person renames the
 // image, changes the type, or replaces the picture with another file (Replace image: the new picture is decoded and
-// detected at once; its detected type fills the type field, and its detected mode is stored with it). Save stores what
+// detected at once; its detected type fills the type field, and its detected mode is stored with it). OK stores what
 // changed and goes back to the list: the replacement goes through loomora_editor_replace_image, a new name or colour
 // mode through loomora_editor_replace_item, both through the dependents dialog (a new name never asks; results that use
 // the picture are removed after the person confirms a new colour mode or picture); the type goes to compute.json
@@ -25,10 +25,6 @@ public sealed partial class ImagesPage
 
     // The limit of the core for the name of an item (kMaxNameBytes, core/src/format/model/common.hpp), in UTF-8 bytes.
     private const int MaxNameBytes = 256;
-
-    // Segoe Fluent Icons glyphs of the picture types: stacked shapes, and a photograph.
-    private const string SolidShapesGlyph = "\uE81E";
-    private const string PhotographGlyph = "\uE91B";
 
     // The picture chosen with Replace image: the decoded picture, its file name, and the mode detected for it.
     private sealed record ChosenPicture(DecodedPicture Picture, string FileName, int Mode);
@@ -65,13 +61,15 @@ public sealed partial class ImagesPage
 
     private void InitializeEditor()
     {
-        EditTypeBox.Items.Add(TypeItem("Solid shapes", SolidShapesGlyph, TypeSolidShapes));
-        EditTypeBox.Items.Add(TypeItem("Photograph", PhotographGlyph, TypePhotograph));
+        var solidShapesIcon = (DataTemplate)Resources["SolidShapesIconTemplate"];
+        var photographIcon = (DataTemplate)Resources["PhotographIconTemplate"];
+        EditTypeBox.Items.Add(TypeItem("Solid shapes", solidShapesIcon, TypeSolidShapes));
+        EditTypeBox.Items.Add(TypeItem("Photograph", photographIcon, TypePhotograph));
     }
 
-    // A picture type of the list: a pictogram before its text. The automation name is the text, so a test finds the
+    // A picture type of the list: its icon before its text. The automation name is the text, so a test finds the
     // item by it; the tag is the type.
-    private static ComboBoxItem TypeItem(string text, string glyph, int type)
+    private static ComboBoxItem TypeItem(string text, DataTemplate icon, int type)
     {
         var item = new ComboBoxItem
         {
@@ -82,7 +80,7 @@ public sealed partial class ImagesPage
                 Spacing = 8,
                 Children =
                 {
-                    new FontIcon { Glyph = glyph, FontSize = 16 },
+                    (UIElement)icon.LoadContent(),
                     new TextBlock { Text = text },
                 },
             },
@@ -119,7 +117,6 @@ public sealed partial class ImagesPage
         _replaceProblem = null;
         _choosing = false;
         EditNameBox.Text = facts.Name;
-        EditImageText.Text = facts.Name;
         EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
         ApplyEditorState();
         ListScroll.Visibility = Visibility.Collapsed;
@@ -151,18 +148,26 @@ public sealed partial class ImagesPage
     }
 
     // The problem shown (the name's first, then the replacement's), and the state of the controls: they follow the
-    // reason editing is blocked (read-only project, another operation). Save stays disabled while the name is refused or
+    // reason editing is blocked (read-only project, another operation). OK stays disabled while the name is refused or
     // a picture is being chosen.
     private void ApplyEditorState()
     {
         string? reason = Blocked();
         string? nameProblem = NameProblem(EditNameBox.Text);
-        EditProblemText.Text = nameProblem ?? _replaceProblem ?? string.Empty;
+        SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? string.Empty);
+        SetTextOrCollapse(EditImageText, _replacement == null ? string.Empty : "New picture: " + _replacement.FileName);
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
         EditReplaceButton.IsEnabled = reason == null && !_choosing;
         EditSaveButton.IsEnabled = reason == null && nameProblem == null && !_choosing;
         AutomationProperties.SetHelpText(EditSaveButton, reason ?? string.Empty);
+    }
+
+    // Shows the text, or collapses the block when the text is empty, so that an empty block takes no space.
+    private static void SetTextOrCollapse(TextBlock block, string text)
+    {
+        block.Text = text;
+        block.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void EditName_TextChanged(object sender, TextChangedEventArgs e)
@@ -193,7 +198,6 @@ public sealed partial class ImagesPage
                 if (!ReferenceEquals(_edited, edited))
                     return;
                 _replacement = new ChosenPicture(picture, file, detected.Mode);
-                EditImageText.Text = edited.Facts.Name + " (replaced by " + file + ")";
                 EditTypeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
                 _replaceProblem = null;
             }

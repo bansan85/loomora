@@ -130,17 +130,17 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything. The editor has no title and no mode.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu; OK stores the changes and shows the list again, Back shows it without storing anything. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
-| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
-| TextBlock (the picture) | `images.edit-image-text` | Text | text shown (the name of the picture, or the file name of the replacement once one is chosen) |
+| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; OK is disabled while it is empty or longer than 256 UTF-8 bytes) |
+| TextBlock (the new picture) | `images.edit-image-text` | Text | `New picture: <file name>` once a replacement is chosen; collapsed while the picture stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
-| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows a pictogram) |
-| TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
-| Button "Save" | `images.edit-save-button` | Button | Save |
+| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows its icon, a drawing of the type) |
+| TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (collapsed when there is none) |
+| Button "OK" | `images.edit-save-button` | Button | OK |
 
 The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is replaced by the Back button.
 
