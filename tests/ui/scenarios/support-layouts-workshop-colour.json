@@ -28,7 +28,7 @@
     {"invoke": "nails.add-button", "timeout_ms": 10000},
     {"set": "nails.support-option-a", "value": true},
     {"invoke": "nails.step-1"},
-    {"set": "nails.picture-option-photograph", "value": true},
+    {"set": "nails.picture-option-solid", "value": true},
     {"invoke": "nails.step-2"},
     {"set": "nails.zone-option-1", "value": true},
     {"expect": "nails.zone-option-1", "value": true},
