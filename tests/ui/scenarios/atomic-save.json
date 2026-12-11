@@ -47,6 +47,8 @@
     {"expect_file": "main.loomora", "check": "validate"},
     {"set": "project.title-box", "value": "Atomic 4"},
     {"invoke": "project.save-button", "timeout_ms": 10000},
+    {"go": "shell.nav-images"},
+    {"expect": "project.title-box", "value": "Atomic 4", "timeout_ms": 10000},
     {"expect_file": "main.loomora", "check": "validate"},
     {"expect_no_file": "*.tmp-*"}
   ]
