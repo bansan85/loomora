@@ -230,18 +230,37 @@ internal sealed class NailsSession
         return Ok();
     }
 
-    // Deletes a zone. A zone a composition uses is refused (jobs.zone_in_use). The dependents dialog lists the results that go with it.
+    // Deletes a zone. A zone a composition uses is refused with the reason of the core (jobs.zone_in_use), which names the
+    // compositions, before the dependents dialog is asked. The dialog lists the results that go with a free zone.
     public async Task<SaveResult> DeleteZoneAsync(int layoutId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         uint layout = (uint)layoutId;
-        if (JobsEntry.Compositions(session).Any(c => c.Layout == layout))
-            return new SaveResult(false, "jobs.zone_in_use: a composition uses this zone. Delete the composition first.");
         LayoutInfo? zone = LayoutOf(layoutId);
         if (zone == null)
             return new SaveResult(false, "The zone is not in the project.");
+        if (JobsEntry.Compositions(session).Any(c => c.Layout == layout))
+            return await RefuseUsedZoneAsync(layout);
         SessionResult removed = await store.RemoveAsync(root, zone);
         return removed.Succeeded ? Ok() : new SaveResult(false, Text(removed));
+    }
+
+    // The refusal of the removal of a zone that compositions use, as loomora_editor_remove_item_report words it. The core
+    // refuses the removal and changes nothing, so asking it is the way to read the names of the compositions.
+    private async Task<SaveResult> RefuseUsedZoneAsync(uint layout)
+    {
+        SessionResult ensured = await session.EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return new SaveResult(false, Text(ensured));
+        int code = Native.EditorRemoveItemReport(session.EditorHandle, Native.KindLayout, layout, 0, out nint report);
+        IReadOnlyList<SessionIssue> issues = ProjectBackend.TakeReport(report);
+        if (code == 0)
+        {
+            session.NotifyEdited(); // the project changed after all: the zone is gone
+            return Ok();
+        }
+        SessionIssue? issue = issues.FirstOrDefault(candidate => candidate.IsError);
+        return new SaveResult(false, issue == null ? ProjectSession.CodeText(code) : issue.Code + ": " + issue.Message);
     }
 
     // ---- saved fills (ADR 0044, point 3) ----
