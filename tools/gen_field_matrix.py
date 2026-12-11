@@ -1889,7 +1889,7 @@ UI_RULES = [
     ("spool.id", "derived", "allocated by the editor"),
     ("spool.name", "typed", "spools.name-box"),
     ("spool.color", "unreachable", "the colour button opens a colour picker: the runner types no colour"),
-    ("spool.opacity", "unreachable", "no control"),
+    ("spool.opacity", "unreachable", "compute.opacity-number (Compute path page, Spools section)"),
     ("spool.material", "unreachable", "no control"),
     ("spool.domain", "unreachable", "no control"),
     ("spool.diameter_mm", "typed", "spools.diameter-number"),
