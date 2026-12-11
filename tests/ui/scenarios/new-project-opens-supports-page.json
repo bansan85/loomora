@@ -1,10 +1,11 @@
 {
   "name": "new-project-opens-supports-page",
-  "description": "New project on the Home page opens the Supports page, and the editor of a new support loads its zone fields. The position fields of a zone are framed with the shared FieldFrame style: a page whose resources cannot be found stops the application when it opens, so the Supports page and its editor must load without error.",
+  "description": "New project on the Home page opens the Supports page. Add support, then 2D, opens the shape picker, and its Rectangle tile opens the editor of a new support, which loads its zone fields. The position fields of a zone are framed with the shared FieldFrame style: a page whose resources cannot be found stops the application when it opens, so the Supports page, its picker and its editor must load without error.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
     "the Supports page is shown: its section title (shell.page-title) reads Supports",
-    "the editor of a new support opens on a Rectangle of 200 mm by 200 mm, and Add zone shows the zone editor with its position fields at 0"
+    "the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm by 200 mm, and Add zone shows the zone editor with its position fields at 0",
+    "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker (supports.shape-picker-back-button) returns to the list, where supports.add-support-menu-button is enabled again"
   ],
   "steps": [
     {"invoke": "home.new-project-button"},
@@ -12,11 +13,15 @@
     {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000},
     {"invoke": "supports.add-support-menu-button"},
     {"invoke": "supports.2d-menu-item"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
     {"invoke": "supports.add-zone-button"},
     {"expect": "supports.zone-x-number", "value": 0, "timeout_ms": 10000},
     {"expect": "supports.zone-y-number", "value": 0, "timeout_ms": 10000},
     {"invoke": "supports.back-to-the-supports-button"},
+    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"invoke": "supports.shape-picker-back-button"},
     {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000}
   ]
 }

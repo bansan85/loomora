@@ -10,7 +10,7 @@ namespace Loomora.WinUI.Prototype;
 //
 // The stage calls SetBase each time it is drawn (the base view follows the size of the stage and of the drawing), then draws
 // with Scale, CentreX and CentreY. The wheel zooms around the pointer, a drag moves the view, and Reset goes back to the base
-// view (zoom 1, no pan). The view raises Changed after each change the person makes; the stage then draws again.
+// view at the default zoom, with no pan. The view raises Changed after each change the person makes; the stage then draws again.
 // Thread affinity: the UI thread.
 internal sealed class StageView
 {
@@ -22,7 +22,8 @@ internal sealed class StageView
     internal const double StepFactor = 1.25;
     private const double WheelNotch = 120;
 
-    private double _zoom = 1;
+    private readonly double _defaultZoom;
+    private double _zoom;
     private double _panX;
     private double _panY;
     private double _baseScale = 1;
@@ -33,6 +34,15 @@ internal sealed class StageView
     private Point _panStart;
     private double _panStartX;
     private double _panStartY;
+
+    // The view opens at `defaultZoom` (1 fits the drawing in the stage), and Reset goes back to it.
+    internal StageView(double defaultZoom = 1)
+    {
+        if (defaultZoom < MinZoom || defaultZoom > MaxZoom)
+            throw new ArgumentOutOfRangeException(nameof(defaultZoom));
+        _defaultZoom = defaultZoom;
+        _zoom = defaultZoom;
+    }
 
     // Raised after the zoom or the pan changed, by the wheel, a drag, a zoom step or Reset.
     internal event EventHandler? Changed;
@@ -71,12 +81,12 @@ internal sealed class StageView
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // Goes back to the base view.
+    // Goes back to the default zoom, with no pan.
     internal void Reset()
     {
-        if (_zoom == 1 && _panX == 0 && _panY == 0)
+        if (_zoom == _defaultZoom && _panX == 0 && _panY == 0)
             return;
-        _zoom = 1;
+        _zoom = _defaultZoom;
         _panX = 0;
         _panY = 0;
         Changed?.Invoke(this, EventArgs.Empty);

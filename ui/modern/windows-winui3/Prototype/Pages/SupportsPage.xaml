@@ -59,8 +59,8 @@
                  AutomationProperties.Name="Read-only notice" AutomationProperties.LiveSetting="Polite"
                  AutomationProperties.AutomationId="supports.read-only-notice" />
 
-        <!-- The list of supports. The "…" button of a row opens its menu (Edit and Remove); Add support asks for the kind and
-             opens an empty editor. -->
+        <!-- The list of supports. The "…" button of a row opens its menu (Edit and Remove). Add support asks for the kind, and
+             2D opens the shape picker. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="The nails sit on a support, and a project holds several."
@@ -93,6 +93,153 @@
                           AutomationProperties.AutomationId="supports.support-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- The picker of the shape of a new support (2D of Add support): one tile per shape, up to five to a row. Back returns to the list. -->
+        <ScrollViewer x:Name="PickerScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollMode="Disabled" AutomationProperties.AutomationId="supports.shape-picker">
+            <!-- The content gets the width of the page, up to MaxWidth: five tiles of 144 px plus the padding. -->
+            <StackPanel Padding="24" Spacing="24" MaxWidth="768" HorizontalAlignment="Left">
+                <Button Tag="window" Click="PickerBack_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to the supports"
+                        ToolTipService.ToolTip="Back to the supports"
+                        AutomationProperties.AutomationId="supports.shape-picker-back-button">
+                    <SymbolIcon Symbol="Back" />
+                </Button>
+                <TextBlock Text="Choose the shape of the new support." Style="{StaticResource Lead}" />
+                <!-- One tile per shape, in the order of the shape box. The pictograms are literal Path data: no XAML
+                     is parsed at run time. -->
+                <ItemsControl x:Name="ShapeTiles"
+                              AutomationProperties.Name="Shapes of a new support"
+                              AutomationProperties.AutomationId="supports.shape-picker-grid">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid ItemWidth="144" ItemHeight="144" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <Button Tag="window" CommandParameter="Circle" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Circle"
+                            AutomationProperties.AutomationId="supports.shape-circle">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 1.5,8 A 6.5,6.5 0 1 0 14.5,8 A 6.5,6.5 0 1 0 1.5,8 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Circle" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Ellipse" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Ellipse"
+                            AutomationProperties.AutomationId="supports.shape-ellipse">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 0.5,8 A 7.5,4.5 0 1 0 15.5,8 A 7.5,4.5 0 1 0 0.5,8 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Ellipse" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Rectangle" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Rectangle"
+                            AutomationProperties.AutomationId="supports.shape-rectangle">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 0.5,3.5 H 15.5 V 12.5 H 0.5 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Rectangle" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Square" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Square"
+                            AutomationProperties.AutomationId="supports.shape-square">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 2.5,2.5 H 13.5 V 13.5 H 2.5 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Square" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Regular polygon" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Regular polygon"
+                            AutomationProperties.AutomationId="supports.shape-regular-polygon">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 8,1 L 14.06,4.5 L 14.06,11.5 L 8,15 L 1.94,11.5 L 1.94,4.5 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Regular polygon" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Heart" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Heart"
+                            AutomationProperties.AutomationId="supports.shape-heart">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 8,14 C 3,10.5 1,8 1,5.2 C 1,3 2.7,1.5 4.6,1.5 C 6.2,1.5 7.4,2.5 8,3.6 C 8.6,2.5 9.8,1.5 11.4,1.5 C 13.3,1.5 15,3 15,5.2 C 15,8 13,10.5 8,14 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Heart" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Drop" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Drop"
+                            AutomationProperties.AutomationId="supports.shape-drop">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 8,1 C 8,1 3,7 3,10 C 3,12.8 5.2,15 8,15 C 10.8,15 13,12.8 13,10 C 13,7 8,1 8,1 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Drop" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Star" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Star"
+                            AutomationProperties.AutomationId="supports.shape-star">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 8,1.5 L 9.7,6.15 L 14.66,6.34 L 10.76,9.4 L 12.12,14.16 L 8,11.4 L 3.88,14.16 L 5.24,9.4 L 1.34,6.34 L 6.3,6.15 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Star" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Clover" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Clover"
+                            AutomationProperties.AutomationId="supports.shape-clover">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 0.8,4.6 A 3.8,3.8 0 1 0 8.4,4.6 A 3.8,3.8 0 1 0 0.8,4.6 Z M 7.6,4.6 A 3.8,3.8 0 1 0 15.2,4.6 A 3.8,3.8 0 1 0 7.6,4.6 Z M 0.8,11.4 A 3.8,3.8 0 1 0 8.4,11.4 A 3.8,3.8 0 1 0 0.8,11.4 Z M 7.6,11.4 A 3.8,3.8 0 1 0 15.2,11.4 A 3.8,3.8 0 1 0 7.6,11.4 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Clover" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" CommandParameter="Crescent moon" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="Crescent moon"
+                            AutomationProperties.AutomationId="supports.shape-crescent-moon">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 8,1 A 7,7 0 0 0 8,15 A 7.62,7.62 0 0 1 8,1 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="Crescent moon" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CsvShapeTile" Tag="window" CommandParameter="CSV coordinates" Click="ShapeTile_Click" Width="132" Height="132"
+                            HorizontalAlignment="Left" IsEnabled="False"
+                            AutomationProperties.Name="CSV coordinates"
+                            AutomationProperties.AutomationId="supports.shape-csv-coordinates">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <Path Data="M 2.5,12.5 L 3,6 L 7,3 L 11,6 L 13.5,4.5 L 13.5,12.5 Z" Width="56" Height="56" Stretch="Uniform"
+                                  HorizontalAlignment="Center" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="CSV coordinates" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </ItemsControl>
             </StackPanel>
         </ScrollViewer>
 
@@ -135,7 +282,7 @@
 
                 <ScrollViewer x:Name="OptionsScroll" Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="EditorPanel" Spacing="24" Padding="0,0,12,0">
+                    <StackPanel x:Name="EditorPanel" Spacing="16" Padding="0,0,12,0">
                         <TextBox x:Name="NameBox" Header="Name" HorizontalAlignment="Stretch"
                                  AutomationProperties.Name="Support name"
                                  AutomationProperties.AutomationId="supports.name-box" />
@@ -163,7 +310,7 @@
                                  AutomationProperties.Name="Planned notice" AutomationProperties.LiveSetting="Polite"
                                  AutomationProperties.AutomationId="supports.planned-notice" />
 
-                        <StackPanel x:Name="Shape2DPanel" Spacing="24">
+                        <StackPanel x:Name="Shape2DPanel" Spacing="16">
                             <pages:ShapeConfigPanel x:Name="SupportShape"
                                 AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />
 
@@ -206,8 +353,6 @@
                                   AutomationProperties.Name="Exclusion zones"
                                   AutomationProperties.AutomationId="supports.exclusion-zones-section">
                             <StackPanel Spacing="16">
-                                <TextBlock Text="No nail is placed inside these zones. X and Y are in mm from the centre of the support."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
                                 <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
                                           CanReorderItems="True" AllowDrop="True" DragItemsCompleted="ZoneList_DragItemsCompleted"
                                           AutomationProperties.Name="Exclusion zones of the support"
@@ -215,8 +360,6 @@
                                           AutomationProperties.AutomationId="supports.zone-list">
                                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                                 </ListView>
-                                <TextBlock x:Name="NoZonesText" Text="No exclusion zone yet." Style="{StaticResource Hint}"
-                                    AutomationProperties.AutomationId="supports.no-zones-text" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button x:Name="AddZoneButton" Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone"
                                         AutomationProperties.AutomationId="supports.add-zone-button" />

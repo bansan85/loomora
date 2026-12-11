@@ -1,0 +1,32 @@
+{
+  "name": "supports-shape-picker",
+  "description": "Add support with the 2D item opens the shape picker of the Supports page, which replaces the list: a grid of eleven shape tiles, each named after its shape. CSV coordinates is shown disabled, with its reason as help text. The Square tile opens the editor of a new support on a Square of 200 mm, whose shape box is hidden because the tile chose the shape. Back to the supports returns to the picker, and the back button of the picker returns to the list.",
+  "assumptions": [
+    "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+    "the picker (supports.shape-picker) replaces the list. Its grid (supports.shape-picker-grid) holds one tile per shape, supports.shape-<slug>, with the slugs of the tiles listed in the XAML of the page (circle, ellipse, rectangle, square, regular-polygon, heart, drop, star, clover, crescent-moon, csv-coordinates), in the order of the shape box",
+    "CSV coordinates is disabled, not hidden: its tile has the reason of support.csv (Session/Unavailable.cs) as help text, checked by expect_disabled, which also checks that an invoke is refused",
+    "expect_named on the picker checks that every button and the grid have an id listed in tests/ui/automation-ids.md and an accessible name",
+    "the Square tile opens a new support named Square 200 mm (the description of the shape, SupportsPage.OpenNewEditor): its shape box is hidden (ShapeConfigPanel.ShowShape false), so shape.shape-combo is absent, and shape.side-number reads 200",
+    "a tile click raises no notice: shell.notice-bar (the notice bar of the window, closed until a notice opens it) is absent after the Square tile click, since the tiles are tagged window and are not wired to the disclaimer (Notice.WireAll)",
+    "the project is left unchanged and not saved: the editor is closed by its Back, which returns to the picker, and the picker is closed by its own Back, so no prompt"
+  ],
+  "steps": [
+    {"invoke": "home.new-project-button"},
+    {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+    {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000},
+    {"invoke": "supports.add-support-menu-button"},
+    {"invoke": "supports.2d-menu-item"},
+    {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+    {"expect_named": "supports.shape-picker"},
+    {"expect_disabled": "supports.shape-csv-coordinates", "reason": "CSV coordinates supports are not available in this version."},
+    {"invoke": "supports.shape-square"},
+    {"expect_absent": "shell.notice-bar", "timeout_ms": 1000},
+    {"expect": "supports.name-box", "value": "Square 200 mm", "timeout_ms": 10000},
+    {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
+    {"expect": "shape.side-number", "value": 200},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+    {"invoke": "supports.shape-picker-back-button"},
+    {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000}
+  ]
+}

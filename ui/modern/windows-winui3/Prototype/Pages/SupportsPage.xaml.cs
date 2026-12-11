@@ -78,6 +78,8 @@ public sealed partial class SupportsPage : Page
         Unavailable.Apply(ChooseCsvButton, "support.csv");
         // A 3D support is planned: the 3D item of Add support is shown disabled, with the reason as its help text.
         Unavailable.Apply(Add3DMenuItem, "support.3d");
+        // The CSV coordinates tile of the picker: disabled, with the same reason as its help text.
+        Unavailable.Apply(CsvShapeTile, "support.csv");
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
         SupportShape.SpecChanged += Shape_SpecChanged;
@@ -109,8 +111,10 @@ public sealed partial class SupportsPage : Page
         string key = ProjectKey();
         bool other = key != _projectKey;
         _projectKey = key;
-        if (EditorScroll.Visibility == Visibility.Visible && !_working
-            && (other || (_editing != null && !_supports.Any(support => support.Id == _editing.Id))))
+        bool editorStale = EditorScroll.Visibility == Visibility.Visible && !_working
+            && (other || (_editing != null && !_supports.Any(support => support.Id == _editing.Id)));
+        bool pickerStale = PickerScroll.Visibility == Visibility.Visible && other;
+        if (editorStale || pickerStale)
             ShowList();
     }
 
@@ -217,33 +221,69 @@ public sealed partial class SupportsPage : Page
         }
     }
 
-    // The 2D item of Add support (the 3D one is disabled): an empty editor.
-    private void AddSupport_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
+    // The 2D item of Add support (the 3D one is disabled): the picker of the shape of the new support.
+    private void AddSupport_Click(object sender, RoutedEventArgs e) => ShowPicker();
 
-    private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
+    // A tile of the picker: an editor of a new support on its shape.
+    private void ShapeTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { CommandParameter: string shape })
+            OpenNewEditor(shape);
+    }
 
-    // Fills the editor with the support, or with a new 200 mm circle and no zone when no support is given.
-    private void OpenEditor(SupportItem? support)
+    // Back in the editor: a new support goes back to the picker of its shape, a support of the project to the list.
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editing == null)
+            ShowPicker();
+        else
+            ShowList();
+    }
+
+    // Back in the picker: the list.
+    private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
+
+    // Fills the editor with a support of the project: its shape, name, colour and zones. The shape box is shown, since the
+    // shape of a support can change.
+    private void OpenEditor(SupportItem support)
     {
         _editing = support;
+        SupportShape.ShowShape = true;
+        _polyline = support.Polyline;
+        SupportShape.SetSpec(support.Spec);
+        _nameFollowsShape = false;
+        SetName(support.Name);
+        _background = support.Background;
+        ShowEditorContent(support.Zones);
+    }
+
+    // Fills the editor with a new support on the shape of its picker tile: 200 mm, no zone, named after the shape. The shape
+    // box is hidden, because the tile chose the shape.
+    private void OpenNewEditor(string shape)
+    {
+        _editing = null;
+        SupportShape.ShowShape = false;
+        _polyline = null;
+        SupportShape.SetSpec(new ShapeSpec(shape, 200, 200, new ShapeDetails()));
+        _nameFollowsShape = true;
+        SetName(SupportShape.Spec.Description);
+        _background = SupportStore.DefaultBackground;
+        ShowEditorContent(Array.Empty<ZoneItem>());
+    }
+
+    // The rest of the editor, once its support is loaded. Remove and the label of OK depend on whether the support is new.
+    private void ShowEditorContent(IEnumerable<ZoneItem> zones)
+    {
         PlannedBar.IsOpen = false;
         Shape2DPanel.Visibility = Visibility.Visible;
         Shape3DPanel.Visibility = Visibility.Collapsed;
-        _polyline = support?.Polyline;
-        SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Rectangle", 200, 200, new ShapeDetails()));
-        _nameFollowsShape = support == null;
-        SetName(support?.Name ?? SupportShape.Spec.Description);
-        _background = support?.Background ?? SupportStore.DefaultBackground;
         SupportPreview.ResetView();
         _zones.Clear();
-        if (support != null)
-        {
-            foreach (ZoneItem zone in support.Zones)
-                _zones.Add(zone.Copy());
-        }
+        foreach (ZoneItem zone in zones)
+            _zones.Add(zone.Copy());
         ZoneList.SelectedIndex = _zones.Count > 0 ? 0 : -1;
         LoadZone(SelectedZone());
-        bool adding = support == null;
+        bool adding = _editing == null;
         RemoveButton.Visibility = Show(!adding);
         AutomationProperties.SetName(SaveButton, adding ? "Add support" : "Save support");
         ToolTipService.SetToolTip(SaveButton, adding ? "Add support" : null);
@@ -252,17 +292,28 @@ public sealed partial class SupportsPage : Page
         ShowEditor();
     }
 
-    // The list is the first view; the editor replaces it.
+    // The list is the first view. The picker and the editor replace it.
     private void ShowList()
     {
         _editing = null;
         ListScroll.Visibility = Visibility.Visible;
         EditorScroll.Visibility = Visibility.Collapsed;
+        PickerScroll.Visibility = Visibility.Collapsed;
+    }
+
+    // The picker of the shape of a new support replaces the list.
+    private void ShowPicker()
+    {
+        _editing = null;
+        ListScroll.Visibility = Visibility.Collapsed;
+        EditorScroll.Visibility = Visibility.Collapsed;
+        PickerScroll.Visibility = Visibility.Visible;
     }
 
     private void ShowEditor()
     {
         ListScroll.Visibility = Visibility.Collapsed;
+        PickerScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
         ApplyEditorLayout(PageRoot.ActualWidth);
     }
@@ -560,7 +611,6 @@ public sealed partial class SupportsPage : Page
             ZoneXBox.Value = zone.X;
             ZoneYBox.Value = zone.Y;
         }
-        NoZonesText.Visibility = Show(_zones.Count == 0);
         _zoneGate.Check();
         _loadingZone = false;
     }
