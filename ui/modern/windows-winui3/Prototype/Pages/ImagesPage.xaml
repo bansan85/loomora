@@ -35,6 +35,19 @@
                 </Button>
             </Grid>
         </DataTemplate>
+
+        <!-- The icons of the Picture type list (TypeItem in ImagesPage.Edit.cs), 16 px, in the text colour of the theme.
+             Solid shapes: a rounded square with diagonal hatching inside. Photograph: five bars, the lightest on top,
+             so that the line weight stands for the grey level. -->
+        <DataTemplate x:Key="SolidShapesIconTemplate">
+            <Path Width="16" Height="16" StrokeThickness="1"
+                  Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                  Data="M4,0.5 H12 A3.5,3.5 0 0 1 15.5,4 V12 A3.5,3.5 0 0 1 12,15.5 H4 A3.5,3.5 0 0 1 0.5,12 V4 A3.5,3.5 0 0 1 4,0.5 Z M3,6 L6,3 M3,9 L9,3 M3,12 L12,3 M5,13 L13,5 M8,13 L13,8" />
+        </DataTemplate>
+        <DataTemplate x:Key="PhotographIconTemplate">
+            <Path Width="16" Height="16" Fill="{ThemeResource TextFillColorPrimaryBrush}"
+                  Data="M1,1.25 H15 V1.75 H1 Z M1,3.25 H15 V4.25 H1 Z M1,5.75 H15 V7.25 H1 Z M1,8.75 H15 V10.75 H1 Z M1,12.25 H15 V14.75 H1 Z" />
+        </DataTemplate>
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is the first view; the editor of an image

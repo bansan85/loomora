@@ -138,7 +138,7 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the new picture) | `images.edit-image-text` | Text | `New picture: <file name>` once a replacement is chosen; collapsed while the picture stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
-| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows a pictogram) |
+| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows its icon, a drawing of the type) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
 | Button "Save" | `images.edit-save-button` | Button | Save |
 

@@ -26,10 +26,6 @@ public sealed partial class ImagesPage
     // The limit of the core for the name of an item (kMaxNameBytes, core/src/format/model/common.hpp), in UTF-8 bytes.
     private const int MaxNameBytes = 256;
 
-    // Segoe Fluent Icons glyphs of the picture types: stacked shapes, and a photograph.
-    private const string SolidShapesGlyph = "\uE81E";
-    private const string PhotographGlyph = "\uE91B";
-
     // The picture chosen with Replace image: the decoded picture, its file name, and the mode detected for it.
     private sealed record ChosenPicture(DecodedPicture Picture, string FileName, int Mode);
 
@@ -65,13 +61,15 @@ public sealed partial class ImagesPage
 
     private void InitializeEditor()
     {
-        EditTypeBox.Items.Add(TypeItem("Solid shapes", SolidShapesGlyph, TypeSolidShapes));
-        EditTypeBox.Items.Add(TypeItem("Photograph", PhotographGlyph, TypePhotograph));
+        var solidShapesIcon = (DataTemplate)Resources["SolidShapesIconTemplate"];
+        var photographIcon = (DataTemplate)Resources["PhotographIconTemplate"];
+        EditTypeBox.Items.Add(TypeItem("Solid shapes", solidShapesIcon, TypeSolidShapes));
+        EditTypeBox.Items.Add(TypeItem("Photograph", photographIcon, TypePhotograph));
     }
 
-    // A picture type of the list: a pictogram before its text. The automation name is the text, so a test finds the
+    // A picture type of the list: its icon before its text. The automation name is the text, so a test finds the
     // item by it; the tag is the type.
-    private static ComboBoxItem TypeItem(string text, string glyph, int type)
+    private static ComboBoxItem TypeItem(string text, DataTemplate icon, int type)
     {
         var item = new ComboBoxItem
         {
@@ -82,7 +80,7 @@ public sealed partial class ImagesPage
                 Spacing = 8,
                 Children =
                 {
-                    new FontIcon { Glyph = glyph, FontSize = 16 },
+                    (UIElement)icon.LoadContent(),
                     new TextBlock { Text = text },
                 },
             },
