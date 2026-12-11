@@ -37,6 +37,17 @@ double contour_tolerance_mm(const Geometry &g) {
     return pixel_mm / 2.0;
 }
 
+// The raster, or a single white pixel when the geometry has no picture: a white pixel has no edge and no darkness.
+Raster blank_if_empty(const Raster &raster) {
+    if (raster.width != 0 && raster.height != 0)
+        return raster;
+    Raster blank;
+    blank.width = 1;
+    blank.height = 1;
+    blank.luma.assign(1, 255);
+    return blank;
+}
+
 // The solid shape of the contour mode (ADR 0036), at the frame of the support: the closed outlines of the shape in
 // micrometres (the fill outlines of the picture, closed along its border, as place_singular takes them) and the shape mask
 // of the picture (1 for a pixel of the shape), with its columns and rows. Empty when the picture is not valid.
@@ -419,13 +430,15 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     // The floored Sobel strength of the picture is the edge strength of the adaptive grid (decision D3). The
     // density field at 100 % is the darkness of the picture (research R8), for the sizes of the Delaunay mode.
     const bool adaptive = params.mesh_method == kAdaptiveGrid;
+    // Without a picture (the zone-only grid) the picture is one white pixel: no edge and a uniform field.
+    const Raster picture = blank_if_empty(geometry.raster);
     EdgeStrength edges;
-    edges.width = geometry.raster.width;
-    edges.height = geometry.raster.height;
+    edges.width = picture.width;
+    edges.height = picture.height;
     if (adaptive)
-        edges.values = edge_map(geometry.raster, kSobel, 0, 0);
+        edges.values = edge_map(picture, kSobel, 0, 0);
     const FrameBox frame = {support.width_mm, support.height_mm, support.centre_x_mm, support.centre_y_mm};
-    const DensityField field = adaptive ? DensityField() : density_field(geometry.raster, 100.0);
+    const DensityField field = adaptive ? DensityField() : density_field(picture, 100.0);
     // The contour mode (ADR 0036): the solid shape at the frame of the support; without it the mesh takes the layout only.
     const bool contours = contours_on(params);
     const ShapeDomain shape = contours ? solid_shape(geometry, support) : ShapeDomain();

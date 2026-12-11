@@ -179,13 +179,23 @@ TEST_CASE("params: seed is 16 lowercase hex digits and required", "[placement][p
     CHECK(p.seed == 0xffffffffffffffffULL);
 }
 
-TEST_CASE("params: image is required for edge, density and mesh, optional for outline", "[placement][params]") {
-    const char *const pictured[] = {"edge", "density", "mesh"};
-    for (std::size_t i = 0; i < 3; ++i) {
+TEST_CASE("params: image is required for edge, density and a mesh with contours, optional otherwise",
+          "[placement][params]") {
+    const char *const pictured[] = {"edge", "density"};
+    for (std::size_t i = 0; i < 2; ++i) {
         Members m = valid(pictured[i]);
         m.erase("image");
         refused(text_of(m), "image");
     }
+    // A mesh takes the contours of a solid shape by default (ADR 0036): the picture is then required.
+    Members contours = valid("mesh");
+    contours["picture_type"] = "\"solid_shapes\"";
+    contours.erase("image");
+    refused(text_of(contours), "image");
+    // Without contours the mesh is the zone-only grid, which needs no picture.
+    Members grid = valid("mesh");
+    grid.erase("image");
+    accepted(text_of(grid));
     Members outline = valid("outline");
     const Params without = accepted(text_of(outline));
     CHECK_FALSE(without.has_image);

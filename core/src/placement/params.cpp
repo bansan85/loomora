@@ -163,6 +163,12 @@ bool contours_on(const Params &params) {
     return !params.has_contours || params.contours; // absent on a solid shape means yes (ADR 0036)
 }
 
+bool needs_picture(const Params &params) {
+    if (params.placement == kMesh)
+        return contours_on(params); // without contours the mesh is the zone-only grid
+    return params.placement != kOutline;
+}
+
 Targets zones_of(Placement placement) {
     Targets zones;
     zones.outer = true;
@@ -261,8 +267,9 @@ Params parse_params(const char *json, std::size_t len) {
         }
     }
 
-    // A picture is required by edge, density and mesh, and optional for the outline (data-model.md section 1).
-    if (p.placement != kOutline && !p.has_image)
+    // A picture is required by edge, density and a mesh with contours, and optional for the outline and the zone-only
+    // grid (data-model.md section 1, spec 011 FR-007).
+    if (needs_picture(p) && !p.has_image)
         refuse("params.missing", "image", "is required for edge, density and mesh");
 
     p.count = static_cast<std::uint32_t>(

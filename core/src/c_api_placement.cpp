@@ -129,9 +129,10 @@ bool params_of(const char *params_json, lp::Params &params) {
     return true;
 }
 
-// The picture rule (data-model.md section 1): edge, density and mesh need a picture. Shared by run and check.
+// The picture rule (data-model.md section 1): edge, density and a mesh with contours need a picture (lp::needs_picture).
+// Shared by run and check.
 void picture_rule(const lp::Params &params, bool has_picture) {
-    if (params.placement != lp::kOutline && !has_picture)
+    if (lp::needs_picture(params) && !has_picture)
         refuse("image", "is required for edge, density and mesh");
 }
 

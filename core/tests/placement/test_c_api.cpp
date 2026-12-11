@@ -353,11 +353,12 @@ TEST_CASE("nails import: an imported file is stored as a zone with fixed nails",
     REQUIRE(found);
 }
 
-TEST_CASE("placement run: edge, density and mesh without a picture are refused with field image",
+TEST_CASE("placement run: edge and density without a picture are refused with field image",
           "[placement][c_api]") {
+    // A mesh without contours is the zone-only grid and needs no picture (test_grid_without_picture.cpp).
     Fixture f;
-    const char *placements[] = {"edge", "density", "mesh"};
-    for (size_t i = 0; i < 3; ++i) {
+    const char *placements[] = {"edge", "density"};
+    for (size_t i = 0; i < 2; ++i) {
         INFO(placements[i]);
         Call call = call_of(spec_for(f, placements[i]));
         call.gray.clear();
@@ -916,18 +917,20 @@ TEST_CASE("check: min_distance_mm 0 is refused with min_distance_mm", "[placemen
     REQUIRE(field == "min_distance_mm");
 }
 
-TEST_CASE("check: has_picture 0 with edge, density or mesh is refused with image", "[placement][c_api][check]") {
+TEST_CASE("check: has_picture 0 with edge or density is refused with image", "[placement][c_api][check]") {
     Fixture f;
     std::string field;
     std::string message;
-    const char *placements[] = {"edge", "density", "mesh"};
-    for (size_t i = 0; i < 3; ++i) {
+    const char *placements[] = {"edge", "density"};
+    for (size_t i = 0; i < 2; ++i) {
         INFO(placements[i]);
         REQUIRE(check_call(f.editor, render(spec_for(f, placements[i])), 0, field, message) ==
                 LOOMORA_ERR_INVALID_ITEM);
         REQUIRE(field == "image");
     }
     REQUIRE(check_call(f.editor, render(spec_for(f, "outline")), 0, field, message) == 0);
+    // A mesh without contours is the zone-only grid and needs no picture (test_grid_without_picture.cpp).
+    REQUIRE(check_call(f.editor, render(spec_for(f, "mesh")), 0, field, message) == 0);
 }
 
 TEST_CASE("check: a valid input gives 0 with no message and the editor unchanged", "[placement][c_api][check]") {
@@ -1198,7 +1201,7 @@ TEST_CASE("validate: refuses what the run refuses before its computation, with t
     no_distance.min_distance = "0";
     expect_refused_alike(f.editor, call_of(no_distance), "min_distance_mm");
 
-    Call no_picture = call_of(spec_for(f, "mesh"));
+    Call no_picture = call_of(spec_for(f, "edge"));
     no_picture.gray.clear();
     no_picture.gray_width = 0;
     no_picture.gray_height = 0;

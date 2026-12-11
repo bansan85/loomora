@@ -34,7 +34,7 @@ struct Targets {
 struct Params {
     std::uint32_t frame;
     std::uint32_t layout;
-    bool has_image;      // false when the params have no picture id (outline only)
+    bool has_image;      // false when the params have no picture id (see needs_picture)
     std::uint32_t image; // meaningful only when has_image
     Placement placement;
     Targets targets;
@@ -73,6 +73,10 @@ Targets zones_of(Placement placement);
 // True when the mesh takes the contours of the solid shape (ADR 0036): for a solid shape picture, unless mesh.contours is
 // given false; never for a photograph, or when the picture type is not in params_json. Only the mesh placement reads it.
 bool contours_on(const Params &params);
+
+// True when the placement needs a picture: edge, density, and a mesh with contours (contours_on). The outline and the
+// mesh without contours (the zone-only grid) run without one.
+bool needs_picture(const Params &params);
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
 // Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and

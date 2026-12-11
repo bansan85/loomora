@@ -1,0 +1,179 @@
+// The zone-only grid (spec 011, contracts/nails-format.md section 2; ADR 0033, point 6): a mesh without contours
+// needs no picture and places its nails on the grid of the zone. A mesh with contours, edge and density still need
+// the picture. Tests through the C API of the placement.
+#include <catch2/catch.hpp>
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "../../include/loomora.h"
+#include "../../include/loomora_placement.h"
+#include "../basic_project.hpp"
+
+namespace {
+
+// A project with one 2D frame and its layout, built through the public API.
+struct Project {
+    loomora_editor *editor;
+    uint32_t frame;
+    uint32_t layout;
+
+    Project() : editor(NULL), frame(0), layout(0) {
+        REQUIRE(basic_project::create(&editor) == 0);
+        REQUIRE(basic_project::add_frame_and_layout(editor, &frame, &layout) == 0);
+    }
+    ~Project() { loomora_editor_close(editor); }
+
+  private:
+    Project(const Project &);
+    Project &operator=(const Project &);
+};
+
+// The member of the mesh object of an adaptive grid, and the same with contours false.
+const char kGridMethod[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20}";
+const char kGridContoursOff[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":false}";
+const char kDelaunayMethod[] = "\"mesh\":{\"method\":\"delaunay_triangulation\",\"grid_spacing_mm\":20}";
+const char kGridContoursOn[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":true}";
+const char kEdgeMethod[] = "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
+const char kDensityMethod[] = "\"density\":{\"method\":\"blue_noise\",\"percent\":50}";
+
+// The members that close every params object: 100 nails and a zone of 200 by 100 mm around the centre of the frame.
+const char kCommonMembers[] = ",\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Grid\","
+                              "\"min_distance_mm\":2,\"nail_diameter_mm\":2,"
+                              "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}}";
+
+// The params of `placement` on the layout of `p`. `top` holds the members of the params object, each one starting with
+// a comma, and `method` the member of the placement object.
+std::string params_of(const Project &p, const std::string &placement, const std::string &top,
+                      const std::string &method) {
+    return "{\"frame\":" + basic_project::num(p.frame) + ",\"layout\":" + basic_project::num(p.layout) +
+           ",\"placement\":\"" + placement + "\"" + top + "," + method + kCommonMembers;
+}
+
+// The outcome of loomora_placement_run on the 200 mm square outline, with no picture (gray NULL).
+struct Outcome {
+    int32_t rc;
+    std::string field;
+    loomora_placement *handle;
+};
+
+Outcome run_no_picture(loomora_editor *e, const std::string &params) {
+    const loomora_point square[4] = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
+    loomora_placement_input in = loomora_placement_input();
+    in.params_json = params.c_str();
+    in.width_mm = 200.0;
+    in.height_mm = 200.0;
+    in.outline = square;
+    in.outline_count = 4;
+    Outcome o;
+    o.handle = NULL;
+    char field[64] = {0};
+    o.rc = loomora_placement_run(e, &in, NULL, NULL, &o.handle, field, sizeof field);
+    o.field = field;
+    return o;
+}
+
+// The code of loomora_placement_check for `params` with no picture. Its refusal message goes to `message`.
+int32_t check_no_picture(loomora_editor *e, const std::string &params, std::string &message) {
+    char field[64] = {0};
+    char text[256] = {0};
+    const int32_t rc = loomora_placement_check(e, params.c_str(), 0, field, sizeof field, text, sizeof text);
+    message = text;
+    return rc;
+}
+
+std::vector<loomora_nail> nails_of(const loomora_placement *h) {
+    const int64_t n = loomora_placement_count(h);
+    std::vector<loomora_nail> nails(static_cast<size_t>(n));
+    if (n > 0)
+        REQUIRE(loomora_placement_read(h, &nails[0], nails.size()) == n);
+    return nails;
+}
+
+} // namespace
+
+TEST_CASE("zone-only grid: a mesh without contours runs without a picture and stays in the zone",
+          "[placement][c_api][grid]") {
+    Project p;
+    // No contours member, contours false, and a photograph (a photograph never takes the contours).
+    const std::string plain = params_of(p, "mesh", "", kGridMethod);
+    const std::string contours_off = params_of(p, "mesh", "", kGridContoursOff);
+    const std::string photograph = params_of(p, "mesh", ",\"picture_type\":\"photograph\"", kGridMethod);
+    const std::string *const cases[] = {&plain, &contours_off, &photograph};
+    for (size_t i = 0; i < 3; ++i) {
+        INFO("case " << i);
+        std::string message;
+        CHECK(check_no_picture(p.editor, *cases[i], message) == 0);
+
+        const Outcome o = run_no_picture(p.editor, *cases[i]);
+        REQUIRE(o.rc == 0);
+        REQUIRE(o.handle != NULL);
+        const std::vector<loomora_nail> nails = nails_of(o.handle);
+        CHECK(nails.size() > 0u);
+        for (size_t k = 0; k < nails.size(); ++k) {
+            CHECK(std::fabs(nails[k].x) <= 100.011);
+            CHECK(std::fabs(nails[k].y) <= 50.011);
+        }
+        loomora_placement_free(o.handle);
+    }
+}
+
+TEST_CASE("zone-only grid: a Delaunay mesh without contours runs without a picture", "[placement][c_api][grid]") {
+    Project p;
+    const std::string params = params_of(p, "mesh", "", kDelaunayMethod);
+    std::string message;
+    CHECK(check_no_picture(p.editor, params, message) == 0);
+    const Outcome o = run_no_picture(p.editor, params);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    CHECK(nails.size() > 0u);
+    for (size_t k = 0; k < nails.size(); ++k) {
+        CHECK(std::fabs(nails[k].x) <= 100.011);
+        CHECK(std::fabs(nails[k].y) <= 50.011);
+    }
+    loomora_placement_free(o.handle);
+}
+
+TEST_CASE("zone-only grid: a mesh with contours is refused without a picture, with the picture message",
+          "[placement][c_api][grid]") {
+    Project p;
+    const std::string solid = ",\"picture_type\":\"solid_shapes\"";
+    // Contours by default on a solid shape, and mesh.contours true. The first one names the picture, but without data.
+    const std::string named = params_of(p, "mesh", solid + ",\"image\":3", kGridMethod);
+    const std::string absent = params_of(p, "mesh", solid, kGridMethod);
+    const std::string on = params_of(p, "mesh", solid, kGridContoursOn);
+    const std::string *const cases[] = {&named, &absent, &on};
+    for (size_t i = 0; i < 3; ++i) {
+        INFO("case " << i);
+        const Outcome o = run_no_picture(p.editor, *cases[i]);
+        CHECK(o.rc == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(o.field == "image");
+        CHECK(o.handle == NULL);
+
+        std::string message;
+        CHECK(check_no_picture(p.editor, *cases[i], message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message == "image: is required for edge, density and mesh");
+    }
+}
+
+TEST_CASE("zone-only grid: edge and density without a picture are refused as before", "[placement][c_api][grid]") {
+    Project p;
+    const std::string edge = params_of(p, "edge", ",\"picture_type\":\"solid_shapes\"", kEdgeMethod);
+    const std::string density = params_of(p, "density", "", kDensityMethod);
+    const std::string *const cases[] = {&edge, &density};
+    for (size_t i = 0; i < 2; ++i) {
+        INFO("case " << i);
+        const Outcome o = run_no_picture(p.editor, *cases[i]);
+        CHECK(o.rc == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(o.field == "image");
+        CHECK(o.handle == NULL);
+
+        std::string message;
+        CHECK(check_no_picture(p.editor, *cases[i], message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message == "image: is required for edge, density and mesh");
+    }
+}
