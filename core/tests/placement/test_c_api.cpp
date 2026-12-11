@@ -324,10 +324,7 @@ TEST_CASE("placement run: a picture-dependent fill writes no layout to the edito
 TEST_CASE("nails import: an imported file is stored as a zone with fixed nails", "[placement][c_api][nails]") {
     // FR-017: the nails of an imported file become the nails of a new zone, which holds them as zone-only nails.
     Fixture f;
-    const std::string csv = "id,label,x,y,diameter,kind
-0,East,100,0,2,boundary
-1,West,-100,0,2,boundary
-";
+    const std::string csv = "id,label,x,y,diameter,kind\n0,East,100,0,2,boundary\n1,West,-100,0,2,boundary\n";
     loomora_nail_list *list = NULL;
     loomora_report *report = NULL;
     REQUIRE(loomora_nails_import(LOOMORA_NAILS_CSV, reinterpret_cast<const uint8_t *>(csv.data()), csv.size(), NULL,
