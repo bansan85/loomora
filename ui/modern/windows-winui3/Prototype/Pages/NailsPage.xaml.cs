@@ -262,7 +262,7 @@ public sealed partial class NailsPage : Page
         _fill = composition.Fill;
         _densityMethod = DensityBlue;
         _motifPattern = MotifHatching;
-        _seed = composition.Seed;
+        _seed = composition.Seed ?? NewSeed();
         ShowNumbers(StoredZone, composition);
         OpenWizard();
     }
