@@ -34,7 +34,7 @@ struct Targets {
 struct Params {
     std::uint32_t frame;
     std::uint32_t layout;
-    bool has_image;      // false when the params have no picture id (outline only)
+    bool has_image;      // false when the params have no picture id (see needs_picture)
     std::uint32_t image; // meaningful only when has_image
     Placement placement;
     Targets targets;
