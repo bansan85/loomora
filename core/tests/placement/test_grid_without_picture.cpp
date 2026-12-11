@@ -35,6 +35,7 @@ struct Project {
 // The member of the mesh object of an adaptive grid, and the same with contours false.
 const char kGridMethod[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20}";
 const char kGridContoursOff[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":false}";
+const char kDelaunayMethod[] = "\"mesh\":{\"method\":\"delaunay_triangulation\",\"grid_spacing_mm\":20}";
 const char kGridContoursOn[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":true}";
 const char kEdgeMethod[] = "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
 const char kDensityMethod[] = "\"density\":{\"method\":\"blue_noise\",\"percent\":50}";
@@ -118,6 +119,23 @@ TEST_CASE("zone-only grid: a mesh without contours runs without a picture and st
         }
         loomora_placement_free(o.handle);
     }
+}
+
+TEST_CASE("zone-only grid: a Delaunay mesh without contours runs without a picture", "[placement][c_api][grid]") {
+    Project p;
+    const std::string params = params_of(p, "mesh", "", kDelaunayMethod);
+    std::string message;
+    CHECK(check_no_picture(p.editor, params, message) == 0);
+    const Outcome o = run_no_picture(p.editor, params);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    CHECK(nails.size() > 0u);
+    for (size_t k = 0; k < nails.size(); ++k) {
+        CHECK(std::fabs(nails[k].x) <= 100.011);
+        CHECK(std::fabs(nails[k].y) <= 50.011);
+    }
+    loomora_placement_free(o.handle);
 }
 
 TEST_CASE("zone-only grid: a mesh with contours is refused without a picture, with the picture message",
