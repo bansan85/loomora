@@ -2222,6 +2222,7 @@ NAILS_SCENARIOS = (
             {"invoke": "nails.save-button", "timeout_ms": 10000},
             {"go": "shell.nav-compute"},
             {"set": "compute.composition-combo", "value": "Test"},
+            {"set": "compute.spool-list", "value": "Spool 1"},
             {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
             {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
             {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
@@ -2241,6 +2242,7 @@ NAILS_SCENARIOS = (
             {"invoke": "nails.save-button", "timeout_ms": 10000},
             {"go": "shell.nav-compute"},
             {"set": "compute.composition-combo", "value": "Test solid"},
+            {"set": "compute.spool-list", "value": "Spool 1"},
             {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
             {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
             {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
@@ -2463,6 +2465,7 @@ NAILS_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room saved", "timeout_ms": 10000},
             {"go": "shell.nav-compute"},
             {"set": "compute.composition-combo", "value": "Test"},
+            {"set": "compute.spool-list", "value": "Spool 1"},
             {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
             {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
             {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000}
