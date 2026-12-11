@@ -504,9 +504,12 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             if (settings == null)
                 return (null, "The settings could not be read.");
 
+            long thumbnailSize = Native.PathJobThumbnailPng(_job, null, (nuint)0);
+            if (thumbnailSize < 0)
+                return (null, "The thumbnail could not be drawn: " + ProjectSession.CodeText((int)thumbnailSize));
             byte[]? thumbnail = ReadBytes((buffer, capacity) => Native.PathJobThumbnailPng(_job, buffer, capacity));
             if (thumbnail == null)
-                return (null, "The thumbnail could not be drawn: the drawing is too large to save.");
+                return (null, "The thumbnail could not be read.");
 
             byte[] message = new byte[512];
             long needed;
