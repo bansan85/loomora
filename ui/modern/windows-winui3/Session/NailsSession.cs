@@ -406,7 +406,7 @@ internal sealed class NailsSession
             (uint)draft.FrameId,
             (uint)draft.LayoutId,
             (uint)(draft.ImageId ?? 0),
-            existing?.Geometry ?? new CompositionGeometry(0, false, false, 1, new CompositionPoint(0, 0),
+            existing?.Geometry ?? new CompositionGeometry(0, false, false, 100, new CompositionPoint(0, 0),
                                                           new CompositionCrop(0, 0, 1, 1), "rectangular", "subject"),
             (existing?.Adjustments ?? new CompositionAdjustments(0, 0, 1, 0, null, false, false, "auto"))
                 with { Brightness = draft.Brightness });
