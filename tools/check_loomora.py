@@ -210,6 +210,7 @@ def _load_schemas(schema_dir):
     for k in ("layout", "nails"):
         s = copy.deepcopy(lay["definitions"][k])
         s["$schema"] = lay.get("$schema", "")
+        s["definitions"] = copy.deepcopy(lay["definitions"])
         out[k] = s
     _schema_cache[key] = out
     return out
@@ -1526,7 +1527,10 @@ class Checker(object):
         (want,) = struct.unpack_from("<I", data, len(data) - 4)
         if zlib.crc32(data[:-4]) & 0xFFFFFFFF != want:
             return bad("seq.crc", "CRC-32 expected %08x found %08x" % (want, zlib.crc32(data[:-4]) & 0xFFFFFFFF))
+        if data[5] & ~5:
+            return bad("seq.header", "reserved header flag set (flags %02x)" % data[5])
         levels = bool(data[5] & 1)
+        kinds = bool(data[5] & 4)
         if levels != bool(r["levels"]):
             bad("seq.header", "header levels flag is %s, result.levels is %s" % (levels, r["levels"]))
         end = len(data) - 4
@@ -1578,6 +1582,12 @@ class Checker(object):
             if levels:
                 if p >= end:
                     return bad("seq.count", "header says %d records but the data ends after %d" % (count, recs))
+                p += 1
+            if kinds:
+                if p >= end:
+                    return bad("seq.count", "header says %d records but the data ends after %d" % (count, recs))
+                if data[p] > 2:
+                    return bad("seq.header", "record %d: unknown string kind %d" % (recs, data[p]))
                 p += 1
             if typ == 3:
                 return bad("seq.record", "record %d: reserved type 3" % recs)

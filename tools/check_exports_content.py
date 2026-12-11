@@ -109,8 +109,11 @@ def decode_sequence(data, levels, spools):
     """The steps of a sequence.bin (project-format.md section 5.1): header, count, records, CRC-32."""
     if data[:4] != b"LMSQ" or data[4:5] != b"\x01":
         raise UsageError("sequence.bin does not start with LMSQ and version 1")
+    if data[5] & ~5:
+        raise UsageError("sequence.bin: a reserved header flag is set")
     if bool(data[5] & 1) != bool(levels):
         raise UsageError("sequence.bin: its levels bit differs from the result")
+    kinds = bool(data[5] & 4)
     if struct.unpack("<I", data[-4:])[0] != zlib.crc32(data[:-4]) & 0xFFFFFFFF:
         raise UsageError("sequence.bin: the CRC-32 does not match")
     count, pos = varint_at(data, 6)
@@ -122,6 +125,10 @@ def decode_sequence(data, levels, spools):
         level = 0
         if levels:
             level = data[pos]
+            pos += 1
+        if kinds:
+            if data[pos] > 2:
+                raise UsageError("sequence.bin: step %d has the unknown string kind %d" % (number, data[pos]))
             pos += 1
         index = flags >> 3
         if index == 31:
