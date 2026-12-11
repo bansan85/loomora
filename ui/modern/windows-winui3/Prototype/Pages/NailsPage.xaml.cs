@@ -260,9 +260,9 @@ public sealed partial class NailsPage : Page
         _picture = ChosenImage is ImageItem picture ? KindOf(picture) : PictureKind.None;
         _shape = ShapeRectangle;
         _fill = composition.Fill;
-        _densityMethod = DensityBlue;
-        _motifPattern = MotifHatching;
         _seed = composition.Seed ?? NewSeed();
+        _densityMethod = composition.DensityMethod ?? DensityBlue;
+        _motifPattern = composition.MotifPattern ?? MotifHatching;
         ShowNumbers(StoredZone, composition);
         OpenWizard();
     }

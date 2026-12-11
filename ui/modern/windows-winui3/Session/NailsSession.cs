@@ -19,7 +19,8 @@ internal sealed record ZoneSummary(int Id, string Name, int FrameId, double Offs
 // A composition of a support. Fill is the UI name of its fill, or empty when it holds none. ImageId is null when the
 // composition has no picture. Count and Seed are null when it holds no fill. DiameterMm and MinDistanceMm come from its zone.
 internal sealed record CompositionSummary(int Id, string Name, int FrameId, int LayoutId, int? ImageId, string Fill, bool Dependent,
-                                          int? Count, double DiameterMm, double MinDistanceMm, double Brightness, string? Seed);
+                                          int? Count, double DiameterMm, double MinDistanceMm, double Brightness, string? Seed,
+                                          string? DensityMethod, string? MotifPattern);
 
 // One fill for a picture type. Reason is empty when the fill is allowed, else the refusal shown beside it.
 internal sealed record FillAvailability(string Fill, bool Allowed, string Reason, bool Dependent);
@@ -96,7 +97,8 @@ internal sealed class NailsSession
             list.Add(new CompositionSummary((int)(composition.Id ?? 0u), composition.Name, (int)composition.Frame,
                                             (int)composition.Layout, composition.Image == 0 ? null : (int?)composition.Image,
                                             name, IsDependent(name), fill?.Count, zone.NailDiameterMm, zone.MinDistanceMm,
-                                            composition.Adjustments.Brightness, fill?.Seed));
+                                            composition.Adjustments.Brightness, fill?.Seed, fill?.DensityMethod,
+                                            fill?.Motif == null ? null : MotifPatternOf(fill.Motif)));
         }
         return list;
     }
