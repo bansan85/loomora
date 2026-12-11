@@ -74,6 +74,10 @@ Targets zones_of(Placement placement);
 // given false; never for a photograph, or when the picture type is not in params_json. Only the mesh placement reads it.
 bool contours_on(const Params &params);
 
+// True when the placement needs a picture: edge, density, and a mesh with contours (contours_on). The outline and the
+// mesh without contours (the zone-only grid) run without one.
+bool needs_picture(const Params &params);
+
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
 // Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and
 // LOOMORA_ERR_INVALID for a NULL text. Nothing is clamped or repaired.
