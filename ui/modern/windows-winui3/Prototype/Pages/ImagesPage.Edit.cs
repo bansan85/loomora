@@ -1,7 +1,7 @@
 // The editor of a picture of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
 // the editor, in the page itself (as the Supports page does): the name, the picture, its type. The person renames the
 // image, changes the type, or replaces the picture with another file (Replace image: the new picture is decoded and
-// detected at once; its detected type fills the type field, and its detected mode is stored with it). Save stores what
+// detected at once; its detected type fills the type field, and its detected mode is stored with it). OK stores what
 // changed and goes back to the list: the replacement goes through loomora_editor_replace_image, a new name or colour
 // mode through loomora_editor_replace_item, both through the dependents dialog (a new name never asks; results that use
 // the picture are removed after the person confirms a new colour mode or picture); the type goes to compute.json
@@ -148,13 +148,13 @@ public sealed partial class ImagesPage
     }
 
     // The problem shown (the name's first, then the replacement's), and the state of the controls: they follow the
-    // reason editing is blocked (read-only project, another operation). Save stays disabled while the name is refused or
+    // reason editing is blocked (read-only project, another operation). OK stays disabled while the name is refused or
     // a picture is being chosen.
     private void ApplyEditorState()
     {
         string? reason = Blocked();
         string? nameProblem = NameProblem(EditNameBox.Text);
-        EditProblemText.Text = nameProblem ?? _replaceProblem ?? string.Empty;
+        SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? string.Empty);
         SetTextOrCollapse(EditImageText, _replacement == null ? string.Empty : "New picture: " + _replacement.FileName);
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
