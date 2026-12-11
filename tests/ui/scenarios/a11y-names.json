@@ -38,6 +38,7 @@
     {"invoke": "supports.support1-actions-button"},
     {"invoke": "supports.edit-menu-item"},
     {"expect_named": "window"},
+    {"set": "shape.width-number", "value": 0},
     {"expect_live": "supports.shape-problem-notice", "setting": "assertive"},
     {"expect_live": "supports.read-only-notice", "setting": "polite"},
     {"expect_live": "supports.planned-notice", "setting": "polite"},
