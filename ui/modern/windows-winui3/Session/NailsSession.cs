@@ -51,6 +51,8 @@ internal sealed class NailsSession
     // The UI names of the fills, in the order of the page.
     private static readonly string[] FillNames = { "outline", "grid", "edge", "density", "motif", "mesh" };
     private const string DefaultComputedName = "Computed nails";
+    // The refusal of a draft whose fill is not one of the six (an empty fill included): the native fill check would throw for it.
+    private const string NoFillReason = "Choose a fill: outline, grid, edge, density, motif or mesh.";
     // The size of the buffer the native fill check writes its reason to (NUL-terminated, truncated to this size).
     private const int ReasonCapacity = 256;
 
@@ -123,6 +125,8 @@ internal sealed class NailsSession
     public async Task<FillRunResult> RunFillAsync(CompositionDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (!FillNames.Contains(draft.Fill))
+            return Refused(NoFillReason);
         string? picture = PictureTypeOf(draft.ImageId);
         if (picture == null)
             return Refused("The picture type of the image cannot be read.");
@@ -201,6 +205,8 @@ internal sealed class NailsSession
     public async Task<SaveResult> SaveCompositionAsync(CompositionDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (!FillNames.Contains(draft.Fill))
+            return new SaveResult(false, NoFillReason);
         string? picture = PictureTypeOf(draft.ImageId);
         if (picture == null)
             return new SaveResult(false, "The picture type of the image cannot be read.");

@@ -26,6 +26,7 @@ public sealed partial class NailsPage : Page
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string NumbersNeeded = "Type a number in every field of the wizard.";
     private const string NoSupport = "Choose a support first.";
+    private const string NoFill = "Choose a fill in step 3.";
     private const string NoPictureOfKind = "The Images page has no picture of this kind.";
     private const string NewZoneName = "Zone";
     private const double TwoColumnsMinWidth = 960;

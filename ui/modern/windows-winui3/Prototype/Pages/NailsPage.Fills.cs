@@ -84,6 +84,7 @@ public sealed partial class NailsPage
 
     private static string FillLabel(string fill) => fill switch
     {
+        "" => "none",
         FillOutline => "Outline",
         FillGrid => "Grid",
         FillEdge => "Along the contour",
@@ -116,7 +117,8 @@ public sealed partial class NailsPage
     }
 
     // The reason a fill cannot be chosen for the chosen picture kind, or null when it can.
-    private string? FillRefusal(string fill) => AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
+    private string? FillRefusal(string fill) =>
+        fill.Length > 0 && AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
 
     // Enables the fills that the picture kind allows. Each fill shows its storage badge. A disabled one gives its reason.
     private void ShowFills()
@@ -189,6 +191,8 @@ public sealed partial class NailsPage
     {
         if (ChosenFrame == null)
             return NoSupport;
+        if (_fill.Length == 0)
+            return NoFill;
         return NumbersFilled() ? null : NumbersNeeded;
     }
 
