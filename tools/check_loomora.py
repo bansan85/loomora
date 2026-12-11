@@ -407,8 +407,8 @@ def reader_code(key, keyword, path):
     return schema_code(keyword)
 
 
-# Fills each picture type allows (specs/011-nails-wizard/contracts/nails-format.md, section 2). The fill of a mesh
-# with contours is "mesh_contours" (tasks.md, fixed names A).
+# Fills each picture type allows (docs/implementation/specs/011-nails-wizard/contracts/nails-format.md, section 2).
+# The fill of a mesh with contours is "mesh_contours" (docs/implementation/specs/011-nails-wizard/tasks.md, section A).
 FILLS_BY_PICTURE = {
     "photograph": frozenset(["outline", "grid", "edge", "density"]),
     "solid_shapes": frozenset(["outline", "grid", "edge", "density", "mesh_contours", "motif"]),
