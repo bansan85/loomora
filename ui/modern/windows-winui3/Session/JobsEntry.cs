@@ -135,8 +135,6 @@ internal static class JobsEntry
     private static readonly string[] NailKindNames = { "boundary", "exclusion_boundary", "interior" };
 
     private const string Unchanged = "The project is unchanged.";
-    private const string MissingRunNails =
-        "The nails of this composition are not computed for its saved fill. Run its fill on the Nails page and save the composition.";
 
     // One change of the entry at a time: a change reads the entry, awaits the editor and the check, then stores.
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
@@ -278,23 +276,8 @@ internal static class JobsEntry
     internal static bool ReadsPicture(ComputeNailsParams fill) =>
         fill.Placement is PlacementEdge or PlacementDensity or PlacementMotif || (fill.Placement == PlacementMesh && fill.Contours);
 
-    // The request of Compute path for a composition, with the nails of its picture-dependent fill in the `nails` member
-    // (spec 011 Q5, T013). The request is unchanged for a fill that reads no picture. Null with the reason when the nails
-    // of the saved fill are not held (NailsSession.SavedRunNails).
-    public static (string? Request, string? Refusal) WithRunNails(ProjectSession session, string? request,
-                                                                  CompositionParams composition)
-    {
-        if (request == null || CompositionFill(session, composition) is not ComputeNailsParams fill || !ReadsPicture(fill))
-            return (request, null);
-        IReadOnlyList<Native.LoomoraNail>? nails = NailsSession.SavedRunNails(composition.Id ?? 0u);
-        if (nails == null || JsonNode.Parse(request) is not JsonObject path)
-            return (null, MissingRunNails);
-        path["nails"] = NailsArray(nails);
-        return (path.ToJsonString(), null);
-    }
-
     // The nails of the `nails` member: each nail in the layout form of nails.json (id, x, y, diameter, kind), as the codec reads it.
-    private static JsonArray NailsArray(IReadOnlyList<Native.LoomoraNail> nails)
+    internal static JsonArray NailsArray(IReadOnlyList<Native.LoomoraNail> nails)
     {
         var array = new JsonArray();
         foreach (Native.LoomoraNail nail in nails)

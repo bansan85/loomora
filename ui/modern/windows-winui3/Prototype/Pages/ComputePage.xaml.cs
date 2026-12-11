@@ -17,6 +17,7 @@ using System.Text;
 using System.Text.Json;
 using System.ComponentModel;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -101,6 +102,10 @@ public sealed partial class ComputePage : Page
     private int _previewTicket;
     private (uint Layout, int Handles, int Nails)? _nailPositionsKey;
     private Dictionary<uint, (double X, double Y)>? _nailPositions;
+    private NailsSession? _nails;
+
+    // The session of the Nails page, which runs the fill of a dependent composition for its request (WithRunNailsAsync).
+    private NailsSession Nails => _nails ??= new NailsSession(Session, XamlRoot);
 
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
@@ -823,9 +828,10 @@ public sealed partial class ComputePage : Page
         CompositionParams? composition = SelectedComposition;
         if (composition == null)
             return ChooseComposition;
-        (string? request, string? missing) = JobsEntry.WithRunNails(
-            Session, PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition), composition);
-        return missing ?? Problem() ?? (request == null ? null : await PathComputationSession.ValidateAsync(Session, request));
+        (string? request, string? refusal) = await Nails.WithRunNailsAsync(
+            PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition), composition,
+            CancellationToken.None);
+        return refusal ?? Problem() ?? (request == null ? null : await PathComputationSession.ValidateAsync(Session, request));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
@@ -872,10 +878,16 @@ public sealed partial class ComputePage : Page
             return;
         }
         CompositionParams? composition = SelectedComposition;
-        string? request = composition == null ? null
-            : JobsEntry.WithRunNails(Session, PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition), composition).Request;
-        if (composition == null || request == null)
+        if (composition == null)
         {
+            UpdateJob();
+            return;
+        }
+        (string? request, string? runRefusal) = await Nails.WithRunNailsAsync(
+            PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition), composition, CancellationToken.None);
+        if (request == null)
+        {
+            _refusal = runRefusal;
             UpdateJob();
             return;
         }
