@@ -349,6 +349,24 @@ public sealed partial class SupportsPage : Page
         EditorGrid.ColumnSpacing = twoColumns ? 24 : 0;
         StageHost.Height = twoColumns ? double.NaN : StackedStageHeight;
         StageRow.Height = twoColumns ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        ApplyFieldLayout(!twoColumns);
+    }
+
+    // Narrow: each label is on the left of its field, one row per field, which takes less height. Wide: each label is above its
+    // field. The shape fields are placed by the shape panel.
+    private void ApplyFieldLayout(bool beside)
+    {
+        ShapeConfigPanel.PlaceLabelled(NameRow, NameBox, beside);
+        ShapeConfigPanel.PlaceLabelled(ColourRow, ColourButton, beside);
+        ShapeConfigPanel.PlaceLabelled(ZoneSupportRow, ZoneSupportBox, beside);
+        ShapeConfigPanel.PlaceLabelled(ZoneXRow, ZoneXFrame, beside);
+        ShapeConfigPanel.PlaceLabelled(ZoneYRow, ZoneYFrame, beside);
+        // The zone X and Y fields share a row when wide, and are stacked when narrow.
+        Grid.SetRow(ZoneYRow, beside ? 1 : 0);
+        Grid.SetColumn(ZoneYRow, beside ? 0 : 1);
+        ZoneFields.RowSpacing = beside ? 16 : 0;
+        ZoneFields.ColumnSpacing = beside ? 0 : 16;
+        SupportShape.SetLabelsBeside(beside);
     }
 
     // ---- saving and removing ----

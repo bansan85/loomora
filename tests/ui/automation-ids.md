@@ -537,7 +537,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), the header of the box, set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), the label of the box (a text above it, on its left when narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |

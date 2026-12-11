@@ -60,7 +60,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
             : null;
     }
 
-    // The header of the shape box, which is also its accessible name. The page that hosts the panel sets it: "Initial shape" on
+    // The label of the shape box, which is also its accessible name. The page that hosts the panel sets it: "Initial shape" on
     // the Nail layouts page, "Shape" otherwise.
     public string ShapeHeader
     {
@@ -109,9 +109,42 @@ internal sealed partial class ShapeConfigPanel : UserControl
         set
         {
             _showShape = value;
-            if (ShapeBox != null)
-                ShapeBox.Visibility = Show(value);
+            if (ShapeRow != null)
+                ShapeRow.Visibility = Show(value);
         }
+    }
+
+    // Narrow (beside): each label is on the left of its field, one row per field. Wide: each label is above its field, and the
+    // width and the height share a row. Set by the page that hosts the panel.
+    public void SetLabelsBeside(bool beside)
+    {
+        PlaceLabelled(ShapeRow, ShapeBox, beside);
+        PlaceLabelled(WidthRow, WidthFrame, beside);
+        PlaceLabelled(HeightRow, HeightFrame, beside);
+        PlaceLabelled(DiameterRow, DiameterFrame, beside);
+        PlaceLabelled(SideRow, SideFrame, beside);
+        PlaceLabelled(SidesRow, SidesFrame, beside);
+        PlaceLabelled(PointsRow, PointsFrame, beside);
+        PlaceLabelled(InnerRow, InnerFrame, beside);
+        PlaceLabelled(PetalsRow, PetalsFrame, beside);
+        PlaceLabelled(CurveRow, CurveBox, beside);
+        PlaceLabelled(CrescentRow, CrescentFrame, beside);
+        PlaceLabelled(OffsetRow, OffsetFrame, beside);
+        PlaceLabelled(CornerRow, CornerFrame, beside);
+        PlaceLabelled(ExponentRow, ExponentFrame, beside);
+        Grid.SetRow(HeightRow, beside ? 1 : 0);
+        Grid.SetColumn(HeightRow, beside ? 0 : 1);
+        SizePanel.RowSpacing = beside ? 16 : 0;
+    }
+
+    // Places a field in its label row (the label is at (0, 0)): under the label, or at (0, 1) beside it. The gap between the label
+    // and the field is 4 px under the label and 16 px beside it. The Supports page places its own fields with it too.
+    internal static void PlaceLabelled(Grid row, FrameworkElement field, bool beside)
+    {
+        Grid.SetRow(field, beside ? 0 : 1);
+        Grid.SetColumn(field, beside ? 1 : 0);
+        row.ColumnSpacing = beside ? 16 : 0;
+        row.RowSpacing = beside ? 0 : 4;
     }
 
     // Loads a spec into the fields, with their defaults for the details the spec does not give.
@@ -164,7 +197,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     private void ApplyShapeHeader()
     {
-        ShapeBox.Header = _shapeHeader;
+        ShapeLabel.Text = _shapeHeader;
         AutomationProperties.SetName(ShapeBox, _shapeHeader);
     }
 
@@ -285,24 +318,30 @@ internal sealed partial class ShapeConfigPanel : UserControl
         return (int)Math.Round(Number(box, fallback));
     }
 
-    // Shows only the fields of the chosen shape. A hidden field collapses with its frame, so it takes no room.
+    // Shows only the fields of the chosen shape. A hidden field collapses with its label, so it takes no room.
     private void ShowFields(string shape)
     {
         bool singleSize = UsesShorterSide(shape);
-        WidthFrame.Visibility = Show(!singleSize);
-        HeightFrame.Visibility = Show(!singleSize);
-        DiameterFrame.Visibility = Show(singleSize && shape != "Square");
-        SideFrame.Visibility = Show(shape == "Square");
-        SidesFrame.Visibility = Show(shape == "Regular polygon");
-        PointsFrame.Visibility = Show(shape == "Star");
-        InnerFrame.Visibility = Show(shape == "Star");
-        PetalsFrame.Visibility = Show(shape == "Clover");
-        CurveBox.Visibility = Show(shape == "Clover");
-        CrescentFrame.Visibility = Show(shape == "Crescent moon");
-        OffsetFrame.Visibility = Show(shape == "Crescent moon");
-        CornerFrame.Visibility = Show(shape == "Rectangle" || shape == "Square");
-        ExponentFrame.Visibility = Show(shape == "Drop");
+        ShowField(WidthRow, WidthFrame, !singleSize);
+        ShowField(HeightRow, HeightFrame, !singleSize);
+        ShowField(DiameterRow, DiameterFrame, singleSize && shape != "Square");
+        ShowField(SideRow, SideFrame, shape == "Square");
+        ShowField(SidesRow, SidesFrame, shape == "Regular polygon");
+        ShowField(PointsRow, PointsFrame, shape == "Star");
+        ShowField(InnerRow, InnerFrame, shape == "Star");
+        ShowField(PetalsRow, PetalsFrame, shape == "Clover");
+        CurveRow.Visibility = Show(shape == "Clover");
+        ShowField(CrescentRow, CrescentFrame, shape == "Crescent moon");
+        ShowField(OffsetRow, OffsetFrame, shape == "Crescent moon");
+        ShowField(CornerRow, CornerFrame, shape == "Rectangle" || shape == "Square");
+        ShowField(ExponentRow, ExponentFrame, shape == "Drop");
         FreeShapeHint.Visibility = Show(shape == FreeSilhouette);
+    }
+
+    // The frame of a field collapses with its row too: FieldGate checks only the fields whose frame is visible.
+    private static void ShowField(Grid row, Border frame, bool shown)
+    {
+        row.Visibility = frame.Visibility = Show(shown);
     }
 
     // The shape and the values of the fields as they are now, without a check.
