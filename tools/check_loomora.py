@@ -2088,7 +2088,7 @@ def selftest():
                 "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
                 "fit": "rectangular", "centring": "subject"}
     adjustments = {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True, "invert": False,
-                   "invert_mode": "auto", "type": "photograph"}
+                   "invert_mode": "auto"}
     image_adjustments = dict(adjustments, threshold=128, mode="gray")
     composition = {"name": "P", "frame": 0, "layout": 0, "image": 0, "geometry": geometry, "adjustments": adjustments}
 

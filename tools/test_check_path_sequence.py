@@ -66,16 +66,23 @@ def varint(value):
             return bytes(out)
 
 
-def sequence_bin(records, levels=False):
-    """Entry bytes for records (nail, type, rotation, spool index < 31), with the CRC-32 at the end."""
+def sequence_bin(records, levels=False, kinds=None, flags=None):
+    """Entry bytes for records (nail, type, rotation, spool index < 31), with the CRC-32 at the end.
+
+    kinds is a list with one kind byte per record (header bit 2), or None for no kind byte. flags
+    replaces the header flags byte (to craft reserved bits)."""
+    if flags is None:
+        flags = (1 if levels else 0) | (4 if kinds is not None else 0)
     body = bytearray(b"LMSQ")
-    body += bytes([1, 1 if levels else 0])
+    body += bytes([1, flags])
     body += varint(len(records))
-    for nail, typ, rotation, spool in records:
+    for index, (nail, typ, rotation, spool) in enumerate(records):
         body += varint(nail)
         body.append((rotation & 1) | (typ << 1) | (spool << 3))
         if levels:
             body.append(0)
+        if kinds is not None:
+            body.append(kinds[index])
     body += struct.pack("<I", zlib.crc32(bytes(body)) & 0xFFFFFFFF)
     return bytes(body)
 
@@ -176,6 +183,36 @@ class CheckPathSequenceTest(unittest.TestCase):
         proc = run_checker(project)
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("CRC-32", proc.stdout + proc.stderr)
+
+    def test_kind_byte_after_each_record_is_skipped(self):
+        self.require_docs()
+        sequence = sequence_bin(VALID, kinds=[0, 1, 2])
+        project = write_project(self.tmp, VALID, sequence=sequence)
+        proc = run_checker(project)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_kind_byte_with_levels_is_skipped(self):
+        self.require_docs()
+        sequence = sequence_bin(VALID, levels=True, kinds=[0, 0, 0])
+        project = write_project(self.tmp, VALID, sequence=sequence)
+        proc = run_checker(project)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_unknown_kind_is_reported(self):
+        self.require_docs()
+        project = write_project(self.tmp, VALID, sequence=sequence_bin(VALID, kinds=[0, 3, 0]))
+        proc = run_checker(project)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("kind 3", proc.stdout + proc.stderr)
+
+    def test_reserved_header_bits_are_refused(self):
+        self.require_docs()
+        for flags in (2, 8, 0x80, 4 | 2):
+            sequence = sequence_bin(VALID, flags=flags)
+            project = write_project(self.tmp, VALID, sequence=sequence)
+            proc = run_checker(project)
+            self.assertEqual(proc.returncode, 1, "%02x: %s" % (flags, proc.stdout + proc.stderr))
+            self.assertIn("reserved header flags", proc.stdout + proc.stderr)
 
     def test_missing_docs_submodule_exits_2(self):
         # A copy of the checker in a tree without docs/: the contract cannot be found.
