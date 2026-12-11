@@ -1,6 +1,6 @@
 {
   "name": "compute-quality-no-contrast",
-  "description": "Quality and engine of the Compute path page: the Contrast number box (compute.contrast-number) is removed, because it duplicated the Contrast of the Composition page, which is removed with the page (ADR 0044), and is not part of the model. The Transparency number box (compute.transparency-number) is removed too: the job takes the opacity of its spool (Opacity on the Spools page). The other controls of the section stay (compute.resolution-combo, compute.engine-combo).",
+  "description": "Quality and engine of the Compute path page: the Contrast number box (compute.contrast-number) is removed, because it duplicated the Contrast of the Composition page, which is removed with the page (ADR 0044), and is not part of the model. The Transparency number box (compute.transparency-number) is removed too: the job takes the opacity of its spool (Opacity in the Spools section of this page, saved in the spool). The other controls of the section stay (compute.resolution-combo, compute.engine-combo).",
   "assumptions": [
     "tests/ui/fixtures/path/path-unsaved.loomora is the fixture of compute-quality-derived-diameter (one spool, Cotton thread, of 0.3 mm; one image named Photo; a compute.json with the picture type only), written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes)",
     "the Quality and engine expander is collapsed by default, so its content is not in the tree until it is opened: invoke on its section id opens it, as in compute-engine-auto-cpu.json",

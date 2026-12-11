@@ -125,14 +125,6 @@
                                    AutomationProperties.HelpText="The weaving stops when this length is used up."
                                    AutomationProperties.AutomationId="spools.length-number" />
                         </Border>
-                        <Border x:Name="OpacityFrame" Style="{StaticResource FieldFrame}">
-                            <NumberBox x:Name="OpacityBox" Header="Opacity" Value="1" SmallChange="0.05"
-                                   SpinButtonPlacementMode="Compact" Width="160"
-                                   ToolTipService.ToolTip="1 = 100 % opaque, 0 = 100 % transparent"
-                                   AutomationProperties.Name="Opacity"
-                                   AutomationProperties.HelpText="How much of the picture one string covers, from 0.001 to 1."
-                                   AutomationProperties.AutomationId="spools.opacity-number" />
-                        </Border>
                     </StackPanel>
 
                     <Button x:Name="SaveButton" Content="OK" Style="{StaticResource AccentButtonStyle}" Tag="window"

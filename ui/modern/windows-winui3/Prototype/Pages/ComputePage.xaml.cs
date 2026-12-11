@@ -5,6 +5,7 @@
 // error threshold, start nail, resolution, engine, seed,
 // comparison, the composition, the spools, and the name of the result) are edited here, validated the way
 // the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
+// The opacity of the first spool chosen is edited here too and saved in that spool (ADR 0040); compute.json does not hold it.
 // "Start computation" and "Save computation" run and save the path computation (Session/PathComputationSession.cs,
 // spec 006): Start is enabled when the inputs allow a run, Save when a run has stopped with lines and a name. "Stop"
 // is enabled while a run is in progress and ends it after the line being drawn (spec 006 T069). A light project is
@@ -170,7 +171,7 @@ public sealed partial class ComputePage : Page
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        ResultNameBox, CompositionBox, SpoolPicker, FillPatternRadios, HatchAngleBox,
+        ResultNameBox, CompositionBox, SpoolPicker, OpacityBox, FillPatternRadios, HatchAngleBox,
         HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox,
         ResolutionBox, EngineBox,
@@ -291,6 +292,7 @@ public sealed partial class ComputePage : Page
             UpdateAlgorithm();
             UpdateEngine();
             UpdateLayer();
+            UpdateOpacity();
         }
         finally
         {
@@ -481,8 +483,73 @@ public sealed partial class ComputePage : Page
     {
         if (_loading)
             return;
+        UpdateOpacity();
         UpdateJob();
         _ = Save();
+    }
+
+    // ---- the opacity of the spool the job takes ----
+
+    // The first spool chosen is the spool of the job (PageParameters, JobSpool). Its opacity is shown in the field, which is
+    // shown only while a spool is chosen. Showing a value saves nothing.
+    private void UpdateOpacity()
+    {
+        SpoolRecord? spool = ChosenSpool();
+        bool loading = _loading;
+        _loading = true;
+        try
+        {
+            OpacityFrame.Visibility = Show(spool != null);
+            OpacityBox.Value = spool?.Opacity ?? double.NaN;
+        }
+        finally
+        {
+            _loading = loading;
+        }
+    }
+
+    // A valid value is saved in the spool at once. A value out of range is flagged by the gate (FieldGate) and not saved.
+    private void Opacity_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_loading || FieldRules.Opacity.Problem(OpacityBox.Value) != null)
+            return;
+        _ = SaveOpacityAsync();
+    }
+
+    // Saves the opacity in the first spool chosen, as the Spools page saves a spool: the spool is read again from the project,
+    // so that its other members are kept, and the dependents of the change are asked first. A value the spool holds is not written.
+    private async Task SaveOpacityAsync()
+    {
+        SpoolRecord? spool = ChosenSpool();
+        if (spool == null)
+            return;
+        double opacity = Math.Round(OpacityBox.Value, 4);
+        if (opacity == spool.Opacity)
+            return;
+        uint id = spool.Id;
+        string json = SpoolItems.ChangedJson(spool, spool.Name, null, opacity, null, null);
+        SessionResult result = await DependentsDialog.EditAsync(XamlRoot, Session,
+            (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindSpool, id, json, confirm),
+            Native.KindSpool, id, DependentsChange.Change, "Changing the spool \"" + spool.Name + "\"");
+        if (result.Succeeded)
+        {
+            _ = RefreshPreviewAsync();
+            return;
+        }
+        UpdateOpacity(); // the field shows the stored opacity again: a refused or cancelled change is not kept
+        if (!result.Cancelled)
+            Notice.Error("Save the opacity", result.Reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
+                         "Change the opacity, then try again.");
+    }
+
+    // The first spool chosen, read from the project as it stands; null when none is chosen.
+    private SpoolRecord? ChosenSpool()
+    {
+        SpoolItem? chosen = SpoolPicker.SelectedItems.OfType<SpoolItem>().FirstOrDefault();
+        if (chosen == null)
+            return null;
+        uint id = chosen.Id;
+        return SpoolItems.Read(Session).FirstOrDefault(record => record.Id == id);
     }
 
     // The name of the result is saved as it is typed; an empty name is not stored, a name over 256 bytes is refused.
@@ -732,6 +799,7 @@ public sealed partial class ComputePage : Page
     // The number fields and their rules. A field of a pattern or of an algorithm that is not chosen is not checked, as it is not saved.
     private void RegisterFields()
     {
+        _gate.Add(OpacityBox, OpacityFrame, FieldRules.Opacity.Problem);
         _gate.Add(HatchAngleBox, HatchAngleFrame, FieldRules.HatchingAngle("Hatching angle (degrees)").Problem,
                   () => FillPatternChosen() == JobsEntry.HatchingPattern);
         _gate.Add(HatchStepBox, HatchStepFrame, FieldRules.HatchingStep("Hatching step (mm)").Problem,

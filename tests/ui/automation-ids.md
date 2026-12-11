@@ -221,7 +221,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 
 ## Spools (`spools.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
+Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity of a spool is set on the Compute path page (`compute.opacity-number`).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -239,7 +239,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | SpoolIcon `SpoolPreview` | `spools.colour-preview` | Image | Colour preview |
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
-| NumberBox `OpacityBox` | `spools.opacity-number` | Spinner/Edit | Opacity |
 | Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
 
 ## Network (`network.`)
@@ -301,6 +300,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its picture, support and nail layout are those of the composition) |
 | TextBlock `CompositionSummaryText` | `compute.composition-summary` | Text | the text itself: the name, the support, the layout and the crop of the chosen composition (collapsed without one) |
 | ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
+| NumberBox `OpacityBox` | `compute.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
 | TextBlock `JobText` | `compute.job-text` | Text | Job summary |
 | TextBlock `ReadyText` | `compute.ready-text` | Text | The reason Start computation is disabled (its text is its accessible name) |
 | Button `StartButton` | `compute.start-computation-button` | Button | Start computation (disabled: the name ends with the reason of `compute.ready-text`) |
@@ -341,7 +341,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
 | NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `compute.problem-text` | Text | Value not saved |
-| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
 | TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
