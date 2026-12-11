@@ -131,8 +131,14 @@ internal static class JobsEntry
     internal const string PlacementDensity = "density";
     internal const string PlacementMesh = "mesh";
     internal const string PlacementMotif = "motif";
-    // The kind tokens of a nail in the layout form (NailKind order in core/src/format/model/layout.hpp).
-    private static readonly string[] NailKindNames = { "boundary", "exclusion_boundary", "interior" };
+    // The kind token of a nail in the layout form, from the kind of a loomora_nail: 1 boundary, 2 exclusion boundary, 3 interior.
+    private static string NailKindName(uint kind) => kind switch
+    {
+        1 => "boundary",
+        2 => "exclusion_boundary",
+        3 => "interior",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The nail kind is not 1, 2 or 3."),
+    };
 
     private const string Unchanged = "The project is unchanged.";
 
@@ -288,7 +294,7 @@ internal static class JobsEntry
                 ["x"] = nail.X,
                 ["y"] = nail.Y,
                 ["diameter"] = nail.Diameter,
-                ["kind"] = NailKindNames[(int)nail.Kind],
+                ["kind"] = NailKindName(nail.Kind),
             });
         }
         return array;
