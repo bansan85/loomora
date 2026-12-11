@@ -41,6 +41,11 @@
                 <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
             </StackPanel>
         </DataTemplate>
+        <!-- The label of a field: above the field, or on its left when the page is narrow (ApplyFieldLayout). -->
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is one column. The editor has the stage (the support
@@ -98,8 +103,10 @@
 
         <!-- The picker of the shape of a new support (2D of Add support): one tile per shape, up to five to a row. Back returns to the list. -->
         <ScrollViewer x:Name="PickerScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollMode="Disabled" AutomationProperties.AutomationId="supports.shape-picker">
-            <!-- The content gets the width of the page, up to MaxWidth: five tiles of 144 px plus the padding. -->
+                      HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                      AutomationProperties.AutomationId="supports.shape-picker">
+            <!-- The content gets the width of the page, up to MaxWidth: five tiles of 144 px plus the padding. The tiles share
+                 the width they get (ShapeTiles_SizeChanged). -->
             <StackPanel Padding="24" Spacing="24" MaxWidth="768" HorizontalAlignment="Left">
                 <Button Tag="window" Click="PickerBack_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to the supports"
@@ -110,16 +117,16 @@
                 <TextBlock Text="Choose the shape of the new support." Style="{StaticResource Lead}" />
                 <!-- One tile per shape, in the order of the shape box. The pictograms are literal Path data: no XAML
                      is parsed at run time. -->
-                <ItemsControl x:Name="ShapeTiles"
+                <ItemsControl x:Name="ShapeTiles" SizeChanged="ShapeTiles_SizeChanged"
                               AutomationProperties.Name="Shapes of a new support"
                               AutomationProperties.AutomationId="supports.shape-picker-grid">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <ItemsWrapGrid ItemWidth="144" ItemHeight="144" />
+                            <ItemsWrapGrid ItemHeight="144" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                    <Button Tag="window" CommandParameter="Circle" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Circle" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Circle"
                             AutomationProperties.AutomationId="supports.shape-circle">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -129,8 +136,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Ellipse" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Ellipse" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Ellipse"
                             AutomationProperties.AutomationId="supports.shape-ellipse">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -140,8 +147,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Rectangle" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Rectangle" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Rectangle"
                             AutomationProperties.AutomationId="supports.shape-rectangle">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -151,8 +158,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Square" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Square" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Square"
                             AutomationProperties.AutomationId="supports.shape-square">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -162,8 +169,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Regular polygon" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Regular polygon" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Regular polygon"
                             AutomationProperties.AutomationId="supports.shape-regular-polygon">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -173,8 +180,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Heart" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Heart" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Heart"
                             AutomationProperties.AutomationId="supports.shape-heart">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -184,8 +191,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Drop" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Drop" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Drop"
                             AutomationProperties.AutomationId="supports.shape-drop">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -195,8 +202,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Star" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Star" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Star"
                             AutomationProperties.AutomationId="supports.shape-star">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -206,8 +213,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Clover" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Clover" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Clover"
                             AutomationProperties.AutomationId="supports.shape-clover">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -217,8 +224,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="window" CommandParameter="Crescent moon" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left"
+                    <Button Tag="window" CommandParameter="Crescent moon" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"
+                            HorizontalAlignment="Stretch"
                             AutomationProperties.Name="Crescent moon"
                             AutomationProperties.AutomationId="supports.shape-crescent-moon">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -228,8 +235,8 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="CsvShapeTile" Tag="window" CommandParameter="CSV coordinates" Click="ShapeTile_Click" Width="132" Height="132"
-                            HorizontalAlignment="Left" IsEnabled="False"
+                    <Button x:Name="CsvShapeTile" Tag="window" CommandParameter="CSV coordinates" Click="ShapeTile_Click" Height="132"
+                            Margin="0,0,12,12" HorizontalAlignment="Stretch" IsEnabled="False"
                             AutomationProperties.Name="CSV coordinates"
                             AutomationProperties.AutomationId="supports.shape-csv-coordinates">
                         <StackPanel Spacing="8" HorizontalAlignment="Center">
@@ -283,16 +290,35 @@
                 <ScrollViewer x:Name="OptionsScroll" Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="EditorPanel" Spacing="16" Padding="0,0,12,0">
-                        <TextBox x:Name="NameBox" Header="Name" HorizontalAlignment="Stretch"
-                                 AutomationProperties.Name="Support name"
-                                 AutomationProperties.AutomationId="supports.name-box" />
+                        <Grid x:Name="NameRow" RowSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="NameBox" Grid.Row="1" MinWidth="240" HorizontalAlignment="Stretch"
+                                     AutomationProperties.Name="Support name"
+                                     AutomationProperties.AutomationId="supports.name-box" />
+                        </Grid>
 
                         <!-- The colour of the support, as on the Spools page: the button opens the colour picker, and shows the swatch
                              and the hex text of the colour. -->
-                        <StackPanel Spacing="4" HorizontalAlignment="Left">
-                            <TextBlock Text="Colour" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            <Button x:Name="ColourButton" Tag="window" Click="Colour_Click" MinWidth="200"
-                                    HorizontalContentAlignment="Left"
+                        <Grid x:Name="ColourRow" RowSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+                            <Button x:Name="ColourButton" Grid.Row="1" Tag="window" Click="Colour_Click" MinWidth="200"
+                                    HorizontalAlignment="Left" HorizontalContentAlignment="Left"
                                     AutomationProperties.Name="Colour"
                                     AutomationProperties.HelpText="Opens the colour picker. The support takes the colour you confirm."
                                     AutomationProperties.AutomationId="supports.colour-button">
@@ -303,7 +329,7 @@
                                                AutomationProperties.AutomationId="supports.colour-hex-text" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </Grid>
 
                         <InfoBar x:Name="PlannedBar" Severity="Informational" IsClosable="False" IsOpen="False"
                                  Message="Planned for a later version. Nothing here is connected."
@@ -371,25 +397,67 @@
                                 <!-- The selected zone: the support it excludes (a support of the list, not a loop back to this one)
                                      and its centre. Dragging it in the preview sets the same centre. -->
                                 <StackPanel x:Name="ZoneEditor" Spacing="20" Visibility="Collapsed">
-                                    <ComboBox x:Name="ZoneSupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Left"
-                                              DisplayMemberPath="Name" PlaceholderText="Choose a support"
-                                              SelectionChanged="ZoneSupportBox_SelectionChanged"
-                                              AutomationProperties.Name="Zone support"
-                                              AutomationProperties.HelpText="A support already defined in the list: its shape is copied to the zone."
-                                              AutomationProperties.AutomationId="supports.zone-support-combo" />
-                                    <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <Grid x:Name="ZoneSupportRow" RowSpacing="4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Support" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox x:Name="ZoneSupportBox" Grid.Row="1" MinWidth="240" HorizontalAlignment="Left"
+                                                  DisplayMemberPath="Name" PlaceholderText="Choose a support"
+                                                  SelectionChanged="ZoneSupportBox_SelectionChanged"
+                                                  AutomationProperties.Name="Zone support"
+                                                  AutomationProperties.HelpText="A support already defined in the list: its shape is copied to the zone."
+                                                  AutomationProperties.AutomationId="supports.zone-support-combo" />
+                                    </Grid>
+                                    <!-- The X and Y fields share a row when the page is wide, and are one under the other when it is narrow. -->
+                                    <Grid x:Name="ZoneFields" ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
                                         <!-- No bound here: a position out of range is flagged by its frame and not taken (ShapeFieldRules). -->
-                                        <Border x:Name="ZoneXFrame" Style="{StaticResource FieldFrame}">
-                                            <NumberBox x:Name="ZoneXBox" Header="X (mm from the centre)" Value="0"
-                                                       SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)"
-                                                       AutomationProperties.AutomationId="supports.zone-x-number" />
-                                        </Border>
-                                        <Border x:Name="ZoneYFrame" Style="{StaticResource FieldFrame}">
-                                            <NumberBox x:Name="ZoneYBox" Header="Y (mm from the centre)" Value="0"
-                                                       SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)"
-                                                       AutomationProperties.AutomationId="supports.zone-y-number" />
-                                        </Border>
-                                    </StackPanel>
+                                        <Grid x:Name="ZoneXRow" RowSpacing="4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="X (mm from the centre)" Style="{StaticResource FieldLabel}" />
+                                            <Border x:Name="ZoneXFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                                                <NumberBox x:Name="ZoneXBox" Value="0"
+                                                           SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)"
+                                                           AutomationProperties.AutomationId="supports.zone-x-number" />
+                                            </Border>
+                                        </Grid>
+                                        <Grid x:Name="ZoneYRow" Grid.Column="1" RowSpacing="4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="Y (mm from the centre)" Style="{StaticResource FieldLabel}" />
+                                            <Border x:Name="ZoneYFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                                                <NumberBox x:Name="ZoneYBox" Value="0"
+                                                           SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)"
+                                                           AutomationProperties.AutomationId="supports.zone-y-number" />
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
                                 </StackPanel>
                             </StackPanel>
                         </Expander>

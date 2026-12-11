@@ -22,6 +22,10 @@ public sealed partial class SupportsPage : Page
     // The page is two columns (stage and options) from this width (px); under it, one under the other.
     private const double TwoColumnsMinWidth = 960;
     private const double StackedStageHeight = 360;
+
+    // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
+    private const double TileMinWidth = 144;
+    private const int MaxTilesPerRow = 5;
     private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
     private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the centre)");
@@ -243,6 +247,17 @@ public sealed partial class SupportsPage : Page
     // Back in the picker: the list.
     private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
 
+    // The tiles share the width the picker gives them: as many as fit at TileMinWidth, at most MaxTilesPerRow, each as wide as an
+    // equal share of the row. A narrower list holds one tile per row. The width is floored to whole pixels, so that the row holds
+    // the count it was sized for.
+    private void ShapeTiles_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
+            return;
+        int perRow = Math.Clamp((int)(e.NewSize.Width / TileMinWidth), 1, MaxTilesPerRow);
+        tiles.ItemWidth = Math.Floor(e.NewSize.Width / perRow);
+    }
+
     // Fills the editor with a support of the project: its shape, name, colour and zones. The shape box is shown, since the
     // shape of a support can change.
     private void OpenEditor(SupportItem support)
@@ -334,6 +349,24 @@ public sealed partial class SupportsPage : Page
         EditorGrid.ColumnSpacing = twoColumns ? 24 : 0;
         StageHost.Height = twoColumns ? double.NaN : StackedStageHeight;
         StageRow.Height = twoColumns ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        ApplyFieldLayout(!twoColumns);
+    }
+
+    // Narrow: each label is on the left of its field, one row per field, which takes less height. Wide: each label is above its
+    // field. The shape fields are placed by the shape panel.
+    private void ApplyFieldLayout(bool beside)
+    {
+        ShapeConfigPanel.PlaceLabelled(NameRow, NameBox, beside);
+        ShapeConfigPanel.PlaceLabelled(ColourRow, ColourButton, beside);
+        ShapeConfigPanel.PlaceLabelled(ZoneSupportRow, ZoneSupportBox, beside);
+        ShapeConfigPanel.PlaceLabelled(ZoneXRow, ZoneXFrame, beside);
+        ShapeConfigPanel.PlaceLabelled(ZoneYRow, ZoneYFrame, beside);
+        // The zone X and Y fields share a row when wide, and are stacked when narrow.
+        Grid.SetRow(ZoneYRow, beside ? 1 : 0);
+        Grid.SetColumn(ZoneYRow, beside ? 0 : 1);
+        ZoneFields.RowSpacing = beside ? 16 : 0;
+        ZoneFields.ColumnSpacing = beside ? 0 : 16;
+        SupportShape.SetLabelsBeside(beside);
     }
 
     // ---- saving and removing ----
