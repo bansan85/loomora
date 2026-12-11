@@ -12,9 +12,9 @@ C API: loomora_placement_run, the same call the Windows UI makes), and writes:
 The request is built the way the UI builds it, so that the results are the ones the application gives:
   - the picture: ImageEditPipeline.LuminanceAsync and BuildTargetAsync (crop, rotation, adjustments, then the
     luminance), through loomora_image_crop_rotate and loomora_image_adjust;
-  - the outline: the support outline; for the outline placement, the zone of the layout (ComputeNailsPage.RequestOf);
+  - the outline: the support outline; for the outline placement, the zone of the layout (NailsSession.RequestAsync);
   - the parameters: JobsEntry.PlacementJson and PlacementBackend.WithOffset, plus picture_type when a picture is read.
-Density is not in the matrix: it is greyed for solid shapes (ComputeNailsPage.GreyReason, photograph only).
+Density is not in the matrix: it is greyed for solid shapes (the fill check of the Nails page, photograph only).
 
 Only what the matrix needs is written: a composition rotated, flipped, with a fit or an exclusion polygon raises
 NotImplementedError rather than giving a result that the UI would not give.
@@ -53,7 +53,7 @@ PICTURE_MAX_SIDE = 4096           # the placement takes a picture up to this sid
 COORD_LIMIT = 1_000_000_000       # ImageEditPipeline.ToInt clamps its rounding to this bound
 
 # The matrix. Seeds: the 16 hexadecimal digits of compute_nails.seed. Counts: 50, and the layout's maximum (the
-# count the page takes when the layout gives one: ComputeNailsPage.CurrentParametersAsync).
+# count the Nails page takes when the layout gives one).
 SEEDS = {"s1": "0000000000000001", "s2": "00000000c0ffee42"}
 COUNTS = {"n50": 50, "nmax": 100000}
 EDGE_SETTINGS = (("canny", 50, 150), ("canny", 100, 200), ("sobel", 50, 150))
@@ -264,7 +264,7 @@ class Session:
         self.max_nails = layout.get("max_nails", 0)
         self.shape = layout["shape"]
         # The zone belongs to the layout and moves with the composition: it is given at its place on the support
-        # (ComputeNailsPage.RequestOf), so its radius is taken from the centre of the support, once moved.
+        # (NailsSession.RequestAsync), so its radius is taken from the centre of the support, once moved.
         zone = core.shape_resolve(self.shape)
         self.zone = [(x + self.offset[0], y + self.offset[1]) for x, y in zone]
         self.zone_radius_mm = max(math.hypot(x, y) for x, y in self.zone)
@@ -315,7 +315,7 @@ class Session:
         return params
 
     def compute(self, name, variant):
-        """Runs one case (loomora_placement_run, the call of ComputeNailsPage.GenerateAsync) and exports its nails."""
+        """Runs one case (loomora_placement_run, the call of NailsPage.GenerateAsync) and exports its nails."""
         core, lib = self.core, self.core.lib
         text = json.dumps(self.params(variant, "Computed nails")).encode("utf-8") + b"\0"
         if variant["placement"] == "outline":
@@ -463,7 +463,7 @@ def main(argv=None):
     manifest = {
         "project": os.path.basename(args.project),
         "composition": session.composition_id,
-        "not_generated": {"density": "greyed for solid shapes: ComputeNailsPage.GreyReason (photograph only)"},
+        "not_generated": {"density": "greyed for solid shapes: the fill check of the Nails page (photograph only)"},
         "cases": cases,
     }
     with open(os.path.join(args.csv_dir, "cases.json"), "w", encoding="utf-8", newline="\n") as handle:

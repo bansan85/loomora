@@ -707,7 +707,7 @@ std::unique_ptr<Run> create_run(const Project &project, const std::string &reque
     std::unique_ptr<Run> run(new Run());
     // The job has no message buffer: the refusal text is the one loomora_path_validate gives, kept in the report.
     char refusal[2048];
-    refusal[0] = ' ';
+    refusal[0] = '\0';
     loomora_path_validate(project.handle, request.c_str(), kAvailableBytes, refusal, sizeof refusal);
     INFO("loomora_path_validate: " << refusal);
     REQUIRE(loomora_path_job_create(project.handle, request.c_str(), &project.target[0], kSidePx, kSidePx,
@@ -730,7 +730,7 @@ void drive_to_end(loomora_path_job *job) {
 // The result object of the job, as the C API writes it.
 std::string result_text(const loomora_path_job *job) {
     char why[512];
-    why[0] = ' ';
+    why[0] = '\0';
     const int64_t size = loomora_path_job_result_json(job, kRunName, fx::kCreatedAt, nullptr, 0, why, sizeof why);
     INFO("loomora_path_job_result_json: " << why);
     REQUIRE(size > 0);

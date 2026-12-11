@@ -59,7 +59,7 @@ class CompositionPlacementTest(unittest.TestCase):
         names = [case["name"] for case in self.manifest["cases"]]
         self.assertEqual(len(names), len(set(names)), "case names must be unique")
         placements = {case["params"]["placement"] for case in self.manifest["cases"]}
-        # Density is greyed for solid shapes (ComputeNailsPage GreyReason): the three others are the cases.
+        # Density is greyed for solid shapes (the fill check of the Nails page): the three others are the cases.
         self.assertEqual(placements, {"outline", "edge", "mesh"})
 
     def test_picture_covers_the_zoom_of_the_composition(self):

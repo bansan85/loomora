@@ -458,7 +458,8 @@ std::string composition_text(const std::string &name, const std::string &frame, 
            "\"pan\":{\"x\":0.05,\"y\":-0.02},\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8},"
            "\"fit\":\"circular\",\"centring\":\"subject\"},"
            "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,\"grayscale\":true,"
-           "\"invert\":false,\"invert_mode\":\"auto\"}}";
+           "\"invert\":false,\"invert_mode\":\"auto\"},"
+           "\"fill\":{\"placement\":\"outline\",\"count\":200,\"seed\":\"a3f19c07e5b2d468\"}}";
 }
 
 } // namespace

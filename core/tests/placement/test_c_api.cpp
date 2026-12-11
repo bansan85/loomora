@@ -306,6 +306,53 @@ TEST_CASE("placement run: each placement with its picture gives a handle", "[pla
     }
 }
 
+TEST_CASE("placement run: a picture-dependent fill writes no layout to the editor", "[placement][c_api]") {
+    // FR-009: the nails of a picture-dependent fill belong to its composition, so a run stores nothing in a zone.
+    Fixture f;
+    const char *placements[] = {"edge", "density", "mesh"};
+    for (size_t i = 0; i < 3; ++i) {
+        INFO(placements[i]);
+        const std::string before = layouts_text(f.editor);
+        const Outcome o = run_call(f.editor, call_of(spec_for(f, placements[i])), NULL);
+        REQUIRE(o.rc == 0);
+        REQUIRE(o.handle != NULL);
+        REQUIRE(layouts_text(f.editor) == before);
+        loomora_placement_free(o.handle);
+    }
+}
+
+TEST_CASE("nails import: an imported file is stored as a zone with fixed nails", "[placement][c_api][nails]") {
+    // FR-017: the nails of an imported file become the nails of a new zone, which holds them as zone-only nails.
+    Fixture f;
+    const std::string csv = "id,label,x,y,diameter,kind\n0,East,100,0,2,boundary\n1,West,-100,0,2,boundary\n";
+    loomora_nail_list *list = NULL;
+    loomora_report *report = NULL;
+    REQUIRE(loomora_nails_import(LOOMORA_NAILS_CSV, reinterpret_cast<const uint8_t *>(csv.data()), csv.size(), NULL,
+                                 &list, &report) == 0);
+    REQUIRE(list != NULL);
+    REQUIRE(loomora_nail_list_count(list) == 2);
+    std::vector<loomora_nail> nails(2);
+    REQUIRE(loomora_nail_list_read(list, 0, nails.size(), &nails[0]) == 2);
+    loomora_nail_list_free(list);
+    if (report != NULL)
+        loomora_report_free(report);
+
+    uint32_t added = 0;
+    REQUIRE(loomora_editor_add_layout(f.editor, f.frame, "{\"name\":\"Imported\"}", &nails[0], nails.size(), &added) ==
+            0);
+    rapidjson::Document layouts;
+    layouts.Parse(layouts_text(f.editor).c_str());
+    REQUIRE_FALSE(layouts.HasParseError());
+    bool found = false;
+    for (rapidjson::SizeType i = 0; i < layouts.Size(); ++i) {
+        if (layouts[i]["id"].GetUint() == added) {
+            found = true;
+            REQUIRE(layouts[i]["nail_count"].GetUint() == 2u);
+        }
+    }
+    REQUIRE(found);
+}
+
 TEST_CASE("placement run: edge, density and mesh without a picture are refused with field image",
           "[placement][c_api]") {
     Fixture f;

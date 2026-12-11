@@ -1,5 +1,6 @@
 #include "shape/shape.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -22,7 +23,8 @@ using rapidjson::Value;
 
 const double kPi = 3.14159265358979323846;
 const int kCurveSamples = 192;        // circle, ellipse, heart, drop: points of the closed curve
-const int kCloverSamples = 384;       // clover: over one period of the curve
+const int kCloverSamples = 384;       // clover: fewest samples over one period of the curve
+const int kCloverSamplesPerPetal = 40; // clover: samples per petal or lobe (384 is 0.6 % off the area of 20 lobes)
 const double kCloverLobeAmplitude = 0.5; // clover, even count: the lobes add this share of the radius
 const int kCornerSteps = 12;          // rounded rectangle: segments of a corner arc
 const int kArcSamples = 192;          // crescent: points of a full circle (an arc takes its share)
@@ -311,8 +313,9 @@ std::vector<Point> natural(const Spec &s, double width, double height) {
         // count is r = 1 + cos(n t) / 2 over 2 pi: n lobes, because a rose of even order draws 2n petals.
         const bool odd = s.petals % 2 == 1;
         const double period = odd ? kPi : 2 * kPi;
-        for (int i = 0; i < kCloverSamples; ++i) {
-            const double t = period * i / kCloverSamples;
+        const int samples = std::max(kCloverSamples, kCloverSamplesPerPetal * s.petals);
+        for (int i = 0; i < samples; ++i) {
+            const double t = period * i / samples;
             const double wave = s.sine ? std::sin(s.petals * t) : std::cos(s.petals * t);
             const double r = odd ? wave : 1 + kCloverLobeAmplitude * wave;
             p.push_back(Point(r * std::cos(t), r * std::sin(t)));

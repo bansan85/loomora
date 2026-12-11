@@ -217,6 +217,8 @@ std::vector<std::uint32_t> step_nails(const loomora_path_job *job) {
     return nails;
 }
 
+} // namespace
+
 TEST_CASE("path job: the nails member replaces the nails of the layout", "[path][nails]") {
     fstest::ScratchDir dir("path-nails-member");
     path_reference::Ids ids;
