@@ -2006,8 +2006,10 @@ NAILS_SCENARIOS = (
             {"expect": "nails.fill-option-grid", "value": True},
             {"invoke": "nails.step-5"},
             {"expect": "nails.storage-text", "contains": "stored in the zone", "timeout_ms": 10000},
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.report-text", "timeout_ms": 60000},
+            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
             {"invoke": "nails.save-button", "timeout_ms": 10000},
             {"expect_file": "nails/circle-outline.loomora", "check": "validate"},
             {"invoke": "nails.add-button", "timeout_ms": 10000},
@@ -2057,12 +2059,14 @@ NAILS_SCENARIOS = (
             {"expect": "nails.fill-option-density", "value": True},
             {"invoke": "nails.step-5"},
             {"expect": "nails.storage-text", "contains": "Nothing is stored", "timeout_ms": 10000},
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.report-text", "timeout_ms": 60000},
             {"invoke": "nails.step-2"},
             {"set": "nails.brightness-slider", "value": 80},
             {"expect": "nails.brightness-slider", "value": 80},
             {"invoke": "nails.step-5"},
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.report-text", "timeout_ms": 60000},
             {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
@@ -2223,8 +2227,10 @@ NAILS_SCENARIOS = (
             {"go": "shell.nav-compute"},
             {"set": "compute.composition-combo", "value": "Test"},
             {"set": "compute.spool-list", "value": "Spool 1"},
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
             {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
             {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
             {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
             {"go": "shell.nav-nails"},
             {"set": "nails.composition-list", "value": "Test solid"},
@@ -2243,8 +2249,10 @@ NAILS_SCENARIOS = (
             {"go": "shell.nav-compute"},
             {"set": "compute.composition-combo", "value": "Test solid"},
             {"set": "compute.spool-list", "value": "Spool 1"},
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
             {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
             {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
             {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
         ],
     ),
@@ -2325,8 +2333,10 @@ NAILS_SCENARIOS = (
             {"expect_file": "nails/circle-outline.loomora", "check": "validate"}
         ]
     ),
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
     (
         "nails-fill-run",
+            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
         "FR-006 and FR-014 of spec 011: the edge, mesh and motif fills of a solid shapes composition run and report the nails they place. Each fill depends on the picture, so nothing is stored, and the saved project validates.",
         [
             "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test solid on support Square 50, zone 1 and the solid shapes picture Portrait solid, so edge, mesh and motif are enabled (nails-fill-availability)",
@@ -2353,12 +2363,14 @@ NAILS_SCENARIOS = (
             {"set": "nails.fill-option-mesh", "value": True},
             {"expect": "nails.fill-option-mesh", "value": True},
             {"invoke": "nails.step-5"},
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
             {"invoke": "nails.step-3"},
             {"set": "nails.fill-option-motif", "value": True},
             {"set": "nails.motif-option-hatching", "value": True},
             {"expect": "nails.motif-option-hatching", "value": True},
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
             {"invoke": "nails.step-5"},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
@@ -2366,8 +2378,10 @@ NAILS_SCENARIOS = (
             {"expect_file": "refgen/basic-solid.loomora", "check": "validate"}
         ]
     ),
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
     (
         "nails-report-missing",
+            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
         "FR-013 of spec 011: when a run places fewer nails than asked, the report gives the number placed, the number asked and the reason. A 20 mm square zone with an outline fill and 50 nails at a minimum distance of 5 mm has room for fewer nails.",
         [
             "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): support A is Square 50",
@@ -2403,6 +2417,7 @@ NAILS_SCENARIOS = (
         ]
     ),
 
+            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
     (
         "nails-edit-saved",
         "Q42 of spec 011 (FR-014): the count and the brightness of a composition are loaded when it is opened, so a composition saved again keeps them. The count is set on Options and the brightness on step 2 of the composition Test, saved, and read back when Test is opened again.",

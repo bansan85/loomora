@@ -31,6 +31,7 @@
     {"set": "nails.count-number", "value": 50},
     {"set": "nails.min-distance-number", "value": 5},
     {"invoke": "nails.step-5"},
+    {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
     {"invoke": "nails.generate-button", "timeout_ms": 60000},
     {"expect": "nails.report-text", "contains": "of 50 nails created", "timeout_ms": 60000},
     {"expect_file": "refgen/basic-solid.loomora", "check": "same-bytes"}
