@@ -1501,8 +1501,8 @@ def vector_project_bytes():
     gen = {"format": "png", "width": VECTOR_PX, "height": VECTOR_PX, "channels": 1}
     picture = OrderedDict([("id", 1), ("name", VECTOR_PICTURE), ("color_mode", "gray"), ("shape", "square"),
                            ("width_px", VECTOR_PX), ("height_px", VECTOR_PX)] +
-                          [(part, OrderedDict([("entry", "images/1/%s.png" % part), ("format", "png"), ("size", len(png))]))
-                           for part in ("source", "target", "thumbnail")])
+                          [(part, OrderedDict([("entry", "images/1/%s.png" % file), ("format", "png"), ("size", len(png))]))
+                           for part, file in (("source", "source"), ("target", "target"), ("thumbnail", "thumb"))])
     model.images = [dict(case="vector", id=1, source=("png", png, gen), target=(png, gen), thumb=(png, gen), doc=picture)]
     nails = [OrderedDict([("id", k), ("x", gfm.num(x)), ("y", gfm.num(y)),
                           ("diameter", VECTOR_NAIL_MM), ("kind", "interior")])
@@ -1569,6 +1569,9 @@ def check_vector_project(data):
         picture = j("images/1/image.json")
         if picture["name"] != VECTOR_PICTURE or picture["width_px"] != VECTOR_PX or picture["height_px"] != VECTOR_PX:
             raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], VECTOR_PICTURE, VECTOR_PX))
+        for part in ("images/1/source.png", "images/1/target.png", "images/1/thumb.png"):
+            if part not in names:
+                raise Fail("%s: %s is missing" % (label, part))
         if not vector_centre_black(z.read("images/1/target.png"), VECTOR_PX, VECTOR_BLACK_PX):
             raise Fail("%s: the target of the picture is not black in its centred square of %d px" % (label, VECTOR_BLACK_PX))
         if len(j("spools.json")["spools"]) != 1 or j("spools.json")["spools"][0]["diameter_mm"] != VECTOR_STRING_MM:
