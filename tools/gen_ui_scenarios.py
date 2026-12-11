@@ -2312,7 +2312,7 @@ NAILS_SCENARIOS = (
             "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): frame Circle 200 (400 mm diameter), zone 1 Circle 5 mm with 12 nails, composition Test (solid shapes) and composition Without picture",
             "support A is the first support of the project (nails.support-option-a), that is Circle 200; the new zone takes the default name of the page (nails.zone-option-new)",
             "nails.zone-width-number is the diameter of a circle (its label is Width or diameter), and nails.zone-offset-y-number is the y offset of the zone in millimetres (ADR 0038)",
-            "the minimum distance is set in step 4 (nails.min-distance-number, Options); the grid fill of step 3 is zone only, so its storage note says the nails are stored in the zone (nails.storage-text)",
+            "the minimum distance is set in step 4 (nails.min-distance-number, Options), with a count of 100: the grid of a 60 mm circle at 4 mm holds 110 nails, so the run is complete at 100 (at the default count of 500 the report says 110 of 500 nails created); the grid fill of step 3 is zone only, so its storage note says the nails are stored in the zone (nails.storage-text)",
             "nails.report-text names a complete run as 'N nails created in' the zone (PlacementRun.Text); expect_file validates the saved project"
         ],
         ["nails/circle-outline.loomora"],
@@ -2335,6 +2335,7 @@ NAILS_SCENARIOS = (
             {"invoke": "nails.step-4"},
             {"set": "nails.min-distance-number", "value": 4},
             {"expect": "nails.min-distance-number", "value": 4, "timeout_ms": 10000},
+            {"set": "nails.count-number", "value": 100},
             {"invoke": "nails.step-3"},
             {"set": "nails.fill-option-grid", "value": True},
             {"invoke": "nails.step-5"},
