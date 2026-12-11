@@ -17,7 +17,7 @@
 
         <!-- The reason of a refusal, or the outcome of a delete or a save: shown beside the actions. -->
         <TextBlock x:Name="RefusalText" Grid.Row="0" Margin="24,8,24,0" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+                   Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive"
                    AutomationProperties.AutomationId="nails.refusal-text" />
 
         <Grid Grid.Row="1">
