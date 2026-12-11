@@ -68,12 +68,13 @@ def u32(values):
 
 # ---- binary entries ------------------------------------------------------------------------
 def sequence_bin(records, levels=False, count=None, magic=b"LMSQ", version=1, header_flags=None,
-                 crc=True, raw_records=None):
-    """sequence.bin (section 5.1). `records`: tuples (nail, rotation, type, spool[, level]);
+                 crc=True, raw_records=None, kinds=False):
+    """sequence.bin (section 5.1). `records`: tuples (nail, rotation, type, spool[, level[, kind]]);
     type 0 segment, 1 start, 2 end; a spool above 30 uses the escape (flags bits 3-7 = 31, then a
-    varint index right after the flags byte). `raw_records` replaces the encoded records."""
+    varint index right after the flags byte). `kinds` sets header bit 2 and writes a kind byte after
+    each record (0 pattern, 1 duplicated, 2 joining, spec 010). `raw_records` replaces the encoded records."""
     if header_flags is None:
-        header_flags = 1 if levels else 0
+        header_flags = (1 if levels else 0) | (4 if kinds else 0)
     body = bytearray()
     body += magic + bytes([version, header_flags])
     body += varint(len(records) if count is None else count)
@@ -91,6 +92,8 @@ def sequence_bin(records, levels=False, count=None, magic=b"LMSQ", version=1, he
                 body += varint(spool)
             if header_flags & 1:
                 body.append(level)
+            if header_flags & 4:
+                body.append(rec[5] if len(rec) > 5 else 0)
     if crc:
         body += struct.pack("<I", crc32(bytes(body)))
     return bytes(body)
