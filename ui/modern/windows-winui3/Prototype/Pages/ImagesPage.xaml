@@ -80,24 +80,26 @@
                 <TextBlock Text="Rename the image, change its picture type or replace the picture."
                            Style="{StaticResource Lead}" />
 
-                <TextBox x:Name="EditNameBox" Header="Name" HorizontalAlignment="Stretch"
-                         TextChanged="EditName_TextChanged"
-                         AutomationProperties.Name="Name"
-                         AutomationProperties.AutomationId="images.edit-name-box" />
-
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="EditImageText" TextWrapping="Wrap" VerticalAlignment="Center"
+                <StackPanel Spacing="4">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="EditNameBox" Header="Name" HorizontalAlignment="Stretch"
+                                 TextChanged="EditName_TextChanged"
+                                 AutomationProperties.Name="Name"
+                                 AutomationProperties.AutomationId="images.edit-name-box" />
+                        <Button x:Name="EditReplaceButton" Grid.Column="1" Content="Replace image…" Tag="window"
+                                VerticalAlignment="Bottom" Click="EditReplace_Click"
+                                AutomationProperties.Name="Replace image"
+                                AutomationProperties.HelpText="Chooses another picture (PNG, JPEG or WebP) for this image."
+                                AutomationProperties.AutomationId="images.edit-replace-button" />
+                    </Grid>
+                    <!-- The file name of the chosen replacement, under the name; collapsed while the picture stays. -->
+                    <TextBlock x:Name="EditImageText" Style="{StaticResource Hint}" Visibility="Collapsed"
                                AutomationProperties.AutomationId="images.edit-image-text" />
-                    <Button x:Name="EditReplaceButton" Grid.Column="1" Content="Replace image…" Tag="window"
-                            Click="EditReplace_Click"
-                            AutomationProperties.Name="Replace image"
-                            AutomationProperties.HelpText="Chooses another picture (PNG, JPEG or WebP) for this image."
-                            AutomationProperties.AutomationId="images.edit-replace-button" />
-                </Grid>
+                </StackPanel>
 
                 <ComboBox x:Name="EditTypeBox" Header="Picture type" MinWidth="260"
                           AutomationProperties.Name="Picture type"

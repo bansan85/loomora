@@ -119,7 +119,6 @@ public sealed partial class ImagesPage
         _replaceProblem = null;
         _choosing = false;
         EditNameBox.Text = facts.Name;
-        EditImageText.Text = facts.Name;
         EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
         ApplyEditorState();
         ListScroll.Visibility = Visibility.Collapsed;
@@ -158,11 +157,19 @@ public sealed partial class ImagesPage
         string? reason = Blocked();
         string? nameProblem = NameProblem(EditNameBox.Text);
         EditProblemText.Text = nameProblem ?? _replaceProblem ?? string.Empty;
+        SetTextOrCollapse(EditImageText, _replacement == null ? string.Empty : "New picture: " + _replacement.FileName);
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
         EditReplaceButton.IsEnabled = reason == null && !_choosing;
         EditSaveButton.IsEnabled = reason == null && nameProblem == null && !_choosing;
         AutomationProperties.SetHelpText(EditSaveButton, reason ?? string.Empty);
+    }
+
+    // Shows the text, or collapses the block when the text is empty, so that an empty block takes no space.
+    private static void SetTextOrCollapse(TextBlock block, string text)
+    {
+        block.Text = text;
+        block.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void EditName_TextChanged(object sender, TextChangedEventArgs e)
@@ -193,7 +200,6 @@ public sealed partial class ImagesPage
                 if (!ReferenceEquals(_edited, edited))
                     return;
                 _replacement = new ChosenPicture(picture, file, detected.Mode);
-                EditImageText.Text = edited.Facts.Name + " (replaced by " + file + ")";
                 EditTypeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
                 _replaceProblem = null;
             }
