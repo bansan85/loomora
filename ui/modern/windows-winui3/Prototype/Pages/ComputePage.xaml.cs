@@ -281,7 +281,7 @@ public sealed partial class ComputePage : Page
             {
                 ShowParameters(saved, stored);
                 if (saved.StartNail == null)
-                    _ = ShowFirstNailAsync(SelectedComposition?.Layout);
+                    _ = ShowFirstNailAsync(SelectedComposition);
             }
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
@@ -378,7 +378,7 @@ public sealed partial class ComputePage : Page
         if (_loading || CompositionBox == null)
             return;
         // The start nail is shown before the composition is saved: the parameters saved after it must carry the new one.
-        await ShowFirstNailAsync(SelectedComposition?.Layout);
+        await ShowFirstNailAsync(SelectedComposition);
         await SaveCompositionChoiceAsync();
         _ = UpdateSummaryAsync();
         _ = UpdatePreviewAsync();
@@ -401,13 +401,18 @@ public sealed partial class ComputePage : Page
         UpdatePictureType();
     }
 
-    // The start nail is the first nail of the layout as the project stands, or empty when the layout has no nail. The box is
-    // set under the loading guard: its change would save the parameters. A read overtaken by a later one is dropped.
+    // The start nail is the first nail of the layout as the project stands, or empty when the layout has no nail. It is empty
+    // for a composition whose nails come from its fill run (the run starts at its own first nail: the nails of the layout are
+    // not the nails of the run). The box is set under the loading guard: its change would save the parameters. A read overtaken
+    // by a later one is dropped.
     private int _firstNailTicket;
 
-    private async Task ShowFirstNailAsync(uint? layout)
+    private async Task ShowFirstNailAsync(CompositionParams? composition)
     {
         int ticket = ++_firstNailTicket;
+        bool runNails = composition != null && JobsEntry.CompositionFill(Session, composition) is ComputeNailsParams fill &&
+                        JobsEntry.ReadsPicture(fill);
+        uint? layout = runNails ? null : composition?.Layout;
         uint? first = layout is uint id ? await PathComputationSession.FirstNailAsync(Session, id) : null;
         if (ticket != _firstNailTicket)
             return;
