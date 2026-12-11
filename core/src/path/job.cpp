@@ -15,6 +15,7 @@
 #include <map>
 #include <new>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1674,6 +1675,27 @@ std::size_t Job::read_steps(std::uint64_t first, std::size_t count, JobStep *out
     for (std::size_t i = 0; i < n; ++i)
         out[i] = steps[static_cast<std::size_t>(first) + i];
     return n;
+}
+
+std::size_t Job::step_nail_index(std::uint64_t step) const {
+    const Impl &s = *impl_;
+    if (!s.vector_mode || step >= s.v_steps.size())
+        throw std::out_of_range("step_nail_index: not a step of a vector run");
+    return s.v_steps[static_cast<std::size_t>(step)].to;
+}
+
+std::vector<JobAddedNail> Job::added_nails() const {
+    const std::vector<placement::Nail> &added = impl_->v_contour.added;
+    std::vector<JobAddedNail> out;
+    out.reserve(added.size());
+    for (std::size_t k = 0; k < added.size(); ++k) {
+        JobAddedNail nail;
+        nail.index = added[k].index;
+        nail.x_mm = static_cast<double>(added[k].x_um) / 1000.0;
+        nail.y_mm = static_cast<double>(added[k].y_um) / 1000.0;
+        out.push_back(nail);
+    }
+    return out;
 }
 
 std::int32_t Job::result_json(const std::string &name, const std::string &created_at, std::string *out, char *msg,

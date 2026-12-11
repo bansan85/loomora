@@ -8,6 +8,7 @@
 // closed after create (contract, Conventions). The drawing itself is path/preview.hpp and path/png.hpp.
 #include "../include/loomora.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -66,6 +67,8 @@ struct loomora_path_job {
     std::uint8_t spool_rgb[3];                                   // the colour of the spool
     std::uint8_t background_rgb[3];                              // the support colour: the paper of the drawing
     std::map<std::uint32_t, loomora::path::PreviewPoint> nails;  // nail id to position in mm
+    std::vector<loomora::path::PreviewPoint> layout_nails;       // the nails of the layout in table order, in mm
+    double added_nail_radius_mm;                                 // the radius of the nails a vector run added
 };
 
 namespace {
@@ -423,18 +426,50 @@ std::vector<loomora::path::JobStep> all_steps(const loomora::path::Job &job) {
     return steps;
 }
 
+// The nails of a vector run in index order: the nails of the layout, then the nails the run added to a contour layout.
+// A vector step names its nail by index, since an added nail has no identifier.
+std::vector<loomora::path::PreviewPoint> run_nails_of(const loomora_path_job &h) {
+    std::vector<loomora::path::PreviewPoint> nails = h.layout_nails;
+    const std::vector<loomora::path::JobAddedNail> added = h.job->added_nails();
+    for (std::size_t k = 0; k < added.size(); ++k) {
+        if (added[k].index != nails.size())
+            throw std::runtime_error("an added nail does not follow the nails of the run");
+        loomora::path::PreviewPoint at;
+        at.x = added[k].x_mm;
+        at.y = added[k].y_mm;
+        at.radius = h.added_nail_radius_mm;
+        nails.push_back(at);
+    }
+    return nails;
+}
+
+// The position of the nail of step `i`: by index for a vector run, by nail identifier for a photographic one.
+loomora::path::PreviewPoint step_nail_of(const loomora_path_job &h,
+                                         const std::vector<loomora::path::PreviewPoint> &run_nails,
+                                         const loomora::path::JobStep &step, std::uint64_t i) {
+    if (h.vector_mode) {
+        const std::size_t index = h.job->step_nail_index(i);
+        if (index >= run_nails.size())
+            throw std::runtime_error("a step names a nail outside the run");
+        return run_nails[index];
+    }
+    const std::map<std::uint32_t, loomora::path::PreviewPoint>::const_iterator it = h.nails.find(step.nail);
+    if (it == h.nails.end())
+        throw std::runtime_error("a step names a nail outside the layout");
+    return it->second;
+}
+
 // The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the canvas
 // of the job, the spool colour, the support colour and the opacity.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
+    const std::vector<loomora::path::PreviewPoint> run_nails =
+        h.vector_mode ? run_nails_of(h) : std::vector<loomora::path::PreviewPoint>();
     in.visits.reserve(steps.size());
     for (std::size_t i = 0; i < steps.size(); ++i) {
-        const std::map<std::uint32_t, loomora::path::PreviewPoint>::const_iterator it = h.nails.find(steps[i].nail);
-        if (it == h.nails.end())
-            throw std::runtime_error("a step names a nail outside the layout");
         loomora::path::PreviewVisit visit;
-        visit.nail = it->second;
+        visit.nail = step_nail_of(h, run_nails, steps[i], i);
         visit.rotation = static_cast<loomora::path::Rotation>(steps[i].rotation);
         in.visits.push_back(visit);
     }
@@ -835,13 +870,17 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         h->opacity = spool->spool.opacity;
         rgb_of(h->job->source().spool_color, h->spool_rgb);
         loomora::path::background_rgb_of(frame->frame.background, h->background_rgb);
+        double largest_diameter_mm = 0.0;
         for (std::size_t i = 0; i < table.size(); ++i) {
             loomora::path::PreviewPoint at;
             at.x = table.x[i];
             at.y = table.y[i];
             at.radius = table.diameter[i] / 2.0;
             h->nails[table.id[i]] = at;
+            h->layout_nails.push_back(at);
+            largest_diameter_mm = std::max(largest_diameter_mm, table.diameter[i]);
         }
+        h->added_nail_radius_mm = largest_diameter_mm / 2.0; // as the run sizes the nails it adds
         *job = h.release();
         return 0;
     } catch (...) {
