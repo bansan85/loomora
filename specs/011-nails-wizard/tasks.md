@@ -20,7 +20,9 @@ Each iteration runs after the previous one is complete. Tasks inside one iterati
 | 2 | T002 to T010 | parallel (nine tasks), done | no |
 | 2b | T013, T014, T015, T016, T017a, T017c, T017e, T019 | parallel (eight tasks, disjoint scopes), done | no |
 | 2c | T017b, T017d, T020, T021 | parallel (four tasks, disjoint scopes), done | no |
-| 3 (last) | T011, T012 | parallel (two tasks, disjoint scopes) | yes, exhaustive |
+| 3 | T011, T012 | parallel (two tasks, disjoint scopes), done | yes, exhaustive (validation) |
+| 4 | T022, T024, T025 | parallel (three tasks, disjoint scopes), done | no |
+| 5 | T026, T027, T028 | parallel (three tasks, disjoint scopes), done | no |
 
 Iterations 2b and 2c were added after iteration 2, following the reports of its tasks (`question.md`, Q5 to Q35). Iteration 2b starts after the merge of iteration 2, and iteration 2c after the merge of 2b.
 
@@ -254,6 +256,19 @@ Both tasks run after every task of iteration 2c is complete. Their file scopes d
 
 ---
 
+## Iterations 4 and 5: fixes found by the validation (done)
+
+These tasks ran after iteration 3, from the reports of its runs. Each task has its own branch, merged into `master` on its own. The decisions are in `question.md`.
+
+- [X] T022 [US2] [US3] Accept a zone-only grid nail with no picture. The core refused it, but the grid needs no picture (section B). Code: `core/src/placement/params.hpp`, `params.cpp`, `core/src/placement/mesh.cpp`. Tests: `core/tests/placement/`.
+- [X] T024 [US4] Name the compositions that use a zone when its deletion is refused. Code: `loomora_editor_remove_item_report` in `core/src/c_api_project_edit.cpp` and `core/include/loomora_project.h`, using `jobs::compositions_using_layout`. UI: `ui/modern/windows-winui3/Native.cs`.
+- [X] T025 [US4] Draw the vector hatching thumbnail on a contour layout without an internal error. Code: `core/src/c_api_path.cpp`, `core/src/path/`.
+- [X] T026 [US5] Make the exports checker read the `definitions` of the schemas and the kind byte of `sequence.bin`. Code: `tools/check_loomora.py`, `tools/check_exports_content.py`, `tools/test_check_loomora_sequence.py`.
+- [X] T027 [US5] Make the selftest of `tools/check_loomora.py` pass: no `type` in composition adjustments, `seed` required on a dependent fill. Code: `tools/`, and the docs submodule (`layout.schema.json`, `compute.schema.json`, `project-format.md` section 5.1).
+- [X] T028 [US5] Accept the ids of added nails in `add_result`, in the validator and in the workshop reader. Code: `core/src/format/project_editor.cpp`, `core/src/format/validate/validator.cpp`, `core/src/c_api_workshop.cpp`.
+
+---
+
 ## Dependencies & Execution Order
 
 - Iteration 1 (T001) runs first. It is the only sequential step.
@@ -261,6 +276,7 @@ Both tasks run after every task of iteration 2c is complete. Their file scopes d
 - Iteration 2b (T013, T014, T015, T016, T017a, T017c, T017e, T019) starts after the merge of iteration 2. Its tasks run in parallel, on disjoint scopes.
 - Iteration 2c (T017b, T017d, T020, T021) starts after the merge of iteration 2b. It uses the interfaces of sections F, G and H.
 - Iteration 3 (T011, T012) starts after the merge of iteration 2c. The two tasks run in parallel, on disjoint scopes.
+- Iterations 4 and 5 (T022 to T028) run after iteration 3. Each branch is merged into `master` on its own.
 - Motif tasks (T005 part, T008 motif button, T009 motif scenario) depend on the state reported by T001. They are skipped and reported when `motif: absent`. They do not block other tasks.
 
 ## Parallel example: iteration 2
@@ -289,3 +305,4 @@ Run together after T001:
 - A task that writes a test does not run it (constitution IV).
 - Old files: no task converts them and no task checks that they still open (owner decision, ADR 0044 point 6).
 - Motif: its contract belongs to spec 010. These tasks only use it (research R8).
+- Spec 010 follow-ups, not implemented in this spec (owner decision in spec 010): (1) an added nail index can equal the id of a layout nail, and the format cannot tell them apart; the workshop gives the layout priority. (2) `core/src/exports/machine.cpp` looks up nails by id in the layout (lines 192 to 332), so an export of a result with added nails fails. (3) `tools/gen_roundtrip_scenario.py --check` raises UnicodeEncodeError on a cp1252 console; `PYTHONUTF8=1` avoids it.
