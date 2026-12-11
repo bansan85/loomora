@@ -353,11 +353,12 @@ TEST_CASE("nails import: an imported file is stored as a zone with fixed nails",
     REQUIRE(found);
 }
 
-TEST_CASE("placement run: edge, density and mesh without a picture are refused with field image",
+TEST_CASE("placement run: edge and density without a picture are refused with field image",
           "[placement][c_api]") {
+    // A mesh without contours is the zone-only grid and needs no picture (test_grid_without_picture.cpp).
     Fixture f;
-    const char *placements[] = {"edge", "density", "mesh"};
-    for (size_t i = 0; i < 3; ++i) {
+    const char *placements[] = {"edge", "density"};
+    for (size_t i = 0; i < 2; ++i) {
         INFO(placements[i]);
         Call call = call_of(spec_for(f, placements[i]));
         call.gray.clear();
@@ -1198,7 +1199,7 @@ TEST_CASE("validate: refuses what the run refuses before its computation, with t
     no_distance.min_distance = "0";
     expect_refused_alike(f.editor, call_of(no_distance), "min_distance_mm");
 
-    Call no_picture = call_of(spec_for(f, "mesh"));
+    Call no_picture = call_of(spec_for(f, "edge"));
     no_picture.gray.clear();
     no_picture.gray_width = 0;
     no_picture.gray_height = 0;
