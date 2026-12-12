@@ -47,8 +47,8 @@ typedef struct {
 
 /* Checks the parameters of params_json, the picture and the name, without any computation and without any
    output: the rules of data-model.md sections 1 and 2; the picture rule, with has_picture (1 when a picture
-   is selected, 0 otherwise); the name rule through the editor `e` (computed_name is not empty, and no layout
-   of the frame named by "frame" has that name). The editor is left unchanged. Returns 0 when every rule
+   is selected, 0 otherwise); the name rule through the editor `e` (computed_name is not empty, and no other
+   layout of the project has that name). The editor is left unchanged. Returns 0 when every rule
    passes, and then writes nothing to field or message. Otherwise returns LOOMORA_ERR_INVALID_ITEM, writes the
    JSON name of the first refused member into `field` and the English refusal ("<field>: <why>") into
    `message`, both NUL-terminated and truncated to their cap (either may be NULL when its cap is 0).
@@ -76,8 +76,12 @@ LOOMORA_API int32_t loomora_placement_validate(const loomora_editor *e, const lo
 
 /* Places the nails of the parameters in the frame of `in`, after the rules of data-model.md sections 1 and
    2, the picture rule and the outline and raster rules are applied, and the name rule through the editor
-   `e`: computed_name is not empty and no layout of the frame named by "frame" has that name. Nothing is
-   written to the project. Blocking: the UI calls it off its UI thread.
+   `e`: computed_name is not empty and no other layout of the project has that name. Nothing is written to
+   the project. Blocking: the UI calls it off its UI thread.
+   The optional params_json member "fit" is "rectangular" (the default when the member is absent) or "circular". With
+   "circular" and a picture, each pixel of `gray` whose centre lies outside the ellipse inscribed in the frame is set to
+   255 (no picture) before the placement reads the picture. Any other value, null included, is refused with the field
+   "fit". Without a picture the member has no effect.
    Returns 0 and a handle in *out (free it with loomora_placement_free). On failure *out is NULL and:
    LOOMORA_ERR_INVALID for a NULL editor, input, output, params_json or outline, or a params_json that is
    not UTF-8; LOOMORA_ERR_INVALID_ITEM for a rule refused, with the JSON name of the first refused member in

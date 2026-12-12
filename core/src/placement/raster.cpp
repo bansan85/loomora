@@ -63,5 +63,21 @@ Point cell_centre(std::uint32_t column, std::uint32_t row, std::uint32_t columns
     return centre;
 }
 
+Raster circular_crop(const Raster &raster, double width_mm, double height_mm) {
+    Raster cropped = raster;
+    for (std::uint32_t row = 0; row < raster.height; ++row) {
+        for (std::uint32_t column = 0; column < raster.width; ++column) {
+            // The ellipse has the semi-axes width_mm / 2 and height_mm / 2. A centre with u^2 + v^2 above 1
+            // lies outside it.
+            const Point centre = cell_centre(column, row, raster.width, raster.height, width_mm, height_mm);
+            const double u = centre.x / (width_mm / 2.0);
+            const double v = centre.y / (height_mm / 2.0);
+            if (u * u + v * v > 1.0)
+                cropped.luma[static_cast<std::size_t>(row) * raster.width + column] = kNoPictureLuma;
+        }
+    }
+    return cropped;
+}
+
 } // namespace placement
 } // namespace loomora
