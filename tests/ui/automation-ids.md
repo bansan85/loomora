@@ -272,8 +272,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ComboBox (step 1) | `nails.support-combo` | ComboBox | Support of the composition: the 2D supports of the project, each with its thumbnail and its name (the thumbnail of the Supports list) |
 | ComboBox (step 1) | `nails.image-combo` | ComboBox | Image of the composition: No image, then each picture of the project with its thumbnail and its name |
 | TextBlock (step 1) | `nails.picture-type-text` | Text | Picture type of the chosen image, read only: Photograph, Solid shapes, or not set on the Images page |
-| RadioButton (step 2) | `nails.zone-option-<zone id>` | RadioButton | Name of a stored zone of the support, with its use: one button per zone, when the support has several zones |
-| TextBlock (step 2) | `nails.zone-text` | Text | Name of the stored zone of the support when it has one zone, or No zone (read only) |
+| RadioButton (step 2) | `nails.zone-option-new` | RadioButton | New zone: a zone drawn from the shape and size boxes of step 2 and saved by the first Generate or Save. Checked when a support is chosen |
+| RadioButton (step 2) | `nails.zone-option-<zone id>` | RadioButton | A stored zone of the support, one button per stored zone after New zone. The accessible name is the zone name, and the text adds its use (used by N compositions). Read only |
+| RadioButton (step 2) | `nails.shape-option-rectangle`, `nails.shape-option-circle`, `nails.shape-option-file` | RadioButton | Rectangle, Circle, Shape from a file (disabled: not available on this page yet). Only for a new zone |
+| NumberBox (step 2) | `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Width in millimetres (Diameter for a circle), Height in millimetres (not shown for a circle). Only for a new zone |
+| NumberBox (step 2) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | Zone x and Zone y in millimetres (the offset of a new zone). Only for a new zone |
 | Slider (step 2) | `nails.brightness-slider` | Slider | Brightness of the picture |
 | RadioButton (step 3) | `nails.fill-option-outline`, `nails.fill-option-grid`, `nails.fill-option-edge`, `nails.fill-option-density`, `nails.fill-option-motif`, `nails.fill-option-mesh` | RadioButton | Outline, Grid, Edge, Density, Motif, Mesh (grid following the contours). A disabled fill gives its reason as help text |
 | RadioButton (step 3) | `nails.density-option-blue`, `nails.density-option-voronoi`, `nails.density-option-poisson` | RadioButton | Blue noise, Voronoi halftoning, Poisson |
@@ -284,7 +287,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Button "Generate nails" (step 5) | `nails.generate-button` | Button | Generate nails |
 | Button "Save" (step 5) | `nails.save-button` | Button | Save |
 | TextBlock (step 5) | `nails.storage-text` | Text | Storage note of the fill: stored in the zone, or nothing is stored |
-| TextBlock (step 2) | `nails.zone-note-text` | Text | Offset of the stored zone in millimetres and its use by the compositions, read only: the zones are changed on the Supports page |
+| TextBlock (step 2) | `nails.zone-note-text` | Text | Note on the zone: "A new zone is saved with the first Generate or Save." for a new zone, or "A stored zone, used by N compositions. Its shape and size are read only." for a stored zone |
 | TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, of Generate nails or of Save, shown beside the button |
 | TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
 
