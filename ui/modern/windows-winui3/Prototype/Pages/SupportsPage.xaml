@@ -124,7 +124,7 @@
                               AutomationProperties.AutomationId="supports.shape-picker-grid">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <ItemsWrapGrid ItemHeight="144" />
+                            <VariableSizedWrapGrid ItemHeight="144" Orientation="Horizontal" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <Button Tag="window" CommandParameter="Circle" Click="ShapeTile_Click" Height="132" Margin="0,0,12,12"

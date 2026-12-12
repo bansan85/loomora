@@ -251,11 +251,10 @@ public sealed partial class SupportsPage : Page
     // Back in the picker: the list.
     private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // The picker is as wide as the page, up to PickerMaxWidth. The width comes from PageRoot, which is never collapsed. The picker
-    // content takes that width. Its tiles share the row inside the padding: as many as fit at TileMinWidth, at most
-    // MaxTilesPerRow, each as wide as an equal share of the row. A narrower picker holds one tile per row. The width is floored
-    // to whole pixels, so that the row holds the count it was sized for. A width of 0 or less changes nothing. The tile grid
-    // takes the row width explicitly, because a Stretch alignment did not give it the row width.
+    // The picker is as wide as the page, up to PickerMaxWidth, and its content takes that width. The tiles are laid out in at
+    // most MaxTilesPerRow columns of equal width inside the padding: as many as fit at TileMinWidth. A narrower picker holds
+    // one column. The width is floored to whole pixels, so that the row holds the count it was sized for. A width of 0 or less
+    // changes nothing.
     private void LayoutShapeTiles(double pickerWidth)
     {
         if (pickerWidth <= 0)
@@ -265,10 +264,14 @@ public sealed partial class SupportsPage : Page
         double rowWidth = contentWidth - 2 * PickerPadding;
         if (rowWidth > 0)
             ShapeTiles.Width = rowWidth;
-        if (rowWidth <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
+        if (rowWidth <= 0)
             return;
         int perRow = Math.Clamp((int)(rowWidth / TileMinWidth), 1, MaxTilesPerRow);
-        tiles.ItemWidth = Math.Floor(rowWidth / perRow);
+        if (ShapeTiles.ItemsPanelRoot is VariableSizedWrapGrid tiles)
+        {
+            tiles.ItemWidth = Math.Floor(rowWidth / perRow);
+            tiles.MaximumRowsOrColumns = perRow;
+        }
     }
 
     private void PickerScroll_SizeChanged(object sender, SizeChangedEventArgs e) => LayoutShapeTiles(e.NewSize.Width);
