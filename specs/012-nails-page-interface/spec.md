@@ -35,13 +35,13 @@ The Nails page keeps its list of zones and compositions. A new item opens a wiza
 | Zone geometry of the core (`core/src/placement/`) | Accepts a zone of each of the eleven shapes (FR-009). |
 | `.loomora` schema `compute.schema.json` and `tools/check_loomora.py` | No schema change (research R1, R7). |
 | Archived contracts of spec 011 (`contracts/nails-page.md`, sections 2, 3 and 6) | Superseded by this spec. The archived files stay as history. |
-| Requirements document §2.2 (functional parity) | Wording of the nail screens. |
+| Requirements document §12 (interface and user flow) and §2.2 (functional parity) | §12: wording of the nail screens. §2.2: the parity sentence for the Nails page. |
 | `core/src/c_api_placement.cpp`, `core/src/placement/`, `core/include/loomora_placement.h` | Additive `fit` key. The zone name rule becomes project-wide: a zone name used on another support is refused (FR-028). |
 | `core/src/jobs/jobs.cpp`, `core/src/c_api_jobs.cpp`, `core/include/loomora_project.h` | New refusal `composition.duplicate_name` in the check of `loomora_jobs_validate` (FR-023). |
-| `core/tests/placement/test_c_api.cpp` | Three tests of the per-frame zone name rule move to the project scope. |
+| `core/tests/placement/test_c_api.cpp` | The per-frame zone name tests move to the project scope. |
 | `core/tests/format/field_matrix.json`, `tools/gen_field_matrix.py` | Regenerated when a line of the zone or composition name rule changes. |
 | `tests/ui/scenarios/` | Wizard scenarios removed. Other scenario files and `tests/ui/matrix-values.json` updated. |
-| `docs/requirements-specification.md` §2.2 and §2.3 | §2.2: wording of the nail screens. §2.3: the other UIs listed as postponed. |
+| `docs/requirements-specification.md` §2.2 and §2.3 | §2.2: parity sentence for the Nails page. §2.3: the other UIs listed as postponed. §12: wording of the nail screens (Impact row above). |
 
 ## Clarifications
 
