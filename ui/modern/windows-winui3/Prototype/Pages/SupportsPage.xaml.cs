@@ -251,13 +251,17 @@ public sealed partial class SupportsPage : Page
     // Back in the picker: the list.
     private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // The row is the picker width, up to PickerMaxWidth, less the padding on each side. The tiles share it: as many as fit at
-    // TileMinWidth, at most MaxTilesPerRow, each as wide as an equal share of the row. A narrower picker holds one tile per row.
-    // The width is floored to whole pixels, so that the row holds the count it was sized for. Nothing changes when the row has
-    // no width yet (the picker is hidden) or the panel is not a wrap grid.
+    // The picker content takes the picker width, up to PickerMaxWidth. Its tiles share the row inside the padding: as many as
+    // fit at TileMinWidth, at most MaxTilesPerRow, each as wide as an equal share of the row. A narrower picker holds one tile
+    // per row. The width is floored to whole pixels, so that the row holds the count it was sized for. A picker with no width
+    // (hidden) changes nothing.
     private void LayoutShapeTiles(double pickerWidth)
     {
-        double rowWidth = Math.Min(pickerWidth, PickerMaxWidth) - 2 * PickerPadding;
+        if (pickerWidth <= 0)
+            return;
+        double contentWidth = Math.Min(pickerWidth, PickerMaxWidth);
+        PickerContent.Width = contentWidth;
+        double rowWidth = contentWidth - 2 * PickerPadding;
         if (rowWidth <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
             return;
         int perRow = Math.Clamp((int)(rowWidth / TileMinWidth), 1, MaxTilesPerRow);

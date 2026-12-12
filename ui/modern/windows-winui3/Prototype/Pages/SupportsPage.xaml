@@ -108,7 +108,7 @@
                       AutomationProperties.AutomationId="supports.shape-picker">
             <!-- The content takes the width of the picker, up to MaxWidth (five tiles of 144 px plus the padding). The tiles
                  share the row (LayoutShapeTiles). -->
-            <StackPanel Padding="24" Spacing="24" MaxWidth="768">
+            <StackPanel x:Name="PickerContent" Padding="24" Spacing="24" MaxWidth="768" HorizontalAlignment="Left">
                 <Button Tag="window" Click="PickerBack_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to the supports"
                         ToolTipService.ToolTip="Back to the supports"
