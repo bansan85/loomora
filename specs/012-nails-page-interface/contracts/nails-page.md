@@ -49,6 +49,14 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Generate | Save | `nails.save-button` | `loomora_jobs_validate` (name rule), then `loomora_editor_set_compute` |
 | Generate | Rename, Delete (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | `loomora_jobs_validate` on the changed compute.json, then `loomora_editor_set_compute` |
 
+Ids used by the tests that the table above does not list:
+
+- `nails.add-button`: adds a composition (opens the editor on a new one). `nails.composition-list`: the compositions of the list. A `set` on it opens the chosen composition on Source.
+- `nails.zone-list`: the zones of the list. `nails.zone-delete-button`: deletes the chosen zone, refused while a composition uses it.
+- `nails.back-button` and `nails.next-button`: the tab before and the tab after. Back on Source returns to the list.
+- `nails.refusal-text` (live region, assertive): the reason of a refused value, of Generate nails or of Save, beside the control that caused it. It also shows the notice of a fill set to Outline.
+- `nails.zoom-in-button`, `nails.zoom-out-button`, `nails.reset-view-button` and `nails.stage-zoom-text`: the view tools of the stage. Zoom in and out multiply or divide the zoom by 1.25 around the middle of the stage, and reset gives 100 %.
+
 ## 3. Additions to the core (additive, C API version unchanged)
 
 1. **Circular fit of the picture**: the placement input accepts the fit (`circular` or `rectangular`). With `circular`, the pixels outside the ellipse inscribed in the crop count as no picture (research R4). The key is optional, and an absent key means `rectangular`.

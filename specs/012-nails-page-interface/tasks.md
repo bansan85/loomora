@@ -34,7 +34,7 @@ Depends on: nothing. Writes no file in the repository.
 
 Depends on: T000. No test is run. Each task writes only the files named in it.
 
-- [ ] T001 [P] Run the checks of research R9 and R6 and record the answers. Read only: no source file is edited. Write `specs/012-nails-page-interface/research-checks.md` with one entry per check, giving the answer, the file and the line:
+- [x] T001 [P] Run the checks of research R9 and R6 and record the answers. Read only: no source file is edited. Write `specs/012-nails-page-interface/research-checks.md` with one entry per check, giving the answer, the file and the line:
   1. Where the fit enters the placement in `core/src/c_api_placement.cpp` (R9.1).
   2. The disabled look of `SelectorBarItem` in the WinUI 2.6.5 generic styles (R9.2).
   3. Whether `geometry.zoom` in `compute.schema.json` is the Size control, in percent (R9.3).
@@ -42,7 +42,7 @@ Depends on: T000. No test is run. Each task writes only the files named in it.
   5. Where `loomora_jobs_validate` is implemented (`core/src/c_api_jobs.cpp`, `core/src/jobs/jobs.cpp`), and how it reads the name of a composition in compute.json.
   Write scope: `specs/012-nails-page-interface/research-checks.md` only.
 
-- [ ] T002 [P] Write the core tests, red at first. Register every new file in `core/tests/CMakeLists.txt`. Cover these cases:
+- [x] T002 [P] Write the core tests, red at first. Register every new file in `core/tests/CMakeLists.txt`. Cover these cases:
   - [US3] Circular fit, in `core/tests/placement/test_circular_fit.cpp` (new): a picture with fit `circular` has no picture outside the ellipse inscribed in the crop. A fit `rectangular` keeps the picture as it is. An absent fit key means `rectangular`. An unknown fit value is refused with the field `fit`.
   - [US1] Zone name rule, in `core/tests/placement/test_zone_name_project.cpp` (new): two zones of two supports of the same project cannot share a computed name. A zone name used on another project file is allowed.
   - [US1] Per-frame tests moved to the project scope, in `core/tests/placement/test_c_api.cpp`: the tests named "placement run: a name used by a layout of the frame is refused before the progress callback", "check: an empty name and a name used by a layout are refused with computed_name" and "validate: a name used by a layout is refused as computed_name, editor unchanged" assert the project scope. Add one case: the same name on another frame of the project is refused. Report the change and its reason.
@@ -53,7 +53,7 @@ Depends on: T000. No test is run. Each task writes only the files named in it.
   Use descriptive test names (for example `test_circular_fit_masks_outside_ellipse`). Do not run them and do not build the benchmark.
   Write scope: the files above and `core/tests/CMakeLists.txt`.
 
-- [ ] T003 [P] Write the UI test artifacts of the Nails page, in `tests/ui/automation-ids.md`, `tools/gen_ui_scenarios.py` and `tests/ui/scenarios/`:
+- [x] T003 [P] Write the UI test artifacts of the Nails page, in `tests/ui/automation-ids.md`, `tools/gen_ui_scenarios.py` and `tests/ui/scenarios/`:
   - Replace the automation ids of the five-step wizard with the ids of `specs/012-nails-page-interface/contracts/nails-page.md`, section 2 (`nails.tab-*`, `nails.support-combo`, `nails.zone-combo`, `nails.shape-combo`, `nails.image-combo`, `nails.image-x-number`, `nails.rotation-slider`, `nails.size-slider`, `nails.crop-radio`, `nails.centring-combo`, the adjustment sliders and checkboxes, `nails.name-box`, `nails.rename-button`, `nails.delete-button`, and the rest of the table).
   - Update `tools/gen_ui_scenarios.py` so that it generates one scenario per user story: `nails-tabs.json` (US5, with FR-001 Back on Source returns to the list, and FR-002 the stage on every tab), `nails-source-dropdowns.json` (US1, with FR-004 the number of compositions per stored zone, and FR-005 a support change resets the zone), `nails-zone-shapes.json` (US2), `nails-picture-edits.json` (US3, with FR-011 the rotation and size sliders), `nails-fill-dropdown.json` (US4, with FR-020 the sub-options), `nails-stored-zone.json` (US6), `nails-name-rename-delete.json` (US7, with the message of FR-023 and FR-024).
   - Each scenario lists the expected results of the section of `specs/012-nails-page-interface/quickstart.md` for the same story. Quote these ranges in the expected results: rotation "-180 to 180 degrees", size "10 to 300 percent, default 100", brightness "-100 to 100, default 0", contrast "-100 to 100, default 0", gamma "0.1 to 3, default 1", blur "0 to 10, default 0", threshold "0 to 255, off until the slider is moved", number of nails "5 to 100,000, default 500".
@@ -61,7 +61,7 @@ Depends on: T000. No test is run. Each task writes only the files named in it.
   - Update the `nails.*` references in `tests/ui/scenarios/a11y-names.json`, `tests/ui/scenarios/dependents.json`, `tests/ui/scenarios/disabled-features.json` and `tests/ui/matrix-values.json`.
   - Generate the files with the updated generator. Do not run the scenarios.
 
-- [ ] T004 [P] Update the docs, in three places:
+- [x] T004 [P] Update the docs, in three places:
   - `docs/implementation/specs/011-nails-wizard/contracts/nails-page.md` (docs submodule): add a notice at the top that sections 2, 3 and 6 are superseded by `specs/012-nails-page-interface/contracts/nails-page.md`. Keep the rest as history.
   - `docs/requirements-specification.md` (main repository), section 2.2: replace the wording of the nail screens with the six tabs (Source, Zone, Picture, Fill, Options, Generate), and the dropdowns of the Source, Zone and Fill tabs. Keep the functional parity rule of section 2.2.1.
   - `docs/requirements-specification.md`, section 2.3: list the other UIs (Legacy, Android, web, Linux, Apple and the other MAUI UIs) as postponed for the Nails page, with the phase set by their own spec, or "not yet planned" when no spec exists.
