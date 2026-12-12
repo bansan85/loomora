@@ -251,17 +251,27 @@ public sealed partial class SupportsPage : Page
     // Back in the picker: the list.
     private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // The row is the picker width, up to PickerMaxWidth, less the padding on each side. The tiles share it: as many as fit at
-    // TileMinWidth, at most MaxTilesPerRow, each as wide as an equal share of the row. A narrower picker holds one tile per row.
-    // The width is floored to whole pixels, so that the row holds the count it was sized for. Nothing changes when the row has
-    // no width yet (the picker is hidden) or the panel is not a wrap grid.
+    // The picker is as wide as the page, up to PickerMaxWidth, and its content takes that width. The tiles are laid out in at
+    // most MaxTilesPerRow columns of equal width inside the padding: as many as fit at TileMinWidth. A narrower picker holds
+    // one column. The width is floored to whole pixels, so that the row holds the count it was sized for. A width of 0 or less
+    // changes nothing.
     private void LayoutShapeTiles(double pickerWidth)
     {
-        double rowWidth = Math.Min(pickerWidth, PickerMaxWidth) - 2 * PickerPadding;
-        if (rowWidth <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
+        if (pickerWidth <= 0)
+            return;
+        double contentWidth = Math.Min(pickerWidth, PickerMaxWidth);
+        PickerContent.Width = contentWidth;
+        double rowWidth = contentWidth - 2 * PickerPadding;
+        if (rowWidth > 0)
+            ShapeTiles.Width = rowWidth;
+        if (rowWidth <= 0)
             return;
         int perRow = Math.Clamp((int)(rowWidth / TileMinWidth), 1, MaxTilesPerRow);
-        tiles.ItemWidth = Math.Floor(rowWidth / perRow);
+        if (ShapeTiles.ItemsPanelRoot is VariableSizedWrapGrid tiles)
+        {
+            tiles.ItemWidth = Math.Floor(rowWidth / perRow);
+            tiles.MaximumRowsOrColumns = perRow;
+        }
     }
 
     private void PickerScroll_SizeChanged(object sender, SizeChangedEventArgs e) => LayoutShapeTiles(e.NewSize.Width);
@@ -344,7 +354,11 @@ public sealed partial class SupportsPage : Page
         ApplyEditorLayout(PageRoot.ActualWidth);
     }
 
-    private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyEditorLayout(e.NewSize.Width);
+    private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ApplyEditorLayout(e.NewSize.Width);
+        LayoutShapeTiles(e.NewSize.Width);
+    }
 
     // Wide: the stage on the left and the options on the right, each as high as the page (the page does not scroll, the
     // options do when they must). Narrow: the stage, then the options, and the page scrolls.
