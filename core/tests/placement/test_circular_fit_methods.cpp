@@ -5,6 +5,7 @@
 #include <catch2/catch.hpp>
 
 #include <cstddef>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -59,23 +60,46 @@ struct Input {
     }
 };
 
+// The outline of the support as the rectangle of its frame (4 corners).
+std::vector<loomora_point> rectangle_outline() {
+    std::vector<loomora_point> outline;
+    loomora_point corner = loomora_point();
+    corner.x = -kHalfWidthMm;
+    corner.y = -kHalfHeightMm;
+    outline.push_back(corner);
+    corner.x = kHalfWidthMm;
+    outline.push_back(corner);
+    corner.y = kHalfHeightMm;
+    outline.push_back(corner);
+    corner.x = -kHalfWidthMm;
+    outline.push_back(corner);
+    return outline;
+}
+
+// The outline of the support as the ellipse inscribed in its frame, as 64 points. A placement on the outline then
+// stays on the disc, so only the nails of the picture can lie outside it.
+std::vector<loomora_point> ellipse_outline() {
+    std::vector<loomora_point> outline;
+    const double pi = 3.14159265358979323846;
+    for (int k = 0; k < 64; ++k) {
+        const double t = 2.0 * pi * k / 64.0;
+        loomora_point p = loomora_point();
+        p.x = kHalfWidthMm * std::cos(t);
+        p.y = kHalfHeightMm * std::sin(t);
+        outline.push_back(p);
+    }
+    return outline;
+}
+
 // The params of a run on the support of the fixture, with the member `placement_members` (each starting with a comma)
-// after the common members, and the picture `gray`. The outline is the rectangle of the support.
-Input run_input(const Fixture &f, const std::string &placement_members, const std::vector<uint8_t> &gray) {
+// after the common members, the outline of the support and the picture `gray`.
+Input run_input(const Fixture &f, const std::string &placement_members, const std::vector<uint8_t> &gray,
+                const std::vector<loomora_point> &outline) {
     Input in;
     in.json = "{\"frame\":" + basic_project::num(f.frame) + ",\"layout\":" + basic_project::num(f.layout) +
               ",\"image\":7,\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Fresh name\","
               "\"min_distance_mm\":2,\"nail_diameter_mm\":2,\"fit\":\"circular\"" + placement_members + "}";
-    loomora_point corner = loomora_point();
-    corner.x = -kHalfWidthMm;
-    corner.y = -kHalfHeightMm;
-    in.outline.push_back(corner);
-    corner.x = kHalfWidthMm;
-    in.outline.push_back(corner);
-    corner.y = kHalfHeightMm;
-    in.outline.push_back(corner);
-    corner.x = -kHalfWidthMm;
-    in.outline.push_back(corner);
+    in.outline = outline;
     in.gray = gray;
     return in;
 }
@@ -144,7 +168,7 @@ TEST_CASE("test_circular_fit_masks_outside_ellipse_for_each_density_method", "[p
         INFO("method " << methods[m]);
         const std::string members = std::string(",\"placement\":\"density\",\"density\":{\"method\":\"") + methods[m] +
                                     "\",\"percent\":50}";
-        const std::vector<loomora_nail> nails = nails_of_run(f.editor, run_input(f, members, dark));
+        const std::vector<loomora_nail> nails = nails_of_run(f.editor, run_input(f, members, dark, rectangle_outline()));
         REQUIRE(nails.size() > 0);
         for (size_t k = 0; k < nails.size(); ++k) {
             INFO("nail " << k << " at " << nails[k].x << ", " << nails[k].y);
@@ -157,7 +181,7 @@ TEST_CASE("test_circular_fit_masks_outside_ellipse_for_edge_placement", "[placem
     Fixture f;
     const std::string members = ",\"placement\":\"edge\",\"picture_type\":\"photograph\","
                                 "\"edge\":{\"detector\":\"canny\",\"low_threshold\":40,\"high_threshold\":80}";
-    const std::vector<loomora_nail> nails = nails_of_run(f.editor, run_input(f, members, stripes()));
+    const std::vector<loomora_nail> nails = nails_of_run(f.editor, run_input(f, members, stripes(), ellipse_outline()));
     REQUIRE(nails.size() > 0);
     for (size_t k = 0; k < nails.size(); ++k) {
         INFO("nail " << k << " at " << nails[k].x << ", " << nails[k].y);
@@ -169,7 +193,7 @@ TEST_CASE("test_circular_fit_masks_outside_ellipse_for_solid_shape_points", "[pl
     Fixture f;
     const std::string members = ",\"placement\":\"edge\",\"picture_type\":\"solid_shapes\","
                                 "\"edge\":{\"detector\":\"canny\",\"low_threshold\":40,\"high_threshold\":80}";
-    const std::vector<loomora_nail> nails = nails_of_run(f.editor, run_input(f, members, dark_block()));
+    const std::vector<loomora_nail> nails = nails_of_run(f.editor, run_input(f, members, dark_block(), ellipse_outline()));
     REQUIRE(nails.size() > 0);
     for (size_t k = 0; k < nails.size(); ++k) {
         INFO("nail " << k << " at " << nails[k].x << ", " << nails[k].y);
