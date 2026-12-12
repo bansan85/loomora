@@ -185,8 +185,8 @@ LAYOUT_OFFSETS = {"typical": (12.5, -7.25), "min": (-BIG_MM, -BIG_MM), "max": (B
 
 
 def _name():
-    """A name of 1 to 256 bytes of UTF-8 (ADR 0028, the name limit of spec 002)."""
-    return {"type": "string", "minLength": 1, "maxBytes": 256}
+    """A name of 1 to 256 characters, Unicode code points (ADR 0028, the name limit of spec 002, FR-023 of spec 012)."""
+    return {"type": "string", "minLength": 1, "maxLength": 256}
 
 
 def _present_for(field, value, member):
