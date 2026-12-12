@@ -283,6 +283,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ToggleButton (Picture) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
 | Slider (Picture) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
 | RadioButtons (Picture) | `nails.crop-radio` | RadioButtons | Crop to the support: Circular, Rectangular (default) |
+| RadioButton entries (Picture) | `nails.crop-circular-radio`, `nails.crop-rectangular-radio` | RadioButton | Circular, Rectangular (default) |
 | ComboBox (Picture) | `nails.centring-combo` | ComboBox | Centring: Centre on the subject (default), Centre on the frame, Manual |
 | Slider (Picture) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
 | CheckBox (Picture) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
@@ -291,6 +292,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ComboBoxItem entries (Fill) | `nails.fill-outline`, `nails.fill-grid`, `nails.fill-edge`, `nails.fill-density`, `nails.fill-motif`, `nails.fill-mesh` (Grid following the contours) | ComboBoxItem | The fill's name. A disabled fill gives its reason as help text |
 | RadioButtons (Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
 | RadioButtons (Fill) | `nails.motif-radio` | RadioButtons | Motif pattern: Hatching, Triangulation |
+| RadioButton entries (Fill) | `nails.density-blue-noise-radio`, `nails.density-voronoi-radio`, `nails.density-poisson-radio`, `nails.motif-hatching-radio`, `nails.motif-triangulation-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling. Motif: Hatching, Triangulation |
 | NumberBox (Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
 | NumberBox (Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
 | TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required before Save |
