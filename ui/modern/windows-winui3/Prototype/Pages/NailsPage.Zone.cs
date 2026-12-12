@@ -20,6 +20,7 @@ public sealed partial class NailsPage
     private const string ShapeCircle = "circle";
     private const string ShapeSquare = "square";
     private const string ShapeCsv = "free";
+    private const string StoredZoneReason = "A stored zone is read only.";
     private const string CsvReason = "Reading a CSV file is not available in this version.";
     private const string NewZoneNote = "A new zone is saved with the first Generate or Save.";
     private const double DefaultZoneSizeMm = 200;
@@ -89,13 +90,12 @@ public sealed partial class NailsPage
                 OffsetYBox.Value = stored.OffsetYmm;
             }
             bool isNew = stored == null;
-            ShapeBox.IsEnabled = isNew;
-            ZoneDiameterBox.IsEnabled = isNew;
-            ZoneSideBox.IsEnabled = isNew;
-            WidthBox.IsEnabled = isNew;
-            HeightBox.IsEnabled = isNew;
-            OffsetXBox.IsEnabled = isNew;
-            OffsetYBox.IsEnabled = isNew;
+            string reason = isNew ? string.Empty : StoredZoneReason;
+            foreach (Control box in new Control[] { ShapeBox, ZoneDiameterBox, ZoneSideBox, WidthBox, HeightBox, OffsetXBox, OffsetYBox })
+            {
+                box.IsEnabled = isNew;
+                AutomationProperties.SetHelpText(box, reason);
+            }
             Stage.ReadOnly = !isNew;
         });
         ShowSizeBoxes();

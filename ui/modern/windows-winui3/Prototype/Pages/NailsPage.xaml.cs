@@ -438,17 +438,28 @@ public sealed partial class NailsPage : Page
         ShowSummary();
     }
 
-    // The tabs: each is enabled once the tab before it has been reached. The tab shown is selected.
+    // The tabs: each is enabled once the tab before it has been reached. The tab shown is selected. A disabled tab
+    // gives its reason as help text (SC-004).
     private void ShowTabBar()
     {
         SelectorBarItem[] tabs = { TabSource, TabZone, TabPicture, TabFill, TabOptions, TabGenerate };
         Quietly(() =>
         {
             for (int i = 0; i < tabs.Length; i++)
-                tabs[i].IsEnabled = _wizardOpen && i <= _reached + 1;
+            {
+                bool enabled = _wizardOpen && i <= _reached + 1;
+                tabs[i].IsEnabled = enabled;
+                AutomationProperties.SetHelpText(tabs[i], enabled ? string.Empty : TabReason(i));
+            }
             TabBar.SelectedItem = tabs[(int)_tab];
         });
     }
+
+    private static readonly string[] TabNames = { "Source", "Zone", "Picture", "Fill", "Options", "Generate" };
+
+    // The reason a tab is disabled: no composition is open, or the tab before it has not been reached.
+    private string TabReason(int index) =>
+        !_wizardOpen ? "Open a composition first." : $"Reach the {TabNames[index - 1]} tab first.";
 
     // Shows a refusal or a status line beside the actions. Null or empty shows nothing. The text stays in the tree, so that
     // the screen reader announces each change of it.
