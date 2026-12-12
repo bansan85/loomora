@@ -21,7 +21,7 @@ Usage:
                          EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
-                         (circle-outline.loomora, see circle_outline_bytes; refgen/basic.loomora gets the
+                         (nails-project.loomora, see nails_project_bytes; refgen/basic.loomora gets the
                          composition Test, see add_basic_composition), path/ (path-unsaved.loomora, see
                          path_unsaved_bytes, path-gpu-refused.loomora, see path_project_bytes, solid-vector.loomora, see vector_project_bytes), and with --path-fixture, the
                          path-reference.loomora of spec 006, with the composition Test (the outputs of the host
@@ -57,7 +57,7 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-The nails scenarios (nails-*.json, spec 011, NAILS_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
+The nails scenarios (nails-*.json, spec 012, NAILS_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
 reference of the time rule of the Compute path page (seconds with one decimal below one minute, else minutes and seconds):
 the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
 
@@ -118,23 +118,38 @@ WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
 LONG_RESULT = "Long result"
 LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few steps beyond 1,200
 
-# The fixture of nails/ (nails-zone-shared.json): written by circle_outline_bytes(), checked by check_circle_outline().
-NAILS_FIXTURES = ("nails/circle-outline.loomora",)
-CIRCLE_TITLE = "Circle outline"
-CIRCLE_FRAME = "Circle 200"            # the name the scenario selects: a 2D frame, a circle of 400 mm diameter, no exclusion zone
-CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
-CIRCLE_LAYOUT = "Circle 5 mm"
-CIRCLE_NAILS = 12
-CIRCLE_RADIUS_MM = 50                  # the nails sit on a circle of this radius, inside the frame
-CIRCLE_MIN_DISTANCE_MM = 5             # the layout settings of compute.json
-CIRCLE_NAIL_DIAMETER_MM = 2
-CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composition crops at least 16 px (jobs.cpp)
-CIRCLE_PICTURE_PX = 32
-CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
-CIRCLE_PICTURE_TYPE = "solid_shapes"   # saved type of the picture: edge and mesh placements need solid shapes (Nails page, GreyReason)
-CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
+# The fixture of nails/ (the nails-* scenarios, spec 012): written by nails_project_bytes(), checked by check_nails_project().
+NAILS_FIXTURES = ("nails/nails-project.loomora",)
+NAILS_PATH = NAILS_FIXTURES[0]
+NAILS_TITLE = "Nails project"
+NAILS_SUPPORT_A = "Square 50"           # frame 1: a 2D square of NAILS_SUPPORT_MM, with the two stored zones
+NAILS_SUPPORT_B = "Circle 200"          # frame 2: a 2D circle of CIRCLE_DIAMETER_MM, with no stored zone
+NAILS_SUPPORT_MM = 50
+NAILS_ZONE_RECT = "Zone 1"              # layout 1 of frame 1: the four corners of a 20 x 10 mm rectangle, used by 2 compositions
+NAILS_ZONE_CIRCLE = "Zone 2"            # layout 2 of frame 1: NAILS_CIRCLE_NAILS nails on a circle, used by 1 composition
+NAILS_RECT_NAILS_MM = ((-10, -5), (10, -5), (10, 5), (-10, 5))
+NAILS_CIRCLE_NAILS = 6
+NAILS_CIRCLE_RADIUS_MM = 12
+NAILS_MIN_DISTANCE_MM = 5               # the layout settings of compute.json, the same for both zones
+NAILS_NAIL_DIAMETER_MM = 2
+NAILS_PICTURE = "Portrait"              # image 1: a photograph
+NAILS_SOLID = "Shapes"                  # image 2: solid shapes
+NAILS_PICTURE_PX = 32                   # both pictures are grey squares of this size
+NAILS_PICTURE_TYPES = {1: "photograph", 2: "solid_shapes"}
+# The compositions of compute.json, as (name, frame, layout, image).
+NAILS_COMPOSITIONS = (("Portrait rectangle", 1, 1, 1), ("Shapes rectangle", 1, 1, 2), ("Portrait circle", 1, 2, 1))
+# The accessible names of the dropdown entries that the scenarios choose (contracts/nails-page.md, section 4).
+NAILS_NEW_ZONE = "New zone"
+NAILS_ZONE_1_ENTRY = "Zone 1, used by 2 compositions"
+NAILS_ZONE_2_ENTRY = "Zone 2, used by 1 composition"
+NAILS_NO_PICTURE = "No picture"
+NAILS_PICTURE_ENTRY = "Portrait, Photograph"
+NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
 
-# The composition of refgen/basic.loomora (scenario nails-density-recomputed).
+# The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
+CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
+
+# The composition of refgen/basic.loomora, used by the scenarios that open that reference.
 # loomora_refgen writes no composition, so add_basic_composition adds compute.json with it: complete,
 # on the support 1 (Square 50), the layout 1 (Circle 200) and the picture 1 (Portrait) of the project.
 BASIC_COMPOSITION = "Test"
@@ -143,14 +158,7 @@ REFGEN_BASIC = "refgen/basic.loomora"
 # import): a photograph, which the Images page shows before the size (ImagesPage.Summary, TypeText).
 BASIC_PICTURE_TYPE = "photograph"
 BASIC_PICTURE_TEXT = "Photograph"
-# refgen/basic-solid.loomora (scenarios nails-refusals, nails-fill-availability and nails-compute-path-source): the composed basic project with a second
-# picture and a second composition on it. The edge and mesh placements need a solid shapes picture and the density placement
-# needs a photograph (Nails page, GreyReason), so the scenarios choose BASIC_COMPOSITION for density and SOLID_COMPOSITION
-# for edge and mesh. The other scenarios keep refgen/basic.loomora, whose Images page lists one picture.
-BASIC_SOLID_FIXTURES = ("refgen/basic-solid.loomora",)
-SOLID_PICTURE = "Portrait solid"       # image 2: the pixels of the Portrait, saved as solid shapes
-SOLID_PICTURE_TYPE = CIRCLE_PICTURE_TYPE
-SOLID_COMPOSITION = "Test solid"       # composition 2: the support, the layout and the image 2
+
 
 # The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
 # --path-fixture (built by CMake on the host: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
@@ -1001,7 +1009,7 @@ def check_workshop(data):
     return named[0]
 
 
-# ---- the circle project (nails-zone-shared) -----------------------------------------------------
+# ---- compositions of compute.json (nails and path projects) -----------------------------------------------------
 def composition(name, frame, layout, image, fit):
     """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, with
     the fit `fit`, at the centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
@@ -1017,7 +1025,7 @@ def composition(name, frame, layout, image, fit):
 
 
 def circle_composition(name, image):
-    """A composition on the support CIRCLE_FRAME and its layout 1 (see composition), fit circular."""
+    """A composition on the support 1 and its layout 1 (see composition), fit circular."""
     return composition(name, 1, 1, image, "circular")
 
 
@@ -1045,92 +1053,6 @@ def add_basic_composition(data):
     buf = io.BytesIO()
     gfm.write_loomora(buf, OrderedDict((name, gfm.spec_bytes(content)) for name, content in files.items()))
     return buf.getvalue()
-
-
-def add_solid_picture(data):
-    """refgen/basic-solid.loomora: the composed basic project (add_basic_composition) with the picture SOLID_PICTURE as
-    image 2 (the entries of the Portrait copied under images/2, its type SOLID_PICTURE_TYPE saved in compute.json) and the
-    composition SOLID_COMPOSITION on it (composition 2, the support and the layout of the composition BASIC_COMPOSITION).
-    The photograph entries are not changed. The manifest counts, next id, order and entries follow. Returns the new bytes."""
-    import gen_field_matrix as gfm
-    src = zipfile.ZipFile(io.BytesIO(data))
-    old = OrderedDict((info.filename, src.read(info.filename)) for info in src.infolist())
-    files = OrderedDict()
-    for name, content in old.items():
-        files[name] = content
-        if name == "images/1/thumb.png":
-            picture = json.loads(old["images/1/image.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
-            picture["id"] = 2
-            picture["name"] = SOLID_PICTURE
-            for key in ("source", "target", "thumbnail"):
-                picture[key]["entry"] = picture[key]["entry"].replace("images/1/", "images/2/")
-            files["images/2/image.json"] = gfm.canon(picture)
-            for part in ("source.png", "target.png", "thumb.png"):
-                files["images/2/" + part] = old["images/1/" + part]
-    if "images/2/image.json" not in files:
-        raise Fail("%s has no images/1/thumb.png to copy" % REFGEN_BASIC)
-    jobs = json.loads(old["compute.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
-    jobs["compositions"]["2"] = composition(SOLID_COMPOSITION, 1, 1, 2, "rectangular")
-    jobs["next_composition_id"] = 3
-    jobs["images"]["2"] = OrderedDict([("adjustments", OrderedDict([("type", SOLID_PICTURE_TYPE)]))])
-    files["compute.json"] = gfm.canon(jobs)
-    man = json.loads(old["manifest.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
-    man["counts"]["images"] = 2
-    man["next_id"]["image"] = 3
-    man["order"]["images"] = [1, 2]
-    entries = OrderedDict()
-    for name in man["entries"]:
-        entries[name] = man["entries"][name]
-        if name == "images/1/thumb.png":
-            for part in ("images/2/image.json", "images/2/source.png", "images/2/target.png", "images/2/thumb.png"):
-                entries[part] = None
-    for name in entries:
-        entries[name] = OrderedDict([("size", len(files[name])), ("sha256", gfm.sha256(files[name]))])
-    man["entries"] = entries
-    files["manifest.json"] = gfm.canon(man)
-    buf = io.BytesIO()
-    gfm.write_loomora(buf, OrderedDict((name, gfm.spec_bytes(content)) for name, content in files.items()))
-    return buf.getvalue()
-
-
-def check_solid_picture(data):
-    """refgen/basic-solid.loomora read with zipfile and json only: the checks of check_basic_composition (the photograph
-    composition and its entries), then the picture SOLID_PICTURE (image 2, its entries, the manifest counts) and the
-    composition SOLID_COMPOSITION of compute.json, with the picture types of the two pictures."""
-    label = BASIC_SOLID_FIXTURES[0]
-    try:
-        z = zipfile.ZipFile(io.BytesIO(data))
-        if z.testzip() is not None:
-            raise Fail("%s: an entry fails its CRC-32" % label)
-
-        def j(name):
-            return json.loads(z.read(name).decode("utf-8"))
-        man = j("manifest.json")
-        names = set(z.namelist())
-        if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
-            raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
-        for name, entry in man["entries"].items():
-            content = z.read(name)
-            if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
-                raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
-        if man["counts"]["images"] != 2 or man["order"]["images"] != [1, 2] or man["next_id"]["image"] != 3:
-            raise Fail("%s: the manifest holds %r images, order %r, next id %r" % (
-                label, man["counts"]["images"], man["order"]["images"], man["next_id"]["image"]))
-        first, second = j("images/1/image.json"), j("images/2/image.json")
-        if first["name"] != REFGEN["basic"]["images"][0] or second["name"] != SOLID_PICTURE or second["id"] != 2:
-            raise Fail("%s: the pictures are %r and %r" % (label, first["name"], second["name"]))
-        for part in ("source", "target", "thumbnail"):
-            if second[part]["entry"] not in names:
-                raise Fail("%s: the picture 2 names the missing entry %s" % (label, second[part]["entry"]))
-        jobs = j("compute.json")
-        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
-        if found != {"1": (BASIC_COMPOSITION, 1, 1, 1), "2": (SOLID_COMPOSITION, 1, 1, 2)} or jobs["next_composition_id"] != 3:
-            raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
-        types = {k: v["adjustments"]["type"] for k, v in jobs["images"].items()}
-        if types != {"1": BASIC_PICTURE_TYPE, "2": SOLID_PICTURE_TYPE}:
-            raise Fail("%s: the picture types are %r" % (label, types))
-    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
-        raise Fail("%s is not a readable project: %s" % (label, e))
 
 
 def check_basic_composition(data):
@@ -1183,58 +1105,82 @@ def check_basic_composition(data):
         raise Fail("%s is not a readable project: %s" % (label, e))
 
 
-def circle_outline_bytes():
-    """nails/circle-outline.loomora, the project of nails-zone-shared: one 2D frame CIRCLE_FRAME, one nail
-    layout CIRCLE_LAYOUT of CIRCLE_NAILS interior nails on a circle of CIRCLE_RADIUS_MM, its minimum distance and nail
-    diameter in compute.json, one picture CIRCLE_PICTURE (CIRCLE_PICTURE_PX square, a grey PNG), and two compositions in
-    compute.json: CIRCLE_COMPOSITION, complete, and CIRCLE_INCOMPLETE, whose picture (number 2) is not in the project.
-    No spool and no result. Built with the entries of the field matrix (gen_field_matrix.assemble) and written by its
-    write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
+def nails_circle_points():
+    """The NAILS_CIRCLE_NAILS nails of Zone 2, on a circle of NAILS_CIRCLE_RADIUS_MM (mm, from the centre of the support)."""
+    return [(NAILS_CIRCLE_RADIUS_MM * math.cos(2 * math.pi * k / NAILS_CIRCLE_NAILS),
+             NAILS_CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / NAILS_CIRCLE_NAILS)) for k in range(NAILS_CIRCLE_NAILS)]
+
+
+def nails_picture(k, name):
+    """Picture k of the nails project: a grey square PNG of NAILS_PICTURE_PX px, with its image.json, source and thumbnail."""
+    import gen_field_matrix as gfm
+    side = NAILS_PICTURE_PX
+    png = gfm.png_bytes(side, side, 1)
+    gen = {"format": "png", "width": side, "height": side, "channels": 1}
+    return dict(case="nails", id=k, source=("png", png, gen), target=None, thumb=(png, gen),
+                doc=OrderedDict([("id", k), ("name", name), ("color_mode", "gray"), ("shape", "square"),
+                                 ("width_px", side), ("height_px", side),
+                                 ("source", OrderedDict([("entry", "images/%d/source.png" % k), ("format", "png"),
+                                                         ("size", len(png))])),
+                                 ("thumbnail", OrderedDict([("entry", "images/%d/thumb.png" % k), ("format", "png"),
+                                                            ("size", len(png))]))]))
+
+
+def nails_layout(frame, layout, name, points):
+    """Layout `layout` of frame `frame`, named `name`, with one interior nail at each point (mm from the centre)."""
+    import gen_field_matrix as gfm
+    nails = [OrderedDict([("id", k), ("x", gfm.num(x)), ("y", gfm.num(y)), ("diameter", NAILS_NAIL_DIAMETER_MM),
+                          ("kind", "interior")]) for k, (x, y) in enumerate(points, 1)]
+    return dict(case="nails", id=layout, nails=OrderedDict([("nails", nails)]),
+                doc=OrderedDict([("id", layout), ("name", name), ("frame", frame), ("nail_count", len(nails))]))
+
+
+def nails_project_bytes():
+    """nails/nails-project.loomora, the project of the nails-* scenarios (quickstart, prerequisites): the support
+    NAILS_SUPPORT_A (frame 1, a square of NAILS_SUPPORT_MM mm) with the stored zones NAILS_ZONE_RECT (layout 1, 4 nails)
+    and NAILS_ZONE_CIRCLE (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no
+    zone, the pictures NAILS_PICTURE (a photograph) and NAILS_SOLID (solid shapes), and the compositions of
+    NAILS_COMPOSITIONS in compute.json. No spool and no result. Built with the entries of the field matrix
+    (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
-    side = CIRCLE_PICTURE_PX
-    picture_png = gfm.png_bytes(side, side, 1)
-    picture_gen = {"format": "png", "width": side, "height": side, "channels": 1}
-    model.images = [dict(case="circle", id=1, source=("png", picture_png, picture_gen), target=None,
-                         thumb=(picture_png, picture_gen),
-                         doc=OrderedDict([("id", 1), ("name", CIRCLE_PICTURE), ("color_mode", "gray"), ("shape", "circle"),
-                                          ("width_px", side), ("height_px", side),
-                                          ("source", OrderedDict([("entry", "images/1/source.png"), ("format", "png"),
-                                                                  ("size", len(picture_png))])),
-                                          ("thumbnail", OrderedDict([("entry", "images/1/thumb.png"), ("format", "png"),
-                                                                     ("size", len(picture_png))]))]))]
-    nails = [OrderedDict([("id", k),
-                          ("x", gfm.num(CIRCLE_RADIUS_MM * math.cos(2 * math.pi * k / CIRCLE_NAILS))),
-                          ("y", gfm.num(CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / CIRCLE_NAILS))),
-                          ("diameter", CIRCLE_NAIL_DIAMETER_MM), ("kind", "interior")])
-             for k in range(CIRCLE_NAILS)]
-    layout = dict(case="circle", id=1, nails=OrderedDict([("nails", nails)]),
-                  doc=OrderedDict([("id", 1), ("name", CIRCLE_LAYOUT), ("frame", 1), ("nail_count", CIRCLE_NAILS)]))
-    model.frames = [dict(case="circle", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[layout],
-                         doc=OrderedDict([("id", 1), ("name", CIRCLE_FRAME), ("kind", "2d"),
-                                          ("dimensions", OrderedDict([("width_mm", CIRCLE_DIAMETER_MM),
-                                                                      ("height_mm", CIRCLE_DIAMETER_MM)])),
-                                          ("background", "#ffffff"),
-                                          ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
-                                          ("exclusions", []), ("surface", "plane")]))]
+    model.images = [nails_picture(1, NAILS_PICTURE), nails_picture(2, NAILS_SOLID)]
+    rect_layout = nails_layout(1, 1, NAILS_ZONE_RECT, NAILS_RECT_NAILS_MM)
+    circle_layout = nails_layout(1, 2, NAILS_ZONE_CIRCLE, nails_circle_points())
+    model.frames = [
+        dict(case="nails", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[rect_layout, circle_layout],
+             doc=OrderedDict([("id", 1), ("name", NAILS_SUPPORT_A), ("kind", "2d"),
+                              ("dimensions", OrderedDict([("width_mm", NAILS_SUPPORT_MM), ("height_mm", NAILS_SUPPORT_MM)])),
+                              ("background", "#ffffff"),
+                              ("outline", gfm.shape("rectangle", NAILS_SUPPORT_MM, NAILS_SUPPORT_MM)),
+                              ("exclusions", []), ("surface", "plane")])),
+        dict(case="nails", id=2, mesh=None, mesh_light=None, mesh_src=None, layouts=[],
+             doc=OrderedDict([("id", 2), ("name", NAILS_SUPPORT_B), ("kind", "2d"),
+                              ("dimensions", OrderedDict([("width_mm", CIRCLE_DIAMETER_MM), ("height_mm", CIRCLE_DIAMETER_MM)])),
+                              ("background", "#ffffff"),
+                              ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
+                              ("exclusions", []), ("surface", "plane")])),
+    ]
+    setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
-                        ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", CIRCLE_MIN_DISTANCE_MM),
-                                                                   ("nail_diameter_mm", CIRCLE_NAIL_DIAMETER_MM)]))]))])
-    jobs["compositions"] = OrderedDict([("1", circle_composition(CIRCLE_COMPOSITION, 1)),
-                                        ("2", circle_composition(CIRCLE_INCOMPLETE, 2))])
-    jobs["next_composition_id"] = 3   # greater than every key of compositions (data-model.md, rule 2)
-    jobs["images"] = OrderedDict([("1", OrderedDict([("adjustments", OrderedDict([("type", CIRCLE_PICTURE_TYPE)]))]))])
+                        ("layouts", OrderedDict([("1", setting), ("2", setting)]))])
+    jobs["compositions"] = OrderedDict((str(k), composition(name, frame, layout, image, "rectangular"))
+                                       for k, (name, frame, layout, image) in enumerate(NAILS_COMPOSITIONS, 1))
+    jobs["next_composition_id"] = len(NAILS_COMPOSITIONS) + 1   # greater than every key of compositions (data-model.md, rule 2)
+    jobs["images"] = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
+                                 for k, t in sorted(NAILS_PICTURE_TYPES.items()))
     entries = gfm.assemble(model, "typical", jobs)
-    entries["manifest.json"]["json"]["title"] = CIRCLE_TITLE
+    entries["manifest.json"]["json"]["title"] = NAILS_TITLE
     buf = io.BytesIO()
     gfm.write_loomora(buf, entries)
     return buf.getvalue()
 
 
-def check_circle_outline(data):
-    """nails/circle-outline.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the
-    counts of the manifest, the frame, the layout and its nails (on the circle, at least the minimum distance apart) and
-    the layout settings of compute.json. Returns the number of nails."""
+def check_nails_project(data):
+    """nails/nails-project.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the counts
+    of the manifest, the two supports (no zone on the second), the two pictures, the nails of the two zones (their points,
+    at least the minimum distance apart), the layout settings and the compositions of compute.json. Returns the number of
+    nails of the two zones."""
     label = NAILS_FIXTURES[0]
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -1244,38 +1190,46 @@ def check_circle_outline(data):
         def j(name):
             return json.loads(z.read(name).decode("utf-8"))
         man = j("manifest.json")
-        want = {"frames": 1, "layouts": 1, "images": 1, "spools": 0, "results": 0}
-        if man["title"] != CIRCLE_TITLE or dict(man["counts"]) != want:
+        want = {"frames": 2, "layouts": 2, "images": 2, "spools": 0, "results": 0}
+        if man["title"] != NAILS_TITLE or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
-        picture = j("images/1/image.json")
-        if picture["name"] != CIRCLE_PICTURE or picture["width_px"] != CIRCLE_PICTURE_PX or picture["height_px"] != CIRCLE_PICTURE_PX:
-            raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], CIRCLE_PICTURE, CIRCLE_PICTURE_PX))
-        frame = j("frames/1/frame.json")
-        if frame["name"] != CIRCLE_FRAME or frame["kind"] != "2d" or frame["exclusions"] != []:
-            raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], CIRCLE_FRAME))
-        if frame["dimensions"] != {"width_mm": CIRCLE_DIAMETER_MM, "height_mm": CIRCLE_DIAMETER_MM}:
-            raise Fail("%s: the frame is %r, expected a circle of %d mm" % (label, frame["dimensions"], CIRCLE_DIAMETER_MM))
-        layout = j("frames/1/layouts/1/layout.json")
-        if layout["name"] != CIRCLE_LAYOUT or layout["nail_count"] != CIRCLE_NAILS:
-            raise Fail("%s: the layout is %r with %r nails" % (label, layout["name"], layout["nail_count"]))
-        pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/1/nails.json")["nails"]]
-        if len(pts) != CIRCLE_NAILS or any(abs(math.hypot(x, y) - CIRCLE_RADIUS_MM) > 0.01 for x, y in pts):
-            raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, CIRCLE_NAILS, CIRCLE_RADIUS_MM))
-        if min(math.hypot(a[0] - b[0], a[1] - b[1]) for i, a in enumerate(pts) for b in pts[i + 1:]) < CIRCLE_MIN_DISTANCE_MM:
-            raise Fail("%s: two nails are closer than %d mm" % (label, CIRCLE_MIN_DISTANCE_MM))
-        compute = j("compute.json")["layouts"]["1"]
-        if compute != {"min_distance_mm": CIRCLE_MIN_DISTANCE_MM, "nail_diameter_mm": CIRCLE_NAIL_DIAMETER_MM}:
-            raise Fail("%s: the layout settings of compute.json are %r" % (label, compute))
+        frames = [j("frames/%d/frame.json" % k) for k in (1, 2)]
+        if [f["name"] for f in frames] != [NAILS_SUPPORT_A, NAILS_SUPPORT_B] or any(f["kind"] != "2d" for f in frames):
+            raise Fail("%s: the supports are %r" % (label, [f["name"] for f in frames]))
+        if (frames[0]["dimensions"] != {"width_mm": NAILS_SUPPORT_MM, "height_mm": NAILS_SUPPORT_MM}
+                or frames[1]["dimensions"] != {"width_mm": CIRCLE_DIAMETER_MM, "height_mm": CIRCLE_DIAMETER_MM}):
+            raise Fail("%s: the support dimensions are %r and %r" % (label, frames[0]["dimensions"], frames[1]["dimensions"]))
+        if any(n.startswith("frames/2/layouts/") for n in z.namelist()):
+            raise Fail("%s: the support %s holds a zone, none is expected" % (label, NAILS_SUPPORT_B))
+        expected = {1: NAILS_RECT_NAILS_MM, 2: nails_circle_points()}
+        for k, name in ((1, NAILS_ZONE_RECT), (2, NAILS_ZONE_CIRCLE)):
+            layout = j("frames/1/layouts/%d/layout.json" % k)
+            pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/%d/nails.json" % k)["nails"]]
+            if layout["name"] != name or layout["frame"] != 1 or layout["nail_count"] != len(expected[k]):
+                raise Fail("%s: layout %d is %r on frame %r with %r nails" % (label, k, layout["name"], layout["frame"],
+                                                                              layout["nail_count"]))
+            if len(pts) != len(expected[k]) or any(abs(x - ex) > 0.01 or abs(y - ey) > 0.01
+                                                   for (x, y), (ex, ey) in zip(pts, expected[k])):
+                raise Fail("%s: the nails of %s are not the expected ones" % (label, name))
+            if min(math.hypot(a[0] - b[0], a[1] - b[1]) for i, a in enumerate(pts) for b in pts[i + 1:]) < NAILS_MIN_DISTANCE_MM:
+                raise Fail("%s: two nails of %s are closer than %d mm" % (label, name, NAILS_MIN_DISTANCE_MM))
         jobs = j("compute.json")
+        setting = {"min_distance_mm": NAILS_MIN_DISTANCE_MM, "nail_diameter_mm": NAILS_NAIL_DIAMETER_MM}
+        if jobs["layouts"] != {"1": setting, "2": setting}:
+            raise Fail("%s: the layout settings of compute.json are %r" % (label, jobs["layouts"]))
         found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
-        want_compositions = {"1": (CIRCLE_COMPOSITION, 1, 1, 1), "2": (CIRCLE_INCOMPLETE, 1, 1, 2)}
-        if found != want_compositions or jobs["next_composition_id"] != 3:
+        want_compositions = {str(k): tuple(row) for k, row in enumerate(NAILS_COMPOSITIONS, 1)}
+        if found != want_compositions or jobs["next_composition_id"] != len(NAILS_COMPOSITIONS) + 1:
             raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
-        if jobs["images"] != {"1": {"adjustments": {"type": CIRCLE_PICTURE_TYPE}}}:
+        pictures = [j("images/%d/image.json" % k) for k in (1, 2)]
+        if ([p["name"] for p in pictures] != [NAILS_PICTURE, NAILS_SOLID]
+                or any(p["width_px"] != NAILS_PICTURE_PX or p["height_px"] != NAILS_PICTURE_PX for p in pictures)):
+            raise Fail("%s: the pictures are %r" % (label, [p["name"] for p in pictures]))
+        if jobs["images"] != {str(k): {"adjustments": {"type": t}} for k, t in NAILS_PICTURE_TYPES.items()}:
             raise Fail("%s: the picture types are %r" % (label, jobs["images"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
-    return len(pts)
+    return len(expected[1]) + len(expected[2])
 
 
 # ---- the path projects (compute-path-unsaved, compute-engine-forced-gpu-refused) -----------------
@@ -1965,564 +1919,369 @@ def gen_compute_engine():
     return out
 
 
-# ---- the Nails page scenarios (spec 011, US1 to US5) ----------------------------------------
-# name, description, assumptions, files and steps of each scenario: dumps_scenario writes them.
+# ---- the Nails page scenarios (spec 012, US1 to US7) ----------------------------------------
+# name, description, assumptions (the expected results), files and steps of each scenario: dumps_scenario writes them.
+NAILS_SHAPE_FIELDS = (("Circle", ("nails.zone-diameter-number",)),
+                      ("Ellipse", ("nails.zone-width-number", "nails.zone-height-number")),
+                      ("Rectangle", ("nails.zone-width-number", "nails.zone-height-number")),
+                      ("Square", ("nails.zone-side-number",)),
+                      ("Regular polygon", ("nails.zone-width-number", "nails.zone-height-number")),
+                      ("Heart", ("nails.zone-width-number", "nails.zone-height-number")),
+                      ("Drop", ("nails.zone-width-number", "nails.zone-height-number")),
+                      ("Star", ("nails.zone-width-number", "nails.zone-height-number")),
+                      ("Clover", ("nails.zone-width-number", "nails.zone-height-number")),
+                      ("Crescent moon", ("nails.zone-width-number", "nails.zone-height-number")))
+NAILS_SIZE_FIELDS = ("nails.zone-diameter-number", "nails.zone-side-number", "nails.zone-width-number",
+                     "nails.zone-height-number")
+NAILS_PICTURE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails.rotate-left-button",
+                          "nails.rotate-right-button", "nails.mirror-horizontal-toggle", "nails.mirror-vertical-toggle",
+                          "nails.rotation-slider", "nails.size-slider", "nails.crop-radio", "nails.centring-combo",
+                          "nails.brightness-slider", "nails.contrast-slider", "nails.gamma-slider", "nails.blur-slider",
+                          "nails.threshold-slider", "nails.grayscale-check", "nails.invert-check", "nails.reset-edits-button")
+NAILS_NOTE_STORED_ZONE = ("Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
+                          "Its shape and size are read only.")
+NAILS_MESSAGE_USED = "The name is already used in the project."
+
+
+def nails_open():
+    """Opens the project, goes to the Nails page and starts a new composition, which opens on the Source tab."""
+    return open_steps(NAILS_PATH) + [{"go": "shell.nav-nails"}, {"invoke": "nails.add-button", "timeout_ms": 10000}]
+
+
+def nails_next(count):
+    return [{"invoke": "nails.next-button"} for _ in range(count)]
+
+
+def nails_back(count):
+    return [{"invoke": "nails.back-button"} for _ in range(count)]
+
+
 NAILS_SCENARIOS = (
     (
-        "nails-zone-shared",
-        "US1 of spec 011, acceptance 1 and 2: a grid fill on the stored zone of its support stores its nails in that zone, and a second composition on the same support uses the same zone. A stored zone is read only on the Nails page.",
+        "nails-tabs",
+        "US5 of spec 012, FR-001 and FR-002: the six tabs in their order, Next and Back move one tab, a tab is reached "
+        "by its label once it has been reached, Back on Source returns to the list, and the stage is shown on every tab. "
+        "Nothing is saved: the file keeps its bytes.",
         [
-            "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): frame Circle 200 (400 mm diameter), layout 1 Circle 5 mm with 12 nails, composition Test (solid shapes) and composition Without picture",
-            "the support is Circle 200 (nails.support-combo), the only support of the project, and Circle 5 mm is its only stored zone (nails.zone-option-1): step 2 lists New zone first, checked by default, then the stored zone, which the scenario chooses",
-            "acceptance 1: the grid fill is zone only, so Generate nails stores its nails in the zone, which replaces its 12 nails. The storage note of step 5 says the nails are stored in the zone (contracts/nails-page.md, section 4)",
-            "acceptance 1: expect_file validates the saved project with the backend, which refuses a nails member on a picture-dependent fill (contracts/nails-format.md, section 1). The zone and the composition are the ones the page writes",
-            "acceptance 2: the second composition, with no picture, chooses the same stored zone (nails.zone-option-1), and no zone is created. Its grid nails are stored in that zone again, and the project validates",
-            "the stored zone is read only: its note (nails.zone-note-text) gives its use, 2 compositions before the first save, and the scenario sets none of its shape, size or offset",
-            "acceptance 3 of US1 (a zone used by two compositions cannot be deleted) is in nails-refusals, with nails.zone-delete-button"
+            "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored zones Zone 1 (rectangle of 4 nails, used by 2 compositions) and Zone 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no zone, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
+            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-zone, nails.tab-picture, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Zone enabled and the later tabs disabled",
+            "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
+            "FR-002: the stage is shown on every tab. The scenario reads its zoom text (nails.stage-zoom-text), which reads \"100 %\" on a new composition, on each tab",
+            "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options tab)",
+            "FR-001: Back moves one tab. Back on Source returns to the list, where nails.add-button and nails.composition-list are enabled",
+            "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
         ],
-        [
-            "nails/circle-outline.loomora",
-        ],
-        [
-            {"pick": "nails/circle-outline.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Circle 200"},
-            {"set": "nails.image-combo", "value": "No image"},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.zone-option-1", "value": True},
-            {"expect": "nails.zone-option-1", "value": True, "timeout_ms": 10000},
-            {"expect": "nails.zone-note-text", "contains": "A stored zone, used by 2 compositions. Its shape and size are read only.", "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-grid", "value": True},
-            {"expect": "nails.fill-option-grid", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect": "nails.storage-text", "contains": "stored in the zone", "timeout_ms": 10000},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "timeout_ms": 60000},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"expect_file": "nails/circle-outline.loomora", "check": "validate"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Circle 200"},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.zone-option-1", "value": True},
-            {"expect": "nails.zone-option-1", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-grid", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect": "nails.storage-text", "contains": "stored in the zone", "timeout_ms": 10000},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"expect_file": "nails/circle-outline.loomora", "check": "validate"},
-        ],
-    ),
-    (
-        "nails-density-recomputed",
-        "US2 of spec 011, acceptance 1 and 3: a density composition on a photograph is recomputed on use, so the storage note says nothing is stored, and the brightness changes the run. The saved file validates with the fill settings and no nail list.",
-        [
-            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200 and image Portrait (a photograph)",
-            "the composition is new: nails.add-button, support A (nails.support-combo, Square 50), image Portrait (nails.image-combo, a photograph), the stored zone Circle 200 (nails.zone-option-1, chosen on step 2 in place of New zone), fill density",
-            "acceptance 1: the brightness is set in step 2 (nails.brightness-slider) before the run and changed before a second run. No id gives the nails, so the scenario checks that each run reports its result and the core tests check that the nails change",
-            "acceptance 1: the density fill is dependent, so nothing is stored and the zone keeps its nails. The storage note of step 5 says nothing is stored (contracts/nails-page.md, section 4)",
-            "acceptance 3: expect_file validates the saved project, and the backend refuses a nails member on a density composition (contracts/nails-format.md, section 1): a valid file holds the fill settings and no nail list",
-            "the reference projects are not changed: only the new composition is saved in the work directory copy",
-        ],
-        [
-            "refgen/basic.loomora",
-        ],
-        [
-            {"pick": "refgen/basic.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Square 50"},
-            {"invoke": "nails.step-1"},
-            {"set": "nails.image-combo", "value": "Portrait"},
-            {"expect": "nails.image-combo", "value": "Portrait"},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.zone-option-1", "value": True},
-            {"expect": "nails.zone-option-1", "value": True},
-            {"set": "nails.brightness-slider", "value": 40},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-density", "value": True},
-            {"expect": "nails.fill-option-density", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect": "nails.storage-text", "contains": "Nothing is stored", "timeout_ms": 10000},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "timeout_ms": 60000},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.brightness-slider", "value": 80},
-            {"expect": "nails.brightness-slider", "value": 80},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "timeout_ms": 60000},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"expect_file": "refgen/basic.loomora", "check": "validate"},
-        ],
-    ),
-    (
-        "nails-fill-availability",
-        "US3 of spec 011, the four acceptance scenarios: the Fill step offers only the fills that the picture type allows, each disabled fill gives its reason, and a motif fill goes back to outline when the picture becomes a photograph.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image 1 Portrait (a photograph), image 2 Portrait solid (solid shapes), compositions Test (photograph) and Test solid (solid shapes)",
-            "a set on nails.composition-list chooses the composition by its name and opens it in the wizard at step 1, since section D has no other id to open a row",
-            "the reasons are the texts the core gives (contracts/nails-format.md, section 2): the picture is not solid shapes, for motif and mesh on a photograph (US3, acceptance 1), and a fill needs a picture, for every picture dependent fill with no picture. spec.md (US3, acceptance 1) words the first one as Solid shapes only: a photograph is refused, and the scenario follows the core text",
-            "the motif fill is enabled for solid shapes: the scenario includes the motif steps because T001 reported motif: present (core/src/c_api_placement.cpp)",
-            "acceptance 4: the page shows the change of fill in its notice (nails.refusal-text), which ends with 'The fill is outline.', and step 5 shows the storage note of the outline fill. The wording of that notice is the page's (T008)",
-            "acceptance 3 uses a new composition with no picture, it is not saved, and the next choice in the list discards it",
-        ],
-        [
-            "refgen/basic-solid.loomora",
-        ],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Test"},
-            {"invoke": "nails.step-1"},
-            {"expect": "nails.image-combo", "value": "Portrait", "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"expect_enabled": "nails.fill-option-outline"},
-            {"expect_enabled": "nails.fill-option-grid"},
-            {"expect_enabled": "nails.fill-option-edge"},
-            {"expect_enabled": "nails.fill-option-density"},
-            {"expect_disabled": "nails.fill-option-motif", "reason": "the picture is not solid shapes"},
-            {"expect_disabled": "nails.fill-option-mesh", "reason": "the picture is not solid shapes"},
-            {"invoke": "nails.step-1"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"set": "nails.composition-list", "value": "Test solid"},
-            {"invoke": "nails.step-1"},
-            {"expect": "nails.image-combo", "value": "Portrait solid", "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"expect_enabled": "nails.fill-option-outline"},
-            {"expect_enabled": "nails.fill-option-grid"},
-            {"expect_enabled": "nails.fill-option-edge"},
-            {"expect_enabled": "nails.fill-option-density"},
-            {"expect_enabled": "nails.fill-option-motif"},
-            {"expect_enabled": "nails.fill-option-mesh"},
-            {"invoke": "nails.step-1"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Square 50"},
-            {"invoke": "nails.step-1"},
-            {"set": "nails.image-combo", "value": "No image"},
-            {"invoke": "nails.step-3"},
-            {"expect_enabled": "nails.fill-option-outline"},
-            {"expect_enabled": "nails.fill-option-grid"},
-            {"expect_disabled": "nails.fill-option-edge", "reason": "a fill needs a picture"},
-            {"expect_disabled": "nails.fill-option-density", "reason": "a fill needs a picture"},
-            {"expect_disabled": "nails.fill-option-motif", "reason": "a fill needs a picture"},
-            {"expect_disabled": "nails.fill-option-mesh", "reason": "a fill needs a picture"},
-            {"invoke": "nails.step-1"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"set": "nails.composition-list", "value": "Test solid"},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-motif", "value": True},
-            {"expect": "nails.fill-option-motif", "value": True},
-            {"invoke": "nails.step-1"},
-            {"set": "nails.image-combo", "value": "Portrait"},
-            {"expect": "nails.image-combo", "value": "Portrait"},
-            {"expect": "nails.refusal-text", "contains": "The fill is outline.", "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"expect": "nails.fill-option-outline", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-5"},
-            {"expect": "nails.storage-text", "contains": "stored in the zone", "timeout_ms": 10000},
-        ],
-    ),
-    (
-        "nails-refusals",
-        "US1 of spec 011, acceptance 3, and US4 of spec 011, acceptance 1 to 4: the Nails page refuses a zone that a composition uses, and a value that cannot be computed, before the run or the save, and shows the reason beside the button.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image 1 Portrait (a photograph), image 2 Portrait solid (solid shapes), compositions Test (photograph) and Test solid (solid shapes)",
-            "acceptance 3 of US1: Test and Test solid both use the zone Circle 200 (layout 1). The zone is selected in the list (nails.zone-list), so the button needs no open wizard, and the page shows the reason of the core (loomora_editor_remove_item_report, code jobs.zone_in_use), which names the compositions in ascending id order: Test (id 1) and Test solid (id 2)",
-            "Test holds no fill in the fixture, so the outline fill is chosen on step 3 before its numbers are set: a run or a save with no fill is refused by the page",
-            "acceptance 1: a count of 4 nails is refused at Generate nails with the range of the core, 5 to 100000 (nails.count-number, section D; the core writes the bound without a separator). The refusal comes before the run, so no nail is replaced and no dependents dialog is asked",
-            "acceptance 2: a minimum distance of 0 mm is refused by Save. The count is first set to 100 so that only the distance is refused. The spec does not fix the wording of this reason, so the step only checks that the refusal is shown",
-            "acceptance 4: a new composition with no picture, the outline fill and a circle zone of 1 mm diameter, 20 nails with a minimum distance of 5 mm: Generate nails refuses the zone, because the core allows a zone width of 10 to 2000 mm, and shows its reason (width_mm: must be from 10 to 2000). The reason of the spec (no nail of the layout lies in the shape) is not reached: see the report of T012",
-            "acceptance 3 of US4: the motif step of Test solid is 150 mm, out of the range of spec 010 (1 to 100 mm), set with nails.motif-step-number on step 3. Generate nails refuses it with the reason of the core, which says the value is outside the range, before any computation",
-            "a refused run or save stores nothing, so the project stays unsaved and no step reads the file"
-        ],
-        [
-            "refgen/basic-solid.loomora",
-        ],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.zone-list", "value": "Circle 200"},
-            {"invoke": "nails.zone-delete-button", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "contains": "jobs.zone_in_use", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "contains": "\"Test\" (id 1), \"Test solid\" (id 2)", "timeout_ms": 10000},
-            {"set": "nails.composition-list", "value": "Test"},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-outline", "value": True},
-            {"expect": "nails.fill-option-outline", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-4"},
-            {"set": "nails.count-number", "value": 4},
-            {"invoke": "nails.step-5"},
-            {"invoke": "nails.generate-button", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "contains": "5 to 100000", "timeout_ms": 10000},
-            {"invoke": "nails.step-4"},
-            {"set": "nails.count-number", "value": 100},
-            {"set": "nails.min-distance-number", "value": 0},
-            {"invoke": "nails.step-5"},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "timeout_ms": 10000},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"set": "nails.composition-list", "value": "Test solid"},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-motif", "value": True},
-            {"set": "nails.motif-step-number", "value": 150},
-            {"expect": "nails.motif-step-number", "value": 150},
-            {"invoke": "nails.step-5"},
-            {"invoke": "nails.generate-button", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "contains": "is outside the range", "timeout_ms": 10000},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Square 50"},
-            {"set": "nails.image-combo", "value": "No image"},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.zone-option-new", "value": True},
-            {"set": "nails.shape-option-circle", "value": True},
-            {"set": "nails.zone-width-number", "value": 1},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-outline", "value": True},
-            {"invoke": "nails.step-4"},
-            {"set": "nails.count-number", "value": 20},
-            {"set": "nails.min-distance-number", "value": 5},
-            {"invoke": "nails.step-5"},
-            {"invoke": "nails.generate-button", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "contains": "width_mm: must be from 10 to 2000", "timeout_ms": 10000},
-        ],
-    ),
-    (
-        "nails-compute-path-source",
-        "US5 of spec 011, acceptance 1 and 2: Compute path runs on a density composition, whose nails are computed from the composition, and on a grid composition on the stored zone of its support, and each run finishes.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image 1 Portrait (a photograph), image 2 Portrait solid, compositions Test (photograph) and Test solid (solid shapes)",
-            "acceptance 1: Test gets the density fill, which is dependent and stored nowhere. Generate nails runs and Compute path on Test runs to Finished. The equality of the nails of Compute path with the nails of Generate nails is a core test: no id gives the nails",
-            "acceptance 2: Test solid is on the stored zone Circle 200 (nails.zone-option-1, checked when the composition opens). Its grid fill is zone only, so its grid nails replace the nails stored in that zone. Test computes its density nails from the composition and does not read the stored nails, so its run does not depend on them. Compute path on Test solid runs to Finished with the grid nails",
-            "a set on nails.composition-list opens the composition in the wizard at step 1 (section D has no other id to open a row)",
-            "compute.composition-combo, compute.start-computation-button, compute.progress-phase and shell.nav-compute are the ids of the Compute path page (tests/ui/automation-ids.md), outside section D: the scenario reads only the end of the run on that page",
-        ],
-        [
-            "refgen/basic-solid.loomora",
-        ],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Test"},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-density", "value": True},
-            {"expect": "nails.fill-option-density", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "timeout_ms": 60000},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"go": "shell.nav-compute"},
-            {"set": "compute.composition-combo", "value": "Test"},
-            {"set": "compute.spool-list", "value": "Spool 1"},
-            {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
-            {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-            {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Test solid"},
-            {"invoke": "nails.step-2"},
-            {"expect": "nails.zone-option-1", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-grid", "value": True},
-            {"expect": "nails.fill-option-grid", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "timeout_ms": 60000},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"go": "shell.nav-compute"},
-            {"set": "compute.composition-combo", "value": "Test solid"},
-            {"set": "compute.spool-list", "value": "Spool 1"},
-            {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
-            {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-            {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
-        ],
-    ),
-    (
-        "nails-wizard-steps",
-        "FR-001 to FR-003 of spec 011: the Nail layouts, Composition and Compute nails pages are not in the navigation, the wizard has five steps that the step buttons reach, Next and Back move one step, and the support box of step 1 names the support of the composition. Nothing is saved: the file stays as it is.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50 (support A), layout 1 Circle 200 (zone 1), the picture Portrait and the solid picture Portrait solid, the compositions Test and Test solid",
-            "FR-001: the three removed pages have no navigation item (shell.nav-layouts, shell.nav-composition, shell.nav-compute-nails): expect_absent with a short timeout, a missing item is not found",
-            "FR-002: nails.next-button and nails.back-button move one step, and step 2 shows the zone choices of the support, New zone (nails.zone-option-new, checked by default) and the stored zone Circle 200 (nails.zone-option-1), with the note of the zone (nails.zone-note-text), and step 3 shows the fill radio buttons (nails.fill-option-outline), so the expect and expect_enabled steps read the step that is shown",
-            "FR-003: the support box of step 1 (nails.support-combo) names the support, Square 50. The stage is shared by the five steps and has no check of its own",
-            "the image is No image in step 1 (nails.image-combo) and kept when the wizard moves",
-            "the file is not saved: expect_file same-bytes checks that opening and moving through the wizard leaves the bytes of the project as they were"
-        ],
-        ["refgen/basic-solid.loomora"],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"expect_absent": "shell.nav-layouts", "timeout_ms": 1000},
-            {"expect_absent": "shell.nav-composition", "timeout_ms": 1000},
-            {"expect_absent": "shell.nav-compute-nails", "timeout_ms": 1000},
-            {"go": "shell.nav-nails"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Square 50"},
-            {"set": "nails.image-combo", "value": "No image"},
+        [NAILS_PATH],
+        nails_open() + [
+            {"expect_enabled": "nails.tab-source", "timeout_ms": 10000},
+            {"expect_enabled": "nails.tab-zone"},
+            {"expect_disabled": "nails.tab-picture"},
+            {"expect_disabled": "nails.tab-fill"},
+            {"expect_disabled": "nails.tab-options"},
+            {"expect_disabled": "nails.tab-generate"},
+            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"invoke": "nails.next-button"},
-            {"expect": "nails.zone-option-new", "value": True, "timeout_ms": 10000},
-            {"expect_enabled": "nails.zone-option-1", "timeout_ms": 10000},
-            {"expect": "nails.zone-note-text", "contains": "A new zone is saved with the first Generate or Save.", "timeout_ms": 10000},
+            {"expect_enabled": "nails.tab-picture"},
+            {"expect_disabled": "nails.tab-fill"},
+            {"expect_enabled": "nails.shape-combo"},
+            {"expect": "nails.stage-zoom-text", "value": "100 %"},
             {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.fill-option-outline", "timeout_ms": 10000},
+            {"expect_enabled": "nails.tab-fill"},
+            {"expect_disabled": "nails.tab-options"},
+            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"invoke": "nails.next-button"},
+            {"expect_enabled": "nails.tab-options"},
+            {"expect_disabled": "nails.tab-generate"},
+            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"invoke": "nails.next-button"},
+            {"expect_enabled": "nails.tab-generate"},
+            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"invoke": "nails.next-button"},
+            {"expect": "nails.stage-zoom-text", "value": "100 %"},
             {"invoke": "nails.back-button"},
-            {"expect": "nails.zone-option-new", "value": True, "timeout_ms": 10000},
             {"invoke": "nails.back-button"},
-            {"expect": "nails.support-combo", "value": "Square 50", "timeout_ms": 10000},
-            {"expect": "nails.image-combo", "value": "No image"},
-            {"invoke": "nails.step-5"},
-            {"expect": "nails.storage-text", "contains": "stored in the zone", "timeout_ms": 10000},
-            {"expect_file": "refgen/basic-solid.loomora", "check": "same-bytes"}
-        ]
+            {"expect_enabled": "nails.fill-combo"},
+            {"invoke": "nails.tab-options"},
+            {"expect": "nails.count-number", "value": 500},
+            {"invoke": "nails.tab-source"},
+            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
+        ] + nails_back(1) + [
+            {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
+            {"expect_enabled": "nails.add-button"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
     ),
     (
-        "nails-zone-geometry",
-        "FR-005 of spec 011: a new zone has a shape, a size, an offset x and y in millimetres and a minimum distance between nails. A circle zone of 60 mm with the offset (5 mm, -3 mm) and a minimum distance of 4 mm is filled with a grid: its nails are stored in the zone and the saved project validates.",
+        "nails-source-dropdowns",
+        "US1 of spec 012, FR-003 to FR-006: the Support, Zone and Image dropdowns of the Source tab, the zones of each support "
+        "with their number of compositions, the reset of the zone when the support changes, and the picture entries. "
+        "Nothing is saved: the file keeps its bytes.",
         [
-            "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): frame Circle 200 (400 mm diameter), zone 1 Circle 5 mm with 12 nails, composition Test (solid shapes) and composition Without picture",
-            "the support is Circle 200 (nails.support-combo), the only support of the project. The new zone is the New zone choice of step 2 (nails.zone-option-new), checked by default, and the note of step 2 says it is saved with the first Generate or Save (nails.zone-note-text)",
-            "nails.zone-width-number is the diameter of a circle (its header reads Diameter (mm) for a circle), and nails.zone-offset-y-number is the y offset of the zone in millimetres (ADR 0038)",
-            "the minimum distance is set in step 4 (nails.min-distance-number, Options), with a count of 100: the grid of a 60 mm circle at 4 mm holds 110 nails, so the run is complete at 100 (at the default count of 500 the report says 110 of 500 nails created). The grid fill of step 3 is zone only, so its storage note says the nails are stored in the zone (nails.storage-text)",
-            "nails.report-text names a complete run as 'N nails created in' the zone (PlacementRun.Text). expect_file validates the saved project"
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of zones stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
+            "quickstart 1 and FR-004: the Zone dropdown of Square 50 lists New zone first, then Zone 1 and Zone 2, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Zone 1, used by 2 compositions\" and \"Zone 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
+            "FR-005 and quickstart 1: choosing Support B resets the zone to New zone, and the Zone dropdown lists New zone only (its entries are checked by the owner)",
+            "FR-006 and quickstart 1: the Image dropdown lists No picture first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
+            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
-        [
-            "nails/circle-outline.loomora",
+        [NAILS_PATH],
+        nails_open() + [
+            {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"set": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
+            {"expect": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
+            {"set": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_NO_PICTURE},
+            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
+            {"set": "nails.image-combo", "value": NAILS_NO_PICTURE},
+            {"expect": "nails.image-combo", "value": NAILS_NO_PICTURE},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
+    ),
+    (
+        "nails-zone-shapes",
+        "US2 of spec 012, FR-007 and FR-008: the Shape dropdown of a new zone lists the shapes of the support picker, and each "
+        "shape shows the size fields it takes. The nails inside the outline (FR-009) are checked by the core tests, not by "
+        "this scenario. Nothing is saved: the file keeps its bytes.",
         [
-            {"pick": "nails/circle-outline.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Circle 200"},
-            {"set": "nails.image-combo", "value": "No image"},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.zone-option-new", "value": True},
-            {"expect": "nails.zone-note-text", "contains": "A new zone is saved with the first Generate or Save.", "timeout_ms": 10000},
-            {"set": "nails.shape-option-circle", "value": True},
-            {"set": "nails.zone-width-number", "value": 60},
-            {"set": "nails.zone-offset-x-number", "value": 5},
-            {"set": "nails.zone-offset-y-number", "value": -3},
-            {"expect": "nails.zone-offset-y-number", "value": -3, "timeout_ms": 10000},
-            {"invoke": "nails.step-4"},
-            {"set": "nails.min-distance-number", "value": 4},
-            {"expect": "nails.min-distance-number", "value": 4, "timeout_ms": 10000},
-            {"set": "nails.count-number", "value": 100},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-grid", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect": "nails.storage-text", "contains": "stored in the zone", "timeout_ms": 10000},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "quickstart 2 and FR-007: a new zone on Square 50 takes one of the eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. The scenario chooses the ten shapes it can choose, by their accessible names. The order and the thumbnails are checked by the owner",
+            "FR-007 and quickstart 2: CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version. The runner cannot choose a disabled entry, so the owner checks it",
+            "FR-008: Circle shows one size field, the diameter (nails.zone-diameter-number), and Square shows its side (nails.zone-side-number). Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover and Crescent moon show a width and a height (nails.zone-width-number, nails.zone-height-number). The zone offset x and y (nails.zone-offset-x-number, nails.zone-offset-y-number) stay enabled for each shape",
+            "FR-009: the core accepts a zone of each of the eleven shapes, and the nails of a zone lie inside its outline. The core tests (T002) cover it, not this scenario",
+            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+        ],
+        [NAILS_PATH],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"invoke": "nails.next-button"},
+            {"expect_enabled": "nails.shape-combo"},
+            {"expect_enabled": "nails.zone-offset-x-number"},
+            {"expect_enabled": "nails.zone-offset-y-number"},
+        ] + [step for shape, fields in NAILS_SHAPE_FIELDS for step in (
+            [{"set": "nails.shape-combo", "value": shape}, {"expect": "nails.shape-combo", "value": shape}]
+            + [{"expect_enabled": field} if field in fields else {"expect_absent": field} for field in NAILS_SIZE_FIELDS]
+        )] + [
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "nails-picture-edits",
+        "US3 of spec 012, FR-011 to FR-017: the Picture tab disabled while No picture is chosen, the orientation, rotation, size, "
+        "crop, centring and adjustment controls, and Reset all edits. The picture on the stage follows each control, which the "
+        "owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "quickstart 3 and FR-017: with No picture, every picture control of the Picture tab is disabled (the controls listed by the scenario)",
+            "FR-012 and quickstart 3: Rotate left turns the picture 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
+            "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
+            "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 10, default 0\" and Threshold \"0 to 255, off until the slider is moved\". Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
+            "FR-013: Crop to the support is Rectangular by default, and the scenario chooses Circular (nails.crop-radio). The stage then cuts the picture to the disc (owner check)",
+            "FR-014: Centring is Centre on the subject by default, and the scenario chooses Centre on the frame (nails.centring-combo). The crop and the centring keep their values through Reset all edits",
+            "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the picture on the stage (owner check)",
+            "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off. Circular and Centre on the frame are kept",
+            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+        ],
+        [NAILS_PATH],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"set": "nails.image-combo", "value": NAILS_NO_PICTURE},
+        ] + nails_next(2) + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(2) + [
+            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+        ] + nails_next(2) + [
+            {"expect_enabled": "nails.rotate-left-button", "timeout_ms": 10000},
+            {"invoke": "nails.rotate-left-button"},
+            {"expect": "nails.rotation-slider", "value": -90},
+            {"invoke": "nails.rotate-right-button"},
+            {"expect": "nails.rotation-slider", "value": 0},
+            {"set": "nails.rotation-slider", "value": 45},
+            {"expect": "nails.rotation-slider", "value": 45},
+            {"set": "nails.size-slider", "value": 150},
+            {"expect": "nails.size-slider", "value": 150},
+            {"set": "nails.brightness-slider", "value": 50},
+            {"expect": "nails.brightness-slider", "value": 50},
+            {"set": "nails.contrast-slider", "value": -20},
+            {"expect": "nails.contrast-slider", "value": -20},
+            {"set": "nails.gamma-slider", "value": 1.5},
+            {"expect": "nails.gamma-slider", "value": 1.5},
+            {"set": "nails.blur-slider", "value": 2},
+            {"expect": "nails.blur-slider", "value": 2},
+            {"set": "nails.threshold-slider", "value": 128},
+            {"expect": "nails.threshold-slider", "value": 128},
+            {"set": "nails.grayscale-check", "value": True},
+            {"expect": "nails.grayscale-check", "value": True},
+            {"set": "nails.invert-check", "value": True},
+            {"expect": "nails.invert-check", "value": True},
+            {"set": "nails.mirror-horizontal-toggle", "value": True},
+            {"expect": "nails.mirror-horizontal-toggle", "value": True},
+            {"expect": "nails.crop-radio", "value": "Rectangular"},
+            {"set": "nails.crop-radio", "value": "Circular"},
+            {"expect": "nails.crop-radio", "value": "Circular"},
+            {"expect": "nails.centring-combo", "value": "Centre on the subject"},
+            {"set": "nails.centring-combo", "value": "Centre on the frame"},
+            {"expect": "nails.centring-combo", "value": "Centre on the frame"},
+            {"set": "nails.image-x-number", "value": 5},
+            {"expect": "nails.image-x-number", "value": 5},
+            {"set": "nails.image-y-number", "value": -3},
+            {"expect": "nails.image-y-number", "value": -3},
+            {"invoke": "nails.reset-edits-button"},
+            {"expect": "nails.image-x-number", "value": 0},
+            {"expect": "nails.image-y-number", "value": 0},
+            {"expect": "nails.rotation-slider", "value": 0},
+            {"expect": "nails.size-slider", "value": 100},
+            {"expect": "nails.brightness-slider", "value": 0},
+            {"expect": "nails.contrast-slider", "value": 0},
+            {"expect": "nails.gamma-slider", "value": 1},
+            {"expect": "nails.blur-slider", "value": 0},
+            {"expect": "nails.mirror-horizontal-toggle", "value": False},
+            {"expect": "nails.crop-radio", "value": "Circular"},
+            {"expect": "nails.centring-combo", "value": "Centre on the frame"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "nails-fill-dropdown",
+        "US4 of spec 012, FR-018 to FR-020: the Fill dropdown and its sub-options, and the fall back to Outline with its notice "
+        "when a picture change makes the chosen fill unavailable. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "quickstart 4 and FR-018: the six fills are Outline, Grid, Edge, Density, Motif and Grid following the contours, each with a thumbnail and its name. With a photograph, Motif and Grid following the contours are disabled, each with the reason \"Needs solid shapes\" as its help text. The runner does not read the entries of a combo box, so the owner checks the disabled entries and their reasons",
+            "FR-019 and quickstart 4: with solid shapes, Motif is chosen. When the picture becomes Portrait (Photograph), the fill becomes Outline and the notice reads \"Fill set to Outline. Motif needs solid shapes.\" (nails.refusal-text, shown beside the Image dropdown)",
+            "FR-020: Density shows its method (nails.density-radio: Blue noise, Voronoi halftoning, Poisson disk sampling). Motif shows its pattern (nails.motif-radio: Hatching, Triangulation) and its step (nails.motif-step-number). Grid following the contours shows the grid spacing (nails.grid-spacing-number)",
+            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+        ],
+        [NAILS_PATH],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+        ] + nails_next(3) + [
+            {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},
+            {"set": "nails.fill-combo", "value": "Outline"},
+            {"expect": "nails.fill-combo", "value": "Outline"},
+        ] + nails_back(3) + [
+            {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
+        ] + nails_next(3) + [
+            {"set": "nails.fill-combo", "value": "Density"},
+            {"expect_enabled": "nails.density-radio"},
+            {"set": "nails.density-radio", "value": "Poisson disk sampling"},
+            {"expect": "nails.density-radio", "value": "Poisson disk sampling"},
+            {"set": "nails.fill-combo", "value": "Grid following the contours"},
+            {"expect_enabled": "nails.grid-spacing-number"},
+            {"set": "nails.fill-combo", "value": "Motif"},
+            {"expect": "nails.fill-combo", "value": "Motif"},
+            {"expect_enabled": "nails.motif-radio"},
+            {"set": "nails.motif-radio", "value": "Hatching"},
+            {"expect": "nails.motif-radio", "value": "Hatching"},
+            {"set": "nails.motif-step-number", "value": 5},
+            {"expect": "nails.motif-step-number", "value": 5},
+        ] + nails_back(3) + [
+            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"expect": "nails.refusal-text", "contains": "Fill set to Outline. Motif needs solid shapes.", "timeout_ms": 10000},
+        ] + nails_next(3) + [
+            {"expect": "nails.fill-combo", "value": "Outline"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "nails-stored-zone",
+        "US6 of spec 012, FR-010: a stored zone is read only on the Zone tab, and its note names the zone and the compositions "
+        "that use it. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Source tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
+            "quickstart 6 and FR-010: on the Zone tab, the shape (nails.shape-combo), the width and the height (nails.zone-width-number, nails.zone-height-number) and the offset (nails.zone-offset-x-number, nails.zone-offset-y-number) of the stored zone are disabled. No size or shape control is editable",
+            "quickstart 6: the note (nails.zone-note-text) names Zone 1 and its two compositions. Its full text is \"" + NAILS_NOTE_STORED_ZONE + "\"",
+            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+        ],
+        [NAILS_PATH],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"invoke": "nails.next-button"},
+            {"expect": "nails.zone-note-text", "contains": NAILS_NOTE_STORED_ZONE, "timeout_ms": 10000},
+            {"expect_disabled": "nails.shape-combo"},
+            {"expect_disabled": "nails.zone-width-number"},
+            {"expect_disabled": "nails.zone-height-number"},
+            {"expect_disabled": "nails.zone-offset-x-number"},
+            {"expect_disabled": "nails.zone-offset-y-number"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "nails-name-rename-delete",
+        "US7 of spec 012, FR-022 to FR-024: the name is required before Save, a name that another composition of the project "
+        "uses is refused with the message of FR-023, a saved composition is renamed and deleted from its editor, and a change "
+        "after Generate nails disables Save. This scenario saves the picked copy of the project, and validates it after each save.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "quickstart 7 and FR-022: after Generate nails with an empty name, Save is disabled and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
+            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Save is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
+            "FR-023: the new name Portrait study is saved, and expect_file validate checks the saved project with the backend",
+            "FR-024: a saved composition is opened from the list (nails.composition-list), and its editor has Rename (nails.rename-button) and Delete (nails.delete-button). A rename to the name of another composition is refused with the same message. After a rename, the list shows the new name",
+            "FR-023: a change of a value after Generate nails (the number of nails, nails.count-number) disables Save until the nails are generated again",
+            "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
+            "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-generate)",
+            "Zone 2 (circle, used by 1 composition) is the zone of the new composition, so Generate nails uses a stored zone and no new zone is created",
+        ],
+        [NAILS_PATH],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"set": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
+            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+        ] + nails_next(3) + [
+            {"set": "nails.fill-combo", "value": "Outline"},
+        ] + nails_next(2) + [
+            {"expect_disabled": "nails.save-button", "timeout_ms": 10000},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "contains": "nails created in", "timeout_ms": 60000},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
+            {"expect_disabled": "nails.save-button"},
+            {"expect": "nails.refusal-text", "contains": "missing", "timeout_ms": 10000},
+            {"set": "nails.name-box", "value": "Portrait rectangle"},
             {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"expect_file": "nails/circle-outline.loomora", "check": "validate"}
-        ],
-    ),
-    (
-        "nails-fill-run",
-        "FR-006 and FR-014 of spec 011: the edge, mesh and motif fills of a solid shapes composition run and report the nails they place. Each fill depends on the picture, so nothing is stored, and the saved project validates.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test solid on support Square 50, zone 1 and the solid shapes picture Portrait solid, so edge, mesh and motif are enabled (nails-fill-availability)",
-            "a set on nails.composition-list chooses the composition and opens the wizard at step 1 (section D has no other id to open a row); nails.step-3 then shows the fills",
-            "the motif is hatching (nails.motif-option-hatching), with the motif step left at its default of the page",
-            "each run reports its nails in nails.report-text as 'N nails created in' the zone, for a complete run (PlacementRun.Text); the storage note of a picture-dependent fill is the recomputed note, which says Nothing is stored (nails.storage-text)",
-            "expect_file validates the saved project: the backend refuses a nails member on a picture-dependent fill (contracts/nails-format.md, section 1), so the saved file holds the fill settings only"
-        ],
-        ["refgen/basic-solid.loomora"],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Test solid"},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-edge", "value": True},
-            {"expect": "nails.fill-option-edge", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect": "nails.storage-text", "contains": "Nothing is stored", "timeout_ms": 10000},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-mesh", "value": True},
-            {"expect": "nails.fill-option-mesh", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-motif", "value": True},
-            {"set": "nails.motif-option-hatching", "value": True},
-            {"expect": "nails.motif-option-hatching", "value": True},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "contains": "nails created", "timeout_ms": 60000},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
+            {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
+            {"set": "nails.name-box", "value": "Portrait study"},
+            {"expect_enabled": "nails.save-button"},
             {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"expect_file": "refgen/basic-solid.loomora", "check": "validate"}
-        ]
-    ),
-    (
-        "nails-report-missing",
-        "FR-013 of spec 011: when a run places fewer nails than asked, the report gives the number placed, the number asked and the reason. The outline fill of the stored zone, with 50 nails at a minimum distance of 100 mm, has room for fewer nails.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): support A is Square 50, and its only stored zone is Circle 200 (nails.zone-option-1)",
-            "a new composition with no picture (nails.image-combo, No image) on the stored zone Circle 200 (nails.zone-option-1, chosen on step 2 in place of New zone), the outline fill (zone only), the count 50 (nails.count-number, Options) and the minimum distance 100 mm (nails.min-distance-number): at that distance the zone holds far fewer than 50 nails",
-            "the report of a run that places fewer nails is 'N of 50 nails created: reason.' (PlacementRun.Text): the expect contains the text 'of 50 nails created'",
-            "nothing is saved: expect_file same-bytes checks that the report leaves the project as it was"
+            {"expect_file": NAILS_PATH, "check": "validate"},
+            {"invoke": "nails.tab-source"},
+            {"invoke": "nails.back-button"},
+            {"expect": "nails.composition-list", "contains": "Portrait study", "timeout_ms": 10000},
+            {"set": "nails.composition-list", "value": "Portrait study"},
+            {"invoke": "nails.tab-generate"},
+            {"set": "nails.name-box", "value": "Shapes rectangle"},
+            {"invoke": "nails.rename-button", "timeout_ms": 10000},
+            {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
+            {"set": "nails.name-box", "value": "Portrait renamed"},
+            {"invoke": "nails.rename-button", "timeout_ms": 10000},
+            {"invoke": "nails.tab-source"},
+            {"invoke": "nails.back-button"},
+            {"expect": "nails.composition-list", "contains": "Portrait renamed", "timeout_ms": 10000},
+            {"set": "nails.composition-list", "value": "Portrait renamed"},
+            {"invoke": "nails.tab-options"},
+            {"set": "nails.count-number", "value": 600},
+            {"invoke": "nails.tab-generate"},
+            {"expect_disabled": "nails.save-button"},
+            {"invoke": "nails.delete-button", "timeout_ms": 10000},
+            {"expect": "nails.composition-list", "contains": "Shapes rectangle", "timeout_ms": 10000},
+            {"expect_file": NAILS_PATH, "check": "validate"},
         ],
-        ["refgen/basic-solid.loomora"],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"invoke": "nails.add-button", "timeout_ms": 10000},
-            {"set": "nails.support-combo", "value": "Square 50"},
-            {"set": "nails.image-combo", "value": "No image"},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.zone-option-1", "value": True},
-            {"expect": "nails.zone-option-1", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-outline", "value": True},
-            {"expect": "nails.fill-option-outline", "value": True},
-            {"invoke": "nails.step-4"},
-            {"set": "nails.count-number", "value": 50},
-            {"set": "nails.min-distance-number", "value": 100},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.report-text", "contains": "of 50 nails created", "timeout_ms": 60000},
-            {"expect_file": "refgen/basic-solid.loomora", "check": "same-bytes"}
-        ]
     ),
-
-    (
-        "nails-edit-saved",
-        "Q42 of spec 011 (FR-014): the count and the brightness of a composition are loaded when it is opened, so a composition saved again keeps them. The count is set on Options and the brightness on step 2 of the composition Test, saved, and read back when Test is opened again.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test (photograph) on support Square 50 and zone 1, with its stored count and brightness",
-            "the brightness is nails.brightness-slider (step 2) and the count is nails.count-number (step 4, Options); both are part of the composition and of its fill settings, which nails.save-button stores in the project as it stands",
-            "a set on nails.composition-list chooses the composition and opens it in the wizard at step 1 (section D has no other id to open a row)",
-            "Test holds no fill in the fixture, so the page refuses Save until a fill is chosen: the outline fill is chosen on step 3 and Save is enabled on step 5",
-            "the values are read on the page when Test is opened again: a page that resets them to its defaults (OpenComposition, ShowNumbers) would fail the expect steps, and saving the composition would store the defaults",
-            "no file is written: the values are checked in the project as it stands, after the page reopens the composition"
-        ],
-        ["refgen/basic-solid.loomora"],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Test"},
-            {"invoke": "nails.step-2"},
-            {"set": "nails.brightness-slider", "value": 40},
-            {"expect": "nails.brightness-slider", "value": 40, "timeout_ms": 10000},
-            {"invoke": "nails.step-4"},
-            {"set": "nails.count-number", "value": 37},
-            {"expect": "nails.count-number", "value": 37, "timeout_ms": 10000},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-outline", "value": True},
-            {"expect": "nails.fill-option-outline", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 10000},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"set": "nails.composition-list", "value": "Test"},
-            {"invoke": "nails.step-2"},
-            {"expect": "nails.brightness-slider", "value": 40, "timeout_ms": 10000},
-            {"invoke": "nails.step-4"},
-            {"expect": "nails.count-number", "value": 37, "timeout_ms": 10000}
-        ]
-    ),
-    (
-        "nails-no-fill",
-        "A composition that holds no fill cannot be run or saved until a fill is chosen: Generate nails and Save are disabled with the reason as help text, and the page does not crash (the native fill check refuses an empty fill name).",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test (photograph) holds no fill",
-            "a set on nails.composition-list opens Test in the wizard at step 1 with no fill chosen: the page sends no fill to the core, so nails.generate-button and nails.save-button are disabled, and the reason (Choose a fill) is their help text",
-            "choosing the outline fill on step 3 enables both buttons"
-        ],
-        ["refgen/basic-solid.loomora"],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Test"},
-            {"invoke": "nails.step-5"},
-            {"expect_disabled": "nails.generate-button", "reason": "Choose a fill"},
-            {"expect_disabled": "nails.save-button", "reason": "Choose a fill"},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-outline", "value": True},
-            {"expect": "nails.fill-option-outline", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-5"},
-            {"expect_enabled": "nails.generate-button", "timeout_ms": 10000},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 10000}
-        ]
-    ),
-    (
-        "nails-restart-compute",
-        "Q36 of spec 011 and ADR 0044 point 3: a dependent composition is recomputed on use. Its density fill is saved, the application is restarted, and Compute path runs the saved composition with no nails held in memory from an earlier run.",
-        [
-            "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): composition Test (photograph) on support Square 50 and zone 1",
-            "the fill of Test is set to density on step 3 and stored with nails.save-button; the project is saved with its title changed, so that the file holds the composition (as disabled-features does), and the file validates",
-            "after the restart the project is reopened from the file and Compute path chooses Test (compute.composition-combo): Start computation is enabled and the run finishes, so the run recomputes the density nails from the saved fill",
-            "before the change of Q36 the run was refused after the restart, because the nails of the last run were held in memory only"
-        ],
-        ["refgen/basic-solid.loomora"],
-        [
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Test"},
-            {"invoke": "nails.step-3"},
-            {"set": "nails.fill-option-density", "value": True},
-            {"expect": "nails.fill-option-density", "value": True, "timeout_ms": 10000},
-            {"invoke": "nails.step-5"},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
-            {"set": "project.title-box", "value": "Living room saved"},
-            {"invoke": "project.save-button", "timeout_ms": 10000},
-            {"expect_file": "refgen/basic-solid.loomora", "check": "validate"},
-            {"restart": True},
-            {"pick": "refgen/basic-solid.loomora"},
-            {"invoke": "project.open-project-button", "timeout_ms": 10000},
-            {"expect": "project.title-box", "value": "Living room saved", "timeout_ms": 10000},
-            {"go": "shell.nav-compute"},
-            {"set": "compute.composition-combo", "value": "Test"},
-            {"set": "compute.spool-list", "value": "Spool 1"},
-            {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
-            {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-            {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000}
-        ]
-    ),
-
 )
 
 
@@ -2550,7 +2309,7 @@ def check_fixture_names(cases):
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES) | set(BASIC_SOLID_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
+             | set(NAILS_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
              | set(WARNED_SPOOLS_FIXTURES) | set(ENGINE_FIXTURES) | set(VECTOR_FIXTURES) | {COMMITTED_FIXTURE})
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
@@ -2602,8 +2361,8 @@ def do_check():
     print("ok the image fields checker accepts 1 project and refuses %d kinds of bad one" % (check_image_fields_checker() - 1))
     print("ok %s holds the result %s of %d steps (zip, manifest, sequence.bin read record by record)"
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
-    print("ok %s holds the frame %s and the layout %s of %d nails (zip, manifest, nails, compute.json read back)"
-          % (NAILS_FIXTURES[0], CIRCLE_FRAME, CIRCLE_LAYOUT, check_circle_outline(circle_outline_bytes())))
+    print("ok %s holds the supports %s and %s, %d nails in the two zones and the compositions of compute.json (zip, manifest, nails read back)"
+          % (NAILS_FIXTURES[0], NAILS_SUPPORT_A, NAILS_SUPPORT_B, check_nails_project(nails_project_bytes())))
     print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
     print("ok %s holds %d spools, above the %d items per kind of the format: valid, with the one warning warn.count"
@@ -2670,11 +2429,11 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
     for rel in NAILS_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        data = circle_outline_bytes()
-        check_circle_outline(data)
+        data = nails_project_bytes()
+        check_nails_project(data)
         with open(path, "wb") as f:
             f.write(data)
-    print("wrote %d outline project into %s" % (len(NAILS_FIXTURES), os.path.join(outdir, "nails")))
+    print("wrote %d nails project into %s" % (len(NAILS_FIXTURES), os.path.join(outdir, "nails")))
     for rel in PATH_UNSAVED_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -2729,13 +2488,6 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
             check_basic_composition(f.read())     # read back from the file
         print("added the composition %s to %s (complete: support, layout and picture of the project)"
               % (BASIC_COMPOSITION, REFGEN_BASIC))
-        solid_path = os.path.join(outdir, *BASIC_SOLID_FIXTURES[0].split("/"))
-        data = add_solid_picture(data)
-        check_solid_picture(data)
-        with open(solid_path, "wb") as f:
-            f.write(data)
-        print("wrote %s: %s with the picture %s and the composition %s"
-              % (BASIC_SOLID_FIXTURES[0], REFGEN_BASIC, SOLID_PICTURE, SOLID_COMPOSITION))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
     if path_exe:

@@ -148,7 +148,7 @@ The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is
 
 Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Nails and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
 
-On the Nails page and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`, as the support editor); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Composition tab).
+On the Nails page and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`, as the support editor); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Picture tab).
 
 The outline of the picture on the Nails page and its eight handles are drawn in `DrawingStyle.PictureColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
 
@@ -257,38 +257,44 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 
 ## Nails (`nails.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.Stage.cs` (the stage of the wizard) and `NailsPage.Fills.cs` (the fill list). The page replaces the Nail layouts, Composition and Compute nails pages of spec 011 (ADR 0044), whose ids are removed. The page shows the list of the compositions and of the zones first. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the wizard at step 1, and `nails.add-button` opens the wizard on a new composition. The wizard has five steps, shown with the stage.
+Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.*.cs`. The contract is `specs/012-nails-page-interface/contracts/nails-page.md` (spec 012, which replaces the five-step wizard of spec 011). The page keeps its lists of compositions and zones, and its `+` button opens the editor on a new composition. The editor has six tabs, Source, Zone, Picture, Fill, Options and Generate, and the stage of the Job stage section stays on every tab. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the editor, on the Source tab, with every tab enabled. The entries of the combo boxes and the radio buttons of a group are chosen by their accessible name, through the id of their control (see the note at the top of this file).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button `+` of the list | `nails.add-button` | Button | Add composition (opens the wizard on a new composition) |
-| ListView `CompositionList` | `nails.composition-list` | List | Compositions (name, support, zone, picture, fill, storage) |
-| ListView `ZoneList` | `nails.zone-list` | List | Zones (name, support, offset, number of compositions that use the zone) |
+| Button `+` of the list | `nails.add-button` | Button | Add composition (opens the editor on a new composition) |
+| ListView of the compositions | `nails.composition-list` | List | Compositions (name, support, zone, picture, fill, storage) |
+| ListView of the zones | `nails.zone-list` | List | Zones (name, support, offset, number of compositions that use the zone) |
 | Button "Delete zone" (under the list of zones) | `nails.zone-delete-button` | Button | Delete zone (refused while a composition uses the zone) |
-| Button of the step rail | `nails.step-1` to `nails.step-5` | Button | Support, Zone and picture, Fill, Options, Generate (in the order of the steps) |
-| Button of the wizard, above the steps (arrow, as on the Images and Supports pages) | `nails.back-to-the-nails-button` | Button | Back to the nails: closes the wizard and shows the list again |
-| Button "Back" | `nails.back-button` | Button | Back to the previous step (off on the first step, where the arrow above the steps returns to the list) |
-| Button "Next" | `nails.next-button` | Button | Next |
-| ComboBox (step 1) | `nails.support-combo` | ComboBox | Support of the composition: the 2D supports of the project, each with its thumbnail and its name (the thumbnail of the Supports list) |
-| ComboBox (step 1) | `nails.image-combo` | ComboBox | Image of the composition: No image, then each picture of the project with its thumbnail and its name |
-| TextBlock (step 1) | `nails.picture-type-text` | Text | Picture type of the chosen image, read only: Photograph, Solid shapes, or not set on the Images page |
-| RadioButton (step 2) | `nails.zone-option-new` | RadioButton | New zone: a zone drawn from the shape and size boxes of step 2 and saved by the first Generate or Save. Checked when a support is chosen |
-| RadioButton (step 2) | `nails.zone-option-<zone id>` | RadioButton | A stored zone of the support, one button per stored zone after New zone. The accessible name is the zone name, and the text adds its use (used by N compositions). Read only |
-| RadioButton (step 2) | `nails.shape-option-rectangle`, `nails.shape-option-circle`, `nails.shape-option-file` | RadioButton | Rectangle, Circle, Shape from a file (disabled: not available on this page yet). Only for a new zone |
-| NumberBox (step 2) | `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Width in millimetres (Diameter for a circle), Height in millimetres (not shown for a circle). Only for a new zone |
-| NumberBox (step 2) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | Zone x and Zone y in millimetres (the offset of a new zone). Only for a new zone |
-| Slider (step 2) | `nails.brightness-slider` | Slider | Brightness of the picture |
-| RadioButton (step 3) | `nails.fill-option-outline`, `nails.fill-option-grid`, `nails.fill-option-edge`, `nails.fill-option-density`, `nails.fill-option-motif`, `nails.fill-option-mesh` | RadioButton | Outline, Grid, Edge, Density, Motif, Mesh (grid following the contours). A disabled fill gives its reason as help text |
-| RadioButton (step 3) | `nails.density-option-blue`, `nails.density-option-voronoi`, `nails.density-option-poisson` | RadioButton | Blue noise, Voronoi halftoning, Poisson |
-| RadioButton (step 3) | `nails.motif-option-hatching`, `nails.motif-option-triangulation` | RadioButton | Hatching, Triangulation |
-| NumberBox (step 3) | `nails.motif-step-number` | NumberBox | Motif step in millimetres (1 to 100 mm) |
-| NumberBox (step 3) | `nails.grid-spacing-number` | NumberBox | Grid spacing in millimetres |
-| NumberBox (step 4) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000), Nail diameter in millimetres, Minimum distance in millimetres |
-| Button "Generate nails" (step 5) | `nails.generate-button` | Button | Generate nails |
-| Button "Save" (step 5) | `nails.save-button` | Button | Save |
-| TextBlock (step 5) | `nails.storage-text` | Text | Storage note of the fill: stored in the zone, or nothing is stored |
-| TextBlock (step 2) | `nails.zone-note-text` | Text | Note on the zone: "A new zone is saved with the first Generate or Save." for a new zone, or "A stored zone, used by N compositions. Its shape and size are read only." for a stored zone |
-| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, of Generate nails or of Save, shown beside the button |
+| SelectorBar, six items in this order | `nails.tab-source`, `nails.tab-zone`, `nails.tab-picture`, `nails.tab-fill`, `nails.tab-options`, `nails.tab-generate` | SelectorBarItem | Source, Zone, Picture, Fill, Options, Generate. Enabled once the tab is reached (all of them on a saved composition) |
+| Button "Back" | `nails.back-button` | Button | Back: the tab before. On Source, it returns to the list |
+| Button "Next" | `nails.next-button` | Button | Next: the tab after |
+| ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
+| ComboBox (Source) | `nails.zone-combo` | ComboBox | Zone: New zone first, then the stored zones of the support, each with its thumbnail and its use (used by N compositions) |
+| ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail, its name and its type |
+| ComboBox (Zone) | `nails.shape-combo` | ComboBox | Shape of a new zone, thumbnails only, in the order of the support picker: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon, CSV coordinates (disabled in this version, with its reason). Disabled on a stored zone |
+| NumberBox (Zone) | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
+| NumberBox (Zone) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | Zone x and Zone y in millimetres |
+| TextBlock (Zone) | `nails.zone-note-text` | Text | Note on the zone: "A new zone is saved with the first Generate or Save." for a new zone, or "Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored zone (the names are those of the zone and its compositions) |
+| NumberBox (Picture) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
+| Button (Picture) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
+| ToggleButton (Picture) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
+| Slider (Picture) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
+| RadioButtons (Picture) | `nails.crop-radio` | RadioButtons | Crop to the support: Circular, Rectangular (default) |
+| ComboBox (Picture) | `nails.centring-combo` | ComboBox | Centring: Centre on the subject (default), Centre on the frame, Manual |
+| Slider (Picture) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
+| CheckBox (Picture) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
+| Button (Picture) | `nails.reset-edits-button` | Button | Reset all edits |
+| ComboBox (Fill) | `nails.fill-combo` | ComboBox | Fill: Outline, Grid, Edge, Density, Motif, Grid following the contours, each with its thumbnail and its name. A disabled fill gives its reason as help text |
+| RadioButtons (Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
+| RadioButtons (Fill) | `nails.motif-radio` | RadioButtons | Motif pattern: Hatching, Triangulation |
+| NumberBox (Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
+| NumberBox (Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
+| TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required before Save |
+| TextBlock (Generate) | `nails.storage-text`, `nails.summary-text` | Text | Storage note of the fill, and summary of the support, zone, picture, fill and number of nails |
+| Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails |
+| Button "Save" (Generate) | `nails.save-button` | Button | Save (enabled after a successful Generate nails and a name) |
+| Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
+| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, of Generate nails or of Save, shown beside the control that caused it. It also shows the notice of a fill set to Outline |
 | TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
 
 ## Compute path (`compute.`)
