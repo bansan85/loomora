@@ -2282,6 +2282,74 @@ NAILS_SCENARIOS = (
             {"expect_file": NAILS_PATH, "check": "validate"},
         ],
     ),
+    (
+        "nails-build-new-zone",
+        "SC-001 of spec 012: a composition with a new zone, a picture, a fill and generated nails is built by visiting each "
+        "tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "Circle 200 has no stored zone, so the Zone dropdown of the Source tab shows New zone alone (FR-005, FR-004)",
+            "FR-007 and FR-008: the new zone takes the shape Circle, and the diameter is its only size field (nails.zone-diameter-number)",
+            "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
+            "FR-023: Save is enabled after a successful Generate nails and a name (nails.name-box); Save itself is not pressed",
+        ],
+        [NAILS_PATH],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+        ] + nails_next(1) + [
+            {"set": "nails.shape-combo", "value": "Circle"},
+            {"expect_enabled": "nails.zone-diameter-number"},
+        ] + nails_next(2) + [
+            {"set": "nails.fill-combo", "value": "Outline"},
+            {"expect": "nails.fill-combo", "value": "Outline"},
+        ] + nails_next(2) + [
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
+            {"set": "nails.name-box", "value": "Circle fresh"},
+            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "nails-saved-and-names",
+        "FR-001 and SC-005 of spec 012: a saved composition opens on the Source tab with every tab reachable at once, and each "
+        "tab names its controls for a screen reader. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
+            "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in "
+            "tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
+            "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [
+            {"go": "shell.nav-nails"},
+            {"set": "nails.composition-list", "value": "Portrait rectangle", "timeout_ms": 10000},
+            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
+            {"expect_enabled": "nails.tab-zone"},
+            {"expect_enabled": "nails.tab-picture"},
+            {"expect_enabled": "nails.tab-fill"},
+            {"expect_enabled": "nails.tab-options"},
+            {"expect_enabled": "nails.tab-generate"},
+            {"expect_named": "window"},
+            {"invoke": "nails.tab-zone"},
+            {"expect_named": "window"},
+            {"invoke": "nails.tab-picture"},
+            {"expect_named": "window"},
+            {"invoke": "nails.tab-fill"},
+            {"expect_named": "window"},
+            {"invoke": "nails.tab-options"},
+            {"expect_named": "window"},
+            {"invoke": "nails.tab-generate"},
+            {"expect_named": "window"},
+            {"invoke": "nails.tab-source"},
+            {"expect_named": "window"},
+            {"invoke": "nails.back-button"},
+            {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
 )
 
 
