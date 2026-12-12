@@ -43,8 +43,10 @@ struct Fixture {
     Fixture &operator=(const Fixture &);
 };
 
-// A second frame with no layout, to test that a layout name of another frame of the project is refused (FR-028).
-uint32_t add_second_frame(loomora_editor *e) {
+// A second frame with one layout of its own (`layout`, named "Second 200"), to test that a layout name of another
+// frame of the project is refused (FR-028). The layout is the one a run on this frame chooses, so a name taken from
+// the first frame comes from a layout other than the chosen one.
+uint32_t add_second_frame(loomora_editor *e, uint32_t *layout) {
     const char *frame =
         "{\"name\":\"Second\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":200,\"height_mm\":200},"
         "\"background\":\"#ffffff\",\"outline\":{\"type\":\"rectangle\",\"params\":{\"width_mm\":200,"
@@ -52,6 +54,11 @@ uint32_t add_second_frame(loomora_editor *e) {
         "\"exclusions\":[],\"surface\":\"plane\"}";
     uint32_t id = 0;
     REQUIRE(loomora_editor_add_frame(e, frame, &id) == 0);
+    loomora_nail nail = loomora_nail();
+    nail.id = 0;
+    nail.kind = 1;
+    nail.diameter = 2;
+    REQUIRE(loomora_editor_add_layout(e, id, "{\"name\":\"Second 200\"}", &nail, 1, layout) == 0);
     return id;
 }
 
@@ -507,10 +514,12 @@ TEST_CASE("placement run: the name of the chosen layout itself is accepted", "[p
 TEST_CASE("placement run: a name used by a layout of another frame of the project is refused",
           "[placement][c_api]") {
     Fixture f;
-    const uint32_t other = add_second_frame(f.editor);
+    uint32_t chosen = 0;
+    const uint32_t other = add_second_frame(f.editor, &chosen);
     const std::string before = layouts_text(f.editor);
     Spec s = spec_for(f, "outline");
     s.frame = other;
+    s.layout = chosen; // the layout of the second frame that the run replaces
     s.name = "Circle 200"; // the layout of the first frame: the zone names are unique in the project (FR-028)
     Probe probe = {0, 0, 0};
     const Outcome o = run_call(f.editor, call_of(s), &probe);
@@ -955,9 +964,11 @@ TEST_CASE("check: a NULL editor is refused with LOOMORA_ERR_INVALID", "[placemen
 
 TEST_CASE("check: a name used by another frame of the project is refused", "[placement][c_api][check]") {
     Fixture f;
-    const uint32_t other = add_second_frame(f.editor);
+    uint32_t chosen = 0;
+    const uint32_t other = add_second_frame(f.editor, &chosen);
     Spec s = spec_for(f, "outline");
     s.frame = other;
+    s.layout = chosen;
     s.name = "Circle 200";
     std::string field;
     std::string message;
