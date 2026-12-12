@@ -299,8 +299,8 @@ internal static class Peers
 
     // Reads a control back as text: the value of a value peer (a text box: through the UI Automation
     // client; a number box: its range value), "true" / "false" for a toggle or a
-    // selection item, the name of the selected item of a selection container (empty if none),
-    // and otherwise the accessible name.
+    // selection item, the name of the selected item of a selection container, the row texts of a
+    // list with no selected item (a combo box with none is empty), and otherwise the accessible name.
     internal static async Task<string> ReadAsync(FrameworkElement element)
     {
         if (element is InfoBar)
@@ -332,11 +332,14 @@ internal static class Peers
                         return child.GetName();
                 }
             }
-            return string.Empty;
+            // A combo box with no selection is empty. A list with no selection falls through to its rows.
+            if (element is ComboBox)
+                return string.Empty;
         }
-        // A list that selects nothing (an ItemsControl, such as the lists of the report popup) is read
-        // as the texts of its rows, one row per line (contracts/ui-test-mode.md: `contains` on a list id).
-        if (element is ItemsControl rowList && element is not Microsoft.UI.Xaml.Controls.Primitives.Selector)
+        // A list with no selected item (an ItemsControl, such as the lists of the report popup, or a ListView that the
+        // page left without a selection) is read as the texts of its rows, one row per line (contracts/ui-test-mode.md:
+        // `contains` on a list id).
+        if (element is ItemsControl rowList && element is not ComboBox)
         {
             var rows = new List<string>();
             for (int i = 0; i < rowList.Items.Count; i++)
