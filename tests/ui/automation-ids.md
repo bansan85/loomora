@@ -16,7 +16,7 @@ The pages cached by the navigation frame are not in the visual tree while hidden
 
 Not covered by this list, on purpose:
 
-- the items of a list (rows built from a `DataTemplate`) and the entries of a combo box: a test reads or chooses them through the id of the list or combo box (`expect_list`, `set`);
+- the items of a list (rows built from a `DataTemplate`) and the entries of a combo box, except the entries of the shape, fill and image dropdowns of the Nails page, which have their own ids in its section (spec 012, Q8): a test reads or chooses the other entries through the id of the list or combo box (`expect_list`, `set`);
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
@@ -271,6 +271,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
 | ComboBox (Source) | `nails.zone-combo` | ComboBox | Zone: New zone first, then the stored zones of the support, each with its thumbnail and its use (used by N compositions) |
 | ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail, its name and its type |
+| ComboBoxItem entries (Source) | `nails.image-none` for No picture, `nails.image-<id>` for each picture, `<id>` its id in the project | ComboBoxItem | The picture's name and type, or No picture |
+| TextBlock (Source) | `nails.picture-type-text` | Text | Type of the chosen picture: Photograph or Solid shapes |
+| ComboBoxItem entries (Zone) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the shape combo box below |
 | ComboBox (Zone) | `nails.shape-combo` | ComboBox | Shape of a new zone, thumbnails only, in the order of the support picker: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon, CSV coordinates (disabled in this version, with its reason). Disabled on a stored zone |
 | NumberBox (Zone) | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
 | NumberBox (Zone) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | Zone x and Zone y in millimetres |
@@ -285,6 +288,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | CheckBox (Picture) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
 | Button (Picture) | `nails.reset-edits-button` | Button | Reset all edits |
 | ComboBox (Fill) | `nails.fill-combo` | ComboBox | Fill: Outline, Grid, Edge, Density, Motif, Grid following the contours, each with its thumbnail and its name. A disabled fill gives its reason as help text |
+| ComboBoxItem entries (Fill) | `nails.fill-outline`, `nails.fill-grid`, `nails.fill-edge`, `nails.fill-density`, `nails.fill-motif`, `nails.fill-mesh` (Grid following the contours) | ComboBoxItem | The fill's name. A disabled fill gives its reason as help text |
 | RadioButtons (Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
 | RadioButtons (Fill) | `nails.motif-radio` | RadioButtons | Motif pattern: Hatching, Triangulation |
 | NumberBox (Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
