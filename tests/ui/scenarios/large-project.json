@@ -1,10 +1,10 @@
 {
   "name": "large-project",
-  "description": "The generated project of 100,000 nails and 5,000,000 steps (python tools/gen_large_project.py --kind large: one frame, one zone (layout) of 100,000 nails, one picture, one spool, one result of 5,000,000 steps) opens, is browsed page by page and is saved; its zone is read on the Nails page (the wizard, its only zone, the stored nails drawn on the stage); a heartbeat timer of the UI thread fails the check when the window was blocked for more than 1 s during the whole run (SC-004). The times of the open, of the first zone read (the Nails page reads the file once more) and of the save are measured and reported, with no limit (the 3 s limit is the one of the usual project, usual-project-timing).",
+  "description": "The generated project of 100,000 nails and 5,000,000 steps (python tools/gen_large_project.py --kind large: one frame, one zone (layout) of 100,000 nails, one picture, one spool, one result of 5,000,000 steps) opens, is browsed page by page and is saved; its stored zone is chosen on step 2 of the Nails page (the wizard, the stored nails drawn on the stage); a heartbeat timer of the UI thread fails the check when the window was blocked for more than 1 s during the whole run (SC-004). The times of the open, of the first zone read (the Nails page reads the file once more) and of the save are measured and reported, with no limit (the 3 s limit is the one of the usual project, usual-project-timing).",
   "assumptions": [
     "the file is a fixture: python tools/gen_ui_scenarios.py --fixtures writes tests/ui/fixtures/large/large-project.loomora (about 14 MB, about 10 s); it is not committed",
     "the heartbeat covers the open, the browse and the save: it starts before the Open step and is checked once the save has ended; the host steps after it (expect_file) do not run in the application process of the heartbeat",
-    "the zone of the generated project has the identifier 2 (the case absent of the field matrix model, tools/gen_field_matrix.py FIXED_IDS), and it is the only zone of its support: step 2 of the Nails page shows its name (nails.zone-text, Grid of 100000 nails) with no radio button; the Nail layouts page that listed it is removed (spec 011)",
+    "the zone of the generated project has the identifier 2 (the case absent of the field matrix model, tools/gen_field_matrix.py FIXED_IDS), and it is the only stored zone of its support: step 2 of the Nails page lists it as the radio button nails.zone-option-2 (Grid of 100000 nails), after New zone, which is checked by default. The Nail layouts page that listed it is removed (spec 011)",
     "the limit is 1000 ms between two ticks of the dispatcher timer of the UI thread (100 ms period), the largest gap included: the check fails on a long block, never on the work itself, which runs on a worker thread behind the progress dialog",
     "the generated project holds exactly the warning thresholds of the format (100,000 nails, 5,000,000 steps), which warn above them: the report lists no warning",
     "the run needs more than the 60 s default of tools/run_ui_tests.py: python tools/run_ui_tests.py --timeout 600 large-project",
@@ -34,7 +34,8 @@
     {"invoke": "nails.step-1"},
     {"set": "nails.image-combo", "value": "No image"},
     {"invoke": "nails.step-2"},
-    {"expect": "nails.zone-text", "value": "Grid of 100000 nails", "timeout_ms": 30000},
+    {"set": "nails.zone-option-2", "value": true, "timeout_ms": 30000},
+    {"expect": "nails.zone-option-2", "value": true, "timeout_ms": 30000},
     {"go": "shell.nav-workshop"},
     {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},
     {"go": "shell.nav-path-export"},

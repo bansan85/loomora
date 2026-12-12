@@ -159,18 +159,55 @@
                                            AutomationProperties.AutomationId="nails.picture-type-text" />
                             </StackPanel>
 
-                            <!-- Step 2: the zone of the support (a radio button per zone when there are several, else its name, read only), its
-                                 note, and the brightness of the picture. The zones are changed on the Supports page. -->
+                            <!-- Step 2: the zone of the support (a radio button per zone, New zone first), its note, the shape, size and offset
+                                 of a new zone, and the brightness of the picture. A stored zone is read only. -->
                             <StackPanel x:Name="ZoneStep" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Zone and picture" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
                                 <TextBlock Text="Zone" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock x:Name="ZoneNameText" TextWrapping="Wrap"
-                                           AutomationProperties.AutomationId="nails.zone-text" />
-                                <StackPanel x:Name="ZoneOptions" Spacing="4" />
+                                <StackPanel x:Name="ZoneOptions" Spacing="4">
+                                    <RadioButton x:Name="ZoneNewRadio" GroupName="Zone" Content="New zone" Tag="new"
+                                                 Checked="Zone_Checked"
+                                                 AutomationProperties.Name="New zone"
+                                                 AutomationProperties.AutomationId="nails.zone-option-new" />
+                                </StackPanel>
                                 <TextBlock x:Name="ZoneNote" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.LiveSetting="Polite"
                                            AutomationProperties.AutomationId="nails.zone-note-text" />
+                                <TextBlock Text="Shape" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <RadioButton x:Name="ShapeRectangleRadio" GroupName="Shape" Content="Rectangle" Tag="rectangle"
+                                             Checked="Shape_Checked"
+                                             AutomationProperties.Name="Rectangle"
+                                             AutomationProperties.AutomationId="nails.shape-option-rectangle" />
+                                <RadioButton x:Name="ShapeCircleRadio" GroupName="Shape" Content="Circle" Tag="circle"
+                                             Checked="Shape_Checked"
+                                             AutomationProperties.Name="Circle"
+                                             AutomationProperties.AutomationId="nails.shape-option-circle" />
+                                <RadioButton x:Name="ShapeFileRadio" GroupName="Shape" Content="Shape from a file" Tag="file"
+                                             IsEnabled="False" Checked="Shape_Checked"
+                                             AutomationProperties.Name="Shape from a file"
+                                             AutomationProperties.HelpText="Not available on this page yet."
+                                             AutomationProperties.AutomationId="nails.shape-option-file" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <NumberBox x:Name="WidthBox" Header="Width (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone width in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-width-number" />
+                                    <NumberBox x:Name="HeightBox" Header="Height (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone height in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-height-number" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <NumberBox x:Name="OffsetXBox" Header="Zone x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone x offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-offset-x-number" />
+                                    <NumberBox x:Name="OffsetYBox" Header="Zone y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone y offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-offset-y-number" />
+                                </StackPanel>
                                 <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
                                         Value="0" ValueChanged="Brightness_ValueChanged"
                                         AutomationProperties.Name="Brightness"

@@ -3,7 +3,7 @@
   "description": "US2 of spec 011, acceptance 1 and 3: a density composition on a photograph is recomputed on use, so the storage note says nothing is stored, and the brightness changes the run. The saved file validates with the fill settings and no nail list.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200 and image Portrait (a photograph)",
-    "the composition is new: nails.add-button, support A (nails.support-combo, Square 50), image Portrait (nails.image-combo, a photograph), its only zone (nails.zone-text, Circle 200), fill density",
+    "the composition is new: nails.add-button, support A (nails.support-combo, Square 50), image Portrait (nails.image-combo, a photograph), the stored zone Circle 200 (nails.zone-option-1, chosen on step 2 in place of New zone), fill density",
     "acceptance 1: the brightness is set in step 2 (nails.brightness-slider) before the run and changed before a second run. No id gives the nails, so the scenario checks that each run reports its result and the core tests check that the nails change",
     "acceptance 1: the density fill is dependent, so nothing is stored and the zone keeps its nails. The storage note of step 5 says nothing is stored (contracts/nails-page.md, section 4)",
     "acceptance 3: expect_file validates the saved project, and the backend refuses a nails member on a density composition (contracts/nails-format.md, section 1): a valid file holds the fill settings and no nail list",
@@ -23,7 +23,8 @@
     {"set": "nails.image-combo", "value": "Portrait"},
     {"expect": "nails.image-combo", "value": "Portrait"},
     {"invoke": "nails.step-2"},
-    {"expect": "nails.zone-text", "value": "Circle 200"},
+    {"set": "nails.zone-option-1", "value": true},
+    {"expect": "nails.zone-option-1", "value": true},
     {"set": "nails.brightness-slider", "value": 40},
     {"invoke": "nails.step-3"},
     {"set": "nails.fill-option-density", "value": true},

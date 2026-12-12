@@ -2,8 +2,8 @@
   "name": "nails-report-missing",
   "description": "FR-013 of spec 011: when a run places fewer nails than asked, the report gives the number placed, the number asked and the reason. The outline fill of the stored zone, with 50 nails at a minimum distance of 100 mm, has room for fewer nails.",
   "assumptions": [
-    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): support A is Square 50, and its only zone is Circle 200 (nails.zone-text)",
-    "a new composition with no picture (nails.image-combo, No image), the outline fill (zone only), the count 50 (nails.count-number, Options) and the minimum distance 100 mm (nails.min-distance-number): at that distance the zone holds far fewer than 50 nails",
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): support A is Square 50, and its only stored zone is Circle 200 (nails.zone-option-1)",
+    "a new composition with no picture (nails.image-combo, No image) on the stored zone Circle 200 (nails.zone-option-1, chosen on step 2 in place of New zone), the outline fill (zone only), the count 50 (nails.count-number, Options) and the minimum distance 100 mm (nails.min-distance-number): at that distance the zone holds far fewer than 50 nails",
     "the report of a run that places fewer nails is 'N of 50 nails created: reason.' (PlacementRun.Text): the expect contains the text 'of 50 nails created'",
     "nothing is saved: expect_file same-bytes checks that the report leaves the project as it was"
   ],
@@ -19,7 +19,8 @@
     {"set": "nails.support-combo", "value": "Square 50"},
     {"set": "nails.image-combo", "value": "No image"},
     {"invoke": "nails.step-2"},
-    {"expect": "nails.zone-text", "value": "Circle 200", "timeout_ms": 10000},
+    {"set": "nails.zone-option-1", "value": true},
+    {"expect": "nails.zone-option-1", "value": true, "timeout_ms": 10000},
     {"invoke": "nails.step-3"},
     {"set": "nails.fill-option-outline", "value": true},
     {"expect": "nails.fill-option-outline", "value": true},

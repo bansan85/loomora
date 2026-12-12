@@ -4,7 +4,7 @@
   "assumptions": [
     "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout 1 Circle 200, image 1 Portrait (a photograph), image 2 Portrait solid, compositions Test (photograph) and Test solid (solid shapes)",
     "acceptance 1: Test gets the density fill, which is dependent and stored nowhere. Generate nails runs and Compute path on Test runs to Finished. The equality of the nails of Compute path with the nails of Generate nails is a core test: no id gives the nails",
-    "acceptance 2: Test solid is on the zone Circle 200 (nails.zone-text), its only zone. Its grid fill is zone only, so its grid nails replace the nails stored in that zone. Test computes its density nails from the composition and does not read the stored nails, so its run does not depend on them. Compute path on Test solid runs to Finished with the grid nails",
+    "acceptance 2: Test solid is on the stored zone Circle 200 (nails.zone-option-1, checked when the composition opens). Its grid fill is zone only, so its grid nails replace the nails stored in that zone. Test computes its density nails from the composition and does not read the stored nails, so its run does not depend on them. Compute path on Test solid runs to Finished with the grid nails",
     "a set on nails.composition-list opens the composition in the wizard at step 1 (section D has no other id to open a row)",
     "compute.composition-combo, compute.start-computation-button, compute.progress-phase and shell.nav-compute are the ids of the Compute path page (tests/ui/automation-ids.md), outside section D: the scenario reads only the end of the run on that page"
   ],
@@ -35,7 +35,7 @@
     {"go": "shell.nav-nails"},
     {"set": "nails.composition-list", "value": "Test solid"},
     {"invoke": "nails.step-2"},
-    {"expect": "nails.zone-text", "value": "Circle 200", "timeout_ms": 10000},
+    {"expect": "nails.zone-option-1", "value": true, "timeout_ms": 10000},
     {"invoke": "nails.step-3"},
     {"set": "nails.fill-option-grid", "value": true},
     {"expect": "nails.fill-option-grid", "value": true},
