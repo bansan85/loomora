@@ -87,7 +87,7 @@ TEST_CASE("c_api_fill: a reason longer than reason_size is truncated and NUL-ter
     char buffer[16];
     std::memset(buffer, 'x', sizeof buffer);
     REQUIRE(loomora_fill_check("photograph", "mesh", buffer, 9) == 0);
-    CHECK(std::string(buffer) == "the pict");
+    CHECK(std::string(buffer) == "needs so");
     CHECK(buffer[8] == '\0');
     CHECK(buffer[9] == 'x');
 }
