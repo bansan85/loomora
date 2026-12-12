@@ -32,17 +32,21 @@ internal sealed record FillRunResult(bool Succeeded, string Report, IReadOnlyLis
 // The outcome of a save. Message is empty on success, else the reason, with the unchanged state when there is one.
 internal sealed record SaveResult(bool Succeeded, string Message);
 
-// The values of a zone as the page shows them. Id is null for a new zone. Shape is "rectangle" or "circle". WidthMm is the
-// diameter of a circle.
+// The values of a zone as the page shows them. Id is null for a new zone. Shape is one of the shape tokens of
+// NailsSession.ZoneShapes. WidthMm is the diameter of a circle and the side of a square.
 internal sealed record ZoneDraft(int? Id, int FrameId, string Name, string Shape, double WidthMm, double HeightMm,
                                  double OffsetXmm, double OffsetYmm, double MinDistanceMm);
 
 // The values of a composition as the page shows them. Fill is the UI name of section A of tasks.md. The picture type is read
 // from the image, not from this draft. DensityMethod follows the names of ComputeNailsParams. MotifPattern and MotifStepMm
 // are read for a motif fill only. Seed is 16 lowercase hexadecimal digits, drawn once by the page when the composition is created.
+// Name is null when the caller keeps the default name. Geometry and Adjustments are the picture of the composition (null when
+// the composition has no picture). Geometry.Fit carries the crop ("circular" or "rectangular").
 internal sealed record CompositionDraft(int? Id, int FrameId, int LayoutId, int? ImageId, string Fill, string DensityMethod,
                                         string MotifPattern, double GridSpacingMm, double MotifStepMm, int Count,
-                                        double DiameterMm, double MinDistanceMm, double Brightness, string Seed);
+                                        double DiameterMm, double MinDistanceMm, double Brightness, string Seed,
+                                        string? Name = null, CompositionGeometry? Geometry = null,
+                                        CompositionAdjustments? Adjustments = null);
 
 // The Nails page session. Placement, offset checks and storage go through the existing native calls (the files each method
 // uses). The fill table is the native one (loomora_fill_check).
@@ -50,6 +54,32 @@ internal sealed class NailsSession
 {
     // The UI names of the fills, in the order of the page.
     private static readonly string[] FillNames = { "outline", "grid", "edge", "density", "motif", "mesh" };
+
+    // The shape tokens of a zone, in the order of the support picker (SupportStore). The CSV coordinates token (free) is listed
+    // for the page, which disables it: this version cannot read a CSV file.
+    internal static readonly string[] ZoneShapes =
+    {
+        "circle", "ellipse", "rectangle", "square", "regular_polygon", "heart", "drop", "star", "clover", "crescent", "free",
+    };
+
+    // The shape module's name of each token that a zone can be drawn with (the free token is refused).
+    private static readonly Dictionary<string, string> ShapeNames = new Dictionary<string, string>
+    {
+        ["circle"] = "Circle",
+        ["ellipse"] = "Ellipse",
+        ["rectangle"] = "Rectangle",
+        ["square"] = "Square",
+        ["regular_polygon"] = "Regular polygon",
+        ["heart"] = "Heart",
+        ["drop"] = "Drop",
+        ["star"] = "Star",
+        ["clover"] = "Clover",
+        ["crescent"] = "Crescent moon",
+    };
+
+    // The core refuses a composition name that another composition uses with this code (or its text). The page shows the text below.
+    private const string DuplicateNameCode = "composition.duplicate_name";
+    private const string DuplicateNameText = "The name is already used in the project.";
     private const string DefaultComputedName = "Computed nails";
     // The refusal of a draft whose fill is not one of the six (an empty fill included): the native fill check would throw for it.
     private const string NoFillReason = "Choose a fill: outline, grid, edge, density, motif or mesh.";
@@ -179,7 +209,7 @@ internal sealed class NailsSession
         ct.ThrowIfCancellationRequested();
         Prototype.ShapeSpec? spec = ShapeOf(draft);
         if (spec == null)
-            return new SaveResult(false, "The zone shape is not a rectangle or a circle. A file shape changes by its file.");
+            return new SaveResult(false, "This zone shape is not available in this version.");
         LayoutInfo? existing = draft.Id is int id ? LayoutOf(id) : null;
         if (draft.Id != null && existing == null)
             return new SaveResult(false, "The zone is not in the project.");
@@ -220,15 +250,51 @@ internal sealed class NailsSession
         if (!ensured.Succeeded)
             return new SaveResult(false, Text(ensured));
 
-        string name = ExistingComposition(draft.Id)?.Name ?? zone.Name + " " + draft.Fill;
+        string name = draft.Name ?? zone.Name + " " + draft.Fill;
         (SessionResult saved, string? problem, uint? savedId) = await JobsEntry.SaveCompositionAsync(session, CompositionFor(draft, name));
         if (!saved.Succeeded || savedId == null)
-            return new SaveResult(false, problem ?? Text(saved));
+            return new SaveResult(false, NameMessage(problem ?? Text(saved)));
         (SessionResult stored, string? refused) = await JobsEntry.SetCompositionFillAsync(session, savedId.Value, ParametersOf(draft));
         if (!stored.Succeeded)
             return new SaveResult(false, refused ?? Text(stored));
         return Ok();
     }
+
+    // Renames a saved composition. The core refuses an empty name and a name another composition of the project uses.
+    public async Task<SaveResult> RenameCompositionAsync(int id, string name, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        (SessionResult renamed, string? problem) = await JobsEntry.RenameCompositionAsync(session, (uint)id, name);
+        return renamed.Succeeded ? Ok() : new SaveResult(false, NameMessage(problem ?? Text(renamed)));
+    }
+
+    // Deletes a saved composition. Its zone is kept (spec 011, FR-016).
+    public async Task<SaveResult> DeleteCompositionAsync(int id, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        (SessionResult deleted, string? problem) = await JobsEntry.DeleteCompositionAsync(session, (uint)id);
+        return deleted.Succeeded ? Ok() : new SaveResult(false, problem ?? Text(deleted));
+    }
+
+    // The shape of a stored zone, as the page shows it, or null when the zone keeps no shape.
+    public Prototype.ShapeSpec? ShapeOfZone(int layoutId)
+    {
+        string? zoneJson = store.ParamsOf((uint)layoutId).ZoneJson;
+        return zoneJson == null ? null : Prototype.SupportStore.ShapeFromParamsJson(zoneJson, out _);
+    }
+
+    // The shape module's name of a zone token ("circle" to Circle), or null for a token the page does not draw.
+    internal static string? ShapeNameOf(string token) => ShapeNames.GetValueOrDefault(token);
+
+    // The token of a shape module name (Circle to "circle"), or null when no zone token has it.
+    public static string? TokenOfShape(string shapeName) =>
+        ShapeNames.FirstOrDefault(pair => pair.Value == shapeName).Key;
+
+    // The core's duplicate-name refusal, with the text of the page. Any other text passes through.
+    private static string NameMessage(string text) =>
+        text.Contains(DuplicateNameCode, StringComparison.Ordinal) || text.Contains("already has this name", StringComparison.Ordinal)
+            ? DuplicateNameText
+            : text;
 
     // Deletes a zone. A zone a composition uses is refused with the reason of the core (jobs.zone_in_use), which names the
     // compositions, before the dependents dialog is asked. The dialog lists the results that go with a free zone.
@@ -382,10 +448,23 @@ internal sealed class NailsSession
         ComputeNailsParams parameters = ParametersOf(draft);
         CompositionPoint offset = OffsetOfZone(draft.LayoutId);
         string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, layout, dependent), offset);
+        json = WithFitAndShape(json, draft.Geometry?.Fit ?? "rectangular", layout.ZoneJson);
         PlacementPicture? picture = dependent
             ? await Prototype.ImageEditPipeline.LuminanceAsync(session, CompositionFor(draft, string.Empty))
             : null;
-        return GeometryOf(frame, parameters.Placement, layout, json, picture, offset);
+        return GeometryOf(frame, json, picture);
+    }
+
+    // Adds the crop fit ("circular" or "rectangular") and the zone as its shape parameters to the placement input. The zone is
+    // sent as its shape, never as a resolved polyline: the placement resolves it, in its own frame.
+    private static string WithFitAndShape(string json, string fit, string? zoneJson)
+    {
+        if (JsonNode.Parse(json) is not JsonObject root)
+            throw new InvalidOperationException("The placement parameters are not a JSON object.");
+        root["fit"] = fit;
+        if (zoneJson != null)
+            root["shape"] = JsonNode.Parse(zoneJson);
+        return root.ToJsonString();
     }
 
     // The offset of a zone as the project holds it (ADR 0038: a composition has no offset of its own).
@@ -395,76 +474,30 @@ internal sealed class NailsSession
         return new CompositionPoint(x, y);
     }
 
-    // The box and the outline of the run. An outline run follows the zone, given at its place on the support (plus the offset,
-    // the backend moves it back). Other runs use the support, and the backend drops the nails outside the zone.
-    private static PlacementRequest GeometryOf(FrameInfo frame, string placement, LayoutParams layout, string json,
-                                               PlacementPicture? picture, CompositionPoint offset)
+    // The box and the outline of the run: the support. The zone reaches the core as the shape member of the input (see
+    // WithFitAndShape), so the run needs no polygon of the zone here.
+    private static PlacementRequest GeometryOf(FrameInfo frame, string json, PlacementPicture? picture)
     {
         (double width, double height) = PlacementGeometry.BoxOf(frame);
-        double[] outline = frame.Outline;
-        IReadOnlyList<double[]> exclusions = PlacementGeometry.ExclusionsOf(frame.Json);
-        double[]? zone = placement == JobsEntry.PlacementOutline ? ZonePolygonOf(layout) : null;
-        if (zone != null && zone.Length >= 6)
-        {
-            (width, height) = BoxOfPolygon(zone);
-            outline = MovedBy(zone, offset);
-            exclusions = Array.Empty<double[]>();
-        }
-        return new PlacementRequest(json, width, height, outline, exclusions, picture);
+        return new PlacementRequest(json, width, height, frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
     }
 
-    // The polygon of the zone of a layout, or null when the layout has no zone.
-    private static double[]? ZonePolygonOf(LayoutParams layout)
-    {
-        if (layout.ZoneJson == null)
-            return null;
-        var spec = Prototype.SupportStore.ShapeFromParamsJson(layout.ZoneJson, out double[]? polyline);
-        return spec == null ? null : Prototype.SupportStore.Resolve(spec, polyline, out _);
-    }
-
-    private static (double Width, double Height) BoxOfPolygon(double[] polygon)
-    {
-        double minX = double.MaxValue;
-        double maxX = double.MinValue;
-        double minY = double.MaxValue;
-        double maxY = double.MinValue;
-        for (int i = 0; i + 1 < polygon.Length; i += 2)
-        {
-            minX = Math.Min(minX, polygon[i]);
-            maxX = Math.Max(maxX, polygon[i]);
-            minY = Math.Min(minY, polygon[i + 1]);
-            maxY = Math.Max(maxY, polygon[i + 1]);
-        }
-        return (maxX - minX, maxY - minY);
-    }
-
-    // The flat x, y pairs of a polygon moved by an offset (millimetres).
-    private static double[] MovedBy(double[] polygon, CompositionPoint offset)
-    {
-        var moved = new double[polygon.Length];
-        for (int i = 0; i + 1 < polygon.Length; i += 2)
-        {
-            moved[i] = polygon[i] + offset.X;
-            moved[i + 1] = polygon[i + 1] + offset.Y;
-        }
-        return moved;
-    }
-
-    // The composition as the picture and the composition entry read it. The geometry and the name of a saved composition are
-    // kept. The brightness is the one of the draft.
+    // The composition as the picture and the composition entry read it. The name is the given one. The geometry and the
+    // adjustments are the draft's (the picture of the page), or the stored ones when the draft has none.
     private CompositionParams CompositionFor(CompositionDraft draft, string name)
     {
         CompositionParams? existing = ExistingComposition(draft.Id);
+        CompositionAdjustments adjustments = draft.Adjustments ?? existing?.Adjustments
+            ?? new CompositionAdjustments(0, 0, 1, 0, null, false, false, "auto");
         return new CompositionParams(
             draft.Id is int id ? (uint?)id : null,
-            existing?.Name ?? name,
+            name,
             (uint)draft.FrameId,
             (uint)draft.LayoutId,
             (uint)(draft.ImageId ?? 0),
-            existing?.Geometry ?? new CompositionGeometry(0, false, false, 100, new CompositionPoint(0, 0),
-                                                          new CompositionCrop(0, 0, 1, 1), "rectangular", "subject"),
-            (existing?.Adjustments ?? new CompositionAdjustments(0, 0, 1, 0, null, false, false, "auto"))
-                with { Brightness = draft.Brightness });
+            draft.Geometry ?? existing?.Geometry ?? new CompositionGeometry(0, false, false, 100, new CompositionPoint(0, 0),
+                                                                            new CompositionCrop(0, 0, 1, 1), "rectangular", "subject"),
+            adjustments with { Brightness = draft.Brightness });
     }
 
     private CompositionParams? ExistingComposition(int? id) =>
@@ -510,13 +543,15 @@ internal sealed class NailsSession
 
     private static string ComputedNameOf(LayoutInfo zone) => zone.Name.Length > 0 ? zone.Name : DefaultComputedName;
 
-    // The shape of a zone the store can write (rectangle or circle), or null for another shape.
-    private static Prototype.ShapeSpec? ShapeOf(ZoneDraft draft) => draft.Shape switch
+    // The shape of a zone the store can write: a circle and a square take one size (diameter, side), the other shapes a width
+    // and a height. Null for a token the page does not draw (the CSV coordinates).
+    internal static Prototype.ShapeSpec? ShapeOf(ZoneDraft draft)
     {
-        "rectangle" => new Prototype.ShapeSpec("Rectangle", draft.WidthMm, draft.HeightMm, new Prototype.ShapeDetails()),
-        "circle" => new Prototype.ShapeSpec("Circle", draft.WidthMm, draft.WidthMm, new Prototype.ShapeDetails()),
-        _ => null,
-    };
+        if (!ShapeNames.TryGetValue(draft.Shape, out string? name))
+            return null;
+        double height = draft.Shape is "circle" or "square" ? draft.WidthMm : draft.HeightMm;
+        return new Prototype.ShapeSpec(name, draft.WidthMm, height, new Prototype.ShapeDetails());
+    }
 
     // A copy of the nails of a set, for the caller. The set keeps its nails and is disposed by its owner.
     private static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)

@@ -25,6 +25,8 @@ internal static class Unavailable
             "3D supports are planned and not available in this version."),
         new UnavailableFeature("support.csv", "Supports: Choose CSV file for the CSV coordinates shape",
             "CSV coordinates supports are not available in this version."),
+        new UnavailableFeature("nails.zone-csv", "Nails: Zone tab, Shape: CSV coordinates",
+            "Reading a CSV file is not available in this version."),
         new UnavailableFeature("workshop.voice-mode", "Workshop: Voice mode",
             "Speech recognition is not available in this version."),
         new UnavailableFeature("settings.voice", "Settings: Voice option",

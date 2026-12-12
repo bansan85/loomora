@@ -1,7 +1,8 @@
-// The Nails page (spec 011, ADR 0044): the list of the zones and the compositions of the project, and the wizard that makes one
-// of them. The page holds no rule of placement or storage: the fills, their refusals and their storage come from NailsSession.
-// This file holds the list, the steps and the state. NailsPage.Stage.cs draws the stage. NailsPage.Fills.cs holds the fills,
-// their parameters, and the run and the save.
+// The Nails page (spec 012, contracts/nails-page.md): the list of the zones and the compositions of the project, and the editor of
+// six tabs (Source, Zone, Picture, Fill, Options, Generate). The page holds no rule of placement or storage: the fills, their
+// refusals and their storage come from NailsSession, and the names and the ranges from the core. This file holds the list, the
+// tabs and the state. NailsPage.Source.cs, NailsPage.Zone.cs and NailsPage.Picture.cs hold the tabs of their names. NailsPage.Fills.cs
+// holds the fill, the options, the run, the save and the rename. NailsPage.Stage.cs draws the stage.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,44 +14,29 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// A row of a list: the item it stands for, and the text it shows.
 // A row of the lists: the item, its name (the accessible name of the row) and the text it shows.
 internal sealed record NailsRow(object Item, string Name, string Text);
-
-// A row of the image box: a picture of the project, or no picture (ImageId null). ToString is the name, which is what assistive
-// technology reads for the row.
-internal sealed record ImageChoice(uint? ImageId, string Name, ImageSource? Thumbnail)
-{
-    public override string ToString() => Name;
-}
 
 public sealed partial class NailsPage : Page
 {
     private const string NoProjectReason = "There is no project. Create or open a project first.";
-    private const string NumbersNeeded = "Type a number in every field of the wizard.";
+    private const string NumbersNeeded = "Type a number in every field of the editor.";
     private const string NoSupport = "Choose a support first.";
-    private const string NoFill = "Choose a fill in the Fill step.";
-    private const string NoImage = "No image";
+    private const string NoFill = "Choose a fill in the Fill tab.";
     private const string NewZoneName = "Zone";
     private const double TwoColumnsMinWidth = 960;
-    private const double DefaultWidthMm = 200;
-    private const double DefaultHeightMm = 150;
-    private const int DefaultCount = 500;
-    private const double DefaultDiameterMm = 1;
-    private const double DefaultMinDistanceMm = 1;
-    private const double DefaultGridSpacingMm = 5;
-    private const double DefaultMotifStepMm = 5;
+    private const double RailWidth = 340;
 
-    // The steps of the wizard. The number is the Tag of the step button (nails.step-<number>).
-    private enum WizardStep
+    // The tabs in their order. The number is the Tag of the SelectorBarItem.
+    private enum Tab
     {
-        Support = 1,
+        Source,
         Zone,
+        Picture,
         Fill,
         Options,
         Generate,
@@ -59,7 +45,7 @@ public sealed partial class NailsPage : Page
     private static ProjectSession Session => ProjectState.Session;
 
     // The nails session of the project: the zones, the compositions, the fills and their runs. It is made on first use, once the
-    // page is in its window, because the session needs the XAML root of the window for its save dialogs.
+    // page is in its window, because the session needs the XAML root of the window for its dialogs.
     private NailsSession? _nailsSession;
     private NailsSession Nails => _nailsSession ??= new NailsSession(Session, XamlRoot);
 
@@ -80,28 +66,34 @@ public sealed partial class NailsPage : Page
     private int _generation = -1;
     private string? _projectId;
 
-    // The items of the project: the 2D supports (as the stage reads them), the same supports with their thumbnails (the support
-    // box), the pictures, and the zones and compositions of every support.
+    // The items of the project: the 2D supports, the pictures, and the zones and compositions of every support.
     private List<FrameInfo> _supports = new List<FrameInfo>();
-    private List<SupportItem> _supportItems = new List<SupportItem>();
     private ImageItem[] _images = Array.Empty<ImageItem>();
     private List<ZoneSummary> _zones = new List<ZoneSummary>();
     private List<CompositionSummary> _compositions = new List<CompositionSummary>();
 
-    // The wizard and the composition it makes. A null zone id is a new zone, drawn from the boxes of step 2 and saved with the
-    // first run or save. The name of a new zone is chosen when the wizard starts.
+    // The editor. _compositionId is null for a new composition, and a saved one keeps its id. _tab is the tab shown, and _reached is the
+    // last tab reached: a tab is enabled once the tab before it has been reached.
     private bool _wizardOpen;
-    private WizardStep _step = WizardStep.Support;
+    private Tab _tab = Tab.Source;
+    private int _reached;
+    private int? _compositionId;
     private uint? _frameId;
     private int? _zoneId;
-    private int? _compositionId;
-    private string _zoneName = NewZoneName;
-    private PictureKind _picture = PictureKind.None;
     private uint? _imageId;
+    private string _zoneName = NewZoneName;
     private string _shape = ShapeRectangle;
+    private string _crop = CropRectangular;
+    private string _centring = CentringSubject;
     private string _fill = FillOutline;
     private string _densityMethod = DensityBlue;
     private string _motifPattern = MotifHatching;
+
+    // The threshold of the picture: null while its step is off (the slider turns it on when it is moved).
+    private int? _threshold;
+
+    // True when Generate nails has succeeded for the values shown. Any value change but the name clears it.
+    private bool _generated;
 
     // The seed of the composition: drawn for a new one, read from a stored one (ADR 0034). Runs and saves send it unchanged.
     private string _seed = NewSeed();
@@ -118,6 +110,7 @@ public sealed partial class NailsPage : Page
         Stage.StageId = "nails.stage";
         Stage.ViewIdPrefix = "nails";
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
+        Stage.GeometryChanged += Stage_GeometryChanged;
         Loaded += (sender, e) =>
         {
             _lifetime = new CancellationTokenSource();
@@ -134,7 +127,7 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
-    // The support the wizard uses, the picture and the stored zone it has chosen (null when it has none).
+    // The support, the picture and the zone the editor has chosen (null when it has none).
     private FrameInfo? ChosenFrame => _supports.FirstOrDefault(frame => frame.Id == _frameId);
     private ImageItem? ChosenImage => _images.FirstOrDefault(image => image.Id == _imageId);
     private ZoneSummary? StoredZone => _zones.FirstOrDefault(zone => zone.Id == _zoneId);
@@ -161,14 +154,13 @@ public sealed partial class NailsPage : Page
     }
 
     // Reads the supports, the pictures, the zones and the compositions of the project. A new, opened or saved project replaces
-    // them: the wizard then closes and its choices are cleared.
+    // them: the editor then closes and its choices are cleared.
     private void Refresh()
     {
         bool reload = _generation != Session.HandleGeneration || _projectId != Session.ProjectId;
         _generation = Session.HandleGeneration;
         _projectId = Session.ProjectId;
         _supports = Session.HasProject ? new LayoutStore(Session).Frames().Where(frame => !frame.Is3D).ToList() : new List<FrameInfo>();
-        _supportItems = Session.HasProject ? SupportStore.Read(Session).Where(support => !support.Is3D).ToList() : new List<SupportItem>();
         _images = Session.HasProject ? ImagesPage.Rows() : Array.Empty<ImageItem>();
         ReloadItems();
         if (reload || !Session.HasProject)
@@ -250,33 +242,39 @@ public sealed partial class NailsPage : Page
         _zoneId = null;
         _frameId = _supports.FirstOrDefault()?.Id;
         _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
-        _picture = PictureKind.None;
         _imageId = null;
         _shape = ShapeRectangle;
+        _crop = CropRectangular;
+        _centring = CentringSubject;
         _fill = FillOutline;
         _densityMethod = DensityBlue;
         _motifPattern = MotifHatching;
+        _threshold = null;
         _seed = NewSeed();
-        ShowNumbers(zone: null);
-        OpenWizard();
+        ShowNumbers(composition: null);
+        OpenEditor(saved: false);
     }
 
-    // Edits a composition: its support, its zone (read only), its picture, its fill, its seed and its numbers. The stored zone
-    // offset is shown.
+    // Edits a saved composition: its support, its zone (read only), its picture, its fill, its seed and its numbers.
     private void OpenComposition(CompositionSummary composition)
     {
+        CompositionParams? stored = JobsEntry.Compositions(Session).FirstOrDefault(c => c.Id == (uint)composition.Id);
         _compositionId = composition.Id;
         _frameId = (uint)composition.FrameId;
         _zoneId = composition.LayoutId;
         _imageId = composition.ImageId is int image ? (uint)image : (uint?)null;
-        _picture = PictureOfChosenImage();
         _shape = ShapeRectangle;
+        _crop = stored?.Geometry.Fit == CropCircular ? CropCircular : CropRectangular;
+        _centring = stored?.Geometry.Centring ?? CentringSubject;
         _fill = composition.Fill;
         _seed = composition.Seed ?? NewSeed();
         _densityMethod = composition.DensityMethod ?? DensityBlue;
         _motifPattern = composition.MotifPattern ?? MotifHatching;
-        ShowNumbers(StoredZone, composition);
-        OpenWizard();
+        _threshold = stored?.Adjustments.Threshold;
+        ShowNumbers(composition);
+        OpenEditor(saved: true);
+        if (stored != null)
+            _ = LoadStoredPictureAsync(stored);
     }
 
     // A seed of 16 lower-case hexadecimal digits (ADR 0034). The page draws it once per composition, so each run gives the same nails.
@@ -307,23 +305,25 @@ public sealed partial class NailsPage : Page
         }
     }
 
-    // ---- the wizard ----
+    // ---- the editor ----
 
-    private void OpenWizard()
+    // Opens the editor on its first tab. A saved composition has every tab reached.
+    private void OpenEditor(bool saved)
     {
         _wizardOpen = true;
-        _step = WizardStep.Support;
+        _tab = Tab.Source;
+        _reached = saved ? (int)Tab.Generate : (int)Tab.Source;
+        _generated = false;
         _runNails = null;
         ShowRefusal(null);
         ReportText.Text = string.Empty;
         ShowChoices();
-        ShowPicture();
         _ = ShowStageAsync();
         ApplyState();
     }
 
-    // Returns to the list. The wizard's choices are dropped.
-    private void CloseWizard()
+    // Returns to the list. The editor's choices are dropped.
+    private void CloseEditor()
     {
         _wizardOpen = false;
         _runNails = null;
@@ -331,265 +331,76 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
-    private void BackToNails_Click(object sender, RoutedEventArgs e) => CloseWizard();
-
-    private void Step_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string tag } && int.TryParse(tag, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
-            GoTo((WizardStep)number);
-    }
-
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (_step != WizardStep.Support)
-            GoTo((WizardStep)((int)_step - 1));
+        if (_tab == Tab.Source)
+            CloseEditor();
+        else
+            GoTo(_tab - 1);
     }
 
     private void Next_Click(object sender, RoutedEventArgs e)
     {
-        if (_step != WizardStep.Generate)
-            GoTo((WizardStep)((int)_step + 1));
+        if (_tab != Tab.Generate)
+            GoTo(_tab + 1);
     }
 
-    private void GoTo(WizardStep step)
+    private void TabBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        _step = step;
+        if (!_loading && sender.SelectedItem is SelectorBarItem { Tag: string tag } && int.TryParse(tag, NumberStyles.None,
+                CultureInfo.InvariantCulture, out int number))
+            GoTo((Tab)number);
+    }
+
+    // Shows a tab. The tab reached is the furthest one the person has shown, so the tab after it becomes enabled.
+    private void GoTo(Tab tab)
+    {
+        _tab = tab;
+        _reached = Math.Max(_reached, (int)tab);
         ApplyState();
     }
 
-    // Sets every choice control from the state of the wizard.
+    // Sets every choice control from the state of the editor.
     private void ShowChoices()
     {
         ShowSupports();
-        ShowZoneOptions();
+        ShowZoneBoxes();
         ShowImages();
         ShowFills();
         ShowParameters();
-        ShowZoneStep();
-    }
-
-    // The zones of a support, in the order of the list.
-    private IEnumerable<ZoneSummary> ZonesOfSupport(uint? frameId) => _zones.Where(zone => zone.FrameId == (int?)frameId);
-
-    // The support box lists the 2D supports with their thumbnails and names, and selects the chosen one.
-    private void ShowSupports()
-    {
-        Quietly(() =>
-        {
-            SupportBox.ItemsSource = _supportItems;
-            SupportBox.SelectedItem = _supportItems.FirstOrDefault(support => support.Id == _frameId);
-            SupportBox.IsEnabled = _supportItems.Count > 0;
-        });
-    }
-
-    private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_loading && SupportBox.SelectedItem is SupportItem support)
-            ChooseSupport(support.Id);
-    }
-
-    // The support chosen: its zone is a new one, with the default size and an unused name. The stage and the zone step follow.
-    private void ChooseSupport(uint frameId)
-    {
-        _frameId = frameId;
-        _zoneId = null;
-        _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
-        ShowZoneOptions();
-        ShowZoneBoxes(zone: null);
-        DraftChanged();
-    }
-
-    // The zone of the chosen support: New zone first (enabled when a support is chosen), then a radio button per zone the support has.
-    private void ShowZoneOptions()
-    {
-        List<ZoneSummary> zones = ZonesOfSupport(_frameId).ToList();
-        Quietly(() =>
-        {
-            while (ZoneOptions.Children.Count > 1)
-                ZoneOptions.Children.RemoveAt(1);
-            ZoneNewRadio.IsChecked = _zoneId == null;
-            ZoneNewRadio.IsEnabled = ChosenFrame != null;
-            foreach (ZoneSummary zone in zones)
-            {
-                var radio = new RadioButton
-                {
-                    GroupName = "Zone",
-                    Content = $"{zone.Name}, used by {Plural(zone.UseCount, "composition")}",
-                    Tag = zone.Id,
-                    IsChecked = _zoneId == zone.Id,
-                };
-                radio.Checked += Zone_Checked;
-                AutomationProperties.SetName(radio, zone.Name);
-                AutomationProperties.SetAutomationId(radio, "nails.zone-option-" + zone.Id.ToString(CultureInfo.InvariantCulture));
-                ZoneOptions.Children.Add(radio);
-            }
-        });
-    }
-
-    // The New zone radio button sets a new zone (Tag "new", so no id). A stored zone sets its id and shows its offset.
-    private void Zone_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_loading || sender is not RadioButton { Tag: var tag })
-            return;
-        _zoneId = tag as int?;
-        if (_zoneId == null)
-        {
-            _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
-            ShowZoneBoxes(zone: null);
-        }
-        else
-        {
-            ShowZoneBoxes(StoredZone);
-        }
-        DraftChanged();
-    }
-
-    private void Shape_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_loading || sender is not RadioButton { Tag: string shape })
-            return;
-        _shape = shape;
-        ShowZoneStep();
-        DraftChanged();
-    }
-
-    // The image box lists "No image" and then the pictures of the project, each with its thumbnail, and selects the chosen one.
-    private void ShowImages()
-    {
-        ImageChoice[] choices = new[] { new ImageChoice(null, NoImage, null) }
-            .Concat(_images.Select(image => new ImageChoice(image.Id, image.Name, image.Thumbnail)))
-            .ToArray();
-        Quietly(() =>
-        {
-            ImageBox.ItemsSource = choices;
-            ImageBox.SelectedItem = choices.FirstOrDefault(choice => choice.ImageId == _imageId);
-        });
-        ShowPictureType();
-    }
-
-    // The picture type of the chosen image, read only, under the image box.
-    private void ShowPictureType() => PictureTypeText.Text = PictureTypeLabel();
-
-    private void ImageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_loading && ImageBox.SelectedItem is ImageChoice choice)
-            ChooseImage(choice.ImageId);
-    }
-
-    // The image chosen: its picture kind is the type it has on the Images page. A fill the kind does not allow goes back to
-    // outline, and the page says so.
-    private void ChooseImage(uint? imageId)
-    {
-        _imageId = imageId;
-        _picture = PictureOfChosenImage();
-        string previous = _fill;
-        string? reason = FillRefusal(_fill);
-        if (reason != null)
-            _fill = FillOutline;
-        ShowPictureType();
-        ShowFills();
-        ShowParameters();
         ShowPicture();
-        DraftChanged();
-        if (reason != null)
-            ShowRefusal($"{FillLabel(previous)} is not available for this picture: {reason}. The fill is outline.");
     }
 
-    private void Number_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    // A change of a value: the nails of the last run no longer match it, so the run is cleared and Save is off until the next run.
+    private void Changed()
     {
-        if (!_loading)
-            DraftChanged();
-    }
-
-    private void Brightness_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_loading)
-            return;
-        ApplyAdjustments();
-        DraftChanged();
-    }
-
-    // The draft changed: the nails of the last run no longer match it, so the stage and the wizard follow the new choices.
-    private void DraftChanged()
-    {
+        _generated = false;
         _runNails = null;
-        ShowZoneStep();
+        ReportText.Text = string.Empty;
         _ = ShowStageAsync();
         ApplyState();
     }
 
-    // Shows the number boxes: the stored count, nail diameter, minimum distance and brightness of a composition, or the
-    // defaults of a new one. The zone's offset comes from the zone when one is given.
-    private void ShowNumbers(ZoneSummary? zone, CompositionSummary? composition = null)
+    // Shows the number boxes: the stored count, nail diameter and minimum distance of a composition, or the defaults of a new one.
+    private void ShowNumbers(CompositionSummary? composition)
     {
-        ShowZoneBoxes(zone);
+        ResetZoneDefaults();
         Quietly(() =>
         {
             CountBox.Value = composition?.Count ?? DefaultCount;
-            DiameterBox.Value = composition?.DiameterMm ?? DefaultDiameterMm;
+            NailDiameterBox.Value = composition?.DiameterMm ?? DefaultDiameterMm;
             MinDistanceBox.Value = composition?.MinDistanceMm ?? DefaultMinDistanceMm;
-            GridSpacingBox.Value = DefaultGridSpacingMm;
-            MotifStepBox.Value = DefaultMotifStepMm;
-            BrightnessSlider.Value = composition?.Brightness ?? 0;
+            NameBox.Text = composition?.Name ?? string.Empty;
         });
-    }
-
-    // The size and the offset of the zone boxes: the defaults for a new zone, the offset of the zone for a stored one.
-    private void ShowZoneBoxes(ZoneSummary? zone)
-    {
-        Quietly(() =>
-        {
-            WidthBox.Value = DefaultWidthMm;
-            HeightBox.Value = DefaultHeightMm;
-            OffsetXBox.Value = zone?.OffsetXmm ?? 0;
-            OffsetYBox.Value = zone?.OffsetYmm ?? 0;
-        });
-    }
-
-    // Step 2: a stored zone is read only, and its size is not shown. A new zone is drawn from the boxes.
-    private void ShowZoneStep()
-    {
-        ZoneSummary? stored = StoredZone;
-        bool isNew = _zoneId == null;
-        Quietly(() =>
-        {
-            ZoneNote.Text = stored == null
-                ? "A new zone is saved with the first Generate or Save."
-                : $"A stored zone, used by {Plural(stored.UseCount, "composition")}. Its shape and size are read only.";
-            ShapeRectangleRadio.IsChecked = _shape == ShapeRectangle;
-            ShapeCircleRadio.IsChecked = _shape == ShapeCircle;
-            ShapeRectangleRadio.IsEnabled = isNew;
-            ShapeCircleRadio.IsEnabled = isNew;
-            WidthBox.Header = _shape == ShapeCircle ? "Diameter (mm)" : "Width (mm)";
-            WidthBox.Visibility = VisibleIf(isNew);
-            HeightBox.Visibility = VisibleIf(isNew && _shape != ShapeCircle);
-            OffsetXBox.IsEnabled = isNew;
-            OffsetYBox.IsEnabled = isNew;
-            Stage.ReadOnly = !isNew;
-            BrightnessSlider.IsEnabled = _picture != PictureKind.None;
-        });
-    }
-
-    // A drag or a keyboard nudge of the stage moves a new zone: the offset goes to its boxes. A stored zone is read only.
-    private void Stage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset)
-    {
-        if (_zoneId != null)
-            return;
-        Quietly(() =>
-        {
-            OffsetXBox.Value = offset.X;
-            OffsetYBox.Value = offset.Y;
-        });
-        DraftChanged();
     }
 
     // ---- the layout and the state of the controls ----
 
-    // Two columns from the page width TwoColumnsMinWidth. Below it the rail goes under the stage.
+    // Two columns from the page width TwoColumnsMinWidth. Below it the panel goes under the stage.
     private void ApplyLayout(double width)
     {
         bool twoColumns = width >= TwoColumnsMinWidth;
-        RailColumn.Width = twoColumns ? new GridLength(340) : new GridLength(0);
+        RailColumn.Width = twoColumns ? new GridLength(RailWidth) : new GridLength(0);
         PageGrid.ColumnSpacing = twoColumns ? 24 : 0;
         Grid.SetColumnSpan(StageHost, twoColumns ? 1 : 2);
         Grid.SetColumn(Rail, twoColumns ? 1 : 0);
@@ -597,28 +408,45 @@ public sealed partial class NailsPage : Page
         Grid.SetRow(Rail, twoColumns ? 0 : 1);
     }
 
-    // Sets the views and the actions from the state: the list or the wizard, the step shown, and what the actions may do.
+    // Sets the views and the actions from the state: the list or the editor, the tab shown, and what the actions may do.
     private void ApplyState()
     {
         ListScroll.Visibility = VisibleIf(!_wizardOpen);
         WizardScroll.Visibility = VisibleIf(_wizardOpen);
-        SupportStep.Visibility = VisibleIf(_step == WizardStep.Support);
-        ZoneStep.Visibility = VisibleIf(_step == WizardStep.Zone);
-        FillStep.Visibility = VisibleIf(_step == WizardStep.Fill);
-        OptionsStep.Visibility = VisibleIf(_step == WizardStep.Options);
-        GenerateStep.Visibility = VisibleIf(_step == WizardStep.Generate);
-        bool ready = _wizardOpen && !_busy && RunProblem() == null;
+        SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
+        ZonePanel.Visibility = VisibleIf(_tab == Tab.Zone);
+        PicturePanel.Visibility = VisibleIf(_tab == Tab.Picture);
+        FillPanel.Visibility = VisibleIf(_tab == Tab.Fill);
+        OptionsPanel.Visibility = VisibleIf(_tab == Tab.Options);
+        GeneratePanel.Visibility = VisibleIf(_tab == Tab.Generate);
+        ShowTabBar();
+        string? problem = RunProblem();
+        bool ready = _wizardOpen && !_busy && problem == null;
         GenerateButton.IsEnabled = ready;
-        SaveButton.IsEnabled = ready;
-        string help = ready ? string.Empty : RunProblem() ?? string.Empty;
-        AutomationProperties.SetHelpText(GenerateButton, help);
-        AutomationProperties.SetHelpText(SaveButton, help);
-        BackToNailsButton.IsEnabled = _wizardOpen && !_busy;
-        BackButton.IsEnabled = _wizardOpen && !_busy && _step != WizardStep.Support;
-        NextButton.IsEnabled = _wizardOpen && !_busy && _step != WizardStep.Generate;
+        SaveButton.IsEnabled = ready && _generated && !IsNameMissing();
+        AutomationProperties.SetHelpText(GenerateButton, problem ?? string.Empty);
+        AutomationProperties.SetHelpText(SaveButton, problem ?? (!_generated ? "Generate nails first." : IsNameMissing() ? NameMissing : string.Empty));
+        SavedActions.Visibility = VisibleIf(_wizardOpen && _compositionId != null);
+        RenameButton.IsEnabled = !_busy;
+        DeleteButton.IsEnabled = !_busy;
+        BackButton.IsEnabled = _wizardOpen && !_busy;
+        NextButton.IsEnabled = _wizardOpen && !_busy && _tab != Tab.Generate;
         AddButton.IsEnabled = !_busy && !_wizardOpen && Session.HasProject;
         DeleteZoneButton.IsEnabled = !_busy && !_wizardOpen && ZoneList.SelectedItem is NailsRow;
         StorageText.Text = StorageNote(_fill);
+        ShowSummary();
+    }
+
+    // The tabs: each is enabled once the tab before it has been reached. The tab shown is selected.
+    private void ShowTabBar()
+    {
+        SelectorBarItem[] tabs = { TabSource, TabZone, TabPicture, TabFill, TabOptions, TabGenerate };
+        Quietly(() =>
+        {
+            for (int i = 0; i < tabs.Length; i++)
+                tabs[i].IsEnabled = _wizardOpen && i <= _reached + 1;
+            TabBar.SelectedItem = tabs[(int)_tab];
+        });
     }
 
     // Shows a refusal or a status line beside the actions. Null or empty shows nothing. The text stays in the tree, so that
