@@ -34,13 +34,13 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Picture | Mirror horizontal, Mirror vertical | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | none (preview only) |
 | Picture | Rotation slider | `nails.rotation-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.4) |
 | Picture | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.4) |
-| Picture | Crop to the support (Circular, Rectangular) | `nails.crop-radio` | the fit is sent to the placement (research R4) |
+| Picture | Crop to the support (Circular, Rectangular) | `nails.crop-radio`, `nails.crop-circular-radio`, `nails.crop-rectangular-radio` | the fit is sent to the placement (research R4) |
 | Picture | Centring ComboBox | `nails.centring-combo` | the centring is sent to the placement |
 | Picture | Brightness, Contrast, Gamma, Blur, Threshold sliders | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
 | Picture | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
 | Picture | Reset all edits | `nails.reset-edits-button` | none |
 | Fill | Fill ComboBox, six fills with thumbnails | `nails.fill-combo` | availability and reasons by `loomora_placement_check` |
-| Fill | Density method, motif pattern, motif step, grid spacing | `nails.density-radio`, `nails.motif-radio`, `nails.motif-step-number`, `nails.grid-spacing-number` | parameters of the placement |
+| Fill | Density method, motif pattern, motif step, grid spacing | `nails.density-radio`, `nails.density-blue-noise-radio`, `nails.density-voronoi-radio`, `nails.density-poisson-radio`, `nails.motif-radio`, `nails.motif-hatching-radio`, `nails.motif-triangulation-radio`, `nails.motif-step-number`, `nails.grid-spacing-number` | parameters of the placement |
 | Options | Number of nails, nail diameter, minimum distance | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | ranges by `loomora_placement_check` |
 | Generate | Name | `nails.name-box` | name rule of section 3 |
 | Generate | Storage note, summary | `nails.storage-text`, `nails.summary-text` | none |
