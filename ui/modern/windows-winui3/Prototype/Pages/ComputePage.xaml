@@ -413,7 +413,7 @@
 
                     <TextBlock x:Name="ProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                               AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                Text="Saved in the project: the picture type, the composition, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the resolution and the engine."
