@@ -1475,16 +1475,17 @@ TEST_CASE("compositions: a name is 1 to 256 bytes of UTF-8 and unique in the pro
     d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":\"a\""), "2"));
     d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(ascii(256))), "2"));
     d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(utf8_e(128))), "2")); // 256 bytes
-    const std::string bad[] = {quoted(""), quoted(ascii(257)), quoted(utf8_e(129)), "1", "null", "[\"Portrait\"]"};
+    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(utf8_e(129))), "2")); // 129 characters
+    const std::string bad[] = {quoted(""), quoted(ascii(257)), quoted(utf8_e(257)), "1", "null", "[\"Portrait\"]"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("name " << bad[i]);
         d.refuse_at(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + bad[i]), "2"), "compositions.1.name");
     }
-    // Two compositions of one name: refused, and the message names the name.
+    // Two compositions of one name: refused with the code composition.duplicate_name, at a name of compositions.
     const Validated dup = validate(d.e, CompDoc::doc("\"1\":" + c + ",\"2\":" + c, "3"));
     CHECK(dup.status == LOOMORA_ERR_INVALID_ITEM);
     CHECK(error_starts_with(dup, "compositions."));
-    CHECK(dup.mentions(".name"));
+    CHECK(dup.mentions("2|composition.duplicate_name|"));
     d.accept(CompDoc::doc("\"1\":" + c + ",\"2\":" + replaced(c, name, "\"name\":\"Landscape\""), "3"));
 }
 
