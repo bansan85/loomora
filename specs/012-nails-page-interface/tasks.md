@@ -26,7 +26,7 @@
 
 Depends on: nothing. Writes no file in the repository.
 
-- [ ] T000 Create the worktree and clone its submodules. From the main checkout, run `git worktree add ../loomora-nails-page -b feat/nails-page-interface master`. Then, in `../loomora-nails-page`, run `git -c protocol.file.allow=always submodule update --init docs/implementation`. Check that `docs/implementation/specs/011-nails-wizard/` and `docs/implementation/specs/002-loomora-file-format/contracts/schemas/` exist. Report the branch and the worktree path.
+- [x] T000 Create the worktree and clone its submodules. From the main checkout, run `git worktree add ../loomora-nails-page -b feat/nails-page-interface master`. Then, in `../loomora-nails-page`, run `git -c protocol.file.allow=always submodule update --init docs/implementation`. Check that `docs/implementation/specs/011-nails-wizard/` and `docs/implementation/specs/002-loomora-file-format/contracts/schemas/` exist. Report the branch and the worktree path.
 
 ---
 
