@@ -61,6 +61,10 @@ public sealed partial class JobStage : UserControl
     // The composition layer (LayoutMode only): the support outline and the nails of the layout, in mm from the centre of
     // the support, and the layout offset in mm. The Compute path never reads them.
     private bool _layoutMode;
+    // The crop of the picture on the Nails page (spec 012, FR-013): true draws the disc of the crop frame. Read in LayoutMode only.
+    private bool _circularCrop;
+    // The longest side of the preview copy, in px. The Nails page sets its own (spec 012, research R5).
+    private int _previewMaxSide = ImageEditPipeline.PreviewMaxSide;
     private SupportOutlineMm? _outline;
     // The shape of the layout (its zone), in mm from the centre of the support: null when none is shown.
     private SupportOutlineMm? _zone;
@@ -221,6 +225,28 @@ public sealed partial class JobStage : UserControl
         Render();
     }
 
+    // The crop of the picture in LayoutMode: a disc inscribed in the crop frame when true (spec 012, FR-013, Q14). The
+    // Compute path has no crop control and keeps the rectangle.
+    public bool CircularCrop
+    {
+        get => _circularCrop;
+        set
+        {
+            if (_circularCrop == value)
+                return;
+            _circularCrop = value;
+            if (_layoutMode)
+                Apply(_edit);
+        }
+    }
+
+    // The longest side of the preview copy, in px (the Nails page uses 512, spec 012, Q15). Other pages keep the default.
+    public int PreviewMaxSide
+    {
+        get => _previewMaxSide;
+        set => _previewMaxSide = value;
+    }
+
     public bool LayoutMode
     {
         get => _layoutMode;
@@ -317,7 +343,7 @@ public sealed partial class JobStage : UserControl
             double shownHeight = boxHeight * zoom / 100;
             double panX = g.PanX * shownWidth;
             double panY = g.PanY * shownHeight;
-            // The composition is rectangular: the stored fit is not read, the picture is always rectangular (see Apply).
+            // The crop is the one of the page (CircularCrop), not the stored fit (see Apply).
             SetEdit(_edit with
             {
                 Rotation = WrapAngle(g.Rotation),
@@ -330,7 +356,7 @@ public sealed partial class JobStage : UserControl
                 FrameTop = (g.CropY - 0.5) * shownHeight + panY,
                 FrameWidth = g.CropWidth * shownWidth,
                 FrameHeight = g.CropHeight * shownHeight,
-                Fit = "Rectangular",
+                Fit = CropToken(),
                 Centring = CentringText(g.Centring),
             });
         }
@@ -444,11 +470,13 @@ public sealed partial class JobStage : UserControl
         Apply(change(_edit));
     }
 
+    private string CropToken() => _circularCrop ? "Circular" : "Rectangular";
+
     private void Apply(ImageEdit next)
     {
-        // The Composition tab has no fit control: its picture is always rectangular.
+        // The crop follows CircularCrop in LayoutMode (the Compute path stays rectangular).
         if (_layoutMode)
-            next = next with { Fit = "Rectangular" };
+            next = next with { Fit = CropToken() };
         bool processed = NeedsPreview(next);
         ImageEdit before = _edit;
         _edit = next;
@@ -624,12 +652,12 @@ public sealed partial class JobStage : UserControl
                 Render();
             if (processed == null)
                 return;
-            byte[] png = await Pictures.MakeThumbnailPngAsync(processed, ImageEditPipeline.PreviewMaxSide);
+            byte[] png = await Pictures.MakeThumbnailPngAsync(processed, PreviewMaxSide);
             if (_layoutMode)
             {
                 // The source picture: the whole picture with the same settings, without the crop.
                 RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, edit, null);
-                byte[] sourcePng = await Pictures.MakeThumbnailPngAsync(source, ImageEditPipeline.PreviewMaxSide);
+                byte[] sourcePng = await Pictures.MakeThumbnailPngAsync(source, PreviewMaxSide);
                 if (version != _previewVersion)
                     return;
                 PreviewImage.Source = await ToBitmapAsync(sourcePng);
@@ -717,7 +745,7 @@ public sealed partial class JobStage : UserControl
             top = _edit.FrameTop;
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
-            radius = _layoutMode && _edit.Fit == "Circular" ? width / 2 : 0;
+            radius = _layoutMode && _circularCrop ? Math.Min(width, height) / 2 : 0;
             StageCaption.Text = _readOnly ? _message : "Drag a handle of the picture outline to scale the picture. Drag the picture to move it under the frame.";
         }
 

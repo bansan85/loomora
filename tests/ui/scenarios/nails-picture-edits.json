@@ -74,9 +74,9 @@
     {"expect": "nails.invert-check", "value": true},
     {"set": "nails.mirror-horizontal-toggle", "value": true},
     {"expect": "nails.mirror-horizontal-toggle", "value": true},
-    {"expect": "nails.crop-radio", "value": "Rectangular"},
-    {"set": "nails.crop-radio", "value": "Circular"},
-    {"expect": "nails.crop-radio", "value": "Circular"},
+    {"expect": "nails.crop-rectangular-radio", "value": true},
+    {"set": "nails.crop-circular-radio", "value": true},
+    {"expect": "nails.crop-circular-radio", "value": true},
     {"expect": "nails.centring-combo", "value": "Centre on the subject"},
     {"set": "nails.centring-combo", "value": "Centre on the frame"},
     {"expect": "nails.centring-combo", "value": "Centre on the frame"},
@@ -94,7 +94,7 @@
     {"expect": "nails.gamma-slider", "value": 1},
     {"expect": "nails.blur-slider", "value": 0},
     {"expect": "nails.mirror-horizontal-toggle", "value": false},
-    {"expect": "nails.crop-radio", "value": "Circular"},
+    {"expect": "nails.crop-circular-radio", "value": true},
     {"expect": "nails.centring-combo", "value": "Centre on the frame"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]

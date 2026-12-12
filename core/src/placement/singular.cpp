@@ -367,14 +367,18 @@ std::vector<std::uint8_t> shape_mask(const Raster &raster, std::uint32_t thresho
     const std::uint32_t width = raster.width;
     const std::uint32_t height = raster.height;
     const std::vector<std::uint8_t> high = binarize(raster.luma, threshold);
-    // The background is the class that covers the picture border (ties: the bright class).
+    // The background is the class that covers the picture border (ties: the bright class). Only the pixels of the
+    // picture count, and a pixel of no picture is never shape (spec 012, FR-013).
     std::uint64_t border_high = 0;
     std::uint64_t border_low = 0;
     for (std::uint32_t r = 0; r < height; ++r) {
         for (std::uint32_t c = 0; c < width; ++c) {
+            const std::size_t i = static_cast<std::size_t>(r) * width + c;
             if (r != 0 && r + 1 != height && c != 0 && c + 1 != width)
                 continue;
-            if (high[static_cast<std::size_t>(r) * width + c] != 0)
+            if (!has_picture(raster, i))
+                continue;
+            if (high[i] != 0)
                 ++border_high;
             else
                 ++border_low;
@@ -383,7 +387,7 @@ std::vector<std::uint8_t> shape_mask(const Raster &raster, std::uint32_t thresho
     const bool background_high = border_high >= border_low;
     std::vector<std::uint8_t> shape(high.size(), 0);
     for (std::size_t i = 0; i < high.size(); ++i)
-        shape[i] = ((high[i] != 0) != background_high) ? 1 : 0;
+        shape[i] = (has_picture(raster, i) && ((high[i] != 0) != background_high)) ? 1 : 0;
     return shape;
 }
 
@@ -396,13 +400,13 @@ std::vector<Outline> trace_threshold_outlines(const Raster &raster, std::uint32_
 std::vector<std::uint8_t> solid_shape_mask(const Raster &raster) {
     if (!is_valid_raster(raster))
         return std::vector<std::uint8_t>();
-    return shape_mask(raster, otsu_threshold(raster.luma));
+    return shape_mask(raster, otsu_threshold(picture_luma(raster)));
 }
 
 std::vector<Outline> trace_solid_outlines(const Raster &raster) {
     if (!is_valid_raster(raster))
         return std::vector<Outline>();
-    return trace_threshold_outlines(raster, otsu_threshold(raster.luma));
+    return trace_threshold_outlines(raster, otsu_threshold(picture_luma(raster)));
 }
 
 std::vector<PixelPoint> sharp_corners(const Outline &outline) {
@@ -480,7 +484,7 @@ std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, 
         const std::uint32_t y1 = std::min(height - 1, y + 2);
         for (std::uint32_t x = 0; x < width; ++x) {
             const std::size_t i = static_cast<std::size_t>(y) * width + x;
-            if (edges[i] == 0)
+            if (edges[i] == 0 || !has_picture(raster, i))
                 continue;
             const std::uint32_t x0 = x >= 2 ? x - 2 : 0;
             const std::uint32_t x1 = std::min(width - 1, x + 2);

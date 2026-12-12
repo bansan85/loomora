@@ -200,6 +200,11 @@ internal static class Peers
             Action? item = FindItem(peer, itemName, click);
             if (item == null && Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { } expandable)
             {
+                // Expand throws on a box that has no layout yet: wait, bounded, until it has its items and a size.
+                if (!await PollAsync(() => IsLaidOut(container)))
+                    throw new PeerException("the box is not laid out with its items: " +
+                                            (container as ItemsControl)?.Items.Count + " items, size " +
+                                            container.ActualWidth + " by " + container.ActualHeight);
                 expander = expandable;
                 expandable.Expand();
                 for (int i = 0; i < 40 && item == null; i++)
@@ -227,6 +232,18 @@ internal static class Peers
             expander?.Collapse();
         }
     }
+
+    // Polls `ready` every 50 ms, for 2 s at most. Returns whether it holds at the end.
+    private static async Task<bool> PollAsync(Func<bool> ready)
+    {
+        for (int i = 0; i < 40 && !ready(); i++)
+            await Task.Delay(50);
+        return ready();
+    }
+
+    // A box that has its items and a size: a panel shown by the previous step gets its layout on the next pass.
+    private static bool IsLaidOut(FrameworkElement box) =>
+        box is ItemsControl { Items.Count: > 0 } && box.ActualWidth > 0 && box.ActualHeight > 0;
 
     private static string ItemNames(AutomationPeer container)
     {
@@ -282,12 +299,15 @@ internal static class Peers
 
     // Reads a control back as text: the value of a value peer (a text box: through the UI Automation
     // client; a number box: its range value), "true" / "false" for a toggle or a
-    // selection item, the name of the selected item of a selection container (empty if none),
-    // and otherwise the accessible name.
+    // selection item, the name of the selected item of a selection container, the row texts of a
+    // list with no selected item (a combo box with none is empty), the text of a TextBlock with no
+    // accessible name, and otherwise the accessible name.
     internal static async Task<string> ReadAsync(FrameworkElement element)
     {
         if (element is InfoBar)
             return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
+        if (element is TextBlock block && string.IsNullOrEmpty(AutomationProperties.GetName(block)))
+            return StripGlyphs(block.Text);
         // The choice of a combo box whose items are drawn (a pictogram and a text) is read by the accessible name of the item,
         // the name `SelectByNameAsync` chooses it by: the value peer of such a box has no text to give.
         if (element is ComboBox { SelectedItem: ComboBoxItem chosen } &&
@@ -315,11 +335,14 @@ internal static class Peers
                         return child.GetName();
                 }
             }
-            return string.Empty;
+            // A combo box with no selection is empty. A list with no selection falls through to its rows.
+            if (element is ComboBox)
+                return string.Empty;
         }
-        // A list that selects nothing (an ItemsControl, such as the lists of the report popup) is read
-        // as the texts of its rows, one row per line (contracts/ui-test-mode.md: `contains` on a list id).
-        if (element is ItemsControl rowList && element is not Microsoft.UI.Xaml.Controls.Primitives.Selector)
+        // A list with no selected item (an ItemsControl, such as the lists of the report popup, or a ListView that the
+        // page left without a selection) is read as the texts of its rows, one row per line (contracts/ui-test-mode.md:
+        // `contains` on a list id).
+        if (element is ItemsControl rowList && element is not ComboBox)
         {
             var rows = new List<string>();
             for (int i = 0; i < rowList.Items.Count; i++)

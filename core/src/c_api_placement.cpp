@@ -249,7 +249,7 @@ lp::Geometry geometry_of(const loomora_placement_input &in) {
 struct MotifRequest {
     MotifRequest()
         : min_distance_mm(0.0), has_string_diameter(false), string_diameter_mm(0.0), nail_diameter_mm(0.0),
-          max_nails(0), photograph(false) {}
+          max_nails(0), photograph(false), fit(lp::kRectangular) {}
     std::string motif_json;        // the "motif" object, compact, as parse_motif reads it
     double min_distance_mm;        // required, greater than 0, at most 1000: the layout minimum distance (V2)
     bool has_string_diameter;      // string_diameter_mm is given (V1 is checked here, else at the run)
@@ -257,6 +257,7 @@ struct MotifRequest {
     double nail_diameter_mm;       // required, greater than 0, at most 100: the nail diameter (as jobs.cpp requires it)
     std::uint32_t max_nails;       // optional, 1 to 100000: the layout's maximum number of nails (V3), 0 when absent
     bool photograph;               // picture_type is "photograph": refused with not_solid_shapes
+    lp::Fit fit;                   // optional "fit" (FR-013): kCircular makes the pixels outside the ellipse no picture
 };
 
 // The number of nails above which refused_strings counts only the strings shorter than the minimum distance:
@@ -342,6 +343,7 @@ bool read_motif_request(const char *params_json, MotifRequest &request) {
             refuse("picture_type", "must be one of solid_shapes, photograph");
         request.photograph = token == "photograph";
     }
+    request.fit = lp::read_fit(doc);
     return true;
 }
 
@@ -559,13 +561,21 @@ size_t count_refused_strings(const std::vector<lpath::VectorShape> &components, 
 // the outline: origin at the centre of the frame, X right, Y up): the tracer of the vector run (path/picture_shapes.hpp,
 // luma below 128) applied to the gray raster, which covers the whole frame box of width_mm by height_mm with its row 0 at
 // the top. The tracer reads row 0 at the bottom, so the rows are turned over, and the box is placed as the run places it:
-// width and height in whole micrometres, the lower left corner at minus half of each. The raster has been checked by
-// geometry_of.
-lpath::TracedPicture traced_picture_of(const loomora_placement_input &in) {
+// width and height in whole micrometres, the lower left corner at minus half of each. The circular crop of the request
+// (fit, FR-013) is applied to the gray raster first, so the pixels outside the ellipse are not solid. The raster has been
+// checked by geometry_of.
+lpath::TracedPicture traced_picture_of(const loomora_placement_input &in, lp::Fit fit) {
     const size_t w = in.gray_width, h = in.gray_height;
+    lp::Raster raster;
+    raster.width = in.gray_width;
+    raster.height = in.gray_height;
+    raster.luma.assign(in.gray, in.gray + w * h);
+    // The circular crop (spec 012, FR-013): the pixels outside the ellipse are no picture, so they are not solid.
+    if (fit == lp::kCircular)
+        raster = lp::circular_crop(raster, in.width_mm, in.height_mm);
     std::vector<std::uint8_t> luma(w * h);
     for (size_t y = 0; y < h; ++y)
-        std::memcpy(&luma[(h - 1 - y) * w], in.gray + y * w, w);
+        std::memcpy(&luma[(h - 1 - y) * w], raster.luma.data() + y * w, w);
     const std::int64_t width_um = lpath::mm_to_um(in.width_mm);
     const std::int64_t height_um = lpath::mm_to_um(in.height_mm);
     return lpath::trace_picture(luma, in.gray_width, in.gray_height, width_um, height_um, -(width_um / 2),
@@ -656,7 +666,7 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
     bool accepted = check_motif_request(request, motif, refusal);
     if (accepted) {
         if (in.gray != NULL)
-            picture = traced_picture_of(in);
+            picture = traced_picture_of(in, request.fit);
         else
             picture.shapes.push_back(outline_shape_of(geometry));
         if (picture.shapes.empty()) {

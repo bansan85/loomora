@@ -25,7 +25,7 @@ bool fill_allowed(PictureKind picture, FillKind fill) {
 const char *fill_refusal_reason(PictureKind picture, FillKind fill) {
     if (fill_allowed(picture, fill))
         return nullptr;
-    return picture == PictureKind::kNone ? "a fill needs a picture" : "the picture is not solid shapes";
+    return picture == PictureKind::kNone ? "a fill needs a picture" : "needs solid shapes";
 }
 
 } // namespace placement

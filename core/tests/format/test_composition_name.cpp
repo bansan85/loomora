@@ -1,10 +1,12 @@
 // The name of a composition in compute.json (spec 012, FR-023 and FR-024, research R6, data-model.md, section
 // Composition): through loomora_jobs_validate, the name is required (not empty), it has at most 256 characters
 // counted in Unicode code points (not in bytes, as maxLength of compute.schema.json), and it is unique in the
-// project. A name that a composition stored in the compute.json of the editor already uses is refused with the code
-// composition.duplicate_name, the field compositions.<id>.name, and the reason "a composition of the project already
-// has this name". A composition is compared with the others, not with itself, so a rename to its own name is
-// accepted. A name used only in another project file is accepted. Through the public C API only.
+// project. The check reads the candidate only, the whole compute.json that the UI sends. A name that another
+// composition of the candidate uses is refused with the code composition.duplicate_name, the field
+// compositions.<id>.name, and the reason "a composition of the project already has this name". A composition is
+// compared with the others, not with itself, so a rename to its own name is accepted. A name used only in another
+// project file, or only by a stored composition that the candidate does not hold, is accepted. Through the public
+// C API only.
 // Tagged [jobs][composition_name].
 #include <catch2/catch.hpp>
 
@@ -251,9 +253,9 @@ TEST_CASE("test_composition_name_is_free_after_delete_is_stored", "[jobs][compos
     store(p.editor, document("\"1\":" + p.composition("\"Portrait\"") + ",\"2\":" + p.composition("\"Landscape\""), 3));
     const std::string recreated =
         document("\"2\":" + p.composition("\"Landscape\"") + ",\"3\":" + p.composition("\"Portrait\""), 4);
-    // The composition 1 is still stored: its name is not free yet.
-    refuse_duplicate(p.editor, recreated, "compositions.3.name");
-    // Deleting the composition 1 and storing the compute.json frees its name.
+    // The composition 1 is still stored, but the candidate does not hold it: the name is free.
+    accept(p.editor, recreated);
+    // Deleting the composition 1 and storing the compute.json keeps the name free.
     store(p.editor, document("\"2\":" + p.composition("\"Landscape\""), 3));
     accept(p.editor, recreated);
 }

@@ -20,6 +20,7 @@ public sealed partial class NailsPage
     private const string ShapeCircle = "circle";
     private const string ShapeSquare = "square";
     private const string ShapeCsv = "free";
+    private const string StoredZoneReason = "A stored zone is read only.";
     private const string CsvReason = "Reading a CSV file is not available in this version.";
     private const string NewZoneNote = "A new zone is saved with the first Generate or Save.";
     private const double DefaultZoneSizeMm = 200;
@@ -89,13 +90,12 @@ public sealed partial class NailsPage
                 OffsetYBox.Value = stored.OffsetYmm;
             }
             bool isNew = stored == null;
-            ShapeBox.IsEnabled = isNew;
-            ZoneDiameterBox.IsEnabled = isNew;
-            ZoneSideBox.IsEnabled = isNew;
-            WidthBox.IsEnabled = isNew;
-            HeightBox.IsEnabled = isNew;
-            OffsetXBox.IsEnabled = isNew;
-            OffsetYBox.IsEnabled = isNew;
+            string reason = isNew ? string.Empty : StoredZoneReason;
+            foreach (Control box in new Control[] { ShapeBox, ZoneDiameterBox, ZoneSideBox, WidthBox, HeightBox, OffsetXBox, OffsetYBox })
+            {
+                box.IsEnabled = isNew;
+                AutomationProperties.SetHelpText(box, reason);
+            }
             Stage.ReadOnly = !isNew;
         });
         ShowSizeBoxes();
@@ -228,7 +228,7 @@ public sealed partial class NailsPage
         Width = ThumbnailSize,
         Height = ThumbnailSize,
         BorderThickness = new Thickness(1),
-        BorderBrush = new SolidColorBrush(Windows.UI.Colors.Gray),
+        BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray),
         Child = new TextBlock
         {
             Text = text,
@@ -249,9 +249,9 @@ public sealed partial class NailsPage
         double scale = (ThumbnailSize - 4) / span;
         var polygon = new Polygon
         {
-            Stroke = new SolidColorBrush(Windows.UI.Colors.Gray),
+            Stroke = new SolidColorBrush(Microsoft.UI.Colors.Gray),
             StrokeThickness = 1.5,
-            Fill = new SolidColorBrush(Windows.UI.Colors.LightGray),
+            Fill = new SolidColorBrush(Microsoft.UI.Colors.LightGray),
         };
         foreach ((double x, double y) in points)
             polygon.Points.Add(new Windows.Foundation.Point(2 + (x - minX) * scale, 2 + (y - minY) * scale));

@@ -219,9 +219,13 @@ std::vector<std::uint8_t> edge_map(const Raster &raster, Detector detector, std:
     const std::vector<std::uint8_t> blur = gaussian_blur(raster.luma, raster.width, raster.height);
     const Gradients gradients = sobel_gradients(blur, raster.width, raster.height);
     const std::vector<std::uint8_t> strength = sobel_strength(gradients);
-    if (detector == kSobel)
-        return sobel_detector_edges(strength);
-    return canny_edges(gradients, strength, low, high);
+    std::vector<std::uint8_t> edges =
+        detector == kSobel ? sobel_detector_edges(strength) : canny_edges(gradients, strength, low, high);
+    // A pixel of no picture makes no edge (spec 012, FR-013).
+    for (std::size_t i = 0; i < edges.size(); ++i)
+        if (!has_picture(raster, i))
+            edges[i] = 0;
+    return edges;
 }
 
 } // namespace placement

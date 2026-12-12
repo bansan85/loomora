@@ -7,6 +7,7 @@
 #ifndef LOOMORA_PLACEMENT_RASTER_HPP
 #define LOOMORA_PLACEMENT_RASTER_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -18,16 +19,26 @@ namespace placement {
 // Side of the working grid of the density placement, in cells (research R3, R7).
 constexpr std::uint32_t kMaxWorkingSide = 1024;
 
-// An 8-bit luminance raster: width times height bytes, row-major, row 0 at the top.
+// An 8-bit luminance raster: width times height bytes, row-major, row 0 at the top. picture_mask is the
+// no-picture plane (spec 012, FR-013): width times height bytes, 1 for a pixel of the picture and 0 for a
+// pixel that counts as no picture, or empty when every pixel is a picture.
 struct Raster {
     std::uint32_t width;
     std::uint32_t height;
     std::vector<std::uint8_t> luma;
+    std::vector<std::uint8_t> picture_mask;
 };
 
-// True when both sides are between 1 and kMaxRasterSide (limits.hpp) and luma holds exactly
-// width times height bytes.
+// True when both sides are between 1 and kMaxRasterSide (limits.hpp), luma holds exactly width times height
+// bytes, and picture_mask is empty or holds exactly as many bytes.
 bool is_valid_raster(const Raster &raster);
+
+// True when the pixel at index (row-major) is a pixel of the picture: always, when picture_mask is empty.
+bool has_picture(const Raster &raster, std::size_t index);
+
+// The luma of the pixels that are a picture, in row-major order. The black-and-white threshold and the
+// Otsu rule read these only, so no-picture pixels do not move them.
+std::vector<std::uint8_t> picture_luma(const Raster &raster);
 
 // The working grid of a valid raster, with square cells: box = ceil(max(width, height) / 1024) pixels
 // per cell side, and the grid is ceil(width / box) by ceil(height / box) cells, so its longer side is at
@@ -39,12 +50,13 @@ Raster working_grid(const Raster &raster);
 // Darkness d = 1 - Y / 255 of a luma value (research R3): 1 for black, 0 for white.
 double darkness(std::uint8_t luma);
 
-// Luma of a pixel that counts as no picture: white, so it has no darkness, is not solid and makes no edge.
-// It is the value of the picture-less mesh (blank_if_empty, mesh.cpp).
+// Luma of a pixel that counts as no picture: white, so it has no darkness and is not solid. It is the value of
+// the picture-less mesh (blank_if_empty, mesh.cpp). A no-picture pixel also has no mask bit (has_picture).
 constexpr std::uint8_t kNoPictureLuma = 255;
 
 // The raster of a circular crop (spec 012, FR-013): a copy of raster in which each pixel whose centre lies
-// outside the ellipse inscribed in the box of width_mm by height_mm (centred on the origin) is kNoPictureLuma.
+// outside the ellipse inscribed in the box of width_mm by height_mm (centred on the origin) is kNoPictureLuma
+// and has no bit in picture_mask.
 // Precondition: raster is valid, or 0 by 0 (no picture, returned unchanged). width_mm and height_mm are
 // greater than 0. Pure: raster is not modified.
 Raster circular_crop(const Raster &raster, double width_mm, double height_mm);

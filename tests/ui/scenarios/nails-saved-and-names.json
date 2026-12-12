@@ -1,0 +1,41 @@
+{
+  "name": "nails-saved-and-names",
+  "description": "FR-001 and SC-005 of spec 012: a saved composition opens on the Source tab with every tab reachable at once, and each tab names its controls for a screen reader. Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora, as in nails-tabs",
+    "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
+    "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
+    "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.composition-list", "value": "Portrait rectangle", "timeout_ms": 10000},
+    {"expect": "nails.support-combo", "value": "Square 50", "timeout_ms": 10000},
+    {"expect_enabled": "nails.tab-zone"},
+    {"expect_enabled": "nails.tab-picture"},
+    {"expect_enabled": "nails.tab-fill"},
+    {"expect_enabled": "nails.tab-options"},
+    {"expect_enabled": "nails.tab-generate"},
+    {"expect_named": "window"},
+    {"go": "nails.tab-zone"},
+    {"expect_named": "window"},
+    {"go": "nails.tab-picture"},
+    {"expect_named": "window"},
+    {"go": "nails.tab-fill"},
+    {"expect_named": "window"},
+    {"go": "nails.tab-options"},
+    {"expect_named": "window"},
+    {"go": "nails.tab-generate"},
+    {"expect_named": "window"},
+    {"go": "nails.tab-source"},
+    {"expect_named": "window"},
+    {"invoke": "nails.back-button"},
+    {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

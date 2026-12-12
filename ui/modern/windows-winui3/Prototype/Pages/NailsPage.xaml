@@ -209,8 +209,10 @@
                                 <RadioButtons x:Name="CropRadio" Header="Crop to the support" SelectionChanged="Crop_SelectionChanged"
                                               AutomationProperties.Name="Crop to the support"
                                               AutomationProperties.AutomationId="nails.crop-radio">
-                                    <RadioButton Content="Circular" Tag="circular" />
-                                    <RadioButton Content="Rectangular" Tag="rectangular" />
+                                    <RadioButton Content="Circular" Tag="circular" AutomationProperties.Name="Circular"
+                                                 AutomationProperties.AutomationId="nails.crop-circular-radio" />
+                                    <RadioButton Content="Rectangular" Tag="rectangular" AutomationProperties.Name="Rectangular"
+                                                 AutomationProperties.AutomationId="nails.crop-rectangular-radio" />
                                 </RadioButtons>
                                 <ComboBox x:Name="CentringBox" Header="Centring" HorizontalAlignment="Stretch"
                                           SelectionChanged="CentringBox_SelectionChanged"
@@ -263,17 +265,24 @@
                                     <RadioButtons x:Name="DensityRadio" SelectionChanged="Density_SelectionChanged"
                                                   AutomationProperties.Name="Density method"
                                                   AutomationProperties.AutomationId="nails.density-radio">
-                                        <RadioButton Content="Blue noise" Tag="blue_noise" />
-                                        <RadioButton Content="Voronoi halftoning" Tag="voronoi_halftoning" />
-                                        <RadioButton Content="Poisson disk sampling" Tag="poisson_disk_sampling" />
+                                        <RadioButton Content="Blue noise" Tag="blue_noise" AutomationProperties.Name="Blue noise"
+                                                     AutomationProperties.AutomationId="nails.density-blue-noise-radio" />
+                                        <RadioButton Content="Voronoi halftoning" Tag="voronoi_halftoning"
+                                                     AutomationProperties.Name="Voronoi halftoning"
+                                                     AutomationProperties.AutomationId="nails.density-voronoi-radio" />
+                                        <RadioButton Content="Poisson disk sampling" Tag="poisson_disk_sampling"
+                                                     AutomationProperties.Name="Poisson disk sampling"
+                                                     AutomationProperties.AutomationId="nails.density-poisson-radio" />
                                     </RadioButtons>
                                 </StackPanel>
                                 <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
                                     <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="Motif_SelectionChanged"
                                                   AutomationProperties.Name="Motif pattern"
                                                   AutomationProperties.AutomationId="nails.motif-radio">
-                                        <RadioButton Content="Hatching" Tag="hatching" />
-                                        <RadioButton Content="Triangulation" Tag="triangulation" />
+                                        <RadioButton Content="Hatching" Tag="hatching" AutomationProperties.Name="Hatching"
+                                                     AutomationProperties.AutomationId="nails.motif-hatching-radio" />
+                                        <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
+                                                     AutomationProperties.AutomationId="nails.motif-triangulation-radio" />
                                     </RadioButtons>
                                     <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
                                                SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"

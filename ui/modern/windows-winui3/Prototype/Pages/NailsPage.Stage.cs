@@ -10,6 +10,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
+    // The longest side of the stage preview copy, in px: the size of research R5 that the preview benchmark measures (spec 012, Q15).
+    private const int NailsPreviewMaxSide = 512;
+
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
 
     // Draws the support, the zone at its offset and its nails. Nails of a dependent fill are not read from the zone: they exist
@@ -63,6 +66,7 @@ public sealed partial class NailsPage
     // Loads the chosen picture on the stage, or removes it. The adjustments of the controls are applied to it.
     private void ShowPicture()
     {
+        Stage.CircularCrop = _crop == CropCircular;
         if (ChosenImage is ImageItem image)
         {
             Stage.Start(null, ImageEdit.None, new ImageEditInput(null, Session, image.Id));

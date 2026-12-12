@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "format/json/json_in.hpp"
+
 namespace loomora {
 namespace placement {
 
@@ -81,6 +83,10 @@ bool contours_on(const Params &params);
 // True when the placement needs a picture: edge, density, and a mesh with contours (contours_on). The outline and the
 // mesh without contours (the zone-only grid) run without one.
 bool needs_picture(const Params &params);
+
+// The crop of a parsed params document (FR-013): kRectangular when the member "fit" is absent, else its token.
+// Throws the refusal of the field fit for any other value. parse_params and the motif request both read it.
+Fit read_fit(const format::json::Value &doc);
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
 // Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and

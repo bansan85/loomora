@@ -46,8 +46,9 @@ public sealed partial class NailsPage
             CompositionGeometry? geometry = hasPicture ? Stage.Geometry : null;
             StageAdjustments? adjustments = hasPicture ? Stage.Adjustments : null;
             (double x, double y) = hasPicture ? Stage.PictureOffsetMm : (0.0, 0.0);
-            ImageXBox.Value = x;
-            ImageYBox.Value = y;
+            // Three decimals, as the page writes a millimetre (Mm): the stage's float error must not show in the box.
+            ImageXBox.Value = Math.Round(x, 3);
+            ImageYBox.Value = Math.Round(y, 3);
             RotationSlider.Value = geometry == null ? 0 : NormalizedDegrees(geometry.Rotation);
             SizeSlider.Value = geometry?.ZoomPercent ?? DefaultSizePercent;
             MirrorHorizontalToggle.IsChecked = geometry?.FlipHorizontal ?? false;
@@ -137,6 +138,7 @@ public sealed partial class NailsPage
         if (_loading)
             return;
         _crop = CropRadio.SelectedIndex == 0 ? CropCircular : CropRectangular;
+        Stage.CircularCrop = _crop == CropCircular;
         Changed();
     }
 

@@ -178,8 +178,12 @@ public sealed partial class NailsPage
         ShowPicture();
         Changed();
         if (reason != null)
-            ShowRefusal($"Fill set to Outline. {FillLabel(previous)} {reason.TrimEnd('.')}.");
+            ShowRefusal($"Fill set to Outline. {FillLabel(previous)} {NoticeReason()}.");
     }
+
+    // The reason after the fill name in the notice. Without a picture the native reason reads "a fill needs a picture",
+    // which is not a sentence after the name, so the notice states the need itself (FR-019).
+    private string NoticeReason() => PictureKindNow == PictureKind.None ? "needs a picture" : "needs solid shapes";
 
     // The picture type of the chosen image, read only, under the Image dropdown.
     private void ShowPictureType() => PictureTypeText.Text = PictureTypeLabel();
