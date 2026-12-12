@@ -300,11 +300,14 @@ internal static class Peers
     // Reads a control back as text: the value of a value peer (a text box: through the UI Automation
     // client; a number box: its range value), "true" / "false" for a toggle or a
     // selection item, the name of the selected item of a selection container, the row texts of a
-    // list with no selected item (a combo box with none is empty), and otherwise the accessible name.
+    // list with no selected item (a combo box with none is empty), the text of a TextBlock with no
+    // accessible name, and otherwise the accessible name.
     internal static async Task<string> ReadAsync(FrameworkElement element)
     {
         if (element is InfoBar)
             return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
+        if (element is TextBlock block && string.IsNullOrEmpty(AutomationProperties.GetName(block)))
+            return StripGlyphs(block.Text);
         // The choice of a combo box whose items are drawn (a pictogram and a text) is read by the accessible name of the item,
         // the name `SelectByNameAsync` chooses it by: the value peer of such a box has no text to give.
         if (element is ComboBox { SelectedItem: ComboBoxItem chosen } &&
