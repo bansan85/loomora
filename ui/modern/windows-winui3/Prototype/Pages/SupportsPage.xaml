@@ -104,10 +104,11 @@
         <!-- The picker of the shape of a new support (2D of Add support): one tile per shape, up to five to a row. Back returns to the list. -->
         <ScrollViewer x:Name="PickerScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                      SizeChanged="PickerScroll_SizeChanged"
                       AutomationProperties.AutomationId="supports.shape-picker">
-            <!-- The content gets the width of the page, up to MaxWidth: five tiles of 144 px plus the padding. The tiles share
-                 the width they get (ShapeTiles_SizeChanged). -->
-            <StackPanel Padding="24" Spacing="24" MaxWidth="768" HorizontalAlignment="Left">
+            <!-- The content takes the width of the picker, up to MaxWidth (five tiles of 144 px plus the padding). The tiles
+                 share the row (LayoutShapeTiles). -->
+            <StackPanel Padding="24" Spacing="24" MaxWidth="768">
                 <Button Tag="window" Click="PickerBack_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to the supports"
                         ToolTipService.ToolTip="Back to the supports"
@@ -117,7 +118,7 @@
                 <TextBlock Text="Choose the shape of the new support." Style="{StaticResource Lead}" />
                 <!-- One tile per shape, in the order of the shape box. The pictograms are literal Path data: no XAML
                      is parsed at run time. -->
-                <ItemsControl x:Name="ShapeTiles" SizeChanged="ShapeTiles_SizeChanged"
+                <ItemsControl x:Name="ShapeTiles" Loaded="ShapeTiles_Loaded"
                               AutomationProperties.Name="Shapes of a new support"
                               AutomationProperties.AutomationId="supports.shape-picker-grid">
                     <ItemsControl.ItemsPanel>

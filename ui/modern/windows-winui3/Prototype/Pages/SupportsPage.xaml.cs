@@ -26,6 +26,10 @@ public sealed partial class SupportsPage : Page
     // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
     private const double TileMinWidth = 144;
     private const int MaxTilesPerRow = 5;
+    // The widest content of the picker (px), equal to the MaxWidth of its StackPanel in SupportsPage.xaml.
+    private const double PickerMaxWidth = 768;
+    // The padding of the picker content on each side (px), equal to the Padding of its StackPanel in SupportsPage.xaml.
+    private const double PickerPadding = 24;
     private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
     private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the centre)");
@@ -247,16 +251,23 @@ public sealed partial class SupportsPage : Page
     // Back in the picker: the list.
     private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // The tiles share the width the picker gives them: as many as fit at TileMinWidth, at most MaxTilesPerRow, each as wide as an
-    // equal share of the row. A narrower list holds one tile per row. The width is floored to whole pixels, so that the row holds
-    // the count it was sized for.
-    private void ShapeTiles_SizeChanged(object sender, SizeChangedEventArgs e)
+    // The row is the picker width, up to PickerMaxWidth, less the padding on each side. The tiles share it: as many as fit at
+    // TileMinWidth, at most MaxTilesPerRow, each as wide as an equal share of the row. A narrower picker holds one tile per row.
+    // The width is floored to whole pixels, so that the row holds the count it was sized for. Nothing changes when the row has
+    // no width yet (the picker is hidden) or the panel is not a wrap grid.
+    private void LayoutShapeTiles(double pickerWidth)
     {
-        if (e.NewSize.Width <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
+        double rowWidth = Math.Min(pickerWidth, PickerMaxWidth) - 2 * PickerPadding;
+        if (rowWidth <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
             return;
-        int perRow = Math.Clamp((int)(e.NewSize.Width / TileMinWidth), 1, MaxTilesPerRow);
-        tiles.ItemWidth = Math.Floor(e.NewSize.Width / perRow);
+        int perRow = Math.Clamp((int)(rowWidth / TileMinWidth), 1, MaxTilesPerRow);
+        tiles.ItemWidth = Math.Floor(rowWidth / perRow);
     }
+
+    private void PickerScroll_SizeChanged(object sender, SizeChangedEventArgs e) => LayoutShapeTiles(e.NewSize.Width);
+
+    // The tiles may load before the picker is shown, when its width is still 0: PickerScroll_SizeChanged then sets the width.
+    private void ShapeTiles_Loaded(object sender, RoutedEventArgs e) => LayoutShapeTiles(PickerScroll.ActualWidth);
 
     // Fills the editor with a support of the project: its shape, name, colour and zones. The shape box is shown, since the
     // shape of a support can change.
