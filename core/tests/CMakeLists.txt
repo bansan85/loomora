@@ -281,6 +281,23 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT LOOMORA_TARGET_ANDROID AND NOT LOOMORA_TARGE
 endif()
 # --- end of loomora_bench_single_run ----------------------------------------------------------
 
+# --- loomora_bench_nails_preview: the preview of a slider step on the Nails page (spec 012, research R5) ---
+# Not part of the default build nor of ctest: build it by hand with
+# `cmake --build <dir> --target loomora_bench_nails_preview --config Release`, and time it in Release only.
+# Host only (the steady clock of the host), so the cross toolchains do not get it.
+if(NOT CMAKE_CROSSCOMPILING AND NOT LOOMORA_TARGET_ANDROID AND NOT LOOMORA_TARGET_WEB
+   AND NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WINXP64
+   AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  add_executable(loomora_bench_nails_preview EXCLUDE_FROM_ALL bench_nails_preview.cpp)
+  target_link_libraries(loomora_bench_nails_preview PRIVATE loomora)
+  set_target_properties(loomora_bench_nails_preview PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                              CXX_EXTENSIONS OFF)
+  if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_compile_options(loomora_bench_nails_preview PRIVATE -Wall -Wextra -pedantic)
+  endif()
+endif()
+# --- end of loomora_bench_nails_preview ------------------------------------------------------------
+
 # --- spike S-F1 (spec 002, T009): zlib and RapidJSON on a toolchain ---------------------------
 # Not part of the default build or of ctest: build it by hand with
 # `cmake --build <dir> --target loomora_spike_fmt_deps` and run it on each toolchain.

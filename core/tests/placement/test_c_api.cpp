@@ -43,7 +43,7 @@ struct Fixture {
     Fixture &operator=(const Fixture &);
 };
 
-// A second frame with no layout, to test that a layout name of another frame is accepted.
+// A second frame with no layout, to test that a layout name of another frame of the project is refused (FR-028).
 uint32_t add_second_frame(loomora_editor *e) {
     const char *frame =
         "{\"name\":\"Second\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":200,\"height_mm\":200},"
@@ -478,13 +478,13 @@ TEST_CASE("placement run: an empty computed_name is refused before the progress 
     REQUIRE(probe.calls == 0);
 }
 
-TEST_CASE("placement run: a name used by a layout of the frame is refused before the progress callback",
+TEST_CASE("placement run: a name used by a layout of the project is refused before the progress callback",
           "[placement][c_api]") {
     Fixture f;
     const std::string before = layouts_text(f.editor);
     Spec s = spec_for(f, "outline");
     s.layout = f.layout + 1; // not the layout that has the name
-    s.name = "Circle 200"; // the layout of the frame
+    s.name = "Circle 200"; // the layout of the same frame
     Probe probe = {0, 0, 0};
     const Outcome o = run_call(f.editor, call_of(s), &probe);
     REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
@@ -504,18 +504,21 @@ TEST_CASE("placement run: the name of the chosen layout itself is accepted", "[p
     loomora_placement_free(o.handle);
 }
 
-TEST_CASE("placement run: a name used by a layout of another frame is accepted", "[placement][c_api]") {
+TEST_CASE("placement run: a name used by a layout of another frame of the project is refused",
+          "[placement][c_api]") {
     Fixture f;
     const uint32_t other = add_second_frame(f.editor);
     const std::string before = layouts_text(f.editor);
     Spec s = spec_for(f, "outline");
     s.frame = other;
-    s.name = "Circle 200";
-    const Outcome o = run_call(f.editor, call_of(s), NULL);
-    REQUIRE(o.rc == 0);
-    REQUIRE(o.handle != NULL);
+    s.name = "Circle 200"; // the layout of the first frame: the zone names are unique in the project (FR-028)
+    Probe probe = {0, 0, 0};
+    const Outcome o = run_call(f.editor, call_of(s), &probe);
+    REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(o.field == "computed_name");
+    REQUIRE(o.handle == NULL);
+    REQUIRE(probe.calls == 0);
     REQUIRE(layouts_text(f.editor) == before);
-    loomora_placement_free(o.handle);
 }
 
 TEST_CASE("placement run: a NULL editor, input, output or params_json is refused with LOOMORA_ERR_INVALID",
@@ -950,7 +953,7 @@ TEST_CASE("check: a NULL editor is refused with LOOMORA_ERR_INVALID", "[placemen
     REQUIRE(check_call(NULL, render(spec_for(f, "outline")), 0, field, message) == LOOMORA_ERR_INVALID);
 }
 
-TEST_CASE("check: a name used by another frame is accepted", "[placement][c_api][check]") {
+TEST_CASE("check: a name used by another frame of the project is refused", "[placement][c_api][check]") {
     Fixture f;
     const uint32_t other = add_second_frame(f.editor);
     Spec s = spec_for(f, "outline");
@@ -958,7 +961,8 @@ TEST_CASE("check: a name used by another frame is accepted", "[placement][c_api]
     s.name = "Circle 200";
     std::string field;
     std::string message;
-    REQUIRE(check_call(f.editor, render(s), 0, field, message) == 0);
+    REQUIRE(check_call(f.editor, render(s), 0, field, message) == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(field == "computed_name");
 }
 
 // The rows of loomora_placement_validate (contracts/c-api-placement.md, Validate). Its buffers start with
@@ -1180,7 +1184,7 @@ TEST_CASE("validate: a name used by a layout is refused as computed_name, editor
     const Validation v = validate_call(f.editor, call_of(taken));
     REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);
     REQUIRE(v.field == "computed_name");
-    REQUIRE(v.message == "computed_name: a layout of the frame already has this name");
+    REQUIRE(v.message == "computed_name: a layout of the project already has this name");
     REQUIRE(layouts_text(f.editor) == before);
 }
 
