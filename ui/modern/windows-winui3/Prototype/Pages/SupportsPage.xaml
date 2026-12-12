@@ -116,9 +116,10 @@
                     <SymbolIcon Symbol="Back" />
                 </Button>
                 <TextBlock Text="Choose the shape of the new support." Style="{StaticResource Lead}" />
-                <!-- One tile per shape, in the order of the shape box. The pictograms are literal Path data: no XAML
+                <!-- One tile per shape, in the order of the shape box. The grid stretches to the picker row, because an
+                     ItemsControl defaults to Left and would be one tile wide. The pictograms are literal Path data: no XAML
                      is parsed at run time. -->
-                <ItemsControl x:Name="ShapeTiles" Loaded="ShapeTiles_Loaded"
+                <ItemsControl x:Name="ShapeTiles" Loaded="ShapeTiles_Loaded" HorizontalAlignment="Stretch"
                               AutomationProperties.Name="Shapes of a new support"
                               AutomationProperties.AutomationId="supports.shape-picker-grid">
                     <ItemsControl.ItemsPanel>
