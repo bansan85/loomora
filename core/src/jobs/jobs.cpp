@@ -6,11 +6,13 @@
 #include <vector>
 
 #include "loomora.h"
+#include "errors.hpp"
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
 #include "placement/fill_rules.hpp"
 #include "placement/motif.hpp"
 #include "shape/shape.hpp"
+#include "utf8.hpp"
 
 namespace loomora {
 namespace jobs {
@@ -137,6 +139,8 @@ const char *const kCentrings[] = {"subject", "frame", "manual", nullptr};
 
 const std::int64_t kMaxId = 4294967295LL;
 const char *const kCompositionIncomplete = "jobs.composition_incomplete";
+// The longest composition name, in Unicode characters (code points).
+const std::size_t kMaxNameCharacters = 256;
 // The tolerance of the comparisons of a crop with the edges of its picture (fractions), and the minimum size of a crop
 // in pixels of the source picture (spec 007, FR-013).
 const double kEpsilon = 1e-9;
@@ -220,6 +224,23 @@ void text_in(const Value &v, const std::string &path, std::size_t max) {
 }
 
 std::string str_of(const Value &v) { return std::string(v.GetString(), v.GetStringLength()); }
+
+// The name of a composition (data-model.md, Composition): required, at most kMaxNameCharacters Unicode characters
+// (code points, the unit of maxLength in compute.schema.json), and valid UTF-8.
+void name_in(const Value &v, const std::string &path) {
+    if (!v.IsString())
+        refuse("jobs.type", path, "must be a string, found " + type_name(v));
+    std::size_t characters = 0;
+    try {
+        characters = loomora::decode_utf8(str_of(v)).size();
+    } catch (const loomora::InvalidUtf8 &) {
+        refuse("jobs.value", path, "must be valid UTF-8");
+    }
+    if (characters == 0)
+        refuse("jobs.value", path, "required before Save");
+    if (characters > kMaxNameCharacters)
+        refuse("jobs.value", path, "must be at most " + format::json::dec(kMaxNameCharacters) + " characters");
+}
 
 // hatching: a closed object (ADR 0028, point 2).
 void check_hatching(const Value &v, const std::string &path) {
@@ -551,7 +572,7 @@ bool check_picture(std::uint32_t id, const std::string &path, const ItemIds &ite
 // `missing` gets the reason of the first reference to a missing item (empty when none).
 void check_composition(const Value &c, const std::string &path, const ItemIds &items, std::string &missing) {
     object_at(c, path);
-    text_in(required(c, "name", path), join(path, "name"), 256);
+    name_in(required(c, "name", path), join(path, "name"));
     const std::uint32_t frame = reference_at(c, "frame", path);
     const std::uint32_t layout = reference_at(c, "layout", path);
     const std::uint32_t image = reference_at(c, "image", path);
@@ -566,12 +587,15 @@ void check_composition(const Value &c, const std::string &path, const ItemIds &i
     }
 }
 
-// The compositions object: each key a canonical id (ADR 0026, point 5), each composition checked, and the names unique
-// in the project (the message names the member .name). `ids` gets the ids; `incomplete` the warning of each composition
-// that names a missing item, and `incomplete_ids` the ids of those compositions.
+// The compositions object: each key a canonical id (ADR 0026, point 5), and each composition checked. Two compositions
+// of this object never share a name (composition.duplicate_name, at the name of the later one). Only this object is
+// compared, so a composition that the editor stores and this text lacks does not count. `ids` gets the ids.
+// `incomplete` gets the warning of each composition that names a missing item. `incomplete_ids` gets their ids.
 void check_compositions(const Value &list, const ItemIds &items, std::set<std::uint32_t> &ids,
                         std::vector<std::string> &incomplete, std::set<std::uint32_t> &incomplete_ids) {
-    std::map<std::string, std::string> owner_of_name; // name -> the path of the composition that has it
+    // shortcut: names are compared byte for byte, so the NFC and NFD spellings of one name are two names, upgrade when
+    // names are normalised on input.
+    std::set<std::string> names;
     for (Value::ConstMemberIterator it = list.MemberBegin(); it != list.MemberEnd(); ++it) {
         const std::uint32_t id = id_key(it->name, "compositions");
         const std::string path = join("compositions", std::string(it->name.GetString(), it->name.GetStringLength()));
@@ -579,11 +603,9 @@ void check_compositions(const Value &list, const ItemIds &items, std::set<std::u
         check_composition(it->value, path, items, missing);
         if (missing.empty() && find(it->value, "fill") == nullptr)
             missing = join(path, "fill") + ": the fill is missing, the composition is kept";
-        const std::string name = str_of(*find(it->value, "name"));
-        std::map<std::string, std::string>::const_iterator dup = owner_of_name.find(name);
-        if (dup != owner_of_name.end())
-            refuse("jobs.value", join(path, "name"), "the name is already used by " + dup->second);
-        owner_of_name[name] = path;
+        if (!names.insert(str_of(*find(it->value, "name"))).second)
+            refuse("composition.duplicate_name", join(path, "name"),
+                   "a composition of the project already has this name");
         ids.insert(id);
         if (!missing.empty()) {
             incomplete.push_back(missing);

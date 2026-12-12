@@ -301,9 +301,13 @@ LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t 
    clamped or repaired: a syntax error, a value that is not finite, of the wrong type, out of range or not in a
    closed list, a missing required member, or a placement that does not match its edge, density or mesh object is
    refused with LOOMORA_ERR_INVALID_ITEM, and the message of the error issue of *report names the field (for
-   example "compute_path.resolution"). A NULL json or e, or a NULL buf with a sufficient cap, is
-   LOOMORA_ERR_INVALID. *report (if not NULL) is set on success and on a refusal; free it with
-   loomora_report_free. */
+   example "compute_path.resolution"). The name of a composition (field compositions.<id>.name) is required, has at
+   most 256 characters, counted in Unicode code points (the unit of maxLength in compute.schema.json), and is valid
+   UTF-8. Two compositions of `json` with the same name are refused with LOOMORA_ERR_INVALID_ITEM, the code
+   "composition.duplicate_name" and the reason "a composition of the project already has this name". Only `json` is
+   compared: the caller passes the whole compute.json of the project, and a name used in another project file is
+   accepted. A NULL json or e, or a NULL buf with a sufficient cap, is LOOMORA_ERR_INVALID. *report (if not NULL)
+   is set on success and on a refusal. Free it with loomora_report_free. */
 LOOMORA_API int64_t loomora_jobs_validate(const char *json, const loomora_editor *e, uint8_t *buf, size_t cap,
                                           loomora_report **report);
 
