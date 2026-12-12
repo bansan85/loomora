@@ -18,7 +18,7 @@ Tests are written before the code. `python tools/verify.py quick` is a global sa
 Evidence is stored only if it shows something new. No image without the owner's agreement.
 
 ### VI. Git flow
-`master` contains only `--no-ff` merges. Every change is on a dedicated branch. No merge and no move of the docs submodule pointer without the owner's explicit agreement.
+`master` contains only `--no-ff` merges. Every change is on a dedicated branch. No merge and no move of the docs submodule pointer without the owner's explicit agreement. CLAUDE.md gives that agreement in advance for `../loomora-docs`: its docs branches are merged and its pointer moved without asking.
 
 ### VII. Commits
 In English, Conventional Commits, title of 50 characters at most, imperative mood.
@@ -36,4 +36,4 @@ Python 3.8+ with the standard library (`jsonschema` accepted).
 
 These principles take precedence over any other practice. Any exception requires an ADR (the reason and the simpler alternative rejected). Amendment: a change to this file validated by the owner, with semantic versioning (MAJOR: removal or redefinition of a principle; MINOR: addition; PATCH: rewording). Every plan or analysis review checks compliance.
 
-**Version**: 1.0.2 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-11-25
+**Version**: 1.1.0 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-12-12
