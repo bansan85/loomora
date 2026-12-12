@@ -29,6 +29,10 @@ public sealed partial class NailsPage
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
 
+    // The shapes of a zone that the page creates.
+    private const string ShapeRectangle = "rectangle";
+    private const string ShapeCircle = "circle";
+
     // The picture types of the Images page, which are also the picture types FillsFor takes.
     private const string PhotographType = "photograph";
     private const string SolidShapesType = "solid_shapes";
@@ -178,6 +182,7 @@ public sealed partial class NailsPage
     private bool NumbersFilled() =>
         new[]
         {
+            WidthBox.Value, HeightBox.Value, OffsetXBox.Value, OffsetYBox.Value,
             CountBox.Value, DiameterBox.Value, MinDistanceBox.Value, GridSpacingBox.Value, MotifStepBox.Value,
         }.All(value => !double.IsNaN(value));
 
@@ -186,8 +191,6 @@ public sealed partial class NailsPage
     {
         if (ChosenFrame == null)
             return NoSupport;
-        if (StoredZone == null)
-            return NoZone;
         if (_fill.Length == 0)
             return NoFill;
         return NumbersFilled() ? null : NumbersNeeded;
@@ -196,11 +199,19 @@ public sealed partial class NailsPage
     // A whole number of a number box, clamped to the int range (the core refuses the out-of-range values).
     private static int Whole(NumberBox box) => (int)Math.Round(Math.Clamp(box.Value, int.MinValue, int.MaxValue));
 
+    private ZoneDraft ZoneDraftOf(FrameInfo support)
+    {
+        double width = WidthBox.Value;
+        double height = _shape == ShapeCircle ? width : HeightBox.Value;
+        return new ZoneDraft(null, (int)support.Id, _zoneName, _shape, width, height,
+            OffsetXBox.Value, OffsetYBox.Value, MinDistanceBox.Value);
+    }
+
     // The composition carries no offset: the offset belongs to the zone (ADR 0038). The motif step and the grid spacing are both sent.
     private CompositionDraft CompositionDraftOf(FrameInfo support) => new CompositionDraft(
         _compositionId,
         (int)support.Id,
-        _zoneId ?? throw new InvalidOperationException("The wizard runs or saves only with a zone (RunProblem)."),
+        _zoneId ?? throw new InvalidOperationException("The zone is stored before its composition is run or saved."),
         _imageId is uint imageId ? (int?)(int)imageId : null,
         _fill,
         _densityMethod,
@@ -227,6 +238,8 @@ public sealed partial class NailsPage
         try
         {
             ShowRefusal(null);
+            if (!await StoreZoneAsync(support))
+                return;
             FillRunResult result = await Nails.RunFillAsync(CompositionDraftOf(support), _lifetime.Token);
             if (result.Succeeded)
             {
@@ -252,8 +265,8 @@ public sealed partial class NailsPage
         }
     }
 
-    // Saves the composition. A saved new composition is listed after the wizard closes, because the draft does not carry its
-    // name and the session gives its id.
+    // Saves the zone when it is new, then the composition. A saved new composition is listed after the wizard closes, because
+    // the draft does not carry its name and the session gives its id.
     private async Task SaveAsync()
     {
         if (ChosenFrame is not FrameInfo support)
@@ -262,6 +275,8 @@ public sealed partial class NailsPage
         try
         {
             ShowRefusal(null);
+            if (!await StoreZoneAsync(support))
+                return;
             SaveResult saved = await Nails.SaveCompositionAsync(CompositionDraftOf(support), _lifetime.Token);
             if (!saved.Succeeded)
             {
@@ -280,5 +295,31 @@ public sealed partial class NailsPage
         {
             SetBusy(false);
         }
+    }
+
+    // Saves the new zone the first time a run or a save needs it, then reads its id back by its name. Once stored, the zone is
+    // read only in the wizard. Returns false when the zone is refused, with the reason shown.
+    private async Task<bool> StoreZoneAsync(FrameInfo support)
+    {
+        if (_zoneId != null)
+            return true;
+        ZoneDraft draft = ZoneDraftOf(support);
+        SaveResult saved = await Nails.SaveZoneAsync(draft, _lifetime.Token);
+        if (!saved.Succeeded)
+        {
+            ShowRefusal(saved.Message);
+            return false;
+        }
+        ReloadItems();
+        ZoneSummary? zone = _zones.FirstOrDefault(candidate => candidate.FrameId == (int)support.Id && candidate.Name == draft.Name);
+        if (zone == null)
+        {
+            ShowRefusal("The zone was saved, but the list of zones does not show it.");
+            return false;
+        }
+        _zoneId = zone.Id;
+        ShowZoneOptions();
+        ShowZoneStep();
+        return true;
     }
 }

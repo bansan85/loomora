@@ -34,11 +34,12 @@ public sealed partial class NailsPage : Page
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string NumbersNeeded = "Type a number in every field of the wizard.";
     private const string NoSupport = "Choose a support first.";
-    private const string NoZone = "This support has no zone. Add one on the Supports page.";
-    private const string NoZoneLabel = "No zone";
     private const string NoFill = "Choose a fill in the Fill step.";
     private const string NoImage = "No image";
+    private const string NewZoneName = "Zone";
     private const double TwoColumnsMinWidth = 960;
+    private const double DefaultWidthMm = 200;
+    private const double DefaultHeightMm = 150;
     private const int DefaultCount = 500;
     private const double DefaultDiameterMm = 1;
     private const double DefaultMinDistanceMm = 1;
@@ -87,14 +88,17 @@ public sealed partial class NailsPage : Page
     private List<ZoneSummary> _zones = new List<ZoneSummary>();
     private List<CompositionSummary> _compositions = new List<CompositionSummary>();
 
-    // The wizard and the composition it makes. A support with no stored zone has a null zone id, and the wizard cannot run.
+    // The wizard and the composition it makes. A null zone id is a new zone, drawn from the boxes of step 2 and saved with the
+    // first run or save. The name of a new zone is chosen when the wizard starts.
     private bool _wizardOpen;
     private WizardStep _step = WizardStep.Support;
     private uint? _frameId;
     private int? _zoneId;
     private int? _compositionId;
+    private string _zoneName = NewZoneName;
     private PictureKind _picture = PictureKind.None;
     private uint? _imageId;
+    private string _shape = ShapeRectangle;
     private string _fill = FillOutline;
     private string _densityMethod = DensityBlue;
     private string _motifPattern = MotifHatching;
@@ -113,7 +117,7 @@ public sealed partial class NailsPage : Page
         Stage.LayoutMode = true;
         Stage.StageId = "nails.stage";
         Stage.ViewIdPrefix = "nails";
-        Stage.ReadOnly = true;
+        Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Loaded += (sender, e) =>
         {
             _lifetime = new CancellationTokenSource();
@@ -239,23 +243,26 @@ public sealed partial class NailsPage : Page
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
 
-    // A new composition: the first support and its first zone, no picture, the fill outline, and a new seed.
+    // A new composition: the first support, no picture, the fill outline, a new zone with the default size, and a new seed.
     private void StartNew()
     {
         _compositionId = null;
+        _zoneId = null;
         _frameId = _supports.FirstOrDefault()?.Id;
-        _zoneId = ZonesOfSupport(_frameId).FirstOrDefault()?.Id;
+        _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
         _picture = PictureKind.None;
         _imageId = null;
+        _shape = ShapeRectangle;
         _fill = FillOutline;
         _densityMethod = DensityBlue;
         _motifPattern = MotifHatching;
         _seed = NewSeed();
-        ShowNumbers();
+        ShowNumbers(zone: null);
         OpenWizard();
     }
 
-    // Edits a composition: its support, its zone (read only), its picture, its fill, its seed and its numbers.
+    // Edits a composition: its support, its zone (read only), its picture, its fill, its seed and its numbers. The stored zone
+    // offset is shown.
     private void OpenComposition(CompositionSummary composition)
     {
         _compositionId = composition.Id;
@@ -263,11 +270,12 @@ public sealed partial class NailsPage : Page
         _zoneId = composition.LayoutId;
         _imageId = composition.ImageId is int image ? (uint)image : (uint?)null;
         _picture = PictureOfChosenImage();
+        _shape = ShapeRectangle;
         _fill = composition.Fill;
         _seed = composition.Seed ?? NewSeed();
         _densityMethod = composition.DensityMethod ?? DensityBlue;
         _motifPattern = composition.MotifPattern ?? MotifHatching;
-        ShowNumbers(composition);
+        ShowNumbers(StoredZone, composition);
         OpenWizard();
     }
 
@@ -380,54 +388,69 @@ public sealed partial class NailsPage : Page
             ChooseSupport(support.Id);
     }
 
-    // The support chosen: its zone is the first one it has. The stage and the zone step follow.
+    // The support chosen: its zone is a new one, with the default size and an unused name. The stage and the zone step follow.
     private void ChooseSupport(uint frameId)
     {
         _frameId = frameId;
-        _zoneId = ZonesOfSupport(frameId).FirstOrDefault()?.Id;
+        _zoneId = null;
+        _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
         ShowZoneOptions();
+        ShowZoneBoxes(zone: null);
         DraftChanged();
     }
 
-    // The zone of the chosen support: a radio button per zone when it has several, else the name of its only zone (or "No zone")
-    // as read-only text.
+    // The zone of the chosen support: New zone first (enabled when a support is chosen), then a radio button per zone the support has.
     private void ShowZoneOptions()
     {
         List<ZoneSummary> zones = ZonesOfSupport(_frameId).ToList();
-        bool choice = zones.Count > 1;
         Quietly(() =>
         {
-            ZoneOptions.Children.Clear();
-            if (choice)
+            while (ZoneOptions.Children.Count > 1)
+                ZoneOptions.Children.RemoveAt(1);
+            ZoneNewRadio.IsChecked = _zoneId == null;
+            ZoneNewRadio.IsEnabled = ChosenFrame != null;
+            foreach (ZoneSummary zone in zones)
             {
-                foreach (ZoneSummary zone in zones)
+                var radio = new RadioButton
                 {
-                    var radio = new RadioButton
-                    {
-                        GroupName = "Zone",
-                        Content = $"{zone.Name}, used by {Plural(zone.UseCount, "composition")}",
-                        Tag = zone.Id,
-                        IsChecked = _zoneId == zone.Id,
-                    };
-                    radio.Checked += Zone_Checked;
-                    AutomationProperties.SetName(radio, zone.Name);
-                    AutomationProperties.SetAutomationId(radio, "nails.zone-option-" + zone.Id.ToString(CultureInfo.InvariantCulture));
-                    ZoneOptions.Children.Add(radio);
-                }
+                    GroupName = "Zone",
+                    Content = $"{zone.Name}, used by {Plural(zone.UseCount, "composition")}",
+                    Tag = zone.Id,
+                    IsChecked = _zoneId == zone.Id,
+                };
+                radio.Checked += Zone_Checked;
+                AutomationProperties.SetName(radio, zone.Name);
+                AutomationProperties.SetAutomationId(radio, "nails.zone-option-" + zone.Id.ToString(CultureInfo.InvariantCulture));
+                ZoneOptions.Children.Add(radio);
             }
-            ZoneOptions.Visibility = VisibleIf(choice);
-            ZoneNameText.Text = zones.Count == 1 ? zones[0].Name : NoZoneLabel;
-            ZoneNameText.Visibility = VisibleIf(!choice);
         });
     }
 
+    // The New zone radio button sets a new zone (Tag "new", so no id). A stored zone sets its id and shows its offset.
     private void Zone_Checked(object sender, RoutedEventArgs e)
     {
-        if (!_loading && sender is RadioButton { Tag: int zone })
+        if (_loading || sender is not RadioButton { Tag: var tag })
+            return;
+        _zoneId = tag as int?;
+        if (_zoneId == null)
         {
-            _zoneId = zone;
-            DraftChanged();
+            _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
+            ShowZoneBoxes(zone: null);
         }
+        else
+        {
+            ShowZoneBoxes(StoredZone);
+        }
+        DraftChanged();
+    }
+
+    private void Shape_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading || sender is not RadioButton { Tag: string shape })
+            return;
+        _shape = shape;
+        ShowZoneStep();
+        DraftChanged();
     }
 
     // The image box lists "No image" and then the pictures of the project, each with its thumbnail, and selects the chosen one.
@@ -496,9 +519,10 @@ public sealed partial class NailsPage : Page
     }
 
     // Shows the number boxes: the stored count, nail diameter, minimum distance and brightness of a composition, or the
-    // defaults of a new one.
-    private void ShowNumbers(CompositionSummary? composition = null)
+    // defaults of a new one. The zone's offset comes from the zone when one is given.
+    private void ShowNumbers(ZoneSummary? zone, CompositionSummary? composition = null)
     {
+        ShowZoneBoxes(zone);
         Quietly(() =>
         {
             CountBox.Value = composition?.Count ?? DefaultCount;
@@ -510,15 +534,53 @@ public sealed partial class NailsPage : Page
         });
     }
 
-    // Step 2: the stored zone of the support, read only. The brightness needs a picture.
+    // The size and the offset of the zone boxes: the defaults for a new zone, the offset of the zone for a stored one.
+    private void ShowZoneBoxes(ZoneSummary? zone)
+    {
+        Quietly(() =>
+        {
+            WidthBox.Value = DefaultWidthMm;
+            HeightBox.Value = DefaultHeightMm;
+            OffsetXBox.Value = zone?.OffsetXmm ?? 0;
+            OffsetYBox.Value = zone?.OffsetYmm ?? 0;
+        });
+    }
+
+    // Step 2: a stored zone is read only, and its size is not shown. A new zone is drawn from the boxes.
     private void ShowZoneStep()
     {
-        ZoneSummary? zone = StoredZone;
-        ZoneNote.Text = zone == null
-            ? NoZone
-            : $"Offset {Mm(zone.OffsetXmm)} x {Mm(zone.OffsetYmm)} mm, used by {Plural(zone.UseCount, "composition")}. " +
-              "Zones are changed on the Supports page.";
-        BrightnessSlider.IsEnabled = _picture != PictureKind.None;
+        ZoneSummary? stored = StoredZone;
+        bool isNew = _zoneId == null;
+        Quietly(() =>
+        {
+            ZoneNote.Text = stored == null
+                ? "A new zone is saved with the first Generate or Save."
+                : $"A stored zone, used by {Plural(stored.UseCount, "composition")}. Its shape and size are read only.";
+            ShapeRectangleRadio.IsChecked = _shape == ShapeRectangle;
+            ShapeCircleRadio.IsChecked = _shape == ShapeCircle;
+            ShapeRectangleRadio.IsEnabled = isNew;
+            ShapeCircleRadio.IsEnabled = isNew;
+            WidthBox.Header = _shape == ShapeCircle ? "Diameter (mm)" : "Width (mm)";
+            WidthBox.Visibility = VisibleIf(isNew);
+            HeightBox.Visibility = VisibleIf(isNew && _shape != ShapeCircle);
+            OffsetXBox.IsEnabled = isNew;
+            OffsetYBox.IsEnabled = isNew;
+            Stage.ReadOnly = !isNew;
+            BrightnessSlider.IsEnabled = _picture != PictureKind.None;
+        });
+    }
+
+    // A drag or a keyboard nudge of the stage moves a new zone: the offset goes to its boxes. A stored zone is read only.
+    private void Stage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset)
+    {
+        if (_zoneId != null)
+            return;
+        Quietly(() =>
+        {
+            OffsetXBox.Value = offset.X;
+            OffsetYBox.Value = offset.Y;
+        });
+        DraftChanged();
     }
 
     // ---- the layout and the state of the controls ----
@@ -579,4 +641,14 @@ public sealed partial class NailsPage : Page
 
     private static string Plural(int count, string noun) =>
         count == 1 ? $"1 {noun}" : $"{count.ToString(CultureInfo.InvariantCulture)} {noun}s";
+
+    // The first of "<prefix> 1", "<prefix> 2", ... that no taken name has.
+    private static string UniqueName(string prefix, IEnumerable<string> taken)
+    {
+        var names = new HashSet<string>(taken);
+        int number = 1;
+        while (names.Contains($"{prefix} {number.ToString(CultureInfo.InvariantCulture)}"))
+            number++;
+        return $"{prefix} {number.ToString(CultureInfo.InvariantCulture)}";
+    }
 }
