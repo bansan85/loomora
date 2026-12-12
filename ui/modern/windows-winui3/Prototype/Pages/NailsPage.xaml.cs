@@ -109,6 +109,7 @@ public sealed partial class NailsPage : Page
         Stage.LayoutMode = true;
         Stage.StageId = "nails.stage";
         Stage.ViewIdPrefix = "nails";
+        Stage.PreviewMaxSide = NailsPreviewMaxSide;
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
         Loaded += (sender, e) =>

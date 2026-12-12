@@ -137,6 +137,7 @@ public sealed partial class NailsPage
         if (_loading)
             return;
         _crop = CropRadio.SelectedIndex == 0 ? CropCircular : CropRectangular;
+        Stage.CircularCrop = _crop == CropCircular;
         Changed();
     }
 
