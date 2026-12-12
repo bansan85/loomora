@@ -217,6 +217,11 @@ Params parse_params(const char *json, std::size_t len) {
         refuse("params.missing", "picture_type", "is required for edge");
     }
 
+    // The crop of the picture (spec 012, FR-013): optional, rectangular when absent. Any other value is refused.
+    static const char *const kFits[] = {"rectangular", "circular", nullptr};
+    if (const Value *fit = optional(doc, "fit"))
+        p.fit = static_cast<Fit>(token_in(*fit, "fit", kFits));
+
     if (p.placement == kEdge) {
         const Value &edge_obj = required(doc, "", "edge");
         object_at(edge_obj, "edge");

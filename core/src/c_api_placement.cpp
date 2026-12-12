@@ -149,10 +149,10 @@ std::vector<char> layouts_text(const loomora_editor *e) {
     return text;
 }
 
-// The name rule of run and check (FR-002; contracts/c-api-placement.md, Check): computed_name is not empty, and no
-// layout of the frame named by params, other than the chosen layout (params.layout, whose nails the run replaces), has
-// that name. The layouts are read through the editor, whose JSON has the
-// "name" and "frame" members of layout.schema.json (spec 002). Nothing is changed. Throws the refusal.
+// The name rule of run, check and validate (FR-028; contracts/nails-page.md, section 3, item 3):
+// computed_name is not empty, and no layout of the project, other than the chosen layout (params.layout,
+// whose nails the run replaces), has that name. The layouts are read through the editor, whose JSON has the
+// "name" and "id" members of layout.schema.json (spec 002). Nothing is changed. Throws the refusal.
 void name_rule(const loomora_editor *e, const lp::Params &params) {
     if (params.computed_name.empty())
         refuse("computed_name", "must be from 1 to 256 bytes of UTF-8");
@@ -162,18 +162,15 @@ void name_rule(const loomora_editor *e, const lp::Params &params) {
     for (const Value *layout = doc.Begin(); layout != doc.End(); ++layout) {
         if (!layout->IsObject())
             continue;
-        const Value::ConstMemberIterator frame = layout->FindMember("frame");
         const Value::ConstMemberIterator name = layout->FindMember("name");
-        if (frame == layout->MemberEnd() || name == layout->MemberEnd())
-            continue;
-        if (!frame->value.IsUint() || !name->value.IsString())
+        if (name == layout->MemberEnd() || !name->value.IsString())
             continue;
         const Value::ConstMemberIterator id = layout->FindMember("id");
         if (id != layout->MemberEnd() && id->value.IsUint() && id->value.GetUint() == params.layout)
             continue;
         const std::string layout_name(name->value.GetString(), name->value.GetStringLength());
-        if (frame->value.GetUint() == params.frame && layout_name == params.computed_name)
-            refuse("computed_name", "a layout of the frame already has this name");
+        if (layout_name == params.computed_name)
+            refuse("computed_name", "a layout of the project already has this name");
     }
 }
 
@@ -839,7 +836,11 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
             return LOOMORA_ERR_INVALID;
         picture_rule(params, in->gray != NULL);
         name_rule(e, params);
-        const lp::Geometry geometry = geometry_of(*in);
+        lp::Geometry geometry = geometry_of(*in);
+        // The circular crop (spec 012, FR-013): the pixels outside the ellipse are no picture before the
+        // placement reads them.
+        if (params.fit == lp::kCircular)
+            geometry.raster = lp::circular_crop(geometry.raster, geometry.width_mm, geometry.height_mm);
         const lp::Result result = lp::place(params, geometry, progress, user);
         if (result.cancelled)
             return LOOMORA_ERR_CANCELLED;
