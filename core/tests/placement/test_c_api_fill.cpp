@@ -26,7 +26,7 @@ const int kExpected[3][6] = {
     {1, 1, 0, 0, 0, 0}, // none
 };
 
-const char kSolidShapesReason[] = "the picture is not solid shapes";
+const char kSolidShapesReason[] = "needs solid shapes";
 const char kNoPictureReason[] = "a fill needs a picture";
 
 } // namespace

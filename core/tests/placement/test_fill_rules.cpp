@@ -77,11 +77,9 @@ TEST_CASE("fill_rules: a dependent fill with no picture gives the reason 'a fill
     CHECK(std::string(fill_refusal_reason(PictureKind::kNone, FillKind::kMeshContours)) == "a fill needs a picture");
 }
 
-TEST_CASE("fill_rules: a photograph refused for solid shapes gives 'the picture is not solid shapes'",
+TEST_CASE("fill_rules: a photograph refused for solid shapes gives 'needs solid shapes'",
           "[placement][fill_rules]") {
     REQUIRE(fill_refusal_reason(PictureKind::kPhotograph, FillKind::kMotif) != nullptr);
-    CHECK(std::string(fill_refusal_reason(PictureKind::kPhotograph, FillKind::kMotif)) ==
-          "the picture is not solid shapes");
-    CHECK(std::string(fill_refusal_reason(PictureKind::kPhotograph, FillKind::kMeshContours)) ==
-          "the picture is not solid shapes");
+    CHECK(std::string(fill_refusal_reason(PictureKind::kPhotograph, FillKind::kMotif)) == "needs solid shapes");
+    CHECK(std::string(fill_refusal_reason(PictureKind::kPhotograph, FillKind::kMeshContours)) == "needs solid shapes");
 }
