@@ -107,7 +107,7 @@ Windows has **two UIs**: **WinUI 3** (modern) and a plain **Win32** UI (Windows 
 
 Principles:
 - **Thin UIs, zero business logic.** States, use cases and view-models live in the C++11 backend, whose only interface is the handwritten C API `core/include/loomora.h` (ADR 0001, ADR 0008): header and static library for the C++ and Objective-C UIs (Win32, Xlib, gtkmm), a module map for Swift, `LibraryImport` for C# (WinUI 3), JNI glue for Java and Kotlin, Emscripten exports for the web.
-- **Functional parity.** This document is the single specification. Common acceptance scenarios are run on every UI. A function missing from a platform is disabled explicitly (§2.3), never silently.
+- **Functional parity.** This document is the single specification. Common acceptance scenarios are run on every UI. A function missing from a platform is disabled explicitly (§2.3), never silently. The Nails page (§12) has the same six tabs, Source, Zone, Picture, Fill, Options and Generate, and the same dropdowns of the Source, Zone and Fill tabs, in every UI that offers it (spec 012).
 - **Backend modules shared by the UIs.** The project format (`core/src/format`), the compute parameters (`core/src/jobs`, ADR 0025), the shapes (`core/src/shape`), the image operations (`core/src/image_ops`), the nail import (`core/src/nails_io`), the exports (`core/src/exports`) and the workshop (`core/src/workshop`) are backend modules; every UI reaches them through the C API (`core/include/`), so each rule is written once.
 - **Path drawing.** The core provides primitives (polylines, nails, colors, opacity) that each UI draws with its native canvas (Compose Canvas, SwiftUI Canvas / Metal, Direct2D / Win2D, Cairo / GL, Canvas 2D / WebGL). A shared `wgpu` rendering on a native surface (`loomora-render3d`) is adopted for the 3D view (§3.6.7) **[P2]**.
 - **System services** (Bluetooth, voice / TTS, printing, sharing, files, notifications): implemented natively by each UI behind interfaces defined in the backend (callbacks across the C API: mechanism to be defined, not tried by the probe). On desktop, Bluetooth may go through a cross-platform BLE library.
@@ -143,6 +143,7 @@ Principles:
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
 | Windows Modern (WinUI 3) | Supports: 3D support choice and actions on a 3D frame (§3.6) | 3D supports are planned and not available in this version. |
 | Windows Modern (WinUI 3) | Supports: Choose CSV file for the CSV coordinates shape (§3.3) | CSV coordinates supports are not available in this version. |
+| Windows Modern (WinUI 3) | Nails page: CSV coordinates zone shape (§12) | Reading a CSV file is not available in this version. |
 | Windows Modern (WinUI 3) | Workshop: Voice mode (§10.1) | Speech recognition is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
@@ -180,27 +181,27 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
 
-**Nails page postponed on the other UIs** (spec 007, FR-036, owner decision of 2026-11-27, and spec 011): the Nails page of the Computation group (§12) and the composition input of Compute path (§9.1) are delivered on the Windows Modern UI (WinUI 3) only. Until a UI is specified, it keeps its current behaviour, and the phase is the one in which its UI is delivered (§15).
+**Nails page postponed on the other UIs** (spec 007, FR-036, owner decision of 2026-11-27, spec 011 and spec 012): the Nails page of the Computation group (§12) and the composition input of Compute path (§9.1) are delivered on the Windows Modern UI (WinUI 3) only. Until a UI is specified, it keeps its current behaviour. The phase of a UI is set by its own spec, or is not yet planned when no spec exists.
 
 | Platform (UI) | Postponed feature | Reason | Phase |
 |---|---|---|---|
-| Windows legacy (Win32, Windows 2000 and later) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 7 (Win32 Legacy UI) |
-| Linux (Legacy, Xlib; Modern, GTK) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
-| macOS, iOS and iPadOS (Apple) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
-| Android (Legacy and Modern) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
-| Windows MAUI (Modern) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 3 (deployment of the UIs on all target platforms) |
-| Web (PWA) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, and spec 011). | Phase 7 (PWA / WebAssembly delivery) |
+| Windows legacy (Win32, Windows 2000 and later) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, spec 011 and spec 012). | Not yet planned |
+| Linux (Legacy, Xlib; Modern, GTK) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, spec 011 and spec 012). | Not yet planned |
+| macOS, iOS and iPadOS (Apple) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, spec 011 and spec 012). | Not yet planned |
+| Android (Legacy and Modern) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, spec 011 and spec 012). | Not yet planned |
+| Windows MAUI (Modern) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, spec 011 and spec 012). | Not yet planned |
+| Web (PWA) | Nails page (§12) and composition input of Compute path (§9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036, spec 011 and spec 012). | Not yet planned |
 
-**Motif fill postponed on the other UIs** (spec 010, and spec 011): the motif fill of the Nails page (§12) is delivered on the Windows Modern UI (WinUI 3) only. The other UIs do not offer it yet, and the phase is to be set by the owner.
+**Motif fill postponed on the other UIs** (spec 010, spec 011 and spec 012): the motif fill of the Nails page (§12) is delivered on the Windows Modern UI (WinUI 3) only. The other UIs do not offer it yet, and the phase is to be set by the owner.
 
 | Platform (UI) | Postponed feature | Reason | Phase |
 |---|---|---|---|
-| Windows legacy (Win32, Windows 2000 and later) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
-| Linux (Legacy, Xlib, and Modern, GTK) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
-| macOS, iOS and iPadOS (Apple) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
-| Android (Legacy and Modern) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
-| Windows MAUI (Modern) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
-| Web (PWA) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, and spec 011). | To be set by the owner |
+| Windows legacy (Win32, Windows 2000 and later) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, spec 011 and spec 012). | To be set by the owner |
+| Linux (Legacy, Xlib, and Modern, GTK) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, spec 011 and spec 012). | To be set by the owner |
+| macOS, iOS and iPadOS (Apple) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, spec 011 and spec 012). | To be set by the owner |
+| Android (Legacy and Modern) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, spec 011 and spec 012). | To be set by the owner |
+| Windows MAUI (Modern) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, spec 011 and spec 012). | To be set by the owner |
+| Web (PWA) | Nails page: motif fill (§12) | Specified for the WinUI 3 UI only (spec 010, spec 011 and spec 012). | To be set by the owner |
 
 **Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set in the Spools section of the Compute path page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
 
