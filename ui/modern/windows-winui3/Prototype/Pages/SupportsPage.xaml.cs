@@ -254,7 +254,8 @@ public sealed partial class SupportsPage : Page
     // The picker content takes the picker width, up to PickerMaxWidth. Its tiles share the row inside the padding: as many as
     // fit at TileMinWidth, at most MaxTilesPerRow, each as wide as an equal share of the row. A narrower picker holds one tile
     // per row. The width is floored to whole pixels, so that the row holds the count it was sized for. A picker with no width
-    // (hidden) changes nothing.
+    // (hidden) changes nothing. The tile grid takes the row width explicitly, because a Stretch alignment did not give it the
+    // row width.
     private void LayoutShapeTiles(double pickerWidth)
     {
         if (pickerWidth <= 0)
@@ -262,6 +263,8 @@ public sealed partial class SupportsPage : Page
         double contentWidth = Math.Min(pickerWidth, PickerMaxWidth);
         PickerContent.Width = contentWidth;
         double rowWidth = contentWidth - 2 * PickerPadding;
+        if (rowWidth > 0)
+            ShapeTiles.Width = rowWidth;
         if (rowWidth <= 0 || ShapeTiles.ItemsPanelRoot is not ItemsWrapGrid tiles)
             return;
         int perRow = Math.Clamp((int)(rowWidth / TileMinWidth), 1, MaxTilesPerRow);
