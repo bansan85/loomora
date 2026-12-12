@@ -522,6 +522,18 @@ ResolvedFrame resolve_frame(const FrameParams &frame) {
 
 namespace {
 
+void write_points(format::json::JsonWriter &w, const std::vector<Point> &p) {
+    w.begin_array();
+    for (std::size_t i = 0; i < p.size(); ++i) {
+        w.begin_array();
+        w.number(p[i].x);
+        w.number(p[i].y);
+        w.end_array();
+    }
+    w.end_array();
+}
+
+// The params of a free silhouette carry the points it was given, so that they resolve again.
 void write_params(format::json::JsonWriter &w, const Spec &s, const Placed *placed) {
     w.key("params");
     w.begin_object();
@@ -556,6 +568,10 @@ void write_params(format::json::JsonWriter &w, const Spec &s, const Placed *plac
     case kDrop:
         w.field_number("exponent", s.exponent);
         break;
+    case kFree:
+        w.key("polyline");
+        write_points(w, s.polyline);
+        break;
     default:
         break;
     }
@@ -571,14 +587,7 @@ void write_shape(format::json::JsonWriter &w, const Spec &s, const Placed *place
     w.field_string("type", outline_type_of(s.kind));
     write_params(w, s, placed);
     w.key("polyline");
-    w.begin_array();
-    for (std::size_t i = 0; i < p.size(); ++i) {
-        w.begin_array();
-        w.number(p[i].x);
-        w.number(p[i].y);
-        w.end_array();
-    }
-    w.end_array();
+    write_points(w, p);
     w.end_object();
 }
 
