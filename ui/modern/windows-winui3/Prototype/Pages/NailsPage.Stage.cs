@@ -1,6 +1,6 @@
-// The stage of the Nails page (JobStage in LayoutMode): the support outline, the zone at its offset, its nails and the picture.
-// A stored zone is read from the project (CompositionStage.ReadZoneAsync and ReadNailsAsync). A new zone is drawn from the
-// boxes of step 2. The nails of a run replace the stored nails until a choice changes.
+// The stage of the Nails page (JobStage in LayoutMode): the support outline, the zone at its offset, its nails and the picture. A stored
+// zone is read from the project (CompositionStage.ReadZoneAsync and ReadNailsAsync). A new zone is drawn from the boxes of the Zone tab,
+// with the outline of the shape module. The nails of a run replace the stored nails until a choice changes.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -10,9 +10,6 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
-    // The number of sides of the polygon that draws a circular zone.
-    private const int CircleSides = 96;
-
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
 
     // Draws the support, the zone at its offset and its nails. Nails of a dependent fill are not read from the zone: they exist
@@ -39,7 +36,7 @@ public sealed partial class NailsPage
         }
         else
         {
-            zone = NewZoneShape();
+            zone = NewZoneShape(support);
             nails = new List<LayoutNailMm>();
         }
         if (ticket != _stageTicket)
@@ -51,44 +48,44 @@ public sealed partial class NailsPage
             Stage.LayoutOffsetMm = (OffsetXBox.Value, OffsetYBox.Value);
     }
 
-    // The outline of a new zone centred on the layout origin, in mm: a rectangle, or a circle of CircleSides sides. Null while a box
-    // holds no number, or while the size is not positive.
-    private SupportOutlineMm? NewZoneShape()
+    // The outline of a new zone centred on the layout origin, in mm, from the shape module (loomora_shape_resolve, y down as the stage
+    // draws it). Null while a box holds no number, or while the size is not positive.
+    private SupportOutlineMm? NewZoneShape(FrameInfo support)
     {
-        double width = WidthBox.Value;
-        double height = _shape == ShapeCircle ? width : HeightBox.Value;
-        if (double.IsNaN(width) || double.IsNaN(height) || width <= 0 || height <= 0)
+        ZoneDraft draft = ZoneDraftOf(support);
+        if (double.IsNaN(draft.WidthMm) || double.IsNaN(draft.HeightMm) || draft.WidthMm <= 0 || draft.HeightMm <= 0)
             return null;
-        var points = new List<(double X, double Y)>();
-        if (_shape == ShapeCircle)
-        {
-            for (int i = 0; i < CircleSides; i++)
-            {
-                double angle = 2 * Math.PI * i / CircleSides;
-                points.Add((width / 2 * Math.Cos(angle), width / 2 * Math.Sin(angle)));
-            }
-        }
-        else
-        {
-            points.Add((-width / 2, -height / 2));
-            points.Add((width / 2, -height / 2));
-            points.Add((width / 2, height / 2));
-            points.Add((-width / 2, height / 2));
-        }
-        return new SupportOutlineMm(points);
+        Prototype.ShapeSpec? spec = NailsSession.ShapeOf(draft);
+        double[]? flat = spec == null ? null : SupportStore.Resolve(spec, null, out _);
+        return flat == null ? null : new SupportOutlineMm(PointsOf(flat));
     }
 
-    // Loads the chosen picture on the stage, or removes it, and applies the brightness.
+    // Loads the chosen picture on the stage, or removes it. The adjustments of the controls are applied to it.
     private void ShowPicture()
     {
         if (ChosenImage is ImageItem image)
+        {
             Stage.Start(null, ImageEdit.None, new ImageEditInput(null, Session, image.Id));
+            ApplyAdjustments();
+        }
         else
+        {
             Stage.ClearPicture();
-        ApplyAdjustments();
+        }
+        ShowPictureControls();
     }
 
-    // The brightness of the picture on the stage. The other adjustments stay neutral (the values of the ranges of data-model.md).
-    private void ApplyAdjustments() =>
-        Stage.Adjustments = new StageAdjustments(BrightnessSlider.Value, 0, 1, 0, null, false, false);
+    // A saved composition: its geometry and its adjustments are set on the picture, once the canvas of the picture is known
+    // (CompositionStage.ToStage). The picture starts first, so the stage never shows the picture with a geometry of another one.
+    private async Task LoadStoredPictureAsync(CompositionParams stored)
+    {
+        if (ChosenImage is not ImageItem image)
+            return;
+        (int Width, int Height)? canvas = await CompositionStage.CanvasOfAsync(Session, image.Id, stored.Geometry.Rotation);
+        if (canvas == null || _compositionId != (int?)stored.Id)
+            return;
+        Stage.Adjustments = CompositionStage.ToStageAdjustments(stored.Adjustments);
+        Stage.Geometry = CompositionStage.ToStage(stored.Geometry, canvas.Value, Stage.PictureBox);
+        ShowPictureControls();
+    }
 }

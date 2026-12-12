@@ -1,8 +1,9 @@
-// The fills of the Nails page (contracts/nails-page.md, sections 3 to 5): the six fills with their availability and storage
-// badge, the parameters of the chosen fill, and the run and the save through NailsSession. The availability, the refusals and
-// the storage come from NailsSession. The page only shows them, and keeps the state of the choices.
+// The Fill and Options tabs of the Nails page (spec 012, User Story 4, FR-018 to FR-021), and the Generate tab (FR-022 to FR-024): the
+// fill dropdown with its availability and reasons, the sub-options of the chosen fill, the run, the save, the rename and the delete.
+// The availability, the refusals and the storage come from NailsSession, and the names from the core. The page only shows them.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
@@ -14,7 +15,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
-    // The fills, by their UI names (contracts/nails-page.md, section A of tasks.md). The mesh fill is the grid that follows the contours.
+    // The fills, by their UI names (tasks.md section A). The mesh fill is the grid that follows the contours.
     private const string FillOutline = "outline";
     private const string FillGrid = "grid";
     private const string FillEdge = "edge";
@@ -29,21 +30,18 @@ public sealed partial class NailsPage
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
 
-    // The shapes of a zone that the page creates.
-    private const string ShapeRectangle = "rectangle";
-    private const string ShapeCircle = "circle";
-
-    // The picture types of the Images page, which are also the picture types FillsFor takes.
+    // The picture types of the Images page, as the core names them.
     private const string PhotographType = "photograph";
     private const string SolidShapesType = "solid_shapes";
-    private const string NoPictureType = "none";
 
-    private const string MotifReason = "needs the Motif placement of spec 010";
+    private const string NameMissing = "The name is missing.";
     private const string StoredNote = "The nails are stored in the zone and shared by every composition that uses it.";
     private const string RecomputedNote = "The nails are recomputed when needed. Nothing is stored. The same inputs give the same nails.";
-
-    // The Motif placement of spec 010 is in core/src/c_api_placement.cpp (T001 reported motif: present), so the motif fill is enabled.
-    private static readonly bool MotifPlacementPresent = true;
+    private const int DefaultCount = 500;
+    private const double DefaultDiameterMm = 1;
+    private const double DefaultMinDistanceMm = 1;
+    private const double DefaultGridSpacingMm = 5;
+    private const double DefaultMotifStepMm = 5;
 
     // The kind of the chosen picture: a photograph, solid shapes, or none (no image, or an image with no type).
     private enum PictureKind
@@ -53,7 +51,7 @@ public sealed partial class NailsPage
         SolidShapes,
     }
 
-    // The picture type of the Images page for an image, read only. An image with no type counts as no picture.
+    // The picture type of the Images page for an image. An image with no type counts as no picture.
     private static PictureKind KindOf(ImageItem image) => JobsEntry.ImageType(Session, image.Id) switch
     {
         PhotographType => PictureKind.Photograph,
@@ -61,11 +59,19 @@ public sealed partial class NailsPage
         _ => PictureKind.None,
     };
 
-    // The picture kind of the chosen image. No image gives PictureKind.None.
-    private PictureKind PictureOfChosenImage() => ChosenImage is ImageItem image ? KindOf(image) : PictureKind.None;
+    // The picture kind of the chosen image (None without an image).
+    private PictureKind PictureKindNow => ChosenImage is ImageItem image ? KindOf(image) : PictureKind.None;
 
-    // The picture type of the chosen image as the Images page names it. Empty when no image is chosen.
-    private string PictureTypeLabel() => ChosenImage == null ? string.Empty : _picture switch
+    // The type of a picture as the Images page names it, in the Image dropdown. Empty for no type.
+    private static string TypeLabel(PictureKind kind) => kind switch
+    {
+        PictureKind.Photograph => "Photograph",
+        PictureKind.SolidShapes => "Solid shapes",
+        _ => string.Empty,
+    };
+
+    // The picture type of the chosen image, read only, under the Image dropdown.
+    private string PictureTypeLabel() => ChosenImage == null ? string.Empty : PictureKindNow switch
     {
         PictureKind.Photograph => "Picture type: Photograph",
         PictureKind.SolidShapes => "Picture type: Solid shapes",
@@ -76,18 +82,19 @@ public sealed partial class NailsPage
     {
         PictureKind.Photograph => PhotographType,
         PictureKind.SolidShapes => SolidShapesType,
-        _ => NoPictureType,
+        _ => "none",
     };
 
     // A fill whose nails depend on the picture: they are recomputed from the composition and never stored.
     private static bool IsDependentFill(string fill) => fill is FillEdge or FillDensity or FillMotif or FillMesh;
 
+    // The names of the fills as the page shows them (the Fill dropdown and the summary).
     private static string FillLabel(string fill) => fill switch
     {
         "" => "none",
         FillOutline => "Outline",
         FillGrid => "Grid",
-        FillEdge => "Along the contour",
+        FillEdge => "Edge",
         FillDensity => "Density",
         FillMotif => "Motif",
         FillMesh => "Grid following the contours",
@@ -96,94 +103,92 @@ public sealed partial class NailsPage
 
     private static string StorageBadge(bool dependent) => dependent ? "Recomputed on use" : "Stored in the zone";
 
-    // The storage note of step 5, for the chosen fill.
+    // The storage note of the Generate tab, for the chosen fill.
     private static string StorageNote(string fill) => IsDependentFill(fill) ? RecomputedNote : StoredNote;
 
-    private IReadOnlyList<(RadioButton Button, string Fill)> FillButtons() => new[]
-    {
-        (OutlineRadio, FillOutline),
-        (GridRadio, FillGrid),
-        (EdgeRadio, FillEdge),
-        (DensityRadio, FillDensity),
-        (MotifRadio, FillMotif),
-        (MeshRadio, FillMesh),
-    };
+    // The availability of a fill for the chosen picture kind, from the session (the native fill table).
+    private FillAvailability AvailabilityOf(string fill) => Nails.FillsFor(TypeOf(PictureKindNow)).First(entry => entry.Fill == fill);
 
-    // The availability of a fill for the chosen picture kind. The motif fill is refused while the Motif placement of spec 010 is absent.
-    private FillAvailability AvailabilityOf(string fill)
-    {
-        FillAvailability entry = Nails.FillsFor(TypeOf(_picture)).First(candidate => candidate.Fill == fill);
-        return fill == FillMotif && !MotifPlacementPresent ? entry with { Allowed = false, Reason = MotifReason } : entry;
-    }
+    // The reason a fill cannot be chosen for the chosen picture, or null when it can.
+    private string? FillRefusal(string fill) => AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
 
-    // The reason a fill cannot be chosen for the chosen picture kind, or null when it can.
-    private string? FillRefusal(string fill) =>
-        fill.Length > 0 && AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
-
-    // Enables the fills that the picture kind allows. Each fill shows its storage badge. A disabled one gives its reason.
+    // The Fill dropdown: the six fills, each with its name and its storage. A fill the picture does not allow is disabled with its reason.
     private void ShowFills()
     {
+        var entries = new List<ComboBoxItem>();
+        foreach (string fill in new[] { FillOutline, FillGrid, FillEdge, FillDensity, FillMotif, FillMesh })
+        {
+            FillAvailability availability = AvailabilityOf(fill);
+            string label = FillLabel(fill);
+            string? reason = availability.Allowed ? null : Capitalized(availability.Reason);
+            UIElement content = RowOf(TextThumbnail(label.Substring(0, 1)), label, StorageBadge(availability.Dependent));
+            entries.Add(EntryOf(fill, label, content, "nails.fill-" + fill, reason));
+        }
         Quietly(() =>
         {
-            foreach ((RadioButton button, string fill) in FillButtons())
-            {
-                FillAvailability entry = AvailabilityOf(fill);
-                button.IsEnabled = entry.Allowed;
-                button.IsChecked = fill == _fill;
-                button.Content = $"{FillLabel(fill)} ({StorageBadge(entry.Dependent)})";
-                ToolTipService.SetToolTip(button, entry.Allowed ? null : entry.Reason);
-                AutomationProperties.SetHelpText(button, entry.Allowed ? StorageBadge(entry.Dependent) : entry.Reason);
-            }
+            FillBox.Items.Clear();
+            foreach (ComboBoxItem entry in entries)
+                FillBox.Items.Add(entry);
+            SelectEntry(FillBox, _fill);
         });
     }
 
-    // The parameters of the chosen fill only: the density method, the motif pattern, or the grid spacing of the grid fills.
+    // The first letter in upper case, and no full stop at the end: the form of a help text.
+    private static string Capitalized(string text)
+    {
+        string trimmed = text.TrimEnd('.');
+        return trimmed.Length == 0 ? trimmed : char.ToUpperInvariant(trimmed[0]) + trimmed.Substring(1);
+    }
+
+    private void FillBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || FillBox.SelectedItem is not ComboBoxItem { Tag: string fill } || FillRefusal(fill) != null)
+            return;
+        _fill = fill;
+        ShowParameters();
+        Changed();
+    }
+
+    // The sub-options of the chosen fill only: the density method, the motif pattern and step, or the grid spacing.
     private void ShowParameters()
     {
         DensityOptions.Visibility = VisibleIf(_fill == FillDensity);
         MotifOptions.Visibility = VisibleIf(_fill == FillMotif);
-        GridOptions.Visibility = VisibleIf(_fill is FillGrid or FillMesh);
+        GridSpacingBox.Visibility = VisibleIf(_fill is FillGrid or FillMesh);
         Quietly(() =>
         {
-            DensityBlueRadio.IsChecked = _densityMethod == DensityBlue;
-            DensityVoronoiRadio.IsChecked = _densityMethod == DensityVoronoi;
-            DensityPoissonRadio.IsChecked = _densityMethod == DensityPoisson;
-            MotifHatchingRadio.IsChecked = _motifPattern == MotifHatching;
-            MotifTriangulationRadio.IsChecked = _motifPattern == MotifTriangulation;
+            DensityRadio.SelectedIndex = _densityMethod switch
+            {
+                DensityBlue => 0,
+                DensityVoronoi => 1,
+                _ => 2,
+            };
+            MotifRadio.SelectedIndex = _motifPattern == MotifHatching ? 0 : 1;
         });
     }
 
-    private void Fill_Checked(object sender, RoutedEventArgs e)
+    private void Density_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || sender is not RadioButton { Tag: string fill })
-            return;
-        _fill = fill;
-        ShowParameters();
-        DraftChanged();
-    }
-
-    private void Density_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_loading || sender is not RadioButton { Tag: string method })
+        if (_loading || DensityRadio.SelectedItem is not RadioButton { Tag: string method })
             return;
         _densityMethod = method;
-        DraftChanged();
+        Changed();
     }
 
-    private void Motif_Checked(object sender, RoutedEventArgs e)
+    private void Motif_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || sender is not RadioButton { Tag: string pattern })
+        if (_loading || MotifRadio.SelectedItem is not RadioButton { Tag: string pattern })
             return;
         _motifPattern = pattern;
-        DraftChanged();
+        Changed();
     }
 
-    // Whether every number box of the wizard holds a number. An empty box reads as NaN.
+    // Whether every number box holds a number. An empty box reads as NaN.
     private bool NumbersFilled() =>
         new[]
         {
-            WidthBox.Value, HeightBox.Value, OffsetXBox.Value, OffsetYBox.Value,
-            CountBox.Value, DiameterBox.Value, MinDistanceBox.Value, GridSpacingBox.Value, MotifStepBox.Value,
+            OffsetXBox.Value, OffsetYBox.Value, CountBox.Value, NailDiameterBox.Value, MinDistanceBox.Value,
+            GridSpacingBox.Value, MotifStepBox.Value,
         }.All(value => !double.IsNaN(value));
 
     // The reason the run and the save cannot start, or null when they can. The core gives the ranges of the values.
@@ -196,33 +201,40 @@ public sealed partial class NailsPage
         return NumbersFilled() ? null : NumbersNeeded;
     }
 
-    // A whole number of a number box, clamped to the int range (the core refuses the out-of-range values).
-    private static int Whole(NumberBox box) => (int)Math.Round(Math.Clamp(box.Value, int.MinValue, int.MaxValue));
+    // The name is empty or only spaces. The core refuses it too, but the page says so before the save.
+    private bool IsNameMissing() => string.IsNullOrWhiteSpace(NameBox.Text);
 
-    private ZoneDraft ZoneDraftOf(FrameInfo support)
+    // Once the nails are generated without a name, the page says that the name is missing. Any other notice stays.
+    private void UpdateNameNotice()
     {
-        double width = WidthBox.Value;
-        double height = _shape == ShapeCircle ? width : HeightBox.Value;
-        return new ZoneDraft(null, (int)support.Id, _zoneName, _shape, width, height,
-            OffsetXBox.Value, OffsetYBox.Value, MinDistanceBox.Value);
+        if (_generated && IsNameMissing())
+            ShowRefusal(NameMissing);
+        else if (RefusalText.Text == NameMissing)
+            ShowRefusal(null);
     }
 
-    // The composition carries no offset: the offset belongs to the zone (ADR 0038). The motif step and the grid spacing are both sent.
-    private CompositionDraft CompositionDraftOf(FrameInfo support) => new CompositionDraft(
-        _compositionId,
-        (int)support.Id,
-        _zoneId ?? throw new InvalidOperationException("The zone is stored before its composition is run or saved."),
-        _imageId is uint imageId ? (int?)(int)imageId : null,
-        _fill,
-        _densityMethod,
-        _motifPattern,
-        GridSpacingBox.Value,
-        MotifStepBox.Value,
-        Whole(CountBox),
-        DiameterBox.Value,
-        MinDistanceBox.Value,
-        BrightnessSlider.Value,
-        _seed);
+    private void NameBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+        UpdateNameNotice();
+        ApplyState();
+    }
+
+    // The summary of the composition: its support, zone, picture, fill and number of nails.
+    private void ShowSummary()
+    {
+        string zone = _zoneId is int zoneId ? ZoneName(zoneId) : _zoneName;
+        SummaryText.Text = $"Support: {ChosenFrame?.Name ?? "none"}. Zone: {zone}. Picture: {ImageNameOf(_imageId)}. " +
+                           $"Fill: {FillLabel(_fill)}. Number of nails: {Whole(CountBox).ToString(CultureInfo.InvariantCulture)}.";
+    }
+
+    private string ImageNameOf(uint? imageId) => imageId is uint id
+        ? _images.FirstOrDefault(image => image.Id == id)?.Name ?? "unknown picture"
+        : "no picture";
+
+    // A whole number of a number box, clamped to the int range (the core refuses the out-of-range values).
+    private static int Whole(NumberBox box) => (int)Math.Round(Math.Clamp(box.Value, int.MinValue, int.MaxValue));
 
     private async void Generate_Click(object sender, RoutedEventArgs e) => await GenerateAsync();
 
@@ -240,20 +252,23 @@ public sealed partial class NailsPage
             ShowRefusal(null);
             if (!await StoreZoneAsync(support))
                 return;
-            FillRunResult result = await Nails.RunFillAsync(CompositionDraftOf(support), _lifetime.Token);
+            FillRunResult result = await Nails.RunFillAsync(await DraftAsync(support), _lifetime.Token);
             if (result.Succeeded)
             {
                 _runNails = result.Nails.Select(nail => new LayoutNailMm((int)nail.Id, nail.X, nail.Y, nail.Diameter)).ToList();
                 ReportText.Text = result.Report;
+                _generated = true;
             }
             else
             {
                 _runNails = null;
                 ReportText.Text = string.Empty;
+                _generated = false;
                 ShowRefusal(result.Report);
             }
             ReloadItems();
             await ShowStageAsync();
+            UpdateNameNotice();
         }
         catch (OperationCanceledException)
         {
@@ -265,8 +280,7 @@ public sealed partial class NailsPage
         }
     }
 
-    // Saves the zone when it is new, then the composition. A saved new composition is listed after the wizard closes, because
-    // the draft does not carry its name and the session gives its id.
+    // Saves the zone when it is new, then the composition. The editor stays on the saved composition, which is then listed.
     private async Task SaveAsync()
     {
         if (ChosenFrame is not FrameInfo support)
@@ -277,14 +291,16 @@ public sealed partial class NailsPage
             ShowRefusal(null);
             if (!await StoreZoneAsync(support))
                 return;
-            SaveResult saved = await Nails.SaveCompositionAsync(CompositionDraftOf(support), _lifetime.Token);
+            SaveResult saved = await Nails.SaveCompositionAsync(await DraftAsync(support), _lifetime.Token);
             if (!saved.Succeeded)
             {
                 ShowRefusal(saved.Message);
                 return;
             }
             ReloadItems();
-            CloseWizard();
+            _compositionId = _compositions.FirstOrDefault(composition => composition.Name == NameBox.Text)?.Id;
+            _reached = (int)Tab.Generate;
+            ShowLists();
             ShowRefusal("Composition saved.");
         }
         catch (OperationCanceledException)
@@ -297,8 +313,115 @@ public sealed partial class NailsPage
         }
     }
 
-    // Saves the new zone the first time a run or a save needs it, then reads its id back by its name. Once stored, the zone is
-    // read only in the wizard. Returns false when the zone is refused, with the reason shown.
+    // Renames the saved composition to the name of the Name field. The core refuses an empty name and a name another composition uses.
+    private async void Rename_Click(object sender, RoutedEventArgs e) => await RenameAsync();
+
+    private async Task RenameAsync()
+    {
+        if (_compositionId is not int id)
+            return;
+        SetBusy(true);
+        try
+        {
+            SaveResult renamed = await Nails.RenameCompositionAsync(id, NameBox.Text, _lifetime.Token);
+            ShowRefusal(renamed.Succeeded ? null : renamed.Message);
+            if (renamed.Succeeded)
+            {
+                ReloadItems();
+                ShowLists();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left while the rename was pending: nothing is shown.
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    // Deletes the saved composition. Its zone is kept. The editor closes and the list shows the rest.
+    private async void DeleteComposition_Click(object sender, RoutedEventArgs e) => await DeleteCompositionAsync();
+
+    private async Task DeleteCompositionAsync()
+    {
+        if (_compositionId is not int id)
+            return;
+        SetBusy(true);
+        try
+        {
+            SaveResult deleted = await Nails.DeleteCompositionAsync(id, _lifetime.Token);
+            if (!deleted.Succeeded)
+            {
+                ShowRefusal(deleted.Message);
+                return;
+            }
+            ReloadItems();
+            CloseEditor();
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left while the delete was pending: nothing is shown.
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    // The draft of the composition as the editor shows it. The picture's geometry and adjustments are read from the stage.
+    private async Task<CompositionDraft> DraftAsync(FrameInfo support)
+    {
+        Loomora.WinUI.Session.CompositionGeometry geometry = await StoredGeometryAsync();
+        Loomora.WinUI.Session.CompositionAdjustments? adjustments = ChosenImage == null ? null : AdjustmentsOfStage();
+        return new CompositionDraft(
+            _compositionId,
+            (int)support.Id,
+            _zoneId ?? throw new InvalidOperationException("The zone is stored before its composition is run or saved."),
+            _imageId is uint imageId ? (int?)(int)imageId : null,
+            _fill,
+            _densityMethod,
+            _motifPattern,
+            GridSpacingBox.Value,
+            MotifStepBox.Value,
+            Whole(CountBox),
+            NailDiameterBox.Value,
+            MinDistanceBox.Value,
+            adjustments?.Brightness ?? 0,
+            _seed,
+            NameBox.Text,
+            geometry,
+            adjustments);
+    }
+
+    // The picture's geometry as the composition stores it: the stage's geometry in stored fractions, with the crop and the centring of
+    // the editor. Without a picture the geometry is the default one.
+    private async Task<Loomora.WinUI.Session.CompositionGeometry> StoredGeometryAsync()
+    {
+        Loomora.WinUI.Session.CompositionGeometry stored = DefaultGeometry();
+        if (ChosenImage is ImageItem image && Stage.Geometry is CompositionGeometry stage)
+        {
+            (int Width, int Height)? canvas = await CompositionStage.CanvasOfAsync(Session, image.Id, stage.Rotation);
+            if (canvas != null)
+                stored = CompositionStage.ToStored(stage, canvas.Value, Stage.PictureBox);
+        }
+        return stored with { Fit = _crop, Centring = _centring };
+    }
+
+    private static Loomora.WinUI.Session.CompositionGeometry DefaultGeometry() => new Loomora.WinUI.Session.CompositionGeometry(
+        0, false, false, DefaultSizePercent, new CompositionPoint(0, 0), new CompositionCrop(0, 0, 1, 1), CropRectangular, CentringSubject);
+
+    // The adjustments of the stage as the composition stores them.
+    private Loomora.WinUI.Session.CompositionAdjustments AdjustmentsOfStage()
+    {
+        StageAdjustments values = Stage.Adjustments;
+        return new Loomora.WinUI.Session.CompositionAdjustments(values.Brightness, values.Contrast, values.Gamma, values.Blur,
+            values.Threshold, values.Grayscale, values.Invert, "auto");
+    }
+
+    // Saves the zone when it is new the first time a run or a save needs it, then reads its id back by its name. Once stored, the zone
+    // is read only on the Zone tab. Returns false when the zone is refused, with the reason shown.
     private async Task<bool> StoreZoneAsync(FrameInfo support)
     {
         if (_zoneId != null)
@@ -318,8 +441,8 @@ public sealed partial class NailsPage
             return false;
         }
         _zoneId = zone.Id;
-        ShowZoneOptions();
-        ShowZoneStep();
+        ShowZones();
+        ShowZoneBoxes();
         return true;
     }
 }
