@@ -200,6 +200,11 @@ internal static class Peers
             Action? item = FindItem(peer, itemName, click);
             if (item == null && Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { } expandable)
             {
+                // Expand throws on a box that has no layout yet: wait, bounded, until it has its items and a size.
+                if (!await PollAsync(() => IsLaidOut(container)))
+                    throw new PeerException("the box is not laid out with its items: " +
+                                            (container as ItemsControl)?.Items.Count + " items, size " +
+                                            container.ActualWidth + " by " + container.ActualHeight);
                 expander = expandable;
                 expandable.Expand();
                 for (int i = 0; i < 40 && item == null; i++)
@@ -227,6 +232,18 @@ internal static class Peers
             expander?.Collapse();
         }
     }
+
+    // Polls `ready` every 50 ms, for 2 s at most. Returns whether it holds at the end.
+    private static async Task<bool> PollAsync(Func<bool> ready)
+    {
+        for (int i = 0; i < 40 && !ready(); i++)
+            await Task.Delay(50);
+        return ready();
+    }
+
+    // A box that has its items and a size: a panel shown by the previous step gets its layout on the next pass.
+    private static bool IsLaidOut(FrameworkElement box) =>
+        box is ItemsControl { Items.Count: > 0 } && box.ActualWidth > 0 && box.ActualHeight > 0;
 
     private static string ItemNames(AutomationPeer container)
     {
