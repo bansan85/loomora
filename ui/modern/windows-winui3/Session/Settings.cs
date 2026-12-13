@@ -197,6 +197,7 @@ internal sealed class Settings
             DefaultsSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
             NailsPageSelfTest.Run(failures);
+            SupportsPageSelfTest.Run(failures);
         }
         catch (Exception exception)
         {

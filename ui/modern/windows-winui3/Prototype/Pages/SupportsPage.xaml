@@ -247,7 +247,7 @@
             <Grid x:Name="EditorGrid" Padding="24,8,24,24" ColumnSpacing="24" RowSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" MinWidth="280" MaxWidth="440" />
+                    <ColumnDefinition Width="*" MinWidth="280" MaxWidth="{StaticResource SupportOptionsWidth}" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

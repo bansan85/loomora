@@ -39,6 +39,9 @@
 
             <!-- The row of the Supports, Images and Spools lists: the same padding and column spacing in each, and one thumbnail
                  box of ListThumbnailSize px, so that every row is as high as its box. -->
+            <!-- The options column of the Supports editor (px): two fields of a pair share a row from this width, and the column grows
+                 to it at most. The code reads the same value (SupportsPage.OptionsWidth). -->
+            <x:Double x:Key="SupportOptionsWidth">440</x:Double>
             <x:Double x:Key="ListThumbnailSize">48</x:Double>
             <!-- The box of a thumbnail: a drawing is clipped to it, so that no part of it leaves the box (the size of ListThumbnailSize). -->
             <RectangleGeometry x:Key="ListThumbnailClip" Rect="0,0,48,48" />
