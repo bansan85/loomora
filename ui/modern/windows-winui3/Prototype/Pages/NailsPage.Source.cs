@@ -35,15 +35,19 @@ public sealed partial class NailsPage
     private static void SelectEntry(ComboBox box, object? key) =>
         box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, key));
 
-    // A thumbnail-and-text row of a dropdown.
-    private static StackPanel RowOf(UIElement thumbnail, string text, string? subline = null)
+    // A thumbnail-and-text row of a dropdown. The thumbnail has a column of ThumbnailSize, so the text starts at the same x in every
+    // entry, with or without a second line.
+    private static Grid RowOf(UIElement thumbnail, string text, string? subline = null)
     {
         var labels = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
         labels.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (subline != null)
+        if (!string.IsNullOrEmpty(subline))
             labels.Children.Add(new TextBlock { Text = subline, Opacity = 0.7 });
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        var row = new Grid { ColumnSpacing = 12 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ThumbnailSize) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.Children.Add(thumbnail);
+        Grid.SetColumn(labels, 1);
         row.Children.Add(labels);
         return row;
     }
@@ -90,7 +94,7 @@ public sealed partial class NailsPage
     {
         var entries = new List<ComboBoxItem>();
         bool supportChosen = ChosenFrame != null;
-        entries.Add(EntryOf(NewZoneKey, NewZoneLabel, NewZoneThumbnail(), null,
+        entries.Add(EntryOf(NewZoneKey, NewZoneLabel, RowOf(NewZoneThumbnail(), NewZoneLabel), null,
             supportChosen ? null : "Choose a support first."));
         foreach (ZoneSummary zone in ZonesOfSupport(_frameId))
         {
