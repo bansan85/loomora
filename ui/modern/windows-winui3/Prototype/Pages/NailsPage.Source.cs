@@ -57,7 +57,7 @@ public sealed partial class NailsPage
             foreach (FrameInfo support in _supports)
             {
                 int zones = _zones.Count(zone => zone.FrameId == (int)support.Id);
-                UIElement thumbnail = OutlineThumbnail(CompositionStage.OutlineOf(support).Points);
+                UIElement thumbnail = SupportThumbnail(support);
                 SupportBox.Items.Add(EntryOf(support.Id, support.Name,
                     RowOf(thumbnail, support.Name, Plural(zones, "zone") + " stored")));
             }
