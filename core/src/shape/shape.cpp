@@ -116,6 +116,22 @@ int integer_at(const Value &obj, const char *name, const std::string &prefix, in
     return static_cast<int>(d);
 }
 
+// The shape of a clover from its former "form" member: "central_disk" is clover_disk, "through_centre" or
+// no member is clover. Any other value is refused, as an unknown shape token is.
+Kind clover_kind_at(const Value &obj, const std::string &prefix) {
+    const Value *v = find(obj, "form");
+    if (v == nullptr)
+        return kClover;
+    if (!v->IsString())
+        refuse("shape.type", join(prefix, "form"), "must be a string, found " + type_name(*v));
+    const std::string token(v->GetString(), v->GetStringLength());
+    if (token == "central_disk")
+        return kCloverDisk;
+    if (token == "through_centre")
+        return kClover;
+    refuse("shape.token", join(prefix, "form"), "must be one of through_centre, central_disk");
+}
+
 bool parse_kind(const std::string &token, Kind &out) {
     for (std::size_t i = 0; i < sizeof(kKinds) / sizeof(kKinds[0]); ++i)
         if (token == kKinds[i].token) {
@@ -367,6 +383,8 @@ void parse_text(const char *json, std::size_t len, rapidjson::Document &doc) {
         refuse("shape.type", "json", "must be an object, found " + type_name(doc));
 }
 
+// Reads the parameters of one shape. A clover's "form" member selects its shape: "central_disk" gives
+// clover_disk, "through_centre" or no member gives clover, and any other value is refused.
 Spec parse_spec(const Value &object, const std::string &prefix) {
     Spec s;
     const Value *shape = find(object, "shape");
@@ -402,6 +420,9 @@ Spec parse_spec(const Value &object, const std::string &prefix) {
         s.inner_percent = number_at(object, "inner_percent", prefix, 1, 99, false, s.inner_percent);
         break;
     case kClover:
+        s.petals = integer_at(object, "petals", prefix, 2, 20, s.petals);
+        s.kind = clover_kind_at(object, prefix);
+        break;
     case kCloverDisk:
         s.petals = integer_at(object, "petals", prefix, 2, 20, s.petals);
         break;

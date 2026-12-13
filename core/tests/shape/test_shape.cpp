@@ -287,6 +287,9 @@ TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[sha
         {params("star", "\"inner_percent\":99.01"), "inner_percent", true},
         {params("clover", "\"petals\":1"), "petals", true},
         {params("clover", "\"petals\":21"), "petals", true},
+        {params("clover", "\"petals\":5,\"form\":\"other\""), "form", true},
+        {params("clover", "\"petals\":5,\"form\":\"Central_disk\""), "form", true},
+        {params("clover", "\"form\":5"), "form", true},
         {params("clover_disk", "\"petals\":1"), "petals", true},
         {params("clover_disk", "\"petals\":21"), "petals", true},
         {params("clover-disk", "\"petals\":5"), "shape", true},
@@ -508,18 +511,36 @@ TEST_CASE("shape.clover_disk_stops_petals_at_one_third_of_the_radius", "[shape]"
     }
 }
 
-TEST_CASE("shape.clover_ignores_the_former_form_member", "[shape]") {
-    // The form member is gone: "clover" is the petals meeting at the centre whatever "form" says, and only
-    // "clover_disk" has the central disc.
+TEST_CASE("shape.clover_form_central_disk_reads_as_clover_disk", "[shape]") {
+    // A clover saved with the former "form" member: "central_disk" was the disc clover.
+    const std::string saved = params("clover", "\"petals\":5,\"form\":\"central_disk\"");
+    const Outline disk = resolve(saved);
+    REQUIRE(disk.rc == 0);
+    CHECK(disk.xy == resolve(params("clover_disk", "\"petals\":5")).xy);
+    CHECK(disk.xy != resolve(params("clover", "\"petals\":5")).xy);
+    // the params of the frame name the token that was read, and never the former member
+    const std::string text = frame_json(saved);
+    CHECK(text.find("\"shape\":\"clover_disk\"") != std::string::npos);
+    CHECK(text.find("\"form\"") == std::string::npos);
+}
+
+TEST_CASE("shape.clover_form_through_centre_or_absent_reads_as_clover", "[shape]") {
     const Outline plain = resolve(params("clover", "\"petals\":5"));
     REQUIRE(plain.rc == 0);
-    CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"form\":\"central_disk\"")).xy);
+    CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"form\":\"through_centre\"")).xy);
     CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"sine\":true")).xy);
     CHECK(plain.xy != resolve(params("clover_disk", "\"petals\":5")).xy);
-    // the params of a frame name the token, and never the former member
-    const std::string text = frame_json(params("clover", "\"petals\":5"));
+    const std::string text = frame_json(params("clover", "\"petals\":5,\"form\":\"through_centre\""));
     CHECK(text.find("\"shape\":\"clover\"") != std::string::npos);
     CHECK(text.find("\"form\"") == std::string::npos);
+}
+
+TEST_CASE("shape.form_member_is_not_read_for_clover_disk", "[shape]") {
+    // The former member belongs to the clover only: clover_disk ignores it, whatever its value.
+    const Outline disk = resolve(params("clover_disk", "\"petals\":5"));
+    REQUIRE(disk.rc == 0);
+    CHECK(disk.xy == resolve(params("clover_disk", "\"petals\":5,\"form\":\"through_centre\"")).xy);
+    CHECK(validate(params("clover_disk", "\"petals\":5,\"form\":\"other\"")).rc == 0);
 }
 
 TEST_CASE("shape.clover_disk_frame_is_a_polygon_named_by_its_own_token", "[shape]") {

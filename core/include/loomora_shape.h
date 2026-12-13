@@ -28,6 +28,9 @@
                         with the members above and "x_mm", "y_mm" (default 0): the centre of the exclusion
                         from the centre of the outline, x to the right and y downwards
 
+   A clover saved with the former "form" member keeps its meaning: "central_disk" reads as clover_disk,
+   "through_centre" or no "form" as clover, and any other value is refused.
+
    A shape reads only its own members: the others are ignored. The outline is drawn in its own units and
    stretched to the bounding box (width_mm x height_mm), a regular shape (circle, square, regular_polygon,
    star, crescent) to a square whose side is the shorter of the two. The result is a closed polyline in mm
