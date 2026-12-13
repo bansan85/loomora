@@ -176,6 +176,16 @@ public sealed partial class SupportsPage : Page
             ShowMenu(anchor, support);
     }
 
+    // A press on the "…" button is not a click on its row (the row would open the editor too).
+    private void SupportActions_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    // A click on a row opens its editor, as its Edit… item does (OpenEditor). A 3D support has no editor.
+    private void SupportList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is SupportItem { CanEdit: true } support)
+            OpenEditor(support);
+    }
+
     // The menu of a row: Edit… opens the editor (read-only in a light project, where the supports can be read); Remove is
     // disabled, with its reason, while the project is light or another operation runs.
     private void ShowMenu(FrameworkElement anchor, SupportItem support)

@@ -19,7 +19,7 @@
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
-                <Button Grid.Column="2" Tag="window" Click="SpoolActions_Click" VerticalAlignment="Center"
+                <Button Grid.Column="2" Tag="window" Click="SpoolActions_Click" Tapped="SpoolActions_Tapped" VerticalAlignment="Center"
                         IsEnabled="{Binding CanEdit}"
                         ToolTipService.ToolTip="{Binding ActionsHelp}"
                         AutomationProperties.Name="{Binding ActionsName}"
@@ -60,7 +60,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
 
-                <!-- The list of spools. A row has a "..." menu (Edit and Delete); Add spool opens an empty editor. A click on a row does nothing. -->
+                <!-- The list of spools. A click on a row opens its editor, and its "..." menu has Edit and Delete. Add spool opens an empty editor. -->
                 <StackPanel x:Name="ListPanel" Spacing="24">
                     <TextBlock Text="The spools are the strings that weave the pictures."
                                Style="{StaticResource Lead}"
@@ -71,10 +71,10 @@
                             AutomationProperties.Name="Add spool"
                             AutomationProperties.AutomationId="spools.add-spool-button" />
 
-                    <ListView x:Name="SpoolList" SelectionMode="Single"
+                    <ListView x:Name="SpoolList" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="SpoolList_ItemClick"
                               ItemTemplate="{StaticResource SpoolItemTemplate}"
                               AutomationProperties.Name="Spools"
-                              AutomationProperties.HelpText="Use the … button of a row to edit or delete the spool."
+                              AutomationProperties.HelpText="Click a row, or use its … button to edit or delete the spool."
                               AutomationProperties.AutomationId="spools.spool-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>

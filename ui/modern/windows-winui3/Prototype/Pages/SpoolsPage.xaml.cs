@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -74,8 +75,8 @@ internal sealed class SpoolItem
 
 // The Spools page on the open project: the list is the spools of the project (read from the session), every
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
-// results depend on, through its dependents confirmation. The Edit and Delete items of the "…" menu of a row are the
-// only way to edit or delete a spool (a click on the row does nothing).
+// results depend on, through its dependents confirmation. A click on a row and the Edit item of its "…" menu open the
+// editor; Delete is an item of the menu only.
 public sealed partial class SpoolsPage : Page
 {
     // The opacity of a new spool. Its colour, diameter and length are SpoolItems.NewColour, NewDiameterMm and NewLengthMetres.
@@ -134,11 +135,24 @@ public sealed partial class SpoolsPage : Page
             ShowMenu(anchor, spool);
     }
 
+    // A press on the "..." button is not a click on its row (the row would open the editor too).
+    private void SpoolActions_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    // A row opens its editor when its spool can be edited, and while no other operation runs: the same condition as its menu.
+    private bool CanOpen(SpoolItem spool) => spool.CanEdit && !_working;
+
+    // A click on a row opens its editor, as its Edit… item does (OpenEditor).
+    private void SpoolList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is SpoolItem spool && CanOpen(spool))
+            OpenEditor(spool);
+    }
+
     // Opens the menu of a row: Edit… and Delete. Nothing is shown while the row's button is disabled (a light project) or
     // while another operation runs.
     private void ShowMenu(FrameworkElement anchor, SpoolItem spool)
     {
-        if (!spool.CanEdit || _working)
+        if (!CanOpen(spool))
             return;
         var edit = new MenuFlyoutItem { Text = "Edit…" };
         AutomationProperties.SetAutomationId(edit, EditMenuId);
