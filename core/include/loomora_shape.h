@@ -6,17 +6,15 @@
    The three functions read the same parameters, a NUL-terminated UTF-8 JSON object (strict RFC 8259):
 
      "shape"            required, one of: "circle" "ellipse" "rectangle" "square" "regular_polygon" "heart"
-                        "drop" "star" "clover" "crescent" "free"
+                        "drop" "star" "clover" "clover_disk" "crescent" "free"
      "width_mm"         10 to 2000 (required, except for "free": a free silhouette is scaled to the size
      "height_mm"        when both are given and keeps its own size when neither is)
      "sides"            regular polygon: integer 3 to 12 (default 5)
      "points"           star: integer 4 to 12 (default 5)
      "inner_percent"    star: inner radius, 1 to 99 % of the outer radius (default 50)
-     "petals"           clover: integer 2 to 20, the number of petals (default 3)
-     "form"             clover: "through_centre" or "central_disk" (default "through_centre"). The petals are circle
-                        arcs in both forms. through_centre: the outline passes the centre between two petals.
-                        central_disk: the petals stop at one third of the radius, and a disc of that radius fills the
-                        middle. Any other value is refused
+     "petals"           clover, clover_disk: integer 2 to 20, the number of petals (default 3). The petals are circle
+                        arcs in both shapes. clover: the outline passes the centre between two petals. clover_disk: the
+                        petals stop at one third of the radius, and a disc of that radius fills the middle
      "crescent_percent" crescent: radius of the cut-out circle, 10 to 100 % of the outer radius (default 80)
      "offset_percent"   crescent: offset of the cut-out circle, 0 to 100 % (default 50); the two circles must
                         cross: crescent_percent + offset_percent must be above 100
@@ -64,7 +62,7 @@ LOOMORA_API int32_t loomora_shape_validate(const char *json_params, loomora_repo
    dimensions (the extents of the outline), background, outline {type, params, polyline}, exclusions
    [{type, params, polyline}], surface "plane". The outline type is the closest of the file format's types
    (circle, ellipse, rectangle, heart, star, svg, polygon): a square is a rectangle; a regular polygon, a
-   drop, a clover and a crescent are polygons; a free silhouette is svg. "params" keeps the "shape" token
+   drop, a clover, a clover_disk and a crescent are polygons; a free silhouette is svg. "params" keeps the "shape" token
    and the parameters of the shape, so that the shape can be edited again; the polyline of an exclusion is
    placed at its position and its "params" also hold x_mm and y_mm. Variable-size result: returns the
    length of the JSON and writes it to buf only when cap is at least that length (no NUL is written), or

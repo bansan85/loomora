@@ -23,8 +23,8 @@
 
 namespace {
 
-const char *const kShapes[11] = {"circle", "ellipse", "rectangle", "square", "regular_polygon", "heart",
-                                 "drop", "star", "clover", "crescent", "free"};
+const char *const kShapes[12] = {"circle",  "ellipse", "rectangle", "square",  "regular_polygon", "heart",
+                                 "drop",    "star",    "clover",    "clover_disk", "crescent",    "free"};
 
 struct Outline {
     int32_t rc;
@@ -212,7 +212,7 @@ TEST_CASE("shape.resolve_matches_the_independent_reference", "[shape]") {
         CHECK(std::fabs(m.maxx - c["bbox_mm"][2].GetDouble()) <= bbox_tol);
         CHECK(std::fabs(m.maxy - c["bbox_mm"][3].GetDouble()) <= bbox_tol);
     }
-    for (int k = 0; k < 11; ++k) {
+    for (int k = 0; k < 12; ++k) {
         bool found = false;
         for (size_t s = 0; s < seen.size(); ++s)
             found = found || seen[s] == kShapes[k];
@@ -221,8 +221,8 @@ TEST_CASE("shape.resolve_matches_the_independent_reference", "[shape]") {
     }
 }
 
-TEST_CASE("shape.each_of_the_eleven_shapes_resolves_to_a_closed_finite_polyline", "[shape]") {
-    for (int k = 0; k < 11; ++k) {
+TEST_CASE("shape.each_of_the_twelve_shapes_resolves_to_a_closed_finite_polyline", "[shape]") {
+    for (int k = 0; k < 12; ++k) {
         INFO("shape " << kShapes[k]);
         const Outline o = resolve(params(kShapes[k]));
         REQUIRE(o.rc == 0);
@@ -287,9 +287,11 @@ TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[sha
         {params("star", "\"inner_percent\":99.01"), "inner_percent", true},
         {params("clover", "\"petals\":1"), "petals", true},
         {params("clover", "\"petals\":21"), "petals", true},
-        {params("clover", "\"form\":\"sphere\""), "form", true},
-        {params("clover", "\"form\":\"Through_Centre\""), "form", true},
-        {params("clover", "\"form\":7"), "form", true},
+        {params("clover_disk", "\"petals\":1"), "petals", true},
+        {params("clover_disk", "\"petals\":21"), "petals", true},
+        {params("clover-disk", "\"petals\":5"), "shape", true},
+        {params("clover_disks", "\"petals\":5"), "shape", true},
+        {params("central_disk", "\"petals\":5"), "shape", true},
         {params("crescent", "\"crescent_percent\":9.99"), "crescent_percent", true},
         {params("crescent", "\"crescent_percent\":100.01"), "crescent_percent", true},
         {params("crescent", "\"offset_percent\":-0.01"), "offset_percent", true},
@@ -361,9 +363,10 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
         params("star", "\"points\":12,\"inner_percent\":99"),
         params("clover", "\"petals\":2"),
         params("clover", "\"petals\":3"),
-        params("clover", "\"petals\":4,\"form\":\"through_centre\""),
-        params("clover", "\"petals\":5,\"form\":\"central_disk\""),
-        params("clover", "\"petals\":20,\"form\":\"central_disk\""),
+        params("clover", "\"petals\":4"),
+        params("clover_disk", "\"petals\":2"),
+        params("clover_disk", "\"petals\":5"),
+        params("clover_disk", "\"petals\":20"),
         params("crescent", "\"crescent_percent\":10,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":0.5"),
@@ -424,11 +427,11 @@ double clover_aspect(int petals, bool central_disk) {
     return (max_x - min_x) / (max_y - min_y);
 }
 
-// The parameters of a clover of `petals` petals and `form`, in a box that keeps the ideal shape in proportion.
-std::string clover_params(int petals, const char *form) {
-    const bool disk = std::string(form) == "central_disk";
-    return params("clover", "\"petals\":" + std::to_string(petals) + ",\"form\":\"" + form + "\",\"width_mm\":" +
-                                std::to_string(200 * clover_aspect(petals, disk)) + ",\"height_mm\":200");
+// The parameters of a clover of `petals` petals ("clover" or "clover_disk"), in a box that keeps the ideal shape in proportion.
+std::string clover_params(int petals, const char *shape) {
+    const bool disk = std::string(shape) == "clover_disk";
+    return params(shape, "\"petals\":" + std::to_string(petals) + ",\"width_mm\":" +
+                             std::to_string(200 * clover_aspect(petals, disk)) + ",\"height_mm\":200");
 }
 
 // The smallest and the largest distance from (cx, cy) of the points of the outline.
@@ -464,13 +467,12 @@ size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
 
 } // namespace
 
-TEST_CASE("shape.clover_has_one_peak_per_petal_in_both_forms", "[shape]") {
-    // the distances from the centre of the outline have one local maximum per petal, whatever the form
+TEST_CASE("shape.clover_has_one_peak_per_petal_in_both_shapes", "[shape]") {
+    // the distances from the centre of the outline have one local maximum per petal, whatever the shape
     for (int petals = 2; petals <= 20; ++petals) {
-        for (int disk = 0; disk <= 1; ++disk) {
-            const char *form = disk ? "central_disk" : "through_centre";
-            INFO("petals " << petals << ", form " << form);
-            const Outline o = resolve(clover_params(petals, form));
+        for (const char *shape : {"clover", "clover_disk"}) {
+            INFO("petals " << petals << ", shape " << shape);
+            const Outline o = resolve(clover_params(petals, shape));
             REQUIRE(o.rc == 0);
             const Moments m = moments_of(o.xy);
             CHECK(count_radial_peaks(o.xy, m.cx, m.cy) == static_cast<size_t>(petals));
@@ -478,11 +480,11 @@ TEST_CASE("shape.clover_has_one_peak_per_petal_in_both_forms", "[shape]") {
     }
 }
 
-TEST_CASE("shape.clover_through_centre_reaches_the_centre_between_two_petals", "[shape]") {
+TEST_CASE("shape.clover_reaches_the_centre_between_two_petals", "[shape]") {
     // the centroid of a clover is its centre: the outline comes to it (radius 0) between the petals
     for (int petals : {2, 3, 4, 5, 20}) {
         INFO("petals " << petals);
-        const Outline o = resolve(clover_params(petals, "through_centre"));
+        const Outline o = resolve(clover_params(petals, "clover"));
         REQUIRE(o.rc == 0);
         const Moments m = moments_of(o.xy);
         double smallest = 0, largest = 0;
@@ -492,12 +494,12 @@ TEST_CASE("shape.clover_through_centre_reaches_the_centre_between_two_petals", "
     }
 }
 
-TEST_CASE("shape.clover_central_disk_stops_petals_at_one_third_of_the_radius", "[shape]") {
+TEST_CASE("shape.clover_disk_stops_petals_at_one_third_of_the_radius", "[shape]") {
     // the petals end on a central disc of one third of the radius: the smallest distance from the centre is a third
     // of the largest
-    for (int petals : {2, 3, 4, 5, 20}) {
+    for (int petals = 2; petals <= 20; ++petals) {
         INFO("petals " << petals);
-        const Outline o = resolve(clover_params(petals, "central_disk"));
+        const Outline o = resolve(clover_params(petals, "clover_disk"));
         REQUIRE(o.rc == 0);
         const Moments m = moments_of(o.xy);
         double smallest = 0, largest = 0;
@@ -506,17 +508,24 @@ TEST_CASE("shape.clover_central_disk_stops_petals_at_one_third_of_the_radius", "
     }
 }
 
-TEST_CASE("shape.clover_form_defaults_to_through_centre", "[shape]") {
-    // An absent form is through_centre. The former member "sine" is no longer read, so it changes nothing.
-    const Outline absent = resolve(params("clover", "\"petals\":5"));
-    REQUIRE(absent.rc == 0);
-    CHECK(absent.xy == resolve(params("clover", "\"petals\":5,\"form\":\"through_centre\"")).xy);
-    CHECK(absent.xy == resolve(params("clover", "\"petals\":5,\"sine\":true")).xy);
-    CHECK(absent.xy != resolve(params("clover", "\"petals\":5,\"form\":\"central_disk\"")).xy);
-    // the params of a frame carry the form, and never the former member
+TEST_CASE("shape.clover_ignores_the_former_form_member", "[shape]") {
+    // The form member is gone: "clover" is the petals meeting at the centre whatever "form" says, and only
+    // "clover_disk" has the central disc.
+    const Outline plain = resolve(params("clover", "\"petals\":5"));
+    REQUIRE(plain.rc == 0);
+    CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"form\":\"central_disk\"")).xy);
+    CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"sine\":true")).xy);
+    CHECK(plain.xy != resolve(params("clover_disk", "\"petals\":5")).xy);
+    // the params of a frame name the token, and never the former member
     const std::string text = frame_json(params("clover", "\"petals\":5"));
-    CHECK(text.find("\"form\":\"through_centre\"") != std::string::npos);
-    CHECK(text.find("sine") == std::string::npos);
+    CHECK(text.find("\"shape\":\"clover\"") != std::string::npos);
+    CHECK(text.find("\"form\"") == std::string::npos);
+}
+
+TEST_CASE("shape.clover_disk_frame_is_a_polygon_named_by_its_own_token", "[shape]") {
+    const std::string text = frame_json(params("clover_disk", "\"petals\":5"));
+    CHECK(text.find("\"shape\":\"clover_disk\"") != std::string::npos);
+    CHECK(text.find("\"type\":\"polygon\"") != std::string::npos);
 }
 
 TEST_CASE("shape.a_malformed_text_is_refused_and_never_throws", "[shape]") {

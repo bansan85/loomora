@@ -261,7 +261,8 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 | **Heart** | `x = 16 sin³t`, `y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t` |
 | **Drop / teardrop** | `x = a cos t`, `y = b sin t · sinᵐ(t/2)` |
 | **Star** | N points (4 to 12), inner radius r and outer radius R |
-| Clover / rosette | Number of petals n = 2 to 20. Parameter `form`: `through_centre` (default) or `central_disk`. `through_centre`: every petal boundary is made of circle arcs that pass through the centre. `central_disk`: the petal arcs stop at one third of the outer radius and meet a central disc of that radius. The exact construction is in `core/include/loomora_shape.h` |
+| Clover / rosette | Number of petals n = 2 to 20 (token `clover`). Every petal boundary is made of circle arcs that pass through the centre. The exact construction is in `core/include/loomora_shape.h` |
+| Clover with a central disk | Number of petals n = 2 to 20 (token `clover_disk`). The petal arcs stop at one third of the outer radius and meet a central disc of that radius. The exact construction is in `core/include/loomora_shape.h` |
 | Crescent moon | Boolean difference of two offset circles |
 | CSV coordinates | Closed polyline in mm read from a CSV file (x, y), converted to a boundary polygon |
 
@@ -1103,3 +1104,4 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 | 2026-12-13 | V6.8 (no version bump) | §2.3 and §12: the Network section is disabled in the Windows Modern UI (WinUI 3), and the Supports, Images and Spools editors are saved or added when their tab changes or is clicked again, with the reason shown when the input is invalid | Windows Modern UI prototype (`ui/modern/windows-winui3/Prototype/`) |
 | 2026-12-13 | V6.8 (no version bump) | §3.2, §7.1: a new support is white by default, and a new spool is black, with a diameter of 0.1 mm and a length of 1000 m | WinUI 3 prototype, Supports and Spools pages (branch feat/support-pages-ui) |
 | 2026-12-13 | V6.8 (no version bump) | §12: Nails page tabs and buttons (Back and Next on the tab row, arrow back to the list), Generate tab without the summary line, zone and support thumbnails, fill icons and the UI name of the fill grid following the contours | Spec 012 contract `nails-page.md`, WinUI prototype of the Nails page |
+| 2026-12-13 | V6.8 (no version bump) | §3.2: the Clover row is split into two shapes. Clover (token `clover`) passes its petal arcs through the centre, and Clover with a central disk (token `clover_disk`) stops them on a disc of one third of the radius. The parameter `form` is removed | Code change in `core/include/loomora_shape.h` and the WinUI 3 prototype (branch fix/ui-followup) |
