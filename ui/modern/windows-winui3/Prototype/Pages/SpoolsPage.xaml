@@ -8,13 +8,14 @@
     <Page.Resources>
         <!-- The drawing of the spool, its thread in the real colour of the spool. -->
         <DataTemplate x:Key="SpoolItemTemplate">
-            <Grid ColumnSpacing="12">
+            <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <proto:SpoolIcon Thread="{Binding Fill}" Width="40" Height="40" />
+                <proto:SpoolIcon Thread="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
+                                 Height="{StaticResource ListThumbnailSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />

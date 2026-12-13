@@ -10,13 +10,13 @@
         <!-- The outline of a support is solid, in the accent colour, 2 px: the same line as the editor's preview and as the Nail layouts
              pages (DrawingStyle.SupportThickness; XAML cannot read that constant, so the value is kept equal to it). -->
         <DataTemplate x:Key="SupportItemTemplate">
-            <Grid ColumnSpacing="12" Padding="0,6">
+            <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Canvas Width="48" Height="48">
+                <Canvas Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}">
                     <!-- The support is filled with its colour; its outline is the accent colour, or black or white when the accent does not read on it. -->
                     <Polygon Points="{Binding Outline}" Stroke="{Binding OutlineBrush}"
                              StrokeThickness="2" Fill="{Binding FillBrush}" />

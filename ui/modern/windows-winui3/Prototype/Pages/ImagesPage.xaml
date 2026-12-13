@@ -6,13 +6,13 @@
 
     <Page.Resources>
         <DataTemplate x:Key="ImageItemTemplate">
-            <Grid ColumnSpacing="16">
+            <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border Width="56" Height="56" CornerRadius="4"
+                <Border Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}" CornerRadius="4"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                     <Grid>
                         <FontIcon Glyph="&#xE8B9;" FontSize="20"
