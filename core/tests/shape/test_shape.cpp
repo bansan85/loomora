@@ -287,7 +287,9 @@ TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[sha
         {params("star", "\"inner_percent\":99.01"), "inner_percent", true},
         {params("clover", "\"petals\":1"), "petals", true},
         {params("clover", "\"petals\":21"), "petals", true},
-        {params("clover", "\"sine\":\"yes\""), "sine", true},
+        {params("clover", "\"form\":\"sphere\""), "form", true},
+        {params("clover", "\"form\":\"Through_Centre\""), "form", true},
+        {params("clover", "\"form\":7"), "form", true},
         {params("crescent", "\"crescent_percent\":9.99"), "crescent_percent", true},
         {params("crescent", "\"crescent_percent\":100.01"), "crescent_percent", true},
         {params("crescent", "\"offset_percent\":-0.01"), "offset_percent", true},
@@ -359,8 +361,9 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
         params("star", "\"points\":12,\"inner_percent\":99"),
         params("clover", "\"petals\":2"),
         params("clover", "\"petals\":3"),
-        params("clover", "\"petals\":5,\"sine\":true"),
-        params("clover", "\"petals\":20,\"sine\":true"),
+        params("clover", "\"petals\":4,\"form\":\"through_centre\""),
+        params("clover", "\"petals\":5,\"form\":\"central_disk\""),
+        params("clover", "\"petals\":20,\"form\":\"central_disk\""),
         params("crescent", "\"crescent_percent\":10,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":0.5"),
@@ -371,7 +374,7 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
         params("drop", "\"exponent\":4"),
         params("circle", "\"name\":\"" + std::string(256, 'n') + "\",\"background\":\"#aB09fF\""),
         // the members of the other shapes are ignored, whatever their value
-        params("circle", "\"sides\":99,\"points\":0,\"exponent\":-3,\"petals\":\"x\",\"sine\":7"),
+        params("circle", "\"sides\":99,\"points\":0,\"exponent\":-3,\"petals\":\"x\",\"form\":7"),
     };
     for (size_t i = 0; i < sizeof(ok) / sizeof(ok[0]); ++i) {
         INFO("row " << i << ": " << ok[i].substr(0, 160));
@@ -389,18 +392,29 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
 
 namespace {
 
-// The width / height ratio of the ideal clover of `petals` petals, from its curve sampled densely. The outline is
-// stretched to its box, so a box of this ratio scales the outline uniformly.
-double clover_aspect(int petals, bool sine) {
+// The radius of the ideal clover of `petals` petals at polar angle t (loomora_shape.h): the largest petal, and for
+// the central disc at least one third of the radius.
+double clover_radius(int petals, bool central_disk, double t) {
     const double pi = 3.14159265358979323846;
-    const bool odd = petals % 2 == 1;
-    const double period = odd ? pi : 2 * pi;
-    const int steps = 20000;
+    const double alpha = pi / (2 * petals);
+    const double cot = std::cos(alpha) / std::sin(alpha);
+    double rho = 0;
+    for (int k = 0; k < petals; ++k) {
+        const double x = t - 2 * pi * k / petals;
+        rho = std::max(rho, std::cos(x) - cot * std::fabs(std::sin(x)));
+    }
+    return central_disk ? std::max(rho, 1.0 / 3) : rho;
+}
+
+// The width / height ratio of the ideal clover, from its outline sampled densely with every tip among the samples.
+// The outline is stretched to its box, so a box of this ratio scales it uniformly and keeps its distances in proportion.
+double clover_aspect(int petals, bool central_disk) {
+    const double pi = 3.14159265358979323846;
+    const int steps = petals * (20000 / petals);
     double min_x = 1e9, max_x = -1e9, min_y = 1e9, max_y = -1e9;
     for (int i = 0; i < steps; ++i) {
-        const double t = period * i / steps;
-        const double wave = sine ? std::sin(petals * t) : std::cos(petals * t);
-        const double r = odd ? wave : 1 + wave / 2; // the lobes of an even count, see loomora_shape.h
+        const double t = 2 * pi * i / steps;
+        const double r = clover_radius(petals, central_disk, t);
         const double x = r * std::cos(t), y = r * std::sin(t);
         min_x = std::min(min_x, x);
         max_x = std::max(max_x, x);
@@ -410,14 +424,32 @@ double clover_aspect(int petals, bool sine) {
     return (max_x - min_x) / (max_y - min_y);
 }
 
-// The number of peaks of the distance from the centre along the closed outline: a local maximum that is at least
-// 1 % of the largest distance. A clover has one peak per petal (or lobe).
-size_t count_radial_peaks(const std::vector<double> &xy) {
+// The parameters of a clover of `petals` petals and `form`, in a box that keeps the ideal shape in proportion.
+std::string clover_params(int petals, const char *form) {
+    const bool disk = std::string(form) == "central_disk";
+    return params("clover", "\"petals\":" + std::to_string(petals) + ",\"form\":\"" + form + "\",\"width_mm\":" +
+                                std::to_string(200 * clover_aspect(petals, disk)) + ",\"height_mm\":200");
+}
+
+// The smallest and the largest distance from (cx, cy) of the points of the outline.
+void distance_range(const std::vector<double> &xy, double cx, double cy, double &smallest, double &largest) {
+    smallest = 1e9;
+    largest = 0;
+    for (size_t i = 0; i < xy.size() / 2; ++i) {
+        const double d = std::hypot(xy[2 * i] - cx, xy[2 * i + 1] - cy);
+        smallest = std::min(smallest, d);
+        largest = std::max(largest, d);
+    }
+}
+
+// The number of peaks of the distance from (cx, cy) along the closed outline: a local maximum that is at least
+// 1 % of the largest distance. A clover has one peak per petal.
+size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
     const size_t n = xy.size() / 2;
     std::vector<double> d(n);
     double largest = 0;
     for (size_t i = 0; i < n; ++i) {
-        d[i] = std::hypot(xy[2 * i], xy[2 * i + 1]);
+        d[i] = std::hypot(xy[2 * i] - cx, xy[2 * i + 1] - cy);
         largest = std::max(largest, d[i]);
     }
     size_t peaks = 0;
@@ -432,21 +464,59 @@ size_t count_radial_peaks(const std::vector<double> &xy) {
 
 } // namespace
 
-TEST_CASE("shape.clover_draws_the_requested_number_of_petals", "[shape]") {
-    // an odd count is a rose, an even count a curve of lobes: either way the outline has one peak per petal. The
-    // box gets the aspect of the ideal curve, so that the stretch to the box leaves the distances in proportion.
+TEST_CASE("shape.clover_has_one_peak_per_petal_in_both_forms", "[shape]") {
+    // the distances from the centre of the outline have one local maximum per petal, whatever the form
     for (int petals = 2; petals <= 20; ++petals) {
-        for (int sine = 0; sine <= 1; ++sine) {
-            INFO("petals " << petals << (sine ? ", sine" : ", cosine"));
-            std::string extra = "\"petals\":" + std::to_string(petals);
-            if (sine)
-                extra += ",\"sine\":true";
-            extra += ",\"width_mm\":" + std::to_string(200 * clover_aspect(petals, sine != 0)) + ",\"height_mm\":200";
-            const Outline o = resolve(params("clover", extra));
+        for (int disk = 0; disk <= 1; ++disk) {
+            const char *form = disk ? "central_disk" : "through_centre";
+            INFO("petals " << petals << ", form " << form);
+            const Outline o = resolve(clover_params(petals, form));
             REQUIRE(o.rc == 0);
-            CHECK(count_radial_peaks(o.xy) == static_cast<size_t>(petals));
+            const Moments m = moments_of(o.xy);
+            CHECK(count_radial_peaks(o.xy, m.cx, m.cy) == static_cast<size_t>(petals));
         }
     }
+}
+
+TEST_CASE("shape.clover_through_centre_reaches_the_centre_between_two_petals", "[shape]") {
+    // the centroid of a clover is its centre: the outline comes to it (radius 0) between the petals
+    for (int petals : {2, 3, 4, 5, 20}) {
+        INFO("petals " << petals);
+        const Outline o = resolve(clover_params(petals, "through_centre"));
+        REQUIRE(o.rc == 0);
+        const Moments m = moments_of(o.xy);
+        double smallest = 0, largest = 0;
+        distance_range(o.xy, m.cx, m.cy, smallest, largest);
+        CHECK(smallest <= 1e-3);
+        CHECK(largest > 1);
+    }
+}
+
+TEST_CASE("shape.clover_central_disk_stops_petals_at_one_third_of_the_radius", "[shape]") {
+    // the petals end on a central disc of one third of the radius: the smallest distance from the centre is a third
+    // of the largest
+    for (int petals : {2, 3, 4, 5, 20}) {
+        INFO("petals " << petals);
+        const Outline o = resolve(clover_params(petals, "central_disk"));
+        REQUIRE(o.rc == 0);
+        const Moments m = moments_of(o.xy);
+        double smallest = 0, largest = 0;
+        distance_range(o.xy, m.cx, m.cy, smallest, largest);
+        CHECK(smallest / largest == Approx(1.0 / 3).margin(1e-3));
+    }
+}
+
+TEST_CASE("shape.clover_form_defaults_to_through_centre", "[shape]") {
+    // An absent form is through_centre. The former member "sine" is no longer read, so it changes nothing.
+    const Outline absent = resolve(params("clover", "\"petals\":5"));
+    REQUIRE(absent.rc == 0);
+    CHECK(absent.xy == resolve(params("clover", "\"petals\":5,\"form\":\"through_centre\"")).xy);
+    CHECK(absent.xy == resolve(params("clover", "\"petals\":5,\"sine\":true")).xy);
+    CHECK(absent.xy != resolve(params("clover", "\"petals\":5,\"form\":\"central_disk\"")).xy);
+    // the params of a frame carry the form, and never the former member
+    const std::string text = frame_json(params("clover", "\"petals\":5"));
+    CHECK(text.find("\"form\":\"through_centre\"") != std::string::npos);
+    CHECK(text.find("sine") == std::string::npos);
 }
 
 TEST_CASE("shape.a_malformed_text_is_refused_and_never_throws", "[shape]") {

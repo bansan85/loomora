@@ -12,10 +12,11 @@
      "sides"            regular polygon: integer 3 to 12 (default 5)
      "points"           star: integer 4 to 12 (default 5)
      "inner_percent"    star: inner radius, 1 to 99 % of the outer radius (default 50)
-     "petals"           clover: integer 2 to 20, the number of petals (default 3). An odd count n is the rose
-                        r = cos(n t) (sin(n t) with "sine"); an even count is r = 1 + cos(n t) / 2 (or
-                        1 + sin(n t) / 2 with "sine"), a curve of n lobes
-     "sine"             clover: true for the sine curve, false for the cosine curve (default false)
+     "petals"           clover: integer 2 to 20, the number of petals (default 3)
+     "form"             clover: "through_centre" or "central_disk" (default "through_centre"). The petals are circle
+                        arcs in both forms. through_centre: the outline passes the centre between two petals.
+                        central_disk: the petals stop at one third of the radius, and a disc of that radius fills the
+                        middle. Any other value is refused
      "crescent_percent" crescent: radius of the cut-out circle, 10 to 100 % of the outer radius (default 80)
      "offset_percent"   crescent: offset of the cut-out circle, 0 to 100 % (default 50); the two circles must
                         cross: crescent_percent + offset_percent must be above 100

@@ -13,6 +13,22 @@ internal static class ShapeFieldRulesSelfTest
         CheckModuleBounds(failures);
         CheckMessages(failures);
         CheckCrescent(failures);
+        CheckCloverForms(failures);
+    }
+
+    // The form of a clover has no range: the default is through_centre, and the module takes each form with the fewest and
+    // the most petals.
+    private static void CheckCloverForms(List<string> failures)
+    {
+        Expect(failures, new ShapeDetails().Form == CloverForm.ThroughCentre, "clover form: the default must be through_centre");
+        foreach (CloverForm form in Enum.GetValues<CloverForm>())
+        {
+            foreach (int petals in new[] { 2, 20 })
+            {
+                Expect(failures, SupportStore.Resolve(new ShapeSpec("Clover", 200, 200, new ShapeDetails(Petals: petals, Form: form)), null, out _) != null,
+                       "clover form: the module must take " + form + " with " + petals + " petals");
+            }
+        }
     }
 
     // A field with a bound the module takes: the bound is accepted and a value beyond it is refused. The offset of a crescent

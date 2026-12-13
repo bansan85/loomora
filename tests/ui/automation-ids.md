@@ -561,7 +561,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
 | NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (2 to 20) |
-| ComboBox `CurveBox` | `shape.curve-combo` | ComboBox | Curve |
+| ComboBox `FormBox` | `shape.form-combo` | ComboBox | Form of a clover: Through the centre, Central disk |
 | NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |

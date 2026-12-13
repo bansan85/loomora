@@ -23,9 +23,9 @@ using rapidjson::Value;
 
 const double kPi = 3.14159265358979323846;
 const int kCurveSamples = 192;        // circle, ellipse, heart, drop: points of the closed curve
-const int kCloverSamples = 384;       // clover: fewest samples over one period of the curve
-const int kCloverSamplesPerPetal = 40; // clover: samples per petal or lobe (384 is 0.6 % off the area of 20 lobes)
-const double kCloverLobeAmplitude = 0.5; // clover, even count: the lobes add this share of the radius
+const int kCloverSamples = 384;       // clover: fewest samples over the full turn, rounded up to a multiple of the petals
+const int kCloverSamplesPerPetal = 40; // clover: samples per petal and the gap after it
+const double kCloverDiskRadius = 1.0 / 3; // clover, central disk: the radius of the disc the petals stop at
 const int kCornerSteps = 12;          // rounded rectangle: segments of a corner arc
 const int kArcSamples = 192;          // crescent: points of a full circle (an arc takes its share)
 const double kCoordLimit = 1e6;       // a point of a free silhouette, mm
@@ -115,13 +115,23 @@ int integer_at(const Value &obj, const char *name, const std::string &prefix, in
     return static_cast<int>(d);
 }
 
-bool boolean_at(const Value &obj, const char *name, const std::string &prefix, bool deflt) {
-    const Value *v = find(obj, name);
+// The form of a clover: "through_centre" when absent. Any other value is refused, as an unknown shape is.
+CloverForm form_at(const Value &obj, const std::string &prefix) {
+    const Value *v = find(obj, "form");
     if (v == nullptr)
-        return deflt;
-    if (!v->IsBool())
-        refuse("shape.type", join(prefix, name), "must be true or false, found " + type_name(*v));
-    return v->GetBool();
+        return CloverForm::kThroughCentre;
+    if (!v->IsString())
+        refuse("shape.type", join(prefix, "form"), "must be a string, found " + type_name(*v));
+    const std::string token(v->GetString(), v->GetStringLength());
+    if (token == "through_centre")
+        return CloverForm::kThroughCentre;
+    if (token == "central_disk")
+        return CloverForm::kCentralDisk;
+    refuse("shape.token", join(prefix, "form"), "must be one of through_centre, central_disk");
+}
+
+const char *form_token(CloverForm form) {
+    return form == CloverForm::kCentralDisk ? "central_disk" : "through_centre";
 }
 
 bool parse_kind(const std::string &token, Kind &out) {
@@ -262,6 +272,12 @@ std::vector<Point> crescent(double r, double d) {
     return p;
 }
 
+// The radius of a petal at x radians from its axis: cos x - cot(alpha) |sin x|, zero beyond |x| = alpha (the arcs of
+// the petal are circles through the centre). cot_alpha is cot(alpha), alpha = pi / (2 n) for n petals.
+double petal(double x, double cot_alpha) {
+    return std::max(0.0, std::cos(x) - cot_alpha * std::fabs(std::sin(x)));
+}
+
 // The points of the shape in its own units, y downwards.
 std::vector<Point> natural(const Spec &s, double width, double height) {
     std::vector<Point> p;
@@ -309,15 +325,19 @@ std::vector<Point> natural(const Spec &s, double width, double height) {
         break;
     }
     case kClover: {
-        // An odd count n is the rose r = cos(n t) (sin for sine): it closes after pi and draws n petals. An even
-        // count is r = 1 + cos(n t) / 2 over 2 pi: n lobes, because a rose of even order draws 2n petals.
-        const bool odd = s.petals % 2 == 1;
-        const double period = odd ? kPi : 2 * kPi;
-        const int samples = std::max(kCloverSamples, kCloverSamplesPerPetal * s.petals);
+        // The radius is the largest petal (the petals do not overlap), raised to the central disc in that form.
+        // A multiple of n samples puts every tip on a sample: a tip is a corner.
+        const int n = s.petals;
+        const double alpha = kPi / (2 * n);
+        const double cot_alpha = std::cos(alpha) / std::sin(alpha);
+        const double floor_radius = s.form == CloverForm::kCentralDisk ? kCloverDiskRadius : 0;
+        const int samples = n * ((std::max(kCloverSamples, kCloverSamplesPerPetal * n) + n - 1) / n);
         for (int i = 0; i < samples; ++i) {
-            const double t = period * i / samples;
-            const double wave = s.sine ? std::sin(s.petals * t) : std::cos(s.petals * t);
-            const double r = odd ? wave : 1 + kCloverLobeAmplitude * wave;
+            const double t = 2 * kPi * i / samples;
+            double rho = 0;
+            for (int k = 0; k < n; ++k)
+                rho = std::max(rho, petal(t - 2 * kPi * k / n, cot_alpha));
+            const double r = std::max(rho, floor_radius);
             p.push_back(Point(r * std::cos(t), r * std::sin(t)));
         }
         break;
@@ -347,7 +367,8 @@ void refuse(const char *code, const std::string &field, const std::string &why) 
 
 Spec::Spec()
     : kind(kCircle), has_size(true), width_mm(0), height_mm(0), sides(5), points(5), inner_percent(50),
-      petals(3), sine(false), crescent_percent(80), offset_percent(50), corner_percent(0), exponent(1) {}
+      petals(3), form(CloverForm::kThroughCentre), crescent_percent(80), offset_percent(50), corner_percent(0),
+      exponent(1) {}
 
 const char *token_of(Kind kind) { return name_of(kind).token; }
 
@@ -399,7 +420,7 @@ Spec parse_spec(const Value &object, const std::string &prefix) {
         break;
     case kClover:
         s.petals = integer_at(object, "petals", prefix, 2, 20, s.petals);
-        s.sine = boolean_at(object, "sine", prefix, s.sine);
+        s.form = form_at(object, prefix);
         break;
     case kCrescent:
         s.crescent_percent = number_at(object, "crescent_percent", prefix, 10, 100, false, s.crescent_percent);
@@ -555,7 +576,7 @@ void write_params(format::json::JsonWriter &w, const Spec &s, const Placed *plac
     case kClover:
         w.key("petals");
         w.integer(s.petals);
-        w.field_bool("sine", s.sine);
+        w.field_string("form", form_token(s.form));
         break;
     case kCrescent:
         w.field_number("crescent_percent", s.crescent_percent);
