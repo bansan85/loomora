@@ -1,6 +1,6 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
-// of each zone shape, the fit of an outline in a thumbnail, and the nails of the two fill icons. Called by Settings.SelfTest;
-// each failing check is added to the list as a sentence.
+// of each zone shape, the fit of an outline in a thumbnail, and the nails of the two fill icons. Called by Settings.SelfTest.
+// Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -131,7 +131,7 @@ internal static class PlacementIcons
         {
             foreach (double along in new[] { -8.0, -4.0, 0, 4.0, 8.0 })
             {
-                // `across` is the offset between two lines, `along` the step on a line; the lines run from the lower left to the upper right.
+                // `across` is the offset between two lines and `along` the step on a line. The lines run from the lower left to the upper right.
                 if (Math.Sqrt(across * across + along * along) > ShapeRadius - 1.5)
                     continue;
                 nails.Add(new Point(Centre.X + (across + along) / Math.Sqrt(2), Centre.Y + (across - along) / Math.Sqrt(2)));
