@@ -10,6 +10,7 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -42,6 +43,9 @@ public sealed partial class NailsPage
     private const double DefaultMinDistanceMm = 1;
     private const double DefaultGridSpacingMm = 5;
     private const double DefaultMotifStepMm = 5;
+
+    // The side of a placement icon in a fill entry, in px (PlacementIcons draws it in a 36 px square).
+    private const double FillIconSize = 36;
 
     // The kind of the chosen picture: a photograph, solid shapes, or none (no image, or an image with no type).
     private enum PictureKind
@@ -121,7 +125,7 @@ public sealed partial class NailsPage
             FillAvailability availability = AvailabilityOf(fill);
             string label = FillLabel(fill);
             string? reason = availability.Allowed ? null : Capitalized(availability.Reason);
-            UIElement content = RowOf(TextThumbnail(label.Substring(0, 1)), label, StorageBadge(availability.Dependent));
+            UIElement content = RowOf(FillIcon(IconIndexOf(fill)), label, StorageBadge(availability.Dependent));
             entries.Add(EntryOf(fill, label, content, "nails.fill-" + fill, reason));
         }
         Quietly(() =>
@@ -131,6 +135,30 @@ public sealed partial class NailsPage
                 FillBox.Items.Add(entry);
             SelectEntry(FillBox, _fill);
         });
+    }
+
+    // The placement icon of a fill (PlacementIcons.Fill): Outline 0, Edge 1, Density 2, Grid 3, Motif 4, Grid following the contours 5.
+    internal static int IconIndexOf(string fill) => fill switch
+    {
+        FillOutline => 0,
+        FillEdge => 1,
+        FillDensity => 2,
+        FillGrid => 3,
+        FillMotif => 4,
+        FillMesh => 5,
+        _ => throw new ArgumentOutOfRangeException(nameof(fill), fill, "There is no icon for this fill."),
+    };
+
+    // The icon of a fill, centred in a square of ThumbnailSize as the other dropdown thumbnails are, on white as the icons of the Compute page.
+    private static UIElement FillIcon(int placement)
+    {
+        var icon = new Canvas { Width = FillIconSize, Height = FillIconSize, Background = new SolidColorBrush(Microsoft.UI.Colors.White) };
+        PlacementIcons.Fill(icon, placement);
+        var frame = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
+        Canvas.SetLeft(icon, (ThumbnailSize - FillIconSize) / 2);
+        Canvas.SetTop(icon, (ThumbnailSize - FillIconSize) / 2);
+        frame.Children.Add(icon);
+        return frame;
     }
 
     // The first letter in upper case, and no full stop at the end: the form of a help text.

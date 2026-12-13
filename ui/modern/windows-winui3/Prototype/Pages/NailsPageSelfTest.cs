@@ -3,6 +3,7 @@
 // each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -14,7 +15,33 @@ internal static class NailsPageSelfTest
         CheckBackEnablement(failures);
         CheckFit(failures);
         CheckShapeBoxes(failures);
+        CheckFillIcons(failures);
+        CheckIconNails(failures);
     }
+
+    // The icon of each fill, in the order of PlacementIcons: Outline 0, Edge 1, Density 2, Grid 3, Motif 4, Grid following the contours 5.
+    private static void CheckFillIcons(List<string> failures)
+    {
+        Expect(failures, NailsPage.IconIndexOf("outline") == 0, "the Outline fill must use icon 0");
+        Expect(failures, NailsPage.IconIndexOf("edge") == 1, "the Edge fill must use icon 1");
+        Expect(failures, NailsPage.IconIndexOf("density") == 2, "the Density fill must use icon 2");
+        Expect(failures, NailsPage.IconIndexOf("grid") == 3, "the Grid fill must use icon 3");
+        Expect(failures, NailsPage.IconIndexOf("motif") == 4, "the Motif fill must use icon 4");
+        Expect(failures, NailsPage.IconIndexOf("mesh") == 5, "the Grid following the contours fill must use icon 5");
+    }
+
+    // Every icon draws nails, and the two icons added for the motif and the contour grid keep their nails inside the black shape
+    // (centre 18, 18 px, radius 11 px in the 36 px icon). The two icons differ.
+    private static void CheckIconNails(List<string> failures)
+    {
+        for (int placement = 0; placement < 6; placement++)
+            Expect(failures, PlacementIcons.NailPoints(placement).Count > 0, "placement icon " + placement + " must draw nails");
+        Expect(failures, PlacementIcons.NailPoints(4).All(InsideShape), "the motif icon must keep its nails inside the shape");
+        Expect(failures, PlacementIcons.NailPoints(5).All(InsideShape), "the contour icon must keep its nails inside the shape");
+        Expect(failures, !PlacementIcons.NailPoints(4).SequenceEqual(PlacementIcons.NailPoints(5)), "the motif and contour icons must differ");
+    }
+
+    private static bool InsideShape(Point point) => Math.Sqrt(Math.Pow(point.X - 18, 2) + Math.Pow(point.Y - 18, 2)) <= 11;
 
     // A shape thumbnail takes the zone defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
     private static void CheckShapeBoxes(List<string> failures)
