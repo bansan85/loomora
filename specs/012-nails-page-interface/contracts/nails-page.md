@@ -53,7 +53,7 @@ Ids used by the tests that the table above does not list:
 
 - `nails.add-button`: adds a composition (opens the editor on a new one). `nails.composition-list`: the compositions of the list. A `set` on it opens the chosen composition on Source.
 - `nails.zone-list`: the zones of the list. `nails.zone-delete-button`: deletes the chosen zone, refused while a composition uses it.
-- `nails.back-button` and `nails.next-button`: the tab before and the tab after, on the right of the tab row. Back is off on Source. `nails.back-to-the-nails-button`, an arrow above the tabs, returns to the list from any tab.
+- `nails.back-button` and `nails.next-button`: the tab before and the tab after, on the right of the tab row. Back is off on Source. `nails.back-to-the-nails-button`, an arrow at the top of the editor, above the description line and the tabs, returns to the list from any tab.
 - `nails.refusal-text` (live region, assertive): the reason of a refused value, of Generate nails or of Save, beside the control that caused it. It also shows the notice of a fill set to Outline.
 - `nails.zoom-in-button`, `nails.zoom-out-button`, `nails.reset-view-button` and `nails.stage-zoom-text`: the view tools of the stage. Zoom in and out multiply or divide the zoom by 1.25 around the middle of the stage, and reset gives 100 %.
 
