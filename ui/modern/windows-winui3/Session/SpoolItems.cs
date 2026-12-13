@@ -30,6 +30,11 @@ internal static unsafe class SpoolItems
     // Millimetres in a metre: the page types the length in metres, the file holds millimetres.
     internal const double MillimetresPerMetre = 1000;
 
+    // The colour, the diameter (mm) and the length (m) of a new spool: the values the Spools page opens with.
+    internal const string NewColour = "#000000";
+    internal const double NewDiameterMm = 0.1;
+    internal const double NewLengthMetres = 1000;
+
     private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

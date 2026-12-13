@@ -113,13 +113,13 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="16">
                         <Border x:Name="DiameterFrame" Style="{StaticResource FieldFrame}">
-                            <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="0.3"
+                            <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="0.1"
                                    SpinButtonPlacementMode="Compact" Width="160"
                                    AutomationProperties.Name="Spool diameter (mm)"
                                    AutomationProperties.AutomationId="spools.diameter-number" />
                         </Border>
                         <Border x:Name="LengthFrame" Style="{StaticResource FieldFrame}">
-                            <NumberBox x:Name="LengthBox" Header="Length (m)" Value="120"
+                            <NumberBox x:Name="LengthBox" Header="Length (m)" Value="1000"
                                    SpinButtonPlacementMode="Compact" Width="160"
                                    AutomationProperties.Name="Spool length (m)"
                                    AutomationProperties.HelpText="The weaving stops when this length is used up."
