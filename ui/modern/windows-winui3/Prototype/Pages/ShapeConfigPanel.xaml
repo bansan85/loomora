@@ -88,7 +88,7 @@
                 </ComboBoxItem>
                 <ComboBoxItem Tag="Clover" AutomationProperties.Name="Clover">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Style="{StaticResource ShapeIcon}" Data="M 0.8,4.6 A 3.8,3.8 0 1 0 8.4,4.6 A 3.8,3.8 0 1 0 0.8,4.6 Z M 7.6,4.6 A 3.8,3.8 0 1 0 15.2,4.6 A 3.8,3.8 0 1 0 7.6,4.6 Z M 0.8,11.4 A 3.8,3.8 0 1 0 8.4,11.4 A 3.8,3.8 0 1 0 0.8,11.4 Z M 7.6,11.4 A 3.8,3.8 0 1 0 15.2,11.4 A 3.8,3.8 0 1 0 7.6,11.4 Z" />
+                        <Path Style="{StaticResource ShapeIcon}" Data="M 15.20,8.00 L 12.88,8.83 L 10.40,9.11 L 7.92,8.83 L 5.60,8.00 L 5.27,10.15 L 4.31,12.16 L 2.79,13.88 L 0.80,15.20 L 1.13,13.05 L 2.09,11.04 L 3.61,9.32 L 5.60,8.00 L 3.61,6.68 L 2.09,4.96 L 1.13,2.95 L 0.80,0.80 L 2.79,2.12 L 4.31,3.84 L 5.27,5.85 L 5.60,8.00 L 7.92,7.17 L 10.40,6.89 L 12.88,7.17 Z" />
                         <TextBlock Text="Clover" VerticalAlignment="Center" />
                     </StackPanel>
                 </ComboBoxItem>
@@ -257,7 +257,7 @@
                            AutomationProperties.AutomationId="shape.petals-number" />
             </Border>
         </Grid>
-        <Grid x:Name="CurveRow" RowSpacing="4">
+        <Grid x:Name="FormRow" RowSpacing="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -266,12 +266,23 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Curve" Style="{StaticResource FieldLabel}" />
-            <ComboBox x:Name="CurveBox" Grid.Row="1" SelectedIndex="0" MinWidth="160" HorizontalAlignment="Left"
-                      SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Curve"
-                      AutomationProperties.AutomationId="shape.curve-combo">
-                <ComboBoxItem Content="cos(kθ)" />
-                <ComboBoxItem Content="sin(kθ)" />
+            <TextBlock Text="Form" Style="{StaticResource FieldLabel}" />
+            <!-- The thumbnails are the outlines of the two forms from the backend (ShapeConfigPanel.xaml.cs). -->
+            <ComboBox x:Name="FormBox" Grid.Row="1" SelectedIndex="0" MinWidth="240" HorizontalAlignment="Left"
+                      SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Form"
+                      AutomationProperties.AutomationId="shape.form-combo">
+                <ComboBoxItem Tag="through_centre" AutomationProperties.Name="Through the centre">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path x:Name="ThroughCentrePath" Style="{StaticResource ShapeIcon}" />
+                        <TextBlock Text="Through the centre" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ComboBoxItem>
+                <ComboBoxItem Tag="central_disk" AutomationProperties.Name="Central disk">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path x:Name="CentralDiskPath" Style="{StaticResource ShapeIcon}" />
+                        <TextBlock Text="Central disk" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ComboBoxItem>
             </ComboBox>
         </Grid>
         <Grid x:Name="CrescentRow" RowSpacing="4">
