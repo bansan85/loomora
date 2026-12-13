@@ -4,6 +4,7 @@
 // between the stage's fractions and the stored geometry are here too.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -20,7 +21,7 @@ internal static class CompositionStage
     internal static async Task ShowAsync(JobStage stage, ProjectSession session, FrameInfo? frame, LayoutInfo? layout,
                                          ImageItem? image, CompositionParams? stored, Func<bool> current)
     {
-        stage.SetLayoutShapes(frame == null ? NoOutline : OutlineOf(frame), Array.Empty<LayoutNailMm>());
+        stage.SetLayoutShapes(frame == null ? NoOutline : StageOutlineOf(frame), Array.Empty<LayoutNailMm>());
         stage.SetLayoutZone(null);
         if (frame == null || layout == null)
             return;
@@ -30,7 +31,7 @@ internal static class CompositionStage
         SupportOutlineMm zone = await ReadZoneAsync(session, frame, layout.Id);
         if (!current())
             return;
-        stage.SetLayoutShapes(OutlineOf(frame), nails ?? new List<LayoutNailMm>());
+        stage.SetLayoutShapes(StageOutlineOf(frame), nails ?? new List<LayoutNailMm>());
         stage.SetLayoutZone(zone);
         // The offset belongs to the zone (ADR 0038): the zone is drawn at it, whether or not a composition is given.
         stage.LayoutOffsetMm = (layout.Offset.X, layout.Offset.Y);
@@ -129,11 +130,11 @@ internal static class CompositionStage
         double[]? polyline = null;
         ShapeSpec? spec = parameters.ZoneJson == null ? null : SupportStore.ShapeFromParamsJson(parameters.ZoneJson, out polyline);
         double[]? zone = spec == null ? null : SupportStore.Resolve(spec, polyline, out _);
-        return zone == null ? OutlineOf(frame) : PointsOf(zone);
+        return zone == null ? StageOutlineOf(frame) : StagePointsOf(zone);
     }
 
-    // The nails of a layout, read off the UI thread (LayoutStore), as the stage draws them: X to the right and Y as the layout
-    // editor draws it (downwards). Null when they cannot be read.
+    // The nails of a layout, read off the UI thread (LayoutStore): X to the right and Y up in mm, the frame of the placement.
+    // Null when they cannot be read.
     internal static async Task<List<LayoutNailMm>?> ReadNailsAsync(ProjectSession session, uint layout)
     {
         using NailSet? set = await new LayoutStore(session).OpenNailsAsync(layout);
@@ -165,6 +166,15 @@ internal static class CompositionStage
         }
         return new SupportOutlineMm(points);
     }
+
+    // The outline of the support in the frame of the stage: mm, y up, as the nails are (spec 002 FR-015). JobStage draws y up.
+    internal static SupportOutlineMm StageOutlineOf(FrameInfo frame) => StageFrame(OutlineOf(frame));
+
+    // A flat list of x, y pairs of the core (y down) in the frame of the stage (y up).
+    internal static SupportOutlineMm StagePointsOf(double[] flat) => StageFrame(PointsOf(flat));
+
+    private static SupportOutlineMm StageFrame(SupportOutlineMm outline) =>
+        new SupportOutlineMm(outline.Points.Select(point => (point.X, -point.Y)).ToList());
 
     // The points of a flat list of x, y pairs (mm).
     private static SupportOutlineMm PointsOf(double[] flat)

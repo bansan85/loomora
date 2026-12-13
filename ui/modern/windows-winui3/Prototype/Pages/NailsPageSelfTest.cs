@@ -17,6 +17,28 @@ internal static class NailsPageSelfTest
         CheckShapeBoxes(failures);
         CheckFillIcons(failures);
         CheckIconNails(failures);
+        CheckStageOrientation(failures);
+    }
+
+    // The tip of a heart (the point lowest on the support picker) is drawn below the centre on the picker, in a layout thumbnail
+    // and on the Nails stage. The core is y down; the stage takes y up (its nails are in the placement frame) and draws
+    // y as centre - y * scale, so the stage outline is the negated one.
+    private static void CheckStageOrientation(List<string> failures)
+    {
+        double[] heart = SupportStore.Resolve(new ShapeSpec("Heart", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
+        int tip = 0;
+        for (int i = 0; i + 1 < heart.Length; i += 2)
+        {
+            if (heart[i + 1] > heart[2 * tip + 1])
+                tip = i / 2;
+        }
+        double lowest = heart[2 * tip + 1];
+        Expect(failures, lowest > 0, "the tip of the heart must lie below the centre in the core (y down)");
+        Expect(failures, Near(LayoutDrawing.PolylinePoints(heart, 1, 0)[tip].Y, lowest),
+               "a layout thumbnail must draw the heart tip where the picker does");
+        SupportOutlineMm stage = CompositionStage.StagePointsOf(heart);
+        Expect(failures, Near(0 - stage.Points[tip].Y, lowest), "the Nails stage must draw the heart tip where the picker does");
+        Expect(failures, Near(stage.Points[tip].Y, -lowest), "the Nails stage outline must be the core outline with y negated");
     }
 
     // The icon of each fill, in the order of PlacementIcons: Outline 0, Edge 1, Density 2, Grid 3, Motif 4, Grid following the contours 5.

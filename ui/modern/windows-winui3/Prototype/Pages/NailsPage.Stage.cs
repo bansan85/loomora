@@ -27,7 +27,7 @@ public sealed partial class NailsPage
             Stage.SetLayoutZone(null);
             return;
         }
-        SupportOutlineMm outline = CompositionStage.OutlineOf(support);
+        SupportOutlineMm outline = CompositionStage.StageOutlineOf(support);
         SupportOutlineMm? zone;
         List<LayoutNailMm> nails;
         if (_zoneId is int stored)
@@ -51,8 +51,8 @@ public sealed partial class NailsPage
             Stage.LayoutOffsetMm = (OffsetXBox.Value, OffsetYBox.Value);
     }
 
-    // The outline of a new zone centred on the layout origin, in mm, from the shape module (loomora_shape_resolve, y down as the stage
-    // draws it). Null while a box holds no number, or while the size is not positive.
+    // The outline of a new zone centred on the layout origin, in mm, from the shape module (loomora_shape_resolve, in the frame of
+    // the stage: y up, as the nails are). Null while a box holds no number, or while the size is not positive.
     private SupportOutlineMm? NewZoneShape(FrameInfo support)
     {
         ZoneDraft draft = ZoneDraftOf(support);
@@ -60,7 +60,7 @@ public sealed partial class NailsPage
             return null;
         Prototype.ShapeSpec? spec = NailsSession.ShapeOf(draft);
         double[]? flat = spec == null ? null : SupportStore.Resolve(spec, null, out _);
-        return flat == null ? null : new SupportOutlineMm(PointsOf(flat));
+        return flat == null ? null : CompositionStage.StagePointsOf(flat);
     }
 
     // Loads the chosen picture on the stage, or removes it. The adjustments of the controls are applied to it.
