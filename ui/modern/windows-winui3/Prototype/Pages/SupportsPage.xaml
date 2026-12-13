@@ -16,7 +16,8 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Canvas Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}">
+                <Canvas Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}"
+                        Clip="{StaticResource ListThumbnailClip}">
                     <!-- The support is filled with its colour; its outline is the accent colour, or black or white when the accent does not read on it. -->
                     <Polygon Points="{Binding Outline}" Stroke="{Binding OutlineBrush}"
                              StrokeThickness="2" Fill="{Binding FillBrush}" />
