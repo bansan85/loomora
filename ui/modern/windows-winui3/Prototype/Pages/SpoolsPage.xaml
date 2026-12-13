@@ -8,18 +8,20 @@
     <Page.Resources>
         <!-- The drawing of the spool, its thread in the real colour of the spool. -->
         <DataTemplate x:Key="SpoolItemTemplate">
-            <Grid ColumnSpacing="12">
+            <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <proto:SpoolIcon Thread="{Binding Fill}" Width="40" Height="40" />
+                <proto:SpoolIcon Thread="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
+                                 Height="{StaticResource ListThumbnailSize}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Clip="{StaticResource ListThumbnailClip}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
-                <Button Grid.Column="2" Tag="window" Click="SpoolActions_Click" VerticalAlignment="Center"
+                <Button Grid.Column="2" Tag="window" Click="SpoolActions_Click" Tapped="SpoolActions_Tapped" VerticalAlignment="Center"
                         IsEnabled="{Binding CanEdit}"
                         ToolTipService.ToolTip="{Binding ActionsHelp}"
                         AutomationProperties.Name="{Binding ActionsName}"
@@ -60,7 +62,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
 
-                <!-- The list of spools. A row has a "..." menu (Edit and Delete); Add spool opens an empty editor. A click on a row does nothing. -->
+                <!-- The list of spools. A click on a row opens its editor, and its "..." menu has Edit and Delete. Add spool opens an empty editor. -->
                 <StackPanel x:Name="ListPanel" Spacing="24">
                     <TextBlock Text="The spools are the strings that weave the pictures."
                                Style="{StaticResource Lead}"
@@ -71,10 +73,10 @@
                             AutomationProperties.Name="Add spool"
                             AutomationProperties.AutomationId="spools.add-spool-button" />
 
-                    <ListView x:Name="SpoolList" SelectionMode="Single"
+                    <ListView x:Name="SpoolList" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="SpoolList_ItemClick"
                               ItemTemplate="{StaticResource SpoolItemTemplate}"
                               AutomationProperties.Name="Spools"
-                              AutomationProperties.HelpText="Use the … button of a row to edit or delete the spool."
+                              AutomationProperties.HelpText="Click a row, or use its … button to edit or delete the spool."
                               AutomationProperties.AutomationId="spools.spool-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
@@ -113,13 +115,13 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="16">
                         <Border x:Name="DiameterFrame" Style="{StaticResource FieldFrame}">
-                            <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="0.3"
+                            <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="0.1"
                                    SpinButtonPlacementMode="Compact" Width="160"
                                    AutomationProperties.Name="Spool diameter (mm)"
                                    AutomationProperties.AutomationId="spools.diameter-number" />
                         </Border>
                         <Border x:Name="LengthFrame" Style="{StaticResource FieldFrame}">
-                            <NumberBox x:Name="LengthBox" Header="Length (m)" Value="120"
+                            <NumberBox x:Name="LengthBox" Header="Length (m)" Value="1000"
                                    SpinButtonPlacementMode="Compact" Width="160"
                                    AutomationProperties.Name="Spool length (m)"
                                    AutomationProperties.HelpText="The weaving stops when this length is used up."

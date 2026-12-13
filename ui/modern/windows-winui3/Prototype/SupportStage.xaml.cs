@@ -44,6 +44,9 @@ public sealed partial class SupportStage : UserControl
     private readonly List<Drawn> _drawn = new List<Drawn>();
     private SupportOutlineMm? _support;
 
+    // The area the drawing is clipped to, in px: the stage inside the rulers (set by Render).
+    private Rect _frame;
+
     // The colour of the support area (SetSupportColour); white until the page sets the colour of the support.
     private Windows.UI.Color _fill = Microsoft.UI.Colors.White;
     private IReadOnlyList<StageZone> _zones = Array.Empty<StageZone>();
@@ -123,6 +126,8 @@ public sealed partial class SupportStage : UserControl
             return;
         double areaWidth = width - MmRulers.LeftPx;
         double areaHeight = height - MmRulers.TopPx;
+        // A stage narrower than its rulers has an empty frame, never a negative size.
+        _frame = new Rect(MmRulers.LeftPx, MmRulers.TopPx, Math.Max(0, areaWidth), Math.Max(0, areaHeight));
         (double halfWidth, double halfHeight) = HalfExtentMm(_support);
         double fitScale = Math.Max(0.01, Math.Min((areaWidth - 2 * MarginPx) / (2 * halfWidth), (areaHeight - 2 * MarginPx) / (2 * halfHeight)));
         _view.SetBase(fitScale, MmRulers.LeftPx + areaWidth / 2, MmRulers.TopPx + areaHeight / 2);
@@ -130,9 +135,13 @@ public sealed partial class SupportStage : UserControl
         _centreX = _view.CentreX;
         _centreY = _view.CentreY;
 
-        bool drawn = _support != null && _support.Points.Count >= 3;
+        bool hasOutline = _support != null && _support.Points.Count >= 3;
+        PointCollection outline = hasOutline ? Place(_support!, 0, 0) : new PointCollection();
+        // The outline is clipped to the frame, and not drawn when no part of it lies in the frame.
+        bool drawn = hasOutline && StageView.IsVisible(BoundsOf(outline), _frame);
         SupportOutline.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
-        SupportOutline.Points = drawn ? Place(_support!, 0, 0) : new PointCollection();
+        SupportOutline.Points = outline;
+        SupportOutline.Clip = FrameClip();
         DrawZones();
         _rulers.Render(width, height, _centreX, _centreY, _scale);
         ViewTools.Show(_view.Zoom);
@@ -166,6 +175,7 @@ public sealed partial class SupportStage : UserControl
         return points;
     }
 
+    // A zone wholly outside the frame is not drawn. A zone partly outside it is clipped to the frame.
     private void DrawZones()
     {
         foreach (Drawn old in _drawn)
@@ -177,14 +187,9 @@ public sealed partial class SupportStage : UserControl
             if (zone.Outline.Points.Count < 3)
                 continue;
             PointCollection points = Place(zone.Outline, zone.X, zone.Y);
-            double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
-            foreach (Point p in points)
-            {
-                minX = Math.Min(minX, p.X);
-                maxX = Math.Max(maxX, p.X);
-                minY = Math.Min(minY, p.Y);
-                maxY = Math.Max(maxY, p.Y);
-            }
+            Rect bounds = BoundsOf(points);
+            if (!StageView.IsVisible(bounds, _frame))
+                continue;
             var polygon = new Polygon
             {
                 Points = points,
@@ -193,10 +198,28 @@ public sealed partial class SupportStage : UserControl
                 StrokeDashArray = new DoubleCollection { 4, 3 },
                 Fill = new SolidColorBrush(ExclusionFill),
                 IsHitTestVisible = false,
+                Clip = FrameClip(),
             };
             Stage.Children.Insert(index++, polygon);
-            _drawn.Add(new Drawn(polygon, new Rect(minX, minY, maxX - minX, maxY - minY), zone));
+            _drawn.Add(new Drawn(polygon, bounds, zone));
         }
+    }
+
+    // The clip of a drawn shape: the frame, in the coordinates of the stage (the rulers lie outside it).
+    private RectangleGeometry FrameClip() => new RectangleGeometry { Rect = _frame };
+
+    // The smallest rectangle (px) that holds the points.
+    private static Rect BoundsOf(PointCollection points)
+    {
+        double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
+        foreach (Point p in points)
+        {
+            minX = Math.Min(minX, p.X);
+            maxX = Math.Max(maxX, p.X);
+            minY = Math.Min(minY, p.Y);
+            maxY = Math.Max(maxY, p.Y);
+        }
+        return new Rect(minX, minY, maxX - minX, maxY - minY);
     }
 
     // ---- the pointer ----

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -74,15 +75,12 @@ internal sealed class SpoolItem
 
 // The Spools page on the open project: the list is the spools of the project (read from the session), every
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
-// results depend on, through its dependents confirmation. The Edit and Delete items of the "…" menu of a row are the
-// only way to edit or delete a spool (a click on the row does nothing).
+// results depend on, through its dependents confirmation. A click on a row and the Edit item of its "…" menu open the
+// editor. Delete is an item of the menu only.
 public sealed partial class SpoolsPage : Page, IEditorTab
 {
-    // The colour, opacity, diameter (mm) and length (m) of a new spool.
-    private const string DefaultHex = "#F4F4F0";
+    // The opacity of a new spool. Its colour, diameter and length are SpoolItems.NewColour, NewDiameterMm and NewLengthMetres.
     private const double DefaultOpacity = 1;
-    private const double DefaultDiameter = 0.3;
-    private const double DefaultLength = 120;
 
     // A project holds at most this many spools (the requirements, section 7.1).
     private const int MaxSpools = 12;
@@ -105,7 +103,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab
     private uint? _editingId;
 
     // The colour of the editor, as "#RRGGBB", and whether the person chose it (else the spool keeps its own).
-    private string _hex = DefaultHex;
+    private string _hex = SpoolItems.NewColour;
     private bool _colourChanged;
 
     // The diameter and the length the editor showed when it opened: a value left as it was is not written back.
@@ -138,11 +136,24 @@ public sealed partial class SpoolsPage : Page, IEditorTab
             ShowMenu(anchor, spool);
     }
 
+    // A press on the "..." button is not a click on its row (the row would open the editor too).
+    private void SpoolActions_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    // A row opens its editor when its spool can be edited, and while no other operation runs: the same condition as its menu.
+    private bool CanOpen(SpoolItem spool) => spool.CanEdit && !_working;
+
+    // A click on a row opens its editor, as its Edit… item does (OpenEditor).
+    private void SpoolList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is SpoolItem spool && CanOpen(spool))
+            OpenEditor(spool);
+    }
+
     // Opens the menu of a row: Edit… and Delete. Nothing is shown while the row's button is disabled (a light project) or
     // while another operation runs.
     private void ShowMenu(FrameworkElement anchor, SpoolItem spool)
     {
-        if (!spool.CanEdit || _working)
+        if (!CanOpen(spool))
             return;
         var edit = new MenuFlyoutItem { Text = "Edit…" };
         AutomationProperties.SetAutomationId(edit, EditMenuId);
@@ -207,19 +218,19 @@ public sealed partial class SpoolsPage : Page, IEditorTab
 
     // ---- the editor of one spool ----
 
-    // Fills the editor with the spool, or with a new opaque 0.3 mm spool. A new spool has no title, and its save
-    // button is the "+" button named Add spool.
+    // Fills the editor with the spool, or with a new spool that takes the New... values of SpoolItems. A new spool has no
+    // title, and its save button is the "+" button named Add spool.
     private void OpenEditor(SpoolItem? spool)
     {
         _editingId = spool?.Id;
         EditorTitle.Text = spool?.Name ?? string.Empty;
         NameBox.Text = spool?.Name ?? "New spool";
-        SetColour(spool?.Record.Colour ?? DefaultHex);
+        SetColour(spool?.Record.Colour ?? SpoolItems.NewColour);
         _colourChanged = false;
-        DiameterBox.Value = spool != null && spool.Record.DiameterMm > 0 ? spool.Record.DiameterMm : DefaultDiameter;
+        DiameterBox.Value = spool != null && spool.Record.DiameterMm > 0 ? spool.Record.DiameterMm : SpoolItems.NewDiameterMm;
         LengthBox.Value = spool?.Record.AvailableLengthMm is double millimetres
             ? millimetres / SpoolItems.MillimetresPerMetre
-            : DefaultLength;
+            : SpoolItems.NewLengthMetres;
         _loadedDiameter = DiameterBox.Value;
         _loadedLength = LengthBox.Value;
         bool adding = spool == null;
@@ -316,8 +327,8 @@ public sealed partial class SpoolsPage : Page, IEditorTab
 
     private async Task<uint?> SaveNewAsync(string name)
     {
-        double diameter = double.IsNaN(DiameterBox.Value) ? DefaultDiameter : DiameterBox.Value;
-        double length = double.IsNaN(LengthBox.Value) ? DefaultLength : LengthBox.Value;
+        double diameter = double.IsNaN(DiameterBox.Value) ? SpoolItems.NewDiameterMm : DiameterBox.Value;
+        double length = double.IsNaN(LengthBox.Value) ? SpoolItems.NewLengthMetres : LengthBox.Value;
         (SessionResult result, uint id) = await AddAsync(name, _hex, diameter, length);
         if (result.Succeeded)
             return id;

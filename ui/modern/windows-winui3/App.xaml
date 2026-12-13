@@ -36,6 +36,17 @@
                 <Setter Property="BorderThickness" Value="2" />
                 <Setter Property="CornerRadius" Value="4" />
             </Style>
+
+            <!-- The row of the Supports, Images and Spools lists: the same padding and column spacing in each, and one thumbnail
+                 box of ListThumbnailSize px, so that every row is as high as its box. -->
+            <x:Double x:Key="ListThumbnailSize">48</x:Double>
+            <!-- The box of a thumbnail: a drawing is clipped to it, so that no part of it leaves the box (the size of ListThumbnailSize). -->
+            <RectangleGeometry x:Key="ListThumbnailClip" Rect="0,0,48,48" />
+            <Thickness x:Key="ListRowPadding">0,6</Thickness>
+            <Style x:Key="ListRow" TargetType="Grid">
+                <Setter Property="Padding" Value="{StaticResource ListRowPadding}" />
+                <Setter Property="ColumnSpacing" Value="12" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

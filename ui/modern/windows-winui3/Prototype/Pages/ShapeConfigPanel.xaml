@@ -14,7 +14,7 @@
             <Setter Property="StrokeThickness" Value="1.25" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <!-- The label of a field. It is above the field, or on its left (SetLabelsBeside). -->
+        <!-- The label of a field. It is above the field. -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -111,13 +111,17 @@
                    Text="Coordinates come from a CSV file (x, y in mm)." TextWrapping="Wrap"
                    AutomationProperties.AutomationId="shape.free-shape-hint-text" />
 
-        <!-- The size fields: width, diameter or side in the first column, the height beside it when wide, under it when narrow.
-             The first visible field is at the left edge, and only one field of the first column shows. -->
+        <!-- The size fields: the width, the diameter or the side in the first column. The height is beside the width, or under it
+             in the second row (SetSizesSideBySide). Only one field of the first column shows. -->
         <Grid x:Name="SizePanel" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid x:Name="WidthRow" RowSpacing="4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

@@ -265,7 +265,7 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 | Crescent moon | Boolean difference of two offset circles |
 | CSV coordinates | Closed polyline in mm read from a CSV file (x, y), converted to a boundary polygon |
 
-In the support editor, a new support is named after its shape (its name and its size, for instance "Circle 200 mm" or "Rectangle 200 × 120 mm"); the name follows the shape until the person types another one. The preview of the support is drawn on millimetre rulers and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area); the support keeps its position in millimetres and the rulers follow the view, which a reset button brings back to the whole support.
+In the support editor, a new support is named after its shape (its name and its size, for instance "Circle 200 mm" or "Rectangle 200 × 120 mm"). The name follows the shape until the person types another one. A new support is white (#FFFFFF) by default. The preview of the support is drawn on millimetre rulers and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area): the support keeps its position in millimetres and the rulers follow the view, which a reset button brings back to the whole support.
 
 ### 3.3 Import of supports and nails **[P0]**
 - **Tabular nail import** (CSV / TSV / JSON): `id: u32`, `x_mm: f64`, `y_mm: f64`, `diameter_mm: f64`, `type` (`boundary` / `interior`).
@@ -510,7 +510,7 @@ Voice prompts adapt their vocabulary so that they are immediately understandable
 ### 7.1 Palettes
 - CMYK, grayscale (black, charcoal, light gray, white), or a custom palette of up to **12 string colors** (HEX/RGB code, measured opacity).
 - Black/white or colored support.
-- **Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Spools tab offers no palette (CMYK, grayscale or custom); the person adds each spool with its own name and colour, up to 12 spools.
+- **Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Spools tab offers no palette (CMYK, grayscale or custom). The person adds each spool with its own name and colour, up to 12 spools. A new spool is black, with a diameter of 0.1 mm and a length of 1000 m by default.
 
 ### 7.2 Weaving strategies **[P2 for multi-color; both strategies are required]**
 
@@ -1101,3 +1101,4 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 | 2026-12-12 | V6.8 (spec 012, no version bump) | §12: Nails wizard tabs (Source, Zone, Picture, Fill, Options and Generate) with dropdowns, replacing the earlier steps. §2.3: phase of the other UIs for the Nails page set from §15 (Phase 3 or Phase 7) | Spec 012 (`specs/012-nails-page-interface/spec.md`, FR-001 to FR-028), spec 011 (ADR 0044) |
 | 2026-12-13 | V6.8 (no version bump) | §3.2, Clover / rosette row: the odd and even rose and lobes formulas and the sine option replaced by two forms that work for every petal count from 2 to 20, selected by the parameter `form` (`through_centre` by default, or `central_disk`) | Code change in `core/include/loomora_shape.h` (branch feat/clover-form) |
 | 2026-12-13 | V6.8 (no version bump) | §2.3 and §12: the Network section is disabled in the Windows Modern UI (WinUI 3), and the Supports, Images and Spools editors are saved or added when their tab changes or is clicked again, with the reason shown when the input is invalid | Windows Modern UI prototype (`ui/modern/windows-winui3/Prototype/`) |
+| 2026-12-13 | V6.8 (no version bump) | §3.2, §7.1: a new support is white by default, and a new spool is black, with a diameter of 0.1 mm and a length of 1000 m | WinUI 3 prototype, Supports and Spools pages (branch feat/support-pages-ui) |
