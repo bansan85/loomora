@@ -4,7 +4,7 @@
  "tolerances": {
   "centroid_fraction_of_larger_side": 0.005,
   "bbox_mm": 1e-05,
-  "area_tolerance_rel_why": "1e-5: the outline is made of exact vertices (rounded by the backend to 1e-6 mm); 5e-3: a sampled curve (96 to 192 samples; a circle of 96 samples is 7e-4 short)"
+  "area_tolerance_rel_why": "1e-5: the outline is made of exact vertices (rounded by the backend to 1e-6 mm); 5e-3: a sampled curve (96 to 800 samples; a circle of 96 samples is 7e-4 short)"
  },
  "cases": [
   {
@@ -711,17 +711,17 @@
    "area_tolerance_rel": 1e-05
   },
   {
-   "name": "clover 2 cos (minimum)",
+   "name": "clover 2 through_centre (minimum)",
    "params": {
     "shape": "clover",
     "width_mm": 200,
     "height_mm": 200,
     "petals": 2,
-    "sine": false
+    "form": "through_centre"
    },
    "width_mm": 200.0,
    "height_mm": 200.0,
-   "area_mm2": 33321.622036,
+   "area_mm2": 27560.48467,
    "centroid_mm": [
     0.0,
     0.0
@@ -735,19 +735,43 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover 3 cos",
+   "name": "clover 2 central_disk",
+   "params": {
+    "shape": "clover",
+    "width_mm": 200,
+    "height_mm": 200,
+    "petals": 2,
+    "form": "central_disk"
+   },
+   "width_mm": 200.0,
+   "height_mm": 200.0,
+   "area_mm2": 23413.369654,
+   "centroid_mm": [
+    0.0,
+    0.0
+   ],
+   "bbox_mm": [
+    -100.0,
+    -100.0,
+    100.0,
+    100.0
+   ],
+   "area_tolerance_rel": 0.005
+  },
+  {
+   "name": "clover 3 through_centre",
    "params": {
     "shape": "clover",
     "width_mm": 200,
     "height_mm": 200,
     "petals": 3,
-    "sine": false
+    "form": "through_centre"
    },
    "width_mm": 200.0,
    "height_mm": 200.0,
-   "area_mm2": 11422.853115,
+   "area_mm2": 8368.185424,
    "centroid_mm": [
-    -28.0,
+    -33.333333,
     0.0
    ],
    "bbox_mm": [
@@ -759,20 +783,20 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover 3 sin",
+   "name": "clover 3 central_disk",
    "params": {
     "shape": "clover",
     "width_mm": 250,
     "height_mm": 150,
     "petals": 3,
-    "sine": true
+    "form": "central_disk"
    },
    "width_mm": 250.0,
    "height_mm": 150.0,
-   "area_mm2": 10708.924796,
+   "area_mm2": 10900.495477,
    "centroid_mm": [
-    0.0,
-    21.0
+    -41.666667,
+    0.0
    ],
    "bbox_mm": [
     -125.0,
@@ -783,17 +807,17 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover 4 cos",
+   "name": "clover 4 through_centre",
    "params": {
     "shape": "clover",
     "width_mm": 200,
     "height_mm": 200,
     "petals": 4,
-    "sine": false
+    "form": "through_centre"
    },
    "width_mm": 200.0,
    "height_mm": 200.0,
-   "area_mm2": 15707.963268,
+   "area_mm2": 5346.069979,
    "centroid_mm": [
     0.0,
     0.0
@@ -807,17 +831,17 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover 4 sin",
+   "name": "clover 4 central_disk",
    "params": {
     "shape": "clover",
     "width_mm": 250,
     "height_mm": 150,
     "petals": 4,
-    "sine": true
+    "form": "central_disk"
    },
    "width_mm": 250.0,
    "height_mm": 150.0,
-   "area_mm2": 16802.388066,
+   "area_mm2": 7003.1029,
    "centroid_mm": [
     0.0,
     0.0
@@ -831,19 +855,19 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover 5 cos",
+   "name": "clover 5 through_centre",
    "params": {
     "shape": "clover",
     "width_mm": 200,
     "height_mm": 200,
     "petals": 5,
-    "sine": false
+    "form": "through_centre"
    },
    "width_mm": 200.0,
    "height_mm": 200.0,
-   "area_mm2": 9071.096081,
+   "area_mm2": 6167.910172,
    "centroid_mm": [
-    -10.066188,
+    -10.557281,
     0.0
    ],
    "bbox_mm": [
@@ -855,20 +879,20 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover 5 sin",
+   "name": "clover 5 central_disk",
    "params": {
     "shape": "clover",
     "width_mm": 250,
     "height_mm": 150,
     "petals": 5,
-    "sine": true
+    "form": "central_disk"
    },
    "width_mm": 250.0,
    "height_mm": 150.0,
-   "area_mm2": 8504.152576,
+   "area_mm2": 8100.708969,
    "centroid_mm": [
-    0.0,
-    -7.549641
+    -13.196601,
+    0.0
    ],
    "bbox_mm": [
     -125.0,
@@ -879,19 +903,66 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover 20 cos (maximum)",
+   "name": "clover 20 through_centre (maximum)",
    "params": {
     "shape": "clover",
     "width_mm": 200,
     "height_mm": 200,
     "petals": 20,
-    "sine": false
+    "form": "through_centre"
    },
    "width_mm": 200.0,
    "height_mm": 200.0,
-   "area_mm2": 15707.963268,
+   "area_mm2": 5240.297981,
    "centroid_mm": [
     0.0,
+    0.0
+   ],
+   "bbox_mm": [
+    -100.0,
+    -100.0,
+    100.0,
+    100.0
+   ],
+   "area_tolerance_rel": 0.005
+  },
+  {
+   "name": "clover 20 central_disk (maximum)",
+   "params": {
+    "shape": "clover",
+    "width_mm": 200,
+    "height_mm": 200,
+    "petals": 20,
+    "form": "central_disk"
+   },
+   "width_mm": 200.0,
+   "height_mm": 200.0,
+   "area_mm2": 7373.106065,
+   "centroid_mm": [
+    0.0,
+    0.0
+   ],
+   "bbox_mm": [
+    -100.0,
+    -100.0,
+    100.0,
+    100.0
+   ],
+   "area_tolerance_rel": 0.005
+  },
+  {
+   "name": "clover 5 without form (through_centre)",
+   "params": {
+    "shape": "clover",
+    "width_mm": 200,
+    "height_mm": 200,
+    "petals": 5
+   },
+   "width_mm": 200.0,
+   "height_mm": 200.0,
+   "area_mm2": 6167.910172,
+   "centroid_mm": [
+    -10.557281,
     0.0
    ],
    "bbox_mm": [
