@@ -210,14 +210,15 @@ public sealed partial class NailsPage
     // The thumbnail of New zone: a dashed-looking frame with a plus sign.
     private static UIElement NewZoneThumbnail() => TextThumbnail("+");
 
-    // The thumbnail of a picture: its thumbnail of the Images page (64 px at most, cached by the Images page).
-    private static UIElement ImageThumbnail(ImageItem image) => new Image
+    // The thumbnail of a picture: its thumbnail PNG, decoded before the Image takes it. A picture without a thumbnail, or one the
+    // decoder refuses, leaves the frame empty.
+    private static UIElement ImageThumbnail(ImageItem image)
     {
-        Source = image.Thumbnail,
-        Width = ThumbnailSize,
-        Height = ThumbnailSize,
-        Stretch = Stretch.UniformToFill,
-    };
+        var picture = new Image { Width = ThumbnailSize, Height = ThumbnailSize, Stretch = Stretch.UniformToFill };
+        if (image.ThumbnailPng is byte[] png)
+            _ = WhenDecodedAsync(DecodeThumbnailAsync(png), source => picture.Source = source);
+        return picture;
+    }
 
     // The thumbnail of No picture: an empty frame.
     private static UIElement PlaceholderThumbnail() => TextThumbnail(string.Empty);
