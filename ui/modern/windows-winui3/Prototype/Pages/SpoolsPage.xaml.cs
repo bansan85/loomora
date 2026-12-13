@@ -76,7 +76,7 @@ internal sealed class SpoolItem
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. The Edit and Delete items of the "…" menu of a row are the
 // only way to edit or delete a spool (a click on the row does nothing).
-public sealed partial class SpoolsPage : Page
+public sealed partial class SpoolsPage : Page, IEditorTab
 {
     // The colour, opacity, diameter (mm) and length (m) of a new spool.
     private const string DefaultHex = "#F4F4F0";
@@ -92,6 +92,7 @@ public sealed partial class SpoolsPage : Page
     private const string DeleteMenuId = "spools.delete-menu-item";
     private const string ColourHelp = "Opens the colour picker. The spool takes the colour you confirm.";
     private const string LengthHelp = "The weaving stops when this length is used up.";
+    private const string BusyReason = "Another operation is in progress.";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -228,7 +229,7 @@ public sealed partial class SpoolsPage : Page
     }
 
     // The list is the first view; the editor replaces it, with its bar fixed under the title.
-    private void ShowList()
+    public void ShowList()
     {
         _editingId = null;
         EditorBar.Visibility = Visibility.Collapsed;
@@ -270,9 +271,6 @@ public sealed partial class SpoolsPage : Page
         _colourChanged = true;
     }
 
-    // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool
-    // with the name and the values the person changed. A change that results depend on asks first. The name
-    // is the text name of the colour: it is required and kept as typed.
     // The number fields of a spool and their rules (FieldRules).
     private void RegisterFields()
     {
@@ -284,27 +282,11 @@ public sealed partial class SpoolsPage : Page
     {
         if (_working)
             return;
-        string name = NameBox.Text;
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            Notice.Error("Save the spool", "The colour has no name.", "The spool was not saved.",
-                         "Type a name for the colour, then save the spool again.");
-            return;
-        }
-        // A value out of range is not saved: its field is flagged and keeps the value.
-        if (_gate.Check() is string problem)
-        {
-            Notice.Error("Save the spool", problem + ".", "The spool was not saved.", "Correct the field, then save the spool again.");
-            return;
-        }
-
         _working = true;
         try
         {
-            if (_editingId.HasValue)
-                await SaveChangedAsync(_editingId.Value, name);
-            else
-                await SaveNewAsync(name);
+            if (await SaveEditorAsync() != null)
+                ShowList();
         }
         finally
         {
@@ -312,25 +294,42 @@ public sealed partial class SpoolsPage : Page
         }
     }
 
-    private async Task SaveNewAsync(string name)
+    // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool with the name and
+    // the values the person changed. A change that results depend on asks first. The name is the text name of the colour: it is
+    // required and kept as typed. Returns the identifier of the spool the editor shows after the call, or null when the spool is
+    // not saved: the reason is shown then, and the editor keeps its input.
+    private async Task<uint?> SaveEditorAsync()
+    {
+        if (InputProblem() is string problem)
+        {
+            Notice.Error("Save the spool", problem, "The spool was not saved.", "Correct the field, then save the spool again.");
+            return null;
+        }
+        string name = NameBox.Text;
+        if (_editingId is uint id)
+            return await SaveChangedAsync(id, name);
+        return await SaveNewAsync(name);
+    }
+
+    // The reason the editor cannot be saved as it is: no name, or a number field out of range (FieldRules). Null when it can.
+    private string? InputProblem() => string.IsNullOrWhiteSpace(NameBox.Text) ? "The colour has no name" : _gate.Check();
+
+    private async Task<uint?> SaveNewAsync(string name)
     {
         double diameter = double.IsNaN(DiameterBox.Value) ? DefaultDiameter : DiameterBox.Value;
         double length = double.IsNaN(LengthBox.Value) ? DefaultLength : LengthBox.Value;
-        SessionResult result = await AddAsync(name, _hex, diameter, length);
+        (SessionResult result, uint id) = await AddAsync(name, _hex, diameter, length);
         if (result.Succeeded)
-            ShowList();
-        else
-            Failed("Add the spool", result, "Change the spool, then add it again.");
+            return id;
+        Failed("Add the spool", result, "Change the spool, then add it again.");
+        return null;
     }
 
-    private async Task SaveChangedAsync(uint id, string name)
+    private async Task<uint?> SaveChangedAsync(uint id, string name)
     {
         SpoolItem? item = _items.FirstOrDefault(spool => spool.Id == id);
         if (item == null)
-        {
-            ShowList();
-            return;
-        }
+            return id; // the spool is gone: there is nothing to save, and the editor closes
         string? colour = _colourChanged ? _hex : null;
         double? diameter = !double.IsNaN(DiameterBox.Value) && DiameterBox.Value != _loadedDiameter
             ? Math.Round(DiameterBox.Value, 4)
@@ -339,36 +338,93 @@ public sealed partial class SpoolsPage : Page
             ? Math.Round(LengthBox.Value * SpoolItems.MillimetresPerMetre, 3)
             : null;
         if (name == item.Name && colour == null && diameter == null && length == null)
-        {
-            ShowList(); // nothing changed: nothing to write, the project stays as it is
-            return;
-        }
+            return id; // nothing changed: nothing to write, the project stays as it is
 
         string json = SpoolItems.ChangedJson(item.Record, name, colour, null, diameter, length);
         SessionResult result = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindSpool, id, json, confirm),
             Native.KindSpool, id, DependentsChange.Change, "Changing the spool \"" + item.Name + "\"");
         if (result.Succeeded)
+            return id;
+        Failed("Save the spool", result, "Change the spool, then save it again.");
+        return null;
+    }
+
+    // ---- the editor as a tab (IEditorTab, Navigation.cs) ----
+
+    // The tab is left with the editor open: the spool is saved, or added when it is new, and the editor then shows it as the project
+    // holds it. True when the tab can be left: nothing to save, or saved. False keeps the editor and its input, and the reason is
+    // shown. ShowList closes the editor.
+    public bool EditorOpen => EditorPanel.Visibility == Visibility.Visible;
+
+    public async Task<bool> TryLeaveEditorAsync()
+    {
+        if (!EditorOpen)
+            return true;
+        string? refusal = EditorLeave.RefusalOf(HasChanges(), InputProblem(), ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
+        if (refusal != null)
+        {
+            Notice.Error("Save the spool", refusal, "The spool was not saved.",
+                         "Correct the value, or wait for the operation to end, then select the tab again.");
+            return false;
+        }
+        _working = true;
+        uint? id;
+        try
+        {
+            id = await SaveEditorAsync();
+        }
+        finally
+        {
+            _working = false;
+        }
+        if (id == null)
+            return false;
+        RefreshAll();
+        ReopenEditor(id.Value);
+        return true;
+    }
+
+    // True when the editor differs from the project: a new spool always does, a stored one when its name, colour, diameter or
+    // length changed.
+    private bool HasChanges()
+    {
+        if (_editingId is not uint id)
+            return true;
+        SpoolItem? item = _items.FirstOrDefault(spool => spool.Id == id);
+        return item == null || NameBox.Text != item.Name || _colourChanged
+            || DiameterBox.Value != _loadedDiameter || LengthBox.Value != _loadedLength;
+    }
+
+    // Shows the editor of the spool `id` as the project holds it now: the editor of a spool just added edits it.
+    private void ReopenEditor(uint id)
+    {
+        SpoolItem? spool = _items.FirstOrDefault(item => item.Id == id);
+        if (spool == null)
             ShowList();
         else
-            Failed("Save the spool", result, "Change the spool, then save it again.");
+            OpenEditor(spool);
     }
 
     // ---- the list ----
 
     // Adds a spool (length in metres) with the default opacity: the opacity is set on the Compute path page. With no project
     // open, the first spool makes a new project.
-    private static async Task<SessionResult> AddAsync(string name, string colour, double diameterMm, double lengthMetres)
+    // Returns the result, and the identifier of the spool added (0 when none was added).
+    private static async Task<(SessionResult Result, uint Id)> AddAsync(string name, string colour, double diameterMm,
+                                                                         double lengthMetres)
     {
         if (!Session.HasProject)
         {
             SessionResult created = Session.New(ProjectCommands.NewProjectTitle);
             if (!created.Succeeded)
-                return created;
+                return (created, 0);
         }
         string json = SpoolItems.NewJson(name, colour, DefaultOpacity, Math.Round(diameterMm, 4),
                                          Math.Round(lengthMetres * SpoolItems.MillimetresPerMetre, 3));
-        return await Session.EditAsync(editor => Native.EditorAddSpool(editor, json, out _));
+        uint id = 0;
+        SessionResult result = await Session.EditAsync(editor => Native.EditorAddSpool(editor, json, out id));
+        return (result, id);
     }
 
     // Deletes a spool, after the confirmation of the results that use it.
