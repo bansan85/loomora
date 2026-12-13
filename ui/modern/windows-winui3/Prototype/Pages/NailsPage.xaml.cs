@@ -32,7 +32,7 @@ public sealed partial class NailsPage : Page
     private const double RailWidth = 340;
 
     // The tabs in their order. The number is the Tag of the SelectorBarItem.
-    private enum Tab
+    internal enum Tab
     {
         Source,
         Zone,
@@ -332,13 +332,17 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
+    // Back is off on the first tab: the list is reached by the arrow above the tabs.
+    internal static bool CanGoBack(bool wizardOpen, bool busy, Tab tab) => wizardOpen && !busy && tab != Tab.Source;
+
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (_tab == Tab.Source)
-            CloseEditor();
-        else
+        if (CanGoBack(_wizardOpen, _busy, _tab))
             GoTo(_tab - 1);
     }
+
+    // The arrow under the title: back to the list of the Nails page, whatever the tab.
+    private void BackToList_Click(object sender, RoutedEventArgs e) => CloseEditor();
 
     private void Next_Click(object sender, RoutedEventArgs e)
     {
@@ -430,7 +434,8 @@ public sealed partial class NailsPage : Page
         SavedActions.Visibility = VisibleIf(_wizardOpen && _compositionId != null);
         RenameButton.IsEnabled = !_busy;
         DeleteButton.IsEnabled = !_busy;
-        BackButton.IsEnabled = _wizardOpen && !_busy;
+        BackButton.IsEnabled = CanGoBack(_wizardOpen, _busy, _tab);
+        BackToListButton.IsEnabled = _wizardOpen && !_busy;
         NextButton.IsEnabled = _wizardOpen && !_busy && _tab != Tab.Generate;
         AddButton.IsEnabled = !_busy && !_wizardOpen && Session.HasProject;
         DeleteZoneButton.IsEnabled = !_busy && !_wizardOpen && ZoneList.SelectedItem is NailsRow;

@@ -192,6 +192,7 @@ internal sealed class Settings
             HomeRulesSelfTest.Run(failures);
             ShapeFieldRulesSelfTest.Run(failures);
             FieldRulesSelfTest.Run(failures);
+            Prototype.Pages.NailsPageSelfTest.Run(failures);
         }
         catch (Exception exception)
         {
