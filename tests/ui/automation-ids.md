@@ -266,7 +266,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ListView of the zones | `nails.zone-list` | List | Zones (name, support, offset, number of compositions that use the zone) |
 | Button "Delete zone" (under the list of zones) | `nails.zone-delete-button` | Button | Delete zone (refused while a composition uses the zone) |
 | SelectorBar, six items in this order | `nails.tab-source`, `nails.tab-zone`, `nails.tab-picture`, `nails.tab-fill`, `nails.tab-options`, `nails.tab-generate` | SelectorBarItem | Source, Zone, Picture, Fill, Options, Generate. Enabled once the tab is reached (all of them on a saved composition) |
-| Button "Back" | `nails.back-button` | Button | Back: the tab before. On Source, it returns to the list |
+| Button "Back to the nails" (above the tabs) | `nails.back-to-the-nails-button` | Button | Returns to the list of the compositions and zones, from any tab |
+| Button "Back" (right of the tabs) | `nails.back-button` | Button | Back: the tab before. Off on Source |
 | Button "Next" | `nails.next-button` | Button | Next: the tab after |
 | ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
 | ComboBox (Source) | `nails.zone-combo` | ComboBox | Zone: New zone first, then the stored zones of the support, each with its thumbnail and its use (used by N compositions) |
@@ -296,7 +297,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | NumberBox (Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
 | NumberBox (Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
 | TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required before Save |
-| TextBlock (Generate) | `nails.storage-text`, `nails.summary-text` | Text | Storage note of the fill, and summary of the support, zone, picture, fill and number of nails |
+| TextBlock (Generate) | `nails.storage-text` | Text | Storage note of the fill |
 | Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails |
 | Button "Save" (Generate) | `nails.save-button` | Button | Save (enabled after a successful Generate nails and a name) |
 | Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |

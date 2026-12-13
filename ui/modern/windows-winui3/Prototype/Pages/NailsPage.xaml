@@ -15,7 +15,7 @@
         </Grid.RowDefinitions>
 
         <!-- The reason of a refusal, or the outcome of a save or a delete: shown beside the actions, empty when there is none. -->
-        <TextBlock x:Name="RefusalText" Grid.Row="0" Margin="24,8,24,0" Style="{StaticResource Hint}" TextWrapping="Wrap"
+        <TextBlock x:Name="RefusalText" Grid.Row="0" Margin="24,0,24,0" Style="{StaticResource Hint}" TextWrapping="Wrap"
                    AutomationProperties.LiveSetting="Assertive"
                    AutomationProperties.AutomationId="nails.refusal-text" />
 
@@ -63,31 +63,55 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- The editor: the six tabs, the stage and the panel of the chosen tab, then Back and Next. -->
+            <!-- The editor: the arrow back to the list, the six tabs with Back and Next on their right, then the stage and the
+                 panel of the chosen tab. -->
             <ScrollViewer x:Name="WizardScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled" Padding="24,8,24,24">
                 <StackPanel Spacing="24">
-                    <SelectorBar x:Name="TabBar" SelectionChanged="TabBar_SelectionChanged"
-                                 AutomationProperties.Name="Nails tabs">
-                        <SelectorBarItem x:Name="TabSource" Text="Source" Tag="0"
-                                         AutomationProperties.Name="Source"
-                                         AutomationProperties.AutomationId="nails.tab-source" />
-                        <SelectorBarItem x:Name="TabZone" Text="Zone" Tag="1"
-                                         AutomationProperties.Name="Zone"
-                                         AutomationProperties.AutomationId="nails.tab-zone" />
-                        <SelectorBarItem x:Name="TabPicture" Text="Picture" Tag="2"
-                                         AutomationProperties.Name="Picture"
-                                         AutomationProperties.AutomationId="nails.tab-picture" />
-                        <SelectorBarItem x:Name="TabFill" Text="Fill" Tag="3"
-                                         AutomationProperties.Name="Fill"
-                                         AutomationProperties.AutomationId="nails.tab-fill" />
-                        <SelectorBarItem x:Name="TabOptions" Text="Options" Tag="4"
-                                         AutomationProperties.Name="Options"
-                                         AutomationProperties.AutomationId="nails.tab-options" />
-                        <SelectorBarItem x:Name="TabGenerate" Text="Generate" Tag="5"
-                                         AutomationProperties.Name="Generate"
-                                         AutomationProperties.AutomationId="nails.tab-generate" />
-                    </SelectorBar>
+                    <Button x:Name="BackToListButton" HorizontalAlignment="Left" Click="BackToList_Click"
+                            AutomationProperties.Name="Back to the nails"
+                            ToolTipService.ToolTip="Back to the nails"
+                            AutomationProperties.AutomationId="nails.back-to-the-nails-button">
+                        <SymbolIcon Symbol="Back" />
+                    </Button>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <SelectorBar x:Name="TabBar" SelectionChanged="TabBar_SelectionChanged"
+                                     AutomationProperties.Name="Nails tabs">
+                            <SelectorBarItem x:Name="TabSource" Text="Source" Tag="0"
+                                             AutomationProperties.Name="Source"
+                                             AutomationProperties.AutomationId="nails.tab-source" />
+                            <SelectorBarItem x:Name="TabZone" Text="Zone" Tag="1"
+                                             AutomationProperties.Name="Zone"
+                                             AutomationProperties.AutomationId="nails.tab-zone" />
+                            <SelectorBarItem x:Name="TabPicture" Text="Picture" Tag="2"
+                                             AutomationProperties.Name="Picture"
+                                             AutomationProperties.AutomationId="nails.tab-picture" />
+                            <SelectorBarItem x:Name="TabFill" Text="Fill" Tag="3"
+                                             AutomationProperties.Name="Fill"
+                                             AutomationProperties.AutomationId="nails.tab-fill" />
+                            <SelectorBarItem x:Name="TabOptions" Text="Options" Tag="4"
+                                             AutomationProperties.Name="Options"
+                                             AutomationProperties.AutomationId="nails.tab-options" />
+                            <SelectorBarItem x:Name="TabGenerate" Text="Generate" Tag="5"
+                                             AutomationProperties.Name="Generate"
+                                             AutomationProperties.AutomationId="nails.tab-generate" />
+                        </SelectorBar>
+
+                        <!-- Back and Next. Back is off on Source. Next is off on Generate, which has no tab after it. -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <Button x:Name="BackButton" Content="Back" Click="Back_Click"
+                                    AutomationProperties.Name="Back"
+                                    AutomationProperties.AutomationId="nails.back-button" />
+                            <Button x:Name="NextButton" Content="Next" Style="{StaticResource AccentButtonStyle}" Click="Next_Click"
+                                    AutomationProperties.Name="Next"
+                                    AutomationProperties.AutomationId="nails.next-button" />
+                        </StackPanel>
+                    </Grid>
 
                     <Grid x:Name="PageGrid" ColumnSpacing="24" RowSpacing="24">
                         <Grid.ColumnDefinitions>
@@ -315,8 +339,8 @@
                                            AutomationProperties.AutomationId="nails.min-distance-number" />
                             </StackPanel>
 
-                            <!-- Generate: the name, the storage note, the summary, Generate nails (the report), Save, and for a saved
-                                 composition Rename and Delete composition. -->
+                            <!-- Generate: the name, the storage note, Generate nails (the report), Save, and for a saved composition
+                                 Rename and Delete composition. -->
                             <StackPanel x:Name="GeneratePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Generate" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -327,8 +351,6 @@
                                          AutomationProperties.AutomationId="nails.name-box" />
                                 <TextBlock x:Name="StorageText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="nails.storage-text" />
-                                <TextBlock x:Name="SummaryText" TextWrapping="Wrap"
-                                           AutomationProperties.AutomationId="nails.summary-text" />
                                 <Button x:Name="GenerateButton" Content="Generate nails" IsEnabled="False" Click="Generate_Click"
                                         AutomationProperties.Name="Generate nails"
                                         AutomationProperties.AutomationId="nails.generate-button" />
@@ -349,16 +371,6 @@
                             </StackPanel>
                         </StackPanel>
                     </Grid>
-
-                    <!-- Back and Next. Back on Source returns to the list. Next on Generate has no tab after it. -->
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Button x:Name="BackButton" Content="Back" Click="Back_Click"
-                                AutomationProperties.Name="Back"
-                                AutomationProperties.AutomationId="nails.back-button" />
-                        <Button x:Name="NextButton" Content="Next" Style="{StaticResource AccentButtonStyle}" Click="Next_Click"
-                                AutomationProperties.Name="Next"
-                                AutomationProperties.AutomationId="nails.next-button" />
-                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

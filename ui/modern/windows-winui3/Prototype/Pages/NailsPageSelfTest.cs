@@ -1,0 +1,83 @@
+// The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
+// of each zone shape, the fit of an outline in a thumbnail, and the nails of the two fill icons. Called by Settings.SelfTest.
+// Each failing check is added to the list as a sentence.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Windows.Foundation;
+
+namespace Loomora.WinUI.Prototype.Pages;
+
+internal static class NailsPageSelfTest
+{
+    internal static void Run(List<string> failures)
+    {
+        CheckBackEnablement(failures);
+        CheckFit(failures);
+        CheckShapeBoxes(failures);
+        CheckFillIcons(failures);
+        CheckIconNails(failures);
+    }
+
+    // The icon of each fill, in the order of PlacementIcons: Outline 0, Edge 1, Density 2, Grid 3, Motif 4, Grid following the contours 5.
+    private static void CheckFillIcons(List<string> failures)
+    {
+        Expect(failures, NailsPage.IconIndexOf("outline") == 0, "the Outline fill must use icon 0");
+        Expect(failures, NailsPage.IconIndexOf("edge") == 1, "the Edge fill must use icon 1");
+        Expect(failures, NailsPage.IconIndexOf("density") == 2, "the Density fill must use icon 2");
+        Expect(failures, NailsPage.IconIndexOf("grid") == 3, "the Grid fill must use icon 3");
+        Expect(failures, NailsPage.IconIndexOf("motif") == 4, "the Motif fill must use icon 4");
+        Expect(failures, NailsPage.IconIndexOf("mesh") == 5, "the Grid following the contours fill must use icon 5");
+    }
+
+    // Every icon draws nails, and the two icons added for the motif and the contour grid keep their nails inside the black shape
+    // (centre 18, 18 px, radius 11 px in the 36 px icon). The two icons differ.
+    private static void CheckIconNails(List<string> failures)
+    {
+        for (int placement = 0; placement < 6; placement++)
+            Expect(failures, PlacementIcons.NailPoints(placement).Count > 0, "placement icon " + placement + " must draw nails");
+        Expect(failures, PlacementIcons.NailPoints(4).All(InsideShape), "the motif icon must keep its nails inside the shape");
+        Expect(failures, PlacementIcons.NailPoints(5).All(InsideShape), "the contour icon must keep its nails inside the shape");
+        Expect(failures, !PlacementIcons.NailPoints(4).SequenceEqual(PlacementIcons.NailPoints(5)), "the motif and contour icons must differ");
+    }
+
+    private static bool InsideShape(Point point) => Math.Sqrt(Math.Pow(point.X - 18, 2) + Math.Pow(point.Y - 18, 2)) <= 11;
+
+    // A shape thumbnail takes the zone defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
+    private static void CheckShapeBoxes(List<string> failures)
+    {
+        Expect(failures, NailsPage.ShapeBoxOf("circle") == (200, 200), "a circle must be drawn in a 200 mm square");
+        Expect(failures, NailsPage.ShapeBoxOf("square") == (200, 200), "a square must be drawn in a 200 mm square");
+        Expect(failures, NailsPage.ShapeBoxOf("rectangle") == (200, 150), "a rectangle must be drawn in 200 by 150 mm");
+        Expect(failures, NailsPage.ShapeBoxOf("ellipse") == (200, 150), "an ellipse must be drawn in 200 by 150 mm");
+    }
+
+    // A 200 by 150 mm outline in a 40 px square with a 2 px margin: 36 by 27 px (the proportions kept), centred on both axes.
+    private static void CheckFit(List<string> failures)
+    {
+        var rectangle = new (double X, double Y)[] { (-100, -75), (100, -75), (100, 75), (-100, 75) };
+        List<Point> fitted = NailsPage.FitPoints(rectangle, 40, 2);
+        Expect(failures, fitted.Count == 4, "the fit must keep every point of the outline");
+        Expect(failures, Near(fitted[0].X, 2) && Near(fitted[0].Y, 6.5), "the fit must place the top left corner at (2, 6.5)");
+        Expect(failures, Near(fitted[2].X, 38) && Near(fitted[2].Y, 33.5), "the fit must place the bottom right corner at (38, 33.5)");
+        Expect(failures, Near(fitted[2].X - fitted[0].X, 36) && Near(fitted[2].Y - fitted[0].Y, 27),
+               "the fit must draw a 200 by 150 outline as 36 by 27 px");
+    }
+
+    private static bool Near(double read, double expected) => Math.Abs(read - expected) < 1e-9;
+
+    private static void CheckBackEnablement(List<string> failures)
+    {
+        Expect(failures, !NailsPage.CanGoBack(true, false, NailsPage.Tab.Source), "Back must be disabled on the Source step");
+        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Zone), "Back must be enabled on the Zone step");
+        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Generate), "Back must be enabled on the Generate step");
+        Expect(failures, !NailsPage.CanGoBack(true, true, NailsPage.Tab.Zone), "Back must be disabled while a run or a save is pending");
+        Expect(failures, !NailsPage.CanGoBack(false, false, NailsPage.Tab.Zone), "Back must be disabled when no composition is open");
+    }
+
+    private static void Expect(List<string> failures, bool condition, string what)
+    {
+        if (!condition)
+            failures.Add("nails page, " + what);
+    }
+}

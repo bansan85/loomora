@@ -39,11 +39,11 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Picture | Brightness, Contrast, Gamma, Blur, Threshold sliders | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
 | Picture | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
 | Picture | Reset all edits | `nails.reset-edits-button` | none |
-| Fill | Fill ComboBox, six fills with thumbnails | `nails.fill-combo` | availability and reasons by `loomora_placement_check` |
+| Fill | Fill ComboBox, six fills, each with its icon | `nails.fill-combo` | availability and reasons by `loomora_placement_check` |
 | Fill | Density method, motif pattern, motif step, grid spacing | `nails.density-radio`, `nails.density-blue-noise-radio`, `nails.density-voronoi-radio`, `nails.density-poisson-radio`, `nails.motif-radio`, `nails.motif-hatching-radio`, `nails.motif-triangulation-radio`, `nails.motif-step-number`, `nails.grid-spacing-number` | parameters of the placement |
 | Options | Number of nails, nail diameter, minimum distance | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | ranges by `loomora_placement_check` |
 | Generate | Name | `nails.name-box` | name rule of section 3 |
-| Generate | Storage note, summary | `nails.storage-text`, `nails.summary-text` | none |
+| Generate | Storage note | `nails.storage-text` | none |
 | Generate | Generate nails | `nails.generate-button` | `loomora_placement_run` at full size |
 | Generate | Report | `nails.report-text` | the run report |
 | Generate | Save | `nails.save-button` | `loomora_jobs_validate` (name rule), then `loomora_editor_set_compute` |
@@ -53,7 +53,7 @@ Ids used by the tests that the table above does not list:
 
 - `nails.add-button`: adds a composition (opens the editor on a new one). `nails.composition-list`: the compositions of the list. A `set` on it opens the chosen composition on Source.
 - `nails.zone-list`: the zones of the list. `nails.zone-delete-button`: deletes the chosen zone, refused while a composition uses it.
-- `nails.back-button` and `nails.next-button`: the tab before and the tab after. Back on Source returns to the list.
+- `nails.back-button` and `nails.next-button`: the tab before and the tab after, on the right of the tab row. Back is off on Source. `nails.back-to-the-nails-button`, an arrow above the tabs, returns to the list from any tab.
 - `nails.refusal-text` (live region, assertive): the reason of a refused value, of Generate nails or of Save, beside the control that caused it. It also shows the notice of a fill set to Outline.
 - `nails.zoom-in-button`, `nails.zoom-out-button`, `nails.reset-view-button` and `nails.stage-zoom-text`: the view tools of the stage. Zoom in and out multiply or divide the zoom by 1.25 around the middle of the stage, and reset gives 100 %.
 

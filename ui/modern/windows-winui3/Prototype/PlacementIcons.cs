@@ -1,6 +1,6 @@
-// Miniatures of the four placements of the nails, in a 36 × 36 square. The square is the support (the frame of the icon), the
-// black circle is the shape of the picture and is the same in the four, and the dots are the nails at the place of their
-// placement (y down).
+// Miniatures of the placements of the nails, in a 36 × 36 square: 0 outline, 1 edge, 2 density, 3 grid, 4 motif, 5 grid following
+// the contours. The square is the support (the frame of the icon), the black circle is the shape of the picture and is the same in
+// every icon, and the dots are the nails at the place of their placement (y down).
 using System;
 using System.Collections.Generic;
 using Microsoft.UI;
@@ -50,18 +50,23 @@ internal static class PlacementIcons
 
     private static Geometry Nails(int placement)
     {
-        List<Point> nails = placement switch
-        {
-            0 => OnFrame(),
-            1 => OnShape(),
-            2 => Density(),
-            _ => Mesh(),
-        };
         GeometryGroup group = new GeometryGroup();
-        foreach (Point nail in nails)
+        foreach (Point nail in NailPoints(placement))
             group.Children.Add(new EllipseGeometry { Center = nail, RadiusX = NailRadius, RadiusY = NailRadius });
         return group;
     }
+
+    // The centres of the nails of a placement index (0 to 5, see the header). Any other index is a programming error.
+    internal static IReadOnlyList<Point> NailPoints(int placement) => placement switch
+    {
+        0 => OnFrame(),
+        1 => OnShape(),
+        2 => Density(),
+        3 => Mesh(),
+        4 => Hatching(),
+        5 => Contours(),
+        _ => throw new ArgumentOutOfRangeException(nameof(placement), placement, "There are six placement icons."),
+    };
 
     // Evenly along the outline of the support: sixteen nails at the same distance along the frame, corners included.
     private static List<Point> OnFrame()
@@ -116,6 +121,38 @@ internal static class PlacementIcons
                 nails.Add(new Point(Left + i * Side / 3, Top + j * Side / 3));
         }
         return nails;
+    }
+
+    // Along hatching lines across the shape: three lines at 45 degrees, a nail every 4 px on each, kept inside the shape.
+    private static List<Point> Hatching()
+    {
+        var nails = new List<Point>();
+        foreach (double across in new[] { -6.0, 0, 6.0 })
+        {
+            foreach (double along in new[] { -8.0, -4.0, 0, 4.0, 8.0 })
+            {
+                // `across` is the offset between two lines and `along` the step on a line. The lines run from the lower left to the upper right.
+                if (Math.Sqrt(across * across + along * along) > ShapeRadius - 1.5)
+                    continue;
+                nails.Add(new Point(Centre.X + (across + along) / Math.Sqrt(2), Centre.Y + (across - along) / Math.Sqrt(2)));
+            }
+        }
+        return nails;
+    }
+
+    // Along the contours of the shape: two rings inside it, 12 nails on the outer one and 6 on the inner one, at the same angles.
+    private static List<Point> Contours()
+    {
+        var nails = new List<Point>();
+        AddRing(nails, 8.5, 12);
+        AddRing(nails, 4.25, 6);
+        return nails;
+    }
+
+    private static void AddRing(List<Point> nails, double radius, int count)
+    {
+        for (int i = 0; i < count; i++)
+            nails.Add(OnCircle(radius, 2 * Math.PI * i / count));
     }
 
     // The point at an angle of the circle around the centre, with y up (the frame of the nails): the screen y is taken
