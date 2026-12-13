@@ -92,6 +92,12 @@
                         <TextBlock Text="Clover" VerticalAlignment="Center" />
                     </StackPanel>
                 </ComboBoxItem>
+                <ComboBoxItem Tag="Clover with a central disk" AutomationProperties.Name="Clover with a central disk">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Style="{StaticResource ShapeIcon}" Data="M 14.24,8.00 L 12.92,7.39 L 11.52,7.01 L 10.08,6.89 L 8.63,7.01 L 8.43,6.83 L 8.32,6.61 L 8.19,6.41 L 8.04,6.22 L 7.88,6.04 L 7.70,5.88 L 7.51,5.73 L 7.31,5.60 L 7.09,5.49 L 6.87,5.40 L 6.64,5.32 L 6.40,5.27 L 6.16,5.24 L 5.92,5.23 L 5.68,5.24 L 5.42,5.16 L 4.81,3.84 L 3.98,2.66 L 2.95,1.63 L 1.76,0.80 L 1.89,2.24 L 2.27,3.64 L 2.88,4.96 L 3.71,6.14 L 3.65,6.41 L 3.52,6.61 L 3.41,6.83 L 3.32,7.05 L 3.24,7.28 L 3.19,7.52 L 3.16,7.76 L 3.15,8.00 L 3.16,8.24 L 3.19,8.48 L 3.24,8.72 L 3.32,8.95 L 3.41,9.17 L 3.52,9.39 L 3.65,9.59 L 3.71,9.86 L 2.88,11.04 L 2.27,12.36 L 1.89,13.76 L 1.76,15.20 L 2.95,14.37 L 3.98,13.34 L 4.81,12.16 L 5.42,10.84 L 5.68,10.76 L 5.92,10.77 L 6.16,10.76 L 6.40,10.73 L 6.64,10.68 L 6.87,10.60 L 7.09,10.51 L 7.31,10.40 L 7.51,10.27 L 7.70,10.12 L 7.88,9.96 L 8.04,9.78 L 8.19,9.59 L 8.32,9.39 L 8.43,9.17 L 8.63,8.99 L 10.08,9.11 L 11.52,8.99 L 12.92,8.61 Z" />
+                        <TextBlock Text="Clover with a central disk" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ComboBoxItem>
                 <ComboBoxItem Tag="Crescent moon" AutomationProperties.Name="Crescent moon">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Path Style="{StaticResource ShapeIcon}" Data="M 8,1 A 7,7 0 0 0 8,15 A 7.62,7.62 0 0 1 8,1 Z" />
@@ -260,34 +266,6 @@
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals"
                            AutomationProperties.AutomationId="shape.petals-number" />
             </Border>
-        </Grid>
-        <Grid x:Name="FormRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Text="Form" Style="{StaticResource FieldLabel}" />
-            <!-- The thumbnails are the outlines of the two forms from the backend (ShapeConfigPanel.xaml.cs). -->
-            <ComboBox x:Name="FormBox" Grid.Row="1" SelectedIndex="0" MinWidth="240" HorizontalAlignment="Left"
-                      SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Form"
-                      AutomationProperties.AutomationId="shape.form-combo">
-                <ComboBoxItem Tag="through_centre" AutomationProperties.Name="Through the centre">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path x:Name="ThroughCentrePath" Style="{StaticResource ShapeIcon}" />
-                        <TextBlock Text="Through the centre" VerticalAlignment="Center" />
-                    </StackPanel>
-                </ComboBoxItem>
-                <ComboBoxItem Tag="central_disk" AutomationProperties.Name="Central disk">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path x:Name="CentralDiskPath" Style="{StaticResource ShapeIcon}" />
-                        <TextBlock Text="Central disk" VerticalAlignment="Center" />
-                    </StackPanel>
-                </ComboBoxItem>
-            </ComboBox>
         </Grid>
         <Grid x:Name="CrescentRow" RowSpacing="4">
             <Grid.ColumnDefinitions>

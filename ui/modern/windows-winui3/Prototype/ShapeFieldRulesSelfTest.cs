@@ -3,6 +3,7 @@
 // names the field. Called by Settings.SelfTest; each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
+using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -13,22 +14,22 @@ internal static class ShapeFieldRulesSelfTest
         CheckModuleBounds(failures);
         CheckMessages(failures);
         CheckCrescent(failures);
-        CheckCloverForms(failures);
+        CheckCloverShapes(failures);
     }
 
-    // The form of a clover has no range: the default is through_centre, and the module takes each form with the fewest and
-    // the most petals.
-    private static void CheckCloverForms(List<string> failures)
+    // The two clovers take the fewest and the most petals. "Clover with a central disk" is the token clover_disk of the module.
+    private static void CheckCloverShapes(List<string> failures)
     {
-        Expect(failures, new ShapeDetails().Form == CloverForm.ThroughCentre, "clover form: the default must be through_centre");
-        foreach (CloverForm form in Enum.GetValues<CloverForm>())
+        foreach (string shape in new[] { "Clover", "Clover with a central disk" })
         {
             foreach (int petals in new[] { 2, 20 })
             {
-                Expect(failures, SupportStore.Resolve(new ShapeSpec("Clover", 200, 200, new ShapeDetails(Petals: petals, Form: form)), null, out _) != null,
-                       "clover form: the module must take " + form + " with " + petals + " petals");
+                Expect(failures, SupportStore.Resolve(new ShapeSpec(shape, 200, 200, new ShapeDetails(Petals: petals)), null, out _) != null,
+                       shape + ": the module must take " + petals + " petals");
             }
         }
+        Expect(failures, NailsSession.ShapeNameOf("clover_disk") == "Clover with a central disk",
+               "the token clover_disk must be named Clover with a central disk");
     }
 
     // A field with a bound the module takes: the bound is accepted and a value beyond it is refused. The offset of a crescent

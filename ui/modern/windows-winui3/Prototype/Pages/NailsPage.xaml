@@ -63,17 +63,19 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- The editor: the arrow back to the list, the six tabs with Back and Next on their right, then the stage and the
-                 panel of the chosen tab. -->
+            <!-- The editor: the arrow back to the list at the top, as on the Supports, Images and Spools pages, then the description,
+                 the six tabs with Back and Next on their right, the stage and the panel of the chosen tab. -->
             <ScrollViewer x:Name="WizardScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled" Padding="24,8,24,24">
                 <StackPanel Spacing="24">
-                    <Button x:Name="BackToListButton" HorizontalAlignment="Left" Click="BackToList_Click"
+                    <Button x:Name="BackToListButton" Tag="window" HorizontalAlignment="Left" Click="BackToList_Click"
                             AutomationProperties.Name="Back to the nails"
                             ToolTipService.ToolTip="Back to the nails"
                             AutomationProperties.AutomationId="nails.back-to-the-nails-button">
                         <SymbolIcon Symbol="Back" />
                     </Button>
+                    <TextBlock Text="A nail set is a zone with a fill. A zone that a fill stores is shared by every composition that uses it."
+                               Style="{StaticResource Lead}" TextWrapping="Wrap" />
 
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>

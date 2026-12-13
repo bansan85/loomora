@@ -19,9 +19,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
 public sealed partial class SupportsPage : Page, IEditorTab
 {
-    // Two fields share a row (the width and the height of a shape, the X and Y of a zone) when the options column is at least this
-    // wide (px): two 164 px number boxes, their 16 px gap, the padding of the column and the scroll bar. Narrower, they stack.
-    private const double SideBySideMinWidth = 420;
+    // The width of the options column (px) from which two fields of a pair share a row, and the widest the column grows to:
+    // SupportOptionsWidth of App.xaml, the one value of both. Narrower, the fields of a pair stack.
+    internal static double OptionsWidth => (double)Application.Current.Resources["SupportOptionsWidth"];
 
     // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
     private const double TileMinWidth = 144;
@@ -363,11 +363,14 @@ public sealed partial class SupportsPage : Page, IEditorTab
     // Its size changes with the window, and the two-field rows follow it.
     private void OptionsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyFieldLayout(e.NewSize.Width);
 
+    // Whether the two fields of a pair share a row at this width of the options column (px).
+    internal static bool SideBySideAt(double optionsWidth) => optionsWidth >= OptionsWidth;
+
     // The labels stay above their fields. The two fields of a pair (the X and Y of a zone, the width and the height of the shape)
     // share a row when the options column is wide enough, and are one under the other when it is not.
     private void ApplyFieldLayout(double optionsWidth)
     {
-        bool sideBySide = optionsWidth >= SideBySideMinWidth;
+        bool sideBySide = SideBySideAt(optionsWidth);
         Grid.SetRow(ZoneYRow, sideBySide ? 0 : 1);
         Grid.SetColumn(ZoneYRow, sideBySide ? 1 : 0);
         ZoneFields.RowSpacing = sideBySide ? 0 : 16;

@@ -59,7 +59,8 @@ internal sealed class NailsSession
     // for the page, which disables it: this version cannot read a CSV file.
     internal static readonly string[] ZoneShapes =
     {
-        "circle", "ellipse", "rectangle", "square", "regular_polygon", "heart", "drop", "star", "clover", "crescent", "free",
+        "circle", "ellipse", "rectangle", "square", "regular_polygon", "heart", "drop", "star", "clover", "clover_disk", "crescent",
+        "free",
     };
 
     // The shape module's name of each token that a zone can be drawn with (the free token is refused).
@@ -74,6 +75,7 @@ internal sealed class NailsSession
         ["drop"] = "Drop",
         ["star"] = "Star",
         ["clover"] = "Clover",
+        ["clover_disk"] = "Clover with a central disk",
         ["crescent"] = "Crescent moon",
     };
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Independent generator of the shape (outline) reference vectors (spec 004, T048).
 
-For each parameter set of the 11 outline shapes of core/include/loomora_shape.h it computes the expected
+For each parameter set of the 12 outline shapes of core/include/loomora_shape.h it computes the expected
 area, centroid and bounding box of the resolved outline, WITHOUT any code of the C++ backend and without its
 sampling: areas come from closed forms (circle, ellipse, rounded rectangle, regular polygon, star, clover petals
 (circle arcs), heart, lens of two circles, circular segments) and, where no closed form is used, from a polygon of 200,000
@@ -17,8 +17,8 @@ The geometry follows the contract of the module (the shapes of section 3.2 of th
   - rectangle and square are already in mm: only the corner radius (a percentage of the shorter side) matters;
   - the star has `points` points, inner radius `inner_percent` of the outer.
     The clover has `petals` petals (n). The petal at angle x from its axis has radius cos x - cot(alpha) |sin x|
-    with alpha = pi / (2 n). The form `through_centre` (default) takes the largest petal radius, and
-    `central_disk` takes at least 1/3 of the radius.
+    with alpha = pi / (2 n). The clover takes the largest petal radius, and clover_disk takes at least 1/3 of
+    the radius.
     The drop is x = cos t, y = -sin t sin^m(t/2). The crescent is the unit disc minus a disc of
     radius `crescent_percent` % centred `offset_percent` % to the right. The heart is x = 16 sin^3 t,
     y = -(13 cos t - 5 cos 2t - 2 cos 3t - cos 4t).
@@ -57,7 +57,7 @@ TOL_BBOX_MM = 1e-5
 REGULAR = ("circle", "square", "regular_polygon", "star", "crescent")
 
 # The defaults of the parameters a shape does not give (the backend uses the same ones).
-DEFAULTS = {"sides": 5, "points": 5, "inner_percent": 50, "petals": 3, "form": "through_centre",
+DEFAULTS = {"sides": 5, "points": 5, "inner_percent": 50, "petals": 3,
             "crescent_percent": 80, "offset_percent": 50, "corner_percent": 0, "exponent": 1}
 
 
@@ -108,16 +108,14 @@ def cases():
     out.append(case("star 4 points inner 1 (minimum)", "star", 200, 200, points=4, inner_percent=1))
     out.append(case("star 12 points inner 99 (maximum)", "star", 2000, 2000, points=12, inner_percent=99))
     out.append(case("star 7 points inner 38 from 300x200", "star", 300, 200, points=7, inner_percent=38))
-    # clover: 2 to 20 petals, two forms. Without a form the petals meet at the centre.
-    out.append(case("clover 2 through_centre (minimum)", "clover", 200, 200, petals=2, form="through_centre"))
-    out.append(case("clover 2 central_disk", "clover", 200, 200, petals=2, form="central_disk"))
+    # clover: 2 to 20 petals, the petals meet at the centre. clover_disk: the same petals on a central disc.
+    out.append(case("clover 2 (minimum)", "clover", 200, 200, petals=2))
+    out.append(case("clover_disk 2 (minimum)", "clover_disk", 200, 200, petals=2))
     for n in (3, 4, 5):
-        out.append(case("clover %d through_centre" % n, "clover", 200, 200, petals=n, form="through_centre"))
-        out.append(case("clover %d central_disk" % n, "clover", 250, 150, petals=n, form="central_disk"))
-    out.append(case("clover 20 through_centre (maximum)", "clover", 200, 200, petals=20, form="through_centre"))
-    out.append(case("clover 20 central_disk (maximum)", "clover", 200, 200, petals=20, form="central_disk"))
-    out.append({"name": "clover 5 without form (through_centre)",
-                "params": {"shape": "clover", "width_mm": 200, "height_mm": 200, "petals": 5}})
+        out.append(case("clover %d" % n, "clover", 200, 200, petals=n))
+        out.append(case("clover_disk %d" % n, "clover_disk", 250, 150, petals=n))
+    out.append(case("clover 20 (maximum)", "clover", 200, 200, petals=20))
+    out.append(case("clover_disk 20 (maximum)", "clover_disk", 200, 200, petals=20))
     # crescent: inner radius 10 to 100 %, offset 0 to 100 %, the inner circle must cross the outer one
     out.append(case("crescent 80 50", "crescent", 200, 200, crescent_percent=80, offset_percent=50))
     out.append(case("crescent 10 100 (small inner disc)", "crescent", 200, 200,
@@ -234,13 +232,12 @@ def clover_integral(alpha, x_end):
     return (x_end / 2 + s2 / 4 - c * math.sin(x_end) ** 2 + c * c * (x_end / 2 - s2 / 4))
 
 
-def natural_clover(n, form):
+def natural_clover(n, floor):
     """The clover of n petals: the petal at angle x from its axis has radius cos x - cot(alpha) |sin x|,
     alpha = pi / (2 n), zero beyond |x| = alpha (each petal is two circle arcs through the centre). The
-    form `central_disk` takes at least 1/3 of the radius, so its petals stop on a central disc."""
+    radius is at least `floor`: 0 for clover, 1/3 for clover_disk, whose petals stop on a central disc."""
     alpha = math.pi / (2 * n)
     cot = math.cos(alpha) / math.sin(alpha)
-    floor = 1.0 / 3 if form == "central_disk" else 0.0
 
     def pt(t):
         rho = 0.0
@@ -251,7 +248,7 @@ def natural_clover(n, form):
         return (r * math.cos(t), r * math.sin(t))
     # Each petal: 1/2 integral of r^2 over its angles, twice the integral over [0, alpha].
     petal_area = clover_integral(alpha, alpha)
-    if form == "central_disk":
+    if floor > 0:
         # The petal reaches 1/3 at x1 (cos x1 - cot(alpha) sin x1 = 1/3). Inside |x| < x1 the outline is the petal.
         # Outside it is the disc of radius 1/3, over the remaining 2 pi - 2 n x1 radians.
         x1 = math.acos(math.sin(alpha) / 3) - (math.pi / 2 - alpha)
@@ -259,7 +256,7 @@ def natural_clover(n, form):
     else:
         closed = n * petal_area
     nat = numeric_natural(dense_curve(pt, 2 * math.pi))
-    agree("clover area (%s, %d petals)" % (form, n), nat.area, closed, 1e-6)
+    agree("clover area (floor %.3f, %d petals)" % (floor, n), nat.area, closed, 1e-6)
     return Natural(closed, nat.cx, nat.cy, nat.box)
 
 
@@ -365,7 +362,9 @@ def expected(params):
     elif shape == "drop":
         nat, tol = natural_drop(p["exponent"]), TOL_SAMPLED
     elif shape == "clover":
-        nat, tol = natural_clover(p["petals"], p["form"]), TOL_SAMPLED
+        nat, tol = natural_clover(p["petals"], 0.0), TOL_SAMPLED
+    elif shape == "clover_disk":
+        nat, tol = natural_clover(p["petals"], 1.0 / 3), TOL_SAMPLED
     elif shape == "crescent":
         nat, tol = natural_crescent(p["crescent_percent"], p["offset_percent"]), TOL_SAMPLED
     else:

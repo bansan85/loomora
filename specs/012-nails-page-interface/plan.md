@@ -32,7 +32,7 @@ Three additions reach the core. None changes the C API version, and no new funct
 
 **Constraints**: the UI holds no logic (constitution II). The C API changes are additive, and the ABI version stays the same. The backend stays in C++11. A picture for the placement is at most 4096 pixels on a side (`core/include/loomora_placement.h`).
 
-**Scale/Scope**: a project holds several supports, zones and compositions. A zone or a composition holds up to 100,000 nails (spec 011). Eleven zone shapes.
+**Scale/Scope**: a project holds several supports, zones and compositions. A zone or a composition holds up to 100,000 nails (spec 011). Twelve zone shapes.
 
 ## Constitution Check
 
@@ -88,7 +88,7 @@ core/
 └── tests/
     ├── placement/              # circular fit, rectangular fit, absent key, zone name project-wide (tests first)
     ├── format/                 # composition name refused by loomora_jobs_validate (tests first)
-    ├── shape/                  # round trip of the eleven zone shape tokens
+    ├── shape/                  # round trip of the twelve zone shape tokens
     └── bench_nails_preview.cpp # 512 px preview benchmark (run in iteration 3)
 
 ui/modern/windows-winui3/

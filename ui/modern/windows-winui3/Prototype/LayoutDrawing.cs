@@ -54,13 +54,13 @@ internal static class LayoutDrawing
         return points;
     }
 
-    // An outline in mm (flat x, y pairs, origin at the centre of the support) at `scale` px per mm, around `centre` px. The
-    // support, its layout shape and its nails all go through this placement, so that they line up.
+    // An outline in mm (flat x, y pairs with y down, as the core writes them. Origin at the centre of the support) at `scale` px per
+    // mm, around `centre` px. The support and its layout shape go through this placement, so that they line up with the picker.
     internal static PointCollection PolylinePoints(double[] outline, double scale, double centre)
     {
         var points = new PointCollection();
         for (int i = 0; i + 1 < outline.Length; i += 2)
-            points.Add(new Point(centre + outline[i] * scale, centre - outline[i + 1] * scale));
+            points.Add(new Point(centre + outline[i] * scale, centre + outline[i + 1] * scale));
         return points;
     }
 
