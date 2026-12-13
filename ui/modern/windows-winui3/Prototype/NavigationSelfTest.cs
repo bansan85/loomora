@@ -1,6 +1,5 @@
 // The checks of the navigation rules that need no UI: which tab is not available and why, and when an open editor can be
 // left. Called by Settings.SelfTest; each failing check is added to the list as a sentence.
-using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
 

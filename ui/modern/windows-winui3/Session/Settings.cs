@@ -9,6 +9,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json.Serialization;
 using Loomora.WinUI.Prototype;
+using Loomora.WinUI.Prototype.Pages;
 
 namespace Loomora.WinUI.Session;
 
@@ -195,7 +196,7 @@ internal sealed class Settings
             NavigationSelfTest.Run(failures);
             DefaultsSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
-            Prototype.Pages.NailsPageSelfTest.Run(failures);
+            NailsPageSelfTest.Run(failures);
         }
         catch (Exception exception)
         {

@@ -10,7 +10,12 @@ internal static class StageFrameSelfTest
 {
     internal static void Run(List<string> failures)
     {
-        // The frame of a stage: the area inside the rulers, at the left and the top of the stage.
+        CheckVisibility(failures);
+    }
+
+    // The frame of a stage: the area inside the rulers, at the left and the top of the stage.
+    private static void CheckVisibility(List<string> failures)
+    {
         var frame = new Rect(40, 22, 100, 100);
         Expect(failures, StageView.IsVisible(new Rect(60, 40, 10, 10), frame), "a shape inside the frame is drawn");
         Expect(failures, StageView.IsVisible(new Rect(20, 10, 40, 40), frame), "a shape across a corner of the frame is drawn");
