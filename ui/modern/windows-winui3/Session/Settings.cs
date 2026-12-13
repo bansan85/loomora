@@ -193,6 +193,7 @@ internal sealed class Settings
             ShapeFieldRulesSelfTest.Run(failures);
             FieldRulesSelfTest.Run(failures);
             DefaultsSelfTest.Run(failures);
+            StageFrameSelfTest.Run(failures);
         }
         catch (Exception exception)
         {
