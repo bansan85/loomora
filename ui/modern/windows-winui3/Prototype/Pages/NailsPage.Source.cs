@@ -180,6 +180,7 @@ public sealed partial class NailsPage
         ShowFills();
         ShowParameters();
         ShowPicture();
+        ShowShapeItems();
         Changed();
         if (reason != null)
             ShowRefusal($"Fill set to Outline. {FillLabel(previous)} {NoticeReason()}.");

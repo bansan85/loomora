@@ -13,6 +13,16 @@ internal static class NailsPageSelfTest
     {
         CheckBackEnablement(failures);
         CheckFit(failures);
+        CheckShapeBoxes(failures);
+    }
+
+    // A shape thumbnail takes the zone defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
+    private static void CheckShapeBoxes(List<string> failures)
+    {
+        Expect(failures, NailsPage.ShapeBoxOf("circle") == (200, 200), "a circle must be drawn in a 200 mm square");
+        Expect(failures, NailsPage.ShapeBoxOf("square") == (200, 200), "a square must be drawn in a 200 mm square");
+        Expect(failures, NailsPage.ShapeBoxOf("rectangle") == (200, 150), "a rectangle must be drawn in 200 by 150 mm");
+        Expect(failures, NailsPage.ShapeBoxOf("ellipse") == (200, 150), "an ellipse must be drawn in 200 by 150 mm");
     }
 
     // A 200 by 150 mm outline in a 40 px square with a 2 px margin: 36 by 27 px (the proportions kept), centred on both axes.

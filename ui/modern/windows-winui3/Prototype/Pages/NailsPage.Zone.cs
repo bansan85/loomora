@@ -5,11 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -139,23 +141,30 @@ public sealed partial class NailsPage
     };
 
     // The Shape dropdown: thumbnails only, each with its accessible name. CSV coordinates is disabled with its reason. The entries are
-    // built once: the selection follows the shape of the editor.
+    // rebuilt on each call, so that every thumbnail shows the picture chosen in the Source step. The selection follows the shape.
     private void ShowShapeItems()
     {
-        if (ShapeBox.Items.Count == 0)
+        Task<BitmapImage?>? picture = ChosenImage?.ThumbnailPng is byte[] png ? DecodeThumbnailAsync(png) : null;
+        var entries = new List<ComboBoxItem>();
+        foreach ((string token, string label) in ShapeEntries)
         {
-            Quietly(() =>
-            {
-                foreach ((string token, string label) in ShapeEntries)
-                {
-                    bool csv = token == ShapeCsv;
-                    ShapeBox.Items.Add(EntryOf(token, label, ShapeThumbnail(token), "nails.shape-" + token.Replace('_', '-'),
-                        csv ? CsvReason : null));
-                }
-            });
+            bool csv = token == ShapeCsv;
+            entries.Add(EntryOf(token, label, ShapeThumbnail(token, picture), "nails.shape-" + token.Replace('_', '-'),
+                csv ? CsvReason : null));
         }
-        Quietly(() => SelectEntry(ShapeBox, _shape));
+        Quietly(() =>
+        {
+            ShapeBox.Items.Clear();
+            foreach (ComboBoxItem entry in entries)
+                ShapeBox.Items.Add(entry);
+            SelectEntry(ShapeBox, _shape);
+        });
     }
+
+    // The box a shape is drawn in, in mm: a circle and a square take one side, the other shapes the width and the height of a new zone.
+    internal static (double Width, double Height) ShapeBoxOf(string token) => token is ShapeCircle or ShapeSquare
+        ? (DefaultZoneSizeMm, DefaultZoneSizeMm)
+        : (DefaultZoneSizeMm, DefaultZoneHeightMm);
 
     private void ShapeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -188,16 +197,17 @@ public sealed partial class NailsPage
 
     // ---- thumbnails ----
 
-    // A thumbnail of a zone shape: the outline of the shape module, drawn as a polygon.
-    private static UIElement ShapeThumbnail(string token)
+    // A thumbnail of a zone shape: the outline of the shape module in its box (ShapeBoxOf), filled with the picture when one is given.
+    private static UIElement ShapeThumbnail(string token, Task<BitmapImage?>? picture)
     {
         if (token == ShapeCsv)
             return TextThumbnail("CSV");
         string? name = NailsSession.ShapeNameOf(token);
         if (name == null)
             return TextThumbnail(token);
-        var spec = new ShapeSpec(name, ThumbnailSize, ThumbnailSize, new ShapeDetails());
-        return OutlineThumbnail(PointsOf(SupportStore.Resolve(spec, null, out _)));
+        (double width, double height) = ShapeBoxOf(token);
+        var spec = new ShapeSpec(name, width, height, new ShapeDetails());
+        return OutlineThumbnail(PointsOf(SupportStore.Resolve(spec, null, out _)), picture);
     }
 
     // The thumbnail of a stored zone: the outline of its shape.
@@ -238,24 +248,27 @@ public sealed partial class NailsPage
         },
     };
 
-    // An outline drawn in a square of ThumbnailSize pixels, scaled to fit with a margin.
-    internal static UIElement OutlineThumbnail(IReadOnlyList<(double X, double Y)> points)
+    // An outline in a square of ThumbnailSize pixels, with its proportions and centred. Its fill is light gray, or the picture when one
+    // is given. The picture is the fill of the outline, so it is clipped to the outline (UIElement.Clip takes a rectangle only).
+    internal static UIElement OutlineThumbnail(IReadOnlyList<(double X, double Y)> points, Task<BitmapImage?>? picture = null)
     {
         var canvas = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
         if (points.Count < 3)
             return canvas;
-        double minX = points.Min(point => point.X);
-        double minY = points.Min(point => point.Y);
-        double span = Math.Max(Math.Max(points.Max(point => point.X) - minX, points.Max(point => point.Y) - minY), 1e-9);
-        double scale = (ThumbnailSize - 4) / span;
         var polygon = new Polygon
         {
             Stroke = new SolidColorBrush(Microsoft.UI.Colors.Gray),
             StrokeThickness = 1.5,
             Fill = new SolidColorBrush(Microsoft.UI.Colors.LightGray),
         };
-        foreach ((double x, double y) in points)
-            polygon.Points.Add(new Windows.Foundation.Point(2 + (x - minX) * scale, 2 + (y - minY) * scale));
+        if (picture != null)
+        {
+            var brush = new ImageBrush { Stretch = Stretch.UniformToFill };
+            polygon.Fill = brush;
+            _ = WhenDecodedAsync(picture, source => brush.ImageSource = source);
+        }
+        foreach (Windows.Foundation.Point point in FitPoints(points, ThumbnailSize, ThumbnailMargin))
+            polygon.Points.Add(point);
         canvas.Children.Add(polygon);
         return canvas;
     }
