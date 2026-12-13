@@ -339,8 +339,8 @@
                                            AutomationProperties.AutomationId="nails.min-distance-number" />
                             </StackPanel>
 
-                            <!-- Generate: the name, the storage note, the summary, Generate nails (the report), Save, and for a saved
-                                 composition Rename and Delete composition. -->
+                            <!-- Generate: the name, the storage note, Generate nails (the report), Save, and for a saved composition
+                                 Rename and Delete composition. -->
                             <StackPanel x:Name="GeneratePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Generate" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -351,8 +351,6 @@
                                          AutomationProperties.AutomationId="nails.name-box" />
                                 <TextBlock x:Name="StorageText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="nails.storage-text" />
-                                <TextBlock x:Name="SummaryText" TextWrapping="Wrap"
-                                           AutomationProperties.AutomationId="nails.summary-text" />
                                 <Button x:Name="GenerateButton" Content="Generate nails" IsEnabled="False" Click="Generate_Click"
                                         AutomationProperties.Name="Generate nails"
                                         AutomationProperties.AutomationId="nails.generate-button" />

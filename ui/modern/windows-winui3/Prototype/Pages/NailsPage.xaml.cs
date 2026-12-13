@@ -440,7 +440,6 @@ public sealed partial class NailsPage : Page
         AddButton.IsEnabled = !_busy && !_wizardOpen && Session.HasProject;
         DeleteZoneButton.IsEnabled = !_busy && !_wizardOpen && ZoneList.SelectedItem is NailsRow;
         StorageText.Text = StorageNote(_fill);
-        ShowSummary();
     }
 
     // The tabs: each is enabled once the tab before it has been reached. The tab shown is selected. A disabled tab

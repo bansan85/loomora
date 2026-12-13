@@ -92,7 +92,7 @@ public sealed partial class NailsPage
     // A fill whose nails depend on the picture: they are recomputed from the composition and never stored.
     private static bool IsDependentFill(string fill) => fill is FillEdge or FillDensity or FillMotif or FillMesh;
 
-    // The names of the fills as the page shows them (the Fill dropdown and the summary).
+    // The names of the fills as the page shows them (the Fill dropdown and the list of compositions).
     private static string FillLabel(string fill) => fill switch
     {
         "" => "none",
@@ -248,18 +248,6 @@ public sealed partial class NailsPage
         UpdateNameNotice();
         ApplyState();
     }
-
-    // The summary of the composition: its support, zone, picture, fill and number of nails.
-    private void ShowSummary()
-    {
-        string zone = _zoneId is int zoneId ? ZoneName(zoneId) : _zoneName;
-        SummaryText.Text = $"Support: {ChosenFrame?.Name ?? "none"}. Zone: {zone}. Picture: {ImageNameOf(_imageId)}. " +
-                           $"Fill: {FillLabel(_fill)}. Number of nails: {Whole(CountBox).ToString(CultureInfo.InvariantCulture)}.";
-    }
-
-    private string ImageNameOf(uint? imageId) => imageId is uint id
-        ? _images.FirstOrDefault(image => image.Id == id)?.Name ?? "unknown picture"
-        : "no picture";
 
     // A whole number of a number box, clamped to the int range (the core refuses the out-of-range values).
     private static int Whole(NumberBox box) => (int)Math.Round(Math.Clamp(box.Value, int.MinValue, int.MaxValue));

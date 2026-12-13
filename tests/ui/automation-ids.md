@@ -297,7 +297,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | NumberBox (Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
 | NumberBox (Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
 | TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required before Save |
-| TextBlock (Generate) | `nails.storage-text`, `nails.summary-text` | Text | Storage note of the fill, and summary of the support, zone, picture, fill and number of nails |
+| TextBlock (Generate) | `nails.storage-text` | Text | Storage note of the fill |
 | Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails |
 | Button "Save" (Generate) | `nails.save-button` | Button | Save (enabled after a successful Generate nails and a name) |
 | Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
