@@ -139,7 +139,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
         PointsBox.Value = d.Points;
         InnerBox.Value = d.InnerPercent;
         PetalsBox.Value = d.Petals;
-        FormBox.SelectedIndex = d.Form == CloverForm.CentralDisk ? 1 : 0;
         CrescentBox.Value = d.CrescentPercent;
         OffsetBox.Value = d.OffsetPercent;
         CornerBox.Value = d.CornerPercent;
@@ -225,8 +224,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
             return;
         string shape = CurrentShape();
         ShowFields(shape);
-        if (shape == "Clover")
-            ShowFormThumbnails();
         Problem = _gate.Check();
         if (Problem == null)
             _lastValid = ReadSpec();
@@ -238,7 +235,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         return ShapeBox != null && WidthBox != null && HeightBox != null && DiameterBox != null && SideBox != null
             && SizePanel != null && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null
-            && FormBox != null && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
+            && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
             && FreeShapeHint != null;
     }
 
@@ -283,7 +280,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
             Points: Whole(PointsBox, d.Points),
             InnerPercent: Number(InnerBox, d.InnerPercent),
             Petals: Whole(PetalsBox, d.Petals),
-            Form: FormBox != null && FormBox.SelectedIndex == 1 ? CloverForm.CentralDisk : CloverForm.ThroughCentre,
             CrescentPercent: Number(CrescentBox, d.CrescentPercent),
             OffsetPercent: Number(OffsetBox, d.OffsetPercent),
             CornerPercent: Number(CornerBox, d.CornerPercent),
@@ -311,8 +307,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         ShowField(SidesRow, SidesFrame, shape == "Regular polygon");
         ShowField(PointsRow, PointsFrame, shape == "Star");
         ShowField(InnerRow, InnerFrame, shape == "Star");
-        ShowField(PetalsRow, PetalsFrame, shape == "Clover");
-        FormRow.Visibility = Show(shape == "Clover");
+        ShowField(PetalsRow, PetalsFrame, IsClover(shape));
         ShowField(CrescentRow, CrescentFrame, shape == "Crescent moon");
         ShowField(OffsetRow, OffsetFrame, shape == "Crescent moon");
         ShowField(CornerRow, CornerFrame, shape == "Rectangle" || shape == "Square");
@@ -326,43 +321,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         row.Visibility = frame.Visibility = Show(shown);
     }
 
-    // The thumbnail of each form: its outline from the backend, with the petals of the panel.
-    private void ShowFormThumbnails()
-    {
-        int petals = Whole(PetalsBox, new ShapeDetails().Petals);
-        ThroughCentrePath.Data = FormOutline(CloverForm.ThroughCentre, petals);
-        CentralDiskPath.Data = FormOutline(CloverForm.CentralDisk, petals);
-    }
-
-    // The outline of a clover form as a closed path in the 16 by 16 box of the pictograms. It is resolved at the default
-    // size, so its box is square and one scale keeps its proportions. An empty path when the backend refuses the petals.
-    private static PathGeometry FormOutline(CloverForm form, int petals)
-    {
-        var geometry = new PathGeometry();
-        double[]? xy = SupportStore.Resolve(new ShapeSpec("Clover", DefaultSize, DefaultSize, new ShapeDetails(Petals: petals, Form: form)), null, out _);
-        if (xy == null || xy.Length < 6)
-            return geometry;
-        double minX = xy[0], maxX = xy[0], minY = xy[1], maxY = xy[1];
-        for (int i = 2; i + 1 < xy.Length; i += 2)
-        {
-            minX = Math.Min(minX, xy[i]);
-            maxX = Math.Max(maxX, xy[i]);
-            minY = Math.Min(minY, xy[i + 1]);
-            maxY = Math.Max(maxY, xy[i + 1]);
-        }
-        double scale = 14.4 / Math.Max(maxX - minX, maxY - minY);
-        var figure = new PathFigure { IsClosed = true };
-        for (int i = 0; i + 1 < xy.Length; i += 2)
-        {
-            var point = new Point(0.8 + (xy[i] - minX) * scale, 0.8 + (xy[i + 1] - minY) * scale);
-            if (i == 0)
-                figure.StartPoint = point;
-            else
-                figure.Segments.Add(new LineSegment { Point = point });
-        }
-        geometry.Figures.Add(figure);
-        return geometry;
-    }
+    // The two clovers have the petals field: "Clover" and "Clover with a central disk".
+    private static bool IsClover(string shape) => shape is "Clover" or "Clover with a central disk";
 
     // The shape and the values of the fields as they are now, without a check.
     private ShapeSpec ReadSpec()

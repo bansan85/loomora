@@ -27,7 +27,7 @@ internal static unsafe class SupportStore
     {
         ("Circle", "circle"), ("Ellipse", "ellipse"), ("Rectangle", "rectangle"), ("Square", "square"),
         ("Regular polygon", "regular_polygon"), ("Heart", "heart"), ("Drop", "drop"), ("Star", "star"),
-        ("Clover", "clover"), ("Crescent moon", "crescent"), (FreeSilhouette, "free"),
+        ("Clover", "clover"), ("Clover with a central disk", "clover_disk"), ("Crescent moon", "crescent"), (FreeSilhouette, "free"),
     };
 
     // ---- reading the frames ----
@@ -170,7 +170,6 @@ internal static unsafe class SupportStore
                 Points: (int?)Number(parameters, "points") ?? d.Points,
                 InnerPercent: Number(parameters, "inner_percent") ?? d.InnerPercent,
                 Petals: (int?)Number(parameters, "petals") ?? d.Petals,
-                Form: Text(parameters, "form") == "central_disk" ? CloverForm.CentralDisk : CloverForm.ThroughCentre,
                 CrescentPercent: Number(parameters, "crescent_percent") ?? d.CrescentPercent,
                 OffsetPercent: Number(parameters, "offset_percent") ?? d.OffsetPercent,
                 CornerPercent: Number(parameters, "corner_percent") ?? d.CornerPercent,
@@ -233,9 +232,6 @@ internal static unsafe class SupportStore
         }
         return null;
     }
-
-    // The token of a clover form in the parameters of a shape (core/include/loomora_shape.h "form").
-    private static string FormToken(CloverForm form) => form == CloverForm.CentralDisk ? "central_disk" : "through_centre";
 
     private static string TokenOf(string name)
     {
@@ -406,8 +402,8 @@ internal static unsafe class SupportStore
                 writer.WriteNumber("inner_percent", d.InnerPercent);
                 break;
             case "Clover":
+            case "Clover with a central disk":
                 writer.WriteNumber("petals", d.Petals);
-                writer.WriteString("form", FormToken(d.Form));
                 break;
             case "Crescent moon":
                 writer.WriteNumber("crescent_percent", d.CrescentPercent);

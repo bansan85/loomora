@@ -32,7 +32,7 @@ The Nails page keeps its list of zones and compositions. A new item opens a wiza
 |---|---|
 | `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml` and `NailsPage.*.cs` | Rebuilt for six tabs, dropdowns and picture controls. |
 | `tests/ui/scenarios/nails-wizard-steps.json`, `tests/ui/automation-ids.md`, `tools/gen_ui_scenarios.py` | Rewritten for the six tabs and the new ids. |
-| Zone geometry of the core (`core/src/placement/`) | Accepts a zone of each of the eleven shapes (FR-009). |
+| Zone geometry of the core (`core/src/placement/`) | Accepts a zone of each of the twelve shapes (FR-009). |
 | `.loomora` schema `compute.schema.json` and `tools/check_loomora.py` | No schema change (research R1, R7). |
 | Archived contracts of spec 011 (`contracts/nails-page.md`, sections 2, 3 and 6) | Superseded by this spec. The archived files stay as history. |
 | Requirements document §12 (interface and user flow) and §2.2 (functional parity) | §12: wording of the nail screens. §2.2: the parity sentence for the Nails page. |
@@ -75,15 +75,15 @@ A person opens the Source tab. Support, Zone and Image are dropdowns. The Zone a
 
 ### User Story 2 - Draw a new zone with any shape of the support (Priority: P1)
 
-On the Zone tab, a new zone takes one of the eleven shapes of the support picker. The shape is picked from a dropdown of thumbnails, and the size fields follow the shape.
+On the Zone tab, a new zone takes one of the twelve shapes of the support picker. The shape is picked from a dropdown of thumbnails, and the size fields follow the shape.
 
 **Why this priority**: the zone is the area that receives the nails. A shape the support can have must also be available for the zone.
 
-**Independent Test**: for each of the eleven shapes, pick it and check its thumbnail, its size fields and its outline on the stage.
+**Independent Test**: for each of the twelve shapes, pick it and check its thumbnail, its size fields and its outline on the stage.
 
 **Acceptance Scenarios**:
 
-1. **Given** a new zone, **When** the person opens the Shape dropdown, **Then** the eleven shapes appear in the order of the support picker, as thumbnails, each with an accessible name.
+1. **Given** a new zone, **When** the person opens the Shape dropdown, **Then** the twelve shapes appear in the order of the support picker, as thumbnails, each with an accessible name.
 2. **Given** Circle is picked, **When** the Zone tab is shown, **Then** the only size field is the diameter.
 3. **Given** the Zone tab is open, **When** the person opens the Shape dropdown, **Then** CSV coordinates is shown disabled, with the reason that reading a CSV file is not available in this version.
 
@@ -196,9 +196,9 @@ The Generate tab has a Name field. The name is required before the composition c
 
 **Zone tab**
 
-- **FR-007**: A new zone takes one of eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. This is the shape list of the support picker. CSV coordinates is disabled in this version, with the same reason as on the support page. The shape is chosen from a dropdown of thumbnails, and each thumbnail has an accessible name. This replaces the shape list of spec 011 (FR-005).
-- **FR-008**: The size fields follow the shape. Circle takes a diameter. Square takes a side. Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover and Crescent moon take a width and a height (bounding box). CSV coordinates takes no size field, because this version cannot read its file. The zone offset x and y in mm stays as in spec 011 (FR-005, ADR 0038).
-- **FR-009**: The core accepts a zone of each of the eleven shapes. The nails of a zone lie inside its outline.
+- **FR-007**: A new zone takes one of twelve shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Clover with a central disk, Crescent moon and CSV coordinates. This is the shape list of the support picker. CSV coordinates is disabled in this version, with the same reason as on the support page. The shape is chosen from a dropdown of thumbnails, and each thumbnail has an accessible name. This replaces the shape list of spec 011 (FR-005).
+- **FR-008**: The size fields follow the shape. Circle takes a diameter. Square takes a side. Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover, Clover with a central disk and Crescent moon take a width and a height (bounding box). CSV coordinates takes no size field, because this version cannot read its file. The zone offset x and y in mm stays as in spec 011 (FR-005, ADR 0038).
+- **FR-009**: The core accepts a zone of each of the twelve shapes. The nails of a zone lie inside its outline.
 - **FR-010**: A stored zone is read only on the Zone tab. The tab shows its name and the number of compositions that use it.
 - **FR-028**: The name of a zone is unique in the project. A new zone whose name another zone of the project uses is refused on save, as for compositions (research R6).
 
@@ -235,7 +235,7 @@ The Generate tab has a Name field. The name is required before the composition c
 
 - **Zone**, **layout** and **computed name** name the same item: this spec says zone, the core API says layout, and the core field is `computed_name`.
 - **Composition**: a name, one zone, at most one picture with its edits, and the settings of one fill. Its nails are computed for a picture-dependent fill (spec 011).
-- **Zone**: a shape from the eleven, its size, its offset and its minimum distance. A stored zone also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
+- **Zone**: a shape from the twelve, its size, its offset and its minimum distance. A stored zone also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
 - **Picture edit**: the Image x and y, the orientation, the rotation, the size, the crop, the centring and the adjustments of one composition.
 - **Image**: an imported file, with its name and its type, listed in the Image dropdown. The type is set on the Images page.
 - **Picture**: the image as placed and edited on one composition, on the Picture tab.
@@ -245,12 +245,12 @@ The Generate tab has a Name field. The name is required before the composition c
 ### Measurable Outcomes
 
 - **SC-001**: A person builds a composition with a new zone, a picture, a fill and generated nails by visiting each tab once, in order, without leaving the page.
-- **SC-002**: In 100% of the cases checked, the zone shape list matches the support picker list: the same eleven shapes in the same order.
+- **SC-002**: In 100% of the cases checked, the zone shape list matches the support picker list: the same twelve shapes in the same order.
 - **SC-003**: In 100% of the cases tested, each picture control (orientation, rotation, size, crop, centring and adjustments) changes the picture on the stage.
 - **SC-004**: In 100% of the cases tested, every disabled fill and picture control shows its reason.
 - **SC-005**: In 100% of the cases tested, every dropdown entry, radio button and tab has an accessible name.
 - **SC-006**: In 100% of the cases tested, a change of a value after Generate nails disables Save.
-- **SC-007**: In 100% of the cases tested, the nails generated for each of the eleven zone shapes lie inside the outline.
+- **SC-007**: In 100% of the cases tested, the nails generated for each of the twelve zone shapes lie inside the outline.
 - **SC-008**: In 100% of the cases tested, a composition with an empty name, or with a name another composition of the project already uses, cannot be saved, and a renamed composition shows its new name in the list.
 
 ## Assumptions

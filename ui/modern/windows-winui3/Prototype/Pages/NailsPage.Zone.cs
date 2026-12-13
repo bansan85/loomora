@@ -1,4 +1,4 @@
-// The Zone tab of the Nails page (spec 012, User Stories 2 and 6, FR-007 to FR-010): the shape of a new zone from the eleven shapes of
+// The Zone tab of the Nails page (spec 012, User Stories 2 and 6, FR-007 to FR-010): the shape of a new zone from the twelve shapes of
 // the support picker, the sizes that the shape takes, the offset, and the read-only note of a stored zone. The thumbnails of the
 // dropdowns are drawn here: a shape from the polyline of the shape module, a picture from its thumbnail.
 using System;
@@ -29,7 +29,7 @@ public sealed partial class NailsPage
     private const double DefaultZoneHeightMm = 150;
     private const double ThumbnailSize = 40;
 
-    // The eleven shapes of a zone, in the order of the support picker (SC-002), with their names.
+    // The twelve shapes of a zone, in the order of the support picker (SC-002), with their names.
     private static readonly (string Token, string Label)[] ShapeEntries =
     {
         ("circle", "Circle"),
@@ -41,6 +41,7 @@ public sealed partial class NailsPage
         ("drop", "Drop"),
         ("star", "Star"),
         ("clover", "Clover"),
+        ("clover_disk", "Clover with a central disk"),
         ("crescent", "Crescent moon"),
         (ShapeCsv, "CSV coordinates"),
     };
