@@ -31,7 +31,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-019 | Fill falls back to Outline with the notice | UI: `nails-fill-dropdown` (notice "Fill set to Outline. Motif needs solid shapes."). Core: `core/tests/placement/test_fill_rules.cpp` |
 | FR-020 | Sub-options of the chosen fill on the Fill tab | UI: `nails-fill-dropdown` |
 | FR-021 | Options: count 5 to 100,000 default 500, diameter, minimum distance | UI: `nails-tabs` (default 500). The range is the rule of spec 005 (unchanged), tested by the spec 005 tests of `core/tests/placement/` |
-| FR-022 | Generate tab: Name field, storage note, summary, Generate nails, report | UI: `nails-name-rename-delete` (name missing), `nails-build-new-zone` (generate, name). Core: `core/tests/format/test_composition_name.cpp` (empty name). The storage note and the summary are an **owner** check |
+| FR-022 | Generate tab: Name field, storage note, Generate nails, report | UI: `nails-name-rename-delete` (name missing), `nails-build-new-zone` (generate, name). Core: `core/tests/format/test_composition_name.cpp` (empty name). The storage note is an **owner** check |
 | FR-023 | Save only after Generate and a name, duplicate message, change clears the report | UI: `nails-name-rename-delete`. Core: `core/tests/format/test_composition_name.cpp` (6 tests), `core/tests/jobs/test_jobs.cpp` (code `composition.duplicate_name`) |
 | FR-024 | Rename and Delete in the editor | UI: `nails-name-rename-delete`. Core: `test_composition_rename_to_stored_name_is_refused` in `core/tests/format/test_composition_name.cpp` |
 | FR-025 | WinUI 3 only, controls match the approved design | **owner** check. The design is outside the repository |
@@ -87,7 +87,7 @@ The four Q7 scenarios were rewritten by hand to the ids of the contract (`contra
 
 ## Owner checks (quickstart)
 
-Stage content and its redraw during a drag (FR-002, FR-011 order, FR-015, SC-003), the disc of the circular crop on the stage (Q14), the storage note and the summary (FR-022), the design (FR-025), the thumbnails of the fill dropdown (Q16, deviation accepted), the long names shortened on screen, and the window narrower than 960 px.
+Stage content and its redraw during a drag (FR-002, FR-011 order, FR-015, SC-003), the disc of the circular crop on the stage (Q14), the storage note (FR-022), the design (FR-025), the thumbnails of the fill dropdown (Q16, deviation accepted), the long names shortened on screen, and the window narrower than 960 px.
 
 ## Gaps
 

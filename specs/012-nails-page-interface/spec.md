@@ -63,7 +63,7 @@ A person opens the Source tab. Support, Zone and Image are dropdowns. The Zone a
 
 **Why this priority**: every composition starts here. No other tab can be used before a support is chosen.
 
-**Independent Test**: open a project with two supports and two pictures, open each dropdown, and pick each entry. The stage and the summary follow each choice.
+**Independent Test**: open a project with two supports and two pictures, open each dropdown, and pick each entry. The stage follows each choice, and the Generate tab shows no summary line.
 
 **Acceptance Scenarios**:
 
@@ -221,7 +221,7 @@ The Generate tab has a Name field. The name is required before the composition c
 **Options and Generate tabs**
 
 - **FR-021**: The Options tab holds the number of nails (5 to 100,000, default 500), the nail diameter and the minimum distance (spec 011, FR-012, unchanged).
-- **FR-022**: The Generate tab shows a Name field, the storage note of the fill, a summary of the support, zone, picture, fill and number of nails, the Generate nails button and the report (spec 011, FR-013). The Name field is required before Save.
+- **FR-022**: The Generate tab shows a Name field, the storage note of the fill, the Generate nails button and the report (spec 011, FR-013). The Generate tab shows no summary line. The Name field is required before Save.
 - **FR-023**: Save is enabled only after a successful Generate nails and a name. A Save refused because another composition of the project already uses the name shows the message "The name is already used in the project." A change to any value after Generate nails clears the report and disables Save until the nails are generated again.
 - **FR-024**: The editor of a saved composition has a Rename button and a Delete button. Rename applies the name rule of FR-023 before the new name is kept. Rename changes the name shown in the list. Delete removes the composition from the list.
 
