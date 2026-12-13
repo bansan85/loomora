@@ -81,14 +81,20 @@ public sealed partial class ShellWindow : Window
     }
 
     // The reason of an unavailable section (Session/Unavailable.cs) is the help text of its item, and part of its
-    // accessible name, so that a screen reader says why the item cannot be chosen. The item is disabled in the XAML.
+    // accessible name, so that a screen reader says why the item cannot be chosen. The items are disabled in the XAML.
     private void SetUnavailableText()
     {
-        string? reason = Navigation.UnavailableReasonOf(TransferItem.Tag as string);
+        SetUnavailableText(NetworkItem, "Network");
+        SetUnavailableText(TransferItem, "Transfer");
+    }
+
+    private static void SetUnavailableText(NavigationViewItem item, string label)
+    {
+        string? reason = Navigation.UnavailableReasonOf(item.Tag as string);
         if (reason == null)
             return;
-        AutomationProperties.SetName(TransferItem, "Transfer, not available: " + reason);
-        AutomationProperties.SetHelpText(TransferItem, reason);
+        AutomationProperties.SetName(item, label + ", not available: " + reason);
+        AutomationProperties.SetHelpText(item, reason);
     }
 
     // Loads the SVG of the Spools icon from a memory stream.

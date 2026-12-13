@@ -52,7 +52,8 @@
 
                 <NavigationViewItemHeader Content="Computation"
                     AutomationProperties.AutomationId="shell.nav-header-computation" />
-                <NavigationViewItem Content="Network" Tag="network" Icon="Globe"
+                <!-- Not available in this version: disabled, so it cannot be selected; its reason is set in ShellWindow.xaml.cs. -->
+                <NavigationViewItem x:Name="NetworkItem" Content="Network" Tag="network" Icon="Globe" IsEnabled="False"
                     AutomationProperties.AutomationId="shell.nav-network" />
                 <NavigationViewItem Content="Nails" Tag="nails" Icon="Pin"
                     AutomationProperties.AutomationId="shell.nav-nails" />

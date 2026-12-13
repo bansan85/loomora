@@ -138,6 +138,7 @@ Principles:
 
 | Platform (UI) | Disabled feature | Reason |
 |---|---|---|
+| Windows Modern (WinUI 3) | Network section (§9.2) | Network computation is not available in this version. |
 | Windows Modern (WinUI 3) | Network: "A remote server" and its controls (§9.2) | Remote computation is not available in this version. |
 | Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |

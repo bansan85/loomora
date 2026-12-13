@@ -77,6 +77,7 @@ internal static class Navigation
     // in Session/Unavailable.cs (which holds the reason). Such a section is disabled and never navigated to.
     private static readonly IReadOnlyDictionary<string, string> UnavailableSections = new Dictionary<string, string>
     {
+        { "network", "network" },
         { "transfer", "transfer" },
     };
 
