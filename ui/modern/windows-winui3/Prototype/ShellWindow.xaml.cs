@@ -200,10 +200,12 @@ public sealed partial class ShellWindow : Window
     // Selects a section of the navigation (by its tag) and shows its page.
     public void ShowSection(string tag)
     {
-        NavigationViewItem? item = FindItem(Nav.MenuItems, tag) ?? FindItem(Nav.FooterMenuItems, tag);
+        NavigationViewItem? item = FindTab(tag);
         if (item != null)
             Nav.SelectedItem = item;
     }
+
+    private NavigationViewItem? FindTab(string tag) => FindItem(Nav.MenuItems, tag) ?? FindItem(Nav.FooterMenuItems, tag);
 
     // Gives the focus to the project title of the title bar, with its whole text selected (ShellTitleBar.FocusTitle).
     public void FocusProjectTitle() => ShellBar.FocusTitle();
@@ -349,6 +351,9 @@ public sealed partial class ShellWindow : Window
     private string? _shownTag;
     private bool _restoringSelection;
 
+    // True while the editor of the shown page is being saved before the shell leaves its tab (LeaveEditorAsync).
+    private bool _leavingEditor;
+
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (_restoringSelection)
@@ -363,15 +368,66 @@ public sealed partial class ShellWindow : Window
                 RestoreSelection();
                 return;
             }
-            System.Type? page = Navigation.PageTypeOf(tag);
-            if (page != null)
+            if (_leavingEditor)
             {
-                // No entrance animation: the page is shown at once (a Frame animation adds about 0.4 s to every switch).
-                ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
-                _shownTag = tag;
+                RestoreSelection();
+                return;
             }
-            Nav.Header = Navigation.Find(tag)?.Title;
+            if (ContentFrame.Content is IEditorTab { EditorOpen: true } editor)
+            {
+                // The selection stays on the shown tab until the editor is saved: the tab changes only when it can be left.
+                RestoreSelection();
+                _ = LeaveAndShowAsync(editor, tag);
+                return;
+            }
+            ShowPage(tag);
         }
+    }
+
+    // A click on the tab already shown raises no SelectionChanged: the editor of the page is left (saved or added), and the
+    // page then shows its list. A click on another tab is a selection change (Nav_SelectionChanged).
+    private async void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if ((args.InvokedItemContainer?.Tag as string) != _shownTag || _leavingEditor)
+            return;
+        if (ContentFrame.Content is IEditorTab editor && await LeaveEditorAsync(editor))
+            editor.ShowList();
+    }
+
+    // Leaves the editor of the shown page for the section `tag`. The page of `tag` is shown only when the editor was left.
+    private async Task LeaveAndShowAsync(IEditorTab editor, string tag)
+    {
+        if (!await LeaveEditorAsync(editor))
+            return;
+        SelectQuietly(FindTab(tag));
+        ShowPage(tag);
+    }
+
+    // Saves the editor of the shown page. False when the editor cannot be left: the page shows the reason.
+    private async Task<bool> LeaveEditorAsync(IEditorTab editor)
+    {
+        _leavingEditor = true;
+        try
+        {
+            return await editor.TryLeaveEditorAsync();
+        }
+        finally
+        {
+            _leavingEditor = false;
+        }
+    }
+
+    // Shows the page of a section, and records it as the shown page.
+    private void ShowPage(string tag)
+    {
+        System.Type? page = Navigation.PageTypeOf(tag);
+        if (page != null)
+        {
+            // No entrance animation: the page is shown at once (a Frame animation adds about 0.4 s to every switch).
+            ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
+            _shownTag = tag;
+        }
+        Nav.Header = Navigation.Find(tag)?.Title;
     }
 
     // Puts the selection back on the section whose page is shown (Home before any page is shown).
@@ -379,11 +435,17 @@ public sealed partial class ShellWindow : Window
     {
         NavigationViewItem? shown = null;
         if (_shownTag != null)
-            shown = FindItem(Nav.MenuItems, _shownTag) ?? FindItem(Nav.FooterMenuItems, _shownTag);
+            shown = FindTab(_shownTag);
+        SelectQuietly(shown ?? ProjectItem);
+    }
+
+    // Selects an item of the navigation without the selection handler: the caller shows the page of the item.
+    private void SelectQuietly(NavigationViewItem? item)
+    {
         _restoringSelection = true;
         try
         {
-            Nav.SelectedItem = shown ?? ProjectItem;
+            Nav.SelectedItem = item;
         }
         finally
         {

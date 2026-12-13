@@ -25,7 +25,7 @@
 
         <NavigationView x:Name="Nav" Grid.Row="2" PaneDisplayMode="Auto" IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="False" OpenPaneLength="240"
-                        SelectionChanged="Nav_SelectionChanged"
+                        SelectionChanged="Nav_SelectionChanged" ItemInvoked="Nav_ItemInvoked"
                         AutomationProperties.AutomationId="shell.nav" AutomationProperties.Name="Pages">
             <!-- The default header margin leaves 44 px above the title (room for a title bar the window does not have): the
                  title sits near the top. The minimal mode (narrow window) keeps its own margin, below the pane button. -->

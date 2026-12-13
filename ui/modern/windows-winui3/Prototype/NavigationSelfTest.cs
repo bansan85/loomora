@@ -11,6 +11,22 @@ internal static class NavigationSelfTest
     internal static void Run(List<string> failures)
     {
         CheckUnavailableTabs(failures);
+        CheckEditorLeave(failures);
+    }
+
+    // An open editor is left when nothing is to be saved. Otherwise an invalid input is the reason, before a blocked save.
+    private static void CheckEditorLeave(List<string> failures)
+    {
+        const string busy = "Another operation is in progress.";
+        const string invalid = "The name cannot be empty.";
+        Expect(failures, EditorLeave.RefusalOf(false, invalid, busy) == null,
+               "an editor with nothing to save leaves, whatever the input and the project state");
+        Expect(failures, EditorLeave.RefusalOf(true, invalid, busy) == invalid,
+               "an invalid input is the reason the editor stays, before a blocked save");
+        Expect(failures, EditorLeave.RefusalOf(true, null, busy) == busy,
+               "a blocked save is the reason the editor stays, when the input is valid");
+        Expect(failures, EditorLeave.RefusalOf(true, null, null) == null,
+               "a valid change with no block is saved, so the editor leaves");
     }
 
     // A tab not available in this version is named by its feature (Session/Unavailable.cs), which gives its reason.

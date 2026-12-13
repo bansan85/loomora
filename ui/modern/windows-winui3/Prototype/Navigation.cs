@@ -1,10 +1,34 @@
 // Navigation model of the prototype: the three parts, the 12 sections and their pages.
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype;
+
+// A page with the editor of one element (Supports, Images, Spools). The shell asks it before it leaves the tab, and when the
+// tab is clicked again. The editor keeps its element, so the same element is edited when the tab is shown again.
+internal interface IEditorTab
+{
+    // True while an editor is shown (not the list, and not a picker).
+    bool EditorOpen { get; }
+
+    // Saves the element (a new one is added) and returns true when the tab can be left. Returns false, with the reason
+    // shown, when the element is not saved: the editor and its input are kept.
+    Task<bool> TryLeaveEditorAsync();
+
+    // Shows the list of the elements: the editor and the picker are closed.
+    void ShowList();
+}
+
+// Whether an open editor can be left, as the pages decide it. With nothing to save, the editor always leaves. Otherwise the
+// reason is the invalid input, or else the state that blocks a save (read-only project, another operation).
+internal static class EditorLeave
+{
+    public static string? RefusalOf(bool hasChanges, string? inputProblem, string? blockedReason) =>
+        hasChanges ? (inputProblem ?? blockedReason) : null;
+}
 
 internal enum PartState
 {
