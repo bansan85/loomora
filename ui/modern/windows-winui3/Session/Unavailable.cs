@@ -19,6 +19,8 @@ internal static class Unavailable
             "Remote computation is not available in this version."),
         new UnavailableFeature("positioning.ar", "Nail positioning: Augmented reality group",
             "Augmented reality placement is not available in this version."),
+        new UnavailableFeature("network", "Network section",
+            "Network computation is not available in this version."),
         new UnavailableFeature("transfer", "Transfer section",
             "Transfer to a phone or a machine is not available in this version."),
         new UnavailableFeature("support.3d", "Supports: 3D support choice and actions on a 3D frame",

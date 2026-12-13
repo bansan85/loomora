@@ -138,6 +138,7 @@ Principles:
 
 | Platform (UI) | Disabled feature | Reason |
 |---|---|---|
+| Windows Modern (WinUI 3) | Network section (§9.2) | Network computation is not available in this version. |
 | Windows Modern (WinUI 3) | Network: "A remote server" and its controls (§9.2) | Remote computation is not available in this version. |
 | Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
@@ -815,6 +816,14 @@ The application must be translatable into **any language**.
 
 The inputs (images, supports, zones, spools) are data only: they are entered once and reused by any number of jobs. The computation (job) combines them and generates the string path. A zone is always used with the support it belongs to.
 
+**Windows Modern UI (WinUI 3), editors of the Supports, Images and Spools tabs**: the "+" button of each tab opens the editor of one element.
+
+1. Changing the tab while an editor is open saves the element (an edit) or adds it (a new element), then changes the tab.
+2. Coming back to the tab shows the editor of that element again.
+3. Clicking the tab already selected saves the element or adds it, then shows the list of the tab.
+4. An element that cannot be saved (invalid input) keeps its editor open with the input, and the tab does not change. The reason is shown.
+5. On the Images tab, "+" imports a picture through the file picker and opens no editor. When the tab changes, only the edit of a row is saved.
+
 In the Computation group, the **Nails** page (spec 011, WinUI 3 UI only) replaces the Nail layouts, Composition and Compute nails entries. It lists the compositions and the zones of the project. A **zone** is an area of one support, set by its shape, its size and its offset. A **composition** combines one zone, one picture (photograph, solid shapes or none) and one fill, and is a reusable item of the project (§9.1). The fills, by their UI names, are **outline**, **grid** (a mesh that ignores the contours), **edge**, **density**, **motif** and **mesh** (a mesh that follows the contours of the picture). Outline and grid are stored in the zone and shared by every composition that uses it. Edge, density, motif and mesh depend on the picture: their nails are recomputed when needed and nothing is stored, so the same inputs give the same nails. In the Nails wizard, the tabs follow this order: Source, Zone, Picture, Fill, Options and Generate. The Source, Zone and Fill tabs use dropdowns, with thumbnails for the zones, the pictures and the fills. A stored zone is read only on the Zone tab. Save and Rename pass the composition through the core check before it is stored. The page is specified in spec 012 (`specs/012-nails-page-interface/`). Compute path takes one composition as its input, in place of its own image, support and nail layout selectors and of the Edit image for this job button, with a summary of the selected composition. A result records the composition it was computed with, so that editing a composition never changes an existing result. The preview of the composition (on the Nails page, and read-only on Compute path) is drawn on millimetre rulers like the support editor's and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area): the wheel zooms the whole scene, rulers included, and never changes the size of the picture, which is set with the handles of its outline, the Size slider or the + and - keys. The outline of the picture is drawn in its own colour, clearly apart from the colour of the support outline in the light and the dark themes.
 
 Main editing screen ("split screen"):
@@ -1091,3 +1100,4 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 | 2026-12-11 | V6.8 | Nail screens (§2.3, §12) replaced by the Nails page: zones, compositions and the six fills named by their UI names. The motif placement choice becomes the motif fill. Compute path keeps its composition input | Spec 011 (ADR 0044) |
 | 2026-12-12 | V6.8 (spec 012, no version bump) | §12: Nails wizard tabs (Source, Zone, Picture, Fill, Options and Generate) with dropdowns, replacing the earlier steps. §2.3: phase of the other UIs for the Nails page set from §15 (Phase 3 or Phase 7) | Spec 012 (`specs/012-nails-page-interface/spec.md`, FR-001 to FR-028), spec 011 (ADR 0044) |
 | 2026-12-13 | V6.8 (no version bump) | §3.2, Clover / rosette row: the odd and even rose and lobes formulas and the sine option replaced by two forms that work for every petal count from 2 to 20, selected by the parameter `form` (`through_centre` by default, or `central_disk`) | Code change in `core/include/loomora_shape.h` (branch feat/clover-form) |
+| 2026-12-13 | V6.8 (no version bump) | §2.3 and §12: the Network section is disabled in the Windows Modern UI (WinUI 3), and the Supports, Images and Spools editors are saved or added when their tab changes or is clicked again, with the reason shown when the input is invalid | Windows Modern UI prototype (`ui/modern/windows-winui3/Prototype/`) |

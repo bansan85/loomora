@@ -17,7 +17,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 // The supports page: the frames of the open project (ProjectSession), edited through the shape module. The page
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
-public sealed partial class SupportsPage : Page
+public sealed partial class SupportsPage : Page, IEditorTab
 {
     // The page is two columns (stage and options) from this width (px); under it, one under the other.
     private const double TwoColumnsMinWidth = 960;
@@ -328,15 +328,6 @@ public sealed partial class SupportsPage : Page
         ShowEditor();
     }
 
-    // The list is the first view. The picker and the editor replace it.
-    private void ShowList()
-    {
-        _editing = null;
-        ListScroll.Visibility = Visibility.Visible;
-        EditorScroll.Visibility = Visibility.Collapsed;
-        PickerScroll.Visibility = Visibility.Collapsed;
-    }
-
     // The picker of the shape of a new support replaces the list.
     private void ShowPicker()
     {
@@ -412,7 +403,8 @@ public sealed partial class SupportsPage : Page
         _working = true;
         try
         {
-            await SaveAsync();
+            if (await SaveAsync() != null)
+                ShowList();
         }
         finally
         {
@@ -420,7 +412,9 @@ public sealed partial class SupportsPage : Page
         }
     }
 
-    private async Task SaveAsync()
+    // Returns the identifier of the support the editor shows after the call (the added one for a new support), or null when the
+    // support is not saved: the reason is shown then, and the editor keeps its input.
+    private async Task<uint?> SaveAsync()
     {
         SupportItem? previous = _editing;
         // A field that holds a value out of range is not saved: the shape keeps its last valid values, so it is refused here.
@@ -429,7 +423,7 @@ public sealed partial class SupportsPage : Page
         {
             ShowProblem(fieldProblem);
             Notice.Error("Saving the support", fieldProblem, "The project is unchanged.", "Correct the field and save again.");
-            return;
+            return null;
         }
         ShapeSpec spec = SupportShape.Spec;
         string name = NameOf(spec);
@@ -453,13 +447,10 @@ public sealed partial class SupportsPage : Page
             ShowProblem(problem);
             Notice.Error("Saving the support", problem ?? "The support is not valid.", "The project is unchanged.",
                          "Correct the field and save again.");
-            return;
+            return null;
         }
         if (previous != null && frameKept && name == previous.Name)
-        {
-            ShowList(); // nothing changed
-            return;
-        }
+            return previous.Id; // nothing changed
 
         if (!Session.HasProject)
         {
@@ -468,26 +459,85 @@ public sealed partial class SupportsPage : Page
             if (!created.Succeeded)
             {
                 Failed("Saving the support", created);
-                return;
+                return null;
             }
         }
 
+        uint id = previous?.Id ?? 0;
         SessionResult result;
         if (previous == null)
-            result = await Session.EditAsync(editor => SupportStore.Add(editor, json, out _));
+            result = await Session.EditAsync(editor => SupportStore.Add(editor, json, out id));
         else
             result = await DependentsDialog.EditAsync(XamlRoot, Session,
                 (editor, confirm) => SupportStore.Replace(editor, previous.Id, json, confirm), Native.KindFrame, previous.Id,
                 DependentsChange.Change, "Changing the support \"" + previous.Name + "\"");
         if (result.Cancelled)
-            return;
+            return null;
         if (!result.Succeeded)
         {
             Failed("Saving the support", result);
-            return;
+            return null;
         }
-        ShowList();
         ShellWindow.Current?.Notify("\"" + name + "\" saved in the project. Save the project to write the file.");
+        return id;
+    }
+
+    // ---- the editor as a tab (IEditorTab, Navigation.cs) ----
+
+    // The tab is left with the editor open: the support is saved, or added when it is new, and the editor then shows it as the
+    // project holds it. True when the tab can be left: nothing to save, or saved. False keeps the editor and its input, and the
+    // reason is shown. ShowList closes the editor and the picker.
+    public bool EditorOpen => EditorScroll.Visibility == Visibility.Visible;
+
+    public async Task<bool> TryLeaveEditorAsync()
+    {
+        if (!EditorOpen)
+            return true;
+        string? fieldProblem = FieldProblem();
+        string? refusal = EditorLeave.RefusalOf(HasChanges(), fieldProblem, ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
+        if (refusal != null)
+        {
+            ShowProblem(fieldProblem);
+            Notice.Error("Saving the support", refusal, "The project is unchanged.",
+                         "Correct the value, or wait for the operation to end, then select the tab again.");
+            return false;
+        }
+        _working = true;
+        uint? id;
+        try
+        {
+            id = await SaveAsync();
+        }
+        finally
+        {
+            _working = false;
+        }
+        if (id == null)
+            return false;
+        Reload();
+        ReopenEditor(id.Value);
+        return true;
+    }
+
+    public void ShowList()
+    {
+        _editing = null;
+        ListScroll.Visibility = Visibility.Visible;
+        EditorScroll.Visibility = Visibility.Collapsed;
+        PickerScroll.Visibility = Visibility.Collapsed;
+    }
+
+    // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed.
+    private bool HasChanges() => _editing == null || Signature() != _loadedSignature || NameOf(SupportShape.Spec) != _editing.Name;
+
+    // Shows the editor of the support `id` as the project holds it now: the editor of a support just added edits it.
+    private void ReopenEditor(uint id)
+    {
+        SupportItem? support = _supports.FirstOrDefault(item => item.Id == id);
+        if (support == null)
+            ShowList();
+        else
+            OpenEditor(support);
     }
 
     // Removes the support being edited, after a confirmation (the Remove button of the editor).
