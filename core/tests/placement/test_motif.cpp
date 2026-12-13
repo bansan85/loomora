@@ -157,7 +157,7 @@ std::vector<std::uint32_t> side_nails(const placement::MotifPlacement &p, int si
         const std::int64_t across = horizontal ? n.y_um : n.x_um;
         const std::int64_t along = horizontal ? n.x_um : n.y_um;
         if (abs64(across - fixed) <= 1 && abs64(along) <= h + 1)
-            found.push_back(std::make_pair(along, n.index));
+            found.push_back(std::make_pair(along, static_cast<std::uint32_t>(n.index)));
     }
     std::sort(found.begin(), found.end());
     std::vector<std::uint32_t> ids;

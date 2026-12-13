@@ -5,7 +5,9 @@
 // small inline HLSL texts compiled here with D3DCompile at cs_5_1, not by GpuRuntime. The expected
 // values are computed by hand from the kernel texts.
 #define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 
 #include <catch2/catch.hpp>
