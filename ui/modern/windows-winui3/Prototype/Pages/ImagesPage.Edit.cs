@@ -5,7 +5,8 @@
 // changed and goes back to the list: the replacement goes through loomora_editor_replace_image, a new name or colour
 // mode through loomora_editor_replace_item, both through the dependents dialog (a new name never asks; results that use
 // the picture are removed after the person confirms a new colour mode or picture); the type goes to compute.json
-// (ADR 0025), and the mode only with a replacement. Back changes nothing.
+// (ADR 0025), and the mode only with a replacement. Back changes nothing. Leaving the tab stores the same changes, and the
+// editor then shows the picture again.
 using System;
 using System.Linq;
 using System.Text;
@@ -91,24 +92,29 @@ public sealed partial class ImagesPage
 
     // ---- the two views ----
 
-    // Opens the editor on a picture of the list. Nothing opens while editing is blocked, or when the picture or the
-    // compute parameters of the project cannot be read (the reason is shown).
+    // Opens the editor on a picture of the list. Nothing opens while editing is blocked.
     private void OpenEditor(ImageItem image)
     {
         if (Blocked() != null)
             return;
-        string operation = "Edit of \"" + image.Name + "\"";
-        if (!ReadImageFacts().TryGetValue(image.Id, out ImageFacts? facts))
+        ShowEditorOf(image.Id, "Edit of \"" + image.Name + "\"");
+    }
+
+    // Fills the editor with the picture `id` as the project holds it now, and shows the editor. False, with the reason shown,
+    // when the picture or the compute parameters of the project cannot be read: the editor is then unchanged.
+    private bool ShowEditorOf(uint id, string operation)
+    {
+        if (!ReadImageFacts().TryGetValue(id, out ImageFacts? facts))
         {
             Notice.Error(operation, "This image is not in the project.", NothingChanged, "Select another image.");
-            return;
+            return false;
         }
         JsonObject? jobs = JobsBase(out string? problem);
         if (jobs == null)
         {
             Notice.Error(operation, problem ?? "The compute parameters cannot be read.", NothingChanged,
                 "Fix the project file, then edit again.");
-            return;
+            return false;
         }
 
         (int Type, int Mode) current = CurrentChoice(jobs, facts);
@@ -121,10 +127,11 @@ public sealed partial class ImagesPage
         ApplyEditorState();
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
+        return true;
     }
 
     // The list is the first view; the editor replaces it.
-    private void ShowList()
+    public void ShowList()
     {
         _edited = null;
         _replacement = null;
@@ -219,27 +226,33 @@ public sealed partial class ImagesPage
 
     private async void EditSave_Click(object sender, RoutedEventArgs e)
     {
-        EditedImage? edited = _edited;
-        if (edited == null || _choosing || Blocked() != null)
-            return;
-        var choice = new EditChoice(EditNameBox.Text.Trim(), TagOf(EditTypeBox), _replacement);
+        if (_edited is { } edited && !_choosing && Blocked() == null && await StoreEditorAsync(edited))
+            ShowList();
+    }
+
+    // Stores what the person changed in the editor of `edited`, with the page busy. True when the editor can close.
+    private async Task<bool> StoreEditorAsync(EditedImage edited)
+    {
         _working = true;
         Refresh(null);
-        bool leave = false;
         try
         {
-            leave = await SaveEditAsync(edited, choice);
+            return await SaveEditAsync(edited, CurrentEditChoice());
         }
         finally
         {
             _working = false;
-            if (leave)
-                ShowList();
             Refresh(edited.Facts.Id);
         }
     }
 
+    private EditChoice CurrentEditChoice() => new EditChoice(EditNameBox.Text.Trim(), TagOf(EditTypeBox), _replacement);
+
     private static int TagOf(ComboBox box) => (int)((ComboBoxItem)box.SelectedItem).Tag;
+
+    // True when the choice differs from what the project holds for the picture: its name, its type, or a replaced picture.
+    private static bool HasChanges(EditedImage edited, EditChoice choice) =>
+        choice.Replacement != null || choice.Type != edited.Current.Type || choice.Name != edited.Facts.Name;
 
     // Stores what the person changed. True when the editor can close (done, nothing to change, or the picture is
     // changed and only its compute.json entry failed, which is reported); false when nothing was changed, so that the
@@ -249,7 +262,7 @@ public sealed partial class ImagesPage
         ImageFacts facts = edited.Facts;
         string operation = "Edit of \"" + facts.Name + "\"";
         bool renamed = choice.Name != facts.Name;
-        if (choice.Replacement == null && choice.Type == edited.Current.Type && !renamed)
+        if (!HasChanges(edited, choice))
             return true;
 
         // From here on the image is known by its new name: the item the core stores carries it. The mode is the detected
@@ -279,6 +292,40 @@ public sealed partial class ImagesPage
         }
         await StoreChoiceAsync(target, choice, operation);
         return true;
+    }
+
+    // ---- the editor as a tab (IEditorTab, Navigation.cs) ----
+
+    // The tab is left with the editor open: what was changed is stored first, and the editor then shows the picture as the
+    // project holds it. True when the tab can be left: nothing to store, or stored. False keeps the editor and its input, and the
+    // reason is shown. Import adds a picture without an editor, so this page has no element to add.
+    public bool EditorOpen => _edited != null;
+
+    public async Task<bool> TryLeaveEditorAsync()
+    {
+        EditedImage? edited = _edited;
+        if (edited == null)
+            return true;
+        EditChoice choice = CurrentEditChoice();
+        string? refusal = EditorLeave.RefusalOf(HasChanges(edited, choice), NameProblem(choice.Name),
+                                                Blocked() ?? (_choosing ? BusyReason : null));
+        if (refusal != null)
+        {
+            Notice.Error("Edit of \"" + edited.Facts.Name + "\"", refusal, NothingChanged,
+                         "Correct the value, or wait for the operation to end, then select the tab again.");
+            return false;
+        }
+        if (!await StoreEditorAsync(edited))
+            return false;
+        ReopenEditor(edited.Facts.Id);
+        return true;
+    }
+
+    // Shows the editor of the picture `id` as the project holds it now: its name may have changed.
+    private void ReopenEditor(uint id)
+    {
+        if (!ShowEditorOf(id, "Edit of the image"))
+            ShowList();
     }
 
     // The type and the mode the project keeps for the picture. When compute.json has none (a project made elsewhere),

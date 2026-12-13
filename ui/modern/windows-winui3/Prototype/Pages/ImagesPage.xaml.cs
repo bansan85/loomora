@@ -59,7 +59,7 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
     public override int GetHashCode() => HashCode.Combine(Id, Name, Summary);
 }
 
-public sealed partial class ImagesPage : Page
+public sealed partial class ImagesPage : Page, IEditorTab
 {
     // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each picture.
     private const string JobsEntry = "compute.json";
