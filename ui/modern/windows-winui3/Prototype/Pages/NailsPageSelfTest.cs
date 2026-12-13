@@ -21,7 +21,7 @@ internal static class NailsPageSelfTest
     }
 
     // The tip of a heart (the point lowest on the support picker) is drawn below the centre on the picker, in a layout thumbnail
-    // and on the Nails stage. The core is y down; the stage takes y up (its nails are in the placement frame) and draws
+    // and on the Nails stage. The core is y down. The stage takes y up (its nails are in the placement frame) and draws
     // y as centre - y * scale, so the stage outline is the negated one.
     private static void CheckStageOrientation(List<string> failures)
     {

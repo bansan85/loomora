@@ -108,7 +108,7 @@ def cases():
     out.append(case("star 4 points inner 1 (minimum)", "star", 200, 200, points=4, inner_percent=1))
     out.append(case("star 12 points inner 99 (maximum)", "star", 2000, 2000, points=12, inner_percent=99))
     out.append(case("star 7 points inner 38 from 300x200", "star", 300, 200, points=7, inner_percent=38))
-    # clover: 2 to 20 petals, the petals meet at the centre; clover_disk: the same petals on a central disc.
+    # clover: 2 to 20 petals, the petals meet at the centre. clover_disk: the same petals on a central disc.
     out.append(case("clover 2 (minimum)", "clover", 200, 200, petals=2))
     out.append(case("clover_disk 2 (minimum)", "clover_disk", 200, 200, petals=2))
     for n in (3, 4, 5):

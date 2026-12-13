@@ -54,7 +54,7 @@ internal static class LayoutDrawing
         return points;
     }
 
-    // An outline in mm (flat x, y pairs with y down, as the core writes them; origin at the centre of the support) at `scale` px per
+    // An outline in mm (flat x, y pairs with y down, as the core writes them. Origin at the centre of the support) at `scale` px per
     // mm, around `centre` px. The support and its layout shape go through this placement, so that they line up with the picker.
     internal static PointCollection PolylinePoints(double[] outline, double scale, double centre)
     {
