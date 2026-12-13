@@ -81,7 +81,8 @@ internal sealed class StageView
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // True when any part of a shape with the bounds `shape` (px) lies inside `frame` (px). A shape that only touches an edge is not inside.
+    // True when any part of a shape with the bounds `shape` (px) lies inside `frame` (px).
+    // A shape that only touches an edge of the frame is not inside it.
     internal static bool IsVisible(Rect shape, Rect frame) =>
         shape.Left < frame.Right && frame.Left < shape.Right && shape.Top < frame.Bottom && frame.Top < shape.Bottom;
 

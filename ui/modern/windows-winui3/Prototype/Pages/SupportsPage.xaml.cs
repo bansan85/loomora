@@ -372,8 +372,8 @@ public sealed partial class SupportsPage : Page
     // Its size changes with the window, and the two-field rows follow it.
     private void OptionsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyFieldLayout(e.NewSize.Width);
 
-    // The labels stay above their fields. The two fields of a row (the X and Y of a zone, here, and the width and the height of
-    // the shape) share a row when the options column is wide enough, and are one under the other when it is not.
+    // The labels stay above their fields. The two fields of a pair (the X and Y of a zone, the width and the height of the shape)
+    // share a row when the options column is wide enough, and are one under the other when it is not.
     private void ApplyFieldLayout(double optionsWidth)
     {
         bool sideBySide = optionsWidth >= SideBySideMinWidth;

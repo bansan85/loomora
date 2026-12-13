@@ -1,6 +1,6 @@
 // The checks of the defaults of a new support and a new spool that need no UI: a new support is white, a new spool is black,
 // 0.1 mm thick and 1000 m long, and the values are the ones the pages accept (FieldRules) and write (SpoolItems.NewJson, in
-// millimetres). Called by Settings.SelfTest; each failing check is added to the list as a sentence.
+// millimetres). Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using Loomora.WinUI.Session;

@@ -114,8 +114,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         }
     }
 
-    // Sets the height beside the width (sideBySide), or under it. The width and the height are the two fields of the size row;
-    // a hidden field takes no room, so the gap above the height is only seen when it shows. Set by the page that hosts the panel.
+    // Places the height beside the width (sideBySide), or under it. A hidden field takes no room, so the gap above the height
+    // shows only while the height does. Set by the page that hosts the panel.
     public void SetSizesSideBySide(bool sideBySide)
     {
         Grid.SetRow(HeightRow, sideBySide ? 0 : 1);

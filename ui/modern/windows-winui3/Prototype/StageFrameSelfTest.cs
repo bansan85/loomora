@@ -1,5 +1,5 @@
 // The checks of the frame a stage draws in (StageView.IsVisible) that need no UI: a shape is drawn when any part of it lies inside
-// the frame, and a shape that only touches an edge, or lies beside the frame, is not drawn. Called by Settings.SelfTest; each
+// the frame, and a shape that only touches an edge, or lies beside the frame, is not drawn. Called by Settings.SelfTest. Each
 // failing check is added to the list as a sentence.
 using System.Collections.Generic;
 using Windows.Foundation;

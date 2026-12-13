@@ -174,7 +174,7 @@ public sealed partial class SupportStage : UserControl
         return points;
     }
 
-    // A zone wholly outside the frame is not drawn; a zone partly outside it is clipped to the frame.
+    // A zone wholly outside the frame is not drawn. A zone partly outside it is clipped to the frame.
     private void DrawZones()
     {
         foreach (Drawn old in _drawn)

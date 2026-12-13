@@ -76,7 +76,7 @@ internal sealed class SpoolItem
 // The Spools page on the open project: the list is the spools of the project (read from the session), every
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. A click on a row and the Edit item of its "…" menu open the
-// editor; Delete is an item of the menu only.
+// editor. Delete is an item of the menu only.
 public sealed partial class SpoolsPage : Page
 {
     // The opacity of a new spool. Its colour, diameter and length are SpoolItems.NewColour, NewDiameterMm and NewLengthMetres.
