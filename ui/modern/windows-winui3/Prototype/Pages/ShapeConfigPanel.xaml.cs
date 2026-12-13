@@ -114,37 +114,14 @@ internal sealed partial class ShapeConfigPanel : UserControl
         }
     }
 
-    // Narrow (beside): each label is on the left of its field, one row per field. Wide: each label is above its field, and the
-    // width and the height share a row. Set by the page that hosts the panel.
-    public void SetLabelsBeside(bool beside)
+    // Sets the height beside the width (sideBySide), or under it. The width and the height are the two fields of the size row;
+    // a hidden field takes no room, so the gap above the height is only seen when it shows. Set by the page that hosts the panel.
+    public void SetSizesSideBySide(bool sideBySide)
     {
-        PlaceLabelled(ShapeRow, ShapeBox, beside);
-        PlaceLabelled(WidthRow, WidthFrame, beside);
-        PlaceLabelled(HeightRow, HeightFrame, beside);
-        PlaceLabelled(DiameterRow, DiameterFrame, beside);
-        PlaceLabelled(SideRow, SideFrame, beside);
-        PlaceLabelled(SidesRow, SidesFrame, beside);
-        PlaceLabelled(PointsRow, PointsFrame, beside);
-        PlaceLabelled(InnerRow, InnerFrame, beside);
-        PlaceLabelled(PetalsRow, PetalsFrame, beside);
-        PlaceLabelled(CurveRow, CurveBox, beside);
-        PlaceLabelled(CrescentRow, CrescentFrame, beside);
-        PlaceLabelled(OffsetRow, OffsetFrame, beside);
-        PlaceLabelled(CornerRow, CornerFrame, beside);
-        PlaceLabelled(ExponentRow, ExponentFrame, beside);
-        Grid.SetRow(HeightRow, beside ? 1 : 0);
-        Grid.SetColumn(HeightRow, beside ? 0 : 1);
-        SizePanel.RowSpacing = beside ? 16 : 0;
-    }
-
-    // Places a field in its label row (the label is at (0, 0)): under the label, or at (0, 1) beside it. The gap between the label
-    // and the field is 4 px under the label and 16 px beside it. The Supports page places its own fields with it too.
-    internal static void PlaceLabelled(Grid row, FrameworkElement field, bool beside)
-    {
-        Grid.SetRow(field, beside ? 0 : 1);
-        Grid.SetColumn(field, beside ? 1 : 0);
-        row.ColumnSpacing = beside ? 16 : 0;
-        row.RowSpacing = beside ? 0 : 4;
+        Grid.SetRow(HeightRow, sideBySide ? 0 : 1);
+        Grid.SetColumn(HeightRow, sideBySide ? 1 : 0);
+        SizePanel.ColumnSpacing = sideBySide ? 16 : 0;
+        HeightRow.Margin = sideBySide ? new Thickness(0) : new Thickness(0, 16, 0, 0);
     }
 
     // Loads a spec into the fields, with their defaults for the details the spec does not give.

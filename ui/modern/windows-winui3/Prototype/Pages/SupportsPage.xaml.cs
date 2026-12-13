@@ -19,9 +19,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
 public sealed partial class SupportsPage : Page
 {
-    // The page is two columns (stage and options) from this width (px); under it, one under the other.
-    private const double TwoColumnsMinWidth = 960;
-    private const double StackedStageHeight = 360;
+    // Two fields share a row (the width and the height of a shape, the X and Y of a zone) when the options column is at least this
+    // wide (px): two 164 px number boxes, their 16 px gap, the padding of the column and the scroll bar. Narrower, they stack.
+    private const double SideBySideMinWidth = 420;
 
     // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
     private const double TileMinWidth = 144;
@@ -351,47 +351,27 @@ public sealed partial class SupportsPage : Page
         ListScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
-        ApplyEditorLayout(PageRoot.ActualWidth);
     }
 
     private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        ApplyEditorLayout(e.NewSize.Width);
         LayoutShapeTiles(e.NewSize.Width);
     }
 
-    // Wide: the stage on the left and the options on the right, each as high as the page (the page does not scroll, the
-    // options do when they must). Narrow: the stage, then the options, and the page scrolls.
-    private void ApplyEditorLayout(double width)
-    {
-        bool twoColumns = width >= TwoColumnsMinWidth;
-        EditorScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
-        OptionsScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        OptionsColumn.Width = twoColumns ? new GridLength(440) : new GridLength(0);
-        Grid.SetColumn(OptionsScroll, twoColumns ? 1 : 0);
-        Grid.SetRow(OptionsScroll, twoColumns ? 0 : 3);
-        Grid.SetRowSpan(OptionsScroll, twoColumns ? 3 : 1);
-        EditorGrid.ColumnSpacing = twoColumns ? 24 : 0;
-        StageHost.Height = twoColumns ? double.NaN : StackedStageHeight;
-        StageRow.Height = twoColumns ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        ApplyFieldLayout(!twoColumns);
-    }
+    // The options column is as wide as the grid leaves it, between its minimum and its maximum width (SupportsPage.xaml).
+    // Its size changes with the window, and the two-field rows follow it.
+    private void OptionsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyFieldLayout(e.NewSize.Width);
 
-    // Narrow: each label is on the left of its field, one row per field, which takes less height. Wide: each label is above its
-    // field. The shape fields are placed by the shape panel.
-    private void ApplyFieldLayout(bool beside)
+    // The labels stay above their fields. The two fields of a row (the X and Y of a zone, here, and the width and the height of
+    // the shape) share a row when the options column is wide enough, and are one under the other when it is not.
+    private void ApplyFieldLayout(double optionsWidth)
     {
-        ShapeConfigPanel.PlaceLabelled(NameRow, NameBox, beside);
-        ShapeConfigPanel.PlaceLabelled(ColourRow, ColourButton, beside);
-        ShapeConfigPanel.PlaceLabelled(ZoneSupportRow, ZoneSupportBox, beside);
-        ShapeConfigPanel.PlaceLabelled(ZoneXRow, ZoneXFrame, beside);
-        ShapeConfigPanel.PlaceLabelled(ZoneYRow, ZoneYFrame, beside);
-        // The zone X and Y fields share a row when wide, and are stacked when narrow.
-        Grid.SetRow(ZoneYRow, beside ? 1 : 0);
-        Grid.SetColumn(ZoneYRow, beside ? 0 : 1);
-        ZoneFields.RowSpacing = beside ? 16 : 0;
-        ZoneFields.ColumnSpacing = beside ? 0 : 16;
-        SupportShape.SetLabelsBeside(beside);
+        bool sideBySide = optionsWidth >= SideBySideMinWidth;
+        Grid.SetRow(ZoneYRow, sideBySide ? 0 : 1);
+        Grid.SetColumn(ZoneYRow, sideBySide ? 1 : 0);
+        ZoneFields.RowSpacing = sideBySide ? 0 : 16;
+        ZoneFields.ColumnSpacing = sideBySide ? 16 : 0;
+        SupportShape.SetSizesSideBySide(sideBySide);
     }
 
     // ---- saving and removing ----

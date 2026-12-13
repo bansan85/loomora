@@ -41,7 +41,7 @@
                 <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
             </StackPanel>
         </DataTemplate>
-        <!-- The label of a field: above the field, or on its left when the page is narrow (ApplyFieldLayout). -->
+        <!-- The label of a field: above the field. -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -49,8 +49,9 @@
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is one column. The editor has the stage (the support
-         and its zones on millimetre rulers) and the options: side by side when the page is wide, so that each uses the whole
-         height, and one under the other when it is narrow, where the page scrolls (SupportsPage.xaml.cs, ApplyEditorLayout). -->
+         and its zones on millimetre rulers) on the left and the options on the right, at every width: the stage takes the
+         remaining width, and the options column keeps between its minimum and its maximum width. -->
+
     <Grid x:Name="PageRoot" SizeChanged="PageRoot_SizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -236,12 +237,11 @@
             <Grid x:Name="EditorGrid" Padding="24,8,24,24" ColumnSpacing="24" RowSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition x:Name="OptionsColumn" Width="440" />
+                    <ColumnDefinition Width="*" MinWidth="280" MaxWidth="440" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition x:Name="StageRow" Height="*" />
-                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
@@ -268,7 +268,8 @@
                          AutomationProperties.AutomationId="supports.shape-problem-notice" />
 
                 <ScrollViewer x:Name="OptionsScroll" Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              SizeChanged="OptionsScroll_SizeChanged">
                     <StackPanel x:Name="EditorPanel" Spacing="16" Padding="0,0,12,0">
                         <Grid x:Name="NameRow" RowSpacing="4">
                             <Grid.ColumnDefinitions>
@@ -394,7 +395,7 @@
                                                   AutomationProperties.HelpText="A support already defined in the list: its shape is copied to the zone."
                                                   AutomationProperties.AutomationId="supports.zone-support-combo" />
                                     </Grid>
-                                    <!-- The X and Y fields share a row when the page is wide, and are one under the other when it is narrow. -->
+                                    <!-- The X and Y fields share a row when the options column is wide enough, else one under the other (ApplyFieldLayout). -->
                                     <Grid x:Name="ZoneFields" ColumnSpacing="16">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
