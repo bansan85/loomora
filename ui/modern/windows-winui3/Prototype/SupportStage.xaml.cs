@@ -126,7 +126,8 @@ public sealed partial class SupportStage : UserControl
             return;
         double areaWidth = width - MmRulers.LeftPx;
         double areaHeight = height - MmRulers.TopPx;
-        _frame = new Rect(MmRulers.LeftPx, MmRulers.TopPx, areaWidth, areaHeight);
+        // A stage narrower than its rulers has an empty frame, never a negative size.
+        _frame = new Rect(MmRulers.LeftPx, MmRulers.TopPx, Math.Max(0, areaWidth), Math.Max(0, areaHeight));
         (double halfWidth, double halfHeight) = HalfExtentMm(_support);
         double fitScale = Math.Max(0.01, Math.Min((areaWidth - 2 * MarginPx) / (2 * halfWidth), (areaHeight - 2 * MarginPx) / (2 * halfHeight)));
         _view.SetBase(fitScale, MmRulers.LeftPx + areaWidth / 2, MmRulers.TopPx + areaHeight / 2);
