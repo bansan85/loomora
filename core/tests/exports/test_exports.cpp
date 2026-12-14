@@ -34,6 +34,7 @@
 // across and ceil((402 - 5) / (297 - 5)) = 2 tiles down, in either orientation: 4 pages.
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -585,6 +586,41 @@ TEST_CASE("exports.pdf_template_passes_pdf_check", "[exports]") {
     options.overlap_mm = 5;
     Bytes pdf;
     REQUIRE(loomora_export_pdf_template(&options, &nails[0], nails.size(), collect, &pdf, nullptr) == 0);
+    check_pdf(pdf, "--pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1");
+}
+
+// The nail template (spec 013) of a zone outline with 500 nails on a circle of 200 mm: half of them labelled, and the
+// zone name on the sheets. The same PDF checker passes on its four sheets (402 mm outline, A4, 5 mm overlap).
+TEST_CASE("exports.nail_template_passes_pdf_check", "[exports]") {
+    std::vector<loomora_nail> nails(500);
+    std::vector<std::string> text(500);
+    std::vector<const char *> labels(500, nullptr);
+    for (size_t i = 0; i < nails.size(); ++i) {
+        const double angle = 6.283185307179586 * static_cast<double>(i) / 500.0;
+        nails[i] = loomora_nail(); // zeroed first
+        nails[i].id = static_cast<uint32_t>(i);
+        nails[i].x = 200.0 * std::cos(angle);
+        nails[i].y = 200.0 * std::sin(angle);
+        nails[i].diameter = 2.0;
+        if (i % 2 == 0) {
+            text[i] = "Z" + std::to_string(i);
+            labels[i] = text[i].c_str(); // text is not resized after this point, so the pointers stay valid
+        }
+    }
+    loomora_nail_template_input input = loomora_nail_template_input(); // zeroed first
+    input.nails = &nails[0];
+    input.labels = &labels[0];
+    input.nail_count = nails.size();
+    input.shape_json = "{\"shape\":\"circle\",\"width_mm\":402,\"height_mm\":402}";
+    input.zone_name = "Zone A";
+    loomora_pdf_template_options options = loomora_pdf_template_options(); // zeroed first
+    options.width_mm = 402;
+    options.height_mm = 402;
+    options.scale_percent = 100;
+    options.page = LOOMORA_PAGE_A4;
+    options.overlap_mm = 5;
+    Bytes pdf;
+    REQUIRE(loomora_export_nail_template(&options, &input, collect, &pdf, nullptr) == 0);
     check_pdf(pdf, "--pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1");
 }
 
