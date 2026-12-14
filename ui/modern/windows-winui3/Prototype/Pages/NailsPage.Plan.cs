@@ -9,6 +9,7 @@ using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
