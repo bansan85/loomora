@@ -448,8 +448,9 @@ void distance_range(const std::vector<double> &xy, double cx, double cy, double 
     }
 }
 
-// The number of peaks of the distance from (cx, cy) along the closed outline: a local maximum that is at least
-// 1 % of the largest distance. A clover has one peak per petal.
+// The number of peaks of the distance from (cx, cy) along the closed outline: a rise of at least 1 % of the largest
+// distance from a valley, then a fall of as much. A clover has one peak per petal. The flat disc of clover_disk
+// carries rounding noise (1e-6 mm) that makes local maxima, and a rise of 1 % does not come from that noise.
 size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
     const size_t n = xy.size() / 2;
     std::vector<double> d(n);
@@ -458,12 +459,30 @@ size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
         d[i] = std::hypot(xy[2 * i] - cx, xy[2 * i + 1] - cy);
         largest = std::max(largest, d[i]);
     }
+    const double band = 0.01 * largest;
+    size_t start = 0; // the smallest distance: a valley
+    for (size_t i = 1; i < n; ++i)
+        if (d[i] < d[start])
+            start = i;
     size_t peaks = 0;
-    for (size_t i = 0; i < n; ++i) {
-        const double before = d[(i + n - 1) % n];
-        const double after = d[(i + 1) % n];
-        if (d[i] >= 0.01 * largest && d[i] > before && d[i] >= after)
-            ++peaks;
+    bool climbing = false; // false: in a valley, true: after a rise of band
+    double low = d[start], high = d[start];
+    for (size_t k = 1; k <= n; ++k) {
+        const double v = d[(start + k) % n];
+        if (!climbing) {
+            low = std::min(low, v);
+            if (v >= low + band) {
+                climbing = true;
+                high = v;
+            }
+        } else {
+            high = std::max(high, v);
+            if (v <= high - band) {
+                ++peaks;
+                climbing = false;
+                low = v;
+            }
+        }
     }
     return peaks;
 }
