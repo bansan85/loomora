@@ -1,0 +1,45 @@
+# Quickstart: Zone nail plan as PDF
+
+A guide for the owner to check the feature end to end. Nothing here is run by the agent unless the owner asks (constitution IV).
+
+## Prerequisites
+
+- The Nails page of the project, with its six tabs, as in `master`.
+- Windows 10 or later, with a PDF reader installed.
+- A printer or a PDF printer, to check the 100 % print.
+- A project with one support, one picture and a zone of a rectangle of 200 by 150 mm.
+
+## Automated checks (on request)
+
+1. Core tests for the export: `python tools/verify.py --changed`, or the Catch2 test cases tagged `[exports]` in `core/tests`.
+2. UI scenario `nails-zone-plan-pdf`: run with the Windows UI runner on the scenario file in `tests/ui/scenarios/`.
+
+Expected: all tests pass. The scenario checks the disabled states, the file written, and the cancelled export.
+
+## Manual check
+
+1. Open the project and go to the Nails page.
+2. On the Source tab, pick the support. On the Zone tab, pick New zone and draw a rectangle of 200 by 150 mm.
+3. On the Picture tab, pick the picture. On the Fill tab, pick the grid fill. On the Options tab, set 500 nails.
+4. On the Generate tab, press Generate nails.
+5. Press Export nail plan (PDF). Pick A4 and save as `plan.pdf`.
+6. Open `plan.pdf` in a PDF reader.
+
+Expected:
+
+- The outline is a rectangle of 200 by 150 mm, and the crosshair is at its centre.
+- Each nail is a circle with its number, numbered from its identifier (no label on a fresh composition).
+- The sheets overlap by 10 mm and have a 5 mm margin.
+- Printing at 100 % without fit-to-page gives a rectangle of 200 by 150 mm (measure with a ruler, within 0.5 mm).
+- Exporting the same plan twice gives two identical files.
+
+## Failure checks
+
+- Press Export without generating: the command is disabled and says "Generate the nails first.".
+- Change a value after Generate nails: the command is disabled and says the nails are out of date.
+- Cancel the save dialog: no file is written, and the project is unchanged.
+- Save to a read-only folder: the message gives the reason, what stayed unchanged and the next step.
+
+## Positioning template
+
+Open the Positioning page on a result. Export the template. The sheets show the nail numbers and the crosshair at the centre of the frame.
