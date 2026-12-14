@@ -35,11 +35,12 @@ public sealed partial class NailsPage
         return _generated ? null : OutOfDateReason;
     }
 
-    // Enables the command when the plan can be exported, and shows the reason beside it otherwise.
+    // Enables the command when the plan can be exported. Otherwise the reason is shown beside it and is its help text (SC-004).
     private void ApplyExportPlanState()
     {
         string? reason = PlanReason();
         ExportPlanButton.IsEnabled = !_busy && reason == null;
+        AutomationProperties.SetHelpText(ExportPlanButton, reason ?? string.Empty);
         ExportPlanReasonText.Text = reason ?? string.Empty;
     }
 
