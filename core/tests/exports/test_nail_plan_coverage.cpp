@@ -14,10 +14,12 @@
 #include "../../include/loomora.h"
 #include "../../include/loomora_placement.h"
 #include "../basic_project.hpp"
+#include "nail_plan_read.hpp"
 
 namespace {
 
 const double kBoundaryToleranceMm = 0.05;
+const double kCaptionSizePt = 7.0; // the caption of the template, 7 pt (pdf_template.cpp)
 // The frame of basic_project: a 500 mm square centred on the origin. It is the outline of the placement, and each
 // zone of the tests lies inside it.
 const double kFrameMm = 500.0;
@@ -191,7 +193,78 @@ void check_plan_nails_inside(const std::string &zone) {
     }
 }
 
+// The number of times `needle` occurs in `text`.
+std::size_t occurrences(const std::string &text, const std::string &needle) {
+    std::size_t n = 0;
+    for (std::size_t at = text.find(needle); at != std::string::npos; at = text.find(needle, at + needle.size()))
+        ++n;
+    return n;
+}
+
+// The bytes of the nail plan of a box of width_mm by height_mm on `page`, with one nail at the origin and no zone.
+// The margin and the overlap are those the Nails page passes (5 mm and 10 mm), the scale is 100.
+std::string plan_bytes(int32_t page, double width_mm, double height_mm) {
+    loomora_pdf_template_options options = loomora_pdf_template_options(); // zeroed first
+    options.width_mm = width_mm;
+    options.height_mm = height_mm;
+    options.scale_percent = 100.0;
+    options.page = page;
+    options.overlap_mm = 10.0;
+    options.margin_mm = 5.0;
+    loomora_nail nail = loomora_nail(); // zeroed first
+    nail.id = 1;
+    nail.diameter = 2.0;
+    loomora_nail_template_input plan = loomora_nail_template_input(); // zeroed first
+    plan.nails = &nail;
+    plan.nail_count = 1;
+    Sheets sheets;
+    REQUIRE(loomora_export_nail_template(&options, &plan, collect_sheets, &sheets, NULL) == 0);
+    return sheets.bytes;
+}
+
+// The caption of a sheet: its texts at the caption size, in stream order. The writer wraps a long caption into
+// several lines, so the lines are joined with one space, the space the wrap replaced.
+std::string caption_of_sheet(const std::string &content) {
+    const std::vector<nail_plan_read::Text> texts = nail_plan_read::texts(nail_plan_read::operators(content));
+    std::string caption;
+    for (std::size_t i = 0; i < texts.size(); ++i) {
+        if (texts[i].size != kCaptionSizePt)
+            continue;
+        if (!caption.empty())
+            caption += ' ';
+        caption += texts[i].text;
+    }
+    return caption;
+}
+
 } // namespace
+
+TEST_CASE("exports.nail_plan_a3_sheet_size", "[exports]") {
+    // A3 is 297 x 420 mm, written as 841.89 x 1190.551 points: the writer keeps three decimals of a point, as it
+    // does for A4 (595.276 x 841.89). A 200 mm box fits one A3 sheet with a 5 mm margin.
+    const std::string pdf = plan_bytes(LOOMORA_PAGE_A3, 200.0, 200.0);
+    const std::size_t sheets = occurrences(pdf, "/Type /Page /");
+    REQUIRE(sheets == 1);
+    CHECK(occurrences(pdf, "/MediaBox [0 0 841.89 1190.551]") == sheets);
+    CHECK(occurrences(pdf, "/MediaBox [0 0 595.276 841.89]") == 0);
+}
+
+TEST_CASE("exports.nail_plan_caption_names_tile_row_and_column", "[exports]") {
+    // A 300 mm box on A4 with a 5 mm margin and a 10 mm overlap: the window is 200 x 287 mm, so
+    // ceil(290 / 190) = 2 columns and ceil(290 / 277) = 2 rows. The sheets are in row order.
+    const std::string pdf = plan_bytes(LOOMORA_PAGE_A4, 300.0, 300.0);
+    const std::vector<std::string> pages = nail_plan_read::sheets(pdf);
+    REQUIRE(pages.size() == 4);
+    for (std::size_t s = 0; s < pages.size(); ++s) {
+        const std::size_t column = s % 2;
+        const std::size_t row = s / 2;
+        const std::string expected = "Loomora template, scale 100 %, A4, overlap 10 mm, tile " +
+                                     std::to_string(s + 1) + " of 4 (column " + std::to_string(column + 1) +
+                                     ", row " + std::to_string(row + 1) + ")";
+        INFO("sheet " << s);
+        CHECK(caption_of_sheet(pages[s]) == expected);
+    }
+}
 
 TEST_CASE("exports.nail_plan_nails_inside_outline.regular_shape", "[exports]") {
     check_plan_nails_inside(regular_zone());
