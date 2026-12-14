@@ -5,7 +5,7 @@ For each parameter set of the 12 outline shapes of core/include/loomora_shape.h 
 area, centroid and bounding box of the resolved outline, WITHOUT any code of the C++ backend and without its
 sampling: areas come from closed forms (circle, ellipse, rounded rectangle, regular polygon, star, clover petals
 (circle arcs), heart, lens of two circles, circular segments) and, where no closed form is used, from a polygon of 200,000
-points of the ideal curve (the backend samples 96 to 800 points). Every value that has both is cross-checked
+points of the ideal curve (the backend samples at most 2000 points). Every value that has both is cross-checked
 and the generator fails when they disagree, so the reference does not depend on one derivation.
 
 The geometry follows the contract of the module (the shapes of section 3.2 of the requirements):
@@ -50,7 +50,7 @@ DEFAULT_OUTPUT = os.path.join(ROOT, "core", "tests", "shape", "shape_reference.j
 
 DENSE = 200000  # points of a numerically integrated ideal curve
 TOL_EXACT = 1e-5  # relative: an outline made of exact vertices (the backend rounds to 1e-6 mm)
-TOL_SAMPLED = 5e-3  # relative: a sampled curve (96 to 800 samples)
+TOL_SAMPLED = 5e-3  # relative: a sampled curve (at most 2000 samples)
 TOL_CENTROID = 5e-3  # of the larger side of the box
 TOL_BBOX_MM = 1e-5
 
@@ -398,7 +398,7 @@ def build():
             "centroid_fraction_of_larger_side": TOL_CENTROID,
             "bbox_mm": TOL_BBOX_MM,
             "area_tolerance_rel_why": "1e-5: the outline is made of exact vertices (rounded by the backend to "
-                                      "1e-6 mm); 5e-3: a sampled curve (96 to 800 samples; a circle of 96 "
+                                      "1e-6 mm); 5e-3: a sampled curve (at most 2000 samples; a circle of 96 "
                                       "samples is 7e-4 short)",
         },
         "cases": out,
