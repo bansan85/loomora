@@ -98,8 +98,11 @@ public sealed partial class NailsPage : Page
     // The seed of the composition: drawn for a new one, read from a stored one (ADR 0034). Runs and saves send it unchanged.
     private string _seed = NewSeed();
 
-    // The nails of the last run, shown until a choice changes. Null when none is shown.
+    // The nails of the last successful run. A change keeps them, so the export reason can say they are out of date. Null when none.
     private List<LayoutNailMm>? _runNails;
+
+    // The nails of the run while they match the values shown, otherwise null.
+    private List<LayoutNailMm>? MatchingRunNails => _generated ? _runNails : null;
 
     public NailsPage()
     {
@@ -376,11 +379,10 @@ public sealed partial class NailsPage : Page
         ShowPicture();
     }
 
-    // A change of a value: the nails of the last run no longer match it, so the run is cleared and Save is off until the next run.
+    // A change of a value: the nails of the last run no longer match it, so Save and the export are off until the next run.
     private void Changed()
     {
         _generated = false;
-        _runNails = null;
         ReportText.Text = string.Empty;
         _ = ShowStageAsync();
         ApplyState();

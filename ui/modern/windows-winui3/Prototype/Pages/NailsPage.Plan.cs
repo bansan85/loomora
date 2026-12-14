@@ -48,7 +48,7 @@ public sealed partial class NailsPage
     // reason, what stayed unchanged and the next step. A cancel is not an error, so it is polite.
     private async Task ExportPlanAsync()
     {
-        if (_runNails is not { } nails)
+        if (MatchingRunNails is not { } nails)
             return;
         if (ChosenFrame is not { } support)
         {
