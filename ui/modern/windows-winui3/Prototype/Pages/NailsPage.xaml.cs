@@ -169,6 +169,12 @@ public sealed partial class NailsPage : Page
             _wizardOpen = false;
         ShowRefusal(Session.HasProject ? null : NoProjectReason);
         ShowLists();
+        // The Source dropdowns follow the project too: a picture added on the Images page must show in an open editor.
+        if (_wizardOpen)
+        {
+            ShowSupports();
+            ShowImages();
+        }
         ApplyState();
     }
 
