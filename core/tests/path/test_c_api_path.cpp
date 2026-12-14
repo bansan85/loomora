@@ -1267,3 +1267,86 @@ TEST_CASE("path job: a nail list that differs in one nail gives a different job"
     loomora_path_job_free(job);
     loomora_project_close(moved);
 }
+
+namespace {
+
+// A point in millimetres.
+struct PointMm {
+    double x;
+    double y;
+};
+
+// The centre of nail `id` of the reference layout of `count` nails: the fixture places nail i at the angle 2 pi i / count
+// on the 240 mm circle, rounded to 1 um.
+PointMm reference_nail(std::uint32_t id, std::uint32_t count) {
+    const double a = 2.0 * path_reference::kPi * id / count;
+    PointMm p;
+    p.x = path_reference::round3(path_reference::kNailRadiusMm * std::cos(a));
+    p.y = path_reference::round3(path_reference::kNailRadiusMm * std::sin(a));
+    return p;
+}
+
+} // namespace
+
+TEST_CASE("segments: one segment per pair of steps, each end on the effective circle of its nail", "[path]") {
+    fstest::ScratchDir dir("path-api-segments");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    run_to_end(job);
+
+    // Eleven steps give ten segments.
+    const int64_t count = loomora_path_job_segments(job, nullptr, 0);
+    REQUIRE(count == 10);
+    REQUIRE(loomora_path_job_step_count(job) == count + 1);
+    std::vector<loomora_step> steps(static_cast<std::size_t>(count + 1));
+    REQUIRE(loomora_path_job_read_steps(job, 0, steps.size(), &steps[0]) == count + 1);
+    std::vector<loomora_path_segment> segments(static_cast<std::size_t>(count));
+    REQUIRE(loomora_path_job_segments(job, &segments[0], segments.size()) == count);
+
+    // The nails are 2 mm in diameter and the spool string is 0.2 mm: each end lies 1 mm + 0.1 mm from its nail centre.
+    const double reach_mm = 1.0 + 0.1;
+    for (std::size_t i = 0; i < segments.size(); ++i) {
+        const PointMm from = reference_nail(steps[i].nail, path_reference::kSmallNailCount);
+        const PointMm to = reference_nail(steps[i + 1].nail, path_reference::kSmallNailCount);
+        INFO("segment " << i);
+        CHECK(std::fabs(std::hypot(segments[i].ax - from.x, segments[i].ay - from.y) - reach_mm) <= 0.001);
+        CHECK(std::fabs(std::hypot(segments[i].bx - to.x, segments[i].by - to.y) - reach_mm) <= 0.001);
+    }
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("segments: a NULL job is refused", "[path]") {
+    CHECK(loomora_path_job_segments(nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
+}
+
+TEST_CASE("segments: the size query, the capacity, and no segment before two steps", "[path]") {
+    fstest::ScratchDir dir("path-api-segments-size");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+
+    // A new job has no step, so no segment: the count is 0 and a zero capacity is enough.
+    loomora_path_job *fresh = nullptr;
+    REQUIRE(create_job(project, ids, 10, &fresh) == 0);
+    std::vector<loomora_path_segment> unused(1);
+    CHECK(loomora_path_job_segments(fresh, nullptr, 0) == 0);
+    CHECK(loomora_path_job_segments(fresh, &unused[0], 0) == 0);
+    loomora_path_job_free(fresh);
+
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    run_to_end(job);
+    const int64_t count = loomora_path_job_segments(job, nullptr, 0);
+    REQUIRE(count == 10);
+    std::vector<loomora_path_segment> segments(static_cast<std::size_t>(count));
+    CHECK(loomora_path_job_segments(job, &segments[0], segments.size() - 1) == LOOMORA_ERR_CAPACITY);
+    CHECK(loomora_path_job_segments(job, &segments[0], segments.size()) == count);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}

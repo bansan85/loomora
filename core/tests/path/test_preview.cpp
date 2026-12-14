@@ -963,3 +963,66 @@ TEST_CASE("preview: an averaged pixel mixes the nail and the strings of the canv
     for (std::uint32_t c = 0; c < 3; ++c)
         CHECK(channel_at(lined, 0, 0, c) == 171);
 }
+
+namespace {
+
+// Two nails of radius 1.5 mm at (0, 0) and (x2, 0) mm, with the rotations given, joined by a 0.2 mm string.
+loomora::path::PreviewInput nail_pair(double x2, loomora::path::Rotation rot1, loomora::path::Rotation rot2) {
+    loomora::path::PreviewInput in;
+    loomora::path::PreviewVisit a;
+    a.nail = loomora::path::PreviewPoint{0.0, 0.0, 1.5};
+    a.rotation = rot1;
+    loomora::path::PreviewVisit b;
+    b.nail = loomora::path::PreviewPoint{x2, 0.0, 1.5};
+    b.rotation = rot2;
+    in.visits.push_back(a);
+    in.visits.push_back(b);
+    in.string_diameter_mm = 0.2;
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("preview: the string between two clockwise nails is the external tangent above them", "[path]") {
+    // Both effective circles have radius 1.6 mm (1.5 mm nail, 0.1 mm half string). The string leaves on the side of the
+    // clockwise rotation, so it runs above the nails at y = +1.6 mm.
+    const std::vector<loomora::path::PreviewSegment> segments = loomora::path::string_segments(
+        nail_pair(10.0, loomora::path::kClockwise, loomora::path::kClockwise));
+    REQUIRE(segments.size() == 1);
+    CHECK(std::fabs(segments[0].ax - 0.0) <= 0.001);
+    CHECK(std::fabs(segments[0].ay - 1.6) <= 0.001);
+    CHECK(std::fabs(segments[0].bx - 10.0) <= 0.001);
+    CHECK(std::fabs(segments[0].by - 1.6) <= 0.001);
+}
+
+TEST_CASE("preview: the string between opposite rotations leaves each nail at its effective radius", "[path]") {
+    // An internal tangent crosses the line of the centres. Each end lies 1.6 mm from the centre of its own nail.
+    const std::vector<loomora::path::PreviewSegment> segments = loomora::path::string_segments(
+        nail_pair(10.0, loomora::path::kClockwise, loomora::path::kCounterClockwise));
+    REQUIRE(segments.size() == 1);
+    const loomora::path::PreviewSegment &s = segments[0];
+    CHECK(std::fabs(std::sqrt(s.ax * s.ax + s.ay * s.ay) - 1.6) <= 0.001);
+    CHECK(std::fabs(std::sqrt((s.bx - 10.0) * (s.bx - 10.0) + s.by * s.by) - 1.6) <= 0.001);
+}
+
+TEST_CASE("preview: nails closer than an internal tangent needs are joined by their centres", "[path]") {
+    // An internal tangent needs the centres farther apart than the sum of the radii, 3.2 mm. At 2 mm there is none, so
+    // the segment is the one between the two centres.
+    const std::vector<loomora::path::PreviewSegment> segments = loomora::path::string_segments(
+        nail_pair(2.0, loomora::path::kClockwise, loomora::path::kCounterClockwise));
+    REQUIRE(segments.size() == 1);
+    CHECK(std::fabs(segments[0].ax - 0.0) <= 0.001);
+    CHECK(std::fabs(segments[0].ay - 0.0) <= 0.001);
+    CHECK(std::fabs(segments[0].bx - 2.0) <= 0.001);
+    CHECK(std::fabs(segments[0].by - 0.0) <= 0.001);
+}
+
+TEST_CASE("preview: a drawing with fewer than two steps has no string segment", "[path]") {
+    loomora::path::PreviewInput none;
+    none.string_diameter_mm = 0.2;
+    CHECK(loomora::path::string_segments(none).empty());
+
+    loomora::path::PreviewInput one = nail_pair(10.0, loomora::path::kClockwise, loomora::path::kClockwise);
+    one.visits.pop_back();
+    CHECK(loomora::path::string_segments(one).empty());
+}
