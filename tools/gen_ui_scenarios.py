@@ -13,7 +13,8 @@ Usage:
                                                          composition/heart.loomora, not written here): corpus/ (the
                                                          files of tools/gen_invalid_corpus.py that a scenario
                                                          opens), errors/ (a locked and a read-only copy of
-                                                         the basic reference), matrix/ (the field matrix
+                                                         the basic reference, and the folder errors/readonly-folder/),
+                                                         matrix/ (the field matrix
                                                          project and its variants, written by
                                                          tools/gen_field_matrix.py --build: the source of
                                                          export-profiles) and, with --refgen, refgen/
@@ -95,6 +96,10 @@ CURRENT_TITLE = "Reference"
 # The fixtures of errors/ (open-errors.json): both are the basic reference; the
 # first is locked by the scenario, the second gets the read-only attribute at generation time.
 ERROR_FIXTURES = ("errors/locked.loomora", "errors/readonly.loomora")
+# The folder of errors/ that the save of nails-zone-plan-pdf targets: created by --fixtures with the read-only attribute.
+# shortcut: the runner copies files only, so the work directory has no such folder and the save fails as a missing folder,
+# not as a read-only refusal, upgrade when the runner copies folder attributes or sets a deny ACL in the work directory.
+ERROR_FOLDERS = ("errors/readonly-folder",)
 
 # The fixtures of matrix/ (export-profiles.json): the files of tools/gen_field_matrix.py --build.
 MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
@@ -2351,6 +2356,83 @@ NAILS_SCENARIOS = (
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
+    (
+        "nails-zone-plan-pdf",
+        "US1 to US3 of spec 013, FR-003, FR-004, FR-016 to FR-018 and FR-020: the Export nail plan command is disabled with its "
+        "reason until the nails are generated and again after a change, A4 is the default paper, a cancelled save writes no file, "
+        "a saved plan is a file, and a failed save (a read-only folder, a locked file) names the failure, keeps the file it "
+        "could not replace and is announced as an error. The project keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs, and errors/locked.loomora (a copy of the basic reference, "
+            "written by python tools/gen_ui_scenarios.py --fixtures): the scenario locks the copy, so the export cannot replace it",
+            "the folder errors/readonly-folder/ is written by --fixtures with the read-only attribute. The runner copies files only, "
+            "so the work directory has no such folder, and the save into it fails as a missing folder, not as a read-only refusal "
+            "(see ERROR_FOLDERS in tools/gen_ui_scenarios.py)",
+            "quickstart 5: the scenario builds a composition on Circle 200 with a new zone, a picture and the Outline fill, as in "
+            "nails-build-new-zone, and reaches the Generate tab, where nails.export-plan-button sits beside Generate nails",
+            "FR-003 and US1 acceptance 1: with no nails, nails.export-plan-button is disabled and nails.export-plan-reason-text "
+            "reads \"Generate the nails first.\"",
+            "US2 acceptance 3: after Generate nails, with the name box still empty, nails.export-plan-button is enabled",
+            "FR-004: nails.plan-paper-combo reads A4 without being touched",
+            "FR-017: the scenario picks no path (pick null) and presses the export: the save dialog is cancelled, no PDF and no "
+            "temporary file is written, and the project keeps its bytes",
+            "US1 acceptance 1: the export writes plan.pdf. expect_file without a check only passes when the file exists. The PDF "
+            "structure is not checked: no expect_file check reads a PDF, so the owner or a later checker confirms it",
+            "FR-003 and US2 acceptance 2: after a change of the number of nails (nails.count-number), the export command is disabled "
+            "with the reason \"The nails are out of date. Generate them again.\". Generate nails enables it again",
+            "FR-018 and US3 acceptance 2: a failed export shows its status in nails.export-plan-status-text, which must contain the "
+            "word \"unchanged\" (the statement of what stayed unchanged). The wording of the reason and of the next step is fixed "
+            "when the page is built, and the owner checks it",
+            "FR-018 and FR-017: a failed export is announced: nails.export-plan-status-text is an assertive live region after a "
+            "failure and a polite one after a success (expect_live reads the live setting, not the announcement)",
+            "FR-017: the locked copy keeps its bytes after the failed export (errors/locked.loomora, same-bytes, after unlock)",
+            "FR-016: the project keeps its bytes after every export of the scenario (expect_file same-bytes at the end)",
+        ],
+        [NAILS_PATH, "errors/locked.loomora"],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+        ] + nails_next(1) + [
+            {"set": "nails.shape-combo", "value": "Circle"},
+        ] + nails_next(2) + [
+            {"set": "nails.fill-combo", "value": "Outline"},
+        ] + nails_next(2) + [
+            {"expect_disabled": "nails.export-plan-button", "timeout_ms": 10000},
+            {"expect": "nails.export-plan-reason-text", "value": "Generate the nails first."},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
+            {"expect_enabled": "nails.export-plan-button", "timeout_ms": 60000},
+            {"expect": "nails.plan-paper-combo", "value": "A4"},
+            {"pick": None},
+            {"invoke": "nails.export-plan-button", "timeout_ms": 10000},
+            {"expect_no_file": "*.pdf"},
+            {"expect_no_file": "*.tmp-*"},
+            {"pick": "plan.pdf"},
+            {"invoke": "nails.export-plan-button", "timeout_ms": 60000},
+            {"expect_file": "plan.pdf"},
+            {"expect_live": "nails.export-plan-status-text", "setting": "polite"},
+            {"go": "nails.tab-options"},
+            {"set": "nails.count-number", "value": 600},
+            {"go": "nails.tab-generate"},
+            {"expect_disabled": "nails.export-plan-button", "timeout_ms": 10000},
+            {"expect": "nails.export-plan-reason-text", "value": "The nails are out of date. Generate them again."},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
+            {"expect_enabled": "nails.export-plan-button", "timeout_ms": 60000},
+            {"pick": "errors/readonly-folder/plan.pdf"},
+            {"invoke": "nails.export-plan-button", "timeout_ms": 60000},
+            {"expect_live": "nails.export-plan-status-text", "setting": "assertive"},
+            {"expect": "nails.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
+            {"expect_no_file": "errors/readonly-folder/*"},
+            {"lock": "errors/locked.loomora"},
+            {"pick": "errors/locked.loomora"},
+            {"invoke": "nails.export-plan-button", "timeout_ms": 60000},
+            {"expect_live": "nails.export-plan-status-text", "setting": "assertive"},
+            {"expect": "nails.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
+            {"unlock": "errors/locked.loomora"},
+            {"expect_file": "errors/locked.loomora", "check": "same-bytes"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
 )
 
 
@@ -2468,6 +2550,10 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(basic)
     os.chmod(os.path.join(outdir, "errors", "readonly.loomora"), stat.S_IREAD)
+    for rel in ERROR_FOLDERS:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(path, exist_ok=True)
+        os.chmod(path, stat.S_IREAD)
     import gen_field_matrix as gfm
     written = [os.path.relpath(p, outdir).replace(os.sep, "/") for p in gfm.build_files(os.path.join(outdir, "matrix"))]
     for rel in MATRIX_FIXTURES:
