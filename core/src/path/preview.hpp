@@ -31,7 +31,7 @@ struct PreviewVisit {
 // What the preview draws. The string joins consecutive steps: between two of them it is the tangent of their nail
 // circles (radius nail radius + string_diameter_mm / 2), on the side given by the rotation of each step. `visits`
 // holds the steps in order (visits[0] is the start). `nails` holds every nail of the job, each drawn as a disc of its
-// radius; empty means no nail. The frame bounding box fills the drawing; `alpha` is the coverage of one layer of string
+// radius. Empty means no nail. The frame bounding box fills the drawing; `alpha` is the coverage of one layer of string
 // (the opacity of the spool, research D4), 0 to 1. `background_rgb` is the support colour: the paper the drawing starts
 // from.
 //
