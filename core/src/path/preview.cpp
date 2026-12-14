@@ -13,6 +13,9 @@ namespace path {
 
 namespace {
 
+// The colour of a nail: an opaque grey disc. The strings are drawn over it (preview.hpp, the drawing rule).
+const std::uint8_t kNailRgb[3] = {128, 128, 128};
+
 // The pixel that holds a point `mm_from_edge` millimetres from the edge of the box, clamped to the drawing.
 std::int64_t pixel_of(double mm_from_edge, double scale, std::int64_t size) {
     const double p = std::floor(mm_from_edge * scale);
@@ -57,31 +60,22 @@ double transmittance(std::uint32_t layers, double alpha) {
     return layers == 0 ? 1.0 : std::pow(1.0 - alpha, static_cast<double>(layers));
 }
 
-// The channel of a colour that transmits `transmit` of the support: background * transmit + spool * (1 - transmit), rounded
-// half up. The channel is linear in the transmittance, so the mean of the channels of pixels is the channel of their mean
-// transmittance.
-std::uint8_t channel_of(double transmit, std::uint8_t background, std::uint8_t spool) {
-    const double v = static_cast<double>(background) * transmit + static_cast<double>(spool) * (1.0 - transmit);
+// The channel of a pixel: `under` is the mean, over the grid pixels it covers, of what lies under each one times its
+// transmittance, and `transmit` is the mean transmittance. The channel is under + spool * (1 - transmit), rounded half up.
+std::uint8_t channel_of(double under, double transmit, std::uint8_t spool) {
+    const double v = under + static_cast<double>(spool) * (1.0 - transmit);
     return static_cast<std::uint8_t>(std::floor(v + 0.5));
 }
-
-// One piece of string in millimetres, from (ax, ay) to (bx, by).
-struct Segment {
-    double ax;
-    double ay;
-    double bx;
-    double by;
-};
 
 // The string between two consecutive steps (research D5): the tangent of their effective circles, radius R + e / 2
 // in micrometres as the job computes it, read on the side of each rotation. A pair without a tangent (not produced
 // by a job) gives the segment between the two nail centres.
-Segment string_between(const PreviewVisit &from, const PreviewVisit &to, double string_diameter_mm) {
+PreviewSegment string_between(const PreviewVisit &from, const PreviewVisit &to, double string_diameter_mm) {
     const std::int64_t half_e = mm_to_um(string_diameter_mm) / 2;
     const Circle c_from = {{mm_to_um(from.nail.x), mm_to_um(from.nail.y)}, mm_to_um(from.nail.radius) + half_e};
     const Circle c_to = {{mm_to_um(to.nail.x), mm_to_um(to.nail.y)}, mm_to_um(to.nail.radius) + half_e};
     Tangent t;
-    Segment s;
+    PreviewSegment s;
     if (tangent(c_from, from.rotation, c_to, to.rotation, t)) {
         s.ax = static_cast<double>(t.leave.x) / 1000.0;
         s.ay = static_cast<double>(t.leave.y) / 1000.0;
@@ -103,8 +97,7 @@ std::vector<std::uint32_t> layers_of(const PreviewInput &input, std::uint32_t wi
     const double scale_x = static_cast<double>(w) / (2.0 * input.half_width_mm);
     const double scale_y = static_cast<double>(h) / (2.0 * input.half_height_mm);
     std::vector<std::uint32_t> layers(static_cast<std::size_t>(w * h), 0u);
-    for (std::size_t i = 1; i < input.visits.size(); ++i) {
-        const Segment s = string_between(input.visits[i - 1], input.visits[i], input.string_diameter_mm);
+    for (const PreviewSegment &s : string_segments(input)) {
         const std::int64_t x0 = pixel_of(s.ax + input.half_width_mm, scale_x, w);
         const std::int64_t y0 = pixel_of(input.half_height_mm - s.ay, scale_y, h);
         const std::int64_t x1 = pixel_of(s.bx + input.half_width_mm, scale_x, w);
@@ -114,11 +107,42 @@ std::vector<std::uint32_t> layers_of(const PreviewInput &input, std::uint32_t wi
     return layers;
 }
 
-// The drawing of a grid of grid_w by grid_h pixels, at out_w by out_h pixels: each output pixel is the mean transmittance of the
-// grid pixels it covers, and is the grid pixel itself when the sizes are equal. The grid is at least as large as the output.
+// The nail flag of each pixel of a width by height grid over the frame box: 1 when the pixel centre lies within the radius
+// of a nail centre, else 0. Each nail is tested on the pixels of its box only.
+std::vector<std::uint8_t> nails_of(const PreviewInput &input, std::uint32_t width, std::uint32_t height) {
+    const std::int64_t w = width;
+    const std::int64_t h = height;
+    const double scale_x = static_cast<double>(w) / (2.0 * input.half_width_mm);
+    const double scale_y = static_cast<double>(h) / (2.0 * input.half_height_mm);
+    std::vector<std::uint8_t> on(static_cast<std::size_t>(w * h), 0u);
+    for (const PreviewPoint &nail : input.nails) {
+        // The nail centre in millimetres from the left and from the top edge of the box.
+        const double left = nail.x + input.half_width_mm;
+        const double top = input.half_height_mm - nail.y;
+        const std::int64_t x_first = pixel_of(left - nail.radius, scale_x, w);
+        const std::int64_t x_last = pixel_of(left + nail.radius, scale_x, w);
+        const std::int64_t y_first = pixel_of(top - nail.radius, scale_y, h);
+        const std::int64_t y_last = pixel_of(top + nail.radius, scale_y, h);
+        for (std::int64_t y = y_first; y <= y_last; ++y) {
+            for (std::int64_t x = x_first; x <= x_last; ++x) {
+                // The pixel centre, in millimetres from the nail centre.
+                const double dx = (static_cast<double>(x) + 0.5) / scale_x - left;
+                const double dy = (static_cast<double>(y) + 0.5) / scale_y - top;
+                if (dx * dx + dy * dy <= nail.radius * nail.radius)
+                    on[static_cast<std::size_t>(y * w + x)] = 1u;
+            }
+        }
+    }
+    return on;
+}
+
+// The drawing of a grid of grid_w by grid_h pixels, at out_w by out_h pixels: each output pixel covers grid pixels, and
+// is the grid pixel itself when the sizes are equal. The grid is at least as large as the output. The rule is the one of
+// PreviewInput.
 PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,
                           std::uint32_t out_h) {
     const std::vector<std::uint32_t> layers = layers_of(input, grid_w, grid_h);
+    const std::vector<std::uint8_t> nail = nails_of(input, grid_w, grid_h);
     PreviewImage out;
     out.width = out_w;
     out.height = out_h;
@@ -129,20 +153,42 @@ PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::
         for (std::uint64_t ox = 0; ox < out_w; ++ox) {
             const std::uint64_t x0 = ox * grid_w / out_w;
             const std::uint64_t x1 = (ox + 1) * grid_w / out_w;
-            double sum = 0.0;
-            for (std::uint64_t y = y0; y < y1; ++y)
-                for (std::uint64_t x = x0; x < x1; ++x)
-                    sum += transmittance(layers[static_cast<std::size_t>(y * grid_w + x)], input.alpha);
-            const double mean = sum / static_cast<double>((x1 - x0) * (y1 - y0));
+            // The sum of the transmittances, and for each channel the sum of (nail colour - support colour) times the
+            // transmittance over the nail pixels. Without nails the second sum is zero, and the channels are those of the
+            // support alone.
+            double sum_t = 0.0;
+            double sum_nail[3] = {0.0, 0.0, 0.0};
+            for (std::uint64_t y = y0; y < y1; ++y) {
+                for (std::uint64_t x = x0; x < x1; ++x) {
+                    const std::size_t i = static_cast<std::size_t>(y * grid_w + x);
+                    const double t = transmittance(layers[i], input.alpha);
+                    sum_t += t;
+                    if (nail[i] != 0) {
+                        for (int c = 0; c < 3; ++c)
+                            sum_nail[c] += (static_cast<double>(kNailRgb[c]) - input.background_rgb[c]) * t;
+                    }
+                }
+            }
+            const double count = static_cast<double>((x1 - x0) * (y1 - y0));
+            const double mean = sum_t / count;
             const std::size_t at = (static_cast<std::size_t>(oy) * out_w + static_cast<std::size_t>(ox)) * 4u;
-            for (int c = 0; c < 3; ++c)
-                out.rgba[at + static_cast<std::size_t>(c)] = channel_of(mean, input.background_rgb[c], input.spool_rgb[c]);
+            for (int c = 0; c < 3; ++c) {
+                const double under = static_cast<double>(input.background_rgb[c]) * mean + sum_nail[c] / count;
+                out.rgba[at + static_cast<std::size_t>(c)] = channel_of(under, mean, input.spool_rgb[c]);
+            }
         }
     }
     return out;
 }
 
 } // namespace
+
+std::vector<PreviewSegment> string_segments(const PreviewInput &input) {
+    std::vector<PreviewSegment> segments;
+    for (std::size_t i = 1; i < input.visits.size(); ++i)
+        segments.push_back(string_between(input.visits[i - 1], input.visits[i], input.string_diameter_mm));
+    return segments;
+}
 
 PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
     const std::uint32_t limit = max_side < 1 ? 1u : max_side;

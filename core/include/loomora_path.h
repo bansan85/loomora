@@ -63,6 +63,17 @@ LOOMORA_API int32_t loomora_path_job_progress(const loomora_path_job *job, loomo
 LOOMORA_API int64_t loomora_path_job_step_count(const loomora_path_job *job);
 LOOMORA_API int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,
                                                 size_t count, loomora_step *out);
+/* One piece of the string, in millimetres, in the frame of the support (the centre is the origin, X to the right, Y up):
+   (ax, ay) is where the string leaves the effective circle of the first nail, (bx, by) where it reaches the second. */
+typedef struct loomora_path_segment {
+    double ax;
+    double ay;
+    double bx;
+    double by;
+} loomora_path_segment;
+/* The string between each pair of consecutive steps, in step order. Returns the count: the steps less one, or 0 with fewer
+   than two steps. out NULL gives the count only. LOOMORA_ERR_CAPACITY when cap is below the count. */
+LOOMORA_API int64_t loomora_path_job_segments(const loomora_path_job *job, loomora_path_segment *out, size_t cap);
 LOOMORA_API int64_t loomora_path_job_preview(const loomora_path_job *job, uint32_t max_side,
                                              uint8_t *rgba, size_t cap, uint32_t *w, uint32_t *h);
 LOOMORA_API int64_t loomora_path_job_thumbnail_png(const loomora_path_job *job, uint8_t *buf,

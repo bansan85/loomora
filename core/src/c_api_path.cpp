@@ -459,13 +459,13 @@ loomora::path::PreviewPoint step_nail_of(const loomora_path_job &h,
     return it->second;
 }
 
-// The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the canvas
-// of the job, the spool colour, the support colour and the opacity.
+// The input of the drawing: the nail and the rotation of each step, in order, the nails of the run, the string
+// diameter, the frame box, the canvas of the job, the spool colour, the support colour and the opacity.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
-    const std::vector<loomora::path::PreviewPoint> run_nails =
-        h.vector_mode ? run_nails_of(h) : std::vector<loomora::path::PreviewPoint>();
+    // The nails of the run: the layout's, and for a vector run the nails it added.
+    const std::vector<loomora::path::PreviewPoint> run_nails = h.vector_mode ? run_nails_of(h) : h.layout_nails;
     in.visits.reserve(steps.size());
     for (std::size_t i = 0; i < steps.size(); ++i) {
         loomora::path::PreviewVisit visit;
@@ -473,6 +473,7 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
         visit.rotation = static_cast<loomora::path::Rotation>(steps[i].rotation);
         in.visits.push_back(visit);
     }
+    in.nails = run_nails;
     in.string_diameter_mm = h.job->source().string_diameter_mm;
     in.half_width_mm = h.frame_half_width_mm;
     in.half_height_mm = h.frame_half_height_mm;
@@ -952,6 +953,28 @@ int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,
             out[i].reserved = steps[i].kind; // the kind of a vector step, 0 for a photographic one
         }
         return static_cast<int64_t>(got);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int64_t loomora_path_job_segments(const loomora_path_job *job, loomora_path_segment *out, size_t cap) {
+    if (job == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        const std::vector<loomora::path::PreviewSegment> segments = loomora::path::string_segments(preview_input(*job));
+        const std::size_t n = segments.size();
+        if (out == nullptr)
+            return static_cast<int64_t>(n);
+        if (cap < n)
+            return LOOMORA_ERR_CAPACITY;
+        for (std::size_t i = 0; i < n; ++i) {
+            out[i].ax = segments[i].ax;
+            out[i].ay = segments[i].ay;
+            out[i].bx = segments[i].bx;
+            out[i].by = segments[i].by;
+        }
+        return static_cast<int64_t>(n);
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }

@@ -841,7 +841,7 @@ All UIs offer three themes: **light**, **dark** and **high contrast**, along wit
 - **Light and dark**: text contrast ≥ 4.5:1 and UI elements ≥ 3:1 (WCAG AA).
 - **High contrast**: text ≥ 7:1 (AAA), UI elements and focus indicators ≥ 4.5:1, crisp borders, no information conveyed by transparency or gradient. Automatic activation if the system requests high contrast (Windows contrast themes, iOS / macOS "Increase Contrast", Android high-contrast text, GTK HighContrast theme), with manual choice possible.
 - **Never color alone**: CW / CCW direction, spools and states are also indicated by a pictogram or text.
-- **Theme-independent preview**: the support background and the string colors are those of the project (§3.5, §7); only the frame around the preview follows the theme.
+- **Theme-independent preview**: the support background and the string colors are those of the project (§3.5, §7), the nails of the job are opaque grey discs (#808080) of the nail radius, drawn under the strings, and only the frame around the preview follows the theme.
 - **Player**: optional pure black background in dark mode (OLED screens, dimly lit workshop), large fonts.
 - **PDF and printing**: always black on white, independent of the theme.
 - The choice is remembered. CI: automatic verification of the contrast ratios on the tokens and screenshots of each screen in the three themes.
