@@ -736,7 +736,7 @@ std::vector<double> polyline_of(const rapidjson::Value &shape) {
 
 TEST_CASE("shape.frame_json_is_accepted_by_the_editor_and_survives_a_round_trip", "[shape]") {
     const char *const types[11] = {"circle", "ellipse", "rectangle", "rectangle", "polygon", "heart",
-                                   "polygon", "star", "polygon", "polygon", "svg"};
+                                   "polygon", "star", "polygon", "polygon", "polygon"};
     const uint8_t random16[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     loomora_editor *e = nullptr;
     REQUIRE(loomora_editor_create(random16, "shapes", "2026-11-22T09:00:00Z", &e) == 0);
