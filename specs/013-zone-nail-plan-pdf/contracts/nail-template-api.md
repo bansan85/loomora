@@ -50,8 +50,8 @@ The bytes already handed to the sink are not taken back: the caller discards the
 
 | Item | Value |
 |------|-------|
-| Automation id | `nails.export-plan` |
-| Reason text | `nails.export-plan-reason` (TextBlock): the reason of FR-003, or empty when the command is enabled |
+| Automation id | `nails.export-plan-button` (Button) |
+| Reason text | `nails.export-plan-reason-text` (TextBlock): the reason of FR-003, or empty when the command is enabled |
 | Paper combo | `nails.plan-paper-combo` (ComboBox, items A4 and A3, A4 by default) |
 | Label | Export nail plan (PDF) |
 | Enabled | when the page holds the nails of its last successful Generate nails for the values shown. No name and no save are needed. |
@@ -60,7 +60,7 @@ The bytes already handed to the sink are not taken back: the caller discards the
 | Paper choice | A4 (default) or A3, before the save dialog |
 | Save | the partial-file save of `PrintExport.cs`. The destination is replaced only on success |
 | Cancel | stops the export. No file is written, and the project is unchanged |
-| Status text | `nails.export-plan-status`: a live region. Polite for progress and success, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
+| Status text | `nails.export-plan-status-text` (TextBlock): a live region. Polite for progress and success, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
 | Errors | shown with the reason, what stayed unchanged and the next step (spec 004, FR-037) |
 
 The page passes the `ZoneDraft` of the zone, the nails of its last Generate nails, their labels (for a stored zone, read through the session method `StoredNailLabels`, which calls `loomora_layout_nail_label`; `NULL` for a picture-dependent fill, whose nails are not stored), and the paper choice. The session builds `shape_json` from the zone draft (`Prototype.SupportStore.ShapeJson(spec, null)` with `spec = ShapeOf(zone)`, as the placement request does) and refuses a null shape. It passes margin 5 mm and overlap 10 mm in the options, scale 100, and the zone name.

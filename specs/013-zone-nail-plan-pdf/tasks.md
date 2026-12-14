@@ -65,22 +65,22 @@ Writes only. No build, no test run.
   Do not run the tests.
 
 - [ ] T005 [P] [US1] [US2] [US3] In `tools/gen_ui_scenarios.py`, add the scenario `nails-zone-plan-pdf` to `NAILS_SCENARIOS`. Copy the structure of the `nails-*` entries (same fixture `nails/nails-project.loomora`) and the file-save step of `tests/ui/scenarios/exports-content.json`. Steps, with the ids of T006:
-  (a) a new composition with no name typed: `nails.export-plan` is disabled, and `nails.export-plan-reason` reads "Generate the nails first.".
-  (b) after Generate nails, the name box still empty: `nails.export-plan` is enabled (US2, acceptance 3).
+  (a) a new composition with no name typed: `nails.export-plan-button` is disabled, and `nails.export-plan-reason-text` reads "Generate the nails first.".
+  (b) after Generate nails, the name box still empty: `nails.export-plan-button` is enabled (US2, acceptance 3).
   (c) without touching `nails.plan-paper-combo`, it reads A4 (FR-004 default). Export and save to the path of the scenario: the file exists and is a PDF.
-  (d) change a value: `nails.export-plan` is disabled, and `nails.export-plan-reason` reads "The nails are out of date. Generate them again.".
+  (d) change a value: `nails.export-plan-button` is disabled, and `nails.export-plan-reason-text` reads "The nails are out of date. Generate them again.".
   (e) cancel the save dialog: no file is written, and the project keeps its bytes.
-  (f) save to the read-only folder that the fixtures of the generator create (a new folder under `errors/`, added to `--fixtures`): the export fails, `nails.export-plan-status` gives the reason, the statement that nothing changed and the next step, and the project keeps its bytes (FR-018, US3).
+  (f) save to the read-only folder that the fixtures of the generator create (a new folder under `errors/`, added to `--fixtures`): the export fails, `nails.export-plan-status-text` gives the reason, the statement that nothing changed and the next step, and the project keeps its bytes (FR-018, US3).
   (g) the chosen path is the locked copy of `errors/` (a file the export cannot replace), so the export fails, and that file keeps its bytes (FR-017).
   (h) after a successful export, the project keeps its bytes (FR-016).
-  (i) `nails.export-plan-status` is a live region, Polite for progress and success and Assertive for a refusal or a failure (FR-018). The check reads the accessible live setting. If the runner cannot read it, (i) is marked as not automated in T011.
+  (i) `nails.export-plan-status-text` is a live region, Polite for progress and success and Assertive for a refusal or a failure (FR-018). The check reads the accessible live setting. If the runner cannot read it, (i) is marked as not automated in T011.
   Then run `python tools/gen_ui_scenarios.py` to write `tests/ui/scenarios/nails-zone-plan-pdf.json`. Keep in the diff only the generator change and the new scenario file, and revert any other generated file that the command rewrote without a change. Do not run the scenario.
 
 - [ ] T006 [P] [US2] Define four automation ids in the Nails section of `tests/ui/automation-ids.md`, in the table format of that file, and in section 2 of `specs/013-zone-nail-plan-pdf/contracts/nail-template-api.md`:
-  `nails.export-plan` (Button, text "Export nail plan (PDF)", enabled when the nails of the current values are generated).
-  `nails.export-plan-reason` (TextBlock, empty when the command is enabled, else one of the two reason texts of FR-003).
+  `nails.export-plan-button` (Button, text "Export nail plan (PDF)", enabled when the nails of the current values are generated).
+  `nails.export-plan-reason-text` (TextBlock, empty when the command is enabled, else one of the two reason texts of FR-003).
   `nails.plan-paper-combo` (ComboBox, items "A4" and "A3", A4 selected).
-  `nails.export-plan-status` (TextBlock, live region, the outcome of the last export: progress, success, refusal or failure with its reason, what stayed unchanged and the next step).
+  `nails.export-plan-status-text` (TextBlock, live region, the outcome of the last export: progress, success, refusal or failure with its reason, what stayed unchanged and the next step).
   Do not run anything.
 
 ---
@@ -105,13 +105,13 @@ Each task writes its own files. No build, no test run. The signatures are fixed 
   Do not build.
 
 - [ ] T009 [P] [US1] [US2] [US3] Add the export command to the Nails page. Files: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml.cs`, and the new `ui/modern/windows-winui3/Prototype/Pages/NailsPage.Plan.cs` (partial class `NailsPage`, same style as `NailsPage.Fills.cs`).
-  Controls, with the ids of T006: the button `nails.export-plan` ("Export nail plan (PDF)"), the TextBlock `nails.export-plan-reason`, the ComboBox `nails.plan-paper-combo` (A4 by default, A3), and the live TextBlock `nails.export-plan-status`.
+  Controls, with the ids of T006: the button `nails.export-plan-button` ("Export nail plan (PDF)"), the TextBlock `nails.export-plan-reason-text`, the ComboBox `nails.plan-paper-combo` (A4 by default, A3), and the live TextBlock `nails.export-plan-status-text`.
   Enable rule (FR-002): enabled when `_generated` is true and `_runNails` is not null. No composition name and no save are needed. This rule mirrors the Save button of the same page, which uses the same `_generated` state (`NailsPage.Fills.cs`). The page holds UI state only, no domain rule (constitution II).
   Reasons (FR-003): when `_runNails` is null, "Generate the nails first.". When `_runNails` is not null and `_generated` is false, "The nails are out of date. Generate them again.".
   Zone: the page builds the `ZoneDraft` as Save does, and passes it to `ExportZonePlanAsync` (T008). The page builds no shape: the session does, and it refuses a null shape.
   Labels: a nail of a stored zone (zone-only fill) takes its label from the stored zone layout `_zoneId` (set at `NailsPage.Fills.cs`, line 459). Read them with `Session.StoredNailLabels((uint)_zoneId, ids)` (T008), where `ids` are the identifiers of `_runNails` as `uint`, only when `_zoneId` is not null. Otherwise the labels are null. A nail of a picture-dependent fill is not stored, so its label entry is null.
   Click: pick the file with `Pickers.PickSaveFileAsync(Handle(), suggestedName, "PDF document", ".pdf")`, as `PositioningPage.ExportTemplateAsync` does. Then call `Session.ExportZonePlanAsync(path, _runNails, labels, zone, settings, token)`, where `zone` is the `ZoneDraft` and `settings` has the chosen paper, margin 5 mm and overlap 10 mm.
-  Show the outcome in `nails.export-plan-status`: success, or cancelled ("no file is written, the project is unchanged"), or failure with its reason, what stayed unchanged and the next step (spec 004, FR-037). Refusals and failures are Assertive, progress and success are Polite.
+  Show the outcome in `nails.export-plan-status-text`: success, or cancelled ("no file is written, the project is unchanged"), or failure with its reason, what stayed unchanged and the next step (spec 004, FR-037). Refusals and failures are Assertive, progress and success are Polite.
   Do not build.
 
 - [ ] T010 [P] [US1] [US4] Update `docs/requirements-specification.md`: section 8.1 (the nail plan: actual size, numbers, outline, crosshair, tiling. The Positioning template gets the same numbers and crosshair. A number is the label of the nail when it has one, else its identifier) and section 12 (the export command of the Nails page, its two reasons and its status text). Change only these sections. Do not build.
