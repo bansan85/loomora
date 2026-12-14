@@ -34,7 +34,7 @@
     {"expect_named": "window"},
     {"go": "nails.tab-source"},
     {"expect_named": "window"},
-    {"invoke": "nails.back-button"},
+    {"invoke": "nails.back-to-the-nails-button"},
     {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]
