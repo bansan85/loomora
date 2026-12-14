@@ -419,7 +419,7 @@ internal static class BlockSources
     }
 
     // The label of a nail that has one (flag bit 1): the size first, then the bytes. Called under ReaderLock.
-    private static unsafe string ReadLabel(nint handle, uint layout, uint nailId)
+    internal static unsafe string ReadLabel(nint handle, uint layout, uint nailId)
     {
         long needed = Native.LayoutNailLabel(handle, layout, nailId, null, 0);
         if (needed <= 0)

@@ -36,6 +36,11 @@ internal sealed record TemplateSettings(bool A3Paper, double OverlapMm, double M
 // on it).
 internal sealed record NailSource(uint? Result, uint Layout, double WidthMm, double HeightMm);
 
+// The nail plan of a zone: its nails in millimetres, one label entry per nail (null for a nail without one), the shape JSON
+// of the zone and its name.
+internal sealed record ZonePlan(IReadOnlyList<Prototype.LayoutNailMm> Nails, IReadOnlyList<string?> Labels,
+                                string ShapeJson, string ZoneName);
+
 // The reads of the Nail positioning page and the reason why its exports are not offered.
 internal static class NailExports
 {
@@ -223,6 +228,59 @@ internal sealed partial class ProjectSession
         }
     }
 
+    // The nail plan of a zone, written to `path` at actual size: the nails of the last Generate nails, their labels (one
+    // entry per nail, null for none) and the outline of the zone. The paper, the margin and the overlap come from
+    // `settings`. Refused when the zone shape is not available, and cancelled through `token` like the other exports.
+    public async Task<SessionResult> ExportZonePlanAsync(string path, IReadOnlyList<Prototype.LayoutNailMm> nails,
+                                                         IReadOnlyList<string?> labels, ZoneDraft zone,
+                                                         TemplateSettings settings, CancellationToken token)
+    {
+        SessionResult? start = RefuseNailStart(path);
+        if (start != null)
+            return start;
+        Prototype.ShapeSpec? spec = NailsSession.ShapeOf(zone);
+        if (spec == null)
+            return Refused("This zone shape is not available in this version.", NailNotWritten);
+        if (labels.Count != nails.Count)
+            throw new ArgumentException("There must be one label entry per nail.", nameof(labels));
+        var plan = new ZonePlan(nails, labels, Prototype.SupportStore.ShapeJson(spec, null), zone.Name);
+        busy = true;
+        RaiseChanged();
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+        BeginOperation("Exporting", path, linked);
+        try
+        {
+            ProjectBackend.Bridge bridge = MakeBridge(TrackProgress(null), linked.Token);
+            int code = await RunWorker(
+                () => NailBackend.WriteZonePlan(plan, settings, path, bridge, linked.Token),
+                failed => failed);
+            return code == 0 ? SessionResult.Ok() : SessionResult.Fail(code, NailExports.ReasonOf(code), NailNotWritten);
+        }
+        finally
+        {
+            EndOperation();
+            busy = false;
+            RaiseChanged();
+        }
+    }
+
+    // The labels of stored nails, in the order of `nailIds`: null for a nail without one. Read under the reader lock, as the
+    // other reads of the session do. Without a reader, every label is null.
+    public IReadOnlyList<string?> StoredNailLabels(uint layout, IReadOnlyList<uint> nailIds)
+    {
+        var labels = new List<string?>(nailIds.Count);
+        lock (BlockSources.ReaderLock)
+        {
+            nint handle = reader;
+            foreach (uint nailId in nailIds)
+            {
+                string label = handle == 0 ? string.Empty : BlockSources.ReadLabel(handle, layout, nailId);
+                labels.Add(label.Length == 0 ? null : label);
+            }
+        }
+        return labels;
+    }
+
     // The refusal every nail export shares: no destination, or another operation running. Null when it may start.
     private SessionResult? RefuseNailStart(string path)
     {
@@ -334,6 +392,52 @@ internal static unsafe class NailBackend
             return Publish(partial, path, Native.ErrIo);
         }
         return Publish(partial, path, writeFailed && code == Native.ErrCancelled ? Native.ErrIo : code);
+    }
+
+    // The nail plan of a zone (loomora_export_nail_template with the outline of the zone), streamed into a partial file that
+    // replaces `path` only when the whole plan was written.
+    internal static int WriteZonePlan(ZonePlan plan, TemplateSettings settings, string path, ProjectBackend.Bridge bridge,
+                                      CancellationToken cancel)
+    {
+        var nails = new Native.LoomoraNail[plan.Nails.Count];
+        for (int i = 0; i < nails.Length; i++)
+        {
+            Prototype.LayoutNailMm nail = plan.Nails[i];
+            nails[i] = new Native.LoomoraNail
+            {
+                Id = checked((uint)nail.Id),
+                X = nail.X,
+                Y = nail.Y,
+                Diameter = nail.DiameterMm,
+            };
+        }
+        nint[] labels = plan.Labels.Select(LabelPointer).ToArray();
+        nint shape = Marshal.StringToCoTaskMemUTF8(plan.ShapeJson);
+        nint zone = Marshal.StringToCoTaskMemUTF8(plan.ZoneName);
+        try
+        {
+            fixed (Native.LoomoraNail* nailPointer = nails)
+            fixed (nint* labelPointers = labels)
+            {
+                var input = new Native.LoomoraNailTemplateInput
+                {
+                    Nails = nailPointer,
+                    Labels = (byte**)labelPointers,
+                    NailCount = (nuint)nails.Length,
+                    ShapeJson = (byte*)shape,
+                    ZoneName = (byte*)zone,
+                };
+                // The outline gives the box, so the width and the height are not read.
+                Native.LoomoraPdfTemplateOptions options = TemplateOptions(0, 0, settings);
+                return WriteSheets(path, bridge, cancel, options, input);
+            }
+        }
+        finally
+        {
+            FreeLabels(labels);
+            Marshal.FreeCoTaskMem(shape);
+            Marshal.FreeCoTaskMem(zone);
+        }
     }
 
     // One nail file (loomora_nails_export) of the layout's nails, in memory, then written to a partial file.
