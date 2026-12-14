@@ -54,6 +54,32 @@ LOOMORA_API int32_t loomora_export_pdf_template(const loomora_pdf_template_optio
                                                 loomora_sink_fn sink, void *user,
                                                 loomora_progress_fn cb);
 
+/* The input of loomora_export_nail_template. The caller owns every array and every string. */
+typedef struct {
+    const loomora_nail *nails;  /* nail_count records: id, x, y, diameter (mm, placement frame) */
+    const char *const *labels;  /* NULL, or nail_count entries: a NUL-terminated UTF-8 label, or NULL */
+    size_t nail_count;
+    const char *shape_json;     /* NULL: the box of the options. Else the zone parameters of loomora_shape_resolve,
+                                   and the sheets follow the outline */
+    const char *zone_name;      /* NULL: no name. Else UTF-8, printed as the first caption line */
+} loomora_nail_template_input;
+
+/* The nail plan: the tiled template of loomora_export_pdf_template, with the number of each nail (its label when
+   the label entry is not NULL, else its identifier in decimal), the outline of the zone when shape_json is set and
+   the name of the zone. Each nail is a circle of its diameter at its position. The origin is the centre of the box
+   of the outline, and the crosshair marks it on every page whose printable area holds it. With shape_json set,
+   width_mm and height_mm are not read and scale_percent must be 100, so the outline keeps its size. The sheets are
+   written to the sink in order, as loomora_export_pdf_template. Returns 0. LOOMORA_ERR_INVALID for a NULL options,
+   input or sink, a NULL nails with nail_count above 0, an option out of range, a scale other than 100 with a shape,
+   or a template of more than 10,000 pages. LOOMORA_ERR_INVALID_ITEM for a nail whose x, y or diameter is not finite
+   or whose diameter is negative, for a label longer than 64 bytes or not valid UTF-8, and for a shape refused by
+   loomora_shape_resolve (its code is kept). LOOMORA_ERR_CANCELLED when the sink or the progress callback returns
+   non-zero. LOOMORA_ERR_NO_MEMORY. LOOMORA_ERR_INTERNAL otherwise. The bytes already handed to the sink are not
+   taken back. */
+LOOMORA_API int32_t loomora_export_nail_template(const loomora_pdf_template_options *options,
+                                                 const loomora_nail_template_input *input,
+                                                 loomora_sink_fn sink, void *user, loomora_progress_fn cb);
+
 /* Formats of loomora_export_instructions. The text list has one line per step:
    step=1 nail=12 label=L12 spool=2 dir=CW type=start level=0. The CSV list is RFC 4180 (CRLF) with the header
    step,nail,label,spool,dir,type,level and one row per step. The sheet is an illustrated PDF 1.4 document. */

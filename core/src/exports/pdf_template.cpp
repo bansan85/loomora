@@ -1,7 +1,8 @@
 // The tiled template (pdf_template.hpp) over the PDF writer (pdf_writer.hpp).
 //
-// Geometry, in millimetres of paper. The drawing is the bounding box of the frame at the scale, its
-// bottom left corner at (0, 0). A tile is a window of the page: the printable area, the page less the
+// Geometry, in millimetres of paper. The drawing is the bounding box of the outline at the scale (the box of
+// the options without a zone), its bottom left corner at (0, 0), and the origin of the template is its middle.
+// A tile is a window of the page: the printable area, the page less the
 // print margin on each edge (there is no glue margin: gluing is done by the overlap only). The windows
 // advance by the window size less the overlap, so two neighbouring tiles share `overlap` millimetres. The
 // number of tiles along an axis is the smallest one whose windows cover the drawing: one when the drawing
@@ -69,7 +70,9 @@ struct Plan {
     double window_height_mm;
     double step_x_mm;        // distance between the origins of two tiles, on the drawing
     double step_y_mm;
-    double extent_width_mm;  // the drawing at the scale
+    double centre_x_mm;      // the centre of the box of the outline, in the frame of the nails: the origin
+    double centre_y_mm;
+    double extent_width_mm;  // the box of the outline at the scale. The origin is at its middle
     double extent_height_mm;
     double scale;            // scale_percent / 100
 };
@@ -85,11 +88,49 @@ double tiles_along(double extent, double window, double overlap) {
     return std::max(2.0, std::ceil((extent - overlap) / step - kEpsilon));
 }
 
-Plan make_plan(const TemplateOptions &options) {
+// A point of an outline, in millimetres in the frame of the nails.
+typedef std::pair<double, double> MmPoint;
+
+// The bounding box of an outline, in millimetres in the frame of the nails.
+struct Bounds {
+    double min_x;
+    double min_y;
+    double max_x;
+    double max_y;
+};
+
+// The outline of the sheets: the outline of the zone or, without one, the corners of the box of the options,
+// centred on the origin.
+std::vector<MmPoint> outline_of(const TemplateOptions &options, const TemplateZone &zone) {
+    if (!zone.outline.empty())
+        return zone.outline;
     if (!(std::isfinite(options.width_mm) && options.width_mm > 0))
         refuse("width_mm must be a positive number");
     if (!(std::isfinite(options.height_mm) && options.height_mm > 0))
         refuse("height_mm must be a positive number");
+    const double half_width = options.width_mm / 2;
+    const double half_height = options.height_mm / 2;
+    std::vector<MmPoint> box;
+    box.push_back(MmPoint(-half_width, -half_height));
+    box.push_back(MmPoint(half_width, -half_height));
+    box.push_back(MmPoint(half_width, half_height));
+    box.push_back(MmPoint(-half_width, half_height));
+    return box;
+}
+
+// The bounding box of an outline, which is not empty.
+Bounds bounds_of(const std::vector<MmPoint> &outline) {
+    Bounds box = {outline[0].first, outline[0].second, outline[0].first, outline[0].second};
+    for (std::size_t i = 1; i < outline.size(); ++i) {
+        box.min_x = std::min(box.min_x, outline[i].first);
+        box.min_y = std::min(box.min_y, outline[i].second);
+        box.max_x = std::max(box.max_x, outline[i].first);
+        box.max_y = std::max(box.max_y, outline[i].second);
+    }
+    return box;
+}
+
+Plan make_plan(const TemplateOptions &options, const Bounds &box) {
     if (!(options.scale_percent > 0 && options.scale_percent <= 1000))
         refuse("scale_percent must be above 0 and at most 1000");
     if (options.page != kPageA4 && options.page != kPageA3)
@@ -110,8 +151,10 @@ Plan make_plan(const TemplateOptions &options) {
     plan.step_x_mm = plan.window_width_mm - options.overlap_mm;
     plan.step_y_mm = plan.window_height_mm - options.overlap_mm;
     plan.scale = options.scale_percent / 100.0;
-    plan.extent_width_mm = options.width_mm * plan.scale;
-    plan.extent_height_mm = options.height_mm * plan.scale;
+    plan.centre_x_mm = (box.min_x + box.max_x) / 2;
+    plan.centre_y_mm = (box.min_y + box.max_y) / 2;
+    plan.extent_width_mm = (box.max_x - box.min_x) * plan.scale;
+    plan.extent_height_mm = (box.max_y - box.min_y) * plan.scale;
 
     // Counted as doubles first: a huge drawing must not overflow the integer conversion.
     const double columns = tiles_along(plan.extent_width_mm, plan.window_width_mm, options.overlap_mm);
@@ -133,6 +176,12 @@ struct DrawnNail {
 };
 
 double to_points(double mm) { return mm * kPointsPerMm; }
+
+// The drawing point of a point of the frame: the centre of the box goes to the middle of the drawing.
+MmPoint to_drawing(const Plan &plan, double x, double y) {
+    return MmPoint((x - plan.centre_x_mm) * plan.scale + plan.extent_width_mm / 2,
+                   (y - plan.centre_y_mm) * plan.scale + plan.extent_height_mm / 2);
+}
 
 // One overlap band: the dashed outline of the rectangle (x, y, width, height), in millimetres of the page.
 void overlap_band(Content &content, double x, double y, double width, double height) {
@@ -208,11 +257,33 @@ std::vector<std::string> wrap_caption(const std::string &text, std::size_t capac
     return lines;
 }
 
-// What the sheets of one template share: the options, the plan and the nails in drawing millimetres.
+// The nail in drawing millimetres. A position that is not finite or a negative diameter is refused with the index
+// of the nail.
+DrawnNail drawn_nail(const Plan &plan, std::size_t index, const TemplateNail &nail) {
+    if (!(std::isfinite(nail.x) && std::isfinite(nail.y) && std::isfinite(nail.diameter) && nail.diameter >= 0)) {
+        std::string message = "nail ";
+        append_integer(message, index);
+        message += ": x and y must be finite and the diameter a number of 0 or more";
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
+    }
+    const MmPoint centre = to_drawing(plan, nail.x, nail.y);
+    DrawnNail d;
+    d.x = centre.first;
+    d.y = centre.second;
+    d.radius = nail.diameter * plan.scale / 2;
+    d.number = nail.number;
+    d.number_mm = literal_bytes(nail.number) * kNumberSizePt * kGlyphEm / kPointsPerMm;
+    return d;
+}
+
+// What the sheets of one template share: the options, the plan, the outline and the nails in drawing millimetres,
+// and the zone name.
 struct Drawing {
     TemplateOptions options;
     Plan plan;
+    std::vector<MmPoint> outline;
     std::vector<DrawnNail> nails;
+    std::string zone_name;
 };
 
 // One sheet: the tile of the drawing it shows, and where the drawing lands on the page (page = drawing + shift).
@@ -236,14 +307,14 @@ Tile make_tile(const Plan &plan, std::uint64_t column, std::uint64_t row) {
     return tile;
 }
 
-// The frame box, as four lines, clipped to the window.
-void draw_box(Content &content, const Plan &plan, const Tile &tile) {
-    const double ex = plan.extent_width_mm;
-    const double ey = plan.extent_height_mm;
-    const double outline[4][4] = {{0, 0, ex, 0}, {ex, 0, ex, ey}, {ex, ey, 0, ey}, {0, ey, 0, 0}};
-    for (int i = 0; i < 4; ++i)
-        content.line(to_points(outline[i][0] + tile.shift_x_mm), to_points(outline[i][1] + tile.shift_y_mm),
-                     to_points(outline[i][2] + tile.shift_x_mm), to_points(outline[i][3] + tile.shift_y_mm));
+// The outline of the zone, or the box of the options, as one closed path, clipped to the window.
+void draw_outline(Content &content, const Drawing &drawing, const Tile &tile) {
+    std::vector<std::pair<double, double> > page;
+    for (std::size_t i = 0; i < drawing.outline.size(); ++i)
+        page.push_back(std::make_pair(to_points(drawing.outline[i].first + tile.shift_x_mm),
+                                      to_points(drawing.outline[i].second + tile.shift_y_mm)));
+    content.comment("outline");
+    content.polygon(page);
 }
 
 // True when the circle of the nail, or its number, may meet the window of the tile. The number is set right of
@@ -326,7 +397,8 @@ void draw_marks(Content &content, const Plan &plan) {
 // The caption is wrapped to the room inside the overlap bands and the marks, which lies between `clear` and
 // the page less `clear` on each axis: `clear` reaches past every band (margin + overlap, from the page edge)
 // and every mark (its centre + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
-// start at the bottom left of the room, the first line on top. Width bound: one em of 7 pt per byte.
+// start at the bottom left of the room, the first line on top, and the zone name (if any) is the first line.
+// Width bound: one em of 7 pt per byte.
 void draw_caption(Content &content, const Drawing &drawing, const Tile &tile) {
     const Plan &plan = drawing.plan;
     const double inset = mark_inset(plan.margin_mm);
@@ -336,8 +408,12 @@ void draw_caption(Content &content, const Drawing &drawing, const Tile &tile) {
         room_mm > 0 ? static_cast<std::size_t>(room_mm * kPointsPerMm / kCaptionSizePt) : 0;
     const std::uint64_t index = tile.row * plan.columns + tile.column;
     const std::uint64_t total = plan.columns * plan.rows;
-    const std::vector<std::string> lines =
+    std::vector<std::string> lines =
         wrap_caption(caption_of(drawing.options, index, total, tile.column, tile.row), capacity);
+    if (!drawing.zone_name.empty()) {
+        const std::vector<std::string> name = wrap_caption(drawing.zone_name, capacity);
+        lines.insert(lines.begin(), name.begin(), name.end());
+    }
     const double origin_mm = clear + kCaptionGapMm;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const double baseline_mm = origin_mm + static_cast<double>(lines.size() - 1 - i) * kCaptionLeadingMm;
@@ -355,7 +431,7 @@ Content tile_content(const Drawing &drawing, const Tile &tile) {
     content.clip_rect(to_points(plan.margin_mm), to_points(plan.margin_mm), to_points(plan.window_width_mm),
                       to_points(plan.window_height_mm));
     content.line_width(kLineWidthPt);
-    draw_box(content, plan, tile);
+    draw_outline(content, drawing, tile);
     draw_nails(content, drawing, tile);
     draw_crosshair(content, drawing, tile);
     draw_bands(content, drawing, tile);
@@ -372,31 +448,28 @@ std::string reference(std::uint32_t num) {
     return text;
 }
 
+// The drawing of a template. Every refusal of the options, the outline and the nails comes before the first byte.
+Drawing prepare_drawing(const TemplateOptions &options, const std::vector<TemplateNail> &nails,
+                        const TemplateZone &zone) {
+    const std::vector<MmPoint> outline = outline_of(options, zone);
+    Drawing drawing;
+    drawing.options = options;
+    drawing.plan = make_plan(options, bounds_of(outline));
+    drawing.zone_name = zone.name;
+    for (std::size_t i = 0; i < outline.size(); ++i)
+        drawing.outline.push_back(to_drawing(drawing.plan, outline[i].first, outline[i].second));
+    drawing.nails.reserve(nails.size());
+    for (std::size_t i = 0; i < nails.size(); ++i)
+        drawing.nails.push_back(drawn_nail(drawing.plan, i, nails[i]));
+    return drawing;
+}
+
 } // namespace
 
-void write_pdf_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails, ByteSink &sink,
-                        const TemplateProgress &progress) {
-    const Plan plan = make_plan(options);
-
-    std::vector<DrawnNail> drawn;
-    drawn.reserve(nails.size());
-    for (std::size_t i = 0; i < nails.size(); ++i) {
-        const TemplateNail &nail = nails[i];
-        if (!(std::isfinite(nail.x) && std::isfinite(nail.y) && std::isfinite(nail.diameter) && nail.diameter >= 0)) {
-            std::string message = "nail ";
-            append_integer(message, i);
-            message += ": x and y must be finite and the diameter a number of 0 or more";
-            throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
-        }
-        DrawnNail d;
-        d.x = (nail.x + options.width_mm / 2) * plan.scale;
-        d.y = (nail.y + options.height_mm / 2) * plan.scale;
-        d.radius = nail.diameter * plan.scale / 2;
-        d.number = nail.number;
-        d.number_mm = literal_bytes(nail.number) * kNumberSizePt * kGlyphEm / kPointsPerMm;
-        drawn.push_back(d);
-    }
-    const Drawing drawing = {options, plan, drawn};
+void write_nail_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails,
+                         const TemplateZone &zone, ByteSink &sink, const TemplateProgress &progress) {
+    const Drawing drawing = prepare_drawing(options, nails, zone);
+    const Plan &plan = drawing.plan;
 
     // Object numbers are fixed by the order of creation: 1 catalog, 2 page tree, 3 font, then the
     // content stream and the page of each tile, in tile order.
@@ -455,6 +528,11 @@ void write_pdf_template(const TemplateOptions &options, const std::vector<Templa
     body += " >>";
     writer.object(pages, body);
     writer.finish(catalog);
+}
+
+void write_pdf_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails, ByteSink &sink,
+                        const TemplateProgress &progress) {
+    write_nail_template(options, nails, TemplateZone(), sink, progress);
 }
 
 } // namespace exports

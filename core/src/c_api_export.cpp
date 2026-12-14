@@ -5,14 +5,20 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <rapidjson/document.h>
 
 #include "c_api_project_reader_handle.hpp"
 #include "exports/instructions.hpp"
 #include "exports/machine.hpp"
 #include "exports/pdf_template.hpp"
+#include "format/model/common.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "nails_io/nails_io.hpp"
+#include "shape/shape.hpp"
 
 namespace {
 
@@ -20,6 +26,7 @@ using loomora::exports::ByteSink;
 using loomora::exports::TemplateNail;
 using loomora::exports::TemplateOptions;
 using loomora::exports::TemplateProgress;
+using loomora::exports::TemplateZone;
 
 // Hands the bytes of the document to the caller's sink; a non-zero return stops the write.
 class CallbackSink : public ByteSink {
@@ -35,11 +42,80 @@ class CallbackSink : public ByteSink {
     void *user_;
 };
 
-// The number of a nail that has no label: its identifier in decimal.
-std::string identifier_text(uint32_t id) {
+// The decimal text of an unsigned number.
+std::string decimal_text(uint64_t value) {
     std::string text;
-    loomora::exports::append_integer(text, id);
+    loomora::exports::append_integer(text, value);
     return text;
+}
+
+// The text of a label entry: UTF-8 of at most 64 bytes. The scan stops after the limit, so a longer entry is not
+// read to its end.
+std::string label_text(const char *label, uint32_t nail_id) {
+    const std::size_t limit = loomora::format::model::kMaxLabelBytes;
+    const void *end = std::memchr(label, '\0', limit + 1);
+    if (end == nullptr)
+        throw loomora::format::FormatError(LOOMORA_ERR_INVALID_ITEM, "the label of nail " + decimal_text(nail_id) +
+                                                                         " is longer than " + decimal_text(limit) +
+                                                                         " bytes");
+    const std::size_t len = static_cast<std::size_t>(static_cast<const char *>(end) - label);
+    if (!loomora::nails_io::valid_utf8(label, label + len))
+        throw loomora::format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                           "the label of nail " + decimal_text(nail_id) + " is not valid UTF-8");
+    return std::string(label, len);
+}
+
+// The options of the PDF template, as the writer takes them.
+TemplateOptions template_options(const loomora_pdf_template_options &options) {
+    TemplateOptions o;
+    o.width_mm = options.width_mm;
+    o.height_mm = options.height_mm;
+    o.scale_percent = options.scale_percent;
+    o.page = options.page;
+    o.overlap_mm = options.overlap_mm;
+    o.margin_mm = options.margin_mm;
+    return o;
+}
+
+// The progress callback of an export, which may be NULL: the export goes on while it returns 0.
+TemplateProgress progress_of(loomora_progress_fn cb, void *user) {
+    return [cb, user](uint64_t done, uint64_t total) { return cb == nullptr || cb(user, done, total) == 0; };
+}
+
+// The nails of a template, each with its number: its label when the label entry is not NULL, else its identifier.
+// `labels` is NULL or holds `count` entries.
+std::vector<TemplateNail> template_nails(const loomora_nail *nails, const char *const *labels, size_t count) {
+    std::vector<TemplateNail> list;
+    list.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        TemplateNail n;
+        n.x = nails[i].x;
+        n.y = nails[i].y;
+        n.diameter = nails[i].diameter;
+        const bool labelled = labels != nullptr && labels[i] != nullptr;
+        n.number = labelled ? label_text(labels[i], nails[i].id) : decimal_text(nails[i].id);
+        list.push_back(n);
+    }
+    return list;
+}
+
+// The zone of a nail plan: its name, and the outline of shape_json resolved as loomora_shape_resolve resolves it, in
+// the frame of the nails. Without a shape the outline is empty: the box of the options.
+TemplateZone zone_of(const loomora_nail_template_input &input, const loomora_pdf_template_options &options) {
+    TemplateZone zone;
+    if (input.zone_name != nullptr)
+        zone.name = input.zone_name;
+    if (input.shape_json == nullptr)
+        return zone;
+    if (options.scale_percent != 100)
+        throw loomora::format::FormatError(LOOMORA_ERR_INVALID,
+                                           "scale_percent must be 100 with a shape: the outline keeps its size");
+    rapidjson::Document doc;
+    loomora::shape::parse_text(input.shape_json, std::strlen(input.shape_json), doc);
+    const std::vector<loomora::shape::Point> outline = loomora::shape::resolve_zone_frame(doc, std::string());
+    for (std::size_t i = 0; i < outline.size(); ++i)
+        zone.outline.push_back(std::make_pair(outline[i].x, outline[i].y));
+    return zone;
 }
 
 } // namespace
@@ -51,28 +127,26 @@ int32_t loomora_export_pdf_template(const loomora_pdf_template_options *options,
     if (LOOMORA_UNLIKELY(options == nullptr || sink == nullptr || (nails == nullptr && count != 0)))
         return LOOMORA_ERR_INVALID;
     try {
-        TemplateOptions o;
-        o.width_mm = options->width_mm;
-        o.height_mm = options->height_mm;
-        o.scale_percent = options->scale_percent;
-        o.page = options->page;
-        o.overlap_mm = options->overlap_mm;
-        o.margin_mm = options->margin_mm;
-        std::vector<TemplateNail> list;
-        list.reserve(count);
-        for (size_t i = 0; i < count; ++i) {
-            TemplateNail n;
-            n.x = nails[i].x;
-            n.y = nails[i].y;
-            n.diameter = nails[i].diameter;
-            n.number = identifier_text(nails[i].id);
-            list.push_back(n);
-        }
         CallbackSink out(sink, user);
-        const TemplateProgress progress = [cb, user](uint64_t done, uint64_t total) {
-            return cb == nullptr || cb(user, done, total) == 0;
-        };
-        loomora::exports::write_pdf_template(o, list, out, progress);
+        loomora::exports::write_pdf_template(template_options(*options), template_nails(nails, nullptr, count), out,
+                                             progress_of(cb, user));
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_export_nail_template(const loomora_pdf_template_options *options,
+                                     const loomora_nail_template_input *input, loomora_sink_fn sink, void *user,
+                                     loomora_progress_fn cb) {
+    if (LOOMORA_UNLIKELY(options == nullptr || input == nullptr || sink == nullptr ||
+                         (input->nails == nullptr && input->nail_count != 0)))
+        return LOOMORA_ERR_INVALID;
+    try {
+        const TemplateZone zone = zone_of(*input, *options);
+        const std::vector<TemplateNail> list = template_nails(input->nails, input->labels, input->nail_count);
+        CallbackSink out(sink, user);
+        loomora::exports::write_nail_template(template_options(*options), list, zone, out, progress_of(cb, user));
         return 0;
     } catch (...) {
         return loomora::format::code_of_current_exception();
