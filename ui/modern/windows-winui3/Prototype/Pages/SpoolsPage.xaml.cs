@@ -79,9 +79,6 @@ internal sealed class SpoolItem
 // editor. Delete is an item of the menu only.
 public sealed partial class SpoolsPage : Page, IEditorTab
 {
-    // The opacity of a new spool. Its colour, diameter and length are SpoolItems.NewColour, NewDiameterMm and NewLengthMetres.
-    private const double DefaultOpacity = 1;
-
     // A project holds at most this many spools (the requirements, section 7.1).
     private const int MaxSpools = 12;
 
@@ -431,7 +428,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab
             if (!created.Succeeded)
                 return (created, 0);
         }
-        string json = SpoolItems.NewJson(name, colour, DefaultOpacity, Math.Round(diameterMm, 4),
+        string json = SpoolItems.NewJson(name, colour, SpoolItems.NewOpacity, Math.Round(diameterMm, 4),
                                          Math.Round(lengthMetres * SpoolItems.MillimetresPerMetre, 3));
         uint id = 0;
         SessionResult result = await Session.EditAsync(editor => Native.EditorAddSpool(editor, json, out id));
