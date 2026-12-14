@@ -459,13 +459,13 @@ loomora::path::PreviewPoint step_nail_of(const loomora_path_job &h,
     return it->second;
 }
 
-// The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the canvas
-// of the job, the spool colour, the support colour and the opacity.
+// The input of the drawing: the nail and the rotation of each step, in order, the nails of the run, the string
+// diameter, the frame box, the canvas of the job, the spool colour, the support colour and the opacity.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
-    const std::vector<loomora::path::PreviewPoint> run_nails =
-        h.vector_mode ? run_nails_of(h) : std::vector<loomora::path::PreviewPoint>();
+    // The nails of the run: the layout's, and for a vector run the nails it added.
+    const std::vector<loomora::path::PreviewPoint> run_nails = h.vector_mode ? run_nails_of(h) : h.layout_nails;
     in.visits.reserve(steps.size());
     for (std::size_t i = 0; i < steps.size(); ++i) {
         loomora::path::PreviewVisit visit;
@@ -473,6 +473,7 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
         visit.rotation = static_cast<loomora::path::Rotation>(steps[i].rotation);
         in.visits.push_back(visit);
     }
+    in.nails = run_nails;
     in.string_diameter_mm = h.job->source().string_diameter_mm;
     in.half_width_mm = h.frame_half_width_mm;
     in.half_height_mm = h.frame_half_height_mm;
