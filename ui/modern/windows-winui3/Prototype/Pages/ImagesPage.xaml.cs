@@ -322,8 +322,6 @@ public sealed partial class ImagesPage : Page, IEditorTab
             Notice.Error(operation, stored.Reason, NothingImported, "Try again, or check the project file.");
             return null;
         }
-        ShellWindow.Current?.Notify("\"" + name + "\" is in the project as " + TypeText(type)
-                                    + ". Save the project to keep it. Click its row to change the type.");
         return id;
     }
 

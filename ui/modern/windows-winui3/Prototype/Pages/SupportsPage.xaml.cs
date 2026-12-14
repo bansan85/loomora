@@ -471,7 +471,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
             Failed("Saving the support", result);
             return null;
         }
-        ShellWindow.Current?.Notify("\"" + name + "\" saved in the project. Save the project to write the file.");
         return id;
     }
 
