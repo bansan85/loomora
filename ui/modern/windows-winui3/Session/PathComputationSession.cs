@@ -355,34 +355,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
               + ": one layer blocks almost all the light. Lower the Opacity of the spool."
             : "No string can be drawn with these nails and parameters";
 
-    // The nails the job visits, in the order of its steps: the lines drawn so far while a run goes on, all of them once it
-    // stopped or finished. Null without a job. Read on a worker thread, under the lock of the job.
-    public Task<uint[]?> StepNailsAsync() => Task.Run(ReadStepNails);
-
-    private unsafe uint[]? ReadStepNails()
-    {
-        lock (_gate)
-        {
-            if (_job == 0)
-                return null;
-            long count = Native.PathJobStepCount(_job);
-            if (count < 0)
-                return null;
-            if (count == 0)
-                return Array.Empty<uint>();
-            var steps = new Native.LoomoraStep[count];
-            long read;
-            fixed (Native.LoomoraStep* output = steps)
-                read = Native.PathJobReadSteps(_job, 0, (nuint)count, output);
-            if (read != count)
-                return null;
-            var nails = new uint[steps.Length];
-            for (int i = 0; i < steps.Length; i++)
-                nails[i] = steps[i].Nail;
-            return nails;
-        }
-    }
-
     // The strings of the job in mm from the centre of the support, in the order of its steps: the segments the core computes, which
     // already hold the layout offset (the job works on the moved nails). Null without a job or when they cannot be read. Read on a
     // worker thread, under the lock of the job.

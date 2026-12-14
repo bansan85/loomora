@@ -98,11 +98,8 @@ public sealed partial class ComputePage : Page
     private string? _refusal;
     private int _validationTicket;
 
-    // The preview: the stage of the composition (a call that is overtaken is dropped), and the nails of the layout by identifier,
-    // read again only when the layout or the project's nails change.
+    // The preview: the stage of the composition (a call that is overtaken is dropped).
     private int _previewTicket;
-    private (uint Layout, int Handles, int Nails)? _nailPositionsKey;
-    private Dictionary<uint, (double X, double Y)>? _nailPositions;
     private NailsSession? _nails;
 
     // The session of the Nails page, which runs the fill of a dependent composition for its request (WithRunNailsAsync).
@@ -1225,18 +1222,6 @@ public sealed partial class ComputePage : Page
         UpdateLayer();
         if (newPath || atEnd)
             LayerSlider.Value = lines;
-    }
-
-    // The nails of a layout by identifier, in mm, read once per layout and per change of the project (its handles and its nails).
-    private async Task<Dictionary<uint, (double X, double Y)>> NailPositionsAsync(uint layout)
-    {
-        var key = (Layout: layout, Handles: Session.HandleGeneration, Nails: Session.NailsGeneration);
-        if (_nailPositions != null && _nailPositionsKey is { } known && known.Equals(key))
-            return _nailPositions;
-        List<LayoutNailMm> nails = await CompositionStage.ReadNailsAsync(Session, layout) ?? new List<LayoutNailMm>();
-        _nailPositions = nails.ToDictionary(nail => (uint)nail.Id, nail => (nail.X, nail.Y));
-        _nailPositionsKey = key;
-        return _nailPositions;
     }
 
     private ImageItem? ImageOf(CompositionParams composition) => _images.FirstOrDefault(image => image.Id == composition.Image);
