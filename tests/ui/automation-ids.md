@@ -304,6 +304,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
 | TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, of Generate nails or of Save, shown beside the control that caused it. It also shows the notice of a fill set to Outline |
 | TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
+| Button "Export nail plan (PDF)" (Nails page) | `nails.export-plan` | Button | Export nail plan (PDF). Enabled when the nails of the current values are generated, with no name needed |
+| TextBlock (Nails page) | `nails.export-plan-reason` | Text | Empty when the export is enabled. Otherwise the reason: "Generate the nails first." when there are no nails, or "The nails are out of date. Generate them again." when the values changed |
+| ComboBox (Nails page) | `nails.plan-paper-combo` | ComboBox | Paper of the nail plan: A4 (selected by default) or A3 |
+| TextBlock (live region, Polite or Assertive) | `nails.export-plan-status` | Text | Outcome of the last export. Polite for progress and success, Assertive for a refusal or a failure. A refusal or a failure gives its reason, what stayed unchanged and the next step |
 
 ## Compute path (`compute.`)
 
