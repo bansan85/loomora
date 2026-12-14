@@ -439,6 +439,7 @@ public sealed partial class NailsPage : Page
         NextButton.IsEnabled = _wizardOpen && !_busy && _tab != Tab.Generate;
         AddButton.IsEnabled = !_busy && !_wizardOpen && Session.HasProject;
         DeleteZoneButton.IsEnabled = !_busy && !_wizardOpen && ZoneList.SelectedItem is NailsRow;
+        ApplyExportPlanState();
         StorageText.Text = StorageNote(_fill);
     }
 
