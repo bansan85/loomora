@@ -14,7 +14,10 @@
                 </Grid.ColumnDefinitions>
                 <Border Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}" CornerRadius="4"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <Grid Clip="{StaticResource ListThumbnailClip}">
+                    <Grid>
+                        <Grid.Clip>
+                            <RectangleGeometry Rect="0,0,48,48" />
+                        </Grid.Clip>
                         <FontIcon Glyph="&#xE8B9;" FontSize="20"
                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                   HorizontalAlignment="Center" VerticalAlignment="Center" />

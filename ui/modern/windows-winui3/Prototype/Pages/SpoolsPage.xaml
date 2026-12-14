@@ -15,8 +15,11 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <proto:SpoolIcon Thread="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
-                                 Height="{StaticResource ListThumbnailSize}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                 Clip="{StaticResource ListThumbnailClip}" />
+                                 Height="{StaticResource ListThumbnailSize}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <proto:SpoolIcon.Clip>
+                        <RectangleGeometry Rect="0,0,48,48" />
+                    </proto:SpoolIcon.Clip>
+                </proto:SpoolIcon>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
