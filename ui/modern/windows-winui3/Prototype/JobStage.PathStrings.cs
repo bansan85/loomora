@@ -1,7 +1,8 @@
-// The strings of a computed path on the stage (the Compute path preview): one segment per pair of consecutive nails the path visits,
-// in the order of its steps. JobStage.xaml.cs draws the support, the nails and the picture; this part adds the strings above the
-// nails, in the same frame: mm from the centre of the support, moved by the layout offset, as the nails are (ApplyLayoutOffset).
-// The strings take the colour of the job's spool, drawn with the spool's opacity, and the layer shows
+// The strings of a computed path on the stage (the Compute path preview): the segments the core computes, one per string, in the
+// order of its steps. JobStage.xaml.cs draws the support, the nails and the picture; this part adds the strings above the nails.
+// The strings are in the same frame as the nails: mm from the centre of the support, with the layout offset already in them (the
+// core's job works on the moved nails), so the offset is not applied again. The strings take the colour of the job's spool, drawn
+// with the spool's opacity, and the layer shows
 // the first lines of the path. Each segment is its own element, so the strokes of overlapping segments add up as the layers of the
 // core's preview do: with a stroke opacity a, k overlapping strings let through (1 - a) to the power k. Zoomed out, a stage pixel
 // stacks more strings than a canvas pixel, so the stroke opacity is reduced with the view (ReducedOpacity).
@@ -17,11 +18,12 @@ using Windows.UI;
 
 namespace Loomora.WinUI.Prototype;
 
-// What the stage draws of a computed path: its nails in the order of its steps (mm from the centre of the support), the colour
-// and the opacity of its spool (a null colour is the fallback red), the string diameter in mm, the resolution level
-// (ImageEditPipeline.Resolution*), and the canvas of the job in pixels when the job has one (null: computed from the frame).
+// What the stage draws of a computed path: its strings in the order of its steps (mm from the centre of the support, the layout
+// offset included), the colour and the opacity of its spool (a null colour is the fallback red), the string diameter in mm, the
+// resolution level (ImageEditPipeline.Resolution*), and the canvas of the job in pixels when the job has one (null: computed from
+// the frame).
 internal sealed record PathView(
-    IReadOnlyList<(double X, double Y)> Nails,
+    IReadOnlyList<(double Ax, double Ay, double Bx, double By)> Strings,
     string? SpoolColour,
     double? SpoolOpacity,
     double DiameterMm,
@@ -48,20 +50,23 @@ public sealed partial class JobStage
 
     // The number of lines the strings show, from the first one (the layer); null shows all of them.
     private int? _lines;
-    // The placement the segments were last laid out for: the path, the layout offset, and the scale and the centre of the stage.
-    private (PathView Path, double OffsetX, double OffsetY, double Scale, double CentreX, double CentreY)? _laidOut;
+    // The placement the segments were last laid out for: the path, and the scale and the centre of the stage.
+    private (PathView Path, double Scale, double CentreX, double CentreY)? _laidOut;
 
-    // Shows the path of the job on the stage, or removes it (null). A path with fewer than two nails draws no string.
+    // Shows the path of the job on the stage, or removes it (null). A path with no string draws none.
     internal void SetPath(PathView? path)
     {
         EnsureStrings();
-        _path = path is { Nails.Count: >= 2 } ? path : null;
+        _path = DrawsAnyString(path) ? path : null;
         Render();
         // Render draws the strings in the layout mode only; their own drawing is also made here, so that a removed path clears them.
         RenderStrings();
     }
 
-    // Shows the first lines of the path (the layer): the strings up to the nail at that line. Null shows the whole path. A line
+    // True when the path has a string to draw.
+    internal static bool DrawsAnyString(PathView? path) => path is { Strings.Count: > 0 };
+
+    // Shows the first lines of the path (the layer): the strings up to that line. Null shows the whole path. A line
     // beyond the path shows all of it; 0 shows none.
     internal void SetStringLines(int? lines)
     {
@@ -78,6 +83,10 @@ public sealed partial class JobStage
         Stage.Children.Insert(Stage.Children.IndexOf(NailsPath), _strings);
     }
 
+    // The number of lines shown of a path of `total` lines: the first ones, as the layer says (null shows all of them). A layer
+    // beyond the path shows all of it, and a negative one shows none.
+    internal static int LinesShown(int? lines, int total) => lines is int layer ? Math.Clamp(layer, 0, total) : total;
+
     // Draws the strings: the segments of the path are laid out when the path or the placement changed, and the layer only
     // shows the first ones. With no path the segments are removed.
     private void RenderStrings()
@@ -93,9 +102,9 @@ public sealed partial class JobStage
             _strings.Visibility = Visibility.Collapsed;
             return;
         }
-        // One segment per pair of consecutive nails; the lines shown are the first ones, within the path.
-        int total = _path.Nails.Count - 1;
-        int shown = _lines is int layer ? Math.Clamp(layer, 0, total) : total;
+        // One Line per string of the path.
+        int total = _path.Strings.Count;
+        int shown = LinesShown(_lines, total);
         (Color colour, double opacity, string hex) = StringLook(_path);
         AutomationProperties.SetName(_strings, "Path strings, spool colour " + hex + ", opacity "
             + opacity.ToString("0.##", CultureInfo.InvariantCulture) + ", lines shown " + shown);
@@ -136,15 +145,14 @@ public sealed partial class JobStage
         return ratio <= 1 ? opacity : 1 - Math.Pow(1 - opacity, 1 / ratio);
     }
 
-    // Lays the segments out on the stage: one Line per segment, from a nail to the next one, moved by the layout offset as the nails
-    // are. The lines are kept while the path and the placement do not change, so a drag or a change of the layer does not lay them out again.
+    // Lays the strings out on the stage: one Line per string, from its start to its end. The lines are kept while the path and
+    // the placement do not change, so a drag or a change of the layer does not lay them out again.
     private void LaySegments(Color colour, double opacity, int total)
     {
         if (_strings == null || _path == null)
             return;
-        (double offsetX, double offsetY) = LayoutOffsetMm;
-        if (_laidOut is { } laid && ReferenceEquals(laid.Path, _path) && laid.OffsetX == offsetX && laid.OffsetY == offsetY
-            && laid.Scale == MmScale && laid.CentreX == CentreX && laid.CentreY == CentreY)
+        if (_laidOut is { } laid && ReferenceEquals(laid.Path, _path) && laid.Scale == MmScale
+            && laid.CentreX == CentreX && laid.CentreY == CentreY)
             return;
         if (_laidOut is not { } previous || !ReferenceEquals(previous.Path, _path) || _stroke == null)
             _stroke = new SolidColorBrush(colour);
@@ -162,20 +170,19 @@ public sealed partial class JobStage
             _strings.Children.Remove(_segments[_segments.Count - 1]);
             _segments.RemoveAt(_segments.Count - 1);
         }
-        IReadOnlyList<(double X, double Y)> nails = _path.Nails;
-        var from = ToStage(nails[0].X + offsetX, nails[0].Y + offsetY);
         for (int i = 0; i < total; i++)
         {
-            var to = ToStage(nails[i + 1].X + offsetX, nails[i + 1].Y + offsetY);
+            (double ax, double ay, double bx, double by) = _path.Strings[i];
+            var from = ToStage(ax, ay);
+            var to = ToStage(bx, by);
             Line line = _segments[i];
             line.X1 = from.X;
             line.Y1 = from.Y;
             line.X2 = to.X;
             line.Y2 = to.Y;
             line.Stroke = _stroke;
-            from = to;
         }
-        _laidOut = (_path, offsetX, offsetY, MmScale, CentreX, CentreY);
+        _laidOut = (_path, MmScale, CentreX, CentreY);
     }
 
     // The colour, the opacity and the text of the colour of the strings: the spool's colour (the fallback red when it is not

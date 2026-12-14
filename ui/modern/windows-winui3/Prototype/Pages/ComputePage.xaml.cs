@@ -1113,8 +1113,9 @@ public sealed partial class ComputePage : Page
             await RefreshPreviewAsync();
     }
 
-    // The path of the job drawn over the nails of its layout: the nails it visits, in the order of its steps (the lines drawn so
-    // far while a run goes on). Only for the composition the job was started for. A call while one is running is done after it.
+    // The strings of the job drawn over the nails of its layout: the segments the core computes, in the order of its steps (the
+    // strings drawn so far while a run goes on). Only for the composition the job was started for. A call while one is running
+    // is done after it.
     private async Task RefreshPreviewAsync()
     {
         if (_previewBusy)
@@ -1129,18 +1130,16 @@ public sealed partial class ComputePage : Page
             // A click on the drawing opens the viewer only once the job is finished: the drawing at computation size is the whole path.
             PathStage.CanOpenPath = job.IsDone;
             CompositionParams? composition = SelectedComposition;
-            uint[]? visited = await job.StepNailsAsync();
+            (double Ax, double Ay, double Bx, double By)[]? segments = await job.SegmentsAsync();
             LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
-            if (visited == null || layout == null || job.JobComposition != composition?.Id)
+            if (segments == null || layout == null || job.JobComposition != composition?.Id)
             {
                 PathStage.SetPath(null);
                 FollowPathLayer(null, 0);
                 return;
             }
-            Dictionary<uint, (double X, double Y)> positions = await NailPositionsAsync(layout.Id);
-            List<(double X, double Y)> nails = visited.Where(positions.ContainsKey).Select(id => positions[id]).ToList();
-            PathStage.SetPath(PathViewOf(job, nails));
-            FollowPathLayer(job.JobComposition, nails.Count - 1);
+            PathStage.SetPath(PathViewOf(job, segments));
+            FollowPathLayer(job.JobComposition, segments.Length);
         }
         finally
         {
@@ -1195,15 +1194,15 @@ public sealed partial class ComputePage : Page
     // The opacity of the spool the job takes, or null when it is unknown.
     private double? JobOpacity(PathComputationSession job) => PathComputationSession.OpacityOf(JobSpoolRecord(job));
 
-    // The path of the job as the stage draws it: its nails, the colour and the opacity of its spool, and its level and canvas as the
+    // The path of the job as the stage draws it: its strings, the colour and the opacity of its spool, and its level and canvas as the
     // job's progress reports them. Until a canvas is known, the diameter of its spool gives the canvas.
-    private PathView PathViewOf(PathComputationSession job, IReadOnlyList<(double X, double Y)> nails)
+    private PathView PathViewOf(PathComputationSession job, IReadOnlyList<(double Ax, double Ay, double Bx, double By)> strings)
     {
         SpoolRecord? spool = JobSpoolRecord(job);
         (uint Width, uint Height)? canvas = null;
         if (job.CanvasWidth > 0 && job.CanvasHeight > 0)
             canvas = (job.CanvasWidth, job.CanvasHeight);
-        return new PathView(nails, spool?.Colour, PathComputationSession.OpacityOf(spool),
+        return new PathView(strings, spool?.Colour, PathComputationSession.OpacityOf(spool),
                             spool?.DiameterMm ?? 0, (int)job.Level, canvas);
     }
 
