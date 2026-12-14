@@ -765,6 +765,17 @@ internal static unsafe partial class Native
     // PathComputationSession refuses to start when it differs.
     internal static readonly int PathProgressSize = sizeof(LoomoraPathProgress);
 
+    // loomora_path_segment: 32 bytes, four doubles. One string: its start (ax, ay) and its end (bx, by), in mm from the centre
+    // of the frame, y up.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraPathSegment
+    {
+        internal double Ax, Ay, Bx, By;
+    }
+
+    // Run-time check of the 32-byte layout, as PathProgressSize: PathComputationSession refuses to start when it differs.
+    internal static readonly int PathSegmentSize = sizeof(LoomoraPathSegment);
+
     [LibraryImport(Library, EntryPoint = "loomora_path_api_version")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial uint PathApiVersion();
@@ -794,6 +805,11 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "loomora_path_job_read_steps")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathJobReadSteps(nint job, ulong first, nuint count, LoomoraStep* output);
+
+    // The strings of the job in step order. A null output gives their count.
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_segments")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobSegments(nint job, LoomoraPathSegment* output, nuint capacity);
 
     [LibraryImport(Library, EntryPoint = "loomora_path_job_preview")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]

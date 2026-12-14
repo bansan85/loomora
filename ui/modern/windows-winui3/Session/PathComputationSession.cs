@@ -175,7 +175,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         if (HasJob)
             return "Save or discard the computation first.";
         uint apiVersion = Native.PathApiVersion();
-        if ((apiVersion != ApiVersionCpu && apiVersion != ApiVersionGpu) || Native.PathProgressSize != 48)
+        if ((apiVersion != ApiVersionCpu && apiVersion != ApiVersionGpu) || Native.PathProgressSize != 48
+            || Native.PathSegmentSize != 32)
             return "The path computation library does not match this interface.";
 
         RgbaImage picture;
@@ -379,6 +380,36 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             for (int i = 0; i < steps.Length; i++)
                 nails[i] = steps[i].Nail;
             return nails;
+        }
+    }
+
+    // The strings of the job in mm from the centre of the support, in the order of its steps: the segments the core computes, which
+    // already hold the layout offset (the job works on the moved nails). Null without a job or when they cannot be read. Read on a
+    // worker thread, under the lock of the job.
+    public Task<(double Ax, double Ay, double Bx, double By)[]?> SegmentsAsync() => Task.Run(ReadSegments);
+
+    // The size query (a null output) gives the count, then the segments are read. A read that gives another count is refused.
+    private unsafe (double Ax, double Ay, double Bx, double By)[]? ReadSegments()
+    {
+        lock (_gate)
+        {
+            if (_job == 0)
+                return null;
+            long count = Native.PathJobSegments(_job, null, (nuint)0);
+            if (count < 0)
+                return null;
+            if (count == 0)
+                return Array.Empty<(double Ax, double Ay, double Bx, double By)>();
+            var segments = new Native.LoomoraPathSegment[count];
+            long read;
+            fixed (Native.LoomoraPathSegment* output = segments)
+                read = Native.PathJobSegments(_job, output, (nuint)count);
+            if (read != count)
+                return null;
+            var strings = new (double Ax, double Ay, double Bx, double By)[segments.Length];
+            for (int i = 0; i < segments.Length; i++)
+                strings[i] = (segments[i].Ax, segments[i].Ay, segments[i].Bx, segments[i].By);
+            return strings;
         }
     }
 
