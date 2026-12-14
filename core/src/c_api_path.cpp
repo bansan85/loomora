@@ -958,6 +958,28 @@ int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,
     }
 }
 
+int64_t loomora_path_job_segments(const loomora_path_job *job, loomora_path_segment *out, size_t cap) {
+    if (job == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        const std::vector<loomora::path::PreviewSegment> segments = loomora::path::string_segments(preview_input(*job));
+        const std::size_t n = segments.size();
+        if (out == nullptr)
+            return static_cast<int64_t>(n);
+        if (cap < n)
+            return LOOMORA_ERR_CAPACITY;
+        for (std::size_t i = 0; i < n; ++i) {
+            out[i].ax = segments[i].ax;
+            out[i].ay = segments[i].ay;
+            out[i].bx = segments[i].bx;
+            out[i].by = segments[i].by;
+        }
+        return static_cast<int64_t>(n);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int64_t loomora_path_job_preview(const loomora_path_job *job, uint32_t max_side, uint8_t *rgba, size_t cap,
                                  uint32_t *w, uint32_t *h) {
     if (job == nullptr)

@@ -67,23 +67,15 @@ std::uint8_t channel_of(double under, double transmit, std::uint8_t spool) {
     return static_cast<std::uint8_t>(std::floor(v + 0.5));
 }
 
-// One piece of string in millimetres, from (ax, ay) to (bx, by).
-struct Segment {
-    double ax;
-    double ay;
-    double bx;
-    double by;
-};
-
 // The string between two consecutive steps (research D5): the tangent of their effective circles, radius R + e / 2
 // in micrometres as the job computes it, read on the side of each rotation. A pair without a tangent (not produced
 // by a job) gives the segment between the two nail centres.
-Segment string_between(const PreviewVisit &from, const PreviewVisit &to, double string_diameter_mm) {
+PreviewSegment string_between(const PreviewVisit &from, const PreviewVisit &to, double string_diameter_mm) {
     const std::int64_t half_e = mm_to_um(string_diameter_mm) / 2;
     const Circle c_from = {{mm_to_um(from.nail.x), mm_to_um(from.nail.y)}, mm_to_um(from.nail.radius) + half_e};
     const Circle c_to = {{mm_to_um(to.nail.x), mm_to_um(to.nail.y)}, mm_to_um(to.nail.radius) + half_e};
     Tangent t;
-    Segment s;
+    PreviewSegment s;
     if (tangent(c_from, from.rotation, c_to, to.rotation, t)) {
         s.ax = static_cast<double>(t.leave.x) / 1000.0;
         s.ay = static_cast<double>(t.leave.y) / 1000.0;
@@ -105,8 +97,7 @@ std::vector<std::uint32_t> layers_of(const PreviewInput &input, std::uint32_t wi
     const double scale_x = static_cast<double>(w) / (2.0 * input.half_width_mm);
     const double scale_y = static_cast<double>(h) / (2.0 * input.half_height_mm);
     std::vector<std::uint32_t> layers(static_cast<std::size_t>(w * h), 0u);
-    for (std::size_t i = 1; i < input.visits.size(); ++i) {
-        const Segment s = string_between(input.visits[i - 1], input.visits[i], input.string_diameter_mm);
+    for (const PreviewSegment &s : string_segments(input)) {
         const std::int64_t x0 = pixel_of(s.ax + input.half_width_mm, scale_x, w);
         const std::int64_t y0 = pixel_of(input.half_height_mm - s.ay, scale_y, h);
         const std::int64_t x1 = pixel_of(s.bx + input.half_width_mm, scale_x, w);
@@ -191,6 +182,13 @@ PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::
 }
 
 } // namespace
+
+std::vector<PreviewSegment> string_segments(const PreviewInput &input) {
+    std::vector<PreviewSegment> segments;
+    for (std::size_t i = 1; i < input.visits.size(); ++i)
+        segments.push_back(string_between(input.visits[i - 1], input.visits[i], input.string_diameter_mm));
+    return segments;
+}
 
 PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
     const std::uint32_t limit = max_side < 1 ? 1u : max_side;

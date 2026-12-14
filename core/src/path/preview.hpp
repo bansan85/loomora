@@ -62,6 +62,19 @@ struct PreviewImage {
     std::vector<std::uint8_t> rgba;
 };
 
+// One piece of the string in millimetres, in the frame of the support (the centre is the origin, X to the right, Y up):
+// from (ax, ay), where the string leaves the effective circle of the first nail, to (bx, by), where it reaches the second.
+struct PreviewSegment {
+    double ax;
+    double ay;
+    double bx;
+    double by;
+};
+
+// The string of the drawing: one segment per pair of consecutive visits, in visit order, as PreviewInput defines it. A pair
+// without a tangent gives the segment between the two nail centres. Fewer than two visits give no segment.
+std::vector<PreviewSegment> string_segments(const PreviewInput &input);
+
 // The drawing with its longer side equal to max_side pixels (at least 1; a zero is taken as 1) and the other side
 // rounded. Each pixel is the mean of the canvas pixels it covers, so that the strings of a canvas are not stacked on
 // a smaller pixel. Over the canvas pixels i that it covers, a channel is
