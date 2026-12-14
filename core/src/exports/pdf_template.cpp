@@ -38,6 +38,11 @@ const double kPointsPerMm = 72.0 / 25.4;
 const std::uint64_t kMaxPages = 10000;
 const double kMaxMarginMm = 50.0; // the print margin, on each edge of the page
 const double kEpsilon = 1e-9; // absorbs the rounding of the quotient of the tile count
+const double kNumberSizePt = 6.0;       // the nail numbers
+const double kNumberGapMm = 0.5;        // clearance between a nail and its number, on the paper
+const double kNumberHalfHeightMm = 1.5; // bounds the glyphs of a number above and below its centre
+const double kGlyphEm = 1.1;            // bounds the advance of a glyph: Helvetica advances are about 1 em at most
+const double kCapHeightEm = 0.718;      // Helvetica capital height: a number is centred on its capitals
 
 struct PageSize {
     double width_mm;
@@ -118,11 +123,13 @@ Plan make_plan(const TemplateOptions &options) {
     return plan;
 }
 
-// A nail in drawing coordinates (paper millimetres at the scale).
+// A nail in drawing coordinates (paper millimetres at the scale), with its number.
 struct DrawnNail {
     double x;
     double y;
     double radius;
+    std::string number;
+    double number_mm; // a bound on the width of the number, paper millimetres
 };
 
 double to_points(double mm) { return mm * kPointsPerMm; }
@@ -239,20 +246,44 @@ void draw_box(Content &content, const Plan &plan, const Tile &tile) {
                      to_points(outline[i][2] + tile.shift_x_mm), to_points(outline[i][3] + tile.shift_y_mm));
 }
 
-// The circles of the nails that meet the window of the tile.
+// True when the circle of the nail, or its number, may meet the window of the tile. The number is set right of
+// the circle, so the reach of a nail goes further to the right than its circle.
+bool may_meet_window(const DrawnNail &nail, const Plan &plan, const Tile &tile) {
+    const double right = tile.origin_x_mm + plan.window_width_mm;
+    const double top = tile.origin_y_mm + plan.window_height_mm;
+    const double half_height = std::max(nail.radius, kNumberHalfHeightMm);
+    return nail.x - nail.radius < right &&
+           nail.x + nail.radius + kNumberGapMm + nail.number_mm > tile.origin_x_mm &&
+           nail.y - half_height < top && nail.y + half_height > tile.origin_y_mm;
+}
+
+// The circles of the nails and their numbers, for the nails that may meet the window of the tile. The number
+// starts right of the circle and its capitals are centred on the nail.
 void draw_nails(Content &content, const Drawing &drawing, const Tile &tile) {
     const Plan &plan = drawing.plan;
     for (std::size_t i = 0; i < drawing.nails.size(); ++i) {
         const DrawnNail &nail = drawing.nails[i];
-        // Skipped unless the circle meets the window: most nails of a large template are on other tiles.
-        if (nail.x + nail.radius < tile.origin_x_mm ||
-            nail.x - nail.radius > tile.origin_x_mm + plan.window_width_mm ||
-            nail.y + nail.radius < tile.origin_y_mm ||
-            nail.y - nail.radius > tile.origin_y_mm + plan.window_height_mm)
+        // Skipped unless the nail may meet the window: most nails of a large template are on other tiles.
+        if (!may_meet_window(nail, plan, tile))
             continue;
-        content.circle(to_points(nail.x + tile.shift_x_mm), to_points(nail.y + tile.shift_y_mm),
-                       to_points(nail.radius));
+        const double x = nail.x + tile.shift_x_mm;
+        const double y = nail.y + tile.shift_y_mm;
+        content.circle(to_points(x), to_points(y), to_points(nail.radius));
+        content.text(to_points(x + nail.radius + kNumberGapMm), to_points(y) - kNumberSizePt * kCapHeightEm / 2,
+                     kNumberSizePt, nail.number);
     }
+}
+
+// The crosshair at the origin, which is the middle of the drawing, on each sheet whose window holds it.
+void draw_crosshair(Content &content, const Drawing &drawing, const Tile &tile) {
+    const Plan &plan = drawing.plan;
+    const double x = plan.extent_width_mm / 2;
+    const double y = plan.extent_height_mm / 2;
+    if (x < tile.origin_x_mm || x > tile.origin_x_mm + plan.window_width_mm || y < tile.origin_y_mm ||
+        y > tile.origin_y_mm + plan.window_height_mm)
+        return;
+    content.comment("crosshair");
+    content.cross(to_points(x + tile.shift_x_mm), to_points(y + tile.shift_y_mm), to_points(kMarkArmMm));
 }
 
 // The overlap bands: a dashed outline over the overlap zone along each edge shared with a neighbouring
@@ -326,6 +357,7 @@ Content tile_content(const Drawing &drawing, const Tile &tile) {
     content.line_width(kLineWidthPt);
     draw_box(content, plan, tile);
     draw_nails(content, drawing, tile);
+    draw_crosshair(content, drawing, tile);
     draw_bands(content, drawing, tile);
     content.restore_state();
     draw_marks(content, plan);
@@ -360,6 +392,8 @@ void write_pdf_template(const TemplateOptions &options, const std::vector<Templa
         d.x = (nail.x + options.width_mm / 2) * plan.scale;
         d.y = (nail.y + options.height_mm / 2) * plan.scale;
         d.radius = nail.diameter * plan.scale / 2;
+        d.number = nail.number;
+        d.number_mm = literal_bytes(nail.number) * kNumberSizePt * kGlyphEm / kPointsPerMm;
         drawn.push_back(d);
     }
     const Drawing drawing = {options, plan, drawn};

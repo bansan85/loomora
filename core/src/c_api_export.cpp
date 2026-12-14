@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "c_api_project_reader_handle.hpp"
@@ -34,6 +35,13 @@ class CallbackSink : public ByteSink {
     void *user_;
 };
 
+// The number of a nail that has no label: its identifier in decimal.
+std::string identifier_text(uint32_t id) {
+    std::string text;
+    loomora::exports::append_integer(text, id);
+    return text;
+}
+
 } // namespace
 
 extern "C" {
@@ -57,6 +65,7 @@ int32_t loomora_export_pdf_template(const loomora_pdf_template_options *options,
             n.x = nails[i].x;
             n.y = nails[i].y;
             n.diameter = nails[i].diameter;
+            n.number = identifier_text(nails[i].id);
             list.push_back(n);
         }
         CallbackSink out(sink, user);

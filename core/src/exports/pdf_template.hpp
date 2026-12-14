@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "pdf_writer.hpp"
@@ -31,6 +32,7 @@ struct TemplateNail {
     double x; // centre, mm, origin at the centre of the frame, y upwards
     double y;
     double diameter; // mm at 100 %
+    std::string number; // printed beside the circle, at actual size; the caller checks its length and encoding
 };
 
 // Called after each page with the pages written and the pages in all; returns false to stop the export.

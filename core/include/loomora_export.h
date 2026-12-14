@@ -37,8 +37,10 @@ typedef struct {
    areas (no glue margin), advanced by the printable area less the overlap; each page is clipped to its
    printable area, carries the registration marks at the four corners of that area (with a margin, their 3 mm
    arms stay on the page), a dashed overlap band along each edge shared with a neighbouring tile (none when
-   the overlap is 0) and a caption (scale, overlap, tile number, column and row). The document has one
-   Helvetica font and Flate-compressed content streams.
+   the overlap is 0) and a caption (scale, overlap, tile number, column and row). Each nail is numbered with
+   its identifier in decimal, 6 pt beside its circle, and the crosshair marks the origin (the centre of the
+   frame) on every page whose printable area holds it. The document has one Helvetica font and Flate-compressed
+   content streams.
    `progress` (may be NULL) is called after each page with done = pages written and total = pages in all.
    Returns 0; LOOMORA_ERR_INVALID for a NULL options or sink, a NULL nails with count > 0, an option out of
    range (a size not above 0 or not finite, a scale outside 0 to 1000, an unknown page, a margin outside 0 to
