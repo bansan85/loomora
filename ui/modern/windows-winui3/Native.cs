@@ -676,6 +676,17 @@ internal static unsafe partial class Native
         internal double MarginMm;
     }
 
+    // loomora_nail_template_input: 40 bytes on a 64-bit build. The caller keeps every array and string alive for the call.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraNailTemplateInput
+    {
+        internal LoomoraNail* Nails;
+        internal byte** Labels;
+        internal nuint NailCount;
+        internal byte* ShapeJson;
+        internal byte* ZoneName;
+    }
+
     [LibraryImport(Library, EntryPoint = "loomora_workshop_open")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int WorkshopOpen(nint project, uint result, out nint workshop);
@@ -711,6 +722,12 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int ExportPdfTemplate(LoomoraPdfTemplateOptions* options, LoomoraNail* nails,
                                                   nuint count, nint sink, nint user, nint progress);
+
+    [LibraryImport(Library, EntryPoint = "loomora_export_nail_template")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ExportNailTemplate(LoomoraPdfTemplateOptions* options,
+                                                   LoomoraNailTemplateInput* input, nint sink, nint user,
+                                                   nint progress);
 
     // Formats of loomora_export.h: the manual instructions (loomora_export_instructions) and the machine files
     // (loomora_export_machine).
