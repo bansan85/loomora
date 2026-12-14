@@ -28,9 +28,9 @@
 
 Writes only. No build, no test run.
 
-- [ ] T001 [P] Create the branch `feat/zone-nail-plan-pdf` from `master` with `git switch -c feat/zone-nail-plan-pdf master` in the current worktree. Then run `git -c protocol.file.allow=always submodule update --init docs/implementation`. Do not commit. Then write the shared test helper `core/tests/exports/nail_plan_read.hpp` (new, used by T002, T003, T004 and T011). It declares, in namespace `nail_plan_read`, `std::vector<std::string> sheets(const std::string &pdf_bytes);`, inline in the header. The function inflates the page content streams with the zlib that `loomora_tests` links (`loomora_zlib`) and returns, for each sheet in page order, its content as text, so that the tests read operators, numbers and colours. It throws `std::runtime_error` on a malformed PDF. The header contains no test.
+- [X] T001 [P] Create the branch `feat/zone-nail-plan-pdf` from `master` with `git switch -c feat/zone-nail-plan-pdf master` in the current worktree. Then run `git -c protocol.file.allow=always submodule update --init docs/implementation`. Do not commit. Then write the shared test helper `core/tests/exports/nail_plan_read.hpp` (new, used by T002, T003, T004 and T011). It declares, in namespace `nail_plan_read`, `std::vector<std::string> sheets(const std::string &pdf_bytes);`, inline in the header. The function inflates the page content streams with the zlib that `loomora_tests` links (`loomora_zlib`) and returns, for each sheet in page order, its content as text, so that the tests read operators, numbers and colours. It throws `std::runtime_error` on a malformed PDF. The header contains no test.
 
-- [ ] T002 [P] [US1] [US3] Write the new Catch2 file `core/tests/exports/test_nail_template.cpp`, with the tag `[exports]` and test names `exports.nail_template_*`. The tests call `loomora_export_nail_template` through the C API of `core/include/loomora_export.h`, and read the sheets with `nail_plan_read::sheets` (declared by T001). Cases:
+- [X] T002 [P] [US1] [US3] Write the new Catch2 file `core/tests/exports/test_nail_template.cpp`, with the tag `[exports]` and test names `exports.nail_template_*`. The tests call `loomora_export_nail_template` through the C API of `core/include/loomora_export.h`, and read the sheets with `nail_plan_read::sheets` (declared by T001). Cases:
   (a) a label is printed instead of the identifier, and the identifier is printed when the label entry is NULL.
   (b) a label of 64 bytes is accepted, a label of 65 bytes gives `LOOMORA_ERR_INVALID_ITEM`, and a label that is not UTF-8 gives `LOOMORA_ERR_INVALID_ITEM` (rule of the data model: "UTF-8, at most 64 bytes (format rule)").
   (c) with `shape_json` set, the sheets follow the outline box, centred on the bounding box of the outline, and `width_mm` and `height_mm` are not read.
@@ -53,18 +53,18 @@ Writes only. No build, no test run.
   (t) each nail is one circle path (four curve operators) at its position and diameter (FR-006), and each sheet has four registration marks at the corners of its printable area (FR-011).
   Do not add a CMake entry: `core/tests/CMakeLists.txt` picks up `exports/test_*.cpp` by glob. Do not run the tests.
 
-- [ ] T003 [P] [US1] [US4] Update `core/tests/exports/test_pdf_writer.cpp`, reading the sheets with `nail_plan_read::sheets` (T001):
+- [X] T003 [P] [US1] [US4] Update `core/tests/exports/test_pdf_writer.cpp`, reading the sheets with `nail_plan_read::sheets` (T001):
   (a) the output of `loomora_export_pdf_template` now has one number per nail (its identifier) and the crosshair at the origin on the sheets that hold it.
   (b) a new test checks that `Content::polygon` writes one closed path with the `m`, `l`, `h` and `S` operators.
   (c) each existing byte expectation that the new drawing changes is updated, and the task report lists each one. Do not run the tests.
 
-- [ ] T004 [P] [US1] [US4] Update `core/tests/exports/test_exports.cpp`:
+- [X] T004 [P] [US1] [US4] Update `core/tests/exports/test_exports.cpp`:
   (a) the PDF check of the test case `exports.pdf_template_passes_pdf_check` (line 560, which runs `tools/pdf_check.py`) must pass on the output of `loomora_export_pdf_template`.
   (b) the same PDF check must pass on the output of `loomora_export_nail_template` for a zone outline with 500 nails, labels on half of them and a zone name.
   (c) for a stored layout with labelled nails, the number printed for each nail equals the `label` column of the CSV list of `loomora_export_instructions` for the same nail (SC-003). The number comes from `loomora_export_nail_template`, called with the labels read by `loomora_layout_nail_label` for the same layout. It does not come from `loomora_export_pdf_template`, which takes no labels. The test creates the stored layout and sets its labels with `loomora_editor_layout_set_label` before the export. The helper `stored_label` of this file reads the label, and `nail_plan_read::sheets` reads the sheet.
   Do not run the tests.
 
-- [ ] T005 [P] [US1] [US2] [US3] In `tools/gen_ui_scenarios.py`, add the scenario `nails-zone-plan-pdf` to `NAILS_SCENARIOS`. Copy the structure of the `nails-*` entries (same fixture `nails/nails-project.loomora`) and the file-save step of `tests/ui/scenarios/exports-content.json`. Steps, with the ids of T006:
+- [X] T005 [P] [US1] [US2] [US3] In `tools/gen_ui_scenarios.py`, add the scenario `nails-zone-plan-pdf` to `NAILS_SCENARIOS`. Copy the structure of the `nails-*` entries (same fixture `nails/nails-project.loomora`) and the file-save step of `tests/ui/scenarios/exports-content.json`. Steps, with the ids of T006:
   (a) a new composition with no name typed: `nails.export-plan-button` is disabled, and `nails.export-plan-reason-text` reads "Generate the nails first.".
   (b) after Generate nails, the name box still empty: `nails.export-plan-button` is enabled (US2, acceptance 3).
   (c) without touching `nails.plan-paper-combo`, it reads A4 (FR-004 default). Export and save to the path of the scenario: the file exists and is a PDF.
@@ -76,7 +76,7 @@ Writes only. No build, no test run.
   (i) `nails.export-plan-status-text` is a live region, Polite for progress and success and Assertive for a refusal or a failure (FR-018). The check reads the accessible live setting. If the runner cannot read it, (i) is marked as not automated in T011.
   Then run `python tools/gen_ui_scenarios.py` to write `tests/ui/scenarios/nails-zone-plan-pdf.json`. Keep in the diff only the generator change and the new scenario file, and revert any other generated file that the command rewrote without a change. Do not run the scenario.
 
-- [ ] T006 [P] [US2] Define four automation ids in the Nails section of `tests/ui/automation-ids.md`, in the table format of that file, and in section 2 of `specs/013-zone-nail-plan-pdf/contracts/nail-template-api.md`:
+- [X] T006 [P] [US2] Define four automation ids in the Nails section of `tests/ui/automation-ids.md`, in the table format of that file, and in section 2 of `specs/013-zone-nail-plan-pdf/contracts/nail-template-api.md`:
   `nails.export-plan-button` (Button, text "Export nail plan (PDF)", enabled when the nails of the current values are generated).
   `nails.export-plan-reason-text` (TextBlock, empty when the command is enabled, else one of the two reason texts of FR-003).
   `nails.plan-paper-combo` (ComboBox, items "A4" and "A3", A4 selected).
