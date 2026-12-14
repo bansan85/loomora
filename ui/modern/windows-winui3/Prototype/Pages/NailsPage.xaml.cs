@@ -110,6 +110,7 @@ public sealed partial class NailsPage : Page
         Stage.StageId = "nails.stage";
         Stage.ViewIdPrefix = "nails";
         Stage.PreviewMaxSide = NailsPreviewMaxSide;
+        Stage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, Stage.PictureBox);
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
         Loaded += (sender, e) =>
