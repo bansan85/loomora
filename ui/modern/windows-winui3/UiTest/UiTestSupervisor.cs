@@ -48,6 +48,7 @@ internal static class UiTestSupervisor
             PrepareApplicationData();
             JsonElement root = scenario.Document.RootElement;
             files.CopyFixtures(root);
+            files.DenyWriteFolders(root);
             var steps = new List<JsonElement>();
             foreach (JsonElement step in root.GetProperty("steps").EnumerateArray())
                 steps.Add(step);
@@ -61,6 +62,7 @@ internal static class UiTestSupervisor
         finally
         {
             files.ReleaseLocks();
+            files.ReleaseDeniedFolders();
             lines.Summary();
         }
         return lines.ExitStatus;

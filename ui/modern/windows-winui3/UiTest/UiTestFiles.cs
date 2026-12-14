@@ -28,12 +28,18 @@
 // `progress-*.json` that parses as a progress record (no temporary or partial file beside it), and, with "step",
 // there is exactly one record and it holds that step. It reads again until the timeout, because a save runs on a
 // worker thread after the click that asked for it.
+//
+// The top-level `deny_write_folders` array names folders of the work directory. Each one is created and gets a rule
+// that denies the current account the creation of files and folders in it, so a save into it fails. The rules are
+// removed when the run ends (DenyWriteFolders, ReleaseDeniedFolders).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -50,6 +56,10 @@ internal sealed class UiTestFiles
     private readonly Dictionary<string, FileStream> _locks = new Dictionary<string, FileStream>(StringComparer.OrdinalIgnoreCase);
     // work-relative target of each fixture copied -> its source
     private readonly Dictionary<string, string> _sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    // the folders of deny_write_folders, each with the rule that DenyWriteFolders added
+    private readonly List<DeniedFolder> _denied = new List<DeniedFolder>();
+
+    private readonly record struct DeniedFolder(DirectoryInfo Folder, FileSystemAccessRule Rule);
 
     internal UiTestFiles(string scenario, ResultLines lines, string work, string repository, string fixtures)
     {
@@ -105,11 +115,76 @@ internal sealed class UiTestFiles
         }
     }
 
+    // `deny_write_folders`: each folder is created in the work directory, and the current account is denied the
+    // creation of files and folders in it, so a save into it fails with a message.
+    internal void DenyWriteFolders(JsonElement root)
+    {
+        if (!root.TryGetProperty("deny_write_folders", out JsonElement folders))
+            return;
+        int index = 0;
+        foreach (JsonElement folder in folders.EnumerateArray())
+        {
+            index++;
+            string step = "deny-write-" + index;
+            string relative = string.Empty;
+            try
+            {
+                relative = folder.GetString() ?? throw new InvalidOperationException("a folder is not a string");
+                string full = Resolve(relative);
+                if (!full.StartsWith(_work + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("the folder is outside the work directory");
+                Directory.CreateDirectory(full);
+                var info = new DirectoryInfo(full);
+                var rule = new FileSystemAccessRule(CurrentAccount(),
+                                                    FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories,
+                                                    AccessControlType.Deny);
+                DirectorySecurity security = info.GetAccessControl();
+                security.AddAccessRule(rule);
+                info.SetAccessControl(security);
+                _denied.Add(new DeniedFolder(info, rule));
+                _lines.Pass(_scenario, step, "denied the creation of files in " + relative);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                      e is InvalidOperationException || e is System.Security.SecurityException)
+            {
+                _lines.Fail(_scenario, step, "deny_write_folders: expected " + relative + " created with writes denied, read " +
+                                             e.Message);
+            }
+        }
+    }
+
+    // The security identifier of the account that runs the test, so the rule touches no other account.
+    private static SecurityIdentifier CurrentAccount()
+    {
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        return identity.User ?? throw new InvalidOperationException("the current account has no security identifier");
+    }
+
     internal void ReleaseLocks()
     {
         foreach (FileStream held in _locks.Values)
             held.Dispose();
         _locks.Clear();
+    }
+
+    // Removes the rules that DenyWriteFolders added, so the work directory can be emptied when the run ends.
+    internal void ReleaseDeniedFolders()
+    {
+        foreach (DeniedFolder denied in _denied)
+        {
+            try
+            {
+                DirectorySecurity security = denied.Folder.GetAccessControl();
+                security.RemoveAccessRuleSpecific(denied.Rule);
+                denied.Folder.SetAccessControl(security);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                _lines.Fail(_scenario, "deny-write-release", "deny_write_folders: expected the rule of " + denied.Folder.FullName +
+                                                             " removed, read " + e.Message);
+            }
+        }
+        _denied.Clear();
     }
 
     internal void Run(string kind, JsonElement step, string label)
