@@ -1,7 +1,7 @@
 // The nail template and the nail files of the Nail positioning page (spec 004, T081). The nails are read from the
 // saved file (the reader) of the layout chosen on the page, or else of the layout of a result on a 2D support: a file made from a project with unsaved changes
 // would leave the changes out, so the same rule as the project export applies (Session/ProjectCommands.cs).
-// The backend makes the bytes (loomora_export_pdf_template, loomora_nails_export); this file calls it on a worker
+// The backend makes the bytes (loomora_export_nail_template, loomora_nails_export). This file calls it on a worker
 // thread, with progress and Cancel through the session operation (ProjectSession.BeginOperation), and writes the
 // bytes to a partial file that replaces the destination only when everything worked.
 // Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md, research.md D7, core/include/loomora_export.h,
@@ -165,7 +165,7 @@ internal sealed partial class ProjectSession
     private const string NailNotWritten =
         "No file was written: the project is unchanged and a file already at that place was left intact.";
 
-    // The PDF template of the layout of `source` (loomora_export_pdf_template), written to `path`. `progress` is called
+    // The PDF template of the layout of `source` (loomora_export_nail_template), written to `path`. `progress` is called
     // after each page; the operation can be cancelled (CancelOperation or `cancel`).
     public async Task<SessionResult> ExportTemplateAsync(string path, NailSource source, TemplateSettings settings,
                                                          Action<ulong, ulong>? progress = null,
@@ -223,13 +223,19 @@ internal sealed partial class ProjectSession
         }
     }
 
-    private SessionResult? RefuseNailExport(string path, NailSource source)
+    // The refusal every nail export shares: no destination, or another operation running. Null when it may start.
+    private SessionResult? RefuseNailStart(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
             return Refused("No destination file was given.", NailNotWritten);
-        SessionResult? busyRefusal = RefuseWhenBusy(NailNotWritten);
-        if (busyRefusal != null)
-            return busyRefusal;
+        return RefuseWhenBusy(NailNotWritten);
+    }
+
+    private SessionResult? RefuseNailExport(string path, NailSource source)
+    {
+        SessionResult? start = RefuseNailStart(path);
+        if (start != null)
+            return start;
         string? reason = NailExports.Reason(this, source);
         return reason == null ? null : Refused(reason, NailNotWritten);
     }
@@ -244,14 +250,57 @@ internal static unsafe class NailBackend
     private const int PageA3 = 2; // LOOMORA_PAGE_A3
     private const double FullScalePercent = 100;
 
-    // The PDF template of the layout's nails (loomora_export_pdf_template), streamed into a partial file that replaces
-    // `path` only when the whole template was written.
+    // The PDF template of the layout's nails (loomora_export_nail_template) with their labels and no shape: each nail
+    // shows its label, or its identifier when it has none.
     internal static int WriteTemplate(nint reader, NailSource source, TemplateSettings settings, string path,
                                       ProjectBackend.Bridge bridge, CancellationToken cancel)
     {
         using NailSet? set = ReadNails(reader, source.Layout);
         if (set == null)
             return Native.ErrNotFound;
+        nint[]? labels = ReadLabels(set);
+        if (labels == null)
+            return Native.ErrInternal;
+        try
+        {
+            fixed (nint* labelPointers = labels)
+            {
+                var input = new Native.LoomoraNailTemplateInput
+                {
+                    Nails = set.Pointer,
+                    Labels = (byte**)labelPointers,
+                    NailCount = (nuint)set.Count,
+                    ShapeJson = null,
+                    ZoneName = null,
+                };
+                Native.LoomoraPdfTemplateOptions options = TemplateOptions(source.WidthMm, source.HeightMm, settings);
+                return WriteSheets(path, bridge, cancel, options, input);
+            }
+        }
+        finally
+        {
+            FreeLabels(labels);
+        }
+    }
+
+    // The options of a template: the frame box (not read with a shape), 100 % scale, the paper, the overlap and the margin.
+    private static Native.LoomoraPdfTemplateOptions TemplateOptions(double widthMm, double heightMm,
+                                                                    TemplateSettings settings) =>
+        new Native.LoomoraPdfTemplateOptions
+        {
+            WidthMm = widthMm,
+            HeightMm = heightMm,
+            ScalePercent = FullScalePercent,
+            Page = settings.A3Paper ? PageA3 : PageA4,
+            OverlapMm = settings.OverlapMm,
+            MarginMm = settings.MarginMm,
+        };
+
+    // Streams the sheets of loomora_export_nail_template into a partial file that replaces `path` only when every sheet
+    // was written. The caller keeps the arrays and strings of `input` alive for the call.
+    private static int WriteSheets(string path, ProjectBackend.Bridge bridge, CancellationToken cancel,
+                                   Native.LoomoraPdfTemplateOptions options, Native.LoomoraNailTemplateInput input)
+    {
         string partial = PartialPath(path);
         bool writeFailed = false;
         int code = Native.ErrInternal;
@@ -275,16 +324,7 @@ internal static unsafe class NailBackend
                     }
                 };
                 nint sinkPointer = Marshal.GetFunctionPointerForDelegate(sink);
-                var options = new Native.LoomoraPdfTemplateOptions
-                {
-                    WidthMm = source.WidthMm,
-                    HeightMm = source.HeightMm,
-                    ScalePercent = FullScalePercent,
-                    Page = settings.A3Paper ? PageA3 : PageA4,
-                    OverlapMm = settings.OverlapMm,
-                    MarginMm = settings.MarginMm,
-                };
-                code = Native.ExportPdfTemplate(&options, set.Pointer, (nuint)set.Count, sinkPointer, 0, bridge.Pointer);
+                code = Native.ExportNailTemplate(&options, &input, sinkPointer, 0, bridge.Pointer);
                 bridge.KeepAlive();
                 GC.KeepAlive(sink);
             }
@@ -347,7 +387,7 @@ internal static unsafe class NailBackend
         }
     }
 
-    // One NUL-terminated UTF-8 label per nail, in the order of the set (an empty one for a nail without a label).
+    // One label pointer per nail, in the order of the set: NULL for a nail without a label.
     private static nint[]? ReadLabels(NailSet set)
     {
         var labels = new nint[set.Count];
@@ -360,10 +400,14 @@ internal static unsafe class NailBackend
                 return null;
             }
             foreach (NailRow row in rows)
-                labels[row.Index] = Marshal.StringToCoTaskMemUTF8(row.Label);
+                labels[row.Index] = LabelPointer(row.Label);
         }
         return labels;
     }
+
+    // A NUL-terminated UTF-8 copy of the label, freed by FreeLabels. NULL for no label.
+    private static nint LabelPointer(string? label) =>
+        string.IsNullOrEmpty(label) ? 0 : Marshal.StringToCoTaskMemUTF8(label);
 
     private static void FreeLabels(nint[] labels)
     {
