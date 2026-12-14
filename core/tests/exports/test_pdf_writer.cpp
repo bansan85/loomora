@@ -1,9 +1,10 @@
 // The PDF template writer (spec 004, T073, research D8) through the C API: the structure of the document
 // (header, end of file, the cross-reference offsets and the stream lengths), the determinism of the bytes,
 // the page count of the tiling, the print margin and its registration marks, the cancel by the sink and by the
-// progress callback, and the refusals.
+// progress callback, the refusals, the numbers and the crosshair of the template, and the outline polygon.
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -11,9 +12,10 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "zlib.h"
+#include "nail_plan_read.hpp"
 #include "exports/pdf_template.hpp"
 #include "format/report.hpp"
 #include "loomora.h"
@@ -102,38 +104,31 @@ size_t count_of(const std::string &text, const std::string &needle) {
     return n;
 }
 
-// The text of one FlateDecode stream (zlib, the vendored library), inflated in pieces.
-std::string inflate_stream(const std::string &data) {
-    z_stream zs;
-    std::memset(&zs, 0, sizeof zs);
-    REQUIRE(inflateInit(&zs) == Z_OK);
-    zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(data.data()));
-    zs.avail_in = static_cast<uInt>(data.size());
-    std::string out;
-    char buf[4096];
-    int status = Z_OK;
-    while (status == Z_OK) {
-        zs.next_out = reinterpret_cast<Bytef *>(buf);
-        zs.avail_out = sizeof buf;
-        status = inflate(&zs, Z_NO_FLUSH);
-        out.append(buf, sizeof buf - zs.avail_out);
-    }
-    REQUIRE(status == Z_STREAM_END);
-    inflateEnd(&zs);
-    return out;
+// The content stream of every page, in page order, read by the helper of the nail plan tests.
+std::vector<std::string> content_streams(const std::string &pdf) { return nail_plan_read::sheets(pdf); }
+
+// The numbers of a page: its texts of 6 pt, the size of the nail numbers.
+std::vector<nail_plan_read::Text> numbers_of_page(const std::string &content) {
+    std::vector<nail_plan_read::Text> numbers;
+    const std::vector<nail_plan_read::Text> texts = nail_plan_read::texts(nail_plan_read::operators(content));
+    for (size_t i = 0; i < texts.size(); ++i)
+        if (texts[i].size == 6.0)
+            numbers.push_back(texts[i]);
+    return numbers;
 }
 
-// The content stream of every page, in the order of the document (the streams are the only objects with a /Length).
-std::vector<std::string> content_streams(const std::string &pdf) {
-    std::vector<std::string> streams;
-    size_t at = 0;
-    while ((at = pdf.find("/Length ", at)) != std::string::npos) {
-        const size_t length = static_cast<size_t>(std::strtoull(pdf.c_str() + at + 8, nullptr, 10));
-        const size_t data = pdf.find("stream\n", at) + 7;
-        streams.push_back(inflate_stream(pdf.substr(data, length)));
-        at = data + length;
+// The centres of the crosses of a page, in millimetres: a horizontal stroke then a vertical one through one centre.
+std::vector<std::pair<double, double> > cross_centres_mm(const std::string &content) {
+    const double mm = 25.4 / 72.0;
+    std::vector<std::pair<double, double> > centres;
+    const std::vector<nail_plan_read::Path> paths = nail_plan_read::paths(nail_plan_read::operators(content));
+    for (size_t i = 0; i < paths.size(); ++i) {
+        const nail_plan_read::Path &p = paths[i];
+        if (p.moves != 2 || p.points.size() != 4 || p.curves != 0 || p.closed)
+            continue;
+        centres.push_back(std::make_pair(p.points[2].x * mm, p.points[0].y * mm));
     }
-    return streams;
+    return centres;
 }
 
 // The eight numbers of a cross line, in order; the operators (m, l, S) between them are skipped.
@@ -224,6 +219,8 @@ std::vector<Caption> captions_of_page(const std::string &content) {
         const size_t font = content.rfind("/F1 ", td);
         REQUIRE(font != std::string::npos);
         const double size = std::strtod(content.c_str() + font + 4, nullptr);
+        if (size != 7.0) // the nail numbers are 6 pt: this reader checks the 7 pt caption only
+            continue;
         const size_t open = td + 4; // the literal starts after " Td\n"
         REQUIRE(content[open] == '(');
         const size_t close = content.find(") Tj", open);
@@ -479,4 +476,76 @@ TEST_CASE("exports.pdf_caption_clear_of_bands_and_marks", "[exports]") {
                 REQUIRE(!boxes_overlap(caption.box, mark));
         }
     }
+}
+
+namespace {
+
+// True when one of the centres lies within 0.01 mm of (x, y).
+bool has_centre(const std::vector<std::pair<double, double> > &centres, double x, double y) {
+    for (size_t i = 0; i < centres.size(); ++i)
+        if (std::fabs(centres[i].first - x) < 0.01 && std::fabs(centres[i].second - y) < 0.01)
+            return true;
+    return false;
+}
+
+} // namespace
+
+TEST_CASE("exports.pdf_template_numbers_and_crosshair", "[exports]") {
+    // One number per nail, its identifier, and the crosshair at the origin of the frame. A 100 x 100 mm frame on A4
+    // with a 5 mm margin is one sheet: the origin lies 50 mm plus the margin from the left and the bottom edge.
+    std::vector<loomora_nail> nails = {nail_at(0.0, 0.0, 2.0), nail_at(20.0, 0.0, 2.0), nail_at(-30.0, 20.0, 2.0)};
+    nails[1].id = 1;
+    nails[2].id = 2;
+    const std::vector<std::string> streams = content_streams(render(options(100.0, 100.0, 100.0, LOOMORA_PAGE_A4,
+                                                                            10.0, 5.0), nails));
+    REQUIRE(streams.size() == 1);
+    std::vector<std::string> printed;
+    const std::vector<nail_plan_read::Text> numbers = numbers_of_page(streams[0]);
+    for (size_t i = 0; i < numbers.size(); ++i)
+        printed.push_back(numbers[i].text);
+    std::sort(printed.begin(), printed.end());
+    const std::vector<std::string> want = {"0", "1", "2"};
+    REQUIRE(printed == want);
+    REQUIRE(has_centre(cross_centres_mm(streams[0]), 55.0, 55.0));
+}
+
+TEST_CASE("exports.pdf_template_crosshair_on_sheets_holding_origin", "[exports]") {
+    // The 300 x 200 mm frame of kA4 (A4, 10 mm overlap, no margin) has two sheets. The origin is at (150, 100) mm on
+    // the first one. The second one starts 200 mm further on the drawing, so its window does not reach the origin.
+    const std::vector<std::string> streams = content_streams(render(kA4, std::vector<loomora_nail>()));
+    REQUIRE(streams.size() == 2);
+    REQUIRE(has_centre(cross_centres_mm(streams[0]), 150.0, 100.0));
+    // The registration marks sit on the corners of the page (no margin): no other cross lies inside it.
+    const std::vector<std::pair<double, double> > second = cross_centres_mm(streams[1]);
+    for (size_t i = 0; i < second.size(); ++i) {
+        const bool inside_page = second[i].first > 10.0 && second[i].first < 200.0 && second[i].second > 10.0 &&
+                                 second[i].second < 287.0;
+        REQUIRE(!inside_page);
+    }
+}
+
+TEST_CASE("exports.pdf_polygon_is_one_closed_path", "[exports]") {
+    // Content::polygon: a move to the first point, a line to each further point, then h and S. One closed path.
+    loomora::exports::Content content;
+    std::vector<std::pair<double, double> > points;
+    points.push_back(std::make_pair(1.0, 2.0));
+    points.push_back(std::make_pair(3.0, 4.0));
+    points.push_back(std::make_pair(5.0, 6.0));
+    content.polygon(points);
+    const std::vector<nail_plan_read::Operator> ops = nail_plan_read::operators(content.bytes());
+    REQUIRE(ops.size() == 5);
+    const std::string names[5] = {"m", "l", "l", "h", "S"};
+    for (size_t i = 0; i < 5; ++i)
+        REQUIRE(ops[i].name == names[i]);
+    REQUIRE(ops[0].numbers.size() == 2);
+    REQUIRE(ops[0].numbers[0] == 1.0);
+    REQUIRE(ops[0].numbers[1] == 2.0);
+    REQUIRE(ops[2].numbers.size() == 2);
+    REQUIRE(ops[2].numbers[0] == 5.0);
+    REQUIRE(ops[2].numbers[1] == 6.0);
+    const std::vector<nail_plan_read::Path> paths = nail_plan_read::paths(ops);
+    REQUIRE(paths.size() == 1);
+    REQUIRE(paths[0].closed);
+    REQUIRE(paths[0].moves == 1);
+    REQUIRE(paths[0].points.size() == 3);
 }
