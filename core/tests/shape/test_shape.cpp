@@ -448,24 +448,27 @@ void distance_range(const std::vector<double> &xy, double cx, double cy, double 
     }
 }
 
-// The number of peaks of the distance from (cx, cy) along the closed outline: a local maximum that is at least
-// 1 % of the largest distance. A clover has one peak per petal.
+// The number of petals of the outline seen from (cx, cy): the runs of points that lie farther from the centre than the
+// nearest point by more than 1 % of the largest distance. A clover has one run per petal; the central disc of
+// clover_disk, which is a plateau, is below the level and makes no run.
 size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
     const size_t n = xy.size() / 2;
     std::vector<double> d(n);
-    double largest = 0;
+    double largest = 0, smallest = 1e9;
     for (size_t i = 0; i < n; ++i) {
         d[i] = std::hypot(xy[2 * i] - cx, xy[2 * i + 1] - cy);
         largest = std::max(largest, d[i]);
+        smallest = std::min(smallest, d[i]);
     }
-    size_t peaks = 0;
+    const double level = smallest + 0.01 * largest;
+    size_t runs = 0;
     for (size_t i = 0; i < n; ++i) {
-        const double before = d[(i + n - 1) % n];
-        const double after = d[(i + 1) % n];
-        if (d[i] >= 0.01 * largest && d[i] > before && d[i] >= after)
-            ++peaks;
+        const bool above = d[i] > level;
+        const bool was_above = d[(i + n - 1) % n] > level;
+        if (above && !was_above)
+            ++runs;
     }
-    return peaks;
+    return runs;
 }
 
 } // namespace
@@ -717,7 +720,7 @@ std::vector<double> polyline_of(const rapidjson::Value &shape) {
 
 TEST_CASE("shape.frame_json_is_accepted_by_the_editor_and_survives_a_round_trip", "[shape]") {
     const char *const types[11] = {"circle", "ellipse", "rectangle", "rectangle", "polygon", "heart",
-                                   "polygon", "star", "polygon", "polygon", "svg"};
+                                   "polygon", "star", "polygon", "polygon", "polygon"};
     const uint8_t random16[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     loomora_editor *e = nullptr;
     REQUIRE(loomora_editor_create(random16, "shapes", "2026-11-22T09:00:00Z", &e) == 0);

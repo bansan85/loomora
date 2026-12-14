@@ -9,7 +9,8 @@
     "after the Images page was visited, the row menu of support 1 opened right after the Supports page is shown was found closed in about three runs out of four (cause not found, a reload of the rows is suspected): the runner waits 1500 ms before it opens it, which gave 8 passes out of 8",
     "The Transfer page is not visited: its item is disabled in this version (disabled-features covers it).",
     "Tab: a ListView takes the focus on its first row (a list itself is not a stop), an empty list takes none, the radio buttons of a group are one stop (the arrow keys move inside), the pages are checked in the states named in the steps (Project with its report and export options open; Nails list; Spools list; Workshop paths; Workshop player). The Nails page has no tab order check of its six tabs: its first stop is the + button of the list, which is listed in automation-ids.md.",
-    "The Nail layouts page and the Compute nails page are removed (spec 011, FR-001): their steps are removed from the scenario, and the Nails page is checked in their place"
+    "The Nail layouts page and the Compute nails page are removed (spec 011, FR-001): their steps are removed from the scenario, and the Nails page is checked in their place",
+  "a failed open (here a missing file) also opens the report popup (modal, as open-errors): it is read and closed before the next step, so the invalid file of Part 3 opens with no popup left open"
   ],
   "files": [
     "refgen/basic.loomora",
@@ -25,6 +26,7 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "shell.notice-bar", "contains": "was not found", "timeout_ms": 10000},
     {"expect_announced": "shell.notice-bar"},
+    {"invoke": "project.close-report-button"},
     {"pick": "corpus/invalid-entry.size.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect_announced": "project.report-source-text"},
@@ -45,6 +47,9 @@
     {"expect_live": "supports.shape-problem-notice", "setting": "assertive"},
     {"expect_live": "supports.read-only-notice", "setting": "polite"},
     {"expect_live": "supports.planned-notice", "setting": "polite"},
+    {"set": "shape.width-number", "value": 50},
+    {"expect_absent": "supports.shape-problem-notice"},
+    {"invoke": "supports.back-to-the-supports-button"},
     {"go": "shell.nav-nails"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "nails.add-button"},
@@ -59,7 +64,7 @@
     {"go": "shell.nav-spools"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "spools.add-spool-button"},
-    {"go": "shell.nav-network"},
+    {"expect_disabled": "shell.nav-network", "reason": "Network computation is not available in this version."},
     {"expect_named": "window"},
     {"go": "shell.nav-compute"},
     {"invoke": "compute.weaving-and-limits-section"},

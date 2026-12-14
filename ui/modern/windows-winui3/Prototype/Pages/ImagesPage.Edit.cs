@@ -402,9 +402,6 @@ public sealed partial class ImagesPage
                 return;
             }
         }
-        string what = choice.Replacement == null ? "is" : "now uses \"" + choice.Replacement.FileName + "\" and is";
-        ShellWindow.Current?.Notify("\"" + facts.Name + "\" " + what + " " + TypeText(type)
-                                    + ". Save the project to keep it.");
     }
 
     private static unsafe int ReplaceImage(nint editor, uint id, string json, byte[] source, byte[] target,

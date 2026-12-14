@@ -110,6 +110,7 @@ public sealed partial class NailsPage : Page
         Stage.StageId = "nails.stage";
         Stage.ViewIdPrefix = "nails";
         Stage.PreviewMaxSide = NailsPreviewMaxSide;
+        Stage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, Stage.PictureBox);
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
         Loaded += (sender, e) =>
@@ -168,6 +169,12 @@ public sealed partial class NailsPage : Page
             _wizardOpen = false;
         ShowRefusal(Session.HasProject ? null : NoProjectReason);
         ShowLists();
+        // The Source dropdowns follow the project too: a picture added on the Images page must show in an open editor.
+        if (_wizardOpen)
+        {
+            ShowSupports();
+            ShowImages();
+        }
         ApplyState();
     }
 

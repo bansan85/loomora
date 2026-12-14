@@ -1,0 +1,30 @@
+{
+  "name": "nails-unsaved-picture",
+  "description": "A picture imported on the Images page while the Nails editor is open is offered in its Image dropdown without a save, and the import shows no notice (the Images list is the feedback). Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora, as in nails-source-dropdowns: it opens without a notice, so shell.notice-bar is hidden before the import",
+    "pictures/Picture.jpg is imported as Picture, detected Solid shapes (as in images-edit), so its entry of the Image dropdown reads \"Picture, Solid shapes\"",
+    "the Nails editor stays open while the Images page is shown (the page is cached): going back to Nails must rebuild the Source dropdowns from the project as it is now",
+    "the picture drawn on the stage is not asserted: the runner reads no pixels, so the owner checks on the Nails page that the stage draws the picture and shows no generic picture icon",
+    "expect_file same-bytes: the import and the choice save nothing, so the project keeps its bytes"
+  ],
+  "files": [
+    "nails/nails-project.loomora",
+    "pictures/Picture.jpg"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"invoke": "nails.add-button", "timeout_ms": 10000},
+    {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
+    {"go": "shell.nav-images"},
+    {"pick": "pictures/Picture.jpg"},
+    {"invoke": "images.import-image-button", "timeout_ms": 10000},
+    {"expect_absent": "shell.notice-bar"},
+    {"go": "shell.nav-nails"},
+    {"set": "nails.image-combo", "value": "Picture, Solid shapes"},
+    {"expect": "nails.image-combo", "value": "Picture, Solid shapes"},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

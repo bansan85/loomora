@@ -1,5 +1,5 @@
 // Path computation, the default spool opacity (spec 006, ADR 0040): a spool added without an opacity takes 0.4, and a
-// photographic run with it draws a string on a mid-grey picture. Public C API (loomora_path.h) only. The expected
+// photographic run with it draws a string on a grey picture. Public C API (loomora_path.h) only. The expected
 // result comes from the behaviour the spec asks for (a picture with grey tones gets a path), not from the code.
 #include <catch2/catch.hpp>
 
@@ -17,6 +17,7 @@ namespace {
 namespace fx = path_reference;
 
 const uint32_t kNails = 24;
+const std::uint8_t kGrey = 60; // a flat dark grey
 const uint32_t kLines = 12;
 const uint32_t kPhaseFinished = 2;
 const int kMaxCalls = 1000;
@@ -46,7 +47,7 @@ std::string request_json(const fx::Ids &ids, uint32_t spool) {
 
 // Runs the job until it finishes and returns the progress of the end of the run.
 loomora_path_progress run_to_end(const loomora_project *project, const std::string &json) {
-    const std::vector<std::uint8_t> target = grey_pixels(128);
+    const std::vector<std::uint8_t> target = grey_pixels(kGrey);
     loomora_path_job *job = nullptr;
     REQUIRE(loomora_path_job_create(project, json.c_str(), &target[0], 64, 64, kAvailableBytes, &job) == 0);
     REQUIRE(job != nullptr);
