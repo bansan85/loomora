@@ -1,9 +1,10 @@
 {
   "name": "nails-zone-plan-pdf",
   "description": "US1 to US3 of spec 013, FR-003, FR-004, FR-016 to FR-018 and FR-020: the Export nail plan command is disabled with its reason until the nails are generated and again after a change, A4 is the default paper, a cancelled save writes no file, a saved plan is a file, and a failed save (a read-only folder, a locked file) names the failure, keeps the file it could not replace and is announced as an error. The project keeps its bytes.",
+  "deny_write_folders": ["errors/readonly-folder"],
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs, and errors/locked.loomora (a copy of the basic reference, written by python tools/gen_ui_scenarios.py --fixtures): the scenario locks the copy, so the export cannot replace it",
-    "the folder errors/readonly-folder/ is written by --fixtures with the read-only attribute. The runner copies files only, so the work directory has no such folder, and the save into it fails as a missing folder, not as a read-only refusal (see ERROR_FOLDERS in tools/gen_ui_scenarios.py)",
+    "the folder errors/readonly-folder/ is created in the work directory by the runner from deny_write_folders: the current account is denied the creation of files in it, so the save into it is refused. The rule is removed when the run ends",
     "quickstart 5: the scenario builds a composition on Circle 200 with a new zone, a picture and the Outline fill, as in nails-build-new-zone, and reaches the Generate tab, where nails.export-plan-button sits beside Generate nails",
     "FR-003 and US1 acceptance 1: with no nails, nails.export-plan-button is disabled and nails.export-plan-reason-text reads \"Generate the nails first.\"",
     "US2 acceptance 3: after Generate nails, with the name box still empty, nails.export-plan-button is enabled",

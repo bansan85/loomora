@@ -13,7 +13,7 @@ Usage:
                                                          composition/heart.loomora, not written here): corpus/ (the
                                                          files of tools/gen_invalid_corpus.py that a scenario
                                                          opens), errors/ (a locked and a read-only copy of
-                                                         the basic reference, and the folder errors/readonly-folder/),
+                                                         the basic reference),
                                                          matrix/ (the field matrix
                                                          project and its variants, written by
                                                          tools/gen_field_matrix.py --build: the source of
@@ -96,10 +96,9 @@ CURRENT_TITLE = "Reference"
 # The fixtures of errors/ (open-errors.json): both are the basic reference; the
 # first is locked by the scenario, the second gets the read-only attribute at generation time.
 ERROR_FIXTURES = ("errors/locked.loomora", "errors/readonly.loomora")
-# The folder of errors/ that the save of nails-zone-plan-pdf targets: created by --fixtures with the read-only attribute.
-# shortcut: the runner copies files only, so the work directory has no such folder and the save fails as a missing folder,
-# not as a read-only refusal, upgrade when the runner copies folder attributes or sets a deny ACL in the work directory.
-ERROR_FOLDERS = ("errors/readonly-folder",)
+# The folder that the save of nails-zone-plan-pdf targets. The runner creates it in the work directory with the creation
+# of files denied for the test account (deny_write_folders of the scenario, UiTestFiles.DenyWriteFolders).
+DENY_WRITE_FOLDERS = ("errors/readonly-folder",)
 
 # The fixtures of matrix/ (export-profiles.json): the files of tools/gen_field_matrix.py --build.
 MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
@@ -1588,14 +1587,18 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None,
+                   deny_write_folders=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
-    double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them."""
+    double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
+    deny_write_folders (a list of work-relative folders) adds the key that the runner creates with writing denied."""
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
     if gpu_report is not None:
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     if double_env is not None:
         lines.append('  "double_env": %s,' % json.dumps(double_env))
+    if deny_write_folders is not None:
+        lines.append('  "deny_write_folders": %s,' % json.dumps(deny_write_folders))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -2365,9 +2368,9 @@ NAILS_SCENARIOS = (
         [
             "fixture nails/nails-project.loomora, as in nails-tabs, and errors/locked.loomora (a copy of the basic reference, "
             "written by python tools/gen_ui_scenarios.py --fixtures): the scenario locks the copy, so the export cannot replace it",
-            "the folder errors/readonly-folder/ is written by --fixtures with the read-only attribute. The runner copies files only, "
-            "so the work directory has no such folder, and the save into it fails as a missing folder, not as a read-only refusal "
-            "(see ERROR_FOLDERS in tools/gen_ui_scenarios.py)",
+            "the folder errors/readonly-folder/ is created in the work directory by the runner from deny_write_folders: the "
+            "current account is denied the creation of files in it, so the save into it is refused. The rule is removed when the "
+            "run ends",
             "quickstart 5: the scenario builds a composition on Circle 200 with a new zone, a picture and the Outline fill, as in "
             "nails-build-new-zone, and reaches the Generate tab, where nails.export-plan-button sits beside Generate nails",
             "FR-003 and US1 acceptance 1: with no nails, nails.export-plan-button is disabled and nails.export-plan-reason-text "
@@ -2436,11 +2439,16 @@ NAILS_SCENARIOS = (
 )
 
 
+# The folders that a Nails scenario creates in the work directory with writing denied (the deny_write_folders key).
+NAILS_DENY_WRITE = {"nails-zone-plan-pdf": DENY_WRITE_FOLDERS}
+
+
 def gen_nails():
     """The Nails page scenarios, as {file name: (file count, text)}."""
     out = {}
     for name, description, assumptions, files, steps in NAILS_SCENARIOS:
-        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps))
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps,
+                                                          deny_write_folders=NAILS_DENY_WRITE.get(name)))
     return out
 
 
@@ -2550,10 +2558,6 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(basic)
     os.chmod(os.path.join(outdir, "errors", "readonly.loomora"), stat.S_IREAD)
-    for rel in ERROR_FOLDERS:
-        path = os.path.join(outdir, *rel.split("/"))
-        os.makedirs(path, exist_ok=True)
-        os.chmod(path, stat.S_IREAD)
     import gen_field_matrix as gfm
     written = [os.path.relpath(p, outdir).replace(os.sep, "/") for p in gfm.build_files(os.path.join(outdir, "matrix"))]
     for rel in MATRIX_FIXTURES:

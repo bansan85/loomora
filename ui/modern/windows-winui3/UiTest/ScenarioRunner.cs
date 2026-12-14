@@ -119,6 +119,12 @@ internal sealed partial class ScenarioRunner
                 error = "\"files\" must be an array";
                 return null;
             }
+            if (root.TryGetProperty("deny_write_folders", out JsonElement deniedFolders) &&
+                deniedFolders.ValueKind != JsonValueKind.Array)
+            {
+                error = "\"deny_write_folders\" must be an array";
+                return null;
+            }
             string? seamError = GpuReportSeam.Validate(root);
             if (seamError != null)
             {
