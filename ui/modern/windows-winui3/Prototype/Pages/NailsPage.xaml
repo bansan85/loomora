@@ -370,6 +370,25 @@
                                             AutomationProperties.Name="Delete composition"
                                             AutomationProperties.AutomationId="nails.delete-button" />
                                 </StackPanel>
+
+                                <!-- The nail plan (PDF) of the last Generate nails: its paper, the command, why it is off, and the
+                                     outcome. -->
+                                <ComboBox x:Name="PlanPaperBox" Header="Paper" SelectedIndex="0" MinWidth="200"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Paper of the nail plan"
+                                          AutomationProperties.HelpText="A4 or A3. A4 by default."
+                                          AutomationProperties.AutomationId="nails.plan-paper-combo">
+                                    <ComboBoxItem Content="A4" />
+                                    <ComboBoxItem Content="A3" />
+                                </ComboBox>
+                                <Button x:Name="ExportPlanButton" Content="Export nail plan (PDF)" IsEnabled="False"
+                                        Click="ExportPlan_Click"
+                                        AutomationProperties.Name="Export nail plan (PDF)"
+                                        AutomationProperties.AutomationId="nails.export-plan-button" />
+                                <TextBlock x:Name="ExportPlanReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="nails.export-plan-reason-text" />
+                                <TextBlock x:Name="ExportPlanStatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="nails.export-plan-status-text" />
                             </StackPanel>
                         </StackPanel>
                     </Grid>
