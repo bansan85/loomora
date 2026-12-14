@@ -690,3 +690,56 @@ TEST_CASE("exports.nail_template_circles_and_registration_marks", "[exports]") {
     REQUIRE(has_point(marks, 5.0, 292.0));
     REQUIRE(has_point(marks, 205.0, 292.0));
 }
+
+namespace {
+
+// The right edge of the printable area of an A4 sheet with a 5 mm margin, in points.
+const double kPrintableRightPt = (210.0 - 5.0) * kPointsPerMm;
+
+// The width of a caption line as the writer bounds it: one em of 7 pt per byte of the literal, escapes included.
+double caption_bound_pt(const std::string &text) {
+    double bytes = 0;
+    for (std::size_t i = 0; i < text.size(); ++i)
+        bytes += (text[i] == '(' || text[i] == ')' || text[i] == '\\') ? 2 : 1;
+    return bytes * kCaptionSizePt;
+}
+
+// The lines of the zone name: the 7 pt texts before the first line of the caption, which starts "Loomora template".
+std::vector<Text> zone_name_lines(const std::vector<Operator> &ops) {
+    std::vector<Text> lines;
+    const std::vector<Text> captions = texts_of_size(ops, kCaptionSizePt);
+    for (std::size_t i = 0; i < captions.size(); ++i) {
+        if (captions[i].text.compare(0, 16, "Loomora template") == 0)
+            break;
+        lines.push_back(captions[i]);
+    }
+    return lines;
+}
+
+// Writes a sheet whose zone name is `name`, then checks its name lines: joined with `separator` they give the name,
+// and none of them passes the right edge of the printable area.
+void check_zone_name(const std::string &name, const std::string &separator) {
+    const loomora_pdf_template_options opt = options(100.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0);
+    const Sheets s = read_sheets(render(opt, {}, {}, nullptr, name.c_str()));
+    REQUIRE(s.ops.size() == 1);
+    const std::vector<Text> lines = zone_name_lines(s.ops[0]);
+    REQUIRE(lines.size() < texts_of_size(s.ops[0], kCaptionSizePt).size());
+    std::string joined;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (i != 0)
+            joined += separator;
+        joined += lines[i].text;
+        REQUIRE(lines[i].x + caption_bound_pt(lines[i].text) <= kPrintableRightPt + kTolMm * kPointsPerMm);
+    }
+    REQUIRE(joined == name);
+}
+
+} // namespace
+
+TEST_CASE("exports.nail_template_long_zone_name_stays_on_page", "[exports]") {
+    // A word of 200 bytes does not fit a line of 71 bytes (A4, 5 mm margin, 10 mm overlap): it is broken where the
+    // line is full, and its pieces, joined without a separator, give the word. A W is one of the widest letters.
+    check_zone_name(std::string(200, 'W'), "");
+    // A name with spaces wraps at the spaces, and its lines joined with one space give the name.
+    check_zone_name("Zone A north east, the long outline that wraps across several caption lines of the sheet", " ");
+}

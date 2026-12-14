@@ -216,18 +216,21 @@ std::string caption_of(const TemplateOptions &options, std::uint64_t index, std:
 // stay on the page.
 double mark_inset(double margin_mm) { return margin_mm > 0 ? std::max(margin_mm, kMarkArmMm) : 0.0; }
 
-// The bytes of a text in the content stream: a parenthesis or a backslash is written with an escape.
+// The bytes of one character in the content stream: a parenthesis or a backslash is written with an escape.
+std::size_t char_bytes(char c) { return (c == '(' || c == ')' || c == '\\') ? 2 : 1; }
+
+// The bytes of a text in the content stream.
 std::size_t literal_bytes(const std::string &text) {
     std::size_t bytes = 0;
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const char c = text[i];
-        bytes += (c == '(' || c == ')' || c == '\\') ? 2 : 1;
-    }
+    for (std::size_t i = 0; i < text.size(); ++i)
+        bytes += char_bytes(text[i]);
     return bytes;
 }
 
-// Splits a caption into lines of at most `capacity` literal bytes, at the spaces. A line of `capacity` bytes is
-// at most `capacity` em of the caption size (a Helvetica advance is at most one em), so it fits its room.
+// Splits a caption into lines of at most `capacity` literal bytes, at the spaces. A word that does not fit a line
+// is broken where the line is full, so every line holds at least one character. Width: one em of the caption size
+// per byte, the bound the writer uses for the caption (the widest Helvetica glyph is 1.015 em, and the clearance to
+// the page edge covers the excess).
 std::vector<std::string> wrap_caption(const std::string &text, std::size_t capacity) {
     std::vector<std::string> lines;
     std::string line;
@@ -238,8 +241,7 @@ std::vector<std::string> wrap_caption(const std::string &text, std::size_t capac
         if (end == std::string::npos)
             end = text.size();
         const std::string word = text.substr(start, end - start);
-        const std::size_t cost = literal_bytes(word);
-        if (!line.empty() && width + 1 + cost > capacity) {
+        if (!line.empty() && width + 1 + literal_bytes(word) > capacity) {
             lines.push_back(line);
             line.clear();
             width = 0;
@@ -248,8 +250,16 @@ std::vector<std::string> wrap_caption(const std::string &text, std::size_t capac
             line += ' ';
             width += 1;
         }
-        line += word;
-        width += cost;
+        for (std::size_t i = 0; i < word.size(); ++i) {
+            const std::size_t bytes = char_bytes(word[i]);
+            if (!line.empty() && width + bytes > capacity) {
+                lines.push_back(line);
+                line.clear();
+                width = 0;
+            }
+            line += word[i];
+            width += bytes;
+        }
         start = end + 1;
     }
     if (!line.empty())
