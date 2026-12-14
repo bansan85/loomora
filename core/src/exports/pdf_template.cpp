@@ -201,61 +201,87 @@ std::vector<std::string> wrap_caption(const std::string &text, std::size_t capac
     return lines;
 }
 
-// The content stream of one tile: the drawing clipped to the window (the printable area), the registration
-// marks and the caption. The drawing point (u, v) lands at (u - origin_x + margin, v - origin_y + margin) on
-// the page.
-Content tile_content(const Plan &plan, const TemplateOptions &options, const std::vector<DrawnNail> &nails,
-                     std::uint64_t column, std::uint64_t row, std::uint64_t index, std::uint64_t total) {
-    const double origin_x = static_cast<double>(column) * plan.step_x_mm;
-    const double origin_y = static_cast<double>(row) * plan.step_y_mm;
-    const double shift_x = plan.margin_mm - origin_x; // drawing to page, along each axis
-    const double shift_y = plan.margin_mm - origin_y;
+// What the sheets of one template share: the options, the plan and the nails in drawing millimetres.
+struct Drawing {
+    TemplateOptions options;
+    Plan plan;
+    std::vector<DrawnNail> nails;
+};
+
+// One sheet: the tile of the drawing it shows, and where the drawing lands on the page (page = drawing + shift).
+struct Tile {
+    std::uint64_t column;
+    std::uint64_t row;
+    double origin_x_mm; // lower left corner of the window, in drawing millimetres
+    double origin_y_mm;
+    double shift_x_mm;
+    double shift_y_mm;
+};
+
+Tile make_tile(const Plan &plan, std::uint64_t column, std::uint64_t row) {
+    Tile tile;
+    tile.column = column;
+    tile.row = row;
+    tile.origin_x_mm = static_cast<double>(column) * plan.step_x_mm;
+    tile.origin_y_mm = static_cast<double>(row) * plan.step_y_mm;
+    tile.shift_x_mm = plan.margin_mm - tile.origin_x_mm;
+    tile.shift_y_mm = plan.margin_mm - tile.origin_y_mm;
+    return tile;
+}
+
+// The frame box, as four lines, clipped to the window.
+void draw_box(Content &content, const Plan &plan, const Tile &tile) {
+    const double ex = plan.extent_width_mm;
+    const double ey = plan.extent_height_mm;
+    const double outline[4][4] = {{0, 0, ex, 0}, {ex, 0, ex, ey}, {ex, ey, 0, ey}, {0, ey, 0, 0}};
+    for (int i = 0; i < 4; ++i)
+        content.line(to_points(outline[i][0] + tile.shift_x_mm), to_points(outline[i][1] + tile.shift_y_mm),
+                     to_points(outline[i][2] + tile.shift_x_mm), to_points(outline[i][3] + tile.shift_y_mm));
+}
+
+// The circles of the nails that meet the window of the tile.
+void draw_nails(Content &content, const Drawing &drawing, const Tile &tile) {
+    const Plan &plan = drawing.plan;
+    for (std::size_t i = 0; i < drawing.nails.size(); ++i) {
+        const DrawnNail &nail = drawing.nails[i];
+        // Skipped unless the circle meets the window: most nails of a large template are on other tiles.
+        if (nail.x + nail.radius < tile.origin_x_mm ||
+            nail.x - nail.radius > tile.origin_x_mm + plan.window_width_mm ||
+            nail.y + nail.radius < tile.origin_y_mm ||
+            nail.y - nail.radius > tile.origin_y_mm + plan.window_height_mm)
+            continue;
+        content.circle(to_points(nail.x + tile.shift_x_mm), to_points(nail.y + tile.shift_y_mm),
+                       to_points(nail.radius));
+    }
+}
+
+// The overlap bands: a dashed outline over the overlap zone along each edge shared with a neighbouring
+// tile. The zone on the left and at the bottom is the first `overlap` millimetres of the window, the one on
+// the right and at the top the last ones (the same drawing as the neighbour's). None when the overlap is 0.
+void draw_bands(Content &content, const Drawing &drawing, const Tile &tile) {
+    const Plan &plan = drawing.plan;
+    const double overlap = drawing.options.overlap_mm;
     // The window on the page, in millimetres: from the margin to the page less the margin.
     const double left = plan.margin_mm;
     const double bottom = plan.margin_mm;
     const double right = plan.page_width_mm - plan.margin_mm;
     const double top = plan.page_height_mm - plan.margin_mm;
-    const double inset = mark_inset(plan.margin_mm);
-    Content content;
-
-    // The drawing, clipped to the window: the printable area.
-    content.save_state();
-    content.clip_rect(to_points(left), to_points(bottom), to_points(plan.window_width_mm),
-                      to_points(plan.window_height_mm));
-    content.line_width(kLineWidthPt);
-    const double ex = plan.extent_width_mm;
-    const double ey = plan.extent_height_mm;
-    const double outline[4][4] = {{0, 0, ex, 0}, {ex, 0, ex, ey}, {ex, ey, 0, ey}, {0, ey, 0, 0}};
-    for (int i = 0; i < 4; ++i)
-        content.line(to_points(outline[i][0] + shift_x), to_points(outline[i][1] + shift_y),
-                     to_points(outline[i][2] + shift_x), to_points(outline[i][3] + shift_y));
-    for (std::size_t i = 0; i < nails.size(); ++i) {
-        const DrawnNail &nail = nails[i];
-        // Skipped unless the circle meets the window: most nails of a large template are on other tiles.
-        if (nail.x + nail.radius < origin_x || nail.x - nail.radius > origin_x + plan.window_width_mm ||
-            nail.y + nail.radius < origin_y || nail.y - nail.radius > origin_y + plan.window_height_mm)
-            continue;
-        content.circle(to_points(nail.x + shift_x), to_points(nail.y + shift_y), to_points(nail.radius));
-    }
-
-    // The overlap bands: a dashed outline over the overlap zone along each edge shared with a neighbouring
-    // tile. The zone on the left and at the bottom is the first `overlap` millimetres of the window, the one on
-    // the right and at the top the last ones (the same drawing as the neighbour's). None when the overlap is 0.
-    const double overlap = options.overlap_mm;
     if (overlap > 0) {
         content.dash(kBandDashPt, kBandGapPt);
-        if (column > 0)
+        if (tile.column > 0)
             overlap_band(content, left, bottom, overlap, plan.window_height_mm);
-        if (column + 1 < plan.columns)
+        if (tile.column + 1 < plan.columns)
             overlap_band(content, right - overlap, bottom, overlap, plan.window_height_mm);
-        if (row > 0)
+        if (tile.row > 0)
             overlap_band(content, left, bottom, plan.window_width_mm, overlap);
-        if (row + 1 < plan.rows)
+        if (tile.row + 1 < plan.rows)
             overlap_band(content, left, top - overlap, plan.window_width_mm, overlap);
     }
-    content.restore_state();
+}
 
-    // Registration marks at the four corners of the window, drawn outside the clip: one stroke each.
+// Registration marks at the four corners of the window, drawn outside the clip: one stroke each.
+void draw_marks(Content &content, const Plan &plan) {
+    const double inset = mark_inset(plan.margin_mm);
     const double corners[4][2] = {{inset, inset},
                                   {plan.page_width_mm - inset, inset},
                                   {inset, plan.page_height_mm - inset},
@@ -264,21 +290,46 @@ Content tile_content(const Plan &plan, const TemplateOptions &options, const std
         content.comment("registration mark");
         content.cross(to_points(corners[i][0]), to_points(corners[i][1]), to_points(kMarkArmMm));
     }
+}
 
-    // The caption is wrapped to the room inside the overlap bands and the marks, which lies between `clear` and
-    // the page less `clear` on each axis: `clear` reaches past every band (margin + overlap, from the page edge)
-    // and every mark (its centre + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
-    // start at the bottom left of the room, the first line on top. Width bound: one em of 7 pt per byte.
-    const double clear = std::max(plan.margin_mm + options.overlap_mm, inset + kMarkArmMm);
+// The caption is wrapped to the room inside the overlap bands and the marks, which lies between `clear` and
+// the page less `clear` on each axis: `clear` reaches past every band (margin + overlap, from the page edge)
+// and every mark (its centre + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
+// start at the bottom left of the room, the first line on top. Width bound: one em of 7 pt per byte.
+void draw_caption(Content &content, const Drawing &drawing, const Tile &tile) {
+    const Plan &plan = drawing.plan;
+    const double inset = mark_inset(plan.margin_mm);
+    const double clear = std::max(plan.margin_mm + drawing.options.overlap_mm, inset + kMarkArmMm);
     const double room_mm = plan.page_width_mm - 2 * clear - 2 * kCaptionGapMm;
     const std::size_t capacity =
         room_mm > 0 ? static_cast<std::size_t>(room_mm * kPointsPerMm / kCaptionSizePt) : 0;
-    const std::vector<std::string> lines = wrap_caption(caption_of(options, index, total, column, row), capacity);
+    const std::uint64_t index = tile.row * plan.columns + tile.column;
+    const std::uint64_t total = plan.columns * plan.rows;
+    const std::vector<std::string> lines =
+        wrap_caption(caption_of(drawing.options, index, total, tile.column, tile.row), capacity);
     const double origin_mm = clear + kCaptionGapMm;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const double baseline_mm = origin_mm + static_cast<double>(lines.size() - 1 - i) * kCaptionLeadingMm;
         content.text(to_points(origin_mm), to_points(baseline_mm), kCaptionSizePt, lines[i]);
     }
+}
+
+// The content stream of one tile: the drawing clipped to the window (the printable area), the registration
+// marks and the caption.
+Content tile_content(const Drawing &drawing, const Tile &tile) {
+    const Plan &plan = drawing.plan;
+    Content content;
+    // The drawing, clipped to the window: the printable area.
+    content.save_state();
+    content.clip_rect(to_points(plan.margin_mm), to_points(plan.margin_mm), to_points(plan.window_width_mm),
+                      to_points(plan.window_height_mm));
+    content.line_width(kLineWidthPt);
+    draw_box(content, plan, tile);
+    draw_nails(content, drawing, tile);
+    draw_bands(content, drawing, tile);
+    content.restore_state();
+    draw_marks(content, plan);
+    draw_caption(content, drawing, tile);
     return content;
 }
 
@@ -311,6 +362,7 @@ void write_pdf_template(const TemplateOptions &options, const std::vector<Templa
         d.radius = nail.diameter * plan.scale / 2;
         drawn.push_back(d);
     }
+    const Drawing drawing = {options, plan, drawn};
 
     // Object numbers are fixed by the order of creation: 1 catalog, 2 page tree, 3 font, then the
     // content stream and the page of each tile, in tile order.
@@ -338,7 +390,7 @@ void write_pdf_template(const TemplateOptions &options, const std::vector<Templa
     for (std::uint64_t row = 0; row < plan.rows; ++row) {
         for (std::uint64_t column = 0; column < plan.columns; ++column) {
             const std::uint64_t index = row * plan.columns + column;
-            const Content content = tile_content(plan, options, drawn, column, row, index, total);
+            const Content content = tile_content(drawing, make_tile(plan, column, row));
             const std::uint32_t content_num = writer.reserve();
             writer.flate_stream(content_num, content.bytes());
             const std::uint32_t page_num = writer.reserve();
