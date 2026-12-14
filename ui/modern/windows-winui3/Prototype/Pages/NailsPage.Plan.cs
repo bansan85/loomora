@@ -77,7 +77,8 @@ public sealed partial class NailsPage
         }
         catch (OperationCanceledException)
         {
-            // The page was left during the export: its outcome is dropped, as the other actions of the page drop theirs.
+            // The page was left during the export.
+            ShowPlanStatus(PlanCancelled, AutomationLiveSetting.Polite);
         }
         finally
         {
