@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace loomora {
@@ -41,6 +42,9 @@ class Content {
     void line_width(double width);
     // One stroked segment (m l S).
     void line(double x1, double y1, double x2, double y2);
+    // One closed stroked polygon: m to the first point, l to each further point, then h and S. Writes nothing
+    // for an empty list.
+    void polygon(const std::vector<std::pair<double, double> > &points);
     // One stroked circle, drawn as four Bezier arcs (the usual kappa approximation).
     void circle(double cx, double cy, double radius);
     // A comment line of the content stream: "% text".
