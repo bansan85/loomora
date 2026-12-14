@@ -195,6 +195,7 @@ internal sealed class Settings
             FieldRulesSelfTest.Run(failures);
             NavigationSelfTest.Run(failures);
             DefaultsSelfTest.Run(failures);
+            NoStringSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
             NailsPageSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);

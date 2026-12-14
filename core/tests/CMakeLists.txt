@@ -157,6 +157,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_line_search.cpp
     path/test_job_chunks.cpp
     path/test_job_stop.cpp
+    path/test_default_opacity.cpp
     path/test_determinism.cpp
     path/test_settings.cpp
     path/test_preview.cpp

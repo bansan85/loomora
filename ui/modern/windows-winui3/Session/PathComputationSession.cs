@@ -344,6 +344,16 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     public static double? OpacityOf(SpoolRecord? spool) =>
         spool?.Raw["opacity"] is JsonValue value && value.TryGetValue(out double opacity) ? (double?)opacity : null;
 
+    // From this opacity one layer blocks almost all the light, so a photograph may draw no string (ADR 0040).
+    internal const double NoStringOpacity = 0.9;
+
+    // The text of a finished run that drew no line. At a high opacity it names the opacity as the cause.
+    internal static string NoStringText(double? opacity) =>
+        opacity is { } value && value >= NoStringOpacity
+            ? "No string can be drawn at opacity " + value.ToString("0.##", CultureInfo.InvariantCulture)
+              + ": one layer blocks almost all the light. Lower the Opacity of the spool."
+            : "No string can be drawn with these nails and parameters";
+
     // The nails the job visits, in the order of its steps: the lines drawn so far while a run goes on, all of them once it
     // stopped or finished. Null without a job. Read on a worker thread, under the lock of the job.
     public Task<uint[]?> StepNailsAsync() => Task.Run(ReadStepNails);

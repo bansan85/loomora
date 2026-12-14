@@ -1062,12 +1062,12 @@ public sealed partial class ComputePage : Page
     }
 
     // The reason the run stopped (ui-compute-path.md); empty while it runs.
-    private static string StopText(PathComputationSession job)
+    private string StopText(PathComputationSession job)
     {
         if (job.IsRunning || job.Phase == PathComputationSession.PhasePrepare)
             return string.Empty;
         if (job.Phase == PathComputationSession.PhaseFinished && job.Lines == 0)
-            return "No string can be drawn with these nails and parameters";
+            return PathComputationSession.NoStringText(JobOpacity(job));
         return job.StopReason switch
         {
             1 => "Line limit reached",
@@ -1185,12 +1185,21 @@ public sealed partial class ComputePage : Page
         }
     }
 
+    // The spool the job takes, or null when the job has none or the spool is gone from the project.
+    private SpoolRecord? JobSpoolRecord(PathComputationSession job)
+    {
+        uint? spoolId = job.JobSpool;
+        return spoolId is { } id ? SpoolItems.Read(Session).FirstOrDefault(record => record.Id == id) : null;
+    }
+
+    // The opacity of the spool the job takes, or null when it is unknown.
+    private double? JobOpacity(PathComputationSession job) => PathComputationSession.OpacityOf(JobSpoolRecord(job));
+
     // The path of the job as the stage draws it: its nails, the colour and the opacity of its spool, and its level and canvas as the
     // job's progress reports them. Until a canvas is known, the diameter of its spool gives the canvas.
     private PathView PathViewOf(PathComputationSession job, IReadOnlyList<(double X, double Y)> nails)
     {
-        uint? spoolId = job.JobSpool;
-        SpoolRecord? spool = spoolId is { } id ? SpoolItems.Read(Session).FirstOrDefault(record => record.Id == id) : null;
+        SpoolRecord? spool = JobSpoolRecord(job);
         (uint Width, uint Height)? canvas = null;
         if (job.CanvasWidth > 0 && job.CanvasHeight > 0)
             canvas = (job.CanvasWidth, job.CanvasHeight);
