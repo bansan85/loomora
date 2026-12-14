@@ -97,7 +97,7 @@ ui/modern/windows-winui3/
 
 tests/ui/
 ├── scenarios/nails-zone-plan-pdf.json  # new scenario
-└── automation-ids.md                   # + the four ids of the export (nails.export-plan, its reason and status texts, the paper combo)
+└── automation-ids.md                   # + the four ids of the export (nails.export-plan-button, its reason and status texts, the paper combo)
 
 docs/requirements-specification.md  # §8.1 (nail plan), §12 (export command)
 ```
