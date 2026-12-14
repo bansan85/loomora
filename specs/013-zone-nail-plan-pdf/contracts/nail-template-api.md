@@ -1,0 +1,70 @@
+# Contract: Nail template with numbers and outline
+
+**Scope**: the C function that writes the nail template and the nail plan, the change of `loomora_export_pdf_template`, and the command of the Nails page. The header is `core/include/loomora_export.h`. The contract is additive: `LOOMORA_ABI_VERSION` stays 1.
+
+## 1. C API
+
+```c
+/* The input of loomora_export_nail_template. The caller owns every array and every string. */
+typedef struct {
+    const loomora_nail *nails;     /* nail_count records: id, x, y, diameter (mm, placement frame) */
+    const char *const *labels;     /* NULL, or nail_count entries: a NUL-terminated UTF-8 label, or NULL */
+    size_t nail_count;
+    const char *shape_json;        /* NULL: the frame box of the options. Else the zone parameters
+                                      (loomora_shape_resolve), and the sheets follow its outline */
+    const char *zone_name;         /* NULL: no name in the caption. Else UTF-8, printed in the caption */
+} loomora_nail_template_input;
+
+/* Writes a PDF 1.4 document of the tiled nail template. Options as loomora_export_pdf_template. With
+   shape_json set, width_mm and height_mm are not read and scale_percent must be 100. Returns 0. */
+LOOMORA_API int32_t loomora_export_nail_template(const loomora_pdf_template_options *options,
+                                                 const loomora_nail_template_input *input,
+                                                 loomora_sink_fn sink, void *user,
+                                                 loomora_progress_fn cb);
+```
+
+### Behaviour
+
+- Every nail is drawn as a circle of its diameter, at its position, with its number (data-model.md, section 3).
+- The crosshair is drawn at the origin of the box, on each sheet that holds it.
+- The registration marks, the overlap bands and the caption follow the existing template.
+- The output is deterministic: the same input gives the same bytes.
+- The sheets are written to `sink` in order, as in `loomora_export_pdf_template`.
+
+### Errors
+
+| Code | When |
+|------|------|
+| `LOOMORA_ERR_INVALID` | NULL options, input or sink. `nail_count` above 0 with NULL `nails`. An option out of range. More than 10,000 sheets. `scale_percent` not 100 with a shape. |
+| `LOOMORA_ERR_INVALID_ITEM` | A non-finite position or a negative diameter. A label that is not UTF-8 or is longer than 64 bytes. A shape refused by `loomora_shape_resolve` (the code and field of the resolver are kept). |
+| `LOOMORA_ERR_CANCELLED` | The sink or the progress callback stops the export |
+| `LOOMORA_ERR_NO_MEMORY` | Memory runs out |
+
+The bytes already handed to the sink are not taken back: the caller discards them (as today).
+
+### Changed function
+
+`loomora_export_pdf_template` keeps its signature. It calls `loomora_export_nail_template` with no labels and no shape, so its output gains the numbers (identifiers) and the crosshair. This is an output change, documented here and in the requirements §8.1. Its tests change with it.
+
+## 2. Nails page command (WinUI 3)
+
+| Item | Value |
+|------|-------|
+| Automation id | `nails.export-plan` |
+| Reason text | `nails.export-plan-reason` (TextBlock): the reason of FR-003, or empty when the command is enabled |
+| Paper combo | `nails.plan-paper-combo` (ComboBox, items A4 and A3, A4 by default) |
+| Label | Export nail plan (PDF) |
+| Enabled | when the page holds the nails of its last successful Generate nails for the values shown. No name and no save are needed. |
+| Reason when disabled, no nails | "Generate the nails first." |
+| Reason when disabled, nails out of date | "The nails are out of date. Generate them again." |
+| Paper choice | A4 (default) or A3, before the save dialog |
+| Save | the partial-file save of `PrintExport.cs`. The destination is replaced only on success |
+| Cancel | stops the export. No file is written, and the project is unchanged |
+| Status text | `nails.export-plan-status`: a live region. Polite for progress and success, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
+| Errors | shown with the reason, what stayed unchanged and the next step (spec 004, FR-037) |
+
+The page passes the `ZoneDraft` of the zone, the nails of its last Generate nails, their labels (for a stored zone, read through the session method `StoredNailLabels`, which calls `loomora_layout_nail_label`; `NULL` for a picture-dependent fill, whose nails are not stored), and the paper choice. The session builds `shape_json` from the zone draft (`Prototype.SupportStore.ShapeJson(spec, null)` with `spec = ShapeOf(zone)`, as the placement request does) and refuses a null shape. It passes margin 5 mm and overlap 10 mm in the options, scale 100, and the zone name.
+
+## 3. Positioning template
+
+The Positioning page calls `loomora_export_nail_template` with the labels of its layout and no shape, so the sheets show the labels. Its other options (scale, paper, overlap, margin) are unchanged.
