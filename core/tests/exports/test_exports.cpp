@@ -501,6 +501,22 @@ int32_t count_sink(void *user, const uint8_t *data, size_t len) {
     return 0;
 }
 
+// Writes `pdf` to a file, runs the PDF checker on it with the expectations `expect` (its options, without the file)
+// and requires it to pass. The file is removed afterwards.
+void check_pdf(const Bytes &pdf, const std::string &expect) {
+    REQUIRE(!pdf.empty());
+    const std::string path = "exports_pdf_" + std::to_string(fstest::process_id()) + ".pdf";
+    REQUIRE(fstest::write_file(path, pdf));
+    std::string cmd = std::string("\"") + EXPORTS_PYTHON + "\" \"" + EXPORTS_PDF_CHECK + "\" " + expect + " \"" +
+                      path + "\"";
+#ifdef _WIN32
+    cmd = "\"" + cmd + "\""; // cmd.exe keeps the quotes of the program path
+#endif
+    INFO("pdf_check command: " << cmd);
+    CHECK(std::system(cmd.c_str()) == 0);
+    fstest::remove_file(path);
+}
+
 } // namespace
 
 TEST_CASE("exports.text_list_matches_sequence", "[exports]") {
@@ -569,17 +585,7 @@ TEST_CASE("exports.pdf_template_passes_pdf_check", "[exports]") {
     options.overlap_mm = 5;
     Bytes pdf;
     REQUIRE(loomora_export_pdf_template(&options, &nails[0], nails.size(), collect, &pdf, nullptr) == 0);
-    REQUIRE(!pdf.empty());
-    const std::string path = "exports_pdf_" + std::to_string(fstest::process_id()) + ".pdf";
-    REQUIRE(fstest::write_file(path, pdf));
-    std::string cmd = std::string("\"") + EXPORTS_PYTHON + "\" \"" + EXPORTS_PDF_CHECK +
-                      "\" --pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1 \"" + path + "\"";
-#ifdef _WIN32
-    cmd = "\"" + cmd + "\""; // cmd.exe keeps the quotes of the program path
-#endif
-    INFO("pdf_check command: " << cmd);
-    CHECK(std::system(cmd.c_str()) == 0);
-    fstest::remove_file(path);
+    check_pdf(pdf, "--pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1");
 }
 
 // The 5,000,000-step result goes to the sink in pieces: its output is never held in one buffer. The content of
