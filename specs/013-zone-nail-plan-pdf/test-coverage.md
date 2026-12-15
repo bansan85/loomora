@@ -43,7 +43,7 @@ A 500-nail plan (200 mm by 150 mm box, A4, margin 5 mm, overlap 10 mm, no labels
 
 Run on the Windows host, in this worktree, on branch `chore/spec-013-validation`.
 
-- `python tools/verify.py all`: 20 passed, 0 failed, 1 skipped (std: no g++ on this host; run it in WSL).
+- `python tools/verify.py all`: 20 passed, 0 failed, 1 skipped (std needs g++, which this host lacks: run it in WSL).
 - `python tools/gen_ui_scenarios.py --check`: passed.
 - UI scenarios, one `ui-test-<name>` check each (71 scenarios): 70 pass. `compute-path-vector` fails (open, see Known deviations). `nails-zone-plan-pdf` (50 of 50) and `positioning-template-labels` (14 of 14) pass.
 - `ui-full` (task T014): `large-project` passes (34 of 34). `lossy-double` is incomplete: its run was stopped on request before its summary (372 PASS lines, no FAIL line). T014 is not complete.
@@ -51,9 +51,11 @@ Run on the Windows host, in this worktree, on branch `chore/spec-013-validation`
 
 ## Known deviations
 
-- The Positioning page has no scale control, although requirements section 8.1 lists one.
-- The manual instructions print the nail id and the label side by side (`core/src/exports/instructions.cpp`). The plan prints one number per nail, the label or the identifier when the nail has no label (`core/src/c_api_export.cpp`, `template_nails`).
-- The FR-001 note of `tests/ui/scenarios/nails-tabs.json` says "Back on Source returns to the list". The behaviour is now the arrow.
+- The Positioning page has no scale control, although requirements section 8.1 lists one. Owner decision pending: implement the control, or postpone it in section 2.3 with its phase.
+- The manual instructions print the nail id and the label side by side (`core/src/exports/instructions.cpp`). The plan prints one number per nail, the label or the identifier when the nail has no label (`core/src/c_api_export.cpp`, `template_nails`). Requirements FR-007 and section 8.1 say the instructions show the same number as the plan. Owner decision pending.
+- `compute-path-vector` fails at step 16 (`compute.progress-phase` reads "Stopped" instead of "Finished"). It failed in the scenario run of this session, and it has not passed in any run of this session. Two later runs of a scratch copy of its first 15 steps showed an empty reason text. In the second one the stop button was also disabled, so the run had ended. The code under test is the same as master, which was not run. The cause is not found.
+- `dependents` failed once at step 187 (`supports.support-list` not found within 5 s) and passed on rerun (231 of 231). It is intermittent. The cause is not found.
+- The FR-001 note of `tests/ui/scenarios/nails-name-rename-delete.json` says "Back on Source returns to the list". Back is off on Source, and the arrow `nails.back-to-the-nails-button` returns to the list, as `nails-tabs.json` says. The scenario passes, and its note is not changed here.
 
 ## Changes outside the scope of spec 013
 
