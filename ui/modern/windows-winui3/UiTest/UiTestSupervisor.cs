@@ -340,7 +340,7 @@ internal static class UiTestSupervisor
         foreach (JsonElement one in inner.EnumerateArray())
         {
             string kind = ScenarioRunner.KindOf(one);
-            if (kind.Length == 0 || kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress" or
+            if (kind.Length == 0 || kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_pdf_text" or "expect_progress" or
                 "delete" or "launch" or "close" or "restart" or "second_window")
             {
                 lines.FailExpected(scenario.Name, label, "second_window", "window steps only (no step of the supervisor)",
