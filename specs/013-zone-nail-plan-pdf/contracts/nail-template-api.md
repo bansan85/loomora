@@ -39,12 +39,13 @@ LOOMORA_API int32_t loomora_export_nail_template(const loomora_pdf_template_opti
 | `LOOMORA_ERR_INVALID_ITEM` | A non-finite position or a negative diameter. A label that is not UTF-8 or is longer than 64 bytes. A shape refused by `loomora_shape_resolve` (the code and field of the resolver are kept). |
 | `LOOMORA_ERR_CANCELLED` | The sink or the progress callback stops the export |
 | `LOOMORA_ERR_NO_MEMORY` | Memory runs out |
+| `LOOMORA_ERR_INTERNAL` | Any other failure |
 
 The bytes already handed to the sink are not taken back: the caller discards them (as today).
 
 ### Changed function
 
-`loomora_export_pdf_template` keeps its signature. It calls `loomora_export_nail_template` with no labels and no shape, so its output gains the numbers (identifiers) and the crosshair. This is an output change, documented here and in the requirements §8.1. Its tests change with it.
+`loomora_export_pdf_template` keeps its signature. It writes the same document as `loomora_export_nail_template` with no labels and no shape (both use the same writer), so its output gains the numbers (identifiers) and the crosshair. This is an output change, documented here and in the requirements §8.1. Its tests change with it.
 
 ## 2. Nails page command (WinUI 3)
 
@@ -60,10 +61,10 @@ The bytes already handed to the sink are not taken back: the caller discards the
 | Paper choice | A4 (default) or A3, before the save dialog |
 | Save | the partial-file save of `PrintExport.cs`. The destination is replaced only on success |
 | Cancel | stops the export. No file is written, and the project is unchanged |
-| Status text | `nails.export-plan-status-text` (TextBlock): a live region. Polite for progress and success, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
+| Status text | `nails.export-plan-status-text` (TextBlock): a live region. Polite for progress, success and a cancel, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
 | Errors | shown with the reason, what stayed unchanged and the next step (spec 004, FR-037) |
 
-The page passes the `ZoneDraft` of the zone, the nails of its last Generate nails, their labels (for a stored zone, read through the session method `StoredNailLabels`, which calls `loomora_layout_nail_label`; `NULL` for a picture-dependent fill, whose nails are not stored), and the paper choice. The session builds `shape_json` from the zone draft (`Prototype.SupportStore.ShapeJson(spec, null)` with `spec = ShapeOf(zone)`, as the placement request does) and refuses a null shape. It passes margin 5 mm and overlap 10 mm in the options, scale 100, and the zone name.
+The page passes the `ZoneDraft` of the zone, the nails of its last Generate nails, their labels, and the paper choice. The labels of a stored zone are read through the session method `StoredNailLabels`, which calls `loomora_layout_nail_label`. They are `NULL` for a zone that is not stored yet and for a picture-dependent fill, whose nails are not stored. The session builds `shape_json` from the zone draft (`Prototype.SupportStore.ShapeJson(spec, null)` with `spec = NailsSession.ShapeOf(zone)`, as the placement request does) and refuses a null shape. It passes margin 5 mm and overlap 10 mm in the options, scale 100, and the zone name.
 
 ## 3. Positioning template
 

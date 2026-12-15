@@ -9,6 +9,7 @@ using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -34,11 +35,12 @@ public sealed partial class NailsPage
         return _generated ? null : OutOfDateReason;
     }
 
-    // Enables the command when the plan can be exported, and shows the reason beside it otherwise.
+    // Enables the command when the plan can be exported. Otherwise the reason is shown beside it and is its help text (SC-004).
     private void ApplyExportPlanState()
     {
         string? reason = PlanReason();
         ExportPlanButton.IsEnabled = !_busy && reason == null;
+        AutomationProperties.SetHelpText(ExportPlanButton, reason ?? string.Empty);
         ExportPlanReasonText.Text = reason ?? string.Empty;
     }
 
@@ -46,7 +48,7 @@ public sealed partial class NailsPage
     // reason, what stayed unchanged and the next step. A cancel is not an error, so it is polite.
     private async Task ExportPlanAsync()
     {
-        if (_runNails is not { } nails)
+        if (MatchingRunNails is not { } nails)
             return;
         if (ChosenFrame is not { } support)
         {

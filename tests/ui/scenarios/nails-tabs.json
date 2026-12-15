@@ -51,7 +51,7 @@
     {"expect": "nails.count-number", "value": 500},
     {"go": "nails.tab-source"},
     {"expect": "nails.support-combo", "value": "Square 50"},
-    {"invoke": "nails.back-button"},
+    {"invoke": "nails.back-to-the-nails-button"},
     {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
     {"expect_enabled": "nails.add-button"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}

@@ -4,7 +4,7 @@
  "tolerances": {
   "centroid_fraction_of_larger_side": 0.005,
   "bbox_mm": 1e-05,
-  "area_tolerance_rel_why": "1e-5: the outline is made of exact vertices (rounded by the backend to 1e-6 mm); 5e-3: a sampled curve (96 to 800 samples; a circle of 96 samples is 7e-4 short)"
+  "area_tolerance_rel_why": "1e-5: the outline is made of exact vertices (rounded by the backend to 1e-6 mm); 5e-3: a sampled curve (at most 2000 samples; a circle of 96 samples is 7e-4 short)"
  },
  "cases": [
   {

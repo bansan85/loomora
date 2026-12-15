@@ -310,8 +310,8 @@ internal sealed partial class ScenarioRunner
 
     // ---- expect_live and expect_announced ----
 
-    // The element is a live region: its LiveSetting is Polite or Assertive (or the one the step names),
-    // as the property and as its peer report it.
+    // The setting is read again until the timeout of the step ends, since the setting of a region can change
+    // in the background (the nail plan export of a scenario does).
     private async Task ExpectLiveAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect_live").GetString()!;
@@ -322,17 +322,28 @@ internal sealed partial class ScenarioRunner
             NotFound(label, id, timeout);
             return;
         }
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
         AutomationLiveSetting property = AutomationProperties.GetLiveSetting(element);
         AutomationLiveSetting peer = PeerLiveSetting(element);
-        bool right = property != AutomationLiveSetting.Off && peer != AutomationLiveSetting.Off &&
-                     (wanted == "any" || (wanted == "polite" && property == AutomationLiveSetting.Polite) ||
-                      (wanted == "assertive" && property == AutomationLiveSetting.Assertive));
-        if (right)
+        while (!IsLive(property, peer, wanted) && DateTime.UtcNow < end)
+        {
+            await Task.Delay(50);
+            property = AutomationProperties.GetLiveSetting(element);
+            peer = PeerLiveSetting(element);
+        }
+        if (IsLive(property, peer, wanted))
             _lines.Pass(Name, label, id + " is a live region (" + property.ToString().ToLowerInvariant() + ")");
         else
             _lines.FailExpected(Name, label, id, "a live region (" + wanted + ")",
                                 "property " + property + ", peer " + peer);
     }
+
+    // The element is a live region: its LiveSetting is Polite or Assertive (or the one the step names),
+    // as the property and as its peer report it.
+    private static bool IsLive(AutomationLiveSetting property, AutomationLiveSetting peer, string wanted) =>
+        property != AutomationLiveSetting.Off && peer != AutomationLiveSetting.Off &&
+        (wanted == "any" || (wanted == "polite" && property == AutomationLiveSetting.Polite) ||
+         (wanted == "assertive" && property == AutomationLiveSetting.Assertive));
 
     private static AutomationLiveSetting PeerLiveSetting(FrameworkElement element)
     {
