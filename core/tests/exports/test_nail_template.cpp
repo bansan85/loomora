@@ -233,6 +233,51 @@ bool has_point(const std::vector<Point> &points, double x, double y) {
     return false;
 }
 
+// A point of the given millimetres.
+Point at_mm(double x, double y) {
+    Point p;
+    p.x = x;
+    p.y = y;
+    return p;
+}
+
+// The arms of the registration marks of one sheet, in millimetres. A mark is one path of four points: its corner, the
+// end of its horizontal arm, the corner again, the end of its vertical arm. The path is split into its two arms.
+// The crosshair is a cross, whose first and third points differ, so it is not a mark.
+std::vector<std::vector<Point> > arms_of(const std::vector<Path> &paths) {
+    std::vector<std::vector<Point> > out;
+    for (std::size_t i = 0; i < paths.size(); ++i) {
+        const Path &p = paths[i];
+        if (p.moves != 2 || p.points.size() != 4 || p.curves != 0 || p.closed)
+            continue;
+        const std::vector<Point> mm = in_mm(p.points);
+        if (!near_mm(mm[0].x, mm[2].x) || !near_mm(mm[0].y, mm[2].y))
+            continue;
+        out.push_back(std::vector<Point>(mm.begin(), mm.begin() + 2));
+        out.push_back(std::vector<Point>(mm.begin() + 2, mm.end()));
+    }
+    return out;
+}
+
+// True when one of the arms runs from `from` to `to`, in millimetres.
+bool has_arm(const std::vector<std::vector<Point> > &arms, const Point &from, const Point &to) {
+    for (std::size_t i = 0; i < arms.size(); ++i)
+        if (near_mm(arms[i][0].x, from.x) && near_mm(arms[i][0].y, from.y) && near_mm(arms[i][1].x, to.x) &&
+            near_mm(arms[i][1].y, to.y))
+            return true;
+    return false;
+}
+
+// The registration marks of one sheet, as their corners in millimetres. Each arm starts at its corner, so a corner
+// is listed once for each of its two arms.
+std::vector<Point> mark_corners(const std::vector<Path> &paths) {
+    std::vector<Point> out;
+    const std::vector<std::vector<Point> > arms = arms_of(paths);
+    for (std::size_t i = 0; i < arms.size(); ++i)
+        out.push_back(arms[i][0]);
+    return out;
+}
+
 // A nail circle, in millimetres.
 struct Disc {
     Point centre;
@@ -636,7 +681,7 @@ TEST_CASE("exports.nail_template_margin_and_overlap_tiling", "[exports]") {
     const std::vector<loomora_nail> nails = {nail(1, 45.0, 0.0, 2.0)};
     const Sheets s = read_sheets(render(options(300.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), nails));
     REQUIRE(s.paths.size() == 2);
-    const std::vector<Point> marks = crosses_of(s.paths[0]);
+    const std::vector<Point> marks = mark_corners(s.paths[0]);
     REQUIRE(has_point(marks, 5.0, 5.0));
     REQUIRE(has_point(marks, 205.0, 5.0));
     REQUIRE(has_point(marks, 5.0, 292.0));
@@ -684,11 +729,45 @@ TEST_CASE("exports.nail_template_circles_and_registration_marks", "[exports]") {
                 drawn = true;
         REQUIRE(drawn);
     }
-    const std::vector<Point> marks = crosses_of(s.paths[0]);
+    const std::vector<Point> marks = mark_corners(s.paths[0]);
     REQUIRE(has_point(marks, 5.0, 5.0));
     REQUIRE(has_point(marks, 205.0, 5.0));
     REQUIRE(has_point(marks, 5.0, 292.0));
     REQUIRE(has_point(marks, 205.0, 292.0));
+}
+
+TEST_CASE("exports.nail_template_marks_at_printable_corners", "[exports]") {
+    // Each registration mark is two arms of 3 mm. They start at a printable corner and point into the printable area,
+    // so each mark sits on its corner for every margin, and no point of the sheet lies off the page. A 100 x 100 mm
+    // frame with no nail and no shape: one A4 sheet, the crosshair and the four marks.
+    const double margins[] = {0.0, 1.0, 2.0, 3.0, 5.0};
+    for (std::size_t k = 0; k < sizeof margins / sizeof margins[0]; ++k) {
+        const double m = margins[k];
+        INFO("margin " << m << " mm");
+        const Sheets s = read_sheets(render(options(100.0, 100.0, LOOMORA_PAGE_A4, 10.0, m), {}));
+        REQUIRE(s.paths.size() == 1);
+        // Eight arms: a horizontal and a vertical one at each corner, each from the corner 3 mm into the sheet.
+        const std::vector<std::vector<Point> > arms = arms_of(s.paths[0]);
+        REQUIRE(arms.size() == 8);
+        const double right = 210.0 - m;
+        const double top = 297.0 - m;
+        REQUIRE(has_arm(arms, at_mm(m, m), at_mm(m + 3.0, m)));
+        REQUIRE(has_arm(arms, at_mm(m, m), at_mm(m, m + 3.0)));
+        REQUIRE(has_arm(arms, at_mm(right, m), at_mm(right - 3.0, m)));
+        REQUIRE(has_arm(arms, at_mm(right, m), at_mm(right, m + 3.0)));
+        REQUIRE(has_arm(arms, at_mm(m, top), at_mm(m + 3.0, top)));
+        REQUIRE(has_arm(arms, at_mm(m, top), at_mm(m, top - 3.0)));
+        REQUIRE(has_arm(arms, at_mm(right, top), at_mm(right - 3.0, top)));
+        REQUIRE(has_arm(arms, at_mm(right, top), at_mm(right, top - 3.0)));
+        // No point of the sheet lies off the page.
+        for (std::size_t j = 0; j < s.paths[0].size(); ++j) {
+            const Box b = bounds(in_mm(s.paths[0][j].points));
+            REQUIRE(b.x0 >= -kTolMm);
+            REQUIRE(b.y0 >= -kTolMm);
+            REQUIRE(b.x1 <= 210.0 + kTolMm);
+            REQUIRE(b.y1 <= 297.0 + kTolMm);
+        }
+    }
 }
 
 namespace {

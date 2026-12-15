@@ -230,6 +230,25 @@ void Content::cross(double cx, double cy, double arm) {
     buf_ += " l S\n";
 }
 
+void Content::corner_mark(double cx, double cy, double end_x, double end_y) {
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " m ";
+    append_number(buf_, end_x);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " l ";
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " m ";
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, end_y);
+    buf_ += " l S\n";
+}
+
 void Content::text(double x, double y, double size, const std::string &ascii) {
     buf_ += "BT\n/F1 ";
     append_number(buf_, size);

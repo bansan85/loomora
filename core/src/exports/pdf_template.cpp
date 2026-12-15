@@ -28,7 +28,7 @@ namespace {
 
 using loomora::format::FormatError;
 
-const double kMarkArmMm = 3.0;          // a registration mark is a cross of two arms of this length
+const double kMarkArmMm = 3.0;          // the arm of a registration mark, and of the crosshair
 const double kCaptionGapMm = 2.0;     // clearance between the caption and the overlap bands and the marks
 const double kCaptionLeadingMm = 3.5; // distance between the baselines of two lines of the caption
 const double kCaptionSizePt = 7.0;
@@ -211,11 +211,6 @@ std::string caption_of(const TemplateOptions &options, std::uint64_t index, std:
     return text;
 }
 
-// The centre of a registration mark, in millimetres from the page edge. Without a margin the centre stays on the
-// page edge, as before. With a margin the centre is at least one arm from the edge, so the arms of the mark
-// stay on the page.
-double mark_inset(double margin_mm) { return margin_mm > 0 ? std::max(margin_mm, kMarkArmMm) : 0.0; }
-
 // The bytes of one character in the content stream: a parenthesis or a backslash is written with an escape.
 std::size_t char_bytes(char c) { return (c == '(' || c == ')' || c == '\\') ? 2 : 1; }
 
@@ -391,28 +386,35 @@ void draw_bands(Content &content, const Drawing &drawing, const Tile &tile) {
     }
 }
 
-// Registration marks at the four corners of the window, drawn outside the clip: one stroke each.
+// Registration marks at the four corners of the printable area, drawn outside the clip. A mark is two arms of
+// kMarkArmMm, on one line, from its corner into the printable area, so no arm leaves the page whatever the margin.
 void draw_marks(Content &content, const Plan &plan) {
-    const double inset = mark_inset(plan.margin_mm);
-    const double corners[4][2] = {{inset, inset},
-                                  {plan.page_width_mm - inset, inset},
-                                  {inset, plan.page_height_mm - inset},
-                                  {plan.page_width_mm - inset, plan.page_height_mm - inset}};
+    const double left = plan.margin_mm;
+    const double bottom = plan.margin_mm;
+    const double right = plan.page_width_mm - plan.margin_mm;
+    const double top = plan.page_height_mm - plan.margin_mm;
+    // Each corner, with the direction of its arms along x and along y (+1 or -1, into the printable area).
+    const double corners[4][4] = {
+        {left, bottom, 1, 1}, {right, bottom, -1, 1}, {left, top, 1, -1}, {right, top, -1, -1}};
     for (int i = 0; i < 4; ++i) {
+        const double x = corners[i][0];
+        const double y = corners[i][1];
         content.comment("registration mark");
-        content.cross(to_points(corners[i][0]), to_points(corners[i][1]), to_points(kMarkArmMm));
+        // shortcut: butt caps leave each outer corner about half a line width short (0.18 mm at 1 pt),
+        // upgrade with round caps (J 1) when the owner needs exact corners.
+        content.corner_mark(to_points(x), to_points(y), to_points(x + corners[i][2] * kMarkArmMm),
+                            to_points(y + corners[i][3] * kMarkArmMm));
     }
 }
 
 // The caption is wrapped to the room inside the overlap bands and the marks, which lies between `clear` and
 // the page less `clear` on each axis: `clear` reaches past every band (margin + overlap, from the page edge)
-// and every mark (its centre + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
+// and every mark (margin + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
 // start at the bottom left of the room, the first line on top, and the zone name (if any) is the first line.
 // Width bound: one em of 7 pt per byte.
 void draw_caption(Content &content, const Drawing &drawing, const Tile &tile) {
     const Plan &plan = drawing.plan;
-    const double inset = mark_inset(plan.margin_mm);
-    const double clear = std::max(plan.margin_mm + drawing.options.overlap_mm, inset + kMarkArmMm);
+    const double clear = plan.margin_mm + std::max(drawing.options.overlap_mm, kMarkArmMm);
     const double room_mm = plan.page_width_mm - 2 * clear - 2 * kCaptionGapMm;
     const std::size_t capacity =
         room_mm > 0 ? static_cast<std::size_t>(room_mm * kPointsPerMm / kCaptionSizePt) : 0;
