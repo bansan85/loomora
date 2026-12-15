@@ -1969,7 +1969,7 @@ NAILS_SCENARIOS = (
     (
         "nails-tabs",
         "US5 of spec 012, FR-001 and FR-002: the six tabs in their order, Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, Back on Source returns to the list, and the stage is shown on every tab. "
+        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the stage is shown on every tab. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored zones Zone 1 (rectangle of 4 nails, used by 2 compositions) and Zone 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no zone, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
@@ -1977,7 +1977,7 @@ NAILS_SCENARIOS = (
             "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
             "FR-002: the stage is shown on every tab. The scenario reads its zoom text (nails.stage-zoom-text), which reads \"100 %\" on a new composition, on each tab",
             "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options tab)",
-            "FR-001: Back moves one tab. Back on Source returns to the list, where nails.add-button and nails.composition-list are enabled",
+            "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
             "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
         ],
         [NAILS_PATH],
