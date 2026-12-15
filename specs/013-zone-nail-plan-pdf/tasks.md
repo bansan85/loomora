@@ -160,7 +160,7 @@ One task, because its steps write the same files: the coverage report, the docum
 
 ## Phase 1: Convergence
 
-- [ ] T012 Fix the app crash (COMException 0x80004005 in FrameworkElement.MeasureOverride) so that usual-project-timing, a11y-names, roundtrip-matrix and images-edit pass. It predates spec 013 and reproduces at 1d8cd155. Bisect the Images page and the shell by element, per question Q12 of question.md, per T011 step 2 (partial)
+- [X] T012 Fix the app crash (COMException 0x80004005 in FrameworkElement.MeasureOverride) so that usual-project-timing, a11y-names, roundtrip-matrix and images-edit pass. It predates spec 013 and reproduces at 1d8cd155. Bisect the Images page and the shell by element, per question Q12 of question.md, per T011 step 2 (partial)
 - [X] T013 Keep the Windows Legacy MinGW x86 import check passing: record the 15 imports of kernel32 and msvcrt in tools/win2000_imports.json with their reason, or remove the calls, then rebuild Windows Legacy and the x64 record, per T011 step 3 and constitution IX (missing)
 - [X] T014 Run python tools/verify.py ui-full and record the results of ui-test-large-project and ui-test-lossy-double in test-coverage.md, per T011 step 2 (missing)
 - [X] T015 Add a UI check that the Positioning template prints the labels of the instructions, so that SC-008 is proved by a scenario and not only by core tests, per US4 acceptance 1 and SC-008 (partial)
