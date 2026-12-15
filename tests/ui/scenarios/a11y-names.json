@@ -59,7 +59,7 @@
     {"go": "shell.nav-spools"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "spools.add-spool-button"},
-    {"go": "shell.nav-network"},
+    {"expect_disabled": "shell.nav-network", "reason": "Network computation is not available in this version."},
     {"expect_named": "window"},
     {"go": "shell.nav-compute"},
     {"invoke": "compute.weaving-and-limits-section"},
