@@ -58,7 +58,7 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-The nails scenarios (nails-*.json, spec 012, NAILS_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
+The nails scenarios (nails-*.json, spec 012, NAILS_SCENARIOS), the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
 reference of the time rule of the Compute path page (seconds with one decimal below one minute, else minutes and seconds):
 the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
 
@@ -1617,6 +1617,11 @@ def open_steps(path):
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS}]
 
 
+def expect_pdf_text(path, text):
+    """The expect_pdf_text step: one content stream of the PDF file path holds the text (the runner inflates them)."""
+    return {"expect_pdf_text": {"path": path, "text": text}}
+
+
 def rows(items, details=None):
     """The rows of an expect_list: the name, then the detail the page shows under or next to it (when it has one)."""
     if details is None:
@@ -2452,12 +2457,63 @@ def gen_nails():
     return out
 
 
+# ---- the Positioning page (spec 013, T015) ----------------------------------------------------------
+POSITIONING_FIXTURE = "matrix/matrix.loomora"   # the field matrix project: its layout typical has nails with labels
+POSITIONING_LAYOUT = "Layout typical"           # the layout of the case typical (tools/gen_field_matrix.py)
+POSITIONING_LABEL = "N1"                        # the label of nail 1 of that layout (its rows2d entry)
+POSITIONING_SCENARIOS = (
+    (
+        "positioning-template-labels",
+        "US4 acceptance 1 and SC-008 of spec 013: the Nail template of the Nail positioning page, exported as a PDF file, prints "
+        "the label of a nail (N1) on its sheets. The check reads the content streams of the PDF, so it proves that the label is "
+        "drawn, not where it sits. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture matrix/matrix.loomora (python tools/gen_ui_scenarios.py --fixtures writes it with tools/gen_field_matrix.py "
+            "--build), the project titled Living room. Its layout Layout typical (case typical of tools/gen_field_matrix.py) has "
+            "nails with labels: nail 1 is labelled N1, nail 7 E1 and nail 8 I1, and nail 2 has no label",
+            "The Nail template takes its layout from the Nail layout box (nails-positioning-layout-combo, PositioningPage.xaml.cs). "
+            "The scenario sets Layout typical, so the layout of the first result is not used",
+            "The Nail template panel opens with positioning.nail-template-button. positioning.pdf-file-radio selects the PDF output, "
+            "and positioning.template-export-button (labelled Export PDF...) writes labels.pdf, a file of the work folder",
+            "expect_pdf_text inflates each stream of labels.pdf as zlib data (FlateDecode) and passes when one of them holds N1 as "
+            "bytes. core/src/exports/pdf_writer.cpp (Content::text) writes the label as the string (N1) Tj",
+            "Not covered, on purpose: that the identifier of nail 1 (1) is not printed in place of its label. expect_pdf_text has "
+            "no negative form, so this check waits for that form",
+            "Not covered: the place of the numbers, the crosshair and the sheets (core/tests/exports/test_nail_template.cpp checks "
+            "them), and the labels I1 and E1 of the same layout",
+            "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
+        ],
+        [POSITIONING_FIXTURE],
+        open_steps(POSITIONING_FIXTURE) + [
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-positioning"},
+            {"set": "nails-positioning-layout-combo", "value": POSITIONING_LAYOUT, "timeout_ms": 10000},
+            {"invoke": "positioning.nail-template-button", "timeout_ms": 10000},
+            {"set": "positioning.pdf-file-radio", "value": True},
+            {"pick": "labels.pdf"},
+            {"invoke": "positioning.template-export-button", "timeout_ms": 10000},
+            {"expect": "shell.notice-bar", "contains": "Nail template exported to \"labels.pdf\"", "timeout_ms": 10000},
+            {"expect_file": "labels.pdf"},
+            expect_pdf_text("labels.pdf", POSITIONING_LABEL),
+            {"expect_file": POSITIONING_FIXTURE, "check": "same-bytes"},
+        ],
+    ),
+)
+
+
+def gen_positioning():
+    """The Positioning page scenarios, as {file name: (file count, text)}."""
+    return {name + ".json": (len(files), dumps_scenario(name, description, assumptions, files, steps))
+            for name, description, assumptions, files, steps in POSITIONING_SCENARIOS}
+
+
 def generate():
     cases = corpus_cases()
     out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
            "roundtrip-matrix.json": gen_roundtrip_matrix()}
     out.update(gen_compute_engine())
     out.update(gen_nails())
+    out.update(gen_positioning())
     return out
 
 
