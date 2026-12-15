@@ -157,3 +157,15 @@ One task, because its steps write the same files: the coverage report, the docum
 - Constitution IV: tests run only in group 3.
 - Every requirement of spec 013 has at least one task, and T011 step 1 checks the tests that prove it.
 - The C API stays additive: `LOOMORA_ABI_VERSION` stays 1.
+
+## Phase 1: Convergence
+
+- [ ] T012 Fix the app crash (COMException 0x80004005 in FrameworkElement.MeasureOverride) so that usual-project-timing, a11y-names, roundtrip-matrix and images-edit pass. It predates spec 013 and reproduces at 1d8cd155. Bisect the Images page and the shell by element, per question Q12 of question.md, per T011 step 2 (partial)
+- [ ] T013 Keep the Windows Legacy MinGW x86 import check passing: record the 15 imports of kernel32 and msvcrt in tools/win2000_imports.json with their reason, or remove the calls, then rebuild Windows Legacy and the x64 record, per T011 step 3 and constitution IX (missing)
+- [ ] T014 Run python tools/verify.py ui-full and record the results of ui-test-large-project and ui-test-lossy-double in test-coverage.md, per T011 step 2 (missing)
+- [ ] T015 Add a UI check that the Positioning template prints the labels of the instructions, so that SC-008 is proved by a scenario and not only by core tests, per US4 acceptance 1 and SC-008 (partial)
+- [ ] T016 Draw the registration marks at the four corners of the printable area for margins from 0 to 3 mm (mark_inset in core/src/exports/pdf_template.cpp), with a test in core/tests/exports/test_nail_template.cpp, per FR-011 (partial)
+- [ ] T017 Prove FR-015 with an automated check that no file is written before the save dialog returns a location, or record it as an owner check in test-coverage.md, per FR-015 (partial)
+- [ ] T018 Add the spec 013 entry to Annex B (revision history) of docs/requirements-specification.md, per the documentation rule of CLAUDE.md (partial)
+- [ ] T019 Justify, in the code or the docs, the two changes made outside spec 013 (the deny_write_folders field of the UI runner in UiTestFiles.cs, and the clover sampling in core/src/shape/shape.cpp), or remove them, per the scope of spec 013 (unrequested)
+- [ ] T020 Correct the FR-001 note of nails-tabs in tools/gen_ui_scenarios.py, which still says Back on Source returns to the list, to name the arrow nails.back-to-the-nails-button, then regenerate, per FR-001 (partial)
