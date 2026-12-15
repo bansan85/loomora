@@ -37,21 +37,17 @@ Traceability of the requirements, success criteria and user stories of spec 013 
 
 ## Timing (SC-005)
 
-A 500-nail plan (200 mm by 150 mm, A4, margin 5 mm, overlap 10 mm, no labels, no shape) took a median of 0.0083 s over three calls, against a limit of 5 s. The measurement is a one-off with a Python ctypes script of the host build, not a test. The SC-005 row above stays "not automated".
+A 500-nail plan (200 mm by 150 mm box, A4, margin 5 mm, overlap 10 mm, no labels, no shape, 500 circles of 2 mm on a grid) was written by `loomora_export_nail_template` of the host Release build (`build/host-msvc/core/Release/loomora.dll`). Three runs took 0.0055 s, 0.0052 s and 0.0052 s: median 0.0052 s, against a limit of 5 s. Each run wrote 24,862 bytes, starting with `%PDF-1.4`. The measurement is a one-off with a Python ctypes script outside the repository, not a test. The SC-005 row above stays "not automated".
 
 ## Status of the run
 
-- std (strict C++11 backend, in WSL with g++ 13): passed.
-- Linux Legacy build (x86_64, Xlib): built, 0 warnings.
-- Linux Modern build (gtkmm 3.0): built, 0 warnings.
-- Windows modern build: passes.
-- Core test run (ctest, 4 of 4): passes.
-- Field matrix tests (251 test cases): pass.
-- Vectors: Win32 legacy 15 of 15 and WinUI 15 of 15: pass.
-- cli validate, corpus validator, format files, readonly, ui double, records and diff verdicts: pass.
-- UI scenarios of the nail plan and of the Nails page pass: `nails-zone-plan-pdf` (50 of 50), `nails-tabs` (42 of 42), `nails-saved-and-names` (27 of 27), `nails-build-new-zone`, `nails-fill-dropdown`, `nails-name-rename-delete`, `nails-picture-edits`, `nails-source-dropdowns` and `nails-stored-zone`.
-- Open, pre-existing: the scenarios `usual-project-timing`, `a11y-names`, `roundtrip-matrix` and `images-edit` fail on the app crash "unhandled exception: System.Runtime.InteropServices.COMException (0x80004005)". The same crash happens on the UI of the commit before spec 013 (`1d8cd155`). The captured stack has only WinRT and Microsoft.UI.Xaml frames. The cause is not found.
-- The UI scenario `ui-full` (large-project, lossy-double) was not run in this session.
+Run on the Windows host, in this worktree, on branch `chore/spec-013-validation`.
+
+- `python tools/verify.py all`: 20 passed, 0 failed, 1 skipped (std: no g++ on this host; run it in WSL).
+- `python tools/gen_ui_scenarios.py --check`: passed.
+- UI scenarios, one `ui-test-<name>` check each (71 scenarios): 70 pass. `compute-path-vector` fails (open, see Known deviations). `nails-zone-plan-pdf` (50 of 50) and `positioning-template-labels` (14 of 14) pass.
+- `ui-full` (task T014): `large-project` passes (34 of 34). `lossy-double` is incomplete: its run was stopped on request before its summary (372 PASS lines, no FAIL line). T014 is not complete.
+- The cross builds (Windows Legacy, Linux Legacy and Modern) run in another worktree and are not recorded here.
 
 ## Known deviations
 
