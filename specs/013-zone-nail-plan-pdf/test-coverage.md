@@ -60,3 +60,10 @@ A 500-nail plan (200 mm by 150 mm, A4, margin 5 mm, overlap 10 mm, no labels, no
 - The Positioning page has no scale control, although requirements section 8.1 lists one.
 - The manual instructions print the nail id and the label side by side (`core/src/exports/instructions.cpp`). The plan prints one number per nail, the label or the identifier when the nail has no label (`core/src/c_api_export.cpp`, `template_nails`).
 - The FR-001 note of `tests/ui/scenarios/nails-tabs.json` says "Back on Source returns to the list". The behaviour is now the arrow.
+
+## Changes outside the scope of spec 013
+
+These two changes are not requirements of spec 013. Each one was needed by a test.
+
+- Read-only folder in the UI runner. The `deny_write_folders` field (`ui/modern/windows-winui3/UiTest/UiTestFiles.cs`, `ui/modern/windows-winui3/UiTest/ScenarioRunner.cs`, `tools/gen_ui_scenarios.py`) denies file creation in a folder for one scenario. The read-only steps (f and g) of `nails-zone-plan-pdf` need it. Commit `26c42b75` (test: deny writes to a folder in UI scenarios).
+- Clover sample count. `kCloverSamplesPerPetal` in `core/src/shape/shape.cpp` changes from 40 to 100. On master, the clover area of the shape tests was 1 percent short, so the sample count was raised. Commit `e64bfe92` (fix(shape): sample clover petals more densely).
