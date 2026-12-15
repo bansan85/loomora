@@ -53,9 +53,12 @@ class Content {
     void dash(double on, double off);
     // One stroked rectangle outline (re S).
     void stroke_rect(double x, double y, double width, double height);
-    // A registration mark: a cross of two segments, horizontal then vertical, both arms `arm` points long
-    // from the centre (cx, cy), drawn in one stroke (m l m l S).
+    // The crosshair: a cross of two segments, horizontal then vertical, both arms `arm` points long from the
+    // centre (cx, cy), drawn in one stroke (m l m l S).
     void cross(double cx, double cy, double arm);
+    // A registration mark at the corner (cx, cy): the horizontal arm runs to (end_x, cy) and the vertical arm to
+    // (cx, end_y). Both arms are one line, "cx cy m end_x cy l cx cy m cx end_y l S", the shape of a cross line.
+    void corner_mark(double cx, double cy, double end_x, double end_y);
     // A text string in Helvetica. Characters outside printable ASCII are written as '?': the standard
     // font has no other glyph without an encoding table.
     void text(double x, double y, double size, const std::string &ascii);

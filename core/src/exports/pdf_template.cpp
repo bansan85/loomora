@@ -387,7 +387,7 @@ void draw_bands(Content &content, const Drawing &drawing, const Tile &tile) {
 }
 
 // Registration marks at the four corners of the printable area, drawn outside the clip. A mark is two arms of
-// kMarkArmMm, one stroke each, from its corner into the printable area, so no arm leaves the page whatever the margin.
+// kMarkArmMm, on one line, from its corner into the printable area, so no arm leaves the page whatever the margin.
 void draw_marks(Content &content, const Plan &plan) {
     const double left = plan.margin_mm;
     const double bottom = plan.margin_mm;
@@ -400,8 +400,10 @@ void draw_marks(Content &content, const Plan &plan) {
         const double x = corners[i][0];
         const double y = corners[i][1];
         content.comment("registration mark");
-        content.line(to_points(x), to_points(y), to_points(x + corners[i][2] * kMarkArmMm), to_points(y));
-        content.line(to_points(x), to_points(y), to_points(x), to_points(y + corners[i][3] * kMarkArmMm));
+        // shortcut: butt caps leave each outer corner about half a line width short (0.18 mm at 1 pt),
+        // upgrade with round caps (J 1) when the owner needs exact corners.
+        content.corner_mark(to_points(x), to_points(y), to_points(x + corners[i][2] * kMarkArmMm),
+                            to_points(y + corners[i][3] * kMarkArmMm));
     }
 }
 

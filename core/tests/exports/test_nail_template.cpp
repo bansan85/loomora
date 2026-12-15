@@ -241,14 +241,20 @@ Point at_mm(double x, double y) {
     return p;
 }
 
-// The arms of the registration marks of one sheet, in millimetres. An arm is a stroke of two points, so the crosshair
-// and the outline are not arms.
+// The arms of the registration marks of one sheet, in millimetres. A mark is one path of four points: its corner, the
+// end of its horizontal arm, the corner again, the end of its vertical arm. The path is split into its two arms.
+// The crosshair is a cross, whose first and third points differ, so it is not a mark.
 std::vector<std::vector<Point> > arms_of(const std::vector<Path> &paths) {
     std::vector<std::vector<Point> > out;
     for (std::size_t i = 0; i < paths.size(); ++i) {
         const Path &p = paths[i];
-        if (p.moves == 1 && p.curves == 0 && !p.closed && p.points.size() == 2)
-            out.push_back(in_mm(p.points));
+        if (p.moves != 2 || p.points.size() != 4 || p.curves != 0 || p.closed)
+            continue;
+        const std::vector<Point> mm = in_mm(p.points);
+        if (!near_mm(mm[0].x, mm[2].x) || !near_mm(mm[0].y, mm[2].y))
+            continue;
+        out.push_back(std::vector<Point>(mm.begin(), mm.begin() + 2));
+        out.push_back(std::vector<Point>(mm.begin() + 2, mm.end()));
     }
     return out;
 }

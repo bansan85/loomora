@@ -131,7 +131,7 @@ std::vector<std::pair<double, double> > cross_centres_mm(const std::string &cont
     return centres;
 }
 
-// The eight numbers of a registration mark, in order: its two arms, each a line "x y m x y l S". The operators
+// The eight numbers of a registration mark, in order: its two arms, "x y m x y l x y m x y l S". The operators
 // (m, l, S) between the numbers are skipped.
 std::vector<double> numbers_of_mark(const char *line) {
     std::vector<double> values;
