@@ -34,3 +34,30 @@ Traceability of the requirements, success criteria and user stories of spec 013 
 | US2 | The command says why a plan cannot be made | `tests/ui/scenarios/nails-zone-plan-pdf.json`: steps `expect_disabled` and `expect` on the reason text, `expect_enabled` after Generate nails, and `expect_disabled` after the change of `nails.count-number` | automated | - |
 | US3 | A failed or cancelled export changes nothing | `tests/ui/scenarios/nails-zone-plan-pdf.json`: the cancel (`pick` null), the read-only folder and the locked copy steps, as in FR-017 and SC-006 | automated | - |
 | US4 | Positioning template shows the same numbers and crosshair | Acceptance 2: `core/tests/exports/test_pdf_writer.cpp`, `exports.pdf_template_crosshair_on_sheets_holding_origin` | not automated | Acceptance 1 (labels on the Positioning page): no scenario drives the Positioning template. Acceptance 3 (no option to turn the marks off): checked by code review. |
+
+## Timing (SC-005)
+
+A 500-nail plan (200 mm by 150 mm, A4, margin 5 mm, overlap 10 mm, no labels, no shape) took a median of 0.0083 s over three calls, against a limit of 5 s. The measurement is a one-off with a Python ctypes script of the host build, not a test. The SC-005 row above stays "not automated".
+
+## Status of the run
+
+- std (strict C++11 backend, in WSL with g++ 13): passed.
+- Linux Legacy build (x86_64, Xlib): built, 0 warnings.
+- Linux Modern build (gtkmm 3.0): built, 0 warnings.
+- Windows Legacy MinGW x86: compiles, the import check FAILS with 15 imports outside `tools/win2000_imports.json`: kernel32 `FormatMessageA` and `LocalFree`, msvcrt `acos`, `iswctype`, `printf`, `putchar`, `puts`, `strcoll`, `strftime`, `strxfrm`, `towlower`, `towupper`, `wcscoll`, `wcsftime`, `wcsxfrm`.
+- Import check: open. Whether these imports predate spec 013 is being checked.
+- Windows modern build: passes.
+- Core test run (ctest, 4 of 4): passes.
+- Field matrix tests (251 test cases): pass.
+- Vectors: Win32 legacy 15 of 15 and WinUI 15 of 15: pass.
+- cli validate, corpus validator, format files, readonly, ui double, records and diff verdicts: pass.
+- UI scenarios of the nail plan and of the Nails page pass: `nails-zone-plan-pdf` (50 of 50), `nails-tabs` (42 of 42), `nails-saved-and-names` (27 of 27), `nails-build-new-zone`, `nails-fill-dropdown`, `nails-name-rename-delete`, `nails-picture-edits`, `nails-source-dropdowns` and `nails-stored-zone`.
+- Open, pre-existing: the scenarios `usual-project-timing`, `a11y-names`, `roundtrip-matrix` and `images-edit` fail on the app crash "unhandled exception: System.Runtime.InteropServices.COMException (0x80004005)". The same crash happens on the UI of the commit before spec 013 (`1d8cd155`). The captured stack has only WinRT and Microsoft.UI.Xaml frames. The cause is not found.
+- The UI scenario `ui-full` (large-project, lossy-double) was not run in this session.
+
+## Known deviations
+
+- For margins above 0 and below 3 mm, the registration marks sit 3 mm inside the page edge instead of at the printable-area corners (`core/src/exports/pdf_template.cpp`, `mark_inset`).
+- The Positioning page has no scale control, although requirements section 8.1 lists one.
+- The manual instructions print the nail id and the label side by side (`core/src/exports/instructions.cpp`). The plan prints one number per nail, the label or the identifier when the nail has no label (`core/src/c_api_export.cpp`, `template_nails`).
+- The FR-001 note of `tests/ui/scenarios/nails-tabs.json` says "Back on Source returns to the list". The behaviour is now the arrow.
