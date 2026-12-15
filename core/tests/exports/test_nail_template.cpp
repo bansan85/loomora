@@ -262,6 +262,16 @@ bool has_arm(const std::vector<std::vector<Point> > &arms, const Point &from, co
     return false;
 }
 
+// The registration marks of one sheet, as their corners in millimetres. Each arm starts at its corner, so a corner
+// is listed once for each of its two arms.
+std::vector<Point> mark_corners(const std::vector<Path> &paths) {
+    std::vector<Point> out;
+    const std::vector<std::vector<Point> > arms = arms_of(paths);
+    for (std::size_t i = 0; i < arms.size(); ++i)
+        out.push_back(arms[i][0]);
+    return out;
+}
+
 // A nail circle, in millimetres.
 struct Disc {
     Point centre;
@@ -665,7 +675,7 @@ TEST_CASE("exports.nail_template_margin_and_overlap_tiling", "[exports]") {
     const std::vector<loomora_nail> nails = {nail(1, 45.0, 0.0, 2.0)};
     const Sheets s = read_sheets(render(options(300.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), nails));
     REQUIRE(s.paths.size() == 2);
-    const std::vector<Point> marks = crosses_of(s.paths[0]);
+    const std::vector<Point> marks = mark_corners(s.paths[0]);
     REQUIRE(has_point(marks, 5.0, 5.0));
     REQUIRE(has_point(marks, 205.0, 5.0));
     REQUIRE(has_point(marks, 5.0, 292.0));
@@ -713,7 +723,7 @@ TEST_CASE("exports.nail_template_circles_and_registration_marks", "[exports]") {
                 drawn = true;
         REQUIRE(drawn);
     }
-    const std::vector<Point> marks = crosses_of(s.paths[0]);
+    const std::vector<Point> marks = mark_corners(s.paths[0]);
     REQUIRE(has_point(marks, 5.0, 5.0));
     REQUIRE(has_point(marks, 205.0, 5.0));
     REQUIRE(has_point(marks, 5.0, 292.0));
