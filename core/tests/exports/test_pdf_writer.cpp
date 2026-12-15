@@ -131,8 +131,9 @@ std::vector<std::pair<double, double> > cross_centres_mm(const std::string &cont
     return centres;
 }
 
-// The eight numbers of a cross line, in order; the operators (m, l, S) between them are skipped.
-std::vector<double> numbers_of_cross(const char *line) {
+// The eight numbers of a registration mark, in order: its two arms, each a line "x y m x y l S". The operators
+// (m, l, S) between the numbers are skipped.
+std::vector<double> numbers_of_mark(const char *line) {
     std::vector<double> values;
     const char *p = line;
     while (values.size() < 8 && *p != '\0') {
@@ -149,12 +150,13 @@ std::vector<double> numbers_of_cross(const char *line) {
 }
 
 // Checks the registration marks of every page of `pdf` (A4). Each page has four marks, one on each corner of the
-// printable area: the centre is `inset_mm` from the page edges, and every arm (3 mm from the centre) lies on the page.
-void check_marks(const std::string &pdf, double inset_mm) {
+// printable area, `margin_mm` from the page edges. A mark is two arms of 3 mm, the horizontal one then the vertical
+// one, each from its corner into the printable area, so every point lies on the page.
+void check_marks(const std::string &pdf, double margin_mm) {
     const double mm = 72.0 / 25.4; // points per millimetre
     const double width = 210.0 * mm;
     const double height = 297.0 * mm;
-    const double inset = inset_mm * mm;
+    const double margin = margin_mm * mm;
     const double arm = 3.0 * mm;
     const double tolerance = 0.01; // the numbers are written with three decimals
     const std::string comment = "% registration mark\n";
@@ -164,23 +166,32 @@ void check_marks(const std::string &pdf, double inset_mm) {
         unsigned corners = 0; // one bit per corner: 0 bottom left, 1 bottom right, 2 top left, 3 top right
         size_t marks = 0;
         for (size_t at = content.find(comment); at != std::string::npos; at = content.find(comment, at + 1)) {
-            // The cross of cross(): "x1 y m x2 y l x y3 m x y4 l S" (horizontal arm, then vertical arm).
-            const std::vector<double> c = numbers_of_cross(content.c_str() + at + comment.size());
+            // The arms: "x1 y m x2 y2 l S" then "x3 y3 m x4 y4 l S". Both start at the corner (x1, y) = (x3, y3).
+            const std::vector<double> c = numbers_of_mark(content.c_str() + at + comment.size());
             REQUIRE(c.size() == 8);
-            const double x1 = c[0], y = c[1], x2 = c[2], y2 = c[3], x = c[4], y3 = c[5], x4 = c[6], y4 = c[7];
-            REQUIRE(y2 == y);
-            REQUIRE(x4 == x);
-            REQUIRE(x1 >= -tolerance);
-            REQUIRE(x2 <= width + tolerance);
-            REQUIRE(y3 >= -tolerance);
-            REQUIRE(y4 <= height + tolerance);
-            const double centre_x = (x1 + x2) / 2;
-            const bool at_left = std::fabs(centre_x - inset) < tolerance;
-            const bool at_right = std::fabs(centre_x - (width - inset)) < tolerance;
-            const bool at_bottom = std::fabs(y - inset) < tolerance;
-            const bool at_top = std::fabs(y - (height - inset)) < tolerance;
+            for (size_t k = 0; k < 8; k += 2) {
+                REQUIRE(c[k] >= -tolerance);
+                REQUIRE(c[k] <= width + tolerance);
+                REQUIRE(c[k + 1] >= -tolerance);
+                REQUIRE(c[k + 1] <= height + tolerance);
+            }
+            const double x = c[0];
+            const double y = c[1];
+            REQUIRE(std::fabs(c[3] - y) < tolerance);
+            REQUIRE(std::fabs(c[4] - x) < tolerance);
+            REQUIRE(std::fabs(c[5] - y) < tolerance);
+            REQUIRE(std::fabs(c[6] - x) < tolerance);
+            const bool at_left = std::fabs(x - margin) < tolerance;
+            const bool at_right = std::fabs(x - (width - margin)) < tolerance;
+            const bool at_bottom = std::fabs(y - margin) < tolerance;
+            const bool at_top = std::fabs(y - (height - margin)) < tolerance;
             REQUIRE((at_left || at_right));
             REQUIRE((at_bottom || at_top));
+            // Each arm points into the printable area.
+            const double dx = at_left ? arm : -arm;
+            const double dy = at_bottom ? arm : -arm;
+            REQUIRE(std::fabs(c[2] - (x + dx)) < tolerance);
+            REQUIRE(std::fabs(c[7] - (y + dy)) < tolerance);
             corners |= 1u << ((at_right ? 1u : 0u) + (at_top ? 2u : 0u));
             ++marks;
         }
@@ -232,14 +243,19 @@ std::vector<Caption> captions_of_page(const std::string &content) {
     return captions;
 }
 
-// The box of each registration mark of a page: the horizontal arm spans [x1, x2], the vertical arm [y3, y4].
+// The box of each registration mark of a page: the smallest box that holds both of its arms.
 std::vector<Box> mark_boxes(const std::string &content) {
     const std::string comment = "% registration mark\n";
     std::vector<Box> boxes;
     for (size_t at = content.find(comment); at != std::string::npos; at = content.find(comment, at + 1)) {
-        const std::vector<double> c = numbers_of_cross(content.c_str() + at + comment.size());
+        const std::vector<double> c = numbers_of_mark(content.c_str() + at + comment.size());
         REQUIRE(c.size() == 8);
-        boxes.push_back(Box{c[0], c[5], c[2], c[7]});
+        // The x values are c[0], c[2], c[4], c[6], the y values c[1], c[3], c[5], c[7], whichever way the arms point.
+        const double x0 = std::min(std::min(c[0], c[2]), std::min(c[4], c[6]));
+        const double x1 = std::max(std::max(c[0], c[2]), std::max(c[4], c[6]));
+        const double y0 = std::min(std::min(c[1], c[3]), std::min(c[5], c[7]));
+        const double y1 = std::max(std::max(c[1], c[3]), std::max(c[5], c[7]));
+        boxes.push_back(Box{x0, y0, x1, y1});
     }
     return boxes;
 }
@@ -389,12 +405,12 @@ TEST_CASE("exports.pdf_margin_5mm_page_count_and_marks", "[exports]") {
 }
 
 TEST_CASE("exports.pdf_margin_1mm_keeps_marks_on_page", "[exports]") {
-    // A margin of 1 mm alone would leave the 3 mm arms of a mark off the page: the centre of the mark is kept 3 mm
-    // from the edge instead. The printable area is 208 x 295 mm, the step 208 - 10 = 198 mm, the columns
+    // The marks sit on the printable corners, 1 mm from the page edges, and their arms point inwards, so they stay on
+    // the page. The printable area is 208 x 295 mm, the step 208 - 10 = 198 mm, the columns
     // ceil((300 - 10) / 198) = ceil(1.465) = 2 and the rows 1: two pages.
     const std::string pdf = render(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 1.0), grid_nails());
     REQUIRE(count_of(pdf, "/Type /Page /") == 2);
-    check_marks(pdf, 3.0);
+    check_marks(pdf, 1.0);
 }
 
 TEST_CASE("exports.pdf_margin_range_is_0_to_50_mm", "[exports]") {
@@ -448,8 +464,8 @@ TEST_CASE("exports.pdf_caption_clear_of_bands_and_marks", "[exports]") {
     //   line 2: x [17, 17 + 10 x 7 pt = 17 + 24.7] = [17, 41.7] mm;    y [17 - 0.62, 17 + 2.47] = [16.38, 19.47] mm
     // Bands, filled, whichever the tile has: left x [5, 15], y [5, 292]; right x [195, 205], y [5, 292]; bottom
     // x [5, 205], y [5, 15]; top x [5, 205], y [282, 292].
-    // Marks (centre +- 3 mm): bottom left x [2, 8], y [2, 8]; bottom right x [202, 208], y [2, 8]; top left x [2, 8],
-    // y [289, 295]; top right x [202, 208], y [289, 295].
+    // Marks (two arms of 3 mm from each printable corner, 5 mm from the edges): bottom left x [5, 8], y [5, 8],
+    // bottom right x [202, 205], y [5, 8], top left x [5, 8], y [289, 292], top right x [202, 205], y [289, 292].
     // Line 1 stays left of the right band (189.9 < 195) and of the bottom right mark (189.9 < 202), above the bottom
     // band (19.88 > 15) and the bottom marks (19.88 > 8). Line 2 stays above the bottom band (16.38 > 15) and the bottom
     // marks (16.38 > 8), right of the left band (17 > 15). Both stay below the top band and the top marks (22.97 < 282).
