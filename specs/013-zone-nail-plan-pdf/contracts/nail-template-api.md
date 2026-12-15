@@ -68,4 +68,4 @@ The page passes the `ZoneDraft` of the zone, the nails of its last Generate nail
 
 ## 3. Positioning template
 
-The Positioning page calls `loomora_export_nail_template` with the labels of its layout and no shape, so the sheets show the labels. Its other options (scale, paper, overlap, margin) are unchanged.
+The Positioning page calls `loomora_export_nail_template` with the labels of its layout and no shape, so the sheets show the labels. Its options are the paper, the overlap and the margin (`positioning.tiling-paper-size-combo`, `positioning.overlap-in-millimetres-box`, `positioning.margin-box`). The page has no scale control.
