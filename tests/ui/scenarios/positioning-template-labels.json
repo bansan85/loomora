@@ -1,0 +1,31 @@
+{
+  "name": "positioning-template-labels",
+  "description": "US4 acceptance 1 and SC-008 of spec 013: the Nail template of the Nail positioning page, exported as a PDF file, prints the label of a nail (N1) on its sheets. The check reads the content streams of the PDF, so it proves that the label is drawn, not where it sits. Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture matrix/matrix.loomora (python tools/gen_ui_scenarios.py --fixtures writes it with tools/gen_field_matrix.py --build), the project titled Living room. Its layout Layout typical (case typical of tools/gen_field_matrix.py) has nails with labels: nail 1 is labelled N1, nail 7 E1 and nail 8 I1, and nail 2 has no label",
+    "The Nail template takes its layout from the Nail layout box (nails-positioning-layout-combo, PositioningPage.xaml.cs). The scenario sets Layout typical, so the layout of the first result is not used",
+    "The Nail template panel opens with positioning.nail-template-button. positioning.pdf-file-radio selects the PDF output, and positioning.template-export-button (labelled Export PDF...) writes labels.pdf, a file of the work folder",
+    "expect_pdf_text inflates each stream of labels.pdf as zlib data (FlateDecode) and passes when one of them holds N1 as bytes. core/src/exports/pdf_writer.cpp (Content::text) writes the label as the string (N1) Tj",
+    "Not covered, on purpose: that the identifier of nail 1 (1) is not printed in place of its label. expect_pdf_text has no negative form, so this check waits for that form",
+    "Not covered: the place of the numbers, the crosshair and the sheets (core/tests/exports/test_nail_template.cpp checks them), and the labels I1 and E1 of the same layout",
+    "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes"
+  ],
+  "files": [
+    "matrix/matrix.loomora"
+  ],
+  "steps": [
+    {"pick": "matrix/matrix.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"go": "shell.nav-positioning"},
+    {"set": "nails-positioning-layout-combo", "value": "Layout typical", "timeout_ms": 10000},
+    {"invoke": "positioning.nail-template-button", "timeout_ms": 10000},
+    {"set": "positioning.pdf-file-radio", "value": true},
+    {"pick": "labels.pdf"},
+    {"invoke": "positioning.template-export-button", "timeout_ms": 10000},
+    {"expect": "shell.notice-bar", "contains": "Nail template exported to \"labels.pdf\"", "timeout_ms": 10000},
+    {"expect_file": "labels.pdf"},
+    {"expect_pdf_text": {"path": "labels.pdf", "text": "N1"}},
+    {"expect_file": "matrix/matrix.loomora", "check": "same-bytes"}
+  ]
+}
