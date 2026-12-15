@@ -565,3 +565,30 @@ TEST_CASE("exports.pdf_polygon_is_one_closed_path", "[exports]") {
     REQUIRE(paths[0].moves == 1);
     REQUIRE(paths[0].points.size() == 3);
 }
+
+TEST_CASE("exports.pdf_corner_mark_is_one_cross_line", "[exports]") {
+    // Content::corner_mark: the two arms of a registration mark on one line, "x y m x y l x y m x y l S", the shape the
+    // checker of the template reads. The horizontal arm ends at (end_x, y), the vertical arm at (x, end_y).
+    loomora::exports::Content content;
+    content.corner_mark(10.0, 20.0, 13.0, 23.0);
+    const std::string bytes = content.bytes();
+    REQUIRE(count_of(bytes, "\n") == 1);
+    const std::vector<nail_plan_read::Operator> ops = nail_plan_read::operators(bytes);
+    REQUIRE(ops.size() == 5);
+    const std::string names[5] = {"m", "l", "m", "l", "S"};
+    for (size_t i = 0; i < 5; ++i)
+        REQUIRE(ops[i].name == names[i]);
+    const std::vector<nail_plan_read::Path> paths = nail_plan_read::paths(ops);
+    REQUIRE(paths.size() == 1);
+    REQUIRE(paths[0].moves == 2);
+    REQUIRE(!paths[0].closed);
+    REQUIRE(paths[0].points.size() == 4);
+    REQUIRE(paths[0].points[0].x == 10.0);
+    REQUIRE(paths[0].points[0].y == 20.0);
+    REQUIRE(paths[0].points[1].x == 13.0);
+    REQUIRE(paths[0].points[1].y == 20.0);
+    REQUIRE(paths[0].points[2].x == 10.0);
+    REQUIRE(paths[0].points[2].y == 20.0);
+    REQUIRE(paths[0].points[3].x == 10.0);
+    REQUIRE(paths[0].points[3].y == 23.0);
+}
