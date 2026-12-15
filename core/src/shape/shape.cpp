@@ -24,7 +24,7 @@ using rapidjson::Value;
 const double kPi = 3.14159265358979323846;
 const int kCurveSamples = 192;        // circle, ellipse, heart, drop: points of the closed curve
 const int kCloverSamples = 384;       // clover: fewest samples over the full turn, rounded up to a multiple of the petals
-const int kCloverSamplesPerPetal = 120; // clover: samples per petal and the gap after it (area within 0.2 %)
+const int kCloverSamplesPerPetal = 100; // clover: samples per petal and the gap after it
 const double kCloverDiskRadius = 1.0 / 3; // clover_disk: the radius of the disc the petals stop at
 const int kCornerSteps = 12;          // rounded rectangle: segments of a corner arc
 const int kArcSamples = 192;          // crescent: points of a full circle (an arc takes its share)

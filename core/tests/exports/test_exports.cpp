@@ -34,6 +34,7 @@
 // across and ceil((402 - 5) / (297 - 5)) = 2 tiles down, in either orientation: 4 pages.
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,7 @@
 #include "../../include/loomora.h"
 #include "../basic_project.hpp"
 #include "../format/fs_test_util.hpp"
+#include "nail_plan_read.hpp"
 
 // The PDF checker: the Python of the build and tools/pdf_check.py (core/tests/CMakeLists.txt).
 #ifndef EXPORTS_PYTHON
@@ -501,6 +503,22 @@ int32_t count_sink(void *user, const uint8_t *data, size_t len) {
     return 0;
 }
 
+// Writes `pdf` to a file, runs the PDF checker on it with the expectations `expect` (its options, without the file)
+// and requires it to pass. The file is removed afterwards.
+void check_pdf(const Bytes &pdf, const std::string &expect) {
+    REQUIRE(!pdf.empty());
+    const std::string path = "exports_pdf_" + std::to_string(fstest::process_id()) + ".pdf";
+    REQUIRE(fstest::write_file(path, pdf));
+    std::string cmd = std::string("\"") + EXPORTS_PYTHON + "\" \"" + EXPORTS_PDF_CHECK + "\" " + expect + " \"" +
+                      path + "\"";
+#ifdef _WIN32
+    cmd = "\"" + cmd + "\""; // cmd.exe keeps the quotes of the program path
+#endif
+    INFO("pdf_check command: " << cmd);
+    CHECK(std::system(cmd.c_str()) == 0);
+    fstest::remove_file(path);
+}
+
 } // namespace
 
 TEST_CASE("exports.text_list_matches_sequence", "[exports]") {
@@ -569,17 +587,124 @@ TEST_CASE("exports.pdf_template_passes_pdf_check", "[exports]") {
     options.overlap_mm = 5;
     Bytes pdf;
     REQUIRE(loomora_export_pdf_template(&options, &nails[0], nails.size(), collect, &pdf, nullptr) == 0);
-    REQUIRE(!pdf.empty());
-    const std::string path = "exports_pdf_" + std::to_string(fstest::process_id()) + ".pdf";
-    REQUIRE(fstest::write_file(path, pdf));
-    std::string cmd = std::string("\"") + EXPORTS_PYTHON + "\" \"" + EXPORTS_PDF_CHECK +
-                      "\" --pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1 \"" + path + "\"";
-#ifdef _WIN32
-    cmd = "\"" + cmd + "\""; // cmd.exe keeps the quotes of the program path
-#endif
-    INFO("pdf_check command: " << cmd);
-    CHECK(std::system(cmd.c_str()) == 0);
-    fstest::remove_file(path);
+    check_pdf(pdf, "--pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1");
+}
+
+// The nail template (spec 013) of a zone outline with 500 nails on a circle of 200 mm: half of them labelled, and the
+// zone name on the sheets. The same PDF checker passes on its four sheets (402 mm outline, A4, 5 mm overlap).
+TEST_CASE("exports.nail_template_passes_pdf_check", "[exports]") {
+    std::vector<loomora_nail> nails(500);
+    std::vector<std::string> text(500);
+    std::vector<const char *> labels(500, nullptr);
+    for (size_t i = 0; i < nails.size(); ++i) {
+        const double angle = 6.283185307179586 * static_cast<double>(i) / 500.0;
+        nails[i] = loomora_nail(); // zeroed first
+        nails[i].id = static_cast<uint32_t>(i);
+        nails[i].x = 200.0 * std::cos(angle);
+        nails[i].y = 200.0 * std::sin(angle);
+        nails[i].diameter = 2.0;
+        if (i % 2 == 0) {
+            text[i] = "Z" + std::to_string(i);
+            labels[i] = text[i].c_str(); // text is not resized after this point, so the pointers stay valid
+        }
+    }
+    loomora_nail_template_input input = loomora_nail_template_input(); // zeroed first
+    input.nails = &nails[0];
+    input.labels = &labels[0];
+    input.nail_count = nails.size();
+    input.shape_json = "{\"shape\":\"circle\",\"width_mm\":402,\"height_mm\":402}";
+    input.zone_name = "Zone A";
+    loomora_pdf_template_options options = loomora_pdf_template_options(); // zeroed first
+    options.width_mm = 402;
+    options.height_mm = 402;
+    options.scale_percent = 100;
+    options.page = LOOMORA_PAGE_A4;
+    options.overlap_mm = 5;
+    Bytes pdf;
+    REQUIRE(loomora_export_nail_template(&options, &input, collect, &pdf, nullptr) == 0);
+    check_pdf(pdf, "--pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1");
+}
+
+// SC-003 (spec 013): the number printed for each nail of a stored layout is the label of that nail in the CSV list.
+// The labels come from loomora_layout_nail_label and the sheets from loomora_export_nail_template. The Positioning
+// template takes no labels, so it is not the source. The sheets are A4 with a 5 mm overlap and no margin: the
+// tiles advance by 205 mm along x and by 292 mm along y, and the drawing is shifted by the 201 mm half of the frame.
+TEST_CASE("exports.nail_template_numbers_match_csv_labels", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const std::vector<loomora_nail> nails = stored_nails(project.get(), fx.layout);
+    std::vector<std::string> label_text(nails.size());
+    std::vector<const char *> labels(nails.size(), nullptr);
+    for (size_t i = 0; i < nails.size(); ++i) {
+        label_text[i] = stored_label(project.get(), fx.layout, nails[i].id);
+        if (!label_text[i].empty())
+            labels[i] = label_text[i].c_str(); // label_text is not resized after this point, so the pointers stay valid
+    }
+
+    // The label column of the CSV list, by nail. A nail the result does not use has no row.
+    Bytes csv;
+    REQUIRE(loomora_export_instructions(project.get(), fx.result, kCsvList, "{}", collect, &csv, nullptr) == 0);
+    const Table table = read_table(as_text(csv));
+    std::map<unsigned long, std::string> csv_label;
+    for (size_t i = 0; i < table.rows.size(); ++i)
+        csv_label[number(cell(table, table.rows[i], "nail"))] = cell(table, table.rows[i], "label");
+
+    loomora_pdf_template_options options = loomora_pdf_template_options(); // zeroed first
+    options.width_mm = 402;
+    options.height_mm = 402;
+    options.scale_percent = 100;
+    options.page = LOOMORA_PAGE_A4;
+    options.overlap_mm = 5;
+    loomora_nail_template_input input = loomora_nail_template_input(); // zeroed first
+    input.nails = &nails[0];
+    input.labels = &labels[0];
+    input.nail_count = nails.size();
+    Bytes pdf;
+    REQUIRE(loomora_export_nail_template(&options, &input, collect, &pdf, nullptr) == 0);
+    const std::vector<std::string> pages = nail_plan_read::sheets(as_text(pdf));
+    REQUIRE(pages.size() == 4); // two columns, then two rows, in the order of the writer
+
+    // The numbers of each sheet: the texts of 6 pt, in millimetres.
+    const double mm_per_pt = 25.4 / 72.0;
+    std::vector<std::vector<nail_plan_read::Text> > numbers(pages.size());
+    for (size_t k = 0; k < pages.size(); ++k) {
+        const std::vector<nail_plan_read::Text> texts = nail_plan_read::texts(nail_plan_read::operators(pages[k]));
+        for (size_t t = 0; t < texts.size(); ++t)
+            if (texts[t].size == 6.0)
+                numbers[k].push_back(texts[t]);
+    }
+
+    size_t checked = 0;
+    for (size_t i = 0; i < nails.size(); ++i) {
+        const std::map<unsigned long, std::string>::const_iterator row = csv_label.find(nails[i].id);
+        if (row == csv_label.end())
+            continue;
+        REQUIRE(row->second == label_text[i]); // the CSV label is the stored label (empty when there is none)
+        const std::string want = label_text[i].empty() ? std::to_string(nails[i].id) : label_text[i];
+        for (size_t k = 0; k < pages.size(); ++k) {
+            // The centre of the nail on sheet k, in millimetres of the sheet. A nail within 0.5 mm of the window edge
+            // is left out, as the sheet may clip it.
+            const double column = static_cast<double>(k % 2);
+            const double rows = static_cast<double>(k / 2);
+            const double x = nails[i].x + 201.0 - column * 205.0;
+            const double y = nails[i].y + 201.0 - rows * 292.0;
+            if (x < 0.5 || x > 209.5 || y < 0.5 || y > 296.5)
+                continue;
+            ++checked;
+            bool printed = false;
+            for (size_t t = 0; t < numbers[k].size(); ++t) {
+                const double text_x = numbers[k][t].x * mm_per_pt;
+                const double text_y = numbers[k][t].y * mm_per_pt;
+                // The number starts 0.5 mm right of the circle (radius 1 mm) and is centred on it vertically.
+                if (std::fabs(text_x - (x + 1.5)) < 0.05 && std::fabs(text_y - y) < 1.5) {
+                    REQUIRE(numbers[k][t].text == want);
+                    printed = true;
+                }
+            }
+            REQUIRE(printed);
+        }
+    }
+    REQUIRE(checked > 0);
 }
 
 // The 5,000,000-step result goes to the sink in pieces: its output is never held in one buffer. The content of

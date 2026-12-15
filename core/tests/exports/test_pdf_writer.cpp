@@ -1,9 +1,10 @@
 // The PDF template writer (spec 004, T073, research D8) through the C API: the structure of the document
 // (header, end of file, the cross-reference offsets and the stream lengths), the determinism of the bytes,
 // the page count of the tiling, the print margin and its registration marks, the cancel by the sink and by the
-// progress callback, and the refusals.
+// progress callback, the refusals, the numbers and the crosshair of the template, and the outline polygon.
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -11,9 +12,10 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "zlib.h"
+#include "nail_plan_read.hpp"
 #include "exports/pdf_template.hpp"
 #include "format/report.hpp"
 #include "loomora.h"
@@ -102,42 +104,36 @@ size_t count_of(const std::string &text, const std::string &needle) {
     return n;
 }
 
-// The text of one FlateDecode stream (zlib, the vendored library), inflated in pieces.
-std::string inflate_stream(const std::string &data) {
-    z_stream zs;
-    std::memset(&zs, 0, sizeof zs);
-    REQUIRE(inflateInit(&zs) == Z_OK);
-    zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(data.data()));
-    zs.avail_in = static_cast<uInt>(data.size());
-    std::string out;
-    char buf[4096];
-    int status = Z_OK;
-    while (status == Z_OK) {
-        zs.next_out = reinterpret_cast<Bytef *>(buf);
-        zs.avail_out = sizeof buf;
-        status = inflate(&zs, Z_NO_FLUSH);
-        out.append(buf, sizeof buf - zs.avail_out);
-    }
-    REQUIRE(status == Z_STREAM_END);
-    inflateEnd(&zs);
-    return out;
+// The content stream of every page, in page order, read by the helper of the nail plan tests.
+std::vector<std::string> content_streams(const std::string &pdf) { return nail_plan_read::sheets(pdf); }
+
+// The numbers of a page: its texts of 6 pt, the size of the nail numbers.
+std::vector<nail_plan_read::Text> numbers_of_page(const std::string &content) {
+    std::vector<nail_plan_read::Text> numbers;
+    const std::vector<nail_plan_read::Text> texts = nail_plan_read::texts(nail_plan_read::operators(content));
+    for (size_t i = 0; i < texts.size(); ++i)
+        if (texts[i].size == 6.0)
+            numbers.push_back(texts[i]);
+    return numbers;
 }
 
-// The content stream of every page, in the order of the document (the streams are the only objects with a /Length).
-std::vector<std::string> content_streams(const std::string &pdf) {
-    std::vector<std::string> streams;
-    size_t at = 0;
-    while ((at = pdf.find("/Length ", at)) != std::string::npos) {
-        const size_t length = static_cast<size_t>(std::strtoull(pdf.c_str() + at + 8, nullptr, 10));
-        const size_t data = pdf.find("stream\n", at) + 7;
-        streams.push_back(inflate_stream(pdf.substr(data, length)));
-        at = data + length;
+// The centres of the crosses of a page, in millimetres: a horizontal stroke then a vertical one through one centre.
+std::vector<std::pair<double, double> > cross_centres_mm(const std::string &content) {
+    const double mm = 25.4 / 72.0;
+    std::vector<std::pair<double, double> > centres;
+    const std::vector<nail_plan_read::Path> paths = nail_plan_read::paths(nail_plan_read::operators(content));
+    for (size_t i = 0; i < paths.size(); ++i) {
+        const nail_plan_read::Path &p = paths[i];
+        if (p.moves != 2 || p.points.size() != 4 || p.curves != 0 || p.closed)
+            continue;
+        centres.push_back(std::make_pair(p.points[2].x * mm, p.points[0].y * mm));
     }
-    return streams;
+    return centres;
 }
 
-// The eight numbers of a cross line, in order; the operators (m, l, S) between them are skipped.
-std::vector<double> numbers_of_cross(const char *line) {
+// The eight numbers of a registration mark, in order: its two arms, "x y m x y l x y m x y l S". The operators
+// (m, l, S) between the numbers are skipped.
+std::vector<double> numbers_of_mark(const char *line) {
     std::vector<double> values;
     const char *p = line;
     while (values.size() < 8 && *p != '\0') {
@@ -154,12 +150,13 @@ std::vector<double> numbers_of_cross(const char *line) {
 }
 
 // Checks the registration marks of every page of `pdf` (A4). Each page has four marks, one on each corner of the
-// printable area: the centre is `inset_mm` from the page edges, and every arm (3 mm from the centre) lies on the page.
-void check_marks(const std::string &pdf, double inset_mm) {
+// printable area, `margin_mm` from the page edges. A mark is two arms of 3 mm, the horizontal one then the vertical
+// one, each from its corner into the printable area, so every point lies on the page.
+void check_marks(const std::string &pdf, double margin_mm) {
     const double mm = 72.0 / 25.4; // points per millimetre
     const double width = 210.0 * mm;
     const double height = 297.0 * mm;
-    const double inset = inset_mm * mm;
+    const double margin = margin_mm * mm;
     const double arm = 3.0 * mm;
     const double tolerance = 0.01; // the numbers are written with three decimals
     const std::string comment = "% registration mark\n";
@@ -169,23 +166,32 @@ void check_marks(const std::string &pdf, double inset_mm) {
         unsigned corners = 0; // one bit per corner: 0 bottom left, 1 bottom right, 2 top left, 3 top right
         size_t marks = 0;
         for (size_t at = content.find(comment); at != std::string::npos; at = content.find(comment, at + 1)) {
-            // The cross of cross(): "x1 y m x2 y l x y3 m x y4 l S" (horizontal arm, then vertical arm).
-            const std::vector<double> c = numbers_of_cross(content.c_str() + at + comment.size());
+            // The arms: "x1 y m x2 y2 l S" then "x3 y3 m x4 y4 l S". Both start at the corner (x1, y) = (x3, y3).
+            const std::vector<double> c = numbers_of_mark(content.c_str() + at + comment.size());
             REQUIRE(c.size() == 8);
-            const double x1 = c[0], y = c[1], x2 = c[2], y2 = c[3], x = c[4], y3 = c[5], x4 = c[6], y4 = c[7];
-            REQUIRE(y2 == y);
-            REQUIRE(x4 == x);
-            REQUIRE(x1 >= -tolerance);
-            REQUIRE(x2 <= width + tolerance);
-            REQUIRE(y3 >= -tolerance);
-            REQUIRE(y4 <= height + tolerance);
-            const double centre_x = (x1 + x2) / 2;
-            const bool at_left = std::fabs(centre_x - inset) < tolerance;
-            const bool at_right = std::fabs(centre_x - (width - inset)) < tolerance;
-            const bool at_bottom = std::fabs(y - inset) < tolerance;
-            const bool at_top = std::fabs(y - (height - inset)) < tolerance;
+            for (size_t k = 0; k < 8; k += 2) {
+                REQUIRE(c[k] >= -tolerance);
+                REQUIRE(c[k] <= width + tolerance);
+                REQUIRE(c[k + 1] >= -tolerance);
+                REQUIRE(c[k + 1] <= height + tolerance);
+            }
+            const double x = c[0];
+            const double y = c[1];
+            REQUIRE(std::fabs(c[3] - y) < tolerance);
+            REQUIRE(std::fabs(c[4] - x) < tolerance);
+            REQUIRE(std::fabs(c[5] - y) < tolerance);
+            REQUIRE(std::fabs(c[6] - x) < tolerance);
+            const bool at_left = std::fabs(x - margin) < tolerance;
+            const bool at_right = std::fabs(x - (width - margin)) < tolerance;
+            const bool at_bottom = std::fabs(y - margin) < tolerance;
+            const bool at_top = std::fabs(y - (height - margin)) < tolerance;
             REQUIRE((at_left || at_right));
             REQUIRE((at_bottom || at_top));
+            // Each arm points into the printable area.
+            const double dx = at_left ? arm : -arm;
+            const double dy = at_bottom ? arm : -arm;
+            REQUIRE(std::fabs(c[2] - (x + dx)) < tolerance);
+            REQUIRE(std::fabs(c[7] - (y + dy)) < tolerance);
             corners |= 1u << ((at_right ? 1u : 0u) + (at_top ? 2u : 0u));
             ++marks;
         }
@@ -224,6 +230,8 @@ std::vector<Caption> captions_of_page(const std::string &content) {
         const size_t font = content.rfind("/F1 ", td);
         REQUIRE(font != std::string::npos);
         const double size = std::strtod(content.c_str() + font + 4, nullptr);
+        if (size != 7.0) // the nail numbers are 6 pt: this reader checks the 7 pt caption only
+            continue;
         const size_t open = td + 4; // the literal starts after " Td\n"
         REQUIRE(content[open] == '(');
         const size_t close = content.find(") Tj", open);
@@ -235,14 +243,19 @@ std::vector<Caption> captions_of_page(const std::string &content) {
     return captions;
 }
 
-// The box of each registration mark of a page: the horizontal arm spans [x1, x2], the vertical arm [y3, y4].
+// The box of each registration mark of a page: the smallest box that holds both of its arms.
 std::vector<Box> mark_boxes(const std::string &content) {
     const std::string comment = "% registration mark\n";
     std::vector<Box> boxes;
     for (size_t at = content.find(comment); at != std::string::npos; at = content.find(comment, at + 1)) {
-        const std::vector<double> c = numbers_of_cross(content.c_str() + at + comment.size());
+        const std::vector<double> c = numbers_of_mark(content.c_str() + at + comment.size());
         REQUIRE(c.size() == 8);
-        boxes.push_back(Box{c[0], c[5], c[2], c[7]});
+        // The x values are c[0], c[2], c[4], c[6], the y values c[1], c[3], c[5], c[7], whichever way the arms point.
+        const double x0 = std::min(std::min(c[0], c[2]), std::min(c[4], c[6]));
+        const double x1 = std::max(std::max(c[0], c[2]), std::max(c[4], c[6]));
+        const double y0 = std::min(std::min(c[1], c[3]), std::min(c[5], c[7]));
+        const double y1 = std::max(std::max(c[1], c[3]), std::max(c[5], c[7]));
+        boxes.push_back(Box{x0, y0, x1, y1});
     }
     return boxes;
 }
@@ -392,12 +405,12 @@ TEST_CASE("exports.pdf_margin_5mm_page_count_and_marks", "[exports]") {
 }
 
 TEST_CASE("exports.pdf_margin_1mm_keeps_marks_on_page", "[exports]") {
-    // A margin of 1 mm alone would leave the 3 mm arms of a mark off the page: the centre of the mark is kept 3 mm
-    // from the edge instead. The printable area is 208 x 295 mm, the step 208 - 10 = 198 mm, the columns
+    // The marks sit on the printable corners, 1 mm from the page edges, and their arms point inwards, so they stay on
+    // the page. The printable area is 208 x 295 mm, the step 208 - 10 = 198 mm, the columns
     // ceil((300 - 10) / 198) = ceil(1.465) = 2 and the rows 1: two pages.
     const std::string pdf = render(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 1.0), grid_nails());
     REQUIRE(count_of(pdf, "/Type /Page /") == 2);
-    check_marks(pdf, 3.0);
+    check_marks(pdf, 1.0);
 }
 
 TEST_CASE("exports.pdf_margin_range_is_0_to_50_mm", "[exports]") {
@@ -451,8 +464,8 @@ TEST_CASE("exports.pdf_caption_clear_of_bands_and_marks", "[exports]") {
     //   line 2: x [17, 17 + 10 x 7 pt = 17 + 24.7] = [17, 41.7] mm;    y [17 - 0.62, 17 + 2.47] = [16.38, 19.47] mm
     // Bands, filled, whichever the tile has: left x [5, 15], y [5, 292]; right x [195, 205], y [5, 292]; bottom
     // x [5, 205], y [5, 15]; top x [5, 205], y [282, 292].
-    // Marks (centre +- 3 mm): bottom left x [2, 8], y [2, 8]; bottom right x [202, 208], y [2, 8]; top left x [2, 8],
-    // y [289, 295]; top right x [202, 208], y [289, 295].
+    // Marks (two arms of 3 mm from each printable corner, 5 mm from the edges): bottom left x [5, 8], y [5, 8],
+    // bottom right x [202, 205], y [5, 8], top left x [5, 8], y [289, 292], top right x [202, 205], y [289, 292].
     // Line 1 stays left of the right band (189.9 < 195) and of the bottom right mark (189.9 < 202), above the bottom
     // band (19.88 > 15) and the bottom marks (19.88 > 8). Line 2 stays above the bottom band (16.38 > 15) and the bottom
     // marks (16.38 > 8), right of the left band (17 > 15). Both stay below the top band and the top marks (22.97 < 282).
@@ -479,4 +492,103 @@ TEST_CASE("exports.pdf_caption_clear_of_bands_and_marks", "[exports]") {
                 REQUIRE(!boxes_overlap(caption.box, mark));
         }
     }
+}
+
+namespace {
+
+// True when one of the centres lies within 0.01 mm of (x, y).
+bool has_centre(const std::vector<std::pair<double, double> > &centres, double x, double y) {
+    for (size_t i = 0; i < centres.size(); ++i)
+        if (std::fabs(centres[i].first - x) < 0.01 && std::fabs(centres[i].second - y) < 0.01)
+            return true;
+    return false;
+}
+
+} // namespace
+
+TEST_CASE("exports.pdf_template_numbers_and_crosshair", "[exports]") {
+    // One number per nail, its identifier, and the crosshair at the origin of the frame. A 100 x 100 mm frame on A4
+    // with a 5 mm margin is one sheet: the origin lies 50 mm plus the margin from the left and the bottom edge.
+    std::vector<loomora_nail> nails = {nail_at(0.0, 0.0, 2.0), nail_at(20.0, 0.0, 2.0), nail_at(-30.0, 20.0, 2.0)};
+    nails[1].id = 1;
+    nails[2].id = 2;
+    const std::vector<std::string> streams = content_streams(render(options(100.0, 100.0, 100.0, LOOMORA_PAGE_A4,
+                                                                            10.0, 5.0), nails));
+    REQUIRE(streams.size() == 1);
+    std::vector<std::string> printed;
+    const std::vector<nail_plan_read::Text> numbers = numbers_of_page(streams[0]);
+    for (size_t i = 0; i < numbers.size(); ++i)
+        printed.push_back(numbers[i].text);
+    std::sort(printed.begin(), printed.end());
+    const std::vector<std::string> want = {"0", "1", "2"};
+    REQUIRE(printed == want);
+    REQUIRE(has_centre(cross_centres_mm(streams[0]), 55.0, 55.0));
+}
+
+TEST_CASE("exports.pdf_template_crosshair_on_sheets_holding_origin", "[exports]") {
+    // The 300 x 200 mm frame of kA4 (A4, 10 mm overlap, no margin) has two sheets. The origin is at (150, 100) mm on
+    // the first one. The second one starts 200 mm further on the drawing, so its window does not reach the origin.
+    const std::vector<std::string> streams = content_streams(render(kA4, std::vector<loomora_nail>()));
+    REQUIRE(streams.size() == 2);
+    REQUIRE(has_centre(cross_centres_mm(streams[0]), 150.0, 100.0));
+    // The registration marks sit on the corners of the page (no margin): no other cross lies inside it.
+    const std::vector<std::pair<double, double> > second = cross_centres_mm(streams[1]);
+    for (size_t i = 0; i < second.size(); ++i) {
+        const bool inside_page = second[i].first > 10.0 && second[i].first < 200.0 && second[i].second > 10.0 &&
+                                 second[i].second < 287.0;
+        REQUIRE(!inside_page);
+    }
+}
+
+TEST_CASE("exports.pdf_polygon_is_one_closed_path", "[exports]") {
+    // Content::polygon: a move to the first point, a line to each further point, then h and S. One closed path.
+    loomora::exports::Content content;
+    std::vector<std::pair<double, double> > points;
+    points.push_back(std::make_pair(1.0, 2.0));
+    points.push_back(std::make_pair(3.0, 4.0));
+    points.push_back(std::make_pair(5.0, 6.0));
+    content.polygon(points);
+    const std::vector<nail_plan_read::Operator> ops = nail_plan_read::operators(content.bytes());
+    REQUIRE(ops.size() == 5);
+    const std::string names[5] = {"m", "l", "l", "h", "S"};
+    for (size_t i = 0; i < 5; ++i)
+        REQUIRE(ops[i].name == names[i]);
+    REQUIRE(ops[0].numbers.size() == 2);
+    REQUIRE(ops[0].numbers[0] == 1.0);
+    REQUIRE(ops[0].numbers[1] == 2.0);
+    REQUIRE(ops[2].numbers.size() == 2);
+    REQUIRE(ops[2].numbers[0] == 5.0);
+    REQUIRE(ops[2].numbers[1] == 6.0);
+    const std::vector<nail_plan_read::Path> paths = nail_plan_read::paths(ops);
+    REQUIRE(paths.size() == 1);
+    REQUIRE(paths[0].closed);
+    REQUIRE(paths[0].moves == 1);
+    REQUIRE(paths[0].points.size() == 3);
+}
+
+TEST_CASE("exports.pdf_corner_mark_is_one_cross_line", "[exports]") {
+    // Content::corner_mark: the two arms of a registration mark on one line, "x y m x y l x y m x y l S", the shape the
+    // checker of the template reads. The horizontal arm ends at (end_x, y), the vertical arm at (x, end_y).
+    loomora::exports::Content content;
+    content.corner_mark(10.0, 20.0, 13.0, 23.0);
+    const std::string bytes = content.bytes();
+    REQUIRE(count_of(bytes, "\n") == 1);
+    const std::vector<nail_plan_read::Operator> ops = nail_plan_read::operators(bytes);
+    REQUIRE(ops.size() == 5);
+    const std::string names[5] = {"m", "l", "m", "l", "S"};
+    for (size_t i = 0; i < 5; ++i)
+        REQUIRE(ops[i].name == names[i]);
+    const std::vector<nail_plan_read::Path> paths = nail_plan_read::paths(ops);
+    REQUIRE(paths.size() == 1);
+    REQUIRE(paths[0].moves == 2);
+    REQUIRE(!paths[0].closed);
+    REQUIRE(paths[0].points.size() == 4);
+    REQUIRE(paths[0].points[0].x == 10.0);
+    REQUIRE(paths[0].points[0].y == 20.0);
+    REQUIRE(paths[0].points[1].x == 13.0);
+    REQUIRE(paths[0].points[1].y == 20.0);
+    REQUIRE(paths[0].points[2].x == 10.0);
+    REQUIRE(paths[0].points[2].y == 20.0);
+    REQUIRE(paths[0].points[3].x == 10.0);
+    REQUIRE(paths[0].points[3].y == 23.0);
 }

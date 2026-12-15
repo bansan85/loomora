@@ -142,6 +142,18 @@ void Content::line(double x1, double y1, double x2, double y2) {
     buf_ += " l S\n";
 }
 
+void Content::polygon(const std::vector<std::pair<double, double> > &points) {
+    if (points.empty())
+        return;
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        append_number(buf_, points[i].first);
+        buf_ += ' ';
+        append_number(buf_, points[i].second);
+        buf_ += (i == 0 ? " m\n" : " l\n");
+    }
+    buf_ += "h\nS\n";
+}
+
 void Content::circle(double cx, double cy, double radius) {
     // The control points of a quarter arc of a unit circle: 4 (sqrt(2) - 1) / 3.
     const double k = 0.5522847498 * radius;
@@ -215,6 +227,25 @@ void Content::cross(double cx, double cy, double arm) {
     append_number(buf_, cx);
     buf_ += ' ';
     append_number(buf_, cy + arm);
+    buf_ += " l S\n";
+}
+
+void Content::corner_mark(double cx, double cy, double end_x, double end_y) {
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " m ";
+    append_number(buf_, end_x);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " l ";
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " m ";
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, end_y);
     buf_ += " l S\n";
 }
 

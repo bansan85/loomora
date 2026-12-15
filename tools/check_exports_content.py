@@ -653,6 +653,15 @@ PAGE_MM = {"A4": (210.0, 297.0), "A3": (297.0, 420.0)}
 NUMBER = r"(-?\d+(?:\.\d+)?)"
 
 
+def outline_points(content):
+    """The points (in points) of the closed polygon of the frame: `x y m`, then `x y l` for each further point, then
+    `h` and `S` (core/src/exports/pdf_writer.cpp, Content::polygon). Returns the points of the first such polygon, or
+    an empty list when the page has none."""
+    for block in re.findall(r"^((?:-?\d+(?:\.\d+)? -?\d+(?:\.\d+)? [ml]\n)+)h\nS\n", content, re.M):
+        return [tuple(float(v) for v in line.split()[:2]) for line in block.splitlines()]
+    return []
+
+
 def drawn_circles(content):
     """The circles of a content stream: `x y m`, four lines `... c`, `S`; returns (cx, cy, r) in millimetres."""
     lines = content.split("\n")
@@ -728,16 +737,17 @@ def check_pdf_template(data, project):
         if not pc or abs(float(pc.group(1)) / PT_PER_MM - margin) > TOL_MM or abs(float(pc.group(3)) / PT_PER_MM - win_w) > TOL_MM \
                 or abs(float(pc.group(4)) / PT_PER_MM - win_h) > TOL_MM:
             add(problems, "page %d: the clip rectangle is not the printable area (margin %g mm, %g x %g mm)" % (n + 1, margin, win_w, win_h))
-        outline = re.findall(r"^%s %s m %s %s l S$" % ((NUMBER,) * 4), content, re.M)
-        corners = [(0, 0, ex, 0), (ex, 0, ex, ey), (ex, ey, 0, ey), (0, ey, 0, 0)]
-        if len(outline) < 4:
+        outline = outline_points(content)
+        corners = [(0, 0), (ex, 0), (ex, ey), (0, ey)]
+        if len(outline) != len(corners):
             add(problems, "page %d: the outline of the frame has %d sides, expected 4" % (n + 1, len(outline)))
         else:
-            for side, (c, want_side) in enumerate(zip(outline[:4], corners)):
-                exp = [(want_side[0] + shift_x), (want_side[1] + shift_y), (want_side[2] + shift_x), (want_side[3] + shift_y)]
-                if any(abs(float(v) / PT_PER_MM - w) > TOL_MM for v, w in zip(c, exp)):
-                    add(problems, "page %d: side %d of the outline is %s mm, expected %s" % (
-                        n + 1, side + 1, [round(float(v) / PT_PER_MM, 3) for v in c], [round(w, 3) for w in exp]))
+            for k, ((x, y), (cx, cy)) in enumerate(zip(outline, corners)):
+                want_x, want_y = cx + shift_x, cy + shift_y
+                if abs(x / PT_PER_MM - want_x) > TOL_MM or abs(y / PT_PER_MM - want_y) > TOL_MM:
+                    add(problems, "page %d: corner %d of the outline is %s mm, expected %s" % (
+                        n + 1, k + 1, [round(x / PT_PER_MM, 3), round(y / PT_PER_MM, 3)],
+                        [round(want_x, 3), round(want_y, 3)]))
                     break
         actual = drawn_circles(content)
         wanted = []
@@ -933,9 +943,10 @@ def selftest_template():
     pt = PT_PER_MM
     margin, win_w, win_h = 5.0, 200.0, 287.0
     body = "q\n%.3f %.3f %.3f %.3f re W n\n0.5 w\n" % (margin * pt, margin * pt, win_w * pt, win_h * pt)
-    corners = [(0, 0, 100, 0), (100, 0, 100, 100), (100, 100, 0, 100), (0, 100, 0, 0)]
-    for a, b, c, d in corners:
-        body += "%.3f %.3f m %.3f %.3f l S\n" % ((a + margin) * pt, (b + margin) * pt, (c + margin) * pt, (d + margin) * pt)
+    corners = [(0, 0), (100, 0), (100, 100), (0, 100)]
+    for k, (a, b) in enumerate(corners):
+        body += "%.3f %.3f %s\n" % ((a + margin) * pt, (b + margin) * pt, "m" if k == 0 else "l")
+    body += "h\nS\n"
     for x, y, dia in ((-50, -40, 2), (50, -40, 2), (50, 40, 4), (-50, 40, 2), (0, 0, 2)):
         body += pdf_circle((x + 50 + margin) * pt, (y + 50 + margin) * pt, dia / 2.0 * pt)
     body += "Q\n"
@@ -994,9 +1005,8 @@ def selftest_breaks(good):
     breaks["pdf-template: a nail missing"] = ("pdf-template", swap_pdf("pdf-template", pdf_circle(
         (0 + 50 + 5) * PT_PER_MM, (0 + 50 + 5) * PT_PER_MM, PT_PER_MM), ""))
     breaks["pdf-template: no mark"] = ("pdf-template", swap_pdf("pdf-template", "% registration mark\n", "% nothing\n"))
-    breaks["pdf-template: outline"] = ("pdf-template", swap_pdf("pdf-template", "%.3f %.3f m %.3f %.3f l S\n" % (
-        (100 + 5) * PT_PER_MM, 5 * PT_PER_MM, (100 + 5) * PT_PER_MM, (100 + 5) * PT_PER_MM),
-        "%.3f %.3f m %.3f %.3f l S\n" % ((100 + 5) * PT_PER_MM, 5 * PT_PER_MM, (100 + 5) * PT_PER_MM, (90 + 5) * PT_PER_MM)))
+    breaks["pdf-template: outline"] = ("pdf-template", swap_pdf("pdf-template", "%.3f %.3f l\n" % (
+        (100 + 5) * PT_PER_MM, (100 + 5) * PT_PER_MM), "%.3f %.3f l\n" % ((100 + 5) * PT_PER_MM, (90 + 5) * PT_PER_MM)))
     breaks["pdf-template: not a PDF"] = ("pdf-template", b"%PDF-1.4\nnothing\n")
     return breaks
 

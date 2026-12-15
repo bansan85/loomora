@@ -1,7 +1,7 @@
 // The steps of a scenario that act on files, run by the supervisor (never by the application
 // process): the fixtures copied into the work directory, `lock` / `unlock` (a file held with
 // exclusive access, from the supervisor, so it stays held across a restart of the application),
-// `expect_file`, `expect_no_file` and `delete` (removes a file of the work directory).
+// `expect_file`, `expect_no_file`, `expect_pdf_text` and `delete` (removes a file of the work directory).
 //
 // expect_file checks: "validate" (the backend validates the file, as --validate-project does),
 // "matrix:<kind>" (python tools/gen_field_matrix.py --check <file> --variant <case> --kind <kind>,
@@ -23,17 +23,28 @@
 // The step passes once the file exists and its check passes: the file is read again every 100 ms until then,
 // up to the step's timeout_ms (5000 ms by default).
 //
+// expect_pdf_text ({"expect_pdf_text": {"path": <file>, "text": <text>}}) passes when one content stream of the PDF file
+// holds the text as bytes. Each `stream` ... `endstream` block is inflated as zlib data (FlateDecode). A block that is not
+// zlib data (an image, say) is skipped. The file is read again until the timeout, as expect_file does.
+//
 // expect_progress looks at the progress records in the private application data folder (the "progress"
 // subfolder of the run's application data, not the work directory): every file there is a record
 // `progress-*.json` that parses as a progress record (no temporary or partial file beside it), and, with "step",
 // there is exactly one record and it holds that step. It reads again until the timeout, because a save runs on a
 // worker thread after the click that asked for it.
+//
+// The top-level `deny_write_folders` array names folders of the work directory. Each one is created and gets a rule
+// that denies the current account the creation of files and folders in it, so a save into it fails. The rules are
+// removed when the run ends (DenyWriteFolders, ReleaseDeniedFolders).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -50,6 +61,13 @@ internal sealed class UiTestFiles
     private readonly Dictionary<string, FileStream> _locks = new Dictionary<string, FileStream>(StringComparer.OrdinalIgnoreCase);
     // work-relative target of each fixture copied -> its source
     private readonly Dictionary<string, string> _sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    // the folders of deny_write_folders, each with the rule that DenyWriteFolders added
+    private readonly List<DeniedFolder> _denied = new List<DeniedFolder>();
+    // the keywords that delimit the content streams of a PDF file (expect_pdf_text)
+    private static readonly byte[] PdfStreamKeyword = Encoding.ASCII.GetBytes("stream");
+    private static readonly byte[] PdfEndStreamKeyword = Encoding.ASCII.GetBytes("endstream");
+
+    private readonly record struct DeniedFolder(DirectoryInfo Folder, FileSystemAccessRule Rule);
 
     internal UiTestFiles(string scenario, ResultLines lines, string work, string repository, string fixtures)
     {
@@ -61,7 +79,7 @@ internal sealed class UiTestFiles
     }
 
     internal bool Handles(string kind) =>
-        kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress" or "delete";
+        kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_pdf_text" or "expect_progress" or "delete";
 
     // The path of a step: relative to the work directory.
     private string Resolve(string path) => Path.GetFullPath(Path.Combine(_work, path));
@@ -105,11 +123,76 @@ internal sealed class UiTestFiles
         }
     }
 
+    // `deny_write_folders`: each folder is created in the work directory, and the current account is denied the
+    // creation of files and folders in it, so a save into it fails with a message.
+    internal void DenyWriteFolders(JsonElement root)
+    {
+        if (!root.TryGetProperty("deny_write_folders", out JsonElement folders))
+            return;
+        int index = 0;
+        foreach (JsonElement folder in folders.EnumerateArray())
+        {
+            index++;
+            string step = "deny-write-" + index;
+            string relative = string.Empty;
+            try
+            {
+                relative = folder.GetString() ?? throw new InvalidOperationException("a folder is not a string");
+                string full = Resolve(relative);
+                if (!full.StartsWith(_work + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("the folder is outside the work directory");
+                Directory.CreateDirectory(full);
+                var info = new DirectoryInfo(full);
+                var rule = new FileSystemAccessRule(CurrentAccount(),
+                                                    FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories,
+                                                    AccessControlType.Deny);
+                DirectorySecurity security = info.GetAccessControl();
+                security.AddAccessRule(rule);
+                info.SetAccessControl(security);
+                _denied.Add(new DeniedFolder(info, rule));
+                _lines.Pass(_scenario, step, "denied the creation of files in " + relative);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                      e is InvalidOperationException || e is System.Security.SecurityException)
+            {
+                _lines.Fail(_scenario, step, "deny_write_folders: expected " + relative + " created with writes denied, read " +
+                                             e.Message);
+            }
+        }
+    }
+
+    // The security identifier of the account that runs the test, so the rule touches no other account.
+    private static SecurityIdentifier CurrentAccount()
+    {
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        return identity.User ?? throw new InvalidOperationException("the current account has no security identifier");
+    }
+
     internal void ReleaseLocks()
     {
         foreach (FileStream held in _locks.Values)
             held.Dispose();
         _locks.Clear();
+    }
+
+    // Removes the rules that DenyWriteFolders added, so the work directory can be emptied when the run ends.
+    internal void ReleaseDeniedFolders()
+    {
+        foreach (DeniedFolder denied in _denied)
+        {
+            try
+            {
+                DirectorySecurity security = denied.Folder.GetAccessControl();
+                security.RemoveAccessRuleSpecific(denied.Rule);
+                denied.Folder.SetAccessControl(security);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                _lines.Fail(_scenario, "deny-write-release", "deny_write_folders: expected the rule of " + denied.Folder.FullName +
+                                                             " removed, read " + e.Message);
+            }
+        }
+        _denied.Clear();
     }
 
     internal void Run(string kind, JsonElement step, string label)
@@ -126,6 +209,9 @@ internal sealed class UiTestFiles
                     break;
                 case "expect_no_file":
                     ExpectNoFile(step.GetProperty("expect_no_file").GetString()!, label);
+                    break;
+                case "expect_pdf_text":
+                    ExpectPdfText(step, label);
                     break;
                 case "expect_progress":
                     ExpectProgress(step, label);
@@ -357,6 +443,102 @@ internal sealed class UiTestFiles
                           ScenarioRunner.TimeoutOf(step, 30000));
         return CheckResult.Expected(path, "check validate, matrix:<kind>, content:<format>, image-fields, image-upright, no-settings or same-bytes",
                                     "check " + check);
+    }
+
+    // expect_pdf_text: the file is read again until one of its inflated streams holds the text, up to the step's timeout.
+    private void ExpectPdfText(JsonElement step, string label)
+    {
+        JsonElement wanted = step.GetProperty("expect_pdf_text");
+        string path = wanted.GetProperty("path").GetString()!;
+        string text = wanted.GetProperty("text").GetString()!;
+        string full = Resolve(path);
+        int timeout = ScenarioRunner.TimeoutOf(step, ScenarioRunner.DefaultTimeoutMs);
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
+        CheckResult result;
+        while (true)
+        {
+            result = ReadPdfText(path, full, text);
+            if (result.Passed || DateTime.UtcNow >= end)
+                break;
+            System.Threading.Thread.Sleep(100);
+        }
+        if (result.Passed)
+            _lines.Pass(_scenario, label, result.Text);
+        else
+            _lines.Fail(_scenario, label, result.Text);
+    }
+
+    // One reading of the PDF file: it must exist, and one of its inflated streams must hold the text as bytes.
+    private static CheckResult ReadPdfText(string path, string full, string text)
+    {
+        if (text.Length == 0)
+            return CheckResult.Expected(path, "a non-empty text", "an empty text");
+        if (!File.Exists(full))
+            return CheckResult.Expected(path, "the file present", "missing");
+        byte[] needle = Encoding.UTF8.GetBytes(text);
+        int streams = 0;
+        int inflated = 0;
+        foreach (byte[] data in PdfStreamData(File.ReadAllBytes(full)))
+        {
+            streams++;
+            byte[]? content = Inflate(data);
+            if (content == null)
+                continue;
+            inflated++;
+            if (content.AsSpan().IndexOf(needle.AsSpan()) >= 0)
+                return CheckResult.Pass("the text \"" + text + "\" is in a content stream of " + path);
+        }
+        return CheckResult.Expected(path, "the text \"" + text + "\" in a content stream",
+                                    "no inflated stream holds it (" + streams + " streams, " + inflated + " inflated)");
+    }
+
+    // The data of each `stream` ... `endstream` block: the bytes after the end of the `stream` line, up to `endstream`.
+    // The search resumes after each `endstream`, so the keyword inside `endstream` is never read as a `stream`.
+    private static List<byte[]> PdfStreamData(byte[] pdf)
+    {
+        var streams = new List<byte[]>();
+        int from = 0;
+        while (true)
+        {
+            int keyword = IndexOf(pdf, PdfStreamKeyword, from);
+            if (keyword < 0)
+                break;
+            int start = keyword + PdfStreamKeyword.Length;
+            if (start + 1 < pdf.Length && pdf[start] == '\r' && pdf[start + 1] == '\n')
+                start += 2;
+            else if (start < pdf.Length && (pdf[start] == '\n' || pdf[start] == '\r'))
+                start += 1;
+            int end = IndexOf(pdf, PdfEndStreamKeyword, start);
+            if (end < 0)
+                break;
+            streams.Add(pdf[start..end]);
+            from = end + PdfEndStreamKeyword.Length;
+        }
+        return streams;
+    }
+
+    // The position of `needle` in `bytes` at or after `from`, or -1.
+    private static int IndexOf(byte[] bytes, byte[] needle, int from)
+    {
+        int at = bytes.AsSpan(from).IndexOf(needle.AsSpan());
+        return at < 0 ? -1 : from + at;
+    }
+
+    // The inflated data of a zlib stream (FlateDecode), or null when the data is not zlib data, such as an image.
+    private static byte[]? Inflate(byte[] data)
+    {
+        try
+        {
+            using var input = new MemoryStream(data, writable: false);
+            using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+            using var output = new MemoryStream();
+            zlib.CopyTo(output);
+            return output.ToArray();
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
     }
 
     // The backend validates the file: the summary line of `loomora validate --quiet`.

@@ -16,6 +16,7 @@
                 </Grid.ColumnDefinitions>
                 <proto:SpoolIcon Thread="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
                                  Height="{StaticResource ListThumbnailSize}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- The box of the thumbnail: a geometry of its own, never shared between elements. -->
                     <proto:SpoolIcon.Clip>
                         <RectangleGeometry Rect="0,0,48,48" />
                     </proto:SpoolIcon.Clip>

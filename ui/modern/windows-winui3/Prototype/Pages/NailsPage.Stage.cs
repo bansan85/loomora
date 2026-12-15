@@ -44,7 +44,7 @@ public sealed partial class NailsPage
         }
         if (ticket != _stageTicket)
             return;
-        Stage.SetLayoutShapes(outline, _runNails ?? nails);
+        Stage.SetLayoutShapes(outline, MatchingRunNails ?? nails);
         Stage.SetLayoutZone(zone);
         // The stage moves the zone and the nails by the zone offset, so the zone shapes stay centred on the layout origin.
         if (!double.IsNaN(OffsetXBox.Value) && !double.IsNaN(OffsetYBox.Value))

@@ -4,7 +4,7 @@
 //
 // The application process runs a segment of the scenario: the steps from `first` to the end. What
 // needs another process is a host call to the supervisor (UiTestSupervisor.cs): the file steps
-// (lock, unlock, expect_file, expect_no_file) and the close of the application itself (close,
+// (lock, unlock, expect_file, expect_no_file, expect_pdf_text) and the close of the application itself (close,
 // restart), which the supervisor judges from outside by watching the process exit.
 //
 // Dialogs: `answer` arms a button name; a monitor looks at the open popups of the window and
@@ -42,7 +42,7 @@ internal sealed partial class ScenarioRunner
     private static readonly string[] StepKinds =
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_enabled", "expect_absent", "expect_list",
-        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
+        "expect_file", "expect_no_file", "expect_pdf_text", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
         "timer", "timer_stop", "heartbeat", "second_window", "expect_progress", "delete", "expect_first_window_theme",
         "expect_named", "expect_live", "expect_announced", "expect_tab_order", "expect_focus", "tap"
     };
@@ -117,6 +117,12 @@ internal sealed partial class ScenarioRunner
             if (root.TryGetProperty("files", out JsonElement files) && files.ValueKind != JsonValueKind.Array)
             {
                 error = "\"files\" must be an array";
+                return null;
+            }
+            if (root.TryGetProperty("deny_write_folders", out JsonElement deniedFolders) &&
+                deniedFolders.ValueKind != JsonValueKind.Array)
+            {
+                error = "\"deny_write_folders\" must be an array";
                 return null;
             }
             string? seamError = GpuReportSeam.Validate(root);
@@ -312,7 +318,7 @@ internal sealed partial class ScenarioRunner
                 case "expect_first_window_theme":
                     ExpectFirstWindowTheme(step, label);
                     break;
-                default: // lock, unlock, expect_file, expect_no_file, expect_progress, second_window
+                default: // lock, unlock, expect_file, expect_no_file, expect_pdf_text, expect_progress, second_window
                     await HostAsync(index, label);
                     break;
             }
