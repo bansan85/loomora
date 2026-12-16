@@ -257,12 +257,12 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 |---|---|
 | Circle, ellipse | Radii |
 | Rectangle / square | Width, height, optional rounded corners |
-| Regular polygon | N sides |
+| Regular polygon | N sides, n = 3 to 50 |
 | **Heart** | `x = 16 sin³t`, `y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t` |
-| **Drop / teardrop** | `x = a cos t`, `y = b sin t · sinᵐ(t/2)` |
-| **Star** | N points (4 to 12), inner radius r and outer radius R |
-| Clover / rosette | Number of petals n = 2 to 20 (token `clover`). Every petal boundary is made of circle arcs that pass through the centre. The exact construction is in `core/include/loomora_shape.h` |
-| Clover with a central disk | Number of petals n = 2 to 20 (token `clover_disk`). The petal arcs stop at one third of the outer radius and meet a central disc of that radius. The exact construction is in `core/include/loomora_shape.h` |
+| **Drop / teardrop** | `x = sin t · sinᵐ(t/2)`, `y = −cos t`: the tip at the top, the round end at the bottom. m = 0.5 to 50 |
+| **Star** | N points (4 to 50), inner radius r and outer radius R |
+| Clover / rosette | Number of petals n = 3 to 20 (token `clover`). Every petal boundary is made of circle arcs that pass through the centre. Optional width of a petal at half its length (1 to 100 % of the radius). The exact construction is in `core/include/loomora_shape.h` |
+| Clover with a central disk | Number of petals n = 3 to 20 (token `clover_disk`). The petal arcs stop at a central disc of 1 to 99 % of the outer radius (default one third) and meet it. The petal width is set as for Clover. The exact construction is in `core/include/loomora_shape.h` |
 | Crescent moon | Boolean difference of two offset circles |
 | CSV coordinates | Closed polyline in mm read from a CSV file (x, y), converted to a boundary polygon |
 
@@ -1112,3 +1112,4 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 | 2026-12-13 | V6.8 (no version bump) | §3.2: the Clover row is split into two shapes. Clover (token `clover`) passes its petal arcs through the centre, and Clover with a central disk (token `clover_disk`) stops them on a disc of one third of the radius. The parameter `form` is removed | Code change in `core/include/loomora_shape.h` and the WinUI 3 prototype (branch fix/ui-followup) |
 | 2026-12-13 | V6.8 (no version bump) | §12: the Nails editor starts with its back arrow, above the description line and the tabs, as the Supports, Images and Spools pages do | WinUI 3 prototype of the Nails page (branch fix/ui-followup) |
 | 2026-12-15 | V6.8 (spec 013, no version bump) | Zone nail plan as PDF: §12 Nails page command Export nail plan (PDF), with the paper choice, the reason text and the live region. §8.1: the nail plan at actual size on A4 or A3 sheets, with the numbers, the zone outline, the centring crosshair and the registration marks. The Positioning template gets the same numbers and crosshair, with no option to turn them off | Spec 013 (`specs/013-zone-nail-plan-pdf/spec.md`, FR-001 to FR-020, SC-001 to SC-008) |
+| 2026-12-16 | V6.8 (no version bump) | §3.2: the regular polygon and the star go up to 50 sides or points, the drop tip points up (`x = sin t · sinᵐ(t/2)`, `y = −cos t`) with m up to 50, the clover has at least 3 petals and takes an optional petal width at half its length, and the clover with a central disc takes its disc size. The Add support button of the Supports page opens the shape picker directly (no menu), the 3D item is kept disabled beside it, and the supports are drawn as outlines only | Branch feat/support-shape-controls (WinUI 3 prototype, Supports page) and `core/include/loomora_shape.h` |
