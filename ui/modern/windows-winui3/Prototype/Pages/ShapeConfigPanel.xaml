@@ -208,7 +208,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Sides (3 to 12)" Style="{StaticResource FieldLabel}" />
+            <TextBlock Text="Sides (3 to 50)" Style="{StaticResource FieldLabel}" />
             <Border x:Name="SidesFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                 <NumberBox x:Name="SidesBox" Value="5"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
@@ -225,7 +225,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Points (4 to 12)" Style="{StaticResource FieldLabel}" />
+            <TextBlock Text="Points (4 to 50)" Style="{StaticResource FieldLabel}" />
             <Border x:Name="PointsFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                 <NumberBox x:Name="PointsBox" Value="5"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
@@ -259,12 +259,46 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Petals (2 to 20)" Style="{StaticResource FieldLabel}" />
+            <TextBlock Text="Petals (3 to 20)" Style="{StaticResource FieldLabel}" />
             <Border x:Name="PetalsFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                 <NumberBox x:Name="PetalsBox" Value="3"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals"
                            AutomationProperties.AutomationId="shape.petals-number" />
+            </Border>
+        </Grid>
+        <Grid x:Name="PetalWidthRow" RowSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Petal width at half its length (% of the radius)" Style="{StaticResource FieldLabel}" />
+            <Border x:Name="PetalWidthFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="PetalWidthBox" Value="26.8"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petal width (%)"
+                           AutomationProperties.AutomationId="shape.petal-width-number" />
+            </Border>
+        </Grid>
+        <Grid x:Name="DiscRow" RowSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Central disc radius (% of the radius)" Style="{StaticResource FieldLabel}" />
+            <Border x:Name="DiscFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="DiscBox" Value="33.3"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Central disc (%)"
+                           AutomationProperties.AutomationId="shape.disc-number" />
             </Border>
         </Grid>
         <Grid x:Name="CrescentRow" RowSpacing="4">

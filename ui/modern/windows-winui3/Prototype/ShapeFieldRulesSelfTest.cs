@@ -22,7 +22,7 @@ internal static class ShapeFieldRulesSelfTest
     {
         foreach (string shape in new[] { "Clover", "Clover with a central disk" })
         {
-            foreach (int petals in new[] { 2, 20 })
+            foreach (int petals in new[] { 3, 20 })
             {
                 Expect(failures, SupportStore.Resolve(new ShapeSpec(shape, 200, 200, new ShapeDetails(Petals: petals)), null, out _) != null,
                        shape + ": the module must take " + petals + " petals");
@@ -46,6 +46,8 @@ internal static class ShapeFieldRulesSelfTest
             new BoundCase("points", ShapeFieldRules.Points, v => new ShapeSpec("Star", 200, 200, new ShapeDetails(Points: (int)v)), true),
             new BoundCase("inner_percent", ShapeFieldRules.InnerPercent, v => new ShapeSpec("Star", 200, 200, new ShapeDetails(InnerPercent: v)), true),
             new BoundCase("petals", ShapeFieldRules.Petals, v => new ShapeSpec("Clover", 200, 200, new ShapeDetails(Petals: (int)v)), true),
+            new BoundCase("petal_width_percent", ShapeFieldRules.PetalWidthPercent, v => new ShapeSpec("Clover", 200, 200, new ShapeDetails(PetalWidthPercent: v)), true),
+            new BoundCase("disc_percent", ShapeFieldRules.DiscPercent, v => new ShapeSpec("Clover with a central disk", 200, 200, new ShapeDetails(DiscPercent: v)), true),
             new BoundCase("crescent_percent", ShapeFieldRules.CrescentPercent, v => new ShapeSpec("Crescent moon", 200, 200, new ShapeDetails(CrescentPercent: v, OffsetPercent: 95)), true),
             new BoundCase("offset_percent", ShapeFieldRules.OffsetPercent, v => new ShapeSpec("Crescent moon", 200, 200, new ShapeDetails(CrescentPercent: 100, OffsetPercent: v)), false),
             new BoundCase("corner_percent", ShapeFieldRules.CornerPercent, v => new ShapeSpec("Rectangle", 200, 200, new ShapeDetails(CornerPercent: v)), true),
@@ -82,9 +84,9 @@ internal static class ShapeFieldRulesSelfTest
         Equal(failures, ShapeFieldRules.CornerPercent.Problem(double.NaN), "Corner radius (%): must be a number", "corner empty");
         Equal(failures, ShapeFieldRules.Size("Width (mm)").Problem(0), "Width (mm): must be from 10 to 2000", "width zero");
         Equal(failures, ShapeFieldRules.Size("Width (mm)").Problem(-5), "Width (mm): must be from 10 to 2000", "width negative");
-        Equal(failures, ShapeFieldRules.Sides.Problem(4.5), "Sides: must be a whole number from 3 to 12", "sides fraction");
+        Equal(failures, ShapeFieldRules.Sides.Problem(4.5), "Sides: must be a whole number from 3 to 50", "sides fraction");
         Equal(failures, ShapeFieldRules.Sides.Problem(5), null, "sides 5 is taken");
-        Equal(failures, ShapeFieldRules.Exponent.Problem(0.25), "Exponent m: must be from 0.5 to 4", "exponent below 0.5");
+        Equal(failures, ShapeFieldRules.Exponent.Problem(0.25), "Exponent m: must be from 0.5 to 50", "exponent below 0.5");
         Equal(failures, ShapeFieldRules.ZonePosition("X (mm from the centre)").Problem(1001),
               "X (mm from the centre): must be from -1000 to 1000", "zone x above 1000");
     }

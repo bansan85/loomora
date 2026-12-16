@@ -48,6 +48,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         _gate.Add(PointsBox, PointsFrame, ShapeFieldRules.Points.Problem);
         _gate.Add(InnerBox, InnerFrame, ShapeFieldRules.InnerPercent.Problem);
         _gate.Add(PetalsBox, PetalsFrame, ShapeFieldRules.Petals.Problem);
+        _gate.Add(PetalWidthBox, PetalWidthFrame, ShapeFieldRules.PetalWidthPercent.Problem);
+        _gate.Add(DiscBox, DiscFrame, ShapeFieldRules.DiscPercent.Problem);
         _gate.Add(CrescentBox, CrescentFrame, ShapeFieldRules.CrescentPercent.Problem);
         _gate.Add(OffsetBox, OffsetFrame, value => ShapeFieldRules.OffsetPercent.Problem(value) ?? CrescentCross(value));
         _gate.Add(CornerBox, CornerFrame, ShapeFieldRules.CornerPercent.Problem);
@@ -139,6 +141,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         PointsBox.Value = d.Points;
         InnerBox.Value = d.InnerPercent;
         PetalsBox.Value = d.Petals;
+        PetalWidthBox.Value = d.PetalWidthPercent;
+        DiscBox.Value = d.DiscPercent;
         CrescentBox.Value = d.CrescentPercent;
         OffsetBox.Value = d.OffsetPercent;
         CornerBox.Value = d.CornerPercent;
@@ -235,6 +239,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         return ShapeBox != null && WidthBox != null && HeightBox != null && DiameterBox != null && SideBox != null
             && SizePanel != null && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null
+            && PetalWidthBox != null && DiscBox != null
             && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
             && FreeShapeHint != null;
     }
@@ -280,6 +285,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
             Points: Whole(PointsBox, d.Points),
             InnerPercent: Number(InnerBox, d.InnerPercent),
             Petals: Whole(PetalsBox, d.Petals),
+            PetalWidthPercent: Number(PetalWidthBox, d.PetalWidthPercent),
+            DiscPercent: Number(DiscBox, d.DiscPercent),
             CrescentPercent: Number(CrescentBox, d.CrescentPercent),
             OffsetPercent: Number(OffsetBox, d.OffsetPercent),
             CornerPercent: Number(CornerBox, d.CornerPercent),
@@ -308,6 +315,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         ShowField(PointsRow, PointsFrame, shape == "Star");
         ShowField(InnerRow, InnerFrame, shape == "Star");
         ShowField(PetalsRow, PetalsFrame, IsClover(shape));
+        ShowField(PetalWidthRow, PetalWidthFrame, IsClover(shape));
+        ShowField(DiscRow, DiscFrame, shape == "Clover with a central disk");
         ShowField(CrescentRow, CrescentFrame, shape == "Crescent moon");
         ShowField(OffsetRow, OffsetFrame, shape == "Crescent moon");
         ShowField(CornerRow, CornerFrame, shape == "Rectangle" || shape == "Square");

@@ -7,14 +7,16 @@ internal static class ShapeFieldRules
 {
     public static FieldRule Size(string label) => new FieldRule(label, 10, 2000);
 
-    public static readonly FieldRule Sides = new FieldRule("Sides", 3, 12, Whole: true);
-    public static readonly FieldRule Points = new FieldRule("Points", 4, 12, Whole: true);
+    public static readonly FieldRule Sides = new FieldRule("Sides", 3, 50, Whole: true);
+    public static readonly FieldRule Points = new FieldRule("Points", 4, 50, Whole: true);
     public static readonly FieldRule InnerPercent = new FieldRule("Inner radius (%)", 1, 99);
-    public static readonly FieldRule Petals = new FieldRule("Petals", 2, 20, Whole: true);
+    public static readonly FieldRule Petals = new FieldRule("Petals", 3, 20, Whole: true);
+    public static readonly FieldRule PetalWidthPercent = new FieldRule("Petal width (%)", 1, 100);
+    public static readonly FieldRule DiscPercent = new FieldRule("Central disc (%)", 1, 99);
     public static readonly FieldRule CrescentPercent = new FieldRule("Inner circle radius (%)", 10, 100);
     public static readonly FieldRule OffsetPercent = new FieldRule("Offset of the inner circle (%)", 0, 100);
     public static readonly FieldRule CornerPercent = new FieldRule("Corner radius (%)", 0, 50);
-    public static readonly FieldRule Exponent = new FieldRule("Exponent m", 0.5, 4);
+    public static readonly FieldRule Exponent = new FieldRule("Exponent m", 0.5, 50);
 
     // The position of an exclusion zone, from the centre of the support (a UI bound: the module takes a wider one).
     public static FieldRule ZonePosition(string label) => new FieldRule(label, -1000, 1000);

@@ -165,15 +165,18 @@ internal static unsafe class SupportStore
         {
             string name = NameOf(token) ?? FreeSilhouette;
             ShapeDetails d = new ShapeDetails();
+            int petals = (int?)Number(parameters, "petals") ?? d.Petals;
             d = new ShapeDetails(
                 Sides: (int?)Number(parameters, "sides") ?? d.Sides,
                 Points: (int?)Number(parameters, "points") ?? d.Points,
                 InnerPercent: Number(parameters, "inner_percent") ?? d.InnerPercent,
-                Petals: (int?)Number(parameters, "petals") ?? d.Petals,
+                Petals: petals,
                 CrescentPercent: Number(parameters, "crescent_percent") ?? d.CrescentPercent,
                 OffsetPercent: Number(parameters, "offset_percent") ?? d.OffsetPercent,
                 CornerPercent: Number(parameters, "corner_percent") ?? d.CornerPercent,
-                Exponent: Number(parameters, "exponent") ?? d.Exponent);
+                Exponent: Number(parameters, "exponent") ?? d.Exponent,
+                PetalWidthPercent: Number(parameters, "petal_width_percent") ?? ShapeDetails.FormerPetalWidth(petals),
+                DiscPercent: Number(parameters, "disc_percent") ?? d.DiscPercent);
             if (name == FreeSilhouette)
                 polyline = Polyline(parameters, "polyline") ?? (stored.Length >= 6 ? stored : null);
             return new ShapeSpec(name, w, h, d);
@@ -404,6 +407,9 @@ internal static unsafe class SupportStore
             case "Clover":
             case "Clover with a central disk":
                 writer.WriteNumber("petals", d.Petals);
+                writer.WriteNumber("petal_width_percent", d.PetalWidthPercent);
+                if (spec.Shape == "Clover with a central disk")
+                    writer.WriteNumber("disc_percent", d.DiscPercent);
                 break;
             case "Crescent moon":
                 writer.WriteNumber("crescent_percent", d.CrescentPercent);
