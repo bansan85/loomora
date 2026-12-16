@@ -4,8 +4,8 @@
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of zones stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
-    "quickstart 1 and FR-004: the Zone dropdown of Square 50 lists New zone first, then Zone 1 and Zone 2, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Zone 1, used by 2 compositions\" and \"Zone 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
-    "FR-005 and quickstart 1: choosing Support B resets the zone to New zone, and the Zone dropdown lists New zone only (its entries are checked by the owner)",
+    "quickstart 1 and FR-004: the Zone dropdown of Square 50 lists New zone first, then Zone 1 and Zone 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Zone 1, used by 2 compositions\" and \"Zone 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
+    "FR-005 and quickstart 1: choosing Support B resets the zone to a new zone shown as Rectangle, and the Zone dropdown lists New zone, the separator and the shapes, with no stored zone (its entries are checked by the owner)",
     "FR-006 and quickstart 1: the Image dropdown lists No picture first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
     "expect_file same-bytes: no value is saved, so the project keeps its bytes"
   ],
@@ -22,7 +22,7 @@
     {"expect": "nails.support-combo", "value": "Square 50"},
     {"go": "nails.tab-picture"},
     {"go": "nails.tab-zone"},
-    {"expect": "nails.zone-combo", "value": "New zone"},
+    {"expect": "nails.zone-combo", "value": "Rectangle"},
     {"set": "nails.zone-combo", "value": "Zone 1, used by 2 compositions"},
     {"expect": "nails.zone-combo", "value": "Zone 1, used by 2 compositions"},
     {"set": "nails.zone-combo", "value": "Zone 2, used by 1 composition"},
@@ -33,7 +33,7 @@
     {"expect": "nails.support-combo", "value": "Circle 200"},
     {"go": "nails.tab-picture"},
     {"go": "nails.tab-zone"},
-    {"expect": "nails.zone-combo", "value": "New zone"},
+    {"expect": "nails.zone-combo", "value": "Rectangle"},
     {"go": "nails.tab-source"},
     {"set": "nails.support-combo", "value": "Square 50"},
     {"go": "nails.tab-picture"},

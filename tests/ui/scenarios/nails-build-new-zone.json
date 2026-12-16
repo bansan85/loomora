@@ -3,10 +3,10 @@
   "description": "SC-001 of spec 012: a composition with a new zone, a picture, a fill and generated nails is built by visiting each tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
-    "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab shows New zone alone (FR-005, FR-004)",
+    "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab lists New zone, the separator and the shapes, and shows the new zone as Rectangle, its default shape (FR-005, FR-004)",
     "FR-007 and FR-008: the new zone takes the shape Circle, and the diameter is its only size field (nails.zone-diameter-number)",
     "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
-    "FR-023: Save is enabled after a successful Generate nails and a name (nails.name-box); Save itself is not pressed"
+    "Generate nails saves the composition before it runs (the Save button is removed): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)"
   ],
   "files": [
     "nails/nails-project.loomora"
@@ -20,18 +20,20 @@
     {"set": "nails.image-combo", "value": "Portrait, Photograph"},
     {"invoke": "nails.next-button"},
     {"invoke": "nails.next-button"},
-    {"expect": "nails.zone-combo", "value": "New zone"},
+    {"expect": "nails.zone-combo", "value": "Rectangle"},
     {"expect_absent": "nails.zone-note-text"},
-    {"set": "nails.shape-combo", "value": "Circle"},
+    {"set": "nails.zone-combo", "value": "Circle"},
+    {"expect": "nails.zone-combo", "value": "Circle"},
     {"expect_enabled": "nails.zone-diameter-number"},
     {"invoke": "nails.next-button"},
     {"set": "nails.fill-combo", "value": "Outline"},
     {"expect": "nails.fill-combo", "value": "Outline"},
     {"invoke": "nails.next-button"},
     {"invoke": "nails.next-button"},
-    {"invoke": "nails.generate-button", "timeout_ms": 60000},
     {"set": "nails.name-box", "value": "Circle fresh"},
-    {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"invoke": "nails.back-to-the-nails-button", "timeout_ms": 10000},
+    {"expect": "nails.composition-list", "contains": "Circle fresh", "timeout_ms": 60000},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]
 }

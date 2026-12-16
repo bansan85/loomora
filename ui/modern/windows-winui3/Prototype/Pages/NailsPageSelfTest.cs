@@ -1,5 +1,5 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
-// of each zone shape, the fit of an outline in a thumbnail, the nails of the two fill icons, and the default name of a composition.
+// of each zone shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the zone outline by tab, and the keys of the Zone dropdown.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -20,6 +20,8 @@ internal static class NailsPageSelfTest
         CheckIconNails(failures);
         CheckStageOrientation(failures);
         CheckDefaultName(failures);
+        CheckZoneOutline(failures);
+        CheckZoneBoxKeys(failures);
     }
 
     // A new composition takes the first "Composition <n>" that no composition of the project has, so a free number is reused.
@@ -119,6 +121,33 @@ internal static class NailsPageSelfTest
         Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Generate), "Back must be enabled on the Generate step");
         Expect(failures, !NailsPage.CanGoBack(true, true, NailsPage.Tab.Zone), "Back must be disabled while a run or a save is pending");
         Expect(failures, !NailsPage.CanGoBack(false, false, NailsPage.Tab.Zone), "Back must be disabled when no composition is open");
+    }
+
+    // The zone outline is drawn on the Zone tab only: no other tab shows it, the Picture tab included.
+    private static void CheckZoneOutline(List<string> failures)
+    {
+        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Zone), "the zone outline must be drawn on the Zone tab");
+        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Source), "the zone outline must not be drawn on Source");
+        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Picture), "the zone outline must not be drawn on the Picture tab");
+        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Fill), "the zone outline must not be drawn on the Fill tab");
+        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Options), "the zone outline must not be drawn on the Options tab");
+        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Generate), "the zone outline must not be drawn on the Generate tab");
+    }
+
+    // The Zone dropdown lists New zone, then every stored zone of the support (no zone depends on the picture content, so none is
+    // left out), then the separator, then the eleven shapes. The separator is neither a zone nor a shape.
+    private static void CheckZoneBoxKeys(List<string> failures)
+    {
+        List<object> keys = NailsPage.ZoneBoxKeys(new[] { 7, 9 }).ToList();
+        Expect(failures, keys.Count == 1 + 2 + 1 + NailsSession.ZoneShapes.Length,
+               "the Zone dropdown must list New zone, the two zones, the separator and the eleven shapes");
+        Expect(failures, Equals(keys[0], NailsPage.NewZoneKey), "New zone must come first in the Zone dropdown");
+        Expect(failures, Equals(keys[1], 7) && Equals(keys[2], 9), "the stored zones must follow New zone in their order");
+        Expect(failures, Equals(keys[3], NailsPage.SeparatorKey), "the separator must come after the zones and before the shapes");
+        Expect(failures, keys.Skip(4).SequenceEqual(NailsSession.ZoneShapes),
+               "the shapes must follow the separator in the order of the picker");
+        List<object> noZone = NailsPage.ZoneBoxKeys(Array.Empty<int>()).ToList();
+        Expect(failures, Equals(noZone[1], NailsPage.SeparatorKey), "a support with no zone must show the separator right after New zone");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

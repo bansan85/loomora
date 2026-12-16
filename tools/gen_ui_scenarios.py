@@ -149,6 +149,8 @@ NAILS_ZONE_2_ENTRY = "Zone 2, used by 1 composition"
 NAILS_NO_PICTURE = "No picture"
 NAILS_PICTURE_ENTRY = "Portrait, Photograph"
 NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
+# The shape a new zone takes by default: the Zone dropdown shows it while the zone is new (NailsPage.ShowZoneBoxes).
+NAILS_NEW_ZONE_SHAPE = "Rectangle"
 
 # The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
@@ -1982,13 +1984,13 @@ NAILS_SCENARIOS = (
     (
         "nails-tabs",
         "US5 of spec 012, FR-001 and FR-002: the six tabs in their order (Source, Picture, Zone, Fill, Options, Generate), Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the zone is drawn on the tabs after Source only. "
+        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the zone outline is drawn on the Zone tab only. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored zones Zone 1 (rectangle of 4 nails, used by 2 compositions) and Zone 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no zone, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
             "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-picture, nails.tab-zone, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Picture enabled and the later tabs disabled",
             "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
-            "FR-002: the stage is shown on every tab. On Source the zone and its nails are not drawn, and the zone dropdown (nails.zone-combo) is on the Zone tab, not on Source. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
+            "FR-002: the stage is shown on every tab. On Source the zone and its nails are not drawn, and the zone dropdown (nails.zone-combo) is on the Zone tab, not on Source. The zone outline is drawn on the Zone tab only, and the nails of the zone on the tabs after Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
             "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options tab)",
             "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
             "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
@@ -2008,12 +2010,12 @@ NAILS_SCENARIOS = (
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-zone"},
             {"expect_disabled": "nails.tab-fill"},
-            {"expect_absent": "nails.shape-combo"},
+            {"expect_absent": "nails.zone-combo"},
             {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-fill"},
             {"expect_disabled": "nails.tab-options"},
-            {"expect_enabled": "nails.shape-combo"},
+            {"expect_enabled": "nails.zone-combo"},
             {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-options"},
@@ -2045,8 +2047,8 @@ NAILS_SCENARIOS = (
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of zones stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
-            "quickstart 1 and FR-004: the Zone dropdown of Square 50 lists New zone first, then Zone 1 and Zone 2, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Zone 1, used by 2 compositions\" and \"Zone 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
-            "FR-005 and quickstart 1: choosing Support B resets the zone to New zone, and the Zone dropdown lists New zone only (its entries are checked by the owner)",
+            "quickstart 1 and FR-004: the Zone dropdown of Square 50 lists New zone first, then Zone 1 and Zone 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Zone 1, used by 2 compositions\" and \"Zone 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
+            "FR-005 and quickstart 1: choosing Support B resets the zone to a new zone shown as Rectangle, and the Zone dropdown lists New zone, the separator and the shapes, with no stored zone (its entries are checked by the owner)",
             "FR-006 and quickstart 1: the Image dropdown lists No picture first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
@@ -2057,7 +2059,7 @@ NAILS_SCENARIOS = (
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"go": "nails.tab-picture"},
             {"go": "nails.tab-zone"},
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE_SHAPE},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
@@ -2068,7 +2070,7 @@ NAILS_SCENARIOS = (
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_B},
             {"go": "nails.tab-picture"},
             {"go": "nails.tab-zone"},
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE_SHAPE},
             {"go": "nails.tab-source"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"go": "nails.tab-picture"},
@@ -2088,7 +2090,7 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-zone-shapes",
-        "US2 of spec 012, FR-007 and FR-008: the Shape dropdown of a new zone lists the shapes of the support picker, and each "
+        "US2 of spec 012, FR-007 and FR-008: the Zone dropdown of a new zone lists the shapes of the support picker after its separator, and each "
         "shape shows the size fields it takes. The nails inside the outline (FR-009) are checked by the core tests, not by "
         "this scenario. Nothing is saved: the file keeps its bytes.",
         [
@@ -2104,11 +2106,11 @@ NAILS_SCENARIOS = (
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"invoke": "nails.next-button"},
             {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.shape-combo"},
+            {"expect_enabled": "nails.zone-combo"},
             {"expect_enabled": "nails.zone-offset-x-number"},
             {"expect_enabled": "nails.zone-offset-y-number"},
         ] + [step for shape, fields in NAILS_SHAPE_FIELDS for step in (
-            [{"set": "nails.shape-combo", "value": shape}, {"expect": "nails.shape-combo", "value": shape}]
+            [{"set": "nails.zone-combo", "value": shape}, {"expect": "nails.zone-combo", "value": shape}]
             + [{"expect_enabled": field} if field in fields else {"expect_absent": field} for field in NAILS_SIZE_FIELDS]
         )] + [
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
@@ -2241,7 +2243,7 @@ NAILS_SCENARIOS = (
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Zone tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
-            "quickstart 6 and FR-010: on the Zone tab, the shape (nails.shape-combo), the width and the height (nails.zone-width-number, nails.zone-height-number) and the offset (nails.zone-offset-x-number, nails.zone-offset-y-number) of the stored zone are disabled. No size or shape control is editable",
+            "quickstart 6 and FR-010: on the Zone tab, the width and the height (nails.zone-width-number, nails.zone-height-number) and the offset (nails.zone-offset-x-number, nails.zone-offset-y-number) of the stored zone are disabled. No size control is editable. A shape chosen in the Zone dropdown starts a new zone",
             "quickstart 6: the note (nails.zone-note-text) names Zone 1 and its two compositions. Its full text is \"" + NAILS_NOTE_STORED_ZONE + "\"",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
@@ -2253,8 +2255,6 @@ NAILS_SCENARIOS = (
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-note-text", "contains": NAILS_NOTE_STORED_ZONE, "timeout_ms": 10000},
-            {"expect_absent": "nails.shape-combo"},
-            {"expect_disabled": "nails.shape-combo"},
             {"expect_disabled": "nails.zone-width-number"},
             {"expect_disabled": "nails.zone-height-number"},
             {"expect_disabled": "nails.zone-offset-x-number"},
@@ -2264,16 +2264,16 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-name-rename-delete",
-        "US7 of spec 012, FR-022 to FR-024: the name is required before Save, a name that another composition of the project "
+        "US7 of spec 012, FR-022 to FR-024: the name is required before Generate nails saves the composition, a name that another composition of the project "
         "uses is refused with the message of FR-023, a saved composition is renamed and deleted from its editor, and a change "
-        "after Generate nails disables Save. This scenario saves the picked copy of the project, and validates it after each save.",
+        "after Generate nails stays enabled and saves the composition again. This scenario saves the picked copy of the project, and validates it after each save.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 7 and FR-022: after Generate nails with an empty name, Save is disabled and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
-            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Save is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
+            "quickstart 7 and FR-022: Generate nails with an empty name is refused and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
+            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Generate nails is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
             "FR-023: the new name Portrait study is saved, and expect_file validate checks the saved project with the backend",
             "FR-024: a saved composition is opened from the list (nails.composition-list), and its editor has Rename (nails.rename-button) and Delete (nails.delete-button). A rename to the name of another composition is refused with the same message. After a rename, the list shows the new name",
-            "FR-023: a change of a value after Generate nails (the number of nails, nails.count-number) disables Save until the nails are generated again",
+            "FR-023: a change of a value after Generate nails (the number of nails, nails.count-number) keeps Generate nails enabled, the Save button being removed",
             "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
             "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-generate)",
             "Zone 2 (circle, used by 1 composition) is the zone of the new composition, so Generate nails uses a stored zone and no new zone is created",
@@ -2289,16 +2289,14 @@ NAILS_SCENARIOS = (
         ] + nails_next(3) + [
             {"set": "nails.fill-combo", "value": "Outline"},
         ] + nails_next(2) + [
-            {"expect_disabled": "nails.save-button", "timeout_ms": 10000},
+            {"set": "nails.name-box", "value": ""},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect_disabled": "nails.save-button"},
             {"expect": "nails.refusal-text", "contains": "missing", "timeout_ms": 10000},
             {"set": "nails.name-box", "value": "Portrait rectangle"},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
             {"set": "nails.name-box", "value": "Portrait study"},
-            {"expect_enabled": "nails.save-button"},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect_file": NAILS_PATH, "check": "validate"},
             {"go": "nails.tab-source"},
             {"invoke": "nails.back-to-the-nails-button"},
@@ -2317,7 +2315,7 @@ NAILS_SCENARIOS = (
             {"go": "nails.tab-options"},
             {"set": "nails.count-number", "value": 600},
             {"go": "nails.tab-generate"},
-            {"expect_disabled": "nails.save-button"},
+            {"expect_enabled": "nails.generate-button"},
             {"invoke": "nails.delete-button", "timeout_ms": 10000},
             {"expect": "nails.composition-list", "contains": "Shapes rectangle", "timeout_ms": 10000},
             {"expect_file": NAILS_PATH, "check": "validate"},
@@ -2329,27 +2327,29 @@ NAILS_SCENARIOS = (
         "tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab shows New zone alone (FR-005, FR-004)",
+            "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab lists New zone, the separator and the shapes, and shows the new zone as Rectangle, its default shape (FR-005, FR-004)",
             "FR-007 and FR-008: the new zone takes the shape Circle, and the diameter is its only size field (nails.zone-diameter-number)",
             "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
-            "FR-023: Save is enabled after a successful Generate nails and a name (nails.name-box); Save itself is not pressed",
+            "Generate nails saves the composition before it runs (the Save button is removed): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)",
         ],
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
         ] + nails_next(2) + [
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE_SHAPE},
             {"expect_absent": "nails.zone-note-text"},
-            {"set": "nails.shape-combo", "value": "Circle"},
+            {"set": "nails.zone-combo", "value": "Circle"},
+            {"expect": "nails.zone-combo", "value": "Circle"},
             {"expect_enabled": "nails.zone-diameter-number"},
         ] + nails_next(1) + [
             {"set": "nails.fill-combo", "value": "Outline"},
             {"expect": "nails.fill-combo", "value": "Outline"},
         ] + nails_next(2) + [
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"set": "nails.name-box", "value": "Circle fresh"},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
+            {"invoke": "nails.back-to-the-nails-button", "timeout_ms": 10000},
+            {"expect": "nails.composition-list", "contains": "Circle fresh", "timeout_ms": 60000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
