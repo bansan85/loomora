@@ -497,7 +497,7 @@ std::vector<placement::Nail> nails_of(const std::vector<NailGeometry> &geometry)
 // Distance of two nail centres, rounded half up to whole micrometres (research R-13).
 std::int64_t distance_um(const placement::Nail &a, const placement::Nail &b) {
     const double dx = static_cast<double>(a.x_um - b.x_um), dy = static_cast<double>(a.y_um - b.y_um);
-    return static_cast<std::int64_t>(std::floor(std::hypot(dx, dy) + 0.5));
+    return static_cast<std::int64_t>(std::floor(::hypot(dx, dy) + 0.5));
 }
 
 // True when a fill pattern run on this layout is a contour run (FR-019 b): the pattern has a motif and the layout holds
@@ -979,7 +979,7 @@ Plan plan_polygonal(const PlanInput &in, const std::vector<placement::Nail> &nai
             const placement::Nail &na = nails[by_x[a].index];
             const placement::Nail &nb = nails[by_x[b].index];
             const double dx = static_cast<double>(na.x_um - nb.x_um), dy = static_cast<double>(na.y_um - nb.y_um);
-            if (std::fabs(std::hypot(dx, dy) - static_cast<double>(cell)) > kLatticeToleranceUm)
+            if (std::fabs(::hypot(dx, dy) - static_cast<double>(cell)) > kLatticeToleranceUm)
                 continue;
             const std::size_t lo = std::min(na.index, nb.index), hi = std::max(na.index, nb.index);
             const placement::GraphEdge edge = {lo, hi, distance_um(na, nb)};
@@ -1071,7 +1071,7 @@ void subtract_string(std::vector<std::int64_t> &residual, const std::vector<bool
     const std::int64_t y0 = std::max<std::int64_t>(0, floor_div(std::min(a.y, b.y) - e - oy, pixel) - 1);
     const std::int64_t y1 = std::min<std::int64_t>(height - 1, floor_div(std::max(a.y, b.y) + e - oy, pixel) + 1);
     const double dx = static_cast<double>(b.x - a.x), dy = static_cast<double>(b.y - a.y);
-    const double len = std::hypot(dx, dy);
+    const double len = ::hypot(dx, dy);
     for (std::int64_t iy = y0; iy <= y1; ++iy) {
         const std::int64_t cy = 2 * oy + (2 * iy + 1) * pixel; // doubled micrometres, as covers_pixel reads them
         const double yc = static_cast<double>(cy) / 2.0;
