@@ -49,6 +49,22 @@
                             <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
+                    <Button Style="{StaticResource Row}" Tag="window" Click="OpenPlan_Click"
+                            AutomationProperties.Name="Nail plan"
+                            AutomationProperties.AutomationId="positioning.nail-plan-button">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Nail plan" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="A PDF file of the nails of the layout, at actual size, on the outline of its zone."
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
                     <Button Style="{StaticResource Row}" Tag="window" Click="OpenNailFiles_Click"
                             AutomationProperties.Name="Nail files"
                             AutomationProperties.AutomationId="positioning.nail-files-button">
@@ -189,6 +205,38 @@
                         AutomationProperties.Name="Export nail file"
                         AutomationProperties.HelpText="Exports the nail file chosen above."
                         AutomationProperties.AutomationId="positioning.export-nail-file-button" />
+            </StackPanel>
+
+            <!-- Nail plan: the paper is chosen, then the plan is exported. Its nails and zone are those of the layout chosen above. -->
+            <StackPanel x:Name="PlanPanel" Spacing="24" Visibility="Collapsed">
+                <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to Nail positioning"
+                        ToolTipService.ToolTip="Back to Nail positioning"
+                        AutomationProperties.AutomationId="positioning.plan-back-button">
+                    <SymbolIcon Symbol="Back" />
+                </Button>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Nail plan" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock Text="The nails of the layout chosen above, at actual size, on the outline of its zone, with their labels."
+                               Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <ComboBox x:Name="PlanPaperBox" Header="Paper" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
+                          AutomationProperties.Name="Paper of the nail plan"
+                          AutomationProperties.HelpText="A4 or A3. A4 by default."
+                          AutomationProperties.AutomationId="positioning.plan-paper-combo">
+                    <ComboBoxItem Content="A4" />
+                    <ComboBoxItem Content="A3" />
+                </ComboBox>
+
+                <Button x:Name="ExportPlanButton" Content="Export nail plan (PDF)" Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Left" IsEnabled="False" Click="ExportPlanButton_Click"
+                        AutomationProperties.Name="Export nail plan (PDF)"
+                        AutomationProperties.AutomationId="positioning.export-plan-button" />
+                <TextBlock x:Name="ExportPlanStatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="positioning.export-plan-status-text" />
             </StackPanel>
 
             <!-- Augmented reality (T088): unavailable in this version. The group is shown with the overview, and each of its

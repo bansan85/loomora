@@ -30,15 +30,19 @@ public sealed partial class ShellWindow : Window
 
     // The Spools icon: the same drawing as the spool of the Spools page (SpoolIcon.xaml), as an SVG loaded from memory
     // (the app is unpackaged: no Assets folder). The thread is transparent, with vertical lines for the wound string.
-    // Mid-grey instead of the theme colour, so it reads on both themes. Drawn on the 16 px grid: the strokes sit on
-    // whole pixels, so the lines stay sharp at the size of the navigation icons.
-    private const string SpoolSvg =
-        "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'>" +
-        "<rect x='0' y='1' width='2' height='14' fill='#555555'/>" +
-        "<rect x='14' y='1' width='2' height='14' fill='#555555'/>" +
-        "<rect x='2.5' y='4.5' width='11' height='7' fill='none' stroke='#555555' stroke-width='1'/>" +
-        "<path d='M5.5 4.5V11.5M8.5 4.5V11.5M11.5 4.5V11.5' stroke='#555555' stroke-width='1'/>" +
-        "</svg>";
+    // The colour follows the theme: mid-grey on the light theme, white on the dark theme (the colour of the other
+    // navigation icons there). Drawn on the 16 px grid: the strokes sit on whole pixels, so the lines stay sharp at the
+    // size of the navigation icons.
+    internal static string SpoolSvg(bool dark)
+    {
+        string colour = dark ? "#FFFFFF" : "#555555";
+        return "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'>" +
+            $"<rect x='0' y='1' width='2' height='14' fill='{colour}'/>" +
+            $"<rect x='14' y='1' width='2' height='14' fill='{colour}'/>" +
+            $"<rect x='2.5' y='4.5' width='11' height='7' fill='none' stroke='{colour}' stroke-width='1'/>" +
+            $"<path d='M5.5 4.5V11.5M8.5 4.5V11.5M11.5 4.5V11.5' stroke='{colour}' stroke-width='1'/>" +
+            "</svg>";
+    }
 
     public ShellWindow()
     {
@@ -47,7 +51,9 @@ public sealed partial class ShellWindow : Window
         // The stored theme is set before the window is shown (the window is activated after its construction).
         ApplyTheme(ThemeOf(Settings.Current.Theme));
         SetUnavailableText();
-        _ = LoadSpoolIconAsync();
+        // The Spools icon follows the theme in use: drawn when the window is laid out, and again at each theme change.
+        RootGrid.Loaded += (sender, args) => _ = LoadSpoolIconAsync();
+        RootGrid.ActualThemeChanged += (sender, args) => _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
         // The title bar holds the project commands: the window drags by its empty parts, and the caption buttons keep their room.
         ExtendsContentIntoTitleBar = true;
@@ -97,13 +103,15 @@ public sealed partial class ShellWindow : Window
         AutomationProperties.SetHelpText(item, reason);
     }
 
-    // Loads the SVG of the Spools icon from a memory stream.
+    // Loads the SVG of the Spools icon for the theme in use, from a memory stream. A load that ends after the theme changed
+    // is dropped: the load that the change started sets the icon.
     private async System.Threading.Tasks.Task LoadSpoolIconAsync()
     {
+        bool dark = IsDarkTheme();
         using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
         using (DataWriter writer = new DataWriter(stream.GetOutputStreamAt(0)))
         {
-            writer.WriteString(SpoolSvg);
+            writer.WriteString(SpoolSvg(dark));
             await writer.StoreAsync();
             await writer.FlushAsync();
             writer.DetachStream();
@@ -111,8 +119,12 @@ public sealed partial class ShellWindow : Window
         stream.Seek(0);
         SvgImageSource source = new SvgImageSource();
         await source.SetSourceAsync(stream);
-        SpoolsIcon.Source = source;
+        if (dark == IsDarkTheme())
+            SpoolsIcon.Source = source;
     }
+
+    // The theme in use: ElementTheme.Default follows Windows, so the actual theme is the one that counts.
+    private bool IsDarkTheme() => RootGrid.ActualTheme == ElementTheme.Dark;
 
     private void ProjectState_Changed(object? sender, EventArgs e)
     {

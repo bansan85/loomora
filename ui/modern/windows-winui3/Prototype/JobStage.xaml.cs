@@ -153,15 +153,16 @@ public sealed partial class JobStage : UserControl
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
         ApplyDrawingStyle();
-        SetSupportColour(null);
     }
 
     // Fills the support with its colour: the frame's background, "#rrggbb"; white when the text is not one (the core's default).
-    // The fill is drawn behind the picture, on the Composition tab and the Compute path (LayoutMode).
+    // The outline takes SupportStore.OutlineBrush of that colour, so it reads on the fill. The fill is drawn behind the picture
+    // (LayoutMode only). A page that does not call this draws no fill and the accent outline.
     public void SetSupportColour(string? hex)
     {
         Windows.UI.Color colour = ColourOf(hex) ?? Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
         SupportFill.Fill = new SolidColorBrush(colour);
+        SupportPath.Stroke = SupportStore.OutlineBrush(colour);
     }
 
     // The lines and colours of the drawings, from DrawingStyle, the same on every page. The support keeps the accent colour of
@@ -932,14 +933,14 @@ public sealed partial class JobStage : UserControl
             + " mm, y " + Millimetres(nail.Y + _offset.Y) + " mm");
     }
 
-    // A closed polyline of the stage (the support outline or the layout's shape), in mm from the centre of the support, or null
-    // when it has fewer than three points.
+    // A closed polygon of the stage (the support outline or the layout's shape), in mm from the centre of the support, or null
+    // when it has fewer than three points. Its area is filled, so the support fill covers it. A stroke ignores the fill.
     private Geometry? OutlineGeometry(SupportOutlineMm? outline)
     {
         if (outline == null || outline.Points.Count < 3)
             return null;
         IReadOnlyList<(double X, double Y)> points = outline.Points;
-        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = false };
+        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = true };
         for (int i = 1; i < points.Count; i++)
             figure.Segments.Add(new LineSegment { Point = ToStage(points[i].X, points[i].Y) });
         return new PathGeometry { Figures = new PathFigureCollection { figure } };

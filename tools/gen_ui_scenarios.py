@@ -1969,6 +1969,12 @@ def nails_back(count):
     return [{"invoke": "nails.back-button"} for _ in range(count)]
 
 
+# The nail plan is exported from the Nail positioning page, from the nails stored in a layout: the field matrix project has a
+# layout with no nail (Layout min) and one with nails (Layout typical, as in positioning-template-labels).
+NAILS_PLAN_PROJECT = MATRIX_FIXTURES[0]
+NAILS_PLAN_NO_NAILS = "Layout min"
+NAILS_PLAN_LAYOUT = "Layout typical"
+
 NAILS_SCENARIOS = (
     (
         "nails-tabs",
@@ -2365,79 +2371,70 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-zone-plan-pdf",
-        "US1 to US3 of spec 013, FR-003, FR-004, FR-016 to FR-018 and FR-020: the Export nail plan command is disabled with its "
-        "reason until the nails are generated and again after a change, A4 is the default paper, a cancelled save writes no file, "
-        "a saved plan is a file, and a failed save (a read-only folder, a locked file) names the failure, keeps the file it "
-        "could not replace and is announced as an error. The project keeps its bytes.",
+        "US1 to US3 of spec 013, FR-003, FR-004, FR-016 to FR-018 and FR-020, on the Nail positioning page: the Export nail plan "
+        "command is disabled when the chosen layout has no nails and enabled when it has some, A4 is the default paper, a cancelled "
+        "save writes no file, a saved plan is a file, and a failed save (a read-only folder, a locked file) names the failure, keeps "
+        "the file it could not replace and is announced as an error. The project keeps its bytes.",
         [
-            "fixture nails/nails-project.loomora, as in nails-tabs, and errors/locked.loomora (a copy of the basic reference, "
-            "written by python tools/gen_ui_scenarios.py --fixtures): the scenario locks the copy, so the export cannot replace it",
+            "fixture matrix/matrix.loomora (NAILS_PLAN_PROJECT), as in positioning-template-labels: its layout Layout min has no nail "
+            "(nail_count 0) and its layout Layout typical has nails. errors/locked.loomora (a copy of the basic reference, written by "
+            "python tools/gen_ui_scenarios.py --fixtures): the scenario locks the copy, so the export cannot replace it",
             "the folder errors/readonly-folder/ is created in the work directory by the runner from deny_write_folders: the "
             "current account is denied the creation of files in it, so the save into it is refused. The rule is removed when the "
             "run ends",
-            "quickstart 5: the scenario builds a composition on Circle 200 with a new zone, a picture and the Outline fill, as in "
-            "nails-build-new-zone, and reaches the Generate tab, where nails.export-plan-button sits beside Generate nails",
-            "FR-003 and US1 acceptance 1: with no nails, nails.export-plan-button is disabled and nails.export-plan-reason-text "
-            "reads \"Generate the nails first.\"",
-            "US2 acceptance 3: after Generate nails, with the name box still empty, nails.export-plan-button is enabled",
-            "FR-004: nails.plan-paper-combo reads A4 without being touched",
+            "The plan is on the Nail positioning page. positioning.nail-plan-button opens its view, which holds "
+            "positioning.plan-paper-combo, positioning.export-plan-button (Export nail plan (PDF)) and "
+            "positioning.export-plan-status-text. The layout is chosen on the overview (nails-positioning-layout-combo) before the "
+            "view opens, because the overview is hidden while the view is shown",
+            "FR-003 and US1 acceptance 1: with Layout min, which has no nails, positioning.export-plan-button is disabled. A disabled "
+            "command gives its reason as help text, which the scenario does not read",
+            "US2 acceptance 3, on this page: with Layout typical, positioning.export-plan-button is enabled",
+            "FR-004: positioning.plan-paper-combo reads A4 without being touched",
             "FR-017: the scenario picks no path (pick null) and presses the export: the save dialog is cancelled, no PDF and no "
             "temporary file is written, and the project keeps its bytes",
             "US1 acceptance 1: the export writes plan.pdf. expect_file without a check only passes when the file exists. The PDF "
             "structure is not checked: no expect_file check reads a PDF, so the owner or a later checker confirms it",
-            "FR-003 and US2 acceptance 2: after a change of the number of nails (nails.count-number), the export command is disabled "
-            "with the reason \"The nails are out of date. Generate them again.\". Generate nails enables it again",
-            "FR-018 and US3 acceptance 2: a failed export shows its status in nails.export-plan-status-text, which must contain the "
-            "word \"unchanged\" (the statement of what stayed unchanged). The wording of the reason and of the next step is fixed "
+            "FR-018 and US3 acceptance 2: a failed export shows its status in positioning.export-plan-status-text, which must contain "
+            "the word \"unchanged\" (the statement of what stayed unchanged). The wording of the reason and of the next step is fixed "
             "when the page is built, and the owner checks it",
-            "FR-018 and FR-017: a failed export is announced: nails.export-plan-status-text is an assertive live region after a "
+            "FR-018 and FR-017: a failed export is announced: positioning.export-plan-status-text is an assertive live region after a "
             "failure and a polite one after a success (expect_live reads the live setting, not the announcement)",
             "FR-017: the locked copy keeps its bytes after the failed export (errors/locked.loomora, same-bytes, after unlock)",
             "FR-016: the project keeps its bytes after every export of the scenario (expect_file same-bytes at the end)",
         ],
-        [NAILS_PATH, "errors/locked.loomora"],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
-            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-        ] + nails_next(1) + [
-            {"set": "nails.shape-combo", "value": "Circle"},
-        ] + nails_next(2) + [
-            {"set": "nails.fill-combo", "value": "Outline"},
-        ] + nails_next(2) + [
-            {"expect_disabled": "nails.export-plan-button", "timeout_ms": 10000},
-            {"expect": "nails.export-plan-reason-text", "value": "Generate the nails first."},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect_enabled": "nails.export-plan-button", "timeout_ms": 60000},
-            {"expect": "nails.plan-paper-combo", "value": "A4"},
+        [NAILS_PLAN_PROJECT, "errors/locked.loomora"],
+        open_steps(NAILS_PLAN_PROJECT) + [
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-positioning"},
+            {"set": "nails-positioning-layout-combo", "value": NAILS_PLAN_NO_NAILS, "timeout_ms": 10000},
+            {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
+            {"expect_disabled": "positioning.export-plan-button", "timeout_ms": 10000},
+            {"invoke": "positioning.plan-back-button", "timeout_ms": 10000},
+            {"set": "nails-positioning-layout-combo", "value": NAILS_PLAN_LAYOUT, "timeout_ms": 10000},
+            {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
+            {"expect_enabled": "positioning.export-plan-button", "timeout_ms": 60000},
+            {"expect": "positioning.plan-paper-combo", "value": "A4"},
             {"pick": None},
-            {"invoke": "nails.export-plan-button", "timeout_ms": 10000},
+            {"invoke": "positioning.export-plan-button", "timeout_ms": 10000},
             {"expect_no_file": "*.pdf"},
             {"expect_no_file": "*.tmp-*"},
             {"pick": "plan.pdf"},
-            {"invoke": "nails.export-plan-button", "timeout_ms": 60000},
+            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
             {"expect_file": "plan.pdf"},
-            {"expect_live": "nails.export-plan-status-text", "setting": "polite"},
-            {"go": "nails.tab-options"},
-            {"set": "nails.count-number", "value": 600},
-            {"go": "nails.tab-generate"},
-            {"expect_disabled": "nails.export-plan-button", "timeout_ms": 10000},
-            {"expect": "nails.export-plan-reason-text", "value": "The nails are out of date. Generate them again."},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect_enabled": "nails.export-plan-button", "timeout_ms": 60000},
+            {"expect_live": "positioning.export-plan-status-text", "setting": "polite"},
             {"pick": "errors/readonly-folder/plan.pdf"},
-            {"invoke": "nails.export-plan-button", "timeout_ms": 60000},
-            {"expect_live": "nails.export-plan-status-text", "setting": "assertive"},
-            {"expect": "nails.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
+            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
+            {"expect_live": "positioning.export-plan-status-text", "setting": "assertive"},
+            {"expect": "positioning.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
             {"expect_no_file": "errors/readonly-folder/*"},
             {"lock": "errors/locked.loomora"},
             {"pick": "errors/locked.loomora"},
-            {"invoke": "nails.export-plan-button", "timeout_ms": 60000},
-            {"expect_live": "nails.export-plan-status-text", "setting": "assertive"},
-            {"expect": "nails.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
+            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
+            {"expect_live": "positioning.export-plan-status-text", "setting": "assertive"},
+            {"expect": "positioning.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
             {"unlock": "errors/locked.loomora"},
             {"expect_file": "errors/locked.loomora", "check": "same-bytes"},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+            {"expect_file": NAILS_PLAN_PROJECT, "check": "same-bytes"},
         ],
     ),
 )

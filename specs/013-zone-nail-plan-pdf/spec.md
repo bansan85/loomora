@@ -20,9 +20,9 @@
 
 ## Scope
 
-The Nails page exports the nail plan of the zone on screen as a PDF file. The plan is drawn at actual size on A4 or A3 sheets. Each nail is drawn with its diameter and carries its number. The sheets also show the zone outline, a centring crosshair and registration marks, so a person can print them and lay them on the support to place the nails.
+The Nail positioning page exports the nail plan of the zone of the layout chosen on the page as a PDF file. The plan is drawn at actual size on A4 or A3 sheets. Each nail is drawn with its diameter and carries its number. The sheets also show the zone outline, a centring crosshair and registration marks, so a person can print them and lay them on the support to place the nails.
 
-**Included**: the export command on the Nails page, the paper size choice, the numbered nail plan at actual size, the tiling of plans larger than one sheet, the caption of each sheet, the numbers and the centring crosshair on the sheets of the Positioning template, the refusal and reason rules, and the file save.
+**Included**: the export command on the Nail positioning page, the paper size choice, the numbered nail plan at actual size, the tiling of plans larger than one sheet, the caption of each sheet, the numbers and the centring crosshair on the sheets of the Positioning template, the refusal and reason rules, and the file save.
 
 **Not included**:
 
@@ -41,15 +41,15 @@ The Nails page exports the nail plan of the zone on screen as a PDF file. The pl
 |---|---|
 | `core/src/exports/` (PDF writer and nail template) | Adds the nail numbers and the centring crosshair to every sheet of the nail template, which serves the nail plan and the Positioning template. Adds the zone name to the nail plan sheets only. |
 | Positioning template (spec 004, FR-026) and its export tests in `core/tests/exports/` | Its sheets gain the numbers and the crosshair. The export tests that compare its sheets are updated, and the change is reported. |
-| Requirements §8.1 and §12 | §8.1: the nail plan export. §12: the export command of the Nails page. |
-| `tests/ui/automation-ids.md` and the UI scenarios of the Nails page | Gain the export command and its reason text. |
+| Requirements §8.1 and §12 | §8.1: the nail plan export and its command on the Nail positioning page. §12: points to §8.1. |
+| `tests/ui/automation-ids.md` and the UI scenarios of the Nail positioning page | Gain the export command. The Nails page loses it. |
 | Legacy UIs that call `loomora_export_pdf_template` (checked in validation) | Their template output changes too, and their tests of that export are updated when they call it. |
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Export the numbered plan at actual size (Priority: P1)
 
-A person has generated the nails of a composition on the Nails page. They choose the paper size, save the nail plan as a PDF, print it at 100 % and lay the sheets on the support to place the nails.
+A person has generated the nails of a composition on the Nails page. On the Nail positioning page they open the Nail plan view, choose the paper size, save the nail plan as a PDF, print it at 100 % and lay the sheets on the support to place the nails.
 
 **Why this priority**: this is the whole request. Without it, the person cannot place the nails from a printed plan.
 
@@ -57,7 +57,7 @@ A person has generated the nails of a composition on the Nails page. They choose
 
 **Acceptance Scenarios**:
 
-1. **Given** generated nails and the paper size A4, **When** the person exports the plan and saves the file, **Then** a PDF is written with one sheet per tile, and each nail is drawn with its diameter at its position and carries its number.
+1. **Given** a layout with stored nails chosen on the Nail positioning page and the paper size A4, **When** the person exports the plan and saves the file, **Then** a PDF is written with one sheet per tile, and each nail is drawn with its diameter at its position and carries its number.
 2. **Given** a zone larger than one A4 sheet, **When** the plan is exported, **Then** the sheets follow FR-010 and FR-011: the overlap, the print margin, the registration marks and the caption of each sheet.
 3. **Given** the plan printed at 100 % without fit-to-page, **When** the person measures the zone outline, **Then** the measure matches the zone size within 0.5 mm.
 4. **Given** the same generated nails exported twice, **When** the two files are compared, **Then** they are identical.
@@ -74,9 +74,9 @@ The person sees the export command for the zone at all times on the Nails page. 
 
 **Acceptance Scenarios**:
 
-1. **Given** a composition with no generated nails, **When** the person looks at the export command, **Then** it is disabled and the page says "Generate the nails first."
-2. **Given** generated nails, **When** the person changes any value, **Then** the export command is disabled and the page says "The nails are out of date. Generate them again."
-3. **Given** generated nails and no composition name, **When** the person looks at the export command, **Then** it is enabled, because the plan does not need a name.
+1. **Given** a layout with no nails, **When** the person looks at the export command on the Nail positioning page, **Then** it is disabled.
+2. **Given** a layout with nails, **When** the person chooses it on the Nail positioning page, **Then** the export command is enabled.
+3. **Given** a layout with nails and no composition name, **When** the person looks at the export command, **Then** it is enabled, because the plan does not need a name.
 
 ---
 
@@ -125,9 +125,9 @@ A person prints the nail template of a result on the Positioning page. Each nail
 
 ### Functional Requirements
 
-- **FR-001**: The Nails page MUST offer an export command for the nail plan of the zone of the composition on screen.
-- **FR-002**: The export command MUST be enabled when the nails of the current values have been generated. It MUST NOT require a composition name or a save.
-- **FR-003**: When the export command is disabled, the page MUST show its reason next to it: "Generate the nails first." when no nails exist, or "The nails are out of date. Generate them again." when a value changed after Generate nails.
+- **FR-001**: The Nail positioning page MUST offer an export command for the nail plan of the layout the page exports from: the layout chosen on the page, or the layout of the first result when none is chosen.
+- **FR-002**: The export command MUST be enabled when that layout has stored nails and the project can be exported (saved, with no unsaved changes, no operation running). It MUST NOT require a composition name.
+- **FR-003**: When the export command is disabled, the command MUST give its reason as its help text, with no reason text beside it: "The layout chosen above has no nail to draw on the plan." when the layout has no nails, or the reason of the project otherwise.
 - **FR-004**: Before the file is written, the person MUST choose the paper size, A4 or A3. A4 is the default.
 - **FR-005**: The plan MUST be drawn at actual size (1:1): one millimetre of the zone is one millimetre on the printed sheet.
 - **FR-006**: Each nail MUST be drawn as a circle at its position, with its stored diameter.

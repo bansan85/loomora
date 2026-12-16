@@ -34,6 +34,12 @@ internal sealed record SupportItem(uint Id, string Name, bool Is3D, ShapeSpec Sp
     // Outline for the list thumbnail (48 px), from the stored polyline. A 3D frame has no preview.
     public PointCollection? Outline => Is3D ? null : SupportPoints.Fit(StoredOutline, 48);
 
+    // The thumbnail fills the outline with the colour of the support, and strokes it as the thumbnails of the Nails page do
+    // (SupportStore.OutlineBrush).
+    public Brush OutlineFill => Swatch.Of(Background);
+
+    public Brush OutlineStroke => SupportStore.OutlineBrush(Swatch.Of(Background).Color);
+
     // The "…" button of the row: a 3D support has no action, so its button is disabled, with the reason as help text.
     public bool CanEdit => !Is3D;
 

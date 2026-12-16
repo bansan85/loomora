@@ -344,14 +344,20 @@ internal static unsafe class SupportStore
         return Contrast(background, 0) >= Contrast(background, 1) ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
     }
 
-    // The brush of the outline of a support of colour `fill`: the accent brush of the theme when it reads on the fill, else
-    // black or white.
+    // The colour of the outline of a support of colour `fill`: the accent colour when it reads on the fill, else black or white.
+    internal static Windows.UI.Color OutlineColour(Windows.UI.Color fill, Windows.UI.Color accent) =>
+        Reads(fill, accent) ? accent : Contrasting(fill);
+
+    // The brush of the outline of a support of colour `fill`: the accent brush of the theme when it is the outline colour, so that
+    // it follows a change of theme, else a brush of black or white.
     public static Microsoft.UI.Xaml.Media.Brush OutlineBrush(Windows.UI.Color fill)
     {
         var accent = (Microsoft.UI.Xaml.Media.Brush)Microsoft.UI.Xaml.Application.Current.Resources["AccentFillColorDefaultBrush"];
-        if (accent is Microsoft.UI.Xaml.Media.SolidColorBrush solid && Reads(fill, solid.Color))
-            return accent;
-        return new Microsoft.UI.Xaml.Media.SolidColorBrush(Contrasting(fill));
+        if (accent is not Microsoft.UI.Xaml.Media.SolidColorBrush solid)
+            return new Microsoft.UI.Xaml.Media.SolidColorBrush(Contrasting(fill));
+        Windows.UI.Color line = OutlineColour(fill, solid.Color);
+        bool accentLine = line.R == solid.Color.R && line.G == solid.Color.G && line.B == solid.Color.B;
+        return accentLine ? accent : new Microsoft.UI.Xaml.Media.SolidColorBrush(line);
     }
 
     // The relative luminance of a colour (WCAG 2), in 0 to 1.

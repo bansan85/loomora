@@ -34,7 +34,7 @@ internal static unsafe class SpoolItems
     // The opacity is 0.4 because at 1 one layer blocks the light and a photograph draws no string (ADR 0040).
     internal const string NewColour = "#000000";
     internal const double NewOpacity = 0.4;
-    internal const double NewDiameterMm = 0.1;
+    internal const double NewDiameterMm = 0.3;
     internal const double NewLengthMetres = 1000;
 
     private static readonly JsonSerializerOptions Options = new JsonSerializerOptions

@@ -1,6 +1,6 @@
 # Contract: Nail template with numbers and outline
 
-**Scope**: the C function that writes the nail template and the nail plan, the change of `loomora_export_pdf_template`, and the command of the Nails page. The header is `core/include/loomora_export.h`. The contract is additive: `LOOMORA_ABI_VERSION` stays 1.
+**Scope**: the C function that writes the nail template and the nail plan, the change of `loomora_export_pdf_template`, and the command of the Nail positioning page. The header is `core/include/loomora_export.h`. The contract is additive: `LOOMORA_ABI_VERSION` stays 1.
 
 ## 1. C API
 
@@ -47,24 +47,23 @@ The bytes already handed to the sink are not taken back: the caller discards the
 
 `loomora_export_pdf_template` keeps its signature. It writes the same document as `loomora_export_nail_template` with no labels and no shape (both use the same writer), so its output gains the numbers (identifiers) and the crosshair. This is an output change, documented here and in the requirements §8.1. Its tests change with it.
 
-## 2. Nails page command (WinUI 3)
+## 2. Nail positioning command (WinUI 3)
 
 | Item | Value |
 |------|-------|
-| Automation id | `nails.export-plan-button` (Button) |
-| Reason text | `nails.export-plan-reason-text` (TextBlock): the reason of FR-003, or empty when the command is enabled |
-| Paper combo | `nails.plan-paper-combo` (ComboBox, items A4 and A3, A4 by default) |
+| Opening | `positioning.nail-plan-button` (Button, "Nail plan") in the overview, next to Nail template. Its view holds the paper, the command and the status text |
+| Automation id | `positioning.export-plan-button` (Button) |
+| Help text when disabled | the reason: "The layout chosen above has no nail to draw on the plan." when the layout has no nails, else the reason of the session (no project, not saved, unsaved changes, an operation running) |
+| Paper combo | `positioning.plan-paper-combo` (ComboBox, items A4 and A3, A4 by default) |
 | Label | Export nail plan (PDF) |
-| Enabled | when the page holds the nails of its last successful Generate nails for the values shown. No name and no save are needed. |
-| Reason when disabled, no nails | "Generate the nails first." |
-| Reason when disabled, nails out of date | "The nails are out of date. Generate them again." |
+| Enabled | when the layout the page exports from has stored nails and the project can be exported. No name is needed. |
 | Paper choice | A4 (default) or A3, before the save dialog |
 | Save | the partial-file save of `PrintExport.cs`. The destination is replaced only on success |
 | Cancel | stops the export. No file is written, and the project is unchanged |
-| Status text | `nails.export-plan-status-text` (TextBlock): a live region. Polite for progress, success and a cancel, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
+| Status text | `positioning.export-plan-status-text` (TextBlock): a live region. Polite for progress, success and a cancel, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
 | Errors | shown with the reason, what stayed unchanged and the next step (spec 004, FR-037) |
 
-The page passes the `ZoneDraft` of the zone, the nails of its last Generate nails, their labels, and the paper choice. The labels of a stored zone are read through the session method `StoredNailLabels`, which calls `loomora_layout_nail_label`. They are `NULL` for a zone that is not stored yet and for a picture-dependent fill, whose nails are not stored. The session builds `shape_json` from the zone draft (`Prototype.SupportStore.ShapeJson(spec, null)` with `spec = NailsSession.ShapeOf(zone)`, as the placement request does) and refuses a null shape. It passes margin 5 mm and overlap 10 mm in the options, scale 100, and the zone name.
+The page reads the nails of the layout (`CompositionStage.ReadNailsAsync`), their labels (`StoredNailLabels`, which calls `loomora_layout_nail_label`) and the shape of its zone (`ProjectSession.ZoneShapeJsonAsync`: the stored shape of the layout, as `SupportStore.ShapeJson` writes it). A layout with no stored shape gives no plan, and the status text says so. The labels are `NULL` for a nail without one. The page passes the layout as the `NailSource` of the export and the `ZonePlan` (nails, labels, shape JSON, layout name) to `ExportZonePlanAsync`, which refuses the export as the other nail exports do. It passes margin 5 mm and overlap 10 mm in the options, and scale 100.
 
 ## 3. Positioning template
 

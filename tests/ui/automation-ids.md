@@ -300,10 +300,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
 | TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, of Generate nails or of Save, shown beside the control that caused it. It also shows the notice of a fill set to Outline |
 | TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
-| Button "Export nail plan (PDF)" (Nails page) | `nails.export-plan-button` | Button | Export nail plan (PDF). Enabled when the nails of the current values are generated, with no name needed |
-| TextBlock (Nails page) | `nails.export-plan-reason-text` | Text | Empty when the export is enabled. Otherwise the reason: "Generate the nails first." when there are no nails, or "The nails are out of date. Generate them again." when the values changed |
-| ComboBox (Nails page) | `nails.plan-paper-combo` | ComboBox | Paper of the nail plan: A4 (selected by default) or A3 |
-| TextBlock (live region, Polite, Assertive for a refusal or a failure) | `nails.export-plan-status-text` | Text | Outcome of the last export: progress, success, a refusal or a failure. Refusals and failures give their reason, what stayed unchanged and the next step |
 
 ## Compute path (`compute.`)
 
@@ -438,6 +434,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 |---------|----|------|-----------------|
 | ComboBox "Nail layout" | `nails-positioning-layout-combo` | ComboBox | Nail layout (the layout of the first result when none is chosen) |
 | Button "Nail template" | `positioning.nail-template-button` | Button | Nail template |
+| Button "Nail plan" | `positioning.nail-plan-button` | Button | Nail plan (opens the view of the nail plan) |
 | Button "Nail files" | `positioning.nail-files-button` | Button | Nail files |
 | Button "Augmented reality" | `positioning.augmented-reality-button` | Button | Augmented reality |
 | Button "Back to Nail positioning" | `positioning.template-back-button` | Button | Back to Nail positioning |
@@ -459,6 +456,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 | RadioButton "Drilling G-code" | `positioning.drilling-g-code-radio` | RadioButton | Drilling G-code |
 | TextBox `NailFeedBox` | `positioning.nail-feed-box` | Edit | Feed rate |
 | Button "Export nail file" | `positioning.export-nail-file-button` | Button | Export nail file |
+| Button "Back to Nail positioning" (nail plan view) | `positioning.plan-back-button` | Button | Back to Nail positioning |
+| ComboBox "Paper of the nail plan" | `positioning.plan-paper-combo` | ComboBox | Paper of the nail plan: A4 (selected by default) or A3 |
+| Button "Export nail plan (PDF)" | `positioning.export-plan-button` | Button | Export nail plan (PDF). Enabled when the chosen layout has nails and the project can be exported; a disabled button gives its reason as help text |
+| TextBlock (live region, Polite, Assertive for a refusal or a failure) | `positioning.export-plan-status-text` | Text | Outcome of the last export: progress, success, a refusal or a failure. Refusals and failures give their reason, what stayed unchanged and the next step |
 | Button "Back to Nail positioning" | `positioning.ar-back-button` | Button | Back to Nail positioning |
 | InfoBar "Planned notice" | `positioning.planned-notice` | Group | Planned notice |
 | TextBox "Marker side, millimetres" | `positioning.marker-side-millimetres-box` | Edit | Marker side, millimetres |

@@ -11,8 +11,9 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// The Nail positioning page (spec 004, T081): the nail template (a PDF file, or printed on a local printer) and the
-// nail files, bound to the open project through Session/PrintExport.cs and to the system through Services/Printing.cs.
+// The Nail positioning page (spec 004, T081): the nail template (a PDF file, or printed on a local printer), the nail
+// files and the nail plan (spec 013, PositioningPage.Plan.cs), bound to the open project through Session/PrintExport.cs
+// and to the system through Services/Printing.cs.
 // The augmented reality group is unavailable in this version (T088): each of its controls is shown disabled with the
 // reason of the feature, and no control opens its view or the placement session window. The nail layout chosen in the
 // overview (LayoutBox) is the layout the exports are made from; with none chosen, the layout of the first result is.
@@ -100,6 +101,8 @@ public sealed partial class PositioningPage : Page
 
     private void OpenNailFiles_Click(object sender, RoutedEventArgs e) => ShowOnly(NailFilesPanel);
 
+    private void OpenPlan_Click(object sender, RoutedEventArgs e) => ShowOnly(PlanPanel);
+
     private void Back_Click(object sender, RoutedEventArgs e) => ShowOnly(OverviewPanel);
 
     // One view at a time, as in a wizard: the chosen view replaces the overview.
@@ -108,6 +111,7 @@ public sealed partial class PositioningPage : Page
         OverviewPanel.Visibility = Visibility.Collapsed;
         TemplatePanel.Visibility = Visibility.Collapsed;
         NailFilesPanel.Visibility = Visibility.Collapsed;
+        PlanPanel.Visibility = Visibility.Collapsed;
         // The augmented reality group is shown with the overview (disabled), and hidden while another view is shown.
         ArPanel.Visibility = shown == OverviewPanel ? Visibility.Visible : Visibility.Collapsed;
         shown.Visibility = Visibility.Visible;
@@ -129,9 +133,10 @@ public sealed partial class PositioningPage : Page
     }
 
     // The states of the controls. Print is disabled with its reason when no PDF program is installed (the PDF file
-    // choice and Export PDF stay) or when the system lists no printer. Export PDF and the nail files are disabled with
-    // the reason of the session when the project cannot give a nail source (no project, unsaved changes, no result on
-    // a 2D support, an operation running). Each disabled control gives its reason as help text.
+    // choice and Export PDF stay) or when the system lists no printer. Export PDF, the nail files and the nail plan are
+    // disabled with the reason of the session when the project cannot give a nail source (no project, unsaved changes, no
+    // result on a 2D support, an operation running). The nail plan is also disabled when the layout has no nail. Each
+    // disabled control gives its reason as help text.
     private void ApplyState()
     {
         if (_applying)
@@ -140,7 +145,7 @@ public sealed partial class PositioningPage : Page
         try
         {
             // The layout list follows the project; the layout chosen on the page is the source when there is one.
-            FillLayouts();
+            IReadOnlyList<LayoutInfo> layouts = FillLayouts();
             _source = LayoutBox.SelectedItem is LayoutInfo layout
                 ? NailExports.ForLayout(Session, layout.Id)
                 : NailExports.FirstTwoDimensional(Session);
@@ -163,6 +168,12 @@ public sealed partial class PositioningPage : Page
 
             ExportNailButton.IsEnabled = exportReason == null;
             AutomationProperties.SetHelpText(ExportNailButton, exportReason ?? "Exports the nail file chosen above.");
+
+            // The plan is drawn from the stored nails of the layout the page exports from: a layout without nails has none.
+            bool hasNails = layouts.Any(candidate => candidate.Id == _source?.Layout && candidate.NailCount > 0);
+            string? planReason = exportReason ?? (hasNails ? null : NoNailsHelp);
+            ExportPlanButton.IsEnabled = planReason == null;
+            AutomationProperties.SetHelpText(ExportPlanButton, planReason ?? PlanHelp);
         }
         finally
         {
@@ -173,13 +184,14 @@ public sealed partial class PositioningPage : Page
     private void LayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyState();
 
     // The 2D nail layouts of the project, as the Nail layouts page lists them (LayoutStore). The layout chosen stays chosen
-    // while the project still has it.
-    private void FillLayouts()
+    // while the project still has it. Returns the list shown.
+    private IReadOnlyList<LayoutInfo> FillLayouts()
     {
         uint? keep = (LayoutBox.SelectedItem as LayoutInfo)?.Id;
         IReadOnlyList<LayoutInfo> layouts = TwoDimensionalLayouts();
         LayoutBox.ItemsSource = layouts;
         LayoutBox.SelectedItem = layouts.FirstOrDefault(layout => layout.Id == keep);
+        return layouts;
     }
 
     private static IReadOnlyList<LayoutInfo> TwoDimensionalLayouts()

@@ -98,7 +98,7 @@ public sealed partial class NailsPage : Page
     // The seed of the composition: drawn for a new one, read from a stored one (ADR 0034). Runs and saves send it unchanged.
     private string _seed = NewSeed();
 
-    // The nails of the last successful run. A change keeps them, so the export reason can say they are out of date. Null when none.
+    // The nails of the last successful run. A change keeps them. Null when none.
     private List<LayoutNailMm>? _runNails;
 
     // The nails of the run while they match the values shown, otherwise null.
@@ -390,7 +390,7 @@ public sealed partial class NailsPage : Page
         ShowPicture();
     }
 
-    // A change of a value: the nails of the last run no longer match it, so Save and the export are off until the next run.
+    // A change of a value: the nails of the last run no longer match it, so Save is off until the next run.
     private void Changed()
     {
         _generated = false;
@@ -399,7 +399,7 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
-    // Shows the number boxes: the stored count, nail diameter and minimum distance of a composition, or the defaults of a new one.
+    // Shows the number boxes and the name: the stored values of a composition, or the defaults of a new one (a free name).
     private void ShowNumbers(CompositionSummary? composition)
     {
         ResetZoneDefaults();
@@ -408,7 +408,7 @@ public sealed partial class NailsPage : Page
             CountBox.Value = composition?.Count ?? DefaultCount;
             NailDiameterBox.Value = composition?.DiameterMm ?? DefaultDiameterMm;
             MinDistanceBox.Value = composition?.MinDistanceMm ?? DefaultMinDistanceMm;
-            NameBox.Text = composition?.Name ?? string.Empty;
+            NameBox.Text = composition?.Name ?? DefaultCompositionName(_compositions.Select(item => item.Name));
         });
     }
 
@@ -454,7 +454,6 @@ public sealed partial class NailsPage : Page
         NextButton.IsEnabled = _wizardOpen && !_busy && _tab != Tab.Generate;
         AddButton.IsEnabled = !_busy && !_wizardOpen && Session.HasProject;
         DeleteZoneButton.IsEnabled = !_busy && !_wizardOpen && ZoneList.SelectedItem is NailsRow;
-        ApplyExportPlanState();
         StorageText.Text = StorageNote(_fill);
     }
 
