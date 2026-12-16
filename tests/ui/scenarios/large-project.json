@@ -32,6 +32,8 @@
     {"invoke": "nails.add-button", "timeout_ms": 30000},
     {"set": "nails.support-combo", "value": "Large frame", "timeout_ms": 30000},
     {"set": "nails.image-combo", "value": "No picture"},
+    {"go": "nails.tab-picture"},
+    {"go": "nails.tab-zone"},
     {"set": "nails.zone-combo", "value": "Grid of 100000 nails, used by 0 compositions", "timeout_ms": 30000},
     {"expect": "nails.zone-combo", "value": "Grid of 100000 nails, used by 0 compositions", "timeout_ms": 30000},
     {"go": "shell.nav-workshop"},
