@@ -1943,7 +1943,6 @@ NAILS_SHAPE_FIELDS = (("Circle", ("nails.zone-diameter-number",)),
                       ("Drop", ("nails.zone-width-number", "nails.zone-height-number")),
                       ("Star", ("nails.zone-width-number", "nails.zone-height-number")),
                       ("Clover", ("nails.zone-width-number", "nails.zone-height-number")),
-                      ("Clover with a central disk", ("nails.zone-width-number", "nails.zone-height-number")),
                       ("Crescent moon", ("nails.zone-width-number", "nails.zone-height-number")))
 NAILS_SIZE_FIELDS = ("nails.zone-diameter-number", "nails.zone-side-number", "nails.zone-width-number",
                      "nails.zone-height-number")
@@ -2073,10 +2072,10 @@ NAILS_SCENARIOS = (
         "this scenario. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 2 and FR-007: a new zone on Square 50 takes one of the twelve shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Clover with a central disk, Crescent moon and CSV coordinates. The scenario chooses the eleven shapes it can choose, by their accessible names. The order and the thumbnails are checked by the owner",
+            "quickstart 2 and FR-007: a new zone on Square 50 takes one of the eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. The scenario chooses the eleven shapes it can choose, by their accessible names. The order and the thumbnails are checked by the owner",
             "FR-007 and quickstart 2: CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version. The runner cannot choose a disabled entry, so the owner checks it",
-            "FR-008: Circle shows one size field, the diameter (nails.zone-diameter-number), and Square shows its side (nails.zone-side-number). Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover, Clover with a central disk and Crescent moon show a width and a height (nails.zone-width-number, nails.zone-height-number). The zone offset x and y (nails.zone-offset-x-number, nails.zone-offset-y-number) stay enabled for each shape",
-            "FR-009: the core accepts a zone of each of the twelve shapes, and the nails of a zone lie inside its outline. The core tests (T002) cover it, not this scenario",
+            "FR-008: Circle shows one size field, the diameter (nails.zone-diameter-number), and Square shows its side (nails.zone-side-number). Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover and Crescent moon show a width and a height (nails.zone-width-number, nails.zone-height-number). The zone offset x and y (nails.zone-offset-x-number, nails.zone-offset-y-number) stay enabled for each shape",
+            "FR-009: the core accepts a zone of each of the eleven shapes, and the nails of a zone lie inside its outline. The core tests (T002) cover it, not this scenario",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
         [NAILS_PATH],

@@ -27,7 +27,7 @@ internal static unsafe class SupportStore
     {
         ("Circle", "circle"), ("Ellipse", "ellipse"), ("Rectangle", "rectangle"), ("Square", "square"),
         ("Regular polygon", "regular_polygon"), ("Heart", "heart"), ("Drop", "drop"), ("Star", "star"),
-        ("Clover", "clover"), ("Clover with a central disk", "clover_disk"), ("Crescent moon", "crescent"), (FreeSilhouette, "free"),
+        ("Clover", "clover"), ("Crescent moon", "crescent"), (FreeSilhouette, "free"),
     };
 
     // ---- reading the frames ----
@@ -174,8 +174,7 @@ internal static unsafe class SupportStore
                 OffsetPercent: Number(parameters, "offset_percent") ?? d.OffsetPercent,
                 CornerPercent: Number(parameters, "corner_percent") ?? d.CornerPercent,
                 Exponent: Number(parameters, "exponent") ?? d.Exponent,
-                PetalWidthPercent: Number(parameters, "petal_width_percent"),
-                DiscPercent: Number(parameters, "disc_percent") ?? d.DiscPercent);
+                PetalWidthPercent: Number(parameters, "petal_width_percent"));
             if (name == FreeSilhouette)
                 polyline = Polyline(parameters, "polyline") ?? (stored.Length >= 6 ? stored : null);
             return new ShapeSpec(name, w, h, d);
@@ -404,12 +403,9 @@ internal static unsafe class SupportStore
                 writer.WriteNumber("inner_percent", d.InnerPercent);
                 break;
             case "Clover":
-            case "Clover with a central disk":
                 writer.WriteNumber("petals", d.Petals);
                 if (d.PetalWidthPercent is double petalWidth)
                     writer.WriteNumber("petal_width_percent", petalWidth);
-                if (spec.Shape == "Clover with a central disk")
-                    writer.WriteNumber("disc_percent", d.DiscPercent);
                 break;
             case "Crescent moon":
                 writer.WriteNumber("crescent_percent", d.CrescentPercent);

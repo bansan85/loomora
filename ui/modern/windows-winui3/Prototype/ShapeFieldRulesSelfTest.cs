@@ -17,10 +17,10 @@ internal static class ShapeFieldRulesSelfTest
         CheckCloverShapes(failures);
     }
 
-    // The two clovers take the fewest and the most petals. "Clover with a central disk" is the token clover_disk of the module.
+    // The clover takes the fewest and the most petals.
     private static void CheckCloverShapes(List<string> failures)
     {
-        foreach (string shape in new[] { "Clover", "Clover with a central disk" })
+        foreach (string shape in new[] { "Clover" })
         {
             foreach (int petals in new[] { 3, 20 })
             {
@@ -28,8 +28,8 @@ internal static class ShapeFieldRulesSelfTest
                        shape + ": the module must take " + petals + " petals");
             }
         }
-        Expect(failures, NailsSession.ShapeNameOf("clover_disk") == "Clover with a central disk",
-               "the token clover_disk must be named Clover with a central disk");
+        Expect(failures, Array.IndexOf(NailsSession.ZoneShapes, "clover_disk") < 0,
+               "the removed token clover_disk is not a zone shape");
     }
 
     // A field with a bound the module takes: the bound is accepted and a value beyond it is refused. The offset of a crescent
@@ -47,7 +47,6 @@ internal static class ShapeFieldRulesSelfTest
             new BoundCase("inner_percent", ShapeFieldRules.InnerPercent, v => new ShapeSpec("Star", 200, 200, new ShapeDetails(InnerPercent: v)), true),
             new BoundCase("petals", ShapeFieldRules.Petals, v => new ShapeSpec("Clover", 200, 200, new ShapeDetails(Petals: (int)v)), true),
             new BoundCase("petal_width_percent", ShapeFieldRules.PetalWidthPercent, v => new ShapeSpec("Clover", 200, 200, new ShapeDetails(PetalWidthPercent: v)), true),
-            new BoundCase("disc_percent", ShapeFieldRules.DiscPercent, v => new ShapeSpec("Clover with a central disk", 200, 200, new ShapeDetails(DiscPercent: v)), true),
             new BoundCase("crescent_percent", ShapeFieldRules.CrescentPercent, v => new ShapeSpec("Crescent moon", 200, 200, new ShapeDetails(CrescentPercent: v, OffsetPercent: 95)), true),
             new BoundCase("offset_percent", ShapeFieldRules.OffsetPercent, v => new ShapeSpec("Crescent moon", 200, 200, new ShapeDetails(CrescentPercent: 100, OffsetPercent: v)), false),
             new BoundCase("corner_percent", ShapeFieldRules.CornerPercent, v => new ShapeSpec("Rectangle", 200, 200, new ShapeDetails(CornerPercent: v)), true),
