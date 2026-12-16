@@ -180,10 +180,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button "…" of a row | `supports.support<N>-actions-button` | Button | Edit or remove <name of the support> (`<N>` is the identifier of the support; disabled with the reason of `support.3d` as help text for a 3D support) |
 | MenuFlyoutItem "Edit…" (row menu, created in code) | `supports.edit-menu-item` | MenuItem | Edit (opens the editor of the support, read-only in a light project) |
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
-| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support, shown as + (opens the kind menu below; tooltip Add support) |
-| MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the shape picker of a new support, `supports.shape-picker`) |
-| MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
-| ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by 2D, replaces the list while it is open) |
+| Button "Add support" | `supports.add-support-button` | Button | Add support, shown as + (opens the shape picker of a new 2D support, `supports.shape-picker`; tooltip Add support) |
+| Button "3D" | `supports.3d-button` | Button | 3D, beside +, disabled with the reason of `support.3d` as help text (3D supports are planned) |
+| ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by +, replaces the list while it is open) |
 | Button "Back to the supports" (of the picker) | `supports.shape-picker-back-button` | Button | Back to the supports (returns to the list) |
 | ItemsControl `ShapeTiles` | `supports.shape-picker-grid` | Group | Shapes of a new support (one tile per shape, in the order of the shape box). Each tile has the Tag `window` and its English shape name as CommandParameter |
 | Button tile "Circle" | `supports.shape-circle` | Button | Circle (opens the editor of a new support on this shape) |
@@ -566,7 +565,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `SidesBox` | `shape.sides-number` | Spinner/Edit | Sides |
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
-| NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (2 to 20) |
+| NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (3 to 20) |
+| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; clover and clover with a central disc) |
+| NumberBox `DiscBox` | `shape.disc-number` | Spinner/Edit | Central disc radius (% of the radius, 1 to 99; clover with a central disc) |
 | NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
