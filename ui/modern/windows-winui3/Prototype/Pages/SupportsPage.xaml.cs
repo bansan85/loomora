@@ -85,7 +85,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         // Reading a CSV file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
         Unavailable.Apply(ChooseCsvButton, "support.csv");
         // A 3D support is planned: the 3D item of Add support is shown disabled, with the reason as its help text.
-        Unavailable.Apply(Add3DMenuItem, "support.3d");
+        Unavailable.Apply(Add3DButton, "support.3d");
         // The CSV coordinates tile of the picker: disabled, with the same reason as its help text.
         Unavailable.Apply(CsvShapeTile, "support.csv");
         SupportList.ItemsSource = _supports;
@@ -146,7 +146,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private void ApplyReadOnly()
     {
         string? reason = ReadOnly.Apply(AddSupportButton, Session);
-        ReadOnly.Apply(Add2DMenuItem, Session);
         SupportPreview.ReadOnly = reason != null;
         ReadOnly.Apply(NameBox, Session);
         ReadOnly.Apply(ColourButton, Session, ColourHelp);
@@ -239,7 +238,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         }
     }
 
-    // The 2D item of Add support (the 3D one is disabled): the picker of the shape of the new support.
+    // The + button (Add support) opens the picker of the shape of a new 2D support. The 3D button beside it is disabled.
     private void AddSupport_Click(object sender, RoutedEventArgs e) => ShowPicker();
 
     // A tile of the picker: an editor of a new support on its shape.

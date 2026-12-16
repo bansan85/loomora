@@ -9,9 +9,8 @@
   "steps": [
     {"invoke": "home.new-project-button", "timeout_ms": 10000},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
-    {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000},
-    {"invoke": "supports.add-support-menu-button"},
-    {"invoke": "supports.2d-menu-item"},
+    {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+    {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
     {"invoke": "supports.shape-clover-disk", "timeout_ms": 10000},
     {"expect": "supports.save-support-button", "timeout_ms": 10000},

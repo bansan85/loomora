@@ -61,6 +61,6 @@
     {"invoke": "home.new-project-button"},
     {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
     {"expect_enabled": "shell.nav-project"},
-    {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000}
+    {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000}
   ]
 }

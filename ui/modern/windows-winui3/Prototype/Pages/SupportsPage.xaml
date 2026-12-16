@@ -7,8 +7,8 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
-        <!-- The outline of a support is solid, in the accent colour, 2 px: the same line as the editor's preview and as the Nail layouts
-             pages (DrawingStyle.SupportThickness; XAML cannot read that constant, so the value is kept equal to it). -->
+        <!-- The outline of a support is solid, in the accent colour, 2 px, and has no fill: the same line as the editor's preview
+             (DrawingStyle.SupportThickness; XAML cannot read that constant, so the value is kept equal to it). -->
         <DataTemplate x:Key="SupportItemTemplate">
             <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
@@ -21,9 +21,7 @@
                     <Canvas.Clip>
                         <RectangleGeometry Rect="0,0,48,48" />
                     </Canvas.Clip>
-                    <!-- The support is filled with its colour; its outline is the accent colour, or black or white when the accent does not read on it. -->
-                    <Polygon Points="{Binding Outline}" Stroke="{Binding OutlineBrush}"
-                             StrokeThickness="2" Fill="{Binding FillBrush}" />
+                    <Polygon Points="{Binding Outline}" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -70,29 +68,22 @@
                  AutomationProperties.AutomationId="supports.read-only-notice" />
 
         <!-- The list of supports. A click on a row opens its editor, and the "…" button of a row opens its menu (Edit and Remove).
-             Add support asks for the kind, and 2D opens the shape picker. -->
+             + opens the shape picker of a new 2D support. 3D is planned: its button is disabled, with the reason as its help text. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="The nails sit on a support, and a project holds several."
                            Style="{StaticResource Lead}" />
 
                 <!-- 3D is planned: its item is disabled, with the reason as its help text. -->
-                <DropDownButton x:Name="AddSupportButton" Content="+" ToolTipService.ToolTip="Add support"
-                                Style="{StaticResource AccentButtonStyle}" Tag="window"
-                                HorizontalAlignment="Left"
-                                AutomationProperties.Name="Add support"
-                                AutomationProperties.AutomationId="supports.add-support-menu-button">
-                    <DropDownButton.Flyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem x:Name="Add2DMenuItem" Text="2D" Click="AddSupport_Click"
-                                            AutomationProperties.Name="2D"
-                                            AutomationProperties.AutomationId="supports.2d-menu-item" />
-                            <MenuFlyoutItem x:Name="Add3DMenuItem" Text="3D"
-                                            AutomationProperties.Name="3D"
-                                            AutomationProperties.AutomationId="supports.3d-menu-item" />
-                        </MenuFlyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                    <Button x:Name="AddSupportButton" Content="+" ToolTipService.ToolTip="Add support"
+                            Style="{StaticResource AccentButtonStyle}" Tag="window" Click="AddSupport_Click"
+                            AutomationProperties.Name="Add support"
+                            AutomationProperties.AutomationId="supports.add-support-button" />
+                    <Button x:Name="Add3DButton" Content="3D" Tag="window"
+                            AutomationProperties.Name="3D"
+                            AutomationProperties.AutomationId="supports.3d-button" />
+                </StackPanel>
 
                 <ListView x:Name="SupportList" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="SupportList_ItemClick"
                           ItemTemplate="{StaticResource SupportItemTemplate}"
