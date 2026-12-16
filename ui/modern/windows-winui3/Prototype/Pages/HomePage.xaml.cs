@@ -1,6 +1,6 @@
 // The Home page: the page of a window with no project. Start (New, Open), the recent projects as a list with their filter, and
-// the Learn links. The page stays in the navigation once a project is open, and on screen after Open (ShellWindow). New shows
-// the Supports page instead. The title bar then holds New, Open, Save and the title. Source: docs/requirements-specification.md
+// the Learn links. The page stays in the navigation once a project is open, and on screen after Open (ShellWindow). New opens
+// the Supports page on its shape picker instead. The title bar then holds New, Open, Save and the title. Source: docs/requirements-specification.md
 // (section 2.3 lists the stubs).
 using System;
 using System.Collections.Generic;
@@ -96,12 +96,7 @@ public sealed partial class HomePage : Page
         Grid.SetColumn(LearnPanel, beside ? 1 : 0);
     }
 
-    // A project made from this page opens on the Supports page, the first page of the inputs. A cancelled New stays here.
-    private async void NewProject_Click(object sender, RoutedEventArgs e)
-    {
-        if (await ProjectCommands.NewAsync())
-            ShellWindow.Current?.ShowSection("supports");
-    }
+    private async void NewProject_Click(object sender, RoutedEventArgs e) => await ProjectCommands.NewAsync();
 
     private async void OpenProject_Click(object sender, RoutedEventArgs e) => await ProjectCommands.OpenAsync();
 

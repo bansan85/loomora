@@ -34,7 +34,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 |---------|----|------|-----------------|
 | InfoBar `NoticeBar` | `shell.notice-bar` | Group | Notices (added) |
 | NavigationView `Nav` | `shell.nav` | Tree | Pages (added) |
-| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (always in the navigation, with or without a project; opening a project does not change the page shown; a project created with New on the Home page shows the Supports page) |
+| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (always in the navigation, with or without a project; opening a project does not change the page shown; a project created with New shows the Supports page on its shape picker) |
 | NavigationViewItemHeader | `shell.nav-header-inputs` | Text | Inputs |
 | NavigationViewItem "Supports" | `shell.nav-supports` | ListItem | Supports |
 | NavigationViewItem "Images" | `shell.nav-images` | ListItem | Images |
@@ -91,7 +91,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/HomePage.xaml`. The page of a 
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "New project" | `home.new-project-button` | Button | New project (once the project is created, the Supports page is shown) |
+| Button "New project" | `home.new-project-button` | Button | New project (once the project is created, the Supports page is shown on its shape picker) |
 | Button "Open…" | `home.open-project-button` | Button | Open project |
 | TextBox | `home.recent-filter-box` | Edit | Filter recent projects (keeps the rows whose title holds the text) |
 | TextBlock | `home.no-recent-text` | Text | text shown when no row is: No recent project yet, or No recent project matches the filter |

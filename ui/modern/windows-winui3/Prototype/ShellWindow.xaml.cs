@@ -217,6 +217,34 @@ public sealed partial class ShellWindow : Window
             Nav.SelectedItem = item;
     }
 
+    // Shows a section on the add action of its page (IAddTab), as the first-run flow does. Nothing is started when the
+    // section is not shown (an editor of the page that is being left keeps the selection). The add action reads the lists of
+    // the page, so it starts once the page is loaded.
+    internal async Task ShowAddSectionAsync(string tag)
+    {
+        ShowSection(tag);
+        if (_shownTag != tag || ContentFrame.Content is not (Page page and IAddTab add))
+            return;
+        await WhenLoadedAsync(page);
+        await add.StartAddAsync();
+    }
+
+    // The step of the first-run flow after an object is added: its section is shown on its add action (FirstRunFlow).
+    internal Task ContinueFirstRunAsync(FirstRunObject added, int countBefore) =>
+        FirstRunFlow.SectionAfter(added, countBefore) is string tag ? ShowAddSectionAsync(tag) : Task.CompletedTask;
+
+    // Completes when the element is loaded, at once when it is loaded already.
+    private static async Task WhenLoadedAsync(FrameworkElement element)
+    {
+        if (element.IsLoaded)
+            return;
+        var loaded = new TaskCompletionSource<bool>();
+        RoutedEventHandler handler = (sender, args) => loaded.TrySetResult(true);
+        element.Loaded += handler;
+        await loaded.Task;
+        element.Loaded -= handler;
+    }
+
     private NavigationViewItem? FindTab(string tag) => FindItem(Nav.MenuItems, tag) ?? FindItem(Nav.FooterMenuItems, tag);
 
     // Gives the focus to the project title of the title bar, with its whole text selected (ShellTitleBar.FocusTitle).

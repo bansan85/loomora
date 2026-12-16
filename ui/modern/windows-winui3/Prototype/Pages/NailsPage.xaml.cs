@@ -21,7 +21,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 // A row of the lists: the item, its name (the accessible name of the row) and the text it shows.
 internal sealed record NailsRow(object Item, string Name, string Text);
 
-public sealed partial class NailsPage : Page
+public sealed partial class NailsPage : Page, IAddTab
 {
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string NumbersNeeded = "Type a number in every field of the editor.";
@@ -245,6 +245,21 @@ public sealed partial class NailsPage : Page
     }
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
+
+    // The first-run flow starts the + action on the Picture view (IAddTab): the new composition takes the only picture
+    // of the project, when there is one, and the only support is the first one, as StartNew chooses it.
+    public Task StartAddAsync()
+    {
+        StartNew();
+        if (_images.Length == 1)
+        {
+            uint picture = _images[0].Id;
+            Quietly(() => SelectEntry(ImageBox, picture));
+            ChooseImage(picture);
+        }
+        GoTo(Tab.Picture);
+        return Task.CompletedTask;
+    }
 
     // A new composition: the first support, no picture, the fill outline, a new zone with the default size, and a new seed.
     private void StartNew()
