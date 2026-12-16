@@ -32,6 +32,10 @@ struct Tangent {
     std::int64_t length_um;
 };
 
+// The nearest integer to `value`, halves rounded away from zero (research D3). Precondition: `value` is finite
+// and its magnitude fits in int64.
+std::int64_t round_half_away(double value);
+
 // Millimetres to micrometres, rounded half away from zero (research D3).
 std::int64_t mm_to_um(double mm);
 

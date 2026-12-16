@@ -14,6 +14,8 @@ namespace {
 const double kPi = 3.14159265358979323846;
 const double kTwoPi = 2.0 * kPi;
 
+} // namespace
+
 // Rounds half away from zero (research D3). `value` is finite and its magnitude fits in int64.
 std::int64_t round_half_away(double value) {
     const double magnitude = std::fabs(value);
@@ -24,8 +26,6 @@ std::int64_t round_half_away(double value) {
     const std::int64_t rounded = static_cast<std::int64_t>(whole);
     return value < 0.0 ? -rounded : rounded;
 }
-
-} // namespace
 
 std::int64_t mm_to_um(double mm) { return round_half_away(mm * 1000.0); }
 
