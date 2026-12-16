@@ -3,7 +3,7 @@
   "description": "US6 of spec 012, FR-010: a stored zone is read only on the Zone tab, and its note names the zone and the compositions that use it. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
-    "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Source tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
+    "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Zone tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
     "quickstart 6 and FR-010: on the Zone tab, the shape (nails.shape-combo), the width and the height (nails.zone-width-number, nails.zone-height-number) and the offset (nails.zone-offset-x-number, nails.zone-offset-y-number) of the stored zone are disabled. No size or shape control is editable",
     "quickstart 6: the note (nails.zone-note-text) names Zone 1 and its two compositions. Its full text is \"Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only.\"",
     "expect_file same-bytes: no value is saved, so the project keeps its bytes"

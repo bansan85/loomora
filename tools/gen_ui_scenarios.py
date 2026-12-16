@@ -1981,14 +1981,14 @@ NAILS_PLAN_LAYOUT = "Layout typical"
 NAILS_SCENARIOS = (
     (
         "nails-tabs",
-        "US5 of spec 012, FR-001 and FR-002: the six tabs in their order, Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the stage is shown on every tab. "
+        "US5 of spec 012, FR-001 and FR-002: the six tabs in their order (Source, Picture, Zone, Fill, Options, Generate), Next and Back move one tab, a tab is reached "
+        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the zone is drawn on the tabs after Source only. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored zones Zone 1 (rectangle of 4 nails, used by 2 compositions) and Zone 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no zone, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
-            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-zone, nails.tab-picture, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Zone enabled and the later tabs disabled",
+            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-picture, nails.tab-zone, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Picture enabled and the later tabs disabled",
             "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
-            "FR-002: the stage is shown on every tab. The scenario reads its zoom text (nails.stage-zoom-text), which reads \"100 %\" on a new composition, on each tab",
+            "FR-002: the stage is shown on every tab. On Source the zone and its nails are not drawn, and the zone dropdown (nails.zone-combo) is on the Zone tab, not on Source. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
             "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options tab)",
             "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
             "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
@@ -1996,31 +1996,34 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"expect_enabled": "nails.tab-source", "timeout_ms": 10000},
-            {"expect_enabled": "nails.tab-zone"},
-            {"expect_disabled": "nails.tab-picture"},
+            {"expect_enabled": "nails.tab-picture"},
+            {"expect_disabled": "nails.tab-zone"},
             {"expect_disabled": "nails.tab-fill"},
             {"expect_disabled": "nails.tab-options"},
             {"expect_disabled": "nails.tab-generate"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.zone-combo"},
+            {"expect_absent": "nails.stage-zoom-text"},
+            {"expect_absent": "nails.picture-type-text"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.tab-picture"},
+            {"expect_enabled": "nails.tab-zone"},
             {"expect_disabled": "nails.tab-fill"},
-            {"expect_enabled": "nails.shape-combo"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.shape-combo"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-fill"},
             {"expect_disabled": "nails.tab-options"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_enabled": "nails.shape-combo"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-options"},
             {"expect_disabled": "nails.tab-generate"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-generate"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.back-button"},
             {"invoke": "nails.back-button"},
             {"expect_enabled": "nails.fill-combo"},
@@ -2036,7 +2039,7 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-source-dropdowns",
-        "US1 of spec 012, FR-003 to FR-006: the Support, Zone and Image dropdowns of the Source tab, the zones of each support "
+        "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, the Zone dropdown of the Zone tab, the zones of each support "
         "with their number of compositions, the reset of the zone when the support changes, and the picture entries. "
         "Nothing is saved: the file keeps its bytes.",
         [
@@ -2052,18 +2055,27 @@ NAILS_SCENARIOS = (
             {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
             {"set": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"go": "nails.tab-source"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_B},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"go": "nails.tab-source"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"go": "nails.tab-source"},
             {"expect": "nails.image-combo", "value": NAILS_NO_PICTURE},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
@@ -2090,6 +2102,7 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"invoke": "nails.next-button"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.shape-combo"},
             {"expect_enabled": "nails.zone-offset-x-number"},
@@ -2122,10 +2135,10 @@ NAILS_SCENARIOS = (
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"set": "nails.image-combo", "value": NAILS_NO_PICTURE},
-        ] + nails_next(2) + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(2) + [
+        ] + nails_next(1) + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(1) + [
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-        ] + nails_next(2) + [
+        ] + nails_next(1) + [
             {"expect_enabled": "nails.rotate-left-button", "timeout_ms": 10000},
             {"invoke": "nails.rotate-left-button"},
             {"expect": "nails.rotation-slider", "value": -90},
@@ -2191,6 +2204,7 @@ NAILS_SCENARIOS = (
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"expect_absent": "nails.picture-type-text"},
         ] + nails_next(3) + [
             {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},
             {"set": "nails.fill-combo", "value": "Outline"},
@@ -2226,7 +2240,7 @@ NAILS_SCENARIOS = (
         "that use it. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Source tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
+            "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Zone tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
             "quickstart 6 and FR-010: on the Zone tab, the shape (nails.shape-combo), the width and the height (nails.zone-width-number, nails.zone-height-number) and the offset (nails.zone-offset-x-number, nails.zone-offset-y-number) of the stored zone are disabled. No size or shape control is editable",
             "quickstart 6: the note (nails.zone-note-text) names Zone 1 and its two compositions. Its full text is \"" + NAILS_NOTE_STORED_ZONE + "\"",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
@@ -2234,10 +2248,12 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
-            {"invoke": "nails.next-button"},
             {"expect": "nails.zone-note-text", "contains": NAILS_NOTE_STORED_ZONE, "timeout_ms": 10000},
+            {"expect_absent": "nails.shape-combo"},
             {"expect_disabled": "nails.shape-combo"},
             {"expect_disabled": "nails.zone-width-number"},
             {"expect_disabled": "nails.zone-height-number"},
@@ -2265,7 +2281,10 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
+            {"go": "nails.tab-source"},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
         ] + nails_next(3) + [
             {"set": "nails.fill-combo", "value": "Outline"},
@@ -2310,7 +2329,7 @@ NAILS_SCENARIOS = (
         "tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "Circle 200 has no stored zone, so the Zone dropdown of the Source tab shows New zone alone (FR-005, FR-004)",
+            "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab shows New zone alone (FR-005, FR-004)",
             "FR-007 and FR-008: the new zone takes the shape Circle, and the diameter is its only size field (nails.zone-diameter-number)",
             "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
             "FR-023: Save is enabled after a successful Generate nails and a name (nails.name-box); Save itself is not pressed",
@@ -2318,12 +2337,13 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-        ] + nails_next(1) + [
+        ] + nails_next(2) + [
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"expect_absent": "nails.zone-note-text"},
             {"set": "nails.shape-combo", "value": "Circle"},
             {"expect_enabled": "nails.zone-diameter-number"},
-        ] + nails_next(2) + [
+        ] + nails_next(1) + [
             {"set": "nails.fill-combo", "value": "Outline"},
             {"expect": "nails.fill-combo", "value": "Outline"},
         ] + nails_next(2) + [

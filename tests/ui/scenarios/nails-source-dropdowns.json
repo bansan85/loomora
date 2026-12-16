@@ -1,6 +1,6 @@
 {
   "name": "nails-source-dropdowns",
-  "description": "US1 of spec 012, FR-003 to FR-006: the Support, Zone and Image dropdowns of the Source tab, the zones of each support with their number of compositions, the reset of the zone when the support changes, and the picture entries. Nothing is saved: the file keeps its bytes.",
+  "description": "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, the Zone dropdown of the Zone tab, the zones of each support with their number of compositions, the reset of the zone when the support changes, and the picture entries. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of zones stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
