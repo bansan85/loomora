@@ -36,8 +36,9 @@ const double kTwoPi = 6.283185307179586;
 // One string layer in Q8 units (greedy.hpp): a segment subtracts it from every masked pixel it crosses.
 const std::int64_t kLayer = 256;
 
-// Rounds half away from zero (research D3).
-std::int64_t round_half_away(double value) {
+// Nearest integer through floor(value + 0.5), halves away from zero. Not exact for values just below .5
+// (0.49999999999999994 gives 1), so it differs from round_half_away of geometry.hpp.
+std::int64_t round_by_floor(double value) {
     const double whole = value < 0.0 ? -std::floor(-value + 0.5) : std::floor(value + 0.5);
     return static_cast<std::int64_t>(whole);
 }
@@ -441,10 +442,10 @@ bool candidate_geometry(const GreedyInput &input, std::size_t i, Rotation ri, st
     const double cjy = static_cast<double>(input.nails[j].centre.y);
     out.nail = j;
     out.rotation = rj;
-    out.leave.x = round_half_away(cix + r_i * tp.mx);
-    out.leave.y = round_half_away(ciy + r_i * tp.my);
-    out.arrive.x = round_half_away(cjx + r_j * (sign * tp.mx));
-    out.arrive.y = round_half_away(cjy + r_j * (sign * tp.my));
+    out.leave.x = round_by_floor(cix + r_i * tp.mx);
+    out.leave.y = round_by_floor(ciy + r_i * tp.my);
+    out.arrive.x = round_by_floor(cjx + r_j * (sign * tp.mx));
+    out.arrive.y = round_by_floor(cjy + r_j * (sign * tp.my));
     out.length = tp.length;
     out.leave_angle = std::atan2(tp.my, tp.mx);
     out.arrive_angle = std::atan2(sign * tp.my, sign * tp.mx);
@@ -465,7 +466,7 @@ std::int64_t step_length_um(const GreedyInput &input, const StringState &state, 
         const double he = static_cast<double>(input.string_diameter) / 2.0;
         arc = (static_cast<double>(input.nails[state.nail].radius) + he) * sweep;
     }
-    return round_half_away(arc + c.length);
+    return round_by_floor(arc + c.length);
 }
 
 // Gain of the candidate on the current residual: the decrease of the sum of squared residuals when one layer is taken
