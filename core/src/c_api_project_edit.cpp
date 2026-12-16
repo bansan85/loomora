@@ -22,6 +22,7 @@
 #include "format/project_writer.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "internal/decimal.hpp"
 #include "jobs/jobs.hpp"
 
 static_assert(sizeof(loomora_nail) == 88, "loomora_nail is 88 bytes");
@@ -48,7 +49,7 @@ loomora::format::Issue zone_in_use_issue(const std::string &compute, uint32_t la
     for (std::map<uint32_t, std::string>::const_iterator it = users.begin(); it != users.end(); ++it) {
         if (!named.empty())
             named += ", ";
-        named += "\"" + it->second + "\" (id " + std::to_string(it->first) + ")";
+        named += "\"" + it->second + "\" (id " + loomora::internal::decimal(it->first) + ")";
     }
     const std::string by = named.empty() ? std::string("a composition of compute.json") : "compositions " + named;
     Issue issue;
@@ -57,7 +58,7 @@ loomora::format::Issue zone_in_use_issue(const std::string &compute, uint32_t la
     issue.entry = loomora::jobs::kEntryName;
     issue.item_kind = loomora::format::kItemLayout;
     issue.item_id = layout;
-    issue.message = "layout " + std::to_string(layout) + " is used by " + by;
+    issue.message = "layout " + loomora::internal::decimal(layout) + " is used by " + by;
     return issue;
 }
 

@@ -21,6 +21,7 @@
 #include "format/json/json_in.hpp"
 #include "format/model/layout.hpp"
 #include "format/report.hpp"
+#include "internal/decimal.hpp"
 #include "placement/motif.hpp"
 
 namespace loomora {
@@ -297,7 +298,9 @@ void check_ids_unique(const format::model::NailTable &table) {
     std::sort(ids.begin(), ids.end());
     for (std::size_t i = 1; i < ids.size(); ++i)
         if (ids[i] == ids[i - 1])
-            refuse("nails", "nail " + std::to_string(ids[i]) + ": identifier used twice in the nails");
+            refuse("nails",
+                   "nail " + loomora::internal::decimal(ids[i]) +
+                       ": identifier used twice in the nails");
 }
 
 // The nails of the member "nails": an array of nail objects in the layout form of nails.json (project-format 4.3). The
