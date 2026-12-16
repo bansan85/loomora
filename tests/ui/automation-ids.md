@@ -181,7 +181,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | MenuFlyoutItem "Edit…" (row menu, created in code) | `supports.edit-menu-item` | MenuItem | Edit (opens the editor of the support, read-only in a light project) |
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
 | Button "Add support" | `supports.add-support-button` | Button | Add support, shown as + (opens the shape picker of a new 2D support, `supports.shape-picker`; tooltip Add support) |
-| Button "3D" | `supports.3d-button` | Button | 3D, beside +, disabled with the reason of `support.3d` as help text (3D supports are planned) |
 | ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by +, replaces the list while it is open) |
 | Button "Back to the supports" (of the picker) | `supports.shape-picker-back-button` | Button | Back to the supports (returns to the list) |
 | ItemsControl `ShapeTiles` | `supports.shape-picker-grid` | Group | Shapes of a new support (one tile per shape, in the order of the shape box). Each tile has the Tag `window` and its English shape name as CommandParameter |
