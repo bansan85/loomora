@@ -16,7 +16,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-004 | Zone dropdown: New zone first, stored zones with shape and use count | UI: `nails-source-dropdowns`, `nails-stored-zone`. Thumbnail drawing is an **owner** check |
 | FR-005 | Support change resets the zone to New zone | UI: `nails-source-dropdowns`, `nails-build-new-zone` (new) |
 | FR-006 | Image dropdown: No picture first, name and type | UI: `nails-source-dropdowns` |
-| FR-007 | Twelve shapes in the order of the picker, CSV disabled | UI: `nails-zone-shapes`. Core: `core/tests/shape/test_zone_shape_tokens.cpp` |
+| FR-007 | Eleven shapes in the order of the picker, CSV disabled | UI: `nails-zone-shapes`. Core: `core/tests/shape/test_zone_shape_tokens.cpp` |
 | FR-008 | Size fields follow the shape | UI: `nails-zone-shapes` |
 | FR-009 | Core accepts a zone of each shape, nails inside the outline | Core: `core/tests/shape/test_zone_nails_inside_outline.cpp`, `core/tests/shape/test_zone_shape_tokens.cpp` |
 | FR-010 | Stored zone read only, name and use count | UI: `nails-stored-zone` |
@@ -46,7 +46,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | US1-1 | Zone dropdown lists New zone, then the stored zones with thumbnail and count | UI: `nails-source-dropdowns` |
 | US1-2 | Support B with no stored zone shows New zone alone | UI: `nails-build-new-zone` (new, expects New zone on Circle 200) |
 | US1-3 | Image dropdown lists No picture, then the pictures with thumbnail, name and type | UI: `nails-source-dropdowns` |
-| US2-1 | Shape dropdown lists the twelve shapes in order with accessible names | UI: `nails-zone-shapes`. Core: `core/tests/shape/test_zone_shape_tokens.cpp` |
+| US2-1 | Shape dropdown lists the eleven shapes in order with accessible names | UI: `nails-zone-shapes`. Core: `core/tests/shape/test_zone_shape_tokens.cpp` |
 | US2-2 | Circle takes only the diameter | UI: `nails-zone-shapes` |
 | US2-3 | CSV coordinates shown disabled with its reason | UI: `nails-zone-shapes` (entry present and disabled) |
 | US3-1 | No picture disables every picture control | UI: `nails-picture-edits` |
@@ -73,7 +73,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | SC-004 | Each disabled fill and picture control shows its reason | UI: `nails-fill-dropdown` (fill reasons). Picture reasons: partial, `nails-picture-edits` |
 | SC-005 | Each dropdown entry, radio button and tab has an accessible name | UI: `a11y-names` and `nails-saved-and-names` (the runner checks the controls shown on each tab it reaches). Dropdown entries are checked through the ids of `automation-ids.md` only |
 | SC-006 | A change after Generate nails disables Save | UI: `nails-name-rename-delete` |
-| SC-007 | Nails of each of the twelve shapes lie inside the outline | Core: `core/tests/shape/test_zone_nails_inside_outline.cpp` |
+| SC-007 | Nails of each of the eleven shapes lie inside the outline | Core: `core/tests/shape/test_zone_nails_inside_outline.cpp` |
 | SC-008 | Empty or duplicate name refused, renamed name shown | Core: `core/tests/format/test_composition_name.cpp`. UI: `nails-name-rename-delete` |
 
 ## Tests of this task
@@ -95,6 +95,6 @@ Stage content and its redraw during a drag (FR-002, FR-011 order, FR-015, SC-003
 - `python tools/verify.py all` does not run the Python tests of `tools/` (`tools/test_*.py`) nor the Nails UI scenarios (only three UI scenarios). They were run by name in this task (see the report).
 - The drag redraw of FR-015 is not measured here. The benchmark of T008 covers it.
 - Known gap, pre-existing (ordered in the coordinator decision on field matrix step (e)): the `jobs.compute_nails` block of `core/tests/format/field_matrix.json` predates the schema commits of 2026-12-11. The matrix has no `compositions` block, and the block was not rewritten.
-- Known gap, not fixed in this spec: `compute.schema.json` and `tools/check_loomora.py` do not constrain `layouts.<id>.shape.shape` to the twelve tokens. The core and the UI enforce them. No schema change in this spec.
+- Known gap, not fixed in this spec: `compute.schema.json` and `tools/check_loomora.py` do not constrain `layouts.<id>.shape.shape` to the eleven tokens. The core and the UI enforce them. No schema change in this spec.
 - Known gap: the field matrix describes the name limit as characters (Q5), but the description text of the `text-longest` case at `tools/gen_field_matrix.py` line 1627 still says "256 bytes". The matrix values are ASCII, so the generated file is unchanged.
 - Known gap: the refusal of a motif request on a photograph still reads "the picture is not solid shapes" (`core/src/c_api_placement.cpp`), because it belongs to the motif run and not to the fill check (Q8, Q14 wording is only for the fill notice).

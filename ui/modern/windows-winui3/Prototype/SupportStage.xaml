@@ -16,8 +16,7 @@
                        PointerWheelChanged="Stage_PointerWheelChanged"
                        AutomationProperties.Name="Support preview, zones can be dragged, the view can be zoomed and moved"
                        AutomationProperties.AutomationId="supports.support-preview-canvas">
-        <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                 Fill="{ThemeResource SubtleFillColorSecondaryBrush}" IsHitTestVisible="False"
+        <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False"
                  AutomationProperties.AutomationId="supports.support-outline"
                  AutomationProperties.Name="Support outline, solid line" />
 

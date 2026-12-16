@@ -6,20 +6,22 @@
    The three functions read the same parameters, a NUL-terminated UTF-8 JSON object (strict RFC 8259):
 
      "shape"            required, one of: "circle" "ellipse" "rectangle" "square" "regular_polygon" "heart"
-                        "drop" "star" "clover" "clover_disk" "crescent" "free"
+                        "drop" "star" "clover" "crescent" "free"
      "width_mm"         10 to 2000 (required, except for "free": a free silhouette is scaled to the size
      "height_mm"        when both are given and keeps its own size when neither is)
-     "sides"            regular polygon: integer 3 to 12 (default 5)
-     "points"           star: integer 4 to 12 (default 5)
+     "sides"            regular polygon: integer 3 to 50 (default 5)
+     "points"           star: integer 4 to 50 (default 5)
      "inner_percent"    star: inner radius, 1 to 99 % of the outer radius (default 50)
-     "petals"           clover, clover_disk: integer 2 to 20, the number of petals (default 3). The petals are circle
-                        arcs in both shapes. clover: the outline passes the centre between two petals. clover_disk: the
-                        petals stop at one third of the radius, and a disc of that radius fills the middle
+     "petals"           clover: integer 3 to 20, the number of petals (default 3). The petals are circle arcs that pass
+                        the centre between two petals
+     "petal_width_percent" clover: width of a petal at half its length, 1 to 100 % of the outer radius. Without it the
+                        petals keep the former construction (a width of tan(pi / (4 n)) %, for n petals)
      "crescent_percent" crescent: radius of the cut-out circle, 10 to 100 % of the outer radius (default 80)
      "offset_percent"   crescent: offset of the cut-out circle, 0 to 100 % (default 50); the two circles must
                         cross: crescent_percent + offset_percent must be above 100
      "corner_percent"   rectangle, square: corner radius, 0 to 50 % of the shorter side (default 0)
-     "exponent"         drop: the m of y = b sin(t) sin^m(t / 2), 0.5 to 4 (default 1)
+     "exponent"         drop: the m of x = sin(t) sin^m(t / 2), y = -cos(t), 0.5 to 50 (default 1): the tip is at the
+                        top, the round end at the bottom
      "polyline"         free: [[x, y], ...] in mm, at least 3 points (a repeated first point is dropped)
      "name"             loomora_shape_frame_json and loomora_shape_validate only: the name of the frame (optional, at most 256 bytes,
                         default the "shape" token)
@@ -28,8 +30,8 @@
                         with the members above and "x_mm", "y_mm" (default 0): the centre of the exclusion
                         from the centre of the outline, x to the right and y downwards
 
-   A clover saved with the former "form" member keeps its meaning: "central_disk" reads as clover_disk,
-   "through_centre" or no "form" as clover, and any other value is refused.
+   A clover saved with the former "form" member: "through_centre" or no "form" is a clover. Any other value is refused,
+   "central_disk" included: the clover with a central disc is removed.
 
    A shape reads only its own members: the others are ignored. The outline is drawn in its own units and
    stretched to the bounding box (width_mm x height_mm), a regular shape (circle, square, regular_polygon,
@@ -57,7 +59,7 @@ LOOMORA_API int32_t loomora_shape_resolve(const char *json_params, double *point
    outline (every point inside it or within 0.01 mm of it). Returns 0, LOOMORA_ERR_INVALID_ITEM when
    anything is wrong, or LOOMORA_ERR_INVALID for a NULL json_params. *report (if not NULL) is set on
    success (empty) and on a refusal; free it with loomora_report_free. The message of the error issue
-   starts with the field name and the reason, for example "sides: must be an integer from 3 to 12" or
+   starts with the field name and the reason, for example "sides: must be an integer from 3 to 50" or
    "exclusions[1].x_mm: must be a number". Nothing is clamped or repaired. */
 LOOMORA_API int32_t loomora_shape_validate(const char *json_params, loomora_report **report);
 
@@ -65,7 +67,7 @@ LOOMORA_API int32_t loomora_shape_validate(const char *json_params, loomora_repo
    dimensions (the extents of the outline), background, outline {type, params, polyline}, exclusions
    [{type, params, polyline}], surface "plane". The outline type is the closest of the file format's types
    (circle, ellipse, rectangle, heart, star, svg, polygon): a square is a rectangle; a regular polygon, a
-   drop, a clover, a clover_disk and a crescent are polygons; a free silhouette is svg. "params" keeps the "shape" token
+   drop, a clover and a crescent are polygons; a free silhouette is svg. "params" keeps the "shape" token
    and the parameters of the shape, so that the shape can be edited again; the polyline of an exclusion is
    placed at its position and its "params" also hold x_mm and y_mm. Variable-size result: returns the
    length of the JSON and writes it to buf only when cap is at least that length (no NUL is written), or

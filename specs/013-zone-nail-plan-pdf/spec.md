@@ -118,7 +118,7 @@ A person prints the nail template of a result on the Positioning page. Each nail
 - What happens when the zone name or a label uses characters outside basic Latin letters, digits and punctuation? The sheets print those characters as "?". The rest of the text is printed as typed.
 - What happens when two nails show the same number? Both are drawn with that number, and the export does not refuse the plan.
 - What happens with the largest nail count of the Options tab (100,000 nails)? The file is written without error.
-- What happens with a zone of each of the twelve shapes? The outline on the sheets is the shape of the zone, and every nail lies inside it.
+- What happens with a zone of each of the eleven shapes? The outline on the sheets is the shape of the zone, and every nail lies inside it.
 - What happens when a file already exists at the chosen location? The system save dialog asks before it replaces the file.
 
 ## Requirements *(mandatory)*
@@ -157,7 +157,7 @@ A person prints the nail template of a result on the Positioning page. Each nail
 ### Measurable Outcomes
 
 - **SC-001**: A person exports the nail plan of a generated composition in at most three actions: choose the export command, choose the paper size, and confirm the save location.
-- **SC-002**: In 100 % of the zones tested, one of each of the twelve shapes, a distance of the zone printed at 100 % matches the zone size within 0.5 mm.
+- **SC-002**: In 100 % of the zones tested, one of each of the eleven shapes, a distance of the zone printed at 100 % matches the zone size within 0.5 mm.
 - **SC-003**: In 100 % of the plans tested, the number printed next to each nail is the number that the manual instructions show for the same nail.
 - **SC-004**: The file opens without error in at least three PDF readers on at least three operating systems.
 - **SC-005**: A plan of 500 nails, the default count, is written in under 5 seconds on the Windows test machine.

@@ -180,10 +180,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button "…" of a row | `supports.support<N>-actions-button` | Button | Edit or remove <name of the support> (`<N>` is the identifier of the support; disabled with the reason of `support.3d` as help text for a 3D support) |
 | MenuFlyoutItem "Edit…" (row menu, created in code) | `supports.edit-menu-item` | MenuItem | Edit (opens the editor of the support, read-only in a light project) |
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
-| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support, shown as + (opens the kind menu below; tooltip Add support) |
-| MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the shape picker of a new support, `supports.shape-picker`) |
-| MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
-| ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by 2D, replaces the list while it is open) |
+| Button "Add support" | `supports.add-support-button` | Button | Add support, shown as + (opens the shape picker of a new 2D support, `supports.shape-picker`; tooltip Add support) |
+| ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by +, replaces the list while it is open) |
 | Button "Back to the supports" (of the picker) | `supports.shape-picker-back-button` | Button | Back to the supports (returns to the list) |
 | ItemsControl `ShapeTiles` | `supports.shape-picker-grid` | Group | Shapes of a new support (one tile per shape, in the order of the shape box). Each tile has the Tag `window` and its English shape name as CommandParameter |
 | Button tile "Circle" | `supports.shape-circle` | Button | Circle (opens the editor of a new support on this shape) |
@@ -195,7 +193,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button tile "Drop" | `supports.shape-drop` | Button | Drop (opens the editor of a new support on this shape) |
 | Button tile "Star" | `supports.shape-star` | Button | Star (opens the editor of a new support on this shape) |
 | Button tile "Clover" | `supports.shape-clover` | Button | Clover (opens the editor of a new support on this shape) |
-| Button tile "Clover with a central disk" | `supports.shape-clover-disk` | Button | Clover with a central disk (opens the editor of a new support on this shape) |
 | Button tile "Crescent moon" | `supports.shape-crescent-moon` | Button | Crescent moon (opens the editor of a new support on this shape) |
 | Button tile "CSV coordinates" | `supports.shape-csv-coordinates` | Button | CSV coordinates (disabled: its help text is the reason of `support.csv`, not available in this version) |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
@@ -275,8 +272,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail, its name and its type |
 | ComboBoxItem entries (Source) | `nails.image-none` for No picture, `nails.image-<id>` for each picture, `<id>` its id in the project | ComboBoxItem | The picture's name and type, or No picture |
 | TextBlock (Source) | `nails.picture-type-text` | Text | Type of the chosen picture: Photograph or Solid shapes |
-| ComboBoxItem entries (Zone) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-clover-disk`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the shape combo box below |
-| ComboBox (Zone) | `nails.shape-combo` | ComboBox | Shape of a new zone, thumbnails only, in the order of the support picker: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Clover with a central disk, Crescent moon, CSV coordinates (disabled in this version, with its reason). Disabled on a stored zone |
+| ComboBoxItem entries (Zone) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the shape combo box below |
+| ComboBox (Zone) | `nails.shape-combo` | ComboBox | Shape of a new zone, thumbnails only, in the order of the support picker: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon, CSV coordinates (disabled in this version, with its reason). Disabled on a stored zone |
 | NumberBox (Zone) | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
 | NumberBox (Zone) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | Zone x and Zone y in millimetres |
 | TextBlock (Zone) | `nails.zone-note-text` | Text | Note on the zone: "A new zone is saved with the first Generate or Save." for a new zone, or "Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored zone (the names are those of the zone and its compositions) |
@@ -559,14 +556,16 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 |---------|----|------|-----------------|
 | ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), the label of the box (a text above it, on its left when narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
-| NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover, Clover with a central disk |
-| NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover, Clover with a central disk |
+| NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
+| NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `DiameterBox` | `shape.diameter-number` | Spinner/Edit | Diameter (mm): Circle, Regular polygon, Star, Crescent moon (one size: the width and the height) |
 | NumberBox `SideBox` | `shape.side-number` | Spinner/Edit | Side (mm): Square (one size: the width and the height) |
 | NumberBox `SidesBox` | `shape.sides-number` | Spinner/Edit | Sides |
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
-| NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (2 to 20) |
+| NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (3 to 20) |
+| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; empty when not set: the petals keep their former shape) |
+| Button `ClearPetalWidthButton` (×, beside the field) | `shape.petal-width-clear-button` | Button | Clear petal width (empties the field; enabled while the field holds a value) |
 | NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |

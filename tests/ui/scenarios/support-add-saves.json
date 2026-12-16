@@ -3,17 +3,16 @@
   "description": "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running: the new support is added, the list shows it and the page is still there. The first row of the list used to end the application (a shared RectangleGeometry resource as the Clip of the thumbnail). The project is not saved.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page, as supports-shape-picker.json does",
-    "the Clover with a central disk tile (supports.shape-clover-disk) opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
+    "the Clover tile (supports.shape-clover) opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
     "after OK the list is shown again: the application stays alive, so the page title still reads Supports"
   ],
   "steps": [
     {"invoke": "home.new-project-button", "timeout_ms": 10000},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
-    {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000},
-    {"invoke": "supports.add-support-menu-button"},
-    {"invoke": "supports.2d-menu-item"},
+    {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+    {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
-    {"invoke": "supports.shape-clover-disk", "timeout_ms": 10000},
+    {"invoke": "supports.shape-clover", "timeout_ms": 10000},
     {"expect": "supports.save-support-button", "timeout_ms": 10000},
     {"invoke": "supports.save-support-button", "timeout_ms": 10000},
     {"wait": 3000},

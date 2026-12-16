@@ -1,4 +1,4 @@
-// The twelve zone shape tokens (spec 012, FR-009, research R1): each token of the "shape" member is kept in the outline
+// The eleven zone shape tokens (spec 012, FR-009, research R1): each token of the "shape" member is kept in the outline
 // parameters of a frame through a save and a reopen of the project, and each one resolves to an outline through
 // loomora_shape_resolve. The shape params are written by loomora_shape_frame_json and read back from the item JSON of
 // the saved file. Through the public C API only. Tagged [shape][zone].
@@ -19,8 +19,8 @@
 
 namespace {
 
-const char *const kTokens[12] = {"circle",   "ellipse",    "rectangle", "square", "regular_polygon", "heart",
-                                 "drop",     "star",       "clover",    "clover_disk", "crescent", "free"};
+const char *const kTokens[11] = {"circle",   "ellipse",    "rectangle", "square", "regular_polygon", "heart",
+                                 "drop",     "star",       "clover",    "crescent", "free"};
 
 // The parameters of a token of the default 200 mm size. A free silhouette takes its own polyline.
 std::string params_of(const std::string &token) {
@@ -79,7 +79,7 @@ TEST_CASE("test_zone_shape_tokens_survive_a_save_and_a_reopen", "[shape][zone]")
     loomora_editor *e = NULL;
     REQUIRE(basic_project::create(&e) == 0);
     std::vector<uint32_t> ids;
-    for (std::size_t k = 0; k < 12; ++k) {
+    for (std::size_t k = 0; k < 11; ++k) {
         INFO("token " << kTokens[k]);
         uint32_t id = 0;
         REQUIRE(loomora_editor_add_frame(e, frame_json_of(params_of(kTokens[k])).c_str(), &id) == 0);
@@ -91,7 +91,7 @@ TEST_CASE("test_zone_shape_tokens_survive_a_save_and_a_reopen", "[shape][zone]")
 
     loomora_project *p = NULL;
     REQUIRE(loomora_project_open_memory(&bytes[0], bytes.size(), NULL, NULL, &p, NULL) == 0);
-    for (std::size_t k = 0; k < 12; ++k) {
+    for (std::size_t k = 0; k < 11; ++k) {
         INFO("token " << kTokens[k]);
         rapidjson::Document d;
         d.Parse<rapidjson::kParseFullPrecisionFlag>(frame_text(p, ids[k]).c_str());
@@ -112,7 +112,7 @@ TEST_CASE("test_zone_shape_tokens_survive_a_save_and_a_reopen", "[shape][zone]")
 }
 
 TEST_CASE("test_zone_shape_tokens_each_resolve_to_an_outline", "[shape][zone]") {
-    for (std::size_t k = 0; k < 12; ++k) {
+    for (std::size_t k = 0; k < 11; ++k) {
         INFO("token " << kTokens[k]);
         const std::vector<double> xy = resolve(params_of(kTokens[k]));
         CHECK(xy.size() >= 6); // at least three points

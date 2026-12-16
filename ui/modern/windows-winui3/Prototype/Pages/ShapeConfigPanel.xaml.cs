@@ -48,11 +48,16 @@ internal sealed partial class ShapeConfigPanel : UserControl
         _gate.Add(PointsBox, PointsFrame, ShapeFieldRules.Points.Problem);
         _gate.Add(InnerBox, InnerFrame, ShapeFieldRules.InnerPercent.Problem);
         _gate.Add(PetalsBox, PetalsFrame, ShapeFieldRules.Petals.Problem);
+        _gate.Add(PetalWidthBox, PetalWidthFrame, PetalWidthProblem);
         _gate.Add(CrescentBox, CrescentFrame, ShapeFieldRules.CrescentPercent.Problem);
         _gate.Add(OffsetBox, OffsetFrame, value => ShapeFieldRules.OffsetPercent.Problem(value) ?? CrescentCross(value));
         _gate.Add(CornerBox, CornerFrame, ShapeFieldRules.CornerPercent.Problem);
         _gate.Add(ExponentBox, ExponentFrame, ShapeFieldRules.Exponent.Problem);
     }
+
+    // An empty petal width is not a problem: the petals then keep their former shape.
+    private static string? PetalWidthProblem(double value) =>
+        double.IsNaN(value) ? null : ShapeFieldRules.PetalWidthPercent.Problem(value);
 
     // The two circles of a crescent must cross, once the inner circle takes its value.
     private string? CrescentCross(double offsetPercent)
@@ -139,6 +144,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         PointsBox.Value = d.Points;
         InnerBox.Value = d.InnerPercent;
         PetalsBox.Value = d.Petals;
+        PetalWidthBox.Value = d.PetalWidthPercent ?? double.NaN;
         CrescentBox.Value = d.CrescentPercent;
         OffsetBox.Value = d.OffsetPercent;
         CornerBox.Value = d.CornerPercent;
@@ -235,6 +241,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         return ShapeBox != null && WidthBox != null && HeightBox != null && DiameterBox != null && SideBox != null
             && SizePanel != null && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null
+            && PetalWidthBox != null && ClearPetalWidthButton != null
             && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
             && FreeShapeHint != null;
     }
@@ -280,10 +287,21 @@ internal sealed partial class ShapeConfigPanel : UserControl
             Points: Whole(PointsBox, d.Points),
             InnerPercent: Number(InnerBox, d.InnerPercent),
             Petals: Whole(PetalsBox, d.Petals),
+            PetalWidthPercent: PetalWidth(PetalWidthBox),
             CrescentPercent: Number(CrescentBox, d.CrescentPercent),
             OffsetPercent: Number(OffsetBox, d.OffsetPercent),
             CornerPercent: Number(CornerBox, d.CornerPercent),
             Exponent: Number(ExponentBox, d.Exponent));
+    }
+
+    // The petal width as the field holds it, or null when the field is empty (the petals keep their former shape).
+    private static double? PetalWidth(NumberBox? box) => box == null || double.IsNaN(box.Value) ? null : box.Value;
+
+    // The clear button empties the petal width field.
+    private void ClearPetalWidth_Click(object sender, RoutedEventArgs e)
+    {
+        PetalWidthBox.Value = double.NaN;
+        Refresh();
     }
 
     private static double Number(NumberBox? box, double fallback)
@@ -308,6 +326,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         ShowField(PointsRow, PointsFrame, shape == "Star");
         ShowField(InnerRow, InnerFrame, shape == "Star");
         ShowField(PetalsRow, PetalsFrame, IsClover(shape));
+        ShowField(PetalWidthRow, PetalWidthFrame, IsClover(shape));
+        ClearPetalWidthButton.IsEnabled = !double.IsNaN(PetalWidthBox.Value);
         ShowField(CrescentRow, CrescentFrame, shape == "Crescent moon");
         ShowField(OffsetRow, OffsetFrame, shape == "Crescent moon");
         ShowField(CornerRow, CornerFrame, shape == "Rectangle" || shape == "Square");
@@ -321,8 +341,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         row.Visibility = frame.Visibility = Show(shown);
     }
 
-    // The two clovers have the petals field: "Clover" and "Clover with a central disk".
-    private static bool IsClover(string shape) => shape is "Clover" or "Clover with a central disk";
+    // The clover has the petals field and the petal width field.
+    private static bool IsClover(string shape) => shape == "Clover";
 
     // The shape and the values of the fields as they are now, without a check.
     private ShapeSpec ReadSpec()

@@ -2,15 +2,15 @@
 
 Phase 0 output. Each decision was checked against the code of the core and of the WinUI 3 UI, or against the file schemas of spec 002. No open NEEDS CLARIFICATION remains.
 
-## R1: Zone shapes are the twelve kinds of the core
+## R1: Zone shapes are the eleven kinds of the core
 
-**Decision**: the zone shape list is the list of `shape::Kind` in `core/src/shape/shape.hpp`: circle, ellipse, rectangle, square, regular polygon, heart, drop, star, clover, clover with a central disk (token `clover_disk`), crescent and free (the CSV coordinates). The zone geometry comes from `loomora_shape_resolve`. No new geometry is written.
+**Decision**: the zone shape list is the list of `shape::Kind` in `core/src/shape/shape.hpp`: circle, ellipse, rectangle, square, regular polygon, heart, drop, star, clover (token ``), crescent and free (the CSV coordinates). The zone geometry comes from `loomora_shape_resolve`. No new geometry is written.
 
-**Rationale**: the core already resolves all twelve kinds. Spec FR-009 needs no new geometry, only tests that cover each kind.
+**Rationale**: the core already resolves all eleven kinds. Spec FR-009 needs no new geometry, only tests that cover each kind.
 
-**Storage**: `write_params` (`core/src/shape/shape.cpp`) writes the kind token in the field `shape`. The file also keeps the outline type (`type`), which has only seven values in `frame.schema.json`: square is stored as rectangle, drop, clover, clover_disk and crescent as polygon, and free as svg. The Zone dropdown needs the kind, so it reads the `shape` token and not the `type`. The `params` object of the schema accepts the token, so no schema change is needed.
+**Storage**: `write_params` (`core/src/shape/shape.cpp`) writes the kind token in the field `shape`. The file also keeps the outline type (`type`), which has only seven values in `frame.schema.json`: square is stored as rectangle, drop, clover and crescent as polygon, and free as svg. The Zone dropdown needs the kind, so it reads the `shape` token and not the `type`. The `params` object of the schema accepts the token, so no schema change is needed.
 
-**Alternatives considered**: a new schema enum with twelve values (rejected: a format change with no gain, since the token already travels in `params`).
+**Alternatives considered**: a new schema enum with eleven values (rejected: a format change with no gain, since the token already travels in `params`).
 
 ## R2: Step bar is the native SelectorBar
 
