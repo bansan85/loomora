@@ -45,7 +45,6 @@ const KindName kKinds[] = {
     {kDrop, "drop", "polygon"},
     {kStar, "star", "star"},
     {kClover, "clover", "polygon"},
-    {kCloverDisk, "clover_disk", "polygon"},
     {kCrescent, "crescent", "polygon"},
     {kFree, "free", "svg"},
 };
@@ -115,23 +114,20 @@ int integer_at(const Value &obj, const char *name, const std::string &prefix, in
     return static_cast<int>(d);
 }
 
-// The shape of a clover from its former "form" member: "central_disk" is clover_disk, "through_centre" or
-// no member is clover. Any other value is refused, as an unknown shape token is.
-Kind clover_kind_at(const Value &obj, const std::string &prefix) {
+// The former "form" member of a clover: "through_centre" or no member is the clover. The central disc form is removed,
+// so "central_disk" and any other value are refused.
+void check_form(const Value &obj, const std::string &prefix) {
     const Value *v = find(obj, "form");
     if (v == nullptr)
-        return kClover;
+        return;
     if (!v->IsString())
         refuse("shape.type", join(prefix, "form"), "must be a string, found " + type_name(*v));
     const std::string token(v->GetString(), v->GetStringLength());
-    if (token == "central_disk")
-        return kCloverDisk;
-    if (token == "through_centre")
-        return kClover;
-    refuse("shape.token", join(prefix, "form"), "must be one of through_centre, central_disk");
+    if (token != "through_centre")
+        refuse("shape.token", join(prefix, "form"), "must be through_centre");
 }
 
-// The members of a clover and of a clover_disk: the petals, and the petal width when the member is given.
+// The members of a clover: the petals, and the petal width when the member is given.
 void read_petals(const Value &object, const std::string &prefix, Spec &s) {
     s.petals = integer_at(object, "petals", prefix, 3, 20, s.petals);
     if (find(object, "petal_width_percent") != nullptr) {
@@ -342,21 +338,18 @@ std::vector<Point> natural(const Spec &s, double width, double height) {
         }
         break;
     }
-    case kClover:
-    case kCloverDisk: {
-        // The radius is the largest petal (the petals do not overlap), raised to the central disc of clover_disk.
-        // A multiple of n samples puts every tip on a sample: a tip is a corner.
+    case kClover: {
+        // The radius is the largest petal (the petals do not overlap). A multiple of n samples puts every tip on a
+        // sample: a tip is a corner.
         const int n = s.petals;
         const double cot_alpha = petal_cot(s);
-        const double floor_radius = s.kind == kCloverDisk ? s.disc_percent / 100 : 0;
         const int samples = n * ((std::max(kCloverSamples, kCloverSamplesPerPetal * n) + n - 1) / n);
         for (int i = 0; i < samples; ++i) {
             const double t = 2 * kPi * i / samples;
             double rho = 0;
             for (int k = 0; k < n; ++k)
                 rho = std::max(rho, petal(t - 2 * kPi * k / n, cot_alpha));
-            const double r = std::max(rho, floor_radius);
-            p.push_back(Point(r * std::cos(t), r * std::sin(t)));
+            p.push_back(Point(rho * std::cos(t), rho * std::sin(t)));
         }
         break;
     }
@@ -385,7 +378,7 @@ void refuse(const char *code, const std::string &field, const std::string &why) 
 
 Spec::Spec()
     : kind(kCircle), has_size(true), width_mm(0), height_mm(0), sides(5), points(5), inner_percent(50),
-      petals(3), petal_width_given(false), petal_width_percent(0), disc_percent(100.0 / 3),
+      petals(3), petal_width_given(false), petal_width_percent(0),
       crescent_percent(80), offset_percent(50), corner_percent(0), exponent(1) {}
 
 const char *token_of(Kind kind) { return name_of(kind).token; }
@@ -402,8 +395,7 @@ void parse_text(const char *json, std::size_t len, rapidjson::Document &doc) {
         refuse("shape.type", "json", "must be an object, found " + type_name(doc));
 }
 
-// Reads the parameters of one shape. A clover's "form" member selects its shape: "central_disk" gives
-// clover_disk, "through_centre" or no member gives clover, and any other value is refused.
+// Reads the parameters of one shape.
 Spec parse_spec(const Value &object, const std::string &prefix) {
     Spec s;
     const Value *shape = find(object, "shape");
@@ -440,11 +432,7 @@ Spec parse_spec(const Value &object, const std::string &prefix) {
         break;
     case kClover:
         read_petals(object, prefix, s);
-        s.kind = clover_kind_at(object, prefix);
-        break;
-    case kCloverDisk:
-        read_petals(object, prefix, s);
-        s.disc_percent = number_at(object, "disc_percent", prefix, 1, 99, false, s.disc_percent);
+        check_form(object, prefix);
         break;
     case kCrescent:
         s.crescent_percent = number_at(object, "crescent_percent", prefix, 10, 100, false, s.crescent_percent);
@@ -598,13 +586,10 @@ void write_params(format::json::JsonWriter &w, const Spec &s, const Placed *plac
         w.field_number("inner_percent", s.inner_percent);
         break;
     case kClover:
-    case kCloverDisk:
         w.key("petals");
         w.integer(s.petals);
         if (s.petal_width_given)
             w.field_number("petal_width_percent", s.petal_width_percent);
-        if (s.kind == kCloverDisk)
-            w.field_number("disc_percent", s.disc_percent);
         break;
     case kCrescent:
         w.field_number("crescent_percent", s.crescent_percent);

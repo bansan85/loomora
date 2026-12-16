@@ -1,4 +1,4 @@
-// The outline shapes of the functional UI (spec 004, T054): the parameters of the 12 shapes read from JSON
+// The outline shapes of the functional UI (spec 004, T054): the parameters of the 11 shapes read from JSON
 // and validated, the resolution to a closed polyline in mm, the placement of the exclusions and the JSON of a
 // 2D frame. The geometry is the one of the WinUI 3 prototype (Prototype/ShapeOutline.cs) with the exact
 // crescent. The public contract is core/include/loomora_shape.h. Every refusal is a
@@ -31,7 +31,6 @@ enum Kind {
     kDrop,
     kStar,
     kClover,
-    kCloverDisk,
     kCrescent,
     kFree
 };
@@ -51,10 +50,9 @@ struct Spec {
     int sides;          // regular polygon: 3 to 50
     int points;         // star: 4 to 50
     double inner_percent;     // star: 1 to 99
-    int petals;         // clover, clover_disk: 3 to 20
-    bool petal_width_given;   // clover, clover_disk: petal_width_percent was given (else the former construction)
-    double petal_width_percent; // clover, clover_disk: width of a petal at half its length, 1 to 100 (% of the radius)
-    double disc_percent;      // clover_disk: radius of the central disc, 1 to 99 (% of the radius; default one third)
+    int petals;         // clover: 3 to 20
+    bool petal_width_given;   // clover: petal_width_percent was given (else the former construction)
+    double petal_width_percent; // clover: width of a petal at half its length, 1 to 100 (% of the radius)
     double crescent_percent;  // crescent: 10 to 100
     double offset_percent;    // crescent: 0 to 100
     double corner_percent;    // rectangle, square: 0 to 50
