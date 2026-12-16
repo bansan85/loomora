@@ -566,7 +566,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
 | NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (3 to 20) |
-| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; clover and clover with a central disc) |
+| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; empty when not set: the petals keep their former shape; clover and clover with a central disc) |
+| Button `ClearPetalWidthButton` (×, beside the field) | `shape.petal-width-clear-button` | Button | Clear petal width (empties the field; enabled while the field holds a value) |
 | NumberBox `DiscBox` | `shape.disc-number` | Spinner/Edit | Central disc radius (% of the radius, 1 to 99; clover with a central disc) |
 | NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
