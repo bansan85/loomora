@@ -1,5 +1,6 @@
-// The checks of the navigation rules that need no UI: which tab is not available and why, and when an open editor can be
-// left. Called by Settings.SelfTest; each failing check is added to the list as a sentence.
+// The checks of the navigation rules that need no UI: which tab is not available and why, when an open editor can be
+// left, and the colour of the Spools icon on each theme. Called by Settings.SelfTest; each failing check is added to the
+// list as a sentence.
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
 
@@ -11,6 +12,18 @@ internal static class NavigationSelfTest
     {
         CheckUnavailableTabs(failures);
         CheckEditorLeave(failures);
+        CheckSpoolIconColour(failures);
+    }
+
+    // The Spools icon is mid-grey on the light theme and white on the dark theme, with no other colour (ShellWindow.SpoolSvg).
+    private static void CheckSpoolIconColour(List<string> failures)
+    {
+        string light = ShellWindow.SpoolSvg(false);
+        string dark = ShellWindow.SpoolSvg(true);
+        Expect(failures, light.Contains("#555555") && !light.Contains("#FFFFFF"),
+               "the Spools icon must be mid-grey (#555555) on the light theme");
+        Expect(failures, dark.Contains("#FFFFFF") && !dark.Contains("#555555"),
+               "the Spools icon must be white (#FFFFFF) on the dark theme");
     }
 
     // An open editor is left when nothing is to be saved. Otherwise an invalid input is the reason, before a blocked save.
