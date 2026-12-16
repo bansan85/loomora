@@ -8,7 +8,7 @@ A zone is the area that receives the nails of a fill. It belongs to one support.
 
 | Field | Source in the file | UI control | Rule |
 |---|---|---|---|
-| shape | `shape` token in the shape params (research R1) | Shape dropdown, twelve thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, clover_disk, crescent, free |
+| shape | `shape` token in the shape params (research R1) | Shape dropdown, eleven thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, crescent, free |
 | size | the shape params (`width_mm`, `height_mm`, or the diameter or side of the square and the circle) | Diameter, Side, or Width and Height, by shape | Core ranges (`kMinSizeMm` to `kMaxSizeMm` in `core/src/shape/shape.hpp`) |
 | offset x, y | zone offset (spec 011, ADR 0038) | Zone x (mm), Zone y (mm) | Core range (`kMaxOffsetMm`) |
 | minimum distance | fill settings (spec 011, FR-012) | Options tab | Core range of the placement |

@@ -18,7 +18,7 @@ Run each one in order. The expected result comes from the user stories of spec.m
    - Open the Image dropdown. Expect No picture first, then both pictures, each with a thumbnail, its name and its type.
 
 2. **Zone shapes (User Story 2)**
-   - On Support A with New zone, open the Shape dropdown. Expect the twelve shapes in the order of the support picker.
+   - On Support A with New zone, open the Shape dropdown. Expect the eleven shapes in the order of the support picker.
    - Pick Circle. Expect one field, Diameter.
    - Check that CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version.
 
@@ -48,4 +48,4 @@ Run each one in order. The expected result comes from the user stories of spec.m
 
 ## Expected results when the checks are run
 
-When the owner orders the automated checks, each scenario above has a matching UI scenario in `tests/ui/scenarios/`, and the core tests cover the twelve shapes, the circular fit and the composition name rule (plan.md, Structure Decision).
+When the owner orders the automated checks, each scenario above has a matching UI scenario in `tests/ui/scenarios/`, and the core tests cover the eleven shapes, the circular fit and the composition name rule (plan.md, Structure Decision).

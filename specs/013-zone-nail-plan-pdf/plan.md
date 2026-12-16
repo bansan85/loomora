@@ -129,5 +129,5 @@ Re-checked after Phase 1: all principles still pass. The contract adds one C fun
 1. **Storage for the string playback.** The numbers of computed nails are the identifiers of their run, and the playback needs the same numbers. Computed nails are not stored today (spec 011). The playback spec must store them with these identifiers. This spec does not change storage.
 2. **Number overlap.** Numbers are drawn beside each circle at a fixed size. On a dense plan, numbers can touch. This version does not move them.
 3. **Output change of the Positioning template.** Its sheets gain numbers and a crosshair. Its export tests change, and the change is reported with them.
-4. **Frame consistency.** The outline and the nails must share one frame (placement frame). Test T002 (n) checks the nails of the twelve shapes against their outlines. T011 step 1 checks a real placement run against the outline that the plan writes.
+4. **Frame consistency.** The outline and the nails must share one frame (placement frame). Test T002 (n) checks the nails of the eleven shapes against their outlines. T011 step 1 checks a real placement run against the outline that the plan writes.
 5. **Seed dependence.** The identifiers depend on the seed saved with the settings (spec 005, FR-013). A new seed gives new numbers, and the plan follows the report of the last run.

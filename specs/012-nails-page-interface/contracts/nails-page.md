@@ -26,7 +26,7 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Source | Support ComboBox | `nails.support-combo` | Supports of the project |
 | Source | Zone ComboBox (New zone first, then the stored zones of the support) | `nails.zone-combo` | Layouts (zones) of the project. Shape by `loomora_shape_resolve`. |
 | Source | Image ComboBox (No picture first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. |
-| Zone | Shape ComboBox, thumbnails only | `nails.shape-combo` | Twelve kinds, order of the support picker |
+| Zone | Shape ComboBox, thumbnails only | `nails.shape-combo` | Eleven kinds, order of the support picker |
 | Zone | Diameter, Side, Width, Height, Zone x, Zone y | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number`, `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | `loomora_placement_check` for the range |
 | Zone | Stored-zone note | `nails.zone-note-text` | none (read only) |
 | Picture | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
