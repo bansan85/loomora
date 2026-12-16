@@ -9,17 +9,21 @@
                         "drop" "star" "clover" "clover_disk" "crescent" "free"
      "width_mm"         10 to 2000 (required, except for "free": a free silhouette is scaled to the size
      "height_mm"        when both are given and keeps its own size when neither is)
-     "sides"            regular polygon: integer 3 to 12 (default 5)
-     "points"           star: integer 4 to 12 (default 5)
+     "sides"            regular polygon: integer 3 to 50 (default 5)
+     "points"           star: integer 4 to 50 (default 5)
      "inner_percent"    star: inner radius, 1 to 99 % of the outer radius (default 50)
-     "petals"           clover, clover_disk: integer 2 to 20, the number of petals (default 3). The petals are circle
-                        arcs in both shapes. clover: the outline passes the centre between two petals. clover_disk: the
-                        petals stop at one third of the radius, and a disc of that radius fills the middle
+     "petals"           clover, clover_disk: integer 3 to 20, the number of petals (default 3). The petals are circle
+                        arcs in both shapes. clover: the outline passes the centre between two petals.
+     "petal_width_percent" clover, clover_disk: width of a petal at half its length, 1 to 100 % of the outer radius.
+                        Without it the petals keep the former construction (a width of tan(pi / (4 n)) %, for n petals)
+     "disc_percent"     clover_disk: radius of the central disc, 1 to 99 % of the outer radius (default 100 / 3, a third).
+                        The petals meet that disc
      "crescent_percent" crescent: radius of the cut-out circle, 10 to 100 % of the outer radius (default 80)
      "offset_percent"   crescent: offset of the cut-out circle, 0 to 100 % (default 50); the two circles must
                         cross: crescent_percent + offset_percent must be above 100
      "corner_percent"   rectangle, square: corner radius, 0 to 50 % of the shorter side (default 0)
-     "exponent"         drop: the m of y = b sin(t) sin^m(t / 2), 0.5 to 4 (default 1)
+     "exponent"         drop: the m of x = sin(t) sin^m(t / 2), y = -cos(t), 0.5 to 50 (default 1): the tip is at the
+                        top, the round end at the bottom
      "polyline"         free: [[x, y], ...] in mm, at least 3 points (a repeated first point is dropped)
      "name"             loomora_shape_frame_json and loomora_shape_validate only: the name of the frame (optional, at most 256 bytes,
                         default the "shape" token)
@@ -57,7 +61,7 @@ LOOMORA_API int32_t loomora_shape_resolve(const char *json_params, double *point
    outline (every point inside it or within 0.01 mm of it). Returns 0, LOOMORA_ERR_INVALID_ITEM when
    anything is wrong, or LOOMORA_ERR_INVALID for a NULL json_params. *report (if not NULL) is set on
    success (empty) and on a refusal; free it with loomora_report_free. The message of the error issue
-   starts with the field name and the reason, for example "sides: must be an integer from 3 to 12" or
+   starts with the field name and the reason, for example "sides: must be an integer from 3 to 50" or
    "exclusions[1].x_mm: must be a number". Nothing is clamped or repaired. */
 LOOMORA_API int32_t loomora_shape_validate(const char *json_params, loomora_report **report);
 

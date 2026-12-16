@@ -3,7 +3,7 @@
 // 2D frame. The geometry is the one of the WinUI 3 prototype (Prototype/ShapeOutline.cs) with the exact
 // crescent. The public contract is core/include/loomora_shape.h. Every refusal is a
 // format::FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue (code "shape.*", entry "shape") has a message that
-// starts with the field name ("sides: must be an integer from 3 to 12"); nothing else is thrown but
+// starts with the field name ("sides: must be an integer from 3 to 50"); nothing else is thrown but
 // std::bad_alloc.
 #ifndef LOOMORA_SHAPE_SHAPE_HPP
 #define LOOMORA_SHAPE_SHAPE_HPP
@@ -48,14 +48,17 @@ struct Spec {
     Kind kind;
     bool has_size;      // width_mm and height_mm were given (always true but for a free silhouette)
     double width_mm, height_mm;
-    int sides;          // regular polygon: 3 to 12
-    int points;         // star: 4 to 12
+    int sides;          // regular polygon: 3 to 50
+    int points;         // star: 4 to 50
     double inner_percent;     // star: 1 to 99
-    int petals;         // clover, clover_disk: 2 to 20
+    int petals;         // clover, clover_disk: 3 to 20
+    bool petal_width_given;   // clover, clover_disk: petal_width_percent was given (else the former construction)
+    double petal_width_percent; // clover, clover_disk: width of a petal at half its length, 1 to 100 (% of the radius)
+    double disc_percent;      // clover_disk: radius of the central disc, 1 to 99 (% of the radius; default one third)
     double crescent_percent;  // crescent: 10 to 100
     double offset_percent;    // crescent: 0 to 100
     double corner_percent;    // rectangle, square: 0 to 50
-    double exponent;    // drop: 0.5 to 4
+    double exponent;    // drop: 0.5 to 50
     std::vector<Point> polyline; // free: the points as given
     Spec();
 };
