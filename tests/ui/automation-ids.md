@@ -155,7 +155,7 @@ The outline of the picture on the Nails page and its eight handles are drawn in 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
-| TextBlock `ZoomText` (of the strip `ViewTools`, in the stage of the Nails page and of the read-only previews) | `nails.stage-zoom-text`, `compute.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; the prefix is the page's (`JobStage.ViewIdPrefix`): the Nails page, the preview of Compute path |
+| Buttons of the strip `ViewTools` on the layout stage (Nails page, Compute preview) | `nails.zoom-in-button`, `nails.zoom-out-button`, `nails.reset-view-button`, and `compute.*` for the Compute preview | Button | Zoom in, zoom out, reset the view. The zoom text is not shown on this stage (`ShowZoomText` is off) |
 | Button `ZoomOutButton` (strip `ViewTools`) | `nails.zoom-out-button`, `compute.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (strip `ViewTools`) | `nails.zoom-in-button`, `compute.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
 | Button `ResetViewButton` (strip `ViewTools`) | `nails.reset-view-button`, `compute.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
@@ -263,20 +263,19 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ListView of the compositions | `nails.composition-list` | List | Compositions (name, support, zone, picture, fill, storage) |
 | ListView of the zones | `nails.zone-list` | List | Zones (name, support, offset, number of compositions that use the zone) |
 | Button "Delete zone" (under the list of zones) | `nails.zone-delete-button` | Button | Delete zone (refused while a composition uses the zone) |
-| SelectorBar, six items in this order | `nails.tab-source`, `nails.tab-zone`, `nails.tab-picture`, `nails.tab-fill`, `nails.tab-options`, `nails.tab-generate` | SelectorBarItem | Source, Zone, Picture, Fill, Options, Generate. Enabled once the tab is reached (all of them on a saved composition) |
+| SelectorBar, six items in this order | `nails.tab-source`, `nails.tab-picture`, `nails.tab-zone`, `nails.tab-fill`, `nails.tab-options`, `nails.tab-generate` | SelectorBarItem | Source, Picture, Zone, Fill, Options, Generate. Enabled once the tab is reached (all of them on a saved composition) |
 | Button "Back to the nails" (above the tabs) | `nails.back-to-the-nails-button` | Button | Returns to the list of the compositions and zones, from any tab |
 | Button "Back" (right of the tabs) | `nails.back-button` | Button | Back: the tab before. Off on Source |
 | Button "Next" | `nails.next-button` | Button | Next: the tab after |
 | ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
-| ComboBox (Source) | `nails.zone-combo` | ComboBox | Zone: New zone first, then the stored zones of the support, each with its thumbnail and its use (used by N compositions) |
-| ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail, its name and its type |
-| ComboBoxItem entries (Source) | `nails.image-none` for No picture, `nails.image-<id>` for each picture, `<id>` its id in the project | ComboBoxItem | The picture's name and type, or No picture |
-| TextBlock (Source) | `nails.picture-type-text` | Text | Type of the chosen picture: Photograph or Solid shapes |
+| ComboBox (Zone) | `nails.zone-combo` | ComboBox | Zone: New zone first, then the stored zones of the support, each with its thumbnail and its use (used by N compositions) |
+| ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail and its name |
+| ComboBoxItem entries (Source) | `nails.image-none` for No picture, `nails.image-<id>` for each picture, `<id>` its id in the project | ComboBoxItem | The picture's name (its type is in the accessible name), or No picture |
 | ComboBoxItem entries (Zone) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the shape combo box below |
 | ComboBox (Zone) | `nails.shape-combo` | ComboBox | Shape of a new zone, thumbnails only, in the order of the support picker: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon, CSV coordinates (disabled in this version, with its reason). Disabled on a stored zone |
 | NumberBox (Zone) | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
 | NumberBox (Zone) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | Zone x and Zone y in millimetres |
-| TextBlock (Zone) | `nails.zone-note-text` | Text | Note on the zone: "A new zone is saved with the first Generate or Save." for a new zone, or "Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored zone (the names are those of the zone and its compositions) |
+| TextBlock (Zone) | `nails.zone-note-text` | Text | Note on the zone: no text for a new zone (the note is hidden), or "Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored zone (the names are those of the zone and its compositions) |
 | NumberBox (Picture) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
 | Button (Picture) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
 | ToggleButton (Picture) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |

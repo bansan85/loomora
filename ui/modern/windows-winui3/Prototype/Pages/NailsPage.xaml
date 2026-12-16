@@ -6,8 +6,9 @@
     xmlns:local="using:Loomora.WinUI.Prototype">
 
     <!-- The Nails page (spec 012, contracts/nails-page.md). Two views: the list of the zones and the compositions, and the editor of
-         six tabs (Source, Zone, Picture, Fill, Options, Generate). The stage shows the support, the zone, the nails and the picture
-         on every tab. Wide (the page is 960 px or more): the panel of the tab is beside the stage. Narrow: the panel goes under it. -->
+         six tabs (Source, Picture, Zone, Fill, Options, Generate). The stage shows the support and the picture on every tab, and
+         the zone and its nails on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
+         and the stage stays at the top while the panel scrolls. Narrow: the panel goes under it. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -63,11 +64,15 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- The editor: the arrow back to the list at the top, as on the Supports, Images and Spools pages, then the description,
-                 the six tabs with Back and Next on their right, the stage and the panel of the chosen tab. -->
-            <ScrollViewer x:Name="WizardScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled" Padding="24,8,24,24">
-                <StackPanel Spacing="24">
+            <!-- The editor. Its header (the arrow back to the list, as on the Supports, Images and Spools pages, the description and
+                 the six tabs with Back and Next on their right) is at the top. Below it, the stage and the panel of the chosen tab:
+                 the panel scrolls, the stage does not. -->
+            <Grid x:Name="WizardPanel" Visibility="Collapsed" Padding="24,8,24,24" RowSpacing="24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Spacing="24">
                     <Button x:Name="BackToListButton" Tag="window" HorizontalAlignment="Left" Click="BackToList_Click"
                             AutomationProperties.Name="Back to the nails"
                             ToolTipService.ToolTip="Back to the nails"
@@ -87,12 +92,12 @@
                             <SelectorBarItem x:Name="TabSource" Text="Source" Tag="0"
                                              AutomationProperties.Name="Source"
                                              AutomationProperties.AutomationId="nails.tab-source" />
-                            <SelectorBarItem x:Name="TabZone" Text="Zone" Tag="1"
-                                             AutomationProperties.Name="Zone"
-                                             AutomationProperties.AutomationId="nails.tab-zone" />
-                            <SelectorBarItem x:Name="TabPicture" Text="Picture" Tag="2"
+                            <SelectorBarItem x:Name="TabPicture" Text="Picture" Tag="1"
                                              AutomationProperties.Name="Picture"
                                              AutomationProperties.AutomationId="nails.tab-picture" />
+                            <SelectorBarItem x:Name="TabZone" Text="Zone" Tag="2"
+                                             AutomationProperties.Name="Zone"
+                                             AutomationProperties.AutomationId="nails.tab-zone" />
                             <SelectorBarItem x:Name="TabFill" Text="Fill" Tag="3"
                                              AutomationProperties.Name="Fill"
                                              AutomationProperties.AutomationId="nails.tab-fill" />
@@ -114,25 +119,28 @@
                                     AutomationProperties.AutomationId="nails.next-button" />
                         </StackPanel>
                     </Grid>
+                </StackPanel>
 
-                    <Grid x:Name="PageGrid" ColumnSpacing="24" RowSpacing="24">
+                    <Grid x:Name="PageGrid" Grid.Row="1" ColumnSpacing="24" RowSpacing="24">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition x:Name="RailColumn" Width="340" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <!-- The stage: the support outline, the zone and its nails, the picture under the zone. -->
-                        <Grid x:Name="StageHost" Grid.Row="0" Grid.Column="0" Height="560">
+                        <!-- The stage: the support outline, the zone and its nails, the picture under the zone. At the top. -->
+                        <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
                             <local:JobStage x:Name="Stage" />
                         </Grid>
 
-                        <StackPanel x:Name="Rail" Grid.Row="0" Grid.Column="1" Spacing="16">
+                        <ScrollViewer x:Name="RailScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="Rail" Spacing="16" Margin="0,0,12,0">
 
-                            <!-- Source: the support, the zone and the image, each a box with its entries. -->
+                            <!-- Source: the support and the image, each a box with its entries. -->
                             <StackPanel x:Name="SourcePanel" Spacing="8">
                                 <TextBlock Text="Source" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -141,58 +149,11 @@
                                           SelectionChanged="SupportBox_SelectionChanged"
                                           AutomationProperties.Name="Support"
                                           AutomationProperties.AutomationId="nails.support-combo" />
-                                <TextBlock Text="Zone" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <ComboBox x:Name="ZoneBox" HorizontalAlignment="Stretch"
-                                          SelectionChanged="ZoneBox_SelectionChanged"
-                                          AutomationProperties.Name="Zone"
-                                          AutomationProperties.AutomationId="nails.zone-combo" />
                                 <TextBlock Text="Image" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                 <ComboBox x:Name="ImageBox" HorizontalAlignment="Stretch"
                                           SelectionChanged="ImageBox_SelectionChanged"
                                           AutomationProperties.Name="Image"
                                           AutomationProperties.AutomationId="nails.image-combo" />
-                                <TextBlock x:Name="PictureTypeText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                           AutomationProperties.AutomationId="nails.picture-type-text" />
-                            </StackPanel>
-
-                            <!-- Zone: the stored-zone note, and the shape and the sizes of a new zone. -->
-                            <StackPanel x:Name="ZonePanel" Spacing="8" Visibility="Collapsed">
-                                <TextBlock Text="Zone" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                           AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock x:Name="ZoneNote" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                           AutomationProperties.AutomationId="nails.zone-note-text" />
-                                <ComboBox x:Name="ShapeBox" HorizontalAlignment="Stretch"
-                                          SelectionChanged="ShapeBox_SelectionChanged"
-                                          AutomationProperties.Name="Shape"
-                                          AutomationProperties.AutomationId="nails.shape-combo" />
-                                <NumberBox x:Name="ZoneDiameterBox" Header="Diameter (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
-                                           ValueChanged="Number_ValueChanged"
-                                           AutomationProperties.Name="Zone diameter in millimetres"
-                                           AutomationProperties.AutomationId="nails.zone-diameter-number" />
-                                <NumberBox x:Name="ZoneSideBox" Header="Side (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
-                                           ValueChanged="Number_ValueChanged"
-                                           AutomationProperties.Name="Zone side in millimetres"
-                                           AutomationProperties.AutomationId="nails.zone-side-number" />
-                                <StackPanel x:Name="WidthHeightPanel" Orientation="Horizontal" Spacing="12">
-                                    <NumberBox x:Name="WidthBox" Header="Width (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
-                                               ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone width in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-width-number" />
-                                    <NumberBox x:Name="HeightBox" Header="Height (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
-                                               ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone height in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-height-number" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <NumberBox x:Name="OffsetXBox" Header="Zone x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                               ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone x offset in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-offset-x-number" />
-                                    <NumberBox x:Name="OffsetYBox" Header="Zone y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                               ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone y offset in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-offset-y-number" />
-                                </StackPanel>
                             </StackPanel>
 
                             <!-- Picture: the placement, the orientation, the size, the crop, the centring, the adjustments, the reset. -->
@@ -210,20 +171,32 @@
                                                AutomationProperties.AutomationId="nails.image-y-number" />
                                 </StackPanel>
                                 <TextBlock Text="Orientation" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button x:Name="RotateLeftButton" Content="Rotate left" Click="RotateLeft_Click"
+                                <Grid ColumnSpacing="8" RowSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Button x:Name="RotateLeftButton" Content="Rotate left" HorizontalAlignment="Stretch"
+                                            Click="RotateLeft_Click"
                                             AutomationProperties.Name="Rotate left"
                                             AutomationProperties.AutomationId="nails.rotate-left-button" />
-                                    <Button x:Name="RotateRightButton" Content="Rotate right" Click="RotateRight_Click"
+                                    <Button x:Name="RotateRightButton" Grid.Column="1" Content="Rotate right" HorizontalAlignment="Stretch"
+                                            Click="RotateRight_Click"
                                             AutomationProperties.Name="Rotate right"
                                             AutomationProperties.AutomationId="nails.rotate-right-button" />
-                                    <ToggleButton x:Name="MirrorHorizontalToggle" Content="Mirror horizontal" Click="Mirror_Click"
+                                    <ToggleButton x:Name="MirrorHorizontalToggle" Grid.Row="1" Content="Mirror horizontal"
+                                                  HorizontalAlignment="Stretch" Click="Mirror_Click"
                                                   AutomationProperties.Name="Mirror horizontal"
                                                   AutomationProperties.AutomationId="nails.mirror-horizontal-toggle" />
-                                    <ToggleButton x:Name="MirrorVerticalToggle" Content="Mirror vertical" Click="Mirror_Click"
+                                    <ToggleButton x:Name="MirrorVerticalToggle" Grid.Row="1" Grid.Column="1" Content="Mirror vertical"
+                                                  HorizontalAlignment="Stretch" Click="Mirror_Click"
                                                   AutomationProperties.Name="Mirror vertical"
                                                   AutomationProperties.AutomationId="nails.mirror-vertical-toggle" />
-                                </StackPanel>
+                                </Grid>
                                 <Slider x:Name="RotationSlider" Header="Rotation (degrees)" Minimum="-180" Maximum="180" StepFrequency="1"
                                         Value="0" ValueChanged="Rotation_ValueChanged"
                                         AutomationProperties.Name="Rotation in degrees"
@@ -276,6 +249,52 @@
                                 <Button x:Name="ResetEditsButton" Content="Reset all edits" Click="ResetEdits_Click"
                                         AutomationProperties.Name="Reset all edits"
                                         AutomationProperties.AutomationId="nails.reset-edits-button" />
+                            </StackPanel>
+
+                            <!-- Zone: the zone chosen (New zone or a stored one), the stored-zone note, and the shape, the sizes and the
+                                 offset of a new zone. -->
+                            <StackPanel x:Name="ZonePanel" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="Zone" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock Text="Zone" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <ComboBox x:Name="ZoneBox" HorizontalAlignment="Stretch"
+                                          SelectionChanged="ZoneBox_SelectionChanged"
+                                          AutomationProperties.Name="Zone"
+                                          AutomationProperties.AutomationId="nails.zone-combo" />
+                                <TextBlock x:Name="ZoneNote" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="nails.zone-note-text" />
+                                <ComboBox x:Name="ShapeBox" HorizontalAlignment="Stretch"
+                                          SelectionChanged="ShapeBox_SelectionChanged"
+                                          AutomationProperties.Name="Shape"
+                                          AutomationProperties.AutomationId="nails.shape-combo" />
+                                <NumberBox x:Name="ZoneDiameterBox" Header="Diameter (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="Number_ValueChanged"
+                                           AutomationProperties.Name="Zone diameter in millimetres"
+                                           AutomationProperties.AutomationId="nails.zone-diameter-number" />
+                                <NumberBox x:Name="ZoneSideBox" Header="Side (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="Number_ValueChanged"
+                                           AutomationProperties.Name="Zone side in millimetres"
+                                           AutomationProperties.AutomationId="nails.zone-side-number" />
+                                <StackPanel x:Name="WidthHeightPanel" Orientation="Horizontal" Spacing="12">
+                                    <NumberBox x:Name="WidthBox" Header="Width (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone width in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-width-number" />
+                                    <NumberBox x:Name="HeightBox" Header="Height (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone height in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-height-number" />
+                                </StackPanel>
+                                <StackPanel x:Name="OffsetPanel" Orientation="Horizontal" Spacing="12">
+                                    <NumberBox x:Name="OffsetXBox" Header="Zone x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone x offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-offset-x-number" />
+                                    <NumberBox x:Name="OffsetYBox" Header="Zone y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                               ValueChanged="Number_ValueChanged"
+                                               AutomationProperties.Name="Zone y offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.zone-offset-y-number" />
+                                </StackPanel>
                             </StackPanel>
 
                             <!-- Fill: the six fills, and the sub-options of the chosen one. -->
@@ -391,9 +410,9 @@
                                            AutomationProperties.AutomationId="nails.export-plan-status-text" />
                             </StackPanel>
                         </StackPanel>
+                        </ScrollViewer>
                     </Grid>
-                </StackPanel>
-            </ScrollViewer>
+            </Grid>
         </Grid>
     </Grid>
 </Page>

@@ -1,5 +1,5 @@
 // The Nails page (spec 012, contracts/nails-page.md): the list of the zones and the compositions of the project, and the editor of
-// six tabs (Source, Zone, Picture, Fill, Options, Generate). The page holds no rule of placement or storage: the fills, their
+// six tabs (Source, Picture, Zone, Fill, Options, Generate). The page holds no rule of placement or storage: the fills, their
 // refusals and their storage come from NailsSession, and the names and the ranges from the core. This file holds the list, the
 // tabs and the state. NailsPage.Source.cs, NailsPage.Zone.cs and NailsPage.Picture.cs hold the tabs of their names. NailsPage.Fills.cs
 // holds the fill, the options, the run, the save and the rename. NailsPage.Stage.cs draws the stage.
@@ -35,8 +35,8 @@ public sealed partial class NailsPage : Page
     internal enum Tab
     {
         Source,
-        Zone,
         Picture,
+        Zone,
         Fill,
         Options,
         Generate,
@@ -370,8 +370,12 @@ public sealed partial class NailsPage : Page
     // Shows a tab. The tab reached is the furthest one the person has shown, so the tab after it becomes enabled.
     private void GoTo(Tab tab)
     {
+        bool sourceChanged = (tab == Tab.Source) != (_tab == Tab.Source);
         _tab = tab;
         _reached = Math.Max(_reached, (int)tab);
+        // The stage draws the zone and its nails on the tabs after Source only.
+        if (sourceChanged)
+            _ = ShowStageAsync();
         ApplyState();
     }
 
@@ -416,17 +420,19 @@ public sealed partial class NailsPage : Page
         bool twoColumns = width >= TwoColumnsMinWidth;
         RailColumn.Width = twoColumns ? new GridLength(RailWidth) : new GridLength(0);
         PageGrid.ColumnSpacing = twoColumns ? 24 : 0;
+        Grid.SetColumn(StageHost, 0);
         Grid.SetColumnSpan(StageHost, twoColumns ? 1 : 2);
-        Grid.SetColumn(Rail, twoColumns ? 1 : 0);
-        Grid.SetColumnSpan(Rail, twoColumns ? 1 : 2);
-        Grid.SetRow(Rail, twoColumns ? 0 : 1);
+        Grid.SetRow(StageHost, twoColumns ? 1 : 0);
+        Grid.SetColumn(RailScroll, twoColumns ? 1 : 0);
+        Grid.SetColumnSpan(RailScroll, twoColumns ? 1 : 2);
+        Grid.SetRow(RailScroll, 1);
     }
 
     // Sets the views and the actions from the state: the list or the editor, the tab shown, and what the actions may do.
     private void ApplyState()
     {
         ListScroll.Visibility = VisibleIf(!_wizardOpen);
-        WizardScroll.Visibility = VisibleIf(_wizardOpen);
+        WizardPanel.Visibility = VisibleIf(_wizardOpen);
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
         ZonePanel.Visibility = VisibleIf(_tab == Tab.Zone);
         PicturePanel.Visibility = VisibleIf(_tab == Tab.Picture);
@@ -456,7 +462,7 @@ public sealed partial class NailsPage : Page
     // gives its reason as help text (SC-004).
     private void ShowTabBar()
     {
-        SelectorBarItem[] tabs = { TabSource, TabZone, TabPicture, TabFill, TabOptions, TabGenerate };
+        SelectorBarItem[] tabs = { TabSource, TabPicture, TabZone, TabFill, TabOptions, TabGenerate };
         Quietly(() =>
         {
             for (int i = 0; i < tabs.Length; i++)
@@ -469,7 +475,7 @@ public sealed partial class NailsPage : Page
         });
     }
 
-    private static readonly string[] TabNames = { "Source", "Zone", "Picture", "Fill", "Options", "Generate" };
+    private static readonly string[] TabNames = { "Source", "Picture", "Zone", "Fill", "Options", "Generate" };
 
     // The reason a tab is disabled: no composition is open, or the tab before it has not been reached.
     private string TabReason(int index) =>

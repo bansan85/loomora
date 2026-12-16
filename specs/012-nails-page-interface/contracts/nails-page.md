@@ -11,24 +11,24 @@
 | Tab | Automation id | Enabled when |
 |---|---|---|
 | Source | `nails.tab-source` | Always |
-| Zone | `nails.tab-zone` | Source reached |
-| Picture | `nails.tab-picture` | Zone reached |
-| Fill | `nails.tab-fill` | Picture reached |
+| Picture | `nails.tab-picture` | Source reached |
+| Zone | `nails.tab-zone` | Picture reached |
+| Fill | `nails.tab-fill` | Zone reached |
 | Options | `nails.tab-options` | Fill reached |
 | Generate | `nails.tab-generate` | Options reached |
 
-A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3).
+A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). On Source the stage shows the support and the picture only: the zone and its nails are shown on the tabs after Source.
 
 ## 2. Controls per tab
 
 | Tab | Control | Automation id | Core call |
 |---|---|---|---|
 | Source | Support ComboBox | `nails.support-combo` | Supports of the project |
-| Source | Zone ComboBox (New zone first, then the stored zones of the support) | `nails.zone-combo` | Layouts (zones) of the project. Shape by `loomora_shape_resolve`. |
+| Zone | Zone ComboBox (New zone first, then the stored zones of the support), above the note | `nails.zone-combo` | Layouts (zones) of the project. Shape by `loomora_shape_resolve`. |
 | Source | Image ComboBox (No picture first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. |
 | Zone | Shape ComboBox, thumbnails only | `nails.shape-combo` | Eleven kinds, order of the support picker |
 | Zone | Diameter, Side, Width, Height, Zone x, Zone y | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number`, `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | `loomora_placement_check` for the range |
-| Zone | Stored-zone note | `nails.zone-note-text` | none (read only) |
+| Zone | Stored-zone note (none for a new zone). A stored zone hides the shape, size and offset boxes | `nails.zone-note-text` | none (read only) |
 | Picture | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
 | Picture | Rotate left, Rotate right | `nails.rotate-left-button`, `nails.rotate-right-button` | none (preview only) |
 | Picture | Mirror horizontal, Mirror vertical | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | none (preview only) |
@@ -55,7 +55,7 @@ Ids used by the tests that the table above does not list:
 - `nails.zone-list`: the zones of the list. `nails.zone-delete-button`: deletes the chosen zone, refused while a composition uses it.
 - `nails.back-button` and `nails.next-button`: the tab before and the tab after, on the right of the tab row. Back is off on Source. `nails.back-to-the-nails-button`, an arrow at the top of the editor, above the description line and the tabs, returns to the list from any tab.
 - `nails.refusal-text` (live region, assertive): the reason of a refused value, of Generate nails or of Save, beside the control that caused it. It also shows the notice of a fill set to Outline.
-- `nails.zoom-in-button`, `nails.zoom-out-button`, `nails.reset-view-button` and `nails.stage-zoom-text`: the view tools of the stage. Zoom in and out multiply or divide the zoom by 1.25 around the middle of the stage, and reset gives 100 %.
+- `nails.zoom-in-button`, `nails.zoom-out-button` and `nails.reset-view-button`: the view tools of the stage. Zoom in and out multiply or divide the zoom by 1.25 around the middle of the stage, and reset gives 100 %. The zoom text is not shown.
 
 ## 3. Additions to the core (additive, C API version unchanged)
 

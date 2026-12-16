@@ -94,10 +94,6 @@ public sealed partial class JobStage : UserControl
     private bool _grabTop;
     private bool _grabBottom;
 
-    // The cursor shape last set on the stage, so that the cursor object is created only when it changes.
-    private InputSystemCursorShape _cursorShape = InputSystemCursorShape.Arrow;
-    private bool _cursorSet;
-
     // The millimetre rulers of the Composition tab (LayoutMode).
     private readonly MmRulers _rulers;
 
@@ -222,6 +218,7 @@ public sealed partial class JobStage : UserControl
         _input = null;
         PreviewImage.Source = null;
         TargetImage.Source = null;
+        PreviewIcon.Visibility = Visibility.Collapsed;
         Render();
     }
 
@@ -256,12 +253,10 @@ public sealed partial class JobStage : UserControl
                 return;
             if (!value)
                 CancelDrag();
-            if (!value && _cursorSet)
-            {
-                _cursorSet = false;
+            if (!value)
                 Stage.StageCursor = null;
-            }
             _layoutMode = value;
+            UpdateStageClip();
             StageFocus.IsTabStop = value && !_readOnly;
             // The page's rail carries the controls of this one on the Composition tab: this rail is collapsed there.
             RailScroll.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
@@ -721,7 +716,9 @@ public sealed partial class JobStage : UserControl
         TargetImage.Visibility = Visibility.Collapsed;
         // On the Composition tab the crop shows by the dim outside it and the composition picture; the outline of the picture shows its size.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
-        StageCaption.Visibility = _readOnly && _message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // The layout shows its message only. The job mode shows its hint even without a message.
+        bool hint = !_layoutMode && !_readOnly;
+        StageCaption.Visibility = hint || _message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         double left;
         double top;
@@ -746,7 +743,7 @@ public sealed partial class JobStage : UserControl
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
             radius = _layoutMode && _circularCrop ? Math.Min(width, height) / 2 : 0;
-            StageCaption.Text = _readOnly ? _message : "Drag a handle of the picture outline to scale the picture. Drag the picture to move it under the frame.";
+            StageCaption.Text = _readOnly || _layoutMode ? _message : "Drag a handle of the picture outline to scale the picture. Drag the picture to move it under the frame.";
         }
 
         CropFrame.CornerRadius = new CornerRadius(radius * view);
@@ -808,6 +805,10 @@ public sealed partial class JobStage : UserControl
 
     // Gives the view its base (the size of the stage and the scale of the support) before anything is placed. Raises nothing.
     private void SyncView() => _view.SetBase(_mmScale, Stage.ActualWidth / 2, Stage.ActualHeight / 2);
+
+    // The layout stays inside the stage: what passes its edge is clipped, as on the Support page preview.
+    private void UpdateStageClip() =>
+        Stage.Clip = _layoutMode ? new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, Stage.ActualWidth, Stage.ActualHeight) } : null;
 
     // The middle of the stage: the point the buttons of the zoom strip zoom around.
     private Point StageMiddle() => new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2);
@@ -1165,15 +1166,8 @@ public sealed partial class JobStage : UserControl
         return InputSystemCursorShape.Arrow;
     }
 
-    // Sets the stage cursor only when its shape changes.
-    private void SetCursor(InputSystemCursorShape shape)
-    {
-        if (_cursorSet && shape == _cursorShape)
-            return;
-        _cursorShape = shape;
-        _cursorSet = true;
-        Stage.StageCursor = InputSystemCursor.Create(shape);
-    }
+    // Sets the stage cursor for the shape under the pointer. Called on each move, with no cache of the last shape.
+    private void SetCursor(InputSystemCursorShape shape) => Stage.StageCursor = InputSystemCursor.Create(shape);
 
     // The wheel zooms the view around the pointer (LayoutMode, not during a drag): the whole scene, rulers included, not the size
     // of the picture, which the handles, the Size slider and the + and - keys set.
@@ -1381,6 +1375,7 @@ public sealed partial class JobStage : UserControl
 
     private void Stage_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+        UpdateStageClip();
         Render();
     }
 

@@ -18,6 +18,7 @@
     {"invoke": "nails.add-button", "timeout_ms": 10000},
     {"set": "nails.support-combo", "value": "Square 50"},
     {"set": "nails.image-combo", "value": "Portrait, Photograph"},
+    {"expect_absent": "nails.picture-type-text"},
     {"invoke": "nails.next-button"},
     {"invoke": "nails.next-button"},
     {"invoke": "nails.next-button"},
