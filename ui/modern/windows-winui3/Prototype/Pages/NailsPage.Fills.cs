@@ -74,14 +74,6 @@ public sealed partial class NailsPage
         _ => string.Empty,
     };
 
-    // The picture type of the chosen image, read only, under the Image dropdown.
-    private string PictureTypeLabel() => ChosenImage == null ? string.Empty : PictureKindNow switch
-    {
-        PictureKind.Photograph => "Picture type: Photograph",
-        PictureKind.SolidShapes => "Picture type: Solid shapes",
-        _ => "Picture type: not set on the Images page",
-    };
-
     private static string TypeOf(PictureKind kind) => kind switch
     {
         PictureKind.Photograph => PhotographType,
@@ -116,6 +108,10 @@ public sealed partial class NailsPage
     // The reason a fill cannot be chosen for the chosen picture, or null when it can.
     private string? FillRefusal(string fill) => AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
 
+    // The text of a fill in the Fill dropdown: a disabled fill shows its reason in parentheses after its name.
+    internal static string FillShownText(string label, FillAvailability availability) =>
+        availability.Allowed ? label : $"{label} ({availability.Reason.TrimEnd('.')})";
+
     // The Fill dropdown: the six fills, each with its name and its storage. A fill the picture does not allow is disabled with its reason.
     private void ShowFills()
     {
@@ -125,7 +121,7 @@ public sealed partial class NailsPage
             FillAvailability availability = AvailabilityOf(fill);
             string label = FillLabel(fill);
             string? reason = availability.Allowed ? null : Capitalized(availability.Reason);
-            UIElement content = RowOf(FillIcon(IconIndexOf(fill)), label, StorageBadge(availability.Dependent));
+            UIElement content = RowOf(FillIcon(IconIndexOf(fill)), FillShownText(label, availability), StorageBadge(availability.Dependent));
             entries.Add(EntryOf(fill, label, content, "nails.fill-" + fill, reason));
         }
         Quietly(() =>

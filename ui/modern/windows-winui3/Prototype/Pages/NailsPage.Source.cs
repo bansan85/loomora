@@ -1,5 +1,5 @@
-// The Source tab of the Nails page (spec 012, User Story 1, FR-003 to FR-006): the Support, Zone and Image dropdowns, each entry
-// with its thumbnail and its accessible name. Choosing a support resets the zone to New zone.
+// The Source tab of the Nails page (spec 012, User Story 1, FR-003 to FR-006): the Support and Image dropdowns, each entry with its
+// thumbnail and its accessible name. Choosing a support resets the zone to New zone. The Zone dropdown is shown on the Zone tab.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -144,7 +144,7 @@ public sealed partial class NailsPage
         {
             string type = TypeLabel(KindOf(image));
             string name = type.Length == 0 ? image.Name : $"{image.Name}, {type}";
-            entries.Add(EntryOf(image.Id, name, RowOf(ImageThumbnail(image), image.Name, type),
+            entries.Add(EntryOf(image.Id, name, RowOf(ImageThumbnail(image), image.Name),
                 "nails.image-" + image.Id.ToString(CultureInfo.InvariantCulture)));
         }
         Quietly(() =>
@@ -154,7 +154,6 @@ public sealed partial class NailsPage
                 ImageBox.Items.Add(entry);
             SelectEntry(ImageBox, _imageId is uint imageKey ? (object)imageKey : NoPictureKey);
         });
-        ShowPictureType();
     }
 
     private void ImageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -176,7 +175,6 @@ public sealed partial class NailsPage
         string? reason = FillRefusal(_fill);
         if (reason != null)
             _fill = FillOutline;
-        ShowPictureType();
         ShowFills();
         ShowParameters();
         ShowPicture();
@@ -189,7 +187,4 @@ public sealed partial class NailsPage
     // The reason after the fill name in the notice. Without a picture the native reason reads "a fill needs a picture",
     // which is not a sentence after the name, so the notice states the need itself (FR-019).
     private string NoticeReason() => PictureKindNow == PictureKind.None ? "needs a picture" : "needs solid shapes";
-
-    // The picture type of the chosen image, read only, under the Image dropdown.
-    private void ShowPictureType() => PictureTypeText.Text = PictureTypeLabel();
 }

@@ -22,9 +22,7 @@ public sealed partial class NailsPage
     private const string ShapeCircle = "circle";
     private const string ShapeSquare = "square";
     private const string ShapeCsv = "free";
-    private const string StoredZoneReason = "A stored zone is read only.";
     private const string CsvReason = "Reading a CSV file is not available in this version.";
-    private const string NewZoneNote = "A new zone is saved with the first Generate or Save.";
     private const double DefaultZoneSizeMm = 200;
     private const double DefaultZoneHeightMm = 150;
     private const double ThumbnailSize = 40;
@@ -82,22 +80,20 @@ public sealed partial class NailsPage
         if (stored != null && spec != null && NailsSession.TokenOfShape(spec.Shape) is string token)
             _shape = token;
         ShowShapeItems();
+        bool isNew = stored == null;
+        // A stored zone shows its note, and none of the boxes that edit it: its shape, sizes and offset are read only.
+        ShapeBox.Visibility = VisibleIf(isNew);
+        OffsetPanel.Visibility = VisibleIf(isNew);
+        ZoneNote.Visibility = VisibleIf(!isNew);
         Quietly(() =>
         {
-            ZoneNote.Text = stored == null ? NewZoneNote : StoredZoneNote(stored);
+            ZoneNote.Text = stored == null ? string.Empty : StoredZoneNote(stored);
             if (stored != null && spec != null)
                 SetSizeBoxes(spec);
             if (stored != null)
             {
                 OffsetXBox.Value = stored.OffsetXmm;
                 OffsetYBox.Value = stored.OffsetYmm;
-            }
-            bool isNew = stored == null;
-            string reason = isNew ? string.Empty : StoredZoneReason;
-            foreach (Control box in new Control[] { ShapeBox, ZoneDiameterBox, ZoneSideBox, WidthBox, HeightBox, OffsetXBox, OffsetYBox })
-            {
-                box.IsEnabled = isNew;
-                AutomationProperties.SetHelpText(box, reason);
             }
             Stage.ReadOnly = !isNew;
         });
@@ -116,11 +112,12 @@ public sealed partial class NailsPage
     // Shows the size boxes that the chosen shape takes, and no other: a circle a diameter, a square a side, the others a width and a height.
     private void ShowSizeBoxes()
     {
+        bool isNew = StoredZone == null;
         Quietly(() =>
         {
-            ZoneDiameterBox.Visibility = VisibleIf(_shape == ShapeCircle);
-            ZoneSideBox.Visibility = VisibleIf(_shape == ShapeSquare);
-            WidthHeightPanel.Visibility = VisibleIf(_shape is not (ShapeCircle or ShapeSquare or ShapeCsv));
+            ZoneDiameterBox.Visibility = VisibleIf(isNew && _shape == ShapeCircle);
+            ZoneSideBox.Visibility = VisibleIf(isNew && _shape == ShapeSquare);
+            WidthHeightPanel.Visibility = VisibleIf(isNew && _shape is not (ShapeCircle or ShapeSquare or ShapeCsv));
         });
     }
 

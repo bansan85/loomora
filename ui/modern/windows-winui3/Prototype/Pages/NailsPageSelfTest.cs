@@ -13,6 +13,7 @@ internal static class NailsPageSelfTest
     internal static void Run(List<string> failures)
     {
         CheckBackEnablement(failures);
+        CheckFillText(failures);
         CheckFit(failures);
         CheckShapeBoxes(failures);
         CheckFillIcons(failures);
@@ -87,6 +88,15 @@ internal static class NailsPageSelfTest
     }
 
     private static bool Near(double read, double expected) => Math.Abs(read - expected) < 1e-9;
+
+    // A disabled fill shows its reason in parentheses after its name, without the full stop; an allowed fill shows its name alone.
+    private static void CheckFillText(List<string> failures)
+    {
+        Expect(failures, NailsPage.FillShownText("Edge", new Loomora.WinUI.Session.FillAvailability("edge", true, string.Empty, true)) == "Edge",
+            "an allowed fill shows its name alone");
+        Expect(failures, NailsPage.FillShownText("Edge", new Loomora.WinUI.Session.FillAvailability("edge", false, "needs solid shapes.", true))
+            == "Edge (needs solid shapes)", "a disabled fill shows its reason in parentheses");
+    }
 
     private static void CheckBackEnablement(List<string> failures)
     {
