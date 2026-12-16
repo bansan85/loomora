@@ -332,7 +332,7 @@ TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[sha
                           "\"x_mm\":\"left\"}]"),
          "exclusions[0].x_mm", false},
         {params("circle", "\"exclusions\":[{\"shape\":\"circle\",\"width_mm\":20,\"height_mm\":20},"
-                          "{\"shape\":\"star\",\"width_mm\":20,\"height_mm\":20,\"points\":13}]"),
+                          "{\"shape\":\"star\",\"width_mm\":20,\"height_mm\":20,\"points\":51}]"),
          "exclusions[1].points", false},
         {"[1,2]", "json", true},
         {cr + ",\"crescent_percent\":50}", "offset_percent", true},
@@ -534,9 +534,11 @@ TEST_CASE("shape.clover_without_petal_width_keeps_the_former_construction", "[sh
     for (int petals : {3, 5, 20}) {
         INFO("petals " << petals);
         const double width = 100 * std::tan(pi / (4 * petals));
+        char width_text[32];
+        std::snprintf(width_text, sizeof width_text, "%.17g", width);
         const Outline former = resolve(params("clover", "\"petals\":" + std::to_string(petals)));
         const Outline given = resolve(params("clover", "\"petals\":" + std::to_string(petals) +
-                                                     ",\"petal_width_percent\":" + std::to_string(width)));
+                                                     ",\"petal_width_percent\":" + std::string(width_text)));
         REQUIRE(former.rc == 0);
         REQUIRE(given.rc == 0);
         REQUIRE(former.count == given.count);
