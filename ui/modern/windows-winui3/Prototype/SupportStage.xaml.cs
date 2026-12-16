@@ -47,7 +47,7 @@ public sealed partial class SupportStage : UserControl
     // The area the drawing is clipped to, in px: the stage inside the rulers (set by Render).
     private Rect _frame;
 
-    // The colour of the support area (SetSupportColour); white until the page sets the colour of the support.
+    // The colour of the support (SetSupportColour), which the zone lines read against; white until the page sets it.
     private Windows.UI.Color _fill = Microsoft.UI.Colors.White;
     private IReadOnlyList<StageZone> _zones = Array.Empty<StageZone>();
     private double _scale = 1;
@@ -88,15 +88,11 @@ public sealed partial class SupportStage : UserControl
         return new SupportOutlineMm(points);
     }
 
-    // The colour of the support area, as "#rrggbb" (the page has checked it): the fill of the outline, which is also named in its
-    // accessible name. The outline keeps the accent colour of the theme unless the accent does not read on the fill, and the zones
-    // keep their red dashed line unless red does not read on the fill (SupportStore.OutlineBrush, SupportStore.LineOn).
+    // The colour of the support, as "#rrggbb" (the page has checked it). The outline is not filled: the zones keep their red
+    // dashed line unless red does not read on this colour (SupportStore.LineOn).
     public void SetSupportColour(string hex)
     {
         _fill = Swatch.Of(hex).Color;
-        SupportOutline.Fill = new SolidColorBrush(_fill);
-        SupportOutline.Stroke = SupportStore.OutlineBrush(_fill);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SupportOutline, "Support outline, solid line, fill " + hex);
         Render();
     }
 
