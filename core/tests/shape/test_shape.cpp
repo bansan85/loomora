@@ -818,6 +818,9 @@ TEST_CASE("shape.frame_json_is_accepted_by_the_editor_and_survives_a_round_trip"
                      "\"name\":\"Frame with holes\",\"exclusions\":[{\"shape\":\"circle\",\"width_mm\":40,"
                      "\"height_mm\":40,\"x_mm\":-80,\"y_mm\":10},{\"shape\":\"heart\",\"width_mm\":50,"
                      "\"height_mm\":50,\"x_mm\":70,\"y_mm\":-20}]}");
+    // a clover with a set petal width, and a clover with a central disc with a petal width and a disc size
+    inputs.push_back(params("clover", "\"petals\":5,\"petal_width_percent\":20"));
+    inputs.push_back(params("clover_disk", "\"petals\":5,\"petal_width_percent\":20,\"disc_percent\":50"));
     std::vector<uint32_t> ids;
     for (size_t i = 0; i < inputs.size(); ++i) {
         INFO("input " << i);
@@ -875,5 +878,18 @@ TEST_CASE("shape.frame_json_is_accepted_by_the_editor_and_survives_a_round_trip"
     CHECK(std::string(holes["exclusions"][1]["type"].GetString()) == "heart");
     CHECK(moments_of(polyline_of(holes["exclusions"][1])).cx == Approx(70).margin(0.5));
     CHECK(holes["outline"]["params"]["corner_percent"].GetDouble() == 10);
+    // the petal width and the disc size of the two clovers are kept in the file
+    rapidjson::Document clover;
+    clover.Parse<rapidjson::kParseFullPrecisionFlag>(item_json(p, LOOMORA_KIND_FRAME, ids[12]).c_str());
+    REQUIRE(!clover.HasParseError());
+    CHECK(std::string(clover["outline"]["params"]["shape"].GetString()) == "clover");
+    CHECK(clover["outline"]["params"]["petal_width_percent"].GetDouble() == 20);
+    CHECK(!clover["outline"]["params"].HasMember("disc_percent"));
+    rapidjson::Document disk;
+    disk.Parse<rapidjson::kParseFullPrecisionFlag>(item_json(p, LOOMORA_KIND_FRAME, ids[13]).c_str());
+    REQUIRE(!disk.HasParseError());
+    CHECK(std::string(disk["outline"]["params"]["shape"].GetString()) == "clover_disk");
+    CHECK(disk["outline"]["params"]["petal_width_percent"].GetDouble() == 20);
+    CHECK(disk["outline"]["params"]["disc_percent"].GetDouble() == 50);
     loomora_project_close(p);
 }
