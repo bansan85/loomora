@@ -1,21 +1,24 @@
 {
   "name": "support-add-saves",
-  "description": "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running: the new support is added, the list shows it and the page is still there. The first row of the list used to end the application (a shared RectangleGeometry resource as the Clip of the thumbnail). The project is not saved.",
+  "description": "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running. The first support of the project opens the Images tab on its Add action, whose file picker is cancelled here, and the Supports page is still there when it is shown again. The first row of the list used to end the application (a shared RectangleGeometry resource as the Clip of the thumbnail). The project is not saved.",
   "assumptions": [
-    "no fixture: the project is created by New project on the Home page, as supports-shape-picker.json does",
+    "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the shape picker is shown at once",
     "the Clover tile (supports.shape-clover) opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
-    "after OK the list is shown again: the application stays alive, so the page title still reads Supports"
+    "the support is the first of the project, so OK opens the Images tab on its Add action (FirstRunFlow): its file picker is answered with pick null, so nothing is imported and the Images tab stays",
+    "after the Images tab, the Supports tab is shown again (shell.nav-supports): the application stayed alive, and the page holds its Add support button, enabled"
   ],
+  "files": [],
   "steps": [
     {"invoke": "home.new-project-button", "timeout_ms": 10000},
-    {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
-    {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
-    {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
     {"invoke": "supports.shape-clover", "timeout_ms": 10000},
     {"expect": "supports.save-support-button", "timeout_ms": 10000},
+    {"pick": null},
     {"invoke": "supports.save-support-button", "timeout_ms": 10000},
     {"wait": 3000},
-    {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000}
+    {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+    {"go": "shell.nav-supports"},
+    {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+    {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000}
   ]
 }

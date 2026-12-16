@@ -1602,9 +1602,12 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
-    lines.append('  "files": [')
-    lines.append(",\n".join("    " + json.dumps(f) for f in files))
-    lines.append("  ],")
+    if files:
+        lines.append('  "files": [')
+        lines.append(",\n".join("    " + json.dumps(f) for f in files))
+        lines.append("  ],")
+    else:
+        lines.append('  "files": [],')
     lines.append('  "steps": [')
     lines.append(",\n".join("    " + json.dumps(s, ensure_ascii=False) for s in steps))
     lines.append("  ]")
@@ -2503,6 +2506,185 @@ def gen_positioning():
             for name, description, assumptions, files, steps in POSITIONING_SCENARIOS}
 
 
+# ---- the new project and the first-run flow (ProjectCommands.NewAsync, Prototype/Navigation.cs FirstRunFlow) -----------
+# The Supports page opens on its shape picker after New project. The first support opens the Images tab on its add action,
+# the first picture the Spools tab, and the first spool the Nails tab (Nails on the Picture view).
+FIRST_RUN_SCENARIOS = (
+    (
+        "new-project-opens-supports-page",
+        "New project on the Home page opens the Supports page on its Add action: the shape picker of a new support is shown "
+        "at once. Its Rectangle tile opens the editor of a new support, which loads its zone fields. The position fields of a "
+        "zone are framed with the shared FieldFrame style: a page whose resources cannot be found stops the application when it "
+        "opens, so the Supports page, its picker and its editor must load without error.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+            "the Supports page is shown: its section title (shell.page-title) reads Supports, and the shape picker "
+            "(supports.shape-picker) is shown at once, with no list before it (FirstRunFlow.StartSection starts the Add action "
+            "of the page)",
+            "the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm "
+            "by 200 mm, and Add zone shows the zone editor with its position fields at 0",
+            "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker "
+            "(supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "supports.add-zone-button"},
+            {"expect": "supports.zone-x-number", "value": 0, "timeout_ms": 10000},
+            {"expect": "supports.zone-y-number", "value": 0, "timeout_ms": 10000},
+            {"invoke": "supports.back-to-the-supports-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-picker-back-button"},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "new-project-title-focus",
+        "New project on the Home page opens the Supports page on its Add action and gives the focus to the project title box, "
+        "with its whole text selected, so that the person names the project at once. The title box holds the default name "
+        "Project title. The shape picker does not take the focus.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+            "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
+            "the Supports page is shown: its section title (shell.page-title) reads Supports, and its shape picker "
+            "(supports.shape-picker) is shown",
+            "expect_focus checks that the focused element is the control with this id, and with \"selected\": \"all\" that the whole "
+            "text of a TextBox is selected",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
+            {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "new-project-title-focus-titlebar",
+        "New project in the title bar opens the Supports page on its Add action, as the Home page button does (it runs the same "
+        "command), and gives the focus to the project title, with its whole text selected, so that the person names the project "
+        "at once. The button runs the same command as Ctrl+N (ShellWindow accelerator), so this scenario covers both.",
+        [
+            "no fixture: the project is created by New project in the title bar and nothing is saved, so no prompt is asked",
+            "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
+            "the Supports page is shown on its shape picker (supports.shape-picker), from the Home page",
+            "Ctrl+N itself is not sent by this runner (no key step, SendInput is not used); its accelerator calls ProjectCommands.NewAsync, the command of the button",
+        ],
+        [],
+        [
+            {"invoke": "project.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
+            {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "support-add-saves",
+        "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running. The first support of "
+        "the project opens the Images tab on its Add action, whose file picker is cancelled here, and the Supports page is still "
+        "there when it is shown again. The first row of the list used to end the application (a shared RectangleGeometry "
+        "resource as the Clip of the thumbnail). The project is not saved.",
+        [
+            "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the "
+            "shape picker is shown at once",
+            "the Clover tile (supports.shape-clover) opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
+            "the support is the first of the project, so OK opens the Images tab on its Add action (FirstRunFlow): its file picker is "
+            "answered with pick null, so nothing is imported and the Images tab stays",
+            "after the Images tab, the Supports tab is shown again (shell.nav-supports): the application stayed alive, and the page holds its Add support button, enabled",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+            {"invoke": "supports.shape-clover", "timeout_ms": 10000},
+            {"expect": "supports.save-support-button", "timeout_ms": 10000},
+            {"pick": None},
+            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"wait": 3000},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"go": "shell.nav-supports"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "first-run-flow",
+        "The first-run flow of a new project, step by step. New project opens the Supports page on its Add action. OK on the "
+        "first support opens the Images tab on its Add action, whose file picker answers the picture. OK on the first picture "
+        "opens the Spools tab on its Add action. OK on the first spool opens the Nails tab on its Add action, with the only "
+        "support and the only picture chosen, on the Picture view. Nothing is saved.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+            "pictures/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
+            "picker of the Images tab (pick), and the picture is imported under the name exif-orientation-6",
+            "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name New spool (spools.save-spool-button)",
+            "the Nails page opens on the Picture view: nails.image-x-number is shown, the only support is chosen in nails.support-combo "
+            "and the only picture in nails.image-combo",
+        ],
+        ["pictures/exif-orientation-6.jpg"],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"pick": "pictures/exif-orientation-6.jpg"},
+            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "New spool", "timeout_ms": 10000},
+            {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
+            {"expect": "nails.image-x-number", "timeout_ms": 10000},
+            {"expect": "nails.support-combo", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"expect": "nails.image-combo", "value": "exif-orientation-6", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "first-run-not-first",
+        "When the object is not the first one, the flow does not change: a second support and a second spool keep the page "
+        "shown, with its list. The project is refgen/basic.loomora, which holds one support and three spools.",
+        [
+            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
+            "Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
+            "the Clover tile of the picker (supports.shape-clover) saves a second support with OK, and the Supports page stays shown with its Add support button enabled",
+            "the spool saved with OK (spools.save-spool-button, name New spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
+        ],
+        ["refgen/basic.loomora"],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+            {"invoke": "supports.shape-clover", "timeout_ms": 10000},
+            {"expect": "supports.save-support-button", "timeout_ms": 10000},
+            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+            {"go": "shell.nav-spools"},
+            {"invoke": "spools.add-spool-button", "timeout_ms": 10000},
+            {"expect": "spools.save-spool-button", "value": "Add spool", "timeout_ms": 10000},
+            {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"expect_enabled": "spools.add-spool-button", "timeout_ms": 10000},
+        ],
+    ),
+)
+
+
+def gen_first_run():
+    """The new project and first-run flow scenarios, as {file name: (file count, text)}."""
+    return {name + ".json": (len(files), dumps_scenario(name, description, assumptions, files, steps))
+            for name, description, assumptions, files, steps in FIRST_RUN_SCENARIOS}
+
+
 def generate():
     cases = corpus_cases()
     out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
@@ -2510,6 +2692,7 @@ def generate():
     out.update(gen_compute_engine())
     out.update(gen_nails())
     out.update(gen_positioning())
+    out.update(gen_first_run())
     return out
 
 
@@ -2717,7 +2900,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="gen_ui_scenarios.py",
         description="Generator of the scenarios of tests/ui/scenarios/ (open-valid, open-invalid, roundtrip-matrix, "
-                    "compute-engine-*, nails-*) and of the fixtures they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
+                    "compute-engine-*, nails-*, positioning-*, new-project-*, first-run-*, support-add-saves) and of the fixtures "
+                    "they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
                     "See the module docstring.")
     parser.add_argument("--check", action="store_true", help="fail when a committed scenario differs from the generated one")
     parser.add_argument("--fixtures", nargs="?", const=FIXTURES, metavar="DIR",
