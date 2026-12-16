@@ -278,20 +278,27 @@ TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[sha
         {"{\"shape\":\"circle\",\"height_mm\":200}", "width_mm", true},
         {"{\"shape\":\"circle\",\"width_mm\":200}", "height_mm", true},
         {params("regular_polygon", "\"sides\":2"), "sides", true},
-        {params("regular_polygon", "\"sides\":13"), "sides", true},
+        {params("regular_polygon", "\"sides\":51"), "sides", true},
         {params("regular_polygon", "\"sides\":5.5"), "sides", true},
         {params("regular_polygon", "\"sides\":\"five\""), "sides", true},
         {params("star", "\"points\":3"), "points", true},
-        {params("star", "\"points\":13"), "points", true},
+        {params("star", "\"points\":51"), "points", true},
         {params("star", "\"inner_percent\":0.99"), "inner_percent", true},
         {params("star", "\"inner_percent\":99.01"), "inner_percent", true},
+        {params("clover", "\"petals\":2"), "petals", true},
         {params("clover", "\"petals\":1"), "petals", true},
         {params("clover", "\"petals\":21"), "petals", true},
         {params("clover", "\"petals\":5,\"form\":\"other\""), "form", true},
         {params("clover", "\"petals\":5,\"form\":\"Central_disk\""), "form", true},
         {params("clover", "\"form\":5"), "form", true},
-        {params("clover_disk", "\"petals\":1"), "petals", true},
+        {params("clover", "\"petals\":5,\"petal_width_percent\":0"), "petal_width_percent", true},
+        {params("clover", "\"petals\":5,\"petal_width_percent\":100.01"), "petal_width_percent", true},
+        {params("clover", "\"petals\":5,\"petal_width_percent\":\"wide\""), "petal_width_percent", true},
+        {params("clover_disk", "\"petals\":2"), "petals", true},
         {params("clover_disk", "\"petals\":21"), "petals", true},
+        {params("clover_disk", "\"petals\":5,\"disc_percent\":0.99"), "disc_percent", true},
+        {params("clover_disk", "\"petals\":5,\"disc_percent\":99.01"), "disc_percent", true},
+        {params("clover_disk", "\"petals\":5,\"petal_width_percent\":0"), "petal_width_percent", true},
         {params("clover-disk", "\"petals\":5"), "shape", true},
         {params("clover_disks", "\"petals\":5"), "shape", true},
         {params("central_disk", "\"petals\":5"), "shape", true},
@@ -305,7 +312,7 @@ TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[sha
         {params("rectangle", "\"corner_percent\":50.1"), "corner_percent", true},
         {params("square", "\"corner_percent\":50.1"), "corner_percent", true},
         {params("drop", "\"exponent\":0.49"), "exponent", true},
-        {params("drop", "\"exponent\":4.01"), "exponent", true},
+        {params("drop", "\"exponent\":50.01"), "exponent", true},
         {"{\"width_mm\":200,\"height_mm\":200}", "shape", true},
         {params("hexagon"), "shape", true},
         {"{\"shape\":7,\"width_mm\":200,\"height_mm\":200}", "shape", true},
@@ -361,15 +368,18 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
         params("circle", "\"width_mm\":10,\"height_mm\":10"),
         params("circle", "\"width_mm\":2000,\"height_mm\":2000"),
         params("regular_polygon", "\"sides\":3"),
-        params("regular_polygon", "\"sides\":12"),
+        params("regular_polygon", "\"sides\":50"),
         params("star", "\"points\":4,\"inner_percent\":1"),
-        params("star", "\"points\":12,\"inner_percent\":99"),
-        params("clover", "\"petals\":2"),
+        params("star", "\"points\":50,\"inner_percent\":99"),
         params("clover", "\"petals\":3"),
         params("clover", "\"petals\":4"),
-        params("clover_disk", "\"petals\":2"),
+        params("clover", "\"petals\":5,\"petal_width_percent\":1"),
+        params("clover", "\"petals\":5,\"petal_width_percent\":100"),
+        params("clover_disk", "\"petals\":3"),
         params("clover_disk", "\"petals\":5"),
         params("clover_disk", "\"petals\":20"),
+        params("clover_disk", "\"petals\":5,\"disc_percent\":1"),
+        params("clover_disk", "\"petals\":5,\"disc_percent\":99"),
         params("crescent", "\"crescent_percent\":10,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":0.5"),
@@ -378,6 +388,7 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
         params("square", "\"corner_percent\":50"),
         params("drop", "\"exponent\":0.5"),
         params("drop", "\"exponent\":4"),
+        params("drop", "\"exponent\":50"),
         params("circle", "\"name\":\"" + std::string(256, 'n') + "\",\"background\":\"#aB09fF\""),
         // the members of the other shapes are ignored, whatever their value
         params("circle", "\"sides\":99,\"points\":0,\"exponent\":-3,\"petals\":\"x\",\"form\":7"),
@@ -475,7 +486,7 @@ size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
 
 TEST_CASE("shape.clover_has_one_peak_per_petal_in_both_shapes", "[shape]") {
     // the distances from the centre of the outline have one local maximum per petal, whatever the shape
-    for (int petals = 2; petals <= 20; ++petals) {
+    for (int petals = 3; petals <= 20; ++petals) {
         for (const char *shape : {"clover", "clover_disk"}) {
             INFO("petals " << petals << ", shape " << shape);
             const Outline o = resolve(clover_params(petals, shape));
@@ -488,7 +499,7 @@ TEST_CASE("shape.clover_has_one_peak_per_petal_in_both_shapes", "[shape]") {
 
 TEST_CASE("shape.clover_reaches_the_centre_between_two_petals", "[shape]") {
     // the centroid of a clover is its centre: the outline comes to it (radius 0) between the petals
-    for (int petals : {2, 3, 4, 5, 20}) {
+    for (int petals : {3, 4, 5, 20}) {
         INFO("petals " << petals);
         const Outline o = resolve(clover_params(petals, "clover"));
         REQUIRE(o.rc == 0);
@@ -503,7 +514,7 @@ TEST_CASE("shape.clover_reaches_the_centre_between_two_petals", "[shape]") {
 TEST_CASE("shape.clover_disk_stops_petals_at_one_third_of_the_radius", "[shape]") {
     // the petals end on a central disc of one third of the radius: the smallest distance from the centre is a third
     // of the largest
-    for (int petals = 2; petals <= 20; ++petals) {
+    for (int petals = 3; petals <= 20; ++petals) {
         INFO("petals " << petals);
         const Outline o = resolve(clover_params(petals, "clover_disk"));
         REQUIRE(o.rc == 0);
@@ -550,6 +561,81 @@ TEST_CASE("shape.clover_disk_frame_is_a_polygon_named_by_its_own_token", "[shape
     const std::string text = frame_json(params("clover_disk", "\"petals\":5"));
     CHECK(text.find("\"shape\":\"clover_disk\"") != std::string::npos);
     CHECK(text.find("\"type\":\"polygon\"") != std::string::npos);
+}
+
+TEST_CASE("shape.drop_has_its_tip_up_and_its_round_end_down", "[shape]") {
+    // the tip is the highest point of the outline (x = 0), and the widest row is in the lower half: the round end
+    const Outline o = resolve(params("drop"));
+    REQUIRE(o.rc == 0);
+    size_t top = 0, widest = 0;
+    for (size_t i = 0; i < o.count; ++i) {
+        if (o.xy[2 * i + 1] < o.xy[2 * top + 1])
+            top = i;
+        if (std::fabs(o.xy[2 * i]) > std::fabs(o.xy[2 * widest]))
+            widest = i;
+    }
+    CHECK(std::fabs(o.xy[2 * top]) <= 1e-3);
+    CHECK(o.xy[2 * widest + 1] > 0);
+}
+
+TEST_CASE("shape.drop_exponent_fifty_is_accepted_and_resolves", "[shape]") {
+    const Outline o = resolve(params("drop", "\"exponent\":50"));
+    REQUIRE(o.rc == 0);
+    CHECK(moments_of(o.xy).area > 0);
+}
+
+TEST_CASE("shape.clover_without_petal_width_keeps_the_former_construction", "[shape]") {
+    // the former petal angle pi / (2 n) is a petal width at half its length of tan(pi / (4 n)) of the radius
+    const double pi = 3.14159265358979323846;
+    for (int petals : {3, 5, 20}) {
+        for (const char *shape : {"clover", "clover_disk"}) {
+            INFO("petals " << petals << ", shape " << shape);
+            const double width = 100 * std::tan(pi / (4 * petals));
+            const Outline former = resolve(params(shape, "\"petals\":" + std::to_string(petals)));
+            const Outline given = resolve(params(shape, "\"petals\":" + std::to_string(petals) +
+                                                            ",\"petal_width_percent\":" + std::to_string(width)));
+            REQUIRE(former.rc == 0);
+            REQUIRE(given.rc == 0);
+            REQUIRE(former.count == given.count);
+            for (size_t i = 0; i < 2 * former.count; ++i)
+                CHECK(std::fabs(former.xy[i] - given.xy[i]) <= 1e-3);
+        }
+    }
+}
+
+TEST_CASE("shape.clover_petal_width_changes_the_outline", "[shape]") {
+    for (const char *shape : {"clover", "clover_disk"}) {
+        INFO("shape " << shape);
+        const Outline thin = resolve(params(shape, "\"petals\":5,\"petal_width_percent\":10"));
+        const Outline wide = resolve(params(shape, "\"petals\":5,\"petal_width_percent\":40"));
+        REQUIRE(thin.rc == 0);
+        REQUIRE(wide.rc == 0);
+        CHECK(thin.xy != wide.xy);
+    }
+}
+
+TEST_CASE("shape.clover_disk_disc_percent_sets_the_radius_of_the_centre", "[shape]") {
+    // the smallest distance from the centre is the disc percentage of the largest, in the box of the ideal shape
+    for (int percent : {20, 50, 90}) {
+        INFO("disc " << percent);
+        const std::string extra = "\"petals\":5,\"disc_percent\":" + std::to_string(percent) +
+                                  ",\"width_mm\":" + std::to_string(200 * clover_aspect(5, true)) + ",\"height_mm\":200";
+        const Outline o = resolve(params("clover_disk", extra));
+        REQUIRE(o.rc == 0);
+        const Moments m = moments_of(o.xy);
+        double smallest = 0, largest = 0;
+        distance_range(o.xy, m.cx, m.cy, smallest, largest);
+        CHECK(smallest / largest == Approx(percent / 100.0).margin(1e-3));
+    }
+}
+
+TEST_CASE("shape.clover_frame_writes_the_petal_width_and_the_disc_only_when_given", "[shape]") {
+    CHECK(frame_json(params("clover", "\"petals\":5")).find("petal_width_percent") == std::string::npos);
+    CHECK(frame_json(params("clover", "\"petals\":5,\"petal_width_percent\":20")).find("petal_width_percent") !=
+          std::string::npos);
+    CHECK(frame_json(params("clover", "\"petals\":5,\"petal_width_percent\":20")).find("disc_percent") ==
+          std::string::npos);
+    CHECK(frame_json(params("clover_disk", "\"petals\":5")).find("disc_percent") != std::string::npos);
 }
 
 TEST_CASE("shape.a_malformed_text_is_refused_and_never_throws", "[shape]") {

@@ -19,7 +19,7 @@ The geometry follows the contract of the module (the shapes of section 3.2 of th
     The clover has `petals` petals (n). The petal at angle x from its axis has radius cos x - cot(alpha) |sin x|
     with alpha = pi / (2 n). The clover takes the largest petal radius, and clover_disk takes at least 1/3 of
     the radius.
-    The drop is x = cos t, y = -sin t sin^m(t/2). The crescent is the unit disc minus a disc of
+    The drop is x = sin t sin^m(t/2), y = -cos t: the tip at the top, the round end at the bottom. The crescent is the unit disc minus a disc of
     radius `crescent_percent` % centred `offset_percent` % to the right. The heart is x = 16 sin^3 t,
     y = -(13 cos t - 5 cos 2t - 2 cos 3t - cos 4t).
 
@@ -88,29 +88,29 @@ def cases():
     out.append(case("square 150 (from 200x150)", "square", 200, 150))
     out.append(case("square 10 corner 50 (from 2000x10)", "square", 2000, 10, corner_percent=50))
     out.append(case("square 300 corner 10", "square", 300, 300, corner_percent=10))
-    # regular polygon: 3 to 12 sides
+    # regular polygon: 3 to 50 sides
     out.append(case("polygon 3 sides", "regular_polygon", 200, 200, sides=3))
     out.append(case("polygon 5 sides", "regular_polygon", 200, 200, sides=5))
-    out.append(case("polygon 12 sides (maximum)", "regular_polygon", 2000, 2000, sides=12))
+    out.append(case("polygon 50 sides (maximum)", "regular_polygon", 2000, 2000, sides=50))
     out.append(case("polygon 4 sides from 10x400", "regular_polygon", 10, 400, sides=4))
     # heart
     out.append(case("heart 200x200", "heart", 200, 200))
     out.append(case("heart 300x250", "heart", 300, 250))
     out.append(case("heart 10x10 (minimum)", "heart", 10, 10))
     out.append(case("heart 2000x2000 (maximum)", "heart", 2000, 2000))
-    # drop: exponent 0.5 to 4
+    # drop: exponent 0.5 to 50 (the references stop at 4: above, the sampled area is too coarse)
     out.append(case("drop m 1", "drop", 200, 300, exponent=1))
     out.append(case("drop m 0.5 (minimum)", "drop", 200, 300, exponent=0.5))
     out.append(case("drop m 2", "drop", 250, 250, exponent=2))
-    out.append(case("drop m 4 (maximum)", "drop", 2000, 2000, exponent=4))
-    # star: 4 to 12 points, inner radius 1 to 99 %
+    out.append(case("drop m 4", "drop", 2000, 2000, exponent=4))
+    # star: 4 to 50 points, inner radius 1 to 99 %
     out.append(case("star 5 points inner 50", "star", 200, 200, points=5, inner_percent=50))
     out.append(case("star 4 points inner 1 (minimum)", "star", 200, 200, points=4, inner_percent=1))
-    out.append(case("star 12 points inner 99 (maximum)", "star", 2000, 2000, points=12, inner_percent=99))
+    out.append(case("star 50 points inner 99 (maximum)", "star", 2000, 2000, points=50, inner_percent=99))
     out.append(case("star 7 points inner 38 from 300x200", "star", 300, 200, points=7, inner_percent=38))
-    # clover: 2 to 20 petals, the petals meet at the centre. clover_disk: the same petals on a central disc.
-    out.append(case("clover 2 (minimum)", "clover", 200, 200, petals=2))
-    out.append(case("clover_disk 2 (minimum)", "clover_disk", 200, 200, petals=2))
+    # clover: 3 to 20 petals, the petals meet at the centre. clover_disk: the same petals on a central disc.
+    out.append(case("clover 3 (minimum)", "clover", 200, 200, petals=3))
+    out.append(case("clover_disk 3 (minimum)", "clover_disk", 200, 200, petals=3))
     for n in (3, 4, 5):
         out.append(case("clover %d" % n, "clover", 200, 200, petals=n))
         out.append(case("clover_disk %d" % n, "clover_disk", 250, 150, petals=n))
@@ -221,7 +221,7 @@ def natural_heart():
 
 def natural_drop(m):
     def pt(t):
-        return (math.cos(t), -math.sin(t) * math.sin(t / 2) ** m)
+        return (math.sin(t) * math.sin(t / 2) ** m, -math.cos(t))
     return numeric_natural(dense_curve(pt, 2 * math.pi))
 
 

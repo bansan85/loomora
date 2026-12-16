@@ -389,16 +389,16 @@
    "area_tolerance_rel": 1e-05
   },
   {
-   "name": "polygon 12 sides (maximum)",
+   "name": "polygon 50 sides (maximum)",
    "params": {
     "shape": "regular_polygon",
     "width_mm": 2000,
     "height_mm": 2000,
-    "sides": 12
+    "sides": 50
    },
    "width_mm": 2000.0,
    "height_mm": 2000.0,
-   "area_mm2": 3000000.0,
+   "area_mm2": 3139525.976466,
    "centroid_mm": [
     0.0,
     0.0
@@ -534,8 +534,8 @@
    "height_mm": 300.0,
    "area_mm2": 41569.219378,
    "centroid_mm": [
-    -14.285714,
-    0.0
+    0.0,
+    21.428571
    ],
    "bbox_mm": [
     -100.0,
@@ -557,8 +557,8 @@
    "height_mm": 300.0,
    "area_mm2": 44461.509337,
    "centroid_mm": [
-    -7.692308,
-    0.0
+    0.0,
+    11.538462
    ],
    "bbox_mm": [
     -100.0,
@@ -580,8 +580,8 @@
    "height_mm": 250.0,
    "area_mm2": 37787.486753,
    "centroid_mm": [
-    -31.25,
-    0.0
+    0.0,
+    31.25
    ],
    "bbox_mm": [
     -125.0,
@@ -592,7 +592,7 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "drop m 4 (maximum)",
+   "name": "drop m 4",
    "params": {
     "shape": "drop",
     "width_mm": 2000,
@@ -603,8 +603,8 @@
    "height_mm": 2000.0,
    "area_mm2": 1896699.977075,
    "centroid_mm": [
-    -400.0,
-    0.0
+    0.0,
+    400.0
    ],
    "bbox_mm": [
     -1000.0,
@@ -663,17 +663,17 @@
    "area_tolerance_rel": 1e-05
   },
   {
-   "name": "star 12 points inner 99 (maximum)",
+   "name": "star 50 points inner 99 (maximum)",
    "params": {
     "shape": "star",
     "width_mm": 2000,
     "height_mm": 2000,
-    "points": 12,
+    "points": 50,
     "inner_percent": 99
    },
    "width_mm": 2000.0,
    "height_mm": 2000.0,
-   "area_mm2": 3074770.255818,
+   "area_mm2": 3114276.029056,
    "centroid_mm": [
     0.0,
     0.0
@@ -711,18 +711,18 @@
    "area_tolerance_rel": 1e-05
   },
   {
-   "name": "clover 2 (minimum)",
+   "name": "clover 3 (minimum)",
    "params": {
     "shape": "clover",
     "width_mm": 200,
     "height_mm": 200,
-    "petals": 2
+    "petals": 3
    },
    "width_mm": 200.0,
    "height_mm": 200.0,
-   "area_mm2": 27560.48467,
+   "area_mm2": 8368.185424,
    "centroid_mm": [
-    0.0,
+    -33.333333,
     0.0
    ],
    "bbox_mm": [
@@ -734,18 +734,18 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover_disk 2 (minimum)",
+   "name": "clover_disk 3 (minimum)",
    "params": {
     "shape": "clover_disk",
     "width_mm": 200,
     "height_mm": 200,
-    "petals": 2
+    "petals": 3
    },
    "width_mm": 200.0,
    "height_mm": 200.0,
-   "area_mm2": 23413.369654,
+   "area_mm2": 11627.195176,
    "centroid_mm": [
-    0.0,
+    -33.333333,
     0.0
    ],
    "bbox_mm": [
