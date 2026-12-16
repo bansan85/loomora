@@ -127,7 +127,8 @@ Implemented targets:
   macos modern   CMake + Ninja and xcodebuild on ui/modern/macos-swiftui (T049), on a macOS host with
                  Xcode ONLY (any other host stops at once with the list of what is needed). The C++11
                  backend is built twice as the static library libloomora.a, x86_64 and arm64 with
-                 -mmacosx-version-min=11.0, merged with lipo into a Universal 2 library; then
+                 -mmacosx-version-min=11.0, its Triangle, Clipper2 and LEMON libraries merged in with
+                 libtool, then the two slices merged with lipo into a Universal 2 library, then
                  `xcodebuild build` of Loomora.xcodeproj (Swift + SwiftUI, deployment target macOS
                  11, both architectures) links it. Checks that every backend source is compiled with
                  -std=c++11, that library and app carry exactly the two slices and the 11.0
@@ -1653,6 +1654,9 @@ MIN_VERSION_TOLERANCE_NOTE = (
     "14.0 for that slice instead of the requested 12.0 (an expectation, not verified, no Mac was "
     "available). Any other value, or 14.0 on the device SDK, is a real failure")
 LIBCXX_DYLIB = "/usr/lib/libc++.1.dylib"  # linked dynamically (spike S11: no static libc++ in Xcode 26)
+# Static libraries the backend links PRIVATE (core/CMakeLists.txt, cmake/loomora_clipper2.cmake).
+# An archive does not carry them, and both macOS UIs link libloomora.a alone: the macOS builds merge them in.
+MACOS_BACKEND_DEPS = ("loomora_triangle", "loomora_clipper2", "loomora_lemon")
 
 APPLE_HELP = """\
 %s builds only on a macOS host with Xcode (the full application, not only the Command Line Tools):
@@ -1703,14 +1707,15 @@ def check_apple_min_version(path, expected):
 
 
 def build_apple_library(work, arch_list, sdk, deployment_target, system_name=None, accepted_min=None,
-                        system_zlib=False):
+                        system_zlib=False, static_deps=()):
     """Builds the backend as a static library (core/ through the root CMakeLists.txt, Release, no
     tests) once per architecture, checks -std=c++11 in compile_commands.json, and merges the slices
     with lipo (one slice: copied) into <work>/libloomora.a. `sdk` is the CMake sysroot (macosx,
     iphoneos, iphonesimulator); `system_name` sets
     CMAKE_SYSTEM_NAME (iOS: CMake then targets the device or the simulator SDK); `accepted_min` lists
     the minimum OS versions the library may record (default: the deployment target); `system_zlib`
-    links the zlib of the SDK and never reads third_party/zlib. Returns (library,
+    links the zlib of the SDK and never reads third_party/zlib. `static_deps` lists the static library
+    targets whose archives libtool merges into each slice. Returns (library,
     (compiler id, compiler path))."""
     work.mkdir(parents=True, exist_ok=True)
     slices = []
@@ -1724,10 +1729,16 @@ def build_apple_library(work, arch_list, sdk, deployment_target, system_name=Non
                     "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + deployment_target] +
                    (["-DCMAKE_SYSTEM_NAME=" + system_name] if system_name else []) +
                    (["-DLOOMORA_USE_SYSTEM_ZLIB=ON"] if system_zlib else []))
-        common.run(["cmake", "--build", build_dir, "--target", "loomora"])
+        targets = ["loomora"] + list(static_deps)
+        common.run(["cmake", "--build", build_dir, "--target"] + targets)
         built = build_dir / "core" / "libloomora.a"
         if not built.is_file():
             sys.exit("build finished but %s is missing" % built)
+        if static_deps:
+            merged = build_dir / "core" / "libloomora-merged.a"
+            common.run(["libtool", "-static", "-o", merged, built] +
+                       [build_dir / "core" / ("lib%s.a" % dep) for dep in static_deps])
+            built = merged
         if check_backend_std(common.read_json(build_dir / "compile_commands.json")) == 0:
             sys.exit("compile_commands.json of %s lists no backend source" % build_dir)
         slices.append(built)
@@ -1853,7 +1864,8 @@ def run_macos_modern(args):
     build_root = Path(os.environ.get("LOOMORA_BUILD_DIR") or (common.ROOT / "build"))
     work = build_root / "macos-modern"
     lib, (compiler, _path) = build_apple_library(work / "lib", MACOS_MODERN_ARCHS, "macosx",
-                                                 MACOS_DEPLOYMENT_TARGET, system_zlib=True)
+                                                 MACOS_DEPLOYMENT_TARGET, system_zlib=True,
+                                                 static_deps=MACOS_BACKEND_DEPS)
     derived = xcodebuild_run(MACOS_MODERN_DIR, "build", work, "generic/platform=macOS", lib.parent)
     app = derived / "Build" / "Products" / "Release" / "Loomora.app"
     exe = app / "Contents" / "MacOS" / "Loomora"
@@ -1870,8 +1882,9 @@ def run_macos_modern(args):
         "(core/include/loomora.h), no Objective-C, no C++ in the UI" % MACOS_DEPLOYMENT_TARGET,
         facts, archive,
         "python tools/build.py macos modern: cmake + ninja builds libloomora.a from core/src once per "
-        "architecture (-std=c++11 checked in compile_commands.json, -mmacosx-version-min=%s), lipo "
-        "merges the two slices, then xcodebuild build of ui/modern/macos-swiftui/Loomora.xcodeproj "
+        "architecture (-std=c++11 checked in compile_commands.json, -mmacosx-version-min=%s, Triangle, "
+        "Clipper2 and LEMON merged in by libtool), lipo merges the two slices, then xcodebuild build of "
+        "ui/modern/macos-swiftui/Loomora.xcodeproj "
         "(Release, ARCHS x86_64 arm64, code signing off); the app links only system libraries (%s); "
         "SDK %s; artifact sha256 %s; built, NOT RUN by this tool (the run on macOS 26 is the Apple "
         "CI job, T126); copied to out/macos-modern/."
@@ -2030,7 +2043,8 @@ def run_macos_legacy(args):
     build_root = Path(os.environ.get("LOOMORA_BUILD_DIR") or (common.ROOT / "build"))
     work = build_root / "macos-legacy"
     lib, (compiler, _path) = build_apple_library(work / "lib", MACOS_LEGACY_ARCHS, "macosx",
-                                                 MACOS_LEGACY_DEPLOYMENT_TARGET, system_zlib=True)
+                                                 MACOS_LEGACY_DEPLOYMENT_TARGET, system_zlib=True,
+                                                 static_deps=MACOS_BACKEND_DEPS)
     app = build_macos_legacy_app(work, lib)
     exe = app / "Contents" / "MacOS" / "Loomora"
     libs = check_apple_app(exe, MACOS_LEGACY_ARCHS, MACOS_LEGACY_DEPLOYMENT_TARGET,
@@ -2046,7 +2060,8 @@ def run_macos_legacy(args):
         "(-Werror=partial-availability); libloomora.a (C++11) linked through core/include/loomora.h",
         facts, archive,
         "python tools/build.py macos legacy: cmake + ninja builds libloomora.a from core/src for x86_64 "
-        "(-std=c++11 checked in compile_commands.json, -mmacosx-version-min=%s), then Xcode Clang "
+        "(-std=c++11 checked in compile_commands.json, -mmacosx-version-min=%s, Triangle, Clipper2 and "
+        "LEMON merged in by libtool), then Xcode Clang "
         "compiles ui/legacy/macos-appkit/*.m (-fno-objc-arc, -Wpartial-availability "
         "-Werror=partial-availability, deprecation warnings left as warnings) and links with "
         "-lloomora -lz -lc++ -framework Cocoa; slice x86_64 and minimum OS %s checked with lipo and otool; "

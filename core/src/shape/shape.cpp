@@ -447,7 +447,7 @@ Spec parse_spec(const Value &object, const std::string &prefix) {
         s.corner_percent = number_at(object, "corner_percent", prefix, 0, 50, false, s.corner_percent);
         break;
     case kDrop:
-        s.exponent = number_at(object, "exponent", prefix, 0.5, 4, false, s.exponent);
+        s.exponent = number_at(object, "exponent", prefix, 0.5, 50, false, s.exponent);
         break;
     default:
         break;

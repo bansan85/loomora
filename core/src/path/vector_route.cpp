@@ -17,6 +17,8 @@
 #include <lemon/list_graph.h>
 #include <lemon/matching.h>
 
+#include "path/geometry.hpp"
+
 namespace loomora {
 namespace path {
 
@@ -33,7 +35,7 @@ const std::int64_t kUnreached = std::numeric_limits<std::int64_t>::max() / 4;
 std::int64_t straight_um(const Nail &a, const Nail &b) {
     const double dx = static_cast<double>(a.x_um - b.x_um);
     const double dy = static_cast<double>(a.y_um - b.y_um);
-    return static_cast<std::int64_t>(std::llround(std::sqrt(dx * dx + dy * dy)));
+    return round_half_away(std::sqrt(dx * dx + dy * dy));
 }
 
 // Squared distance of two nails, exact in integers, used to compare distances without rounding.

@@ -267,7 +267,7 @@ double ring_distance(const Polygon &ring, double x, double y) {
         const double len2 = dx * dx + dy * dy;
         double t = len2 > 0.0 ? ((x - ax) * dx + (y - ay) * dy) / len2 : 0.0;
         t = std::max(0.0, std::min(1.0, t));
-        best = std::min(best, std::hypot(x - (ax + t * dx), y - (ay + t * dy)));
+        best = std::min(best, ::hypot(x - (ax + t * dx), y - (ay + t * dy)));
     }
     return best;
 }
