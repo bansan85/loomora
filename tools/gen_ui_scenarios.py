@@ -1898,9 +1898,9 @@ def engine_forced_gpu_refused():
         "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
         "a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
         "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
-        "the fixture saves no compute_path, so the page opens with no composition and Start computation is disabled. The "
-        "composition Test is chosen with compute.composition-combo, as compute-path-unsaved does, and the step that "
-        "follows waits for Start computation to be enabled (the page validates its inputs 200 ms after a change).",
+        "the fixture saves no compute_path, so the page opens with the composition Test chosen by default (the only one). The "
+        "step that chooses Test again with compute.composition-combo changes nothing, and the step that follows waits for "
+        "Start computation to be enabled (the page validates its inputs 200 ms after a change).",
         "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
         "in compute.engine-text, the live region under the control.",
     ]
