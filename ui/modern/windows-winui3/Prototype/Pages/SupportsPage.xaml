@@ -68,22 +68,18 @@
                  AutomationProperties.AutomationId="supports.read-only-notice" />
 
         <!-- The list of supports. A click on a row opens its editor, and the "…" button of a row opens its menu (Edit and Remove).
-             + opens the shape picker of a new 2D support. 3D is planned: its button is disabled, with the reason as its help text. -->
+             + opens the shape picker of a new 2D support. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="The nails sit on a support, and a project holds several."
                            Style="{StaticResource Lead}" />
 
-                <!-- 3D is planned: its item is disabled, with the reason as its help text. -->
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
-                    <Button x:Name="AddSupportButton" Content="+" ToolTipService.ToolTip="Add support"
-                            Style="{StaticResource AccentButtonStyle}" Tag="window" Click="AddSupport_Click"
-                            AutomationProperties.Name="Add support"
-                            AutomationProperties.AutomationId="supports.add-support-button" />
-                    <Button x:Name="Add3DButton" Content="3D" Tag="window"
-                            AutomationProperties.Name="3D"
-                            AutomationProperties.AutomationId="supports.3d-button" />
-                </StackPanel>
+                <!-- + opens the shape picker of a new 2D support. 3D supports are planned and not offered in this version (§2.3). -->
+                <Button x:Name="AddSupportButton" Content="+" ToolTipService.ToolTip="Add support"
+                        Style="{StaticResource AccentButtonStyle}" Tag="window" Click="AddSupport_Click"
+                        HorizontalAlignment="Left"
+                        AutomationProperties.Name="Add support"
+                        AutomationProperties.AutomationId="supports.add-support-button" />
 
                 <ListView x:Name="SupportList" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="SupportList_ItemClick"
                           ItemTemplate="{StaticResource SupportItemTemplate}"
