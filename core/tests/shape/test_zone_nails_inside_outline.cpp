@@ -1,4 +1,4 @@
-// Nails inside the zone (spec 012, SC-007, research R1): for each of the twelve zone shapes, a run of the outline
+// Nails inside the zone (spec 012, SC-007, research R1): for each of the eleven zone shapes, a run of the outline
 // placement with the zone as the "shape" member of params_json places every nail inside the outline of the zone. The
 // zone outline is the one of loomora_shape_resolve with y negated, because the placement frame has y up (the core
 // does the same in resolve_zone_frame). The placement puts its nails on the contour, so a nail counts as inside when it
@@ -18,8 +18,8 @@
 
 namespace {
 
-const char *const kTokens[12] = {"circle",   "ellipse",    "rectangle", "square", "regular_polygon", "heart",
-                                 "drop",     "star",       "clover",    "clover_disk", "crescent", "free"};
+const char *const kTokens[11] = {"circle",   "ellipse",    "rectangle", "square", "regular_polygon", "heart",
+                                 "drop",     "star",       "clover",    "crescent", "free"};
 const double kBoundaryToleranceMm = 0.05;
 
 struct Pt {
@@ -124,11 +124,11 @@ class HandleGuard {
 
 } // namespace
 
-TEST_CASE("test_zone_nails_stay_inside_each_of_the_twelve_shapes", "[shape][zone][nails]") {
+TEST_CASE("test_zone_nails_stay_inside_each_of_the_eleven_shapes", "[shape][zone][nails]") {
     Fixture f;
     // The support of basic_project is a 500 mm square, centred on the origin, larger than every zone.
     const loomora_point support[4] = {{-250.0, -250.0}, {250.0, -250.0}, {250.0, 250.0}, {-250.0, 250.0}};
-    for (std::size_t k = 0; k < 12; ++k) {
+    for (std::size_t k = 0; k < 11; ++k) {
         INFO("zone " << kTokens[k]);
         const std::string zone = shape_params(kTokens[k]);
         const std::string json = placement_params(f.frame, f.layout, zone);

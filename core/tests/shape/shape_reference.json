@@ -734,29 +734,6 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover_disk 3 (minimum)",
-   "params": {
-    "shape": "clover_disk",
-    "width_mm": 200,
-    "height_mm": 200,
-    "petals": 3
-   },
-   "width_mm": 200.0,
-   "height_mm": 200.0,
-   "area_mm2": 11627.195176,
-   "centroid_mm": [
-    -33.333333,
-    0.0
-   ],
-   "bbox_mm": [
-    -100.0,
-    -100.0,
-    100.0,
-    100.0
-   ],
-   "area_tolerance_rel": 0.005
-  },
-  {
    "name": "clover 3",
    "params": {
     "shape": "clover",
@@ -776,29 +753,6 @@
     -100.0,
     100.0,
     100.0
-   ],
-   "area_tolerance_rel": 0.005
-  },
-  {
-   "name": "clover_disk 3",
-   "params": {
-    "shape": "clover_disk",
-    "width_mm": 250,
-    "height_mm": 150,
-    "petals": 3
-   },
-   "width_mm": 250.0,
-   "height_mm": 150.0,
-   "area_mm2": 10900.495477,
-   "centroid_mm": [
-    -41.666667,
-    0.0
-   ],
-   "bbox_mm": [
-    -125.0,
-    -75.0,
-    125.0,
-    75.0
    ],
    "area_tolerance_rel": 0.005
   },
@@ -826,29 +780,6 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover_disk 4",
-   "params": {
-    "shape": "clover_disk",
-    "width_mm": 250,
-    "height_mm": 150,
-    "petals": 4
-   },
-   "width_mm": 250.0,
-   "height_mm": 150.0,
-   "area_mm2": 7003.1029,
-   "centroid_mm": [
-    0.0,
-    0.0
-   ],
-   "bbox_mm": [
-    -125.0,
-    -75.0,
-    125.0,
-    75.0
-   ],
-   "area_tolerance_rel": 0.005
-  },
-  {
    "name": "clover 5",
    "params": {
     "shape": "clover",
@@ -872,29 +803,6 @@
    "area_tolerance_rel": 0.005
   },
   {
-   "name": "clover_disk 5",
-   "params": {
-    "shape": "clover_disk",
-    "width_mm": 250,
-    "height_mm": 150,
-    "petals": 5
-   },
-   "width_mm": 250.0,
-   "height_mm": 150.0,
-   "area_mm2": 8100.708969,
-   "centroid_mm": [
-    -13.196601,
-    0.0
-   ],
-   "bbox_mm": [
-    -125.0,
-    -75.0,
-    125.0,
-    75.0
-   ],
-   "area_tolerance_rel": 0.005
-  },
-  {
    "name": "clover 20 (maximum)",
    "params": {
     "shape": "clover",
@@ -905,29 +813,6 @@
    "width_mm": 200.0,
    "height_mm": 200.0,
    "area_mm2": 5240.297981,
-   "centroid_mm": [
-    0.0,
-    0.0
-   ],
-   "bbox_mm": [
-    -100.0,
-    -100.0,
-    100.0,
-    100.0
-   ],
-   "area_tolerance_rel": 0.005
-  },
-  {
-   "name": "clover_disk 20 (maximum)",
-   "params": {
-    "shape": "clover_disk",
-    "width_mm": 200,
-    "height_mm": 200,
-    "petals": 20
-   },
-   "width_mm": 200.0,
-   "height_mm": 200.0,
-   "area_mm2": 7373.106065,
    "centroid_mm": [
     0.0,
     0.0

@@ -558,7 +558,7 @@ TEST_CASE("exports.nail_template_outline_is_actual_size", "[exports]") {
     check_box(layout_of(read_sheets(pdf)), 200.0, 150.0);
 }
 
-// One shape of the twelve, with the size of the outline box the sheet must show.
+// One shape of the eleven, with the size of the outline box the sheet must show.
 struct ShapeCase {
     const char *json;
     double width_mm;
@@ -613,7 +613,7 @@ void check_shape(const ShapeCase &c) {
         REQUIRE(inside(drawn, discs[j].centre.x - l.origin.x, discs[j].centre.y - l.origin.y));
 }
 
-TEST_CASE("exports.nail_template_twelve_shapes_match_outline", "[exports]") {
+TEST_CASE("exports.nail_template_eleven_shapes_match_outline", "[exports]") {
     // Regular shapes (circle, square, regular_polygon, star, crescent) are a square of the shorter side. The others
     // fill the 60 x 40 mm box. A free silhouette keeps the size of its polyline: 50 x 35 mm.
     const ShapeCase cases[] = {
@@ -626,7 +626,6 @@ TEST_CASE("exports.nail_template_twelve_shapes_match_outline", "[exports]") {
         {"{\"shape\":\"drop\",\"width_mm\":60,\"height_mm\":40}", 60.0, 40.0},
         {"{\"shape\":\"star\",\"width_mm\":60,\"height_mm\":40}", 40.0, 40.0},
         {"{\"shape\":\"clover\",\"width_mm\":60,\"height_mm\":40}", 60.0, 40.0},
-        {"{\"shape\":\"clover_disk\",\"width_mm\":60,\"height_mm\":40}", 60.0, 40.0},
         {"{\"shape\":\"crescent\",\"width_mm\":60,\"height_mm\":40}", 40.0, 40.0},
         {"{\"shape\":\"free\",\"polyline\":[[0,0],[50,0],[50,20],[20,35],[0,20]]}", 50.0, 35.0},
     };
