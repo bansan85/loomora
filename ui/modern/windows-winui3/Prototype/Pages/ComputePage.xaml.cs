@@ -245,11 +245,12 @@ public sealed partial class ComputePage : Page
         _loading = true;
         try
         {
-            // A reload takes the composition the project holds; otherwise the choice on the page is kept.
+            // A reload takes the composition and the spools the project holds; otherwise the choice on the page is kept. A member
+            // the project does not hold takes its default on a reload: the only composition, then the first spool (ADR 0028, point 4).
             (ComputePathParams saved, bool stored) = JobsEntry.ComputePath(Session);
             uint? compositionId = reload ? JobsEntry.ComputePathComposition(Session) : SelectedComposition?.Id;
-            HashSet<uint>? chosenSpools = reload
-                ? saved.Spools?.ToHashSet()
+            HashSet<uint> chosenSpools = reload
+                ? (saved.Spools ?? Array.Empty<uint>()).ToHashSet()
                 : SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(s => s.Id).ToHashSet();
 
             IReadOnlyList<SpoolItem> spools = Array.Empty<SpoolItem>();
@@ -268,11 +269,16 @@ public sealed partial class ComputePage : Page
                 spools = SpoolItems.Read(Session).Select(record => new SpoolItem(record)).ToList();
             }
 
+            if (reload && compositionId == null && _compositions.Count == 1)
+                compositionId = _compositions[0].Id;
+            if (reload && saved.Spools == null && spools.Count > 0)
+                chosenSpools.Add(spools[0].Id);
+
             CompositionBox.ItemsSource = _compositions;
             CompositionBox.SelectedItem = _compositions.FirstOrDefault(composition => composition.Id == compositionId);
             SpoolPicker.ItemsSource = spools;
             foreach (SpoolItem spool in spools)
-                if (chosenSpools == null || chosenSpools.Contains(spool.Id))
+                if (chosenSpools.Contains(spool.Id))
                     SpoolPicker.SelectedItems.Add(spool);
 
             if (reload)
@@ -280,6 +286,8 @@ public sealed partial class ComputePage : Page
                 ShowParameters(saved, stored);
                 if (saved.StartNail == null)
                     _ = ShowFirstNailAsync(SelectedComposition);
+                _ = ShowLengthDefaultsAsync(SelectedComposition, JobsEntry.ComputePathHolds(Session, "line_count"),
+                                            JobsEntry.ComputePathHolds(Session, "max_length_m"));
             }
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
@@ -420,6 +428,37 @@ public sealed partial class ComputePage : Page
         try
         {
             StartNailBox.Value = first.HasValue ? first.Value : double.NaN;
+        }
+        finally
+        {
+            _loading = loading;
+        }
+    }
+
+    // The lines and the maximum string length a job takes when the project holds none of them (ADR 0028, point 4): the length of
+    // the first spool chosen is the maximum string length, in metres, and the lines are that length over the nails of the
+    // composition's layout (CompositionStage.DefaultLineCount). A member the project holds keeps its value. The lines stay empty
+    // when they cannot be computed. A read overtaken by a later one is dropped.
+    private int _lengthDefaultsTicket;
+
+    private async Task ShowLengthDefaultsAsync(CompositionParams? composition, bool holdsLines, bool holdsLength)
+    {
+        int ticket = ++_lengthDefaultsTicket;
+        double? lengthMm = ChosenSpool()?.AvailableLengthMm;
+        List<LayoutNailMm>? nails = composition == null || lengthMm == null
+            ? null
+            : await CompositionStage.ReadNailsAsync(Session, composition.Layout);
+        if (ticket != _lengthDefaultsTicket)
+            return;
+        int? lines = lengthMm is double length && nails != null ? CompositionStage.DefaultLineCount(length, nails) : null;
+        bool loading = _loading;
+        _loading = true;
+        try
+        {
+            if (!holdsLength && lengthMm is double millimetres)
+                MaxLengthBox.Value = millimetres / SpoolItems.MillimetresPerMetre;
+            if (!holdsLines)
+                LinesBox.Value = lines is int count ? count : double.NaN;
         }
         finally
         {
@@ -941,7 +980,10 @@ public sealed partial class ComputePage : Page
             job.Discard();
         }
         // The run reads the project as it stands, changes not yet saved included (Session/ProjectSession.Working.cs): the
-        // parameters of the page are put in the project first, and the run does not start when they cannot be.
+        // parameters of the page are put in the project first, and the run does not start when they cannot be. A composition the
+        // page chose by default is saved with the job here, so it stays chosen when another composition is added later.
+        if (SelectedComposition != null && JobsEntry.ComputePathComposition(Session) != SelectedComposition.Id)
+            await SaveCompositionChoiceAsync();
         if (!await Save())
         {
             UpdateJob();
