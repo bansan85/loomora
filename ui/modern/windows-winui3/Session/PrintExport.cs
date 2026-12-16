@@ -228,25 +228,20 @@ internal sealed partial class ProjectSession
         }
     }
 
-    // The nail plan of a zone, written to `path` at actual size: the nails of the last Generate nails, their labels (one
-    // entry per nail, null for none) and the outline of the zone. The paper, the margin and the overlap come from
-    // `settings`. Refused when the zone shape is not available, and cancelled through `token` like the other exports.
-    public async Task<SessionResult> ExportZonePlanAsync(string path, IReadOnlyList<Prototype.LayoutNailMm> nails,
-                                                         IReadOnlyList<string?> labels, ZoneDraft zone,
-                                                         TemplateSettings settings, CancellationToken token)
+    // The nail plan of a layout, written to `path` at actual size: the nails of the layout, their labels (one entry per nail,
+    // null for none), the outline of its zone and its name (`plan`). The paper, the margin and the overlap come from `settings`.
+    // Refused like the other nail exports of `source`, and cancelled through `cancel` like them.
+    public async Task<SessionResult> ExportZonePlanAsync(string path, NailSource source, ZonePlan plan, TemplateSettings settings,
+                                                         CancellationToken cancel = default)
     {
-        SessionResult? start = RefuseNailStart(path);
-        if (start != null)
-            return start;
-        Prototype.ShapeSpec? spec = NailsSession.ShapeOf(zone);
-        if (spec == null)
-            return Refused("This zone shape is not available in this version.", NailNotWritten);
-        if (labels.Count != nails.Count)
-            throw new ArgumentException("There must be one label entry per nail.", nameof(labels));
-        var plan = new ZonePlan(nails, labels, Prototype.SupportStore.ShapeJson(spec, null), zone.Name);
+        SessionResult? refused = RefuseNailExport(path, source);
+        if (refused != null)
+            return refused;
+        if (plan.Labels.Count != plan.Nails.Count)
+            throw new ArgumentException("There must be one label entry per nail.", nameof(plan));
         busy = true;
         RaiseChanged();
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         BeginOperation("Exporting", path, linked);
         try
         {
@@ -262,6 +257,17 @@ internal sealed partial class ProjectSession
             busy = false;
             RaiseChanged();
         }
+    }
+
+    // The outline of the zone of a stored layout, as the shape module writes it (SupportStore.ShapeJson), read from the saved
+    // parameters. Null when the layout keeps no zone or its zone cannot be read.
+    public async Task<string?> ZoneShapeJsonAsync(uint layout)
+    {
+        string? zoneJson = (await new LayoutStore(this).ParamsOfAsync(layout)).ZoneJson;
+        if (zoneJson == null)
+            return null;
+        Prototype.ShapeSpec? spec = Prototype.SupportStore.ShapeFromParamsJson(zoneJson, out double[]? polyline);
+        return spec == null ? null : Prototype.SupportStore.ShapeJson(spec, polyline);
     }
 
     // The labels of stored nails, in the order of `nailIds`: null for a nail without one. Read under the reader lock, as the

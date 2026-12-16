@@ -91,13 +91,13 @@ ui/modern/windows-winui3/
 ├── Native.cs                       # + LibraryImport of loomora_export_nail_template
 ├── Session/PrintExport.cs          # + plan export, and Positioning uses the labelled call
 └── Prototype/Pages/
-    ├── NailsPage.xaml              # + Export nail plan command and its reason text
+    ├── NailsPage.xaml              # export command removed (moved to PositioningPage.xaml)
     ├── NailsPage.xaml.cs           # + enable and disable rules of the command
     └── NailsPage.Plan.cs           # new: the command handler (file choice, call, progress)
 
 tests/ui/
 ├── scenarios/nails-zone-plan-pdf.json  # new scenario
-└── automation-ids.md                   # + the four ids of the export (nails.export-plan-button, its reason and status texts, the paper combo)
+└── automation-ids.md                   # + the ids of the export on the Positioning page (positioning.export-plan-button, its status text, the paper combo)
 
 docs/requirements-specification.md  # §8.1 (nail plan), §12 (export command)
 ```

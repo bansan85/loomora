@@ -22,8 +22,9 @@ Expected: all tests pass. The scenario checks the disabled states, the file writ
 2. On the Source tab, pick the support, the zone New zone and the picture. On the Zone tab, pick the Rectangle shape, with a width of 200 mm and a height of 150 mm.
 3. On the Fill tab, pick the Grid fill. On the Options tab, set 500 nails.
 4. On the Generate tab, press Generate nails.
-5. Press Export nail plan (PDF). Pick A4 and save as `plan.pdf`.
-6. Open `plan.pdf` in a PDF reader.
+5. Save the project: the plan is made from the saved file.
+6. Go to the Nail positioning page, choose the layout New zone in the Nail layout box, press Nail plan, then press Export nail plan (PDF). Pick A4 and save as `plan.pdf`.
+7. Open `plan.pdf` in a PDF reader.
 
 Expected:
 
@@ -35,8 +36,8 @@ Expected:
 
 ## Failure checks
 
-- Press Export without generating: the command is disabled and says "Generate the nails first."
-- Change a value after Generate nails: the command is disabled and says the nails are out of date.
+- Choose a layout with no nails (a zone generated with a picture-dependent fill stores none): the command is disabled, and its help text says the layout has no nail.
+- Generate nails on a new zone and do not save the project: the command is disabled, as the project has unsaved changes.
 - Cancel the save dialog: no file is written, and the project is unchanged.
 - Save to a read-only folder: the message gives the reason, what stayed unchanged and the next step.
 

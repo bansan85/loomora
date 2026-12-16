@@ -36,6 +36,7 @@ public sealed partial class NailsPage
     private const string SolidShapesType = "solid_shapes";
 
     private const string NameMissing = "The name is missing.";
+    private const string NewCompositionName = "Composition";
     private const string StoredNote = "The nails are stored in the zone and shared by every composition that uses it.";
     private const string RecomputedNote = "The nails are recomputed when needed. Nothing is stored. The same inputs give the same nails.";
     private const int DefaultCount = 500;
@@ -224,6 +225,9 @@ public sealed partial class NailsPage
             return NoFill;
         return NumbersFilled() ? null : NumbersNeeded;
     }
+
+    // The name of a new composition: the first "Composition <n>" that none of the taken names has.
+    internal static string DefaultCompositionName(IEnumerable<string> taken) => UniqueName(NewCompositionName, taken);
 
     // The name is empty or only spaces. The core refuses it too, but the page says so before the save.
     private bool IsNameMissing() => string.IsNullOrWhiteSpace(NameBox.Text);

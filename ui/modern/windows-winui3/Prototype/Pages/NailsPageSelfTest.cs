@@ -1,6 +1,6 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
-// of each zone shape, the fit of an outline in a thumbnail, and the nails of the two fill icons. Called by Settings.SelfTest.
-// Each failing check is added to the list as a sentence.
+// of each zone shape, the fit of an outline in a thumbnail, the nails of the two fill icons, and the default name of a composition.
+// Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,6 +19,20 @@ internal static class NailsPageSelfTest
         CheckFillIcons(failures);
         CheckIconNails(failures);
         CheckStageOrientation(failures);
+        CheckDefaultName(failures);
+    }
+
+    // A new composition takes the first "Composition <n>" that no composition of the project has, so a free number is reused.
+    private static void CheckDefaultName(List<string> failures)
+    {
+        Expect(failures, NailsPage.DefaultCompositionName(Array.Empty<string>()) == "Composition 1",
+            "a new composition in an empty project must be named Composition 1");
+        Expect(failures, NailsPage.DefaultCompositionName(new[] { "Composition 1" }) == "Composition 2",
+            "a new composition must skip the name Composition 1 when it is taken");
+        Expect(failures, NailsPage.DefaultCompositionName(new[] { "Composition 2" }) == "Composition 1",
+            "a new composition must reuse the free name Composition 1");
+        Expect(failures, NailsPage.DefaultCompositionName(new[] { "Composition 1", "Composition 2", "Zone 1" }) == "Composition 3",
+            "a new composition must take the first free number after the taken ones");
     }
 
     // The tip of a heart (the point lowest on the support picker) is drawn below the centre on the picker, in a layout thumbnail
