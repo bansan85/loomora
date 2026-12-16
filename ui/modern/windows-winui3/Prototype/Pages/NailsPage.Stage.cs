@@ -1,6 +1,6 @@
-// The stage of the Nails page (JobStage in LayoutMode): the support outline, the zone at its offset, its nails and the picture. A stored
-// zone is read from the project (CompositionStage.ReadZoneAsync and ReadNailsAsync). A new zone is drawn from the boxes of the Zone tab,
-// with the outline of the shape module. The nails of a run replace the stored nails until a choice changes.
+// The stage of the Nails page (JobStage in LayoutMode): the support outline filled with its colour, the zone at its offset, its nails
+// and the picture. A stored zone is read from the project (CompositionStage.ReadZoneAsync and ReadNailsAsync). A new zone is drawn
+// from the boxes of the Zone tab, with the outline of the shape module. The nails of a run replace the stored nails until a choice changes.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -47,6 +47,7 @@ public sealed partial class NailsPage
         }
         if (ticket != _stageTicket)
             return;
+        Stage.SetSupportColour(support.Background);
         Stage.SetLayoutShapes(outline, _tab == Tab.Source ? nails : MatchingRunNails ?? nails);
         Stage.SetLayoutZone(zone);
         // The stage moves the zone and the nails by the zone offset, so the zone shapes stay centred on the layout origin.
