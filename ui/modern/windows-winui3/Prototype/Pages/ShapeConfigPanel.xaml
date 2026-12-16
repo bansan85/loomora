@@ -277,12 +277,21 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Petal width at half its length (% of the radius)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="PetalWidthFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
-                <NumberBox x:Name="PetalWidthBox" Value="26.8"
-                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petal width (%)"
-                           AutomationProperties.AutomationId="shape.petal-width-number" />
-            </Border>
+            <StackPanel x:Name="PetalWidthInput" Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                <Border x:Name="PetalWidthFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                    <NumberBox x:Name="PetalWidthBox" Value="NaN" PlaceholderText="Not set"
+                               SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                               ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petal width (%)"
+                               AutomationProperties.HelpText="Empty: the petals keep their former shape, with no set width."
+                               AutomationProperties.AutomationId="shape.petal-width-number" />
+                </Border>
+                <Button x:Name="ClearPetalWidthButton" Click="ClearPetalWidth_Click" VerticalAlignment="Center"
+                        ToolTipService.ToolTip="Clear the petal width: the petals keep their former shape"
+                        AutomationProperties.Name="Clear petal width"
+                        AutomationProperties.AutomationId="shape.petal-width-clear-button">
+                    <SymbolIcon Symbol="Cancel" />
+                </Button>
+            </StackPanel>
         </Grid>
         <Grid x:Name="DiscRow" RowSpacing="4">
             <Grid.ColumnDefinitions>

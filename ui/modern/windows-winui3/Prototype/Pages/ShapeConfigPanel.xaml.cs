@@ -48,13 +48,17 @@ internal sealed partial class ShapeConfigPanel : UserControl
         _gate.Add(PointsBox, PointsFrame, ShapeFieldRules.Points.Problem);
         _gate.Add(InnerBox, InnerFrame, ShapeFieldRules.InnerPercent.Problem);
         _gate.Add(PetalsBox, PetalsFrame, ShapeFieldRules.Petals.Problem);
-        _gate.Add(PetalWidthBox, PetalWidthFrame, ShapeFieldRules.PetalWidthPercent.Problem);
+        _gate.Add(PetalWidthBox, PetalWidthFrame, PetalWidthProblem);
         _gate.Add(DiscBox, DiscFrame, ShapeFieldRules.DiscPercent.Problem);
         _gate.Add(CrescentBox, CrescentFrame, ShapeFieldRules.CrescentPercent.Problem);
         _gate.Add(OffsetBox, OffsetFrame, value => ShapeFieldRules.OffsetPercent.Problem(value) ?? CrescentCross(value));
         _gate.Add(CornerBox, CornerFrame, ShapeFieldRules.CornerPercent.Problem);
         _gate.Add(ExponentBox, ExponentFrame, ShapeFieldRules.Exponent.Problem);
     }
+
+    // An empty petal width is not a problem: the petals then keep their former shape.
+    private static string? PetalWidthProblem(double value) =>
+        double.IsNaN(value) ? null : ShapeFieldRules.PetalWidthPercent.Problem(value);
 
     // The two circles of a crescent must cross, once the inner circle takes its value.
     private string? CrescentCross(double offsetPercent)
@@ -141,7 +145,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         PointsBox.Value = d.Points;
         InnerBox.Value = d.InnerPercent;
         PetalsBox.Value = d.Petals;
-        PetalWidthBox.Value = d.PetalWidthPercent;
+        PetalWidthBox.Value = d.PetalWidthPercent ?? double.NaN;
         DiscBox.Value = d.DiscPercent;
         CrescentBox.Value = d.CrescentPercent;
         OffsetBox.Value = d.OffsetPercent;
@@ -239,7 +243,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         return ShapeBox != null && WidthBox != null && HeightBox != null && DiameterBox != null && SideBox != null
             && SizePanel != null && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null
-            && PetalWidthBox != null && DiscBox != null
+            && PetalWidthBox != null && DiscBox != null && ClearPetalWidthButton != null
             && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
             && FreeShapeHint != null;
     }
@@ -285,12 +289,22 @@ internal sealed partial class ShapeConfigPanel : UserControl
             Points: Whole(PointsBox, d.Points),
             InnerPercent: Number(InnerBox, d.InnerPercent),
             Petals: Whole(PetalsBox, d.Petals),
-            PetalWidthPercent: Number(PetalWidthBox, d.PetalWidthPercent),
+            PetalWidthPercent: PetalWidth(PetalWidthBox),
             DiscPercent: Number(DiscBox, d.DiscPercent),
             CrescentPercent: Number(CrescentBox, d.CrescentPercent),
             OffsetPercent: Number(OffsetBox, d.OffsetPercent),
             CornerPercent: Number(CornerBox, d.CornerPercent),
             Exponent: Number(ExponentBox, d.Exponent));
+    }
+
+    // The petal width as the field holds it, or null when the field is empty (the petals keep their former shape).
+    private static double? PetalWidth(NumberBox? box) => box == null || double.IsNaN(box.Value) ? null : box.Value;
+
+    // The clear button empties the petal width field.
+    private void ClearPetalWidth_Click(object sender, RoutedEventArgs e)
+    {
+        PetalWidthBox.Value = double.NaN;
+        Refresh();
     }
 
     private static double Number(NumberBox? box, double fallback)
@@ -316,6 +330,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         ShowField(InnerRow, InnerFrame, shape == "Star");
         ShowField(PetalsRow, PetalsFrame, IsClover(shape));
         ShowField(PetalWidthRow, PetalWidthFrame, IsClover(shape));
+        ClearPetalWidthButton.IsEnabled = !double.IsNaN(PetalWidthBox.Value);
         ShowField(DiscRow, DiscFrame, shape == "Clover with a central disk");
         ShowField(CrescentRow, CrescentFrame, shape == "Crescent moon");
         ShowField(OffsetRow, OffsetFrame, shape == "Crescent moon");
