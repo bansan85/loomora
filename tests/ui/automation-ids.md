@@ -268,11 +268,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Button "Back" (right of the tabs) | `nails.back-button` | Button | Back: the tab before. Off on Source |
 | Button "Next" | `nails.next-button` | Button | Next: the tab after |
 | ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
-| ComboBox (Zone) | `nails.zone-combo` | ComboBox | Zone: New zone first, then the stored zones of the support, each with its thumbnail and its use (used by N compositions) |
+| ComboBox (Zone) | `nails.zone-combo` | ComboBox | Zone: New zone first, then the stored zones of the support (each with its thumbnail and its use, used by N compositions), a separator (disabled, not a choice), then the shapes of a new zone with their thumbnails (CSV coordinates disabled). A new zone shows its shape |
 | ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail and its name |
 | ComboBoxItem entries (Source) | `nails.image-none` for No picture, `nails.image-<id>` for each picture, `<id>` its id in the project | ComboBoxItem | The picture's name (its type is in the accessible name), or No picture |
-| ComboBoxItem entries (Zone) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the shape combo box below |
-| ComboBox (Zone) | `nails.shape-combo` | ComboBox | Shape of a new zone, thumbnails only, in the order of the support picker: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon, CSV coordinates (disabled in this version, with its reason). Disabled on a stored zone |
+| ComboBoxItem entries (Zone) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the Zone dropdown above |
 | NumberBox (Zone) | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
 | NumberBox (Zone) | `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | NumberBox | Zone x and Zone y in millimetres |
 | TextBlock (Zone) | `nails.zone-note-text` | Text | Note on the zone: no text for a new zone (the note is hidden), or "Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored zone (the names are those of the zone and its compositions) |
@@ -293,12 +292,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | RadioButton entries (Fill) | `nails.density-blue-noise-radio`, `nails.density-voronoi-radio`, `nails.density-poisson-radio`, `nails.motif-hatching-radio`, `nails.motif-triangulation-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling. Motif: Hatching, Triangulation |
 | NumberBox (Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
 | NumberBox (Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
-| TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required before Save |
+| TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required by Generate nails |
 | TextBlock (Generate) | `nails.storage-text` | Text | Storage note of the fill |
-| Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails |
-| Button "Save" (Generate) | `nails.save-button` | Button | Save (enabled after a successful Generate nails and a name) |
+| Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails: saves the composition first, then runs its fill and shows the report |
 | Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
-| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, of Generate nails or of Save, shown beside the control that caused it. It also shows the notice of a fill set to Outline |
+| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, or of a refused Generate nails (the name, the save or the run), shown beside the control that caused it. It also shows the notice of a fill set to Outline and the message Composition saved |
 | TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
 
 ## Compute path (`compute.`)

@@ -7,7 +7,7 @@
 
     <!-- The Nails page (spec 012, contracts/nails-page.md). Two views: the list of the zones and the compositions, and the editor of
          six tabs (Source, Picture, Zone, Fill, Options, Generate). The stage shows the support and the picture on every tab, and
-         the zone and its nails on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
+         the zone outline on the Zone tab, and the nails of the zone on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
          and the stage stays at the top while the panel scrolls. Narrow: the panel goes under it. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -251,7 +251,7 @@
                                         AutomationProperties.AutomationId="nails.reset-edits-button" />
                             </StackPanel>
 
-                            <!-- Zone: the zone chosen (New zone or a stored one), the stored-zone note, and the shape, the sizes and the
+                            <!-- Zone: the zone chosen in one dropdown (New zone, the stored zones, a separator and the shapes), the stored-zone note, and the sizes and the
                                  offset of a new zone. -->
                             <StackPanel x:Name="ZonePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Zone" Style="{ThemeResource SubtitleTextBlockStyle}"
@@ -263,10 +263,6 @@
                                           AutomationProperties.AutomationId="nails.zone-combo" />
                                 <TextBlock x:Name="ZoneNote" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="nails.zone-note-text" />
-                                <ComboBox x:Name="ShapeBox" HorizontalAlignment="Stretch"
-                                          SelectionChanged="ShapeBox_SelectionChanged"
-                                          AutomationProperties.Name="Shape"
-                                          AutomationProperties.AutomationId="nails.shape-combo" />
                                 <NumberBox x:Name="ZoneDiameterBox" Header="Diameter (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
                                            ValueChanged="Number_ValueChanged"
                                            AutomationProperties.Name="Zone diameter in millimetres"
@@ -360,7 +356,7 @@
                                            AutomationProperties.AutomationId="nails.min-distance-number" />
                             </StackPanel>
 
-                            <!-- Generate: the name, the storage note, Generate nails (the report), Save, and for a saved composition
+                            <!-- Generate: the name, the storage note, Generate nails (it saves the composition first, then shows the report), and for a saved composition
                                  Rename and Delete composition. -->
                             <StackPanel x:Name="GeneratePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Generate" Style="{ThemeResource SubtitleTextBlockStyle}"
@@ -368,7 +364,7 @@
                                 <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition"
                                          TextChanged="NameBox_TextChanged"
                                          AutomationProperties.Name="Name of the composition"
-                                         AutomationProperties.HelpText="Required before Save. At most 256 characters. Unique in the project."
+                                         AutomationProperties.HelpText="Required by Generate nails. At most 256 characters. Unique in the project."
                                          AutomationProperties.AutomationId="nails.name-box" />
                                 <TextBlock x:Name="StorageText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="nails.storage-text" />
@@ -377,10 +373,6 @@
                                         AutomationProperties.AutomationId="nails.generate-button" />
                                 <TextBlock x:Name="ReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                            AutomationProperties.AutomationId="nails.report-text" />
-                                <Button x:Name="SaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" IsEnabled="False"
-                                        Click="Save_Click"
-                                        AutomationProperties.Name="Save"
-                                        AutomationProperties.AutomationId="nails.save-button" />
                                 <StackPanel x:Name="SavedActions" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                                     <Button x:Name="RenameButton" Content="Rename" Click="Rename_Click"
                                             AutomationProperties.Name="Rename"
