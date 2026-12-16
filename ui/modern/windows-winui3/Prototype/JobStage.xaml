@@ -99,7 +99,7 @@
 
             <!-- The zoom of the view and its buttons (LayoutMode only), at the top right of the stage (placed by RenderLayout). The ids
                  of its elements take the page's prefix (ViewIdPrefix). -->
-            <local:StageZoomTools x:Name="ViewTools" Visibility="Collapsed" IdPrefix="composition" />
+            <local:StageZoomTools x:Name="ViewTools" Visibility="Collapsed" IdPrefix="composition" ShowZoomText="False" />
 
             <TextBlock x:Name="StageCaption" Style="{StaticResource Hint}" Margin="20"
                        IsHitTestVisible="False" AutomationProperties.Name="Crop description" />

@@ -42,6 +42,12 @@ internal sealed partial class StageZoomTools : UserControl
         }
     }
 
+    // Shows or hides the zoom text. A stage preview hides it and keeps the buttons.
+    public bool ShowZoomText
+    {
+        set => ZoomText.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     // Shows the zoom of the view (1 is 100 %), rounded to a whole percent.
     public void Show(double zoom) =>
         ZoomText.Text = (zoom * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %";
