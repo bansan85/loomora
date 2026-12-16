@@ -88,11 +88,14 @@ public sealed partial class SupportStage : UserControl
         return new SupportOutlineMm(points);
     }
 
-    // The colour of the support, as "#rrggbb" (the page has checked it). The outline is not filled: the zones keep their red
-    // dashed line unless red does not read on this colour (SupportStore.LineOn).
+    // The colour of the support, as "#rrggbb" (the page has checked it). The outline is filled with it and stroked with
+    // SupportStore.OutlineBrush, as the thumbnails of the Nails page are. The zones keep their red dashed line unless red does
+    // not read on this colour (SupportStore.LineOn).
     public void SetSupportColour(string hex)
     {
         _fill = Swatch.Of(hex).Color;
+        SupportOutline.Fill = new SolidColorBrush(_fill);
+        SupportOutline.Stroke = SupportStore.OutlineBrush(_fill);
         Render();
     }
 

@@ -98,6 +98,8 @@ public sealed partial class SupportsPage : Page, IEditorTab
         SupportPreview.ZonePressed += (sender, tag) => ZoneList.SelectedItem = tag;
         SupportPreview.ZoneMoved += SupportPreview_ZoneMoved;
         Session.Changed += Session_Changed;
+        Loaded += SupportsPage_Loaded;
+        Unloaded += SupportsPage_Unloaded;
         _projectKey = ProjectKey();
         Reload();
         ShowList();
@@ -138,6 +140,20 @@ public sealed partial class SupportsPage : Page, IEditorTab
         {
             _reloading = false;
         }
+    }
+
+    // ShellWindow.ThemeChanged is static, so the page listens to it only while it is loaded. A change of theme rebuilds the rows,
+    // whose outlines read the accent when they are bound, and redraws the open editor, whose stage keeps the brush it was given.
+    private void SupportsPage_Loaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged += ShellWindow_ThemeChanged;
+
+    private void SupportsPage_Unloaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged -= ShellWindow_ThemeChanged;
+
+    // The theme itself is not needed: the outlines read the accent of the theme in use when they are drawn.
+    private void ShellWindow_ThemeChanged(ElementTheme theme)
+    {
+        Reload();
+        if (EditorOpen)
+            RedrawShape();
     }
 
     // A light project is read-only (Session/ReadOnly.cs): every editing control is disabled, with the reason as help.

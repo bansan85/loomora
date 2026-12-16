@@ -7,8 +7,9 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
-        <!-- The outline of a support is solid, in the accent colour, 2 px, and has no fill: the same line as the editor's preview
-             (DrawingStyle.SupportThickness; XAML cannot read that constant, so the value is kept equal to it). -->
+        <!-- The outline of a support is solid, 2 px, and filled with the colour of the support. Its stroke is the one of the Nails page
+             thumbnails (SupportItem.OutlineStroke). It is the same drawing as the editor's preview (DrawingStyle.SupportThickness).
+             XAML cannot read that constant, so the value is kept equal to it. -->
         <DataTemplate x:Key="SupportItemTemplate">
             <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
@@ -21,7 +22,7 @@
                     <Canvas.Clip>
                         <RectangleGeometry Rect="0,0,48,48" />
                     </Canvas.Clip>
-                    <Polygon Points="{Binding Outline}" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2" />
+                    <Polygon Points="{Binding Outline}" Fill="{Binding OutlineFill}" Stroke="{Binding OutlineStroke}" StrokeThickness="2" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -71,7 +72,7 @@
              + opens the shape picker of a new 2D support. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <TextBlock Text="The nails sit on a support, and a project holds several."
+                <TextBlock Text="The nails sit on a support."
                            Style="{StaticResource Lead}" />
 
                 <!-- + opens the shape picker of a new 2D support. 3D supports are planned and not offered in this version (§2.3). -->
