@@ -23,7 +23,7 @@ Expected: all tests pass. The scenario checks the disabled states, the file writ
 3. On the Fill tab, pick the Grid fill. On the Options tab, set 500 nails.
 4. On the Generate tab, type a name in the Name field, then press Generate nails. It saves the composition and runs the fill.
 5. Save the project with the title-bar Save. Generate nails does not write the file. The plan is made from the saved file.
-6. Go to the Nail positioning page, choose the layout New zone in the Nail layout box, press Nail plan, then press Export nail plan (PDF). Pick A4 and save as `plan.pdf`.
+6. Go to the Nail positioning page, choose the layout Zone in the Nail layout box, press Nail plan, then press Export nail plan (PDF). Pick A4 and save as `plan.pdf`.
 7. Open `plan.pdf` in a PDF reader.
 
 Expected:
