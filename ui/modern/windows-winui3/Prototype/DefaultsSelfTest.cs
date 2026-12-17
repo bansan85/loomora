@@ -60,9 +60,10 @@ internal static class DefaultsSelfTest
         Expect(failures, SupportStore.DefaultBackground == "#ffffff", "a new support must be white (#ffffff)");
     }
 
-    // A new spool is black, 0.1 mm thick, 1000 m long and 0.1 opaque, and the Spools page takes each value.
+    // A new spool is named Spool, is black, 0.1 mm thick, 1000 m long and 0.1 opaque, and the Spools page takes each value.
     private static void CheckSpoolDefaults(List<string> failures)
     {
+        Expect(failures, SpoolItems.NewName == "Spool", "a new spool must be named Spool");
         Expect(failures, SpoolItems.NewColour == "#000000", "a new spool must be black (#000000)");
         Expect(failures, SpoolItems.NewDiameterMm == 0.1, "a new spool must be 0.1 mm thick");
         Expect(failures, SpoolItems.NewLengthMetres == 1000, "a new spool must be 1000 m long");
