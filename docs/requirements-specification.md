@@ -510,7 +510,7 @@ Voice prompts adapt their vocabulary so that they are immediately understandable
 ### 7.1 Palettes
 - CMYK, grayscale (black, charcoal, light gray, white), or a custom palette of up to **12 string colors** (HEX/RGB code, measured opacity).
 - Black/white or colored support.
-- **Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Spools tab offers no palette (CMYK, grayscale or custom). The person adds each spool with its own name and colour, up to 12 spools. A new spool is black, with a diameter of 0.1 mm and a length of 1000 m by default.
+- **Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Spools tab offers no palette (CMYK, grayscale or custom). The person adds each spool with its own name and colour, up to 12 spools. A new spool is black, with an opacity of 0.1, a diameter of 0.1 mm and a length of 1000 m by default.
 
 ### 7.2 Weaving strategies **[P2 for multi-color; both strategies are required]**
 
@@ -675,7 +675,7 @@ A result refers to **one frame, one layout of that frame, one or more images and
 
 **`spools.json`** — an object `{ "spools": [ … ] }` whose array holds `{ id, name, color, opacity, diameter_mm, available_length_mm?, material?, domain? }` (`domain`: `exterior` | `interior` | `both`, §3.6.4).
 
-The opacity of a spool is from 0.001 to 1 (a new spool is opaque, 1) and is set in the Spools section of the Compute path page of the Windows Modern UI (WinUI 3).
+The opacity of a spool is from 0.001 to 1 (a new spool starts at 0.1, see §7.1) and is set in the Spools section of the Compute path page of the Windows Modern UI (WinUI 3).
 
 **`nails.json`** (one per layout) — an object `{ "nails": [ … ] }` whose array holds `{ id, x, y, diameter, kind, label? }`; a 3D nail adds `z`, `axis`, `length`, `side`, `face` (§3.6.3):
 - `id`: unique u32 within the layout, not necessarily contiguous;
@@ -1117,3 +1117,4 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 | 2026-12-16 | V6.8 (no version bump) | §3.2: the regular polygon and the star go up to 50 sides or points, the drop tip points up (`x = sin t · sinᵐ(t/2)`, `y = −cos t`) with m up to 50, the clover has at least 3 petals and takes an optional petal width at half its length, and the clover with a central disc takes its disc size. The Add support button of the Supports page opens the shape picker directly (no menu), the 3D item is kept disabled beside it, and the supports are drawn as outlines only | Branch feat/support-shape-controls (WinUI 3 prototype, Supports page) and `core/include/loomora_shape.h` |
 | 2026-12-16 | V6.8 (no version bump) | §12: New project opens the Supports page on its Add action, the shape picker. The first support opens the Images tab on its Add action, the first picture the Spools tab and the first spool the Nails tab, each on its Add action. The Nails page then opens on the Picture view, with the only support and the only picture chosen. An object that is not the first of its kind changes nothing | WinUI 3 prototype, first-run flow (branch claude/ui-first-run-flow) |
 | 2026-12-17 | V6.8 (no version bump) | §12: Compute path fills the defaults that the project does not hold: the only composition, the first spool, the maximum string length of that spool and the number of lines from its length over the nails | WinUI 3 prototype, Compute path page (branch claude/ui-first-run-flow) |
+| 2026-12-17 | V6.8 (no version bump) | §7.1, §9.1: a new spool starts with an opacity of 0.1 (was 0.4) and a diameter of 0.1 mm (was 0.3 mm). Existing spools keep their values | WinUI 3 prototype, Spools page and spool defaults (branch claude/ui-first-run-flow) |
