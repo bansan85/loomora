@@ -28,12 +28,16 @@ internal static class NavigationSelfTest
                "the first picture opens the Spools tab");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 0) == "nails",
                "the first spool opens the Nails tab");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Composition, 0) == "compute",
+               "the first composition opens the Compute path tab");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 1) == null,
                "a support that is not the first one changes nothing");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 3) == null,
                "a picture that is not the first one changes nothing");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 12) == null,
                "a spool that is not the first one changes nothing");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Composition, 1) == null,
+               "a composition that is not the first one changes nothing");
         foreach (string tag in new[] { FirstRunFlow.StartSection, "images", "spools", "nails" })
         {
             Type? page = Navigation.PageTypeOf(tag);
