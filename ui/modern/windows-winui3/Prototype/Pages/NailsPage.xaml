@@ -368,7 +368,7 @@
                                          AutomationProperties.AutomationId="nails.name-box" />
                                 <TextBlock x:Name="StorageText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="nails.storage-text" />
-                                <Button x:Name="GenerateButton" Content="Generate nails" IsEnabled="False" Click="Generate_Click"
+                                <Button x:Name="GenerateButton" Content="Generate nails" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="Generate_Click"
                                         AutomationProperties.Name="Generate nails"
                                         AutomationProperties.AutomationId="nails.generate-button" />
                                 <TextBlock x:Name="ReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
