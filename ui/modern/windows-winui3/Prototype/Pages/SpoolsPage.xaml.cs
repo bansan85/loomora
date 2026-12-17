@@ -228,7 +228,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, IAddTab
     {
         _editingId = spool?.Id;
         EditorTitle.Text = spool?.Name ?? string.Empty;
-        NameBox.Text = spool?.Name ?? "New spool";
+        NameBox.Text = spool?.Name ?? SpoolItems.NewName;
         SetColour(spool?.Record.Colour ?? SpoolItems.NewColour);
         _colourChanged = false;
         DiameterBox.Value = spool != null && spool.Record.DiameterMm > 0 ? spool.Record.DiameterMm : SpoolItems.NewDiameterMm;

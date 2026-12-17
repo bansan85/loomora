@@ -257,11 +257,15 @@ public sealed partial class NailsPage
 
     // Saves the composition, then runs its fill and shows its report. The save comes first on every run: a save that is refused
     // stops the run, with its reason shown. A zone-only fill stores its nails in the zone. A picture-dependent fill keeps its nails
-    // in memory, and the stage draws them until a choice changes.
+    // in memory, and the stage draws them until a choice changes. A successful run that creates the first composition of the
+    // project opens the Compute path tab (FirstRunFlow), once the run is over.
     private async Task GenerateAsync()
     {
         if (ChosenFrame is not FrameInfo support)
             return;
+        bool creating = _compositionId == null;
+        int countBefore = _compositions.Count;
+        bool succeeded = false;
         SetBusy(true);
         try
         {
@@ -274,6 +278,7 @@ public sealed partial class NailsPage
             if (!await SaveCompositionAsync(support))
                 return;
             FillRunResult result = await Nails.RunFillAsync(await DraftAsync(support), _lifetime.Token);
+            succeeded = result.Succeeded;
             if (result.Succeeded)
             {
                 _runNails = result.Nails.Select(nail => new LayoutNailMm((int)nail.Id, nail.X, nail.Y, nail.Diameter)).ToList();
@@ -299,6 +304,8 @@ public sealed partial class NailsPage
         {
             SetBusy(false);
         }
+        if (creating && succeeded && ShellWindow.Current is { } shell)
+            await shell.ContinueFirstRunAsync(FirstRunObject.Composition, countBefore);
     }
 
     // Saves the zone when it is new, then the composition, and lists it. The editor stays on the saved composition. Returns false

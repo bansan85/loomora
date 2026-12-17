@@ -185,7 +185,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 **Tabs and stage**
 
 - **FR-001**: The Nails page has six tabs in this order: Source, Picture, Zone, Fill, Options and Generate. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once.
-- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), and the nails on every tab after Source. The zone outline is drawn on the Zone tab only.
+- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), and the nails on every tab after Source. The zone outline is drawn from the Zone tab on, so Source and Picture show none.
 
 **Source tab**
 
@@ -222,7 +222,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 - **FR-021**: The Options tab holds the number of nails (5 to 100,000, default 500), the nail diameter and the minimum distance (spec 011, FR-012, unchanged).
 - **FR-022**: The Generate tab shows a Name field, the storage note of the fill, the Generate nails button and the report (spec 011, FR-013). The Generate tab shows no summary line. The Name field is required before Generate nails.
-- **FR-023**: The Nails page has no Save button. Generate nails first saves the composition held by the editor, storing a new zone before it, and then runs the fill. A missing name or a refused save stops the run, and the reason is shown. A name that another composition of the project already uses is refused with the message "The name is already used in the project." A change to any value after Generate nails clears the report and stops the stage from showing the nails of that run.
+- **FR-023**: The Nails page has no Save button. Generate nails first saves the composition held by the editor, storing a new zone before it, and then runs the fill. A missing name or a refused save stops the run, and the reason is shown. A name that another composition of the project already uses is refused with the message "The name is already used in the project." A change to any value after Generate nails clears the report and stops the stage from showing the nails of that run. A successful run that creates the first composition of the project opens the Compute path tab.
 - **FR-024**: The editor of a saved composition has a Rename button and a Delete button. Rename applies the name rule of FR-023 before the new name is kept. Rename changes the name shown in the list. Delete removes the composition from the list.
 
 **Platform and tests**

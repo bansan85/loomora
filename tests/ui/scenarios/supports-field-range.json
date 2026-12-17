@@ -62,6 +62,7 @@
     {"invoke": "supports.back-to-the-supports-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
+    {"invoke": "supports.exclusion-zones-section"},
     {"invoke": "supports.add-zone-button"},
     {"set": "supports.zone-x-number", "value": 1001},
     {"expect": "supports.zone-x-number", "value": 1001},

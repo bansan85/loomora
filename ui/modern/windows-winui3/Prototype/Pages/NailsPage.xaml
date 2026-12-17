@@ -7,7 +7,7 @@
 
     <!-- The Nails page (spec 012, contracts/nails-page.md). Two views: the list of the zones and the compositions, and the editor of
          six tabs (Source, Picture, Zone, Fill, Options, Generate). The stage shows the support and the picture on every tab, and
-         the zone outline on the Zone tab, and the nails of the zone on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
+         the zone outline from the Zone tab on, and the nails of the zone on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
          and the stage stays at the top while the panel scrolls. Narrow: the panel goes under it. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -368,7 +368,7 @@
                                          AutomationProperties.AutomationId="nails.name-box" />
                                 <TextBlock x:Name="StorageText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="nails.storage-text" />
-                                <Button x:Name="GenerateButton" Content="Generate nails" IsEnabled="False" Click="Generate_Click"
+                                <Button x:Name="GenerateButton" Content="Generate nails" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="Generate_Click"
                                         AutomationProperties.Name="Generate nails"
                                         AutomationProperties.AutomationId="nails.generate-button" />
                                 <TextBlock x:Name="ReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"

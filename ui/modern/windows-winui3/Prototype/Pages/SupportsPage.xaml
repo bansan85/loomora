@@ -348,7 +348,7 @@
                                     AutomationProperties.AutomationId="supports.import-mesh-button" />
                         </StackPanel>
 
-                        <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="True"
+                        <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="False"
                                   AutomationProperties.Name="Exclusion zones"
                                   AutomationProperties.AutomationId="supports.exclusion-zones-section">
                             <StackPanel Spacing="16">

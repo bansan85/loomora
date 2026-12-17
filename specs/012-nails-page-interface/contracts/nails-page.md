@@ -17,7 +17,7 @@
 | Options | `nails.tab-options` | Fill reached |
 | Generate | `nails.tab-generate` | Options reached |
 
-A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). On Source the stage shows the support and the picture only. The nails are drawn on the tabs after Source, and the zone outline on the Zone tab only.
+A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). On Source the stage shows the support and the picture only. The nails are drawn on the tabs after Source, and the zone outline from the Zone tab on (Zone, Fill, Options, Generate).
 
 ## 2. Controls per tab
 
@@ -43,7 +43,7 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Options | Number of nails, nail diameter, minimum distance | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | ranges by `loomora_placement_check` |
 | Generate | Name | `nails.name-box` | name rule of section 3 |
 | Generate | Storage note | `nails.storage-text` | none |
-| Generate | Generate nails | `nails.generate-button` | Saves a new zone, then the composition (`loomora_jobs_validate`, then `loomora_editor_set_compute`). Then `loomora_placement_run` at full size. A refused save stops the run. |
+| Generate | Generate nails | `nails.generate-button` | Saves a new zone, then the composition (`loomora_jobs_validate`, then `loomora_editor_set_compute`). Then `loomora_placement_run` at full size. A refused save stops the run. A successful run that creates the first composition of the project opens the Compute path tab (FirstRunFlow). |
 | Generate | Report | `nails.report-text` | the run report |
 | Generate | Rename, Delete (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | `loomora_jobs_validate` on the changed compute.json, then `loomora_editor_set_compute` |
 

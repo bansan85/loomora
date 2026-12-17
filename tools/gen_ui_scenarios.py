@@ -1984,13 +1984,13 @@ NAILS_SCENARIOS = (
     (
         "nails-tabs",
         "US5 of spec 012, FR-001 and FR-002: the six tabs in their order (Source, Picture, Zone, Fill, Options, Generate), Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the zone outline is drawn on the Zone tab only. "
+        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the zone outline is drawn from the Zone tab on. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored zones Zone 1 (rectangle of 4 nails, used by 2 compositions) and Zone 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no zone, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
             "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-picture, nails.tab-zone, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Picture enabled and the later tabs disabled",
             "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
-            "FR-002: the stage is shown on every tab. On Source the zone and its nails are not drawn, and the zone dropdown (nails.zone-combo) is on the Zone tab, not on Source. The zone outline is drawn on the Zone tab only, and the nails of the zone on the tabs after Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
+            "FR-002: the stage is shown on every tab. On Source the zone and its nails are not drawn, and the zone dropdown (nails.zone-combo) is on the Zone tab, not on Source. The zone outline is drawn from the Zone tab on, and the nails of the zone on the tabs after Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
             "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options tab)",
             "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
             "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
@@ -2542,7 +2542,7 @@ FIRST_RUN_SCENARIOS = (
             "(supports.shape-picker) is shown at once, with no list before it (FirstRunFlow.StartSection starts the Add action "
             "of the page)",
             "the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm "
-            "by 200 mm, and Add zone shows the zone editor with its position fields at 0",
+            "by 200 mm, and Add zone shows the zone editor with its position fields at 0. The Exclusion zones section is collapsed by default, so it is expanded by its header (supports.exclusion-zones-section) first",
             "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker "
             "(supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again",
         ],
@@ -2553,6 +2553,7 @@ FIRST_RUN_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "supports.exclusion-zones-section"},
             {"invoke": "supports.add-zone-button"},
             {"expect": "supports.zone-x-number", "value": 0, "timeout_ms": 10000},
             {"expect": "supports.zone-y-number", "value": 0, "timeout_ms": 10000},
@@ -2643,7 +2644,7 @@ FIRST_RUN_SCENARIOS = (
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
             "pictures/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker of the Images tab (pick), and the picture is imported under the name exif-orientation-6",
-            "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name New spool (spools.save-spool-button)",
+            "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
             "the Nails page opens on the Picture view: nails.image-x-number is shown, the only support is chosen in nails.support-combo "
             "and the only picture in nails.image-combo",
         ],
@@ -2657,7 +2658,7 @@ FIRST_RUN_SCENARIOS = (
             {"pick": "pictures/exif-orientation-6.jpg"},
             {"invoke": "supports.save-support-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
-            {"expect": "spools.name-box", "value": "New spool", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
             {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
             {"expect": "nails.image-x-number", "timeout_ms": 10000},
@@ -2673,7 +2674,7 @@ FIRST_RUN_SCENARIOS = (
             "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
             "Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
             "the Clover tile of the picker (supports.shape-clover) saves a second support with OK, and the Supports page stays shown with its Add support button enabled",
-            "the spool saved with OK (spools.save-spool-button, name New spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
+            "the spool saved with OK (spools.save-spool-button, name Spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
         ],
         ["refgen/basic.loomora"],
         [

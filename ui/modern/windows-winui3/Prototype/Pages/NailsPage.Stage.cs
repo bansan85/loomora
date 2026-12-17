@@ -28,19 +28,21 @@ public sealed partial class NailsPage
             return;
         }
         SupportOutlineMm outline = CompositionStage.StageOutlineOf(support);
-        // The Source tab shows the support and the picture only. The nails are drawn from the tabs after it, the zone outline on the Zone tab.
+        // The Source tab shows the support and the picture only. The nails are drawn from the tabs after it, the zone outline from the
+        // Zone tab on. The zone is read or computed only on those tabs.
         SupportOutlineMm? zone = null;
         List<LayoutNailMm> nails = new List<LayoutNailMm>();
         if (_tab != Tab.Source)
         {
             if (_zoneId is int stored)
             {
-                zone = await CompositionStage.ReadZoneAsync(Session, support, (uint)stored);
+                if (ShowsZoneOutline(_tab))
+                    zone = await CompositionStage.ReadZoneAsync(Session, support, (uint)stored);
                 nails = IsDependentFill(_fill)
                     ? new List<LayoutNailMm>()
                     : (await CompositionStage.ReadNailsAsync(Session, (uint)stored)) ?? new List<LayoutNailMm>();
             }
-            else
+            else if (ShowsZoneOutline(_tab))
             {
                 zone = NewZoneShape(support);
             }
@@ -49,7 +51,7 @@ public sealed partial class NailsPage
             return;
         Stage.SetSupportColour(support.Background);
         Stage.SetLayoutShapes(outline, _tab == Tab.Source ? nails : MatchingRunNails ?? nails);
-        Stage.SetLayoutZone(ShowsZoneOutline(_tab) ? zone : null);
+        Stage.SetLayoutZone(zone);
         // The stage moves the zone and the nails by the zone offset, so the zone shapes stay centred on the layout origin.
         if (!double.IsNaN(OffsetXBox.Value) && !double.IsNaN(OffsetYBox.Value))
             Stage.LayoutOffsetMm = (OffsetXBox.Value, OffsetYBox.Value);
