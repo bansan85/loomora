@@ -360,8 +360,8 @@ public sealed partial class NailsPage : Page, IAddTab
     // Back is off on the first tab: the list is reached by the arrow above the tabs.
     internal static bool CanGoBack(bool wizardOpen, bool busy, Tab tab) => wizardOpen && !busy && tab != Tab.Source;
 
-    // The stage draws the zone outline on the Zone tab only: the Picture preview and the other tabs show none.
-    internal static bool ShowsZoneOutline(Tab tab) => tab == Tab.Zone;
+    // The stage draws the zone outline from the Zone tab on: the Source and Picture tabs show none.
+    internal static bool ShowsZoneOutline(Tab tab) => tab >= Tab.Zone;
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
@@ -388,7 +388,7 @@ public sealed partial class NailsPage : Page, IAddTab
     // Shows a tab. The tab reached is the furthest one the person has shown, so the tab after it becomes enabled.
     private void GoTo(Tab tab)
     {
-        // The stage draws the nails on the tabs after Source, and the zone outline on the Zone tab only.
+        // The stage draws the nails on the tabs after Source, and the zone outline from the Zone tab on.
         bool stageChanged = (tab == Tab.Source) != (_tab == Tab.Source) || ShowsZoneOutline(tab) != ShowsZoneOutline(_tab);
         _tab = tab;
         _reached = Math.Max(_reached, (int)tab);

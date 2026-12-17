@@ -185,7 +185,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 **Tabs and stage**
 
 - **FR-001**: The Nails page has six tabs in this order: Source, Picture, Zone, Fill, Options and Generate. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once.
-- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), and the nails on every tab after Source. The zone outline is drawn on the Zone tab only.
+- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), and the nails on every tab after Source. The zone outline is drawn from the Zone tab on, so Source and Picture show none.
 
 **Source tab**
 

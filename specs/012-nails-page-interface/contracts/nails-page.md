@@ -17,7 +17,7 @@
 | Options | `nails.tab-options` | Fill reached |
 | Generate | `nails.tab-generate` | Options reached |
 
-A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). On Source the stage shows the support and the picture only. The nails are drawn on the tabs after Source, and the zone outline on the Zone tab only.
+A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). On Source the stage shows the support and the picture only. The nails are drawn on the tabs after Source, and the zone outline from the Zone tab on (Zone, Fill, Options, Generate).
 
 ## 2. Controls per tab
 
