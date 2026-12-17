@@ -4,7 +4,7 @@
   "assumptions": [
     "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
     "the Clover tile of the picker (supports.shape-clover) saves a second support with OK, and the Supports page stays shown with its Add support button enabled",
-    "the spool saved with OK (spools.save-spool-button, name New spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled"
+    "the spool saved with OK (spools.save-spool-button, name Spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled"
   ],
   "files": [
     "refgen/basic.loomora"

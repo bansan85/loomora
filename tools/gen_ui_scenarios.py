@@ -2643,7 +2643,7 @@ FIRST_RUN_SCENARIOS = (
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
             "pictures/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker of the Images tab (pick), and the picture is imported under the name exif-orientation-6",
-            "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name New spool (spools.save-spool-button)",
+            "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
             "the Nails page opens on the Picture view: nails.image-x-number is shown, the only support is chosen in nails.support-combo "
             "and the only picture in nails.image-combo",
         ],
@@ -2657,7 +2657,7 @@ FIRST_RUN_SCENARIOS = (
             {"pick": "pictures/exif-orientation-6.jpg"},
             {"invoke": "supports.save-support-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
-            {"expect": "spools.name-box", "value": "New spool", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
             {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
             {"expect": "nails.image-x-number", "timeout_ms": 10000},
@@ -2673,7 +2673,7 @@ FIRST_RUN_SCENARIOS = (
             "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
             "Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
             "the Clover tile of the picker (supports.shape-clover) saves a second support with OK, and the Supports page stays shown with its Add support button enabled",
-            "the spool saved with OK (spools.save-spool-button, name New spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
+            "the spool saved with OK (spools.save-spool-button, name Spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
         ],
         ["refgen/basic.loomora"],
         [
