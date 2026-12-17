@@ -207,7 +207,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | RadioButtons "Support type" | `supports.support-type-group` | Group | Support type |
 | RadioButtons "Nail side" | `supports.nail-side-group` | Group | Nail side |
 | Button "Import mesh" | `supports.import-mesh-button` | Button | Import mesh |
-| Expander "Exclusion zones" | `supports.exclusion-zones-section` | Group | Exclusion zones |
+| Expander "Exclusion zones" | `supports.exclusion-zones-section` | Group | Exclusion zones (collapsed by default: invoke it to show the zone controls) |
 | ListView `ZoneList` | `supports.zone-list` | List | Exclusion zones of the support |
 | Button "Add zone" | `supports.add-zone-button` | Button | Add zone |
 | Button "Remove zone" | `supports.remove-zone-button` | Button | Remove zone |

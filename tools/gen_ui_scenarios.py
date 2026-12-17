@@ -2542,7 +2542,7 @@ FIRST_RUN_SCENARIOS = (
             "(supports.shape-picker) is shown at once, with no list before it (FirstRunFlow.StartSection starts the Add action "
             "of the page)",
             "the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm "
-            "by 200 mm, and Add zone shows the zone editor with its position fields at 0",
+            "by 200 mm, and Add zone shows the zone editor with its position fields at 0. The Exclusion zones section is collapsed by default, so it is expanded by its header (supports.exclusion-zones-section) first",
             "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker "
             "(supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again",
         ],
@@ -2553,6 +2553,7 @@ FIRST_RUN_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "supports.exclusion-zones-section"},
             {"invoke": "supports.add-zone-button"},
             {"expect": "supports.zone-x-number", "value": 0, "timeout_ms": 10000},
             {"expect": "supports.zone-y-number", "value": 0, "timeout_ms": 10000},
