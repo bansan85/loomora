@@ -1,4 +1,4 @@
-// Path computation, the default spool opacity (spec 006, ADR 0040): a spool added without an opacity takes 0.4, and a
+// Path computation, the default spool opacity (spec 006, ADR 0040): a spool added without an opacity takes 0.1, and a
 // photographic run with it draws a string on a grey picture. Public C API (loomora_path.h) only. The expected
 // result comes from the behaviour the spec asks for (a picture with grey tones gets a path), not from the code.
 #include <catch2/catch.hpp>
