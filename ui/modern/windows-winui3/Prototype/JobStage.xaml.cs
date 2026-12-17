@@ -46,8 +46,8 @@ public sealed partial class JobStage : UserControl
     // geometry given by the page (Geometry) cancels it.
     private bool _wholePending;
 
-    // The number of the last preview asked for: a result that arrives after a newer one is dropped.
-    private int _previewVersion;
+    // The preview: one run at a time, and the last request wins (LatestRunner).
+    private readonly LatestRunner _preview;
 
     // True once the job is finished: a click on the drawing of the Compute path then raises PathOpened, and the cursor is a hand there.
     public bool CanOpenPath { get; set; }
@@ -145,6 +145,7 @@ public sealed partial class JobStage : UserControl
     {
         InitializeComponent();
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
+        _preview = new LatestRunner(ShowPreviewAsync);
         _view.Changed += (sender, e) => Render();
         ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageMiddle(), StageView.StepFactor);
         ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageMiddle(), 1 / StageView.StepFactor);
@@ -627,16 +628,24 @@ public sealed partial class JobStage : UserControl
         }
     }
 
-    // Shows the picture processed with the current settings. On the Composition tab two pictures are shown: the source
-    // picture, the whole picture with the same settings and no crop (under the frame and outside it), and the composition's
-    // target (CompositionTargetAsync), the picture that Compute nails and Compute path use, drawn in the crop frame. In the
-    // Compute path it is the job preview (ImageEditPipeline.PreviewAsync). All run on a worker thread.
+    // Asks for a preview of the picture with the current settings. One preview runs at a time, and the last request wins
+    // (LatestRunner).
     private async void RefreshPreview()
     {
         if (_picture == null)
             return;
+        await _preview.RequestAsync();
+    }
+
+    // Shows the picture processed with the current settings. On the Composition tab two pictures are shown: the source
+    // picture, the whole picture with the same settings and no crop (under the frame and outside it), and the composition's
+    // target (CompositionTargetAsync), the picture that Compute nails and Compute path use, drawn in the crop frame. In the
+    // Compute path it is the job preview (ImageEditPipeline.PreviewAsync). All run on a worker thread.
+    private async Task ShowPreviewAsync(LatestRunner run)
+    {
+        if (_picture == null)
+            return;
         RgbaImage picture = _picture.Image;
-        int version = ++_previewVersion;
         ImageEdit edit = _edit;
         try
         {
@@ -648,13 +657,15 @@ public sealed partial class JobStage : UserControl
                 Render();
             if (processed == null)
                 return;
+            if (run.Superseded)
+                return;
             byte[] png = await Pictures.MakeThumbnailPngAsync(processed, PreviewMaxSide);
             if (_layoutMode)
             {
                 // The source picture: the whole picture with the same settings, without the crop.
                 RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, edit, null);
                 byte[] sourcePng = await Pictures.MakeThumbnailPngAsync(source, PreviewMaxSide);
-                if (version != _previewVersion)
+                if (run.Superseded)
                     return;
                 PreviewImage.Source = await ToBitmapAsync(sourcePng);
                 TargetImage.Source = await ToBitmapAsync(png);
@@ -662,7 +673,7 @@ public sealed partial class JobStage : UserControl
             }
             else
             {
-                if (version != _previewVersion)
+                if (run.Superseded)
                     return;
                 PreviewImage.Source = await ToBitmapAsync(png);
                 PreviewIcon.Visibility = Visibility.Collapsed;
