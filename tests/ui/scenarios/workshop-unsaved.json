@@ -2,7 +2,7 @@
   "name": "workshop-unsaved",
   "description": "The Workshop opens a result computed in this session, on a project that is never saved: the result is read from the project as it stands (the editor), not from the saved file, so the player starts at step 1 with the title of the result. The composition is made on the Nails page, as in compute-path-unsaved.",
   "assumptions": [
-    "same fixture and steps as compute-path-unsaved up to the result in the Workshop list (the composition Ring outline on the Nails page, nails.save-button; the Compute path run; compute.save-result-button): the result New path is saved in the editor only, so the project stays unsaved and its reader does not hold the result",
+    "same fixture and steps as compute-path-unsaved up to the result in the Workshop list (the composition Ring outline made by nails.generate-button, which opens Compute path; the Compute path run; compute.save-result-button): the result New path is saved in the editor only, so the project stays unsaved and its reader does not hold the result",
     "workshop.result1-start-button opens the player on the first result (WorkshopPage.OpenPlayerAsync); the player's title (workshop.path-title-text) shows the name of the result",
     "the project is left unsaved; no close, so no prompt"
   ],
@@ -28,11 +28,9 @@
     {"expect": "nails.fill-combo", "value": "Outline"},
     {"invoke": "nails.next-button"},
     {"invoke": "nails.next-button"},
-    {"invoke": "nails.generate-button", "timeout_ms": 60000},
     {"set": "nails.name-box", "value": "Ring outline"},
-    {"expect_enabled": "nails.save-button", "timeout_ms": 10000},
-    {"invoke": "nails.save-button", "timeout_ms": 10000},
-    {"go": "shell.nav-compute"},
+    {"invoke": "nails.generate-button", "timeout_ms": 60000},
+    {"expect": "shell.page-title", "value": "Compute path", "timeout_ms": 60000},
     {"expect": "compute.result-name-box", "value": "New path", "timeout_ms": 10000},
     {"set": "compute.composition-combo", "value": "Ring outline"},
     {"expect": "compute.start-nail-number", "value": "1", "timeout_ms": 10000},

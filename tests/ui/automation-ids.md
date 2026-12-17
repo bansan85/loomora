@@ -294,7 +294,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | NumberBox (Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
 | TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required by Generate nails |
 | TextBlock (Generate) | `nails.storage-text` | Text | Storage note of the fill |
-| Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails: saves the composition first, then runs its fill and shows the report |
+| Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails: saves the composition first, then runs its fill and shows the report. A run that creates the first composition of the project opens Compute path |
 | Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
 | TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, or of a refused Generate nails (the name, the save or the run), shown beside the control that caused it. It also shows the notice of a fill set to Outline and the message Composition saved |
 | TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |

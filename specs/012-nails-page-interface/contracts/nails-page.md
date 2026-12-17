@@ -43,7 +43,7 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Options | Number of nails, nail diameter, minimum distance | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | ranges by `loomora_placement_check` |
 | Generate | Name | `nails.name-box` | name rule of section 3 |
 | Generate | Storage note | `nails.storage-text` | none |
-| Generate | Generate nails | `nails.generate-button` | Saves a new zone, then the composition (`loomora_jobs_validate`, then `loomora_editor_set_compute`). Then `loomora_placement_run` at full size. A refused save stops the run. |
+| Generate | Generate nails | `nails.generate-button` | Saves a new zone, then the composition (`loomora_jobs_validate`, then `loomora_editor_set_compute`). Then `loomora_placement_run` at full size. A refused save stops the run. A successful run that creates the first composition of the project opens the Compute path tab (FirstRunFlow). |
 | Generate | Report | `nails.report-text` | the run report |
 | Generate | Rename, Delete (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | `loomora_jobs_validate` on the changed compute.json, then `loomora_editor_set_compute` |
 
