@@ -149,6 +149,8 @@ NAILS_ZONE_2_ENTRY = "Zone 2, used by 1 composition"
 NAILS_NO_PICTURE = "No picture"
 NAILS_PICTURE_ENTRY = "Portrait, Photograph"
 NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
+# The shape a new zone takes by default: the Zone dropdown shows it while the zone is new (NailsPage.ShowZoneBoxes).
+NAILS_NEW_ZONE_SHAPE = "Rectangle"
 
 # The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
@@ -1602,9 +1604,12 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
-    lines.append('  "files": [')
-    lines.append(",\n".join("    " + json.dumps(f) for f in files))
-    lines.append("  ],")
+    if files:
+        lines.append('  "files": [')
+        lines.append(",\n".join("    " + json.dumps(f) for f in files))
+        lines.append("  ],")
+    else:
+        lines.append('  "files": [],')
     lines.append('  "steps": [')
     lines.append(",\n".join("    " + json.dumps(s, ensure_ascii=False) for s in steps))
     lines.append("  ]")
@@ -1893,9 +1898,9 @@ def engine_forced_gpu_refused():
         "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
         "a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
         "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
-        "the fixture saves no compute_path, so the page opens with no composition and Start computation is disabled. The "
-        "composition Test is chosen with compute.composition-combo, as compute-path-unsaved does, and the step that "
-        "follows waits for Start computation to be enabled (the page validates its inputs 200 ms after a change).",
+        "the fixture saves no compute_path, so the page opens with the composition Test chosen by default (the only one). The "
+        "step that chooses Test again with compute.composition-combo changes nothing, and the step that follows waits for "
+        "Start computation to be enabled (the page validates its inputs 200 ms after a change).",
         "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
         "in compute.engine-text, the live region under the control.",
     ]
@@ -1978,14 +1983,14 @@ NAILS_PLAN_LAYOUT = "Layout typical"
 NAILS_SCENARIOS = (
     (
         "nails-tabs",
-        "US5 of spec 012, FR-001 and FR-002: the six tabs in their order, Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the stage is shown on every tab. "
+        "US5 of spec 012, FR-001 and FR-002: the six tabs in their order (Source, Picture, Zone, Fill, Options, Generate), Next and Back move one tab, a tab is reached "
+        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the zone outline is drawn on the Zone tab only. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored zones Zone 1 (rectangle of 4 nails, used by 2 compositions) and Zone 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no zone, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
-            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-zone, nails.tab-picture, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Zone enabled and the later tabs disabled",
+            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-picture, nails.tab-zone, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Picture enabled and the later tabs disabled",
             "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
-            "FR-002: the stage is shown on every tab. The scenario reads its zoom text (nails.stage-zoom-text), which reads \"100 %\" on a new composition, on each tab",
+            "FR-002: the stage is shown on every tab. On Source the zone and its nails are not drawn, and the zone dropdown (nails.zone-combo) is on the Zone tab, not on Source. The zone outline is drawn on the Zone tab only, and the nails of the zone on the tabs after Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
             "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options tab)",
             "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
             "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
@@ -1993,31 +1998,34 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"expect_enabled": "nails.tab-source", "timeout_ms": 10000},
-            {"expect_enabled": "nails.tab-zone"},
-            {"expect_disabled": "nails.tab-picture"},
+            {"expect_enabled": "nails.tab-picture"},
+            {"expect_disabled": "nails.tab-zone"},
             {"expect_disabled": "nails.tab-fill"},
             {"expect_disabled": "nails.tab-options"},
             {"expect_disabled": "nails.tab-generate"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.zone-combo"},
+            {"expect_absent": "nails.stage-zoom-text"},
+            {"expect_absent": "nails.picture-type-text"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.tab-picture"},
+            {"expect_enabled": "nails.tab-zone"},
             {"expect_disabled": "nails.tab-fill"},
-            {"expect_enabled": "nails.shape-combo"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.zone-combo"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-fill"},
             {"expect_disabled": "nails.tab-options"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_enabled": "nails.zone-combo"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-options"},
             {"expect_disabled": "nails.tab-generate"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-generate"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
-            {"expect": "nails.stage-zoom-text", "value": "100 %"},
+            {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.back-button"},
             {"invoke": "nails.back-button"},
             {"expect_enabled": "nails.fill-combo"},
@@ -2033,14 +2041,14 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-source-dropdowns",
-        "US1 of spec 012, FR-003 to FR-006: the Support, Zone and Image dropdowns of the Source tab, the zones of each support "
+        "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, the Zone dropdown of the Zone tab, the zones of each support "
         "with their number of compositions, the reset of the zone when the support changes, and the picture entries. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of zones stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
-            "quickstart 1 and FR-004: the Zone dropdown of Square 50 lists New zone first, then Zone 1 and Zone 2, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Zone 1, used by 2 compositions\" and \"Zone 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
-            "FR-005 and quickstart 1: choosing Support B resets the zone to New zone, and the Zone dropdown lists New zone only (its entries are checked by the owner)",
+            "quickstart 1 and FR-004: the Zone dropdown of Square 50 lists New zone first, then Zone 1 and Zone 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Zone 1, used by 2 compositions\" and \"Zone 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
+            "FR-005 and quickstart 1: choosing Support B resets the zone to a new zone shown as Rectangle, and the Zone dropdown lists New zone, the separator and the shapes, with no stored zone (its entries are checked by the owner)",
             "FR-006 and quickstart 1: the Image dropdown lists No picture first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
@@ -2049,18 +2057,27 @@ NAILS_SCENARIOS = (
             {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE_SHAPE},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
             {"set": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"go": "nails.tab-source"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE_SHAPE},
+            {"go": "nails.tab-source"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
+            {"go": "nails.tab-source"},
             {"expect": "nails.image-combo", "value": NAILS_NO_PICTURE},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
@@ -2073,7 +2090,7 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-zone-shapes",
-        "US2 of spec 012, FR-007 and FR-008: the Shape dropdown of a new zone lists the shapes of the support picker, and each "
+        "US2 of spec 012, FR-007 and FR-008: the Zone dropdown of a new zone lists the shapes of the support picker after its separator, and each "
         "shape shows the size fields it takes. The nails inside the outline (FR-009) are checked by the core tests, not by "
         "this scenario. Nothing is saved: the file keeps its bytes.",
         [
@@ -2088,11 +2105,12 @@ NAILS_SCENARIOS = (
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.shape-combo"},
+            {"invoke": "nails.next-button"},
+            {"expect_enabled": "nails.zone-combo"},
             {"expect_enabled": "nails.zone-offset-x-number"},
             {"expect_enabled": "nails.zone-offset-y-number"},
         ] + [step for shape, fields in NAILS_SHAPE_FIELDS for step in (
-            [{"set": "nails.shape-combo", "value": shape}, {"expect": "nails.shape-combo", "value": shape}]
+            [{"set": "nails.zone-combo", "value": shape}, {"expect": "nails.zone-combo", "value": shape}]
             + [{"expect_enabled": field} if field in fields else {"expect_absent": field} for field in NAILS_SIZE_FIELDS]
         )] + [
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
@@ -2119,10 +2137,10 @@ NAILS_SCENARIOS = (
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"set": "nails.image-combo", "value": NAILS_NO_PICTURE},
-        ] + nails_next(2) + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(2) + [
+        ] + nails_next(1) + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(1) + [
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-        ] + nails_next(2) + [
+        ] + nails_next(1) + [
             {"expect_enabled": "nails.rotate-left-button", "timeout_ms": 10000},
             {"invoke": "nails.rotate-left-button"},
             {"expect": "nails.rotation-slider", "value": -90},
@@ -2188,6 +2206,7 @@ NAILS_SCENARIOS = (
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"expect_absent": "nails.picture-type-text"},
         ] + nails_next(3) + [
             {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},
             {"set": "nails.fill-combo", "value": "Outline"},
@@ -2223,19 +2242,19 @@ NAILS_SCENARIOS = (
         "that use it. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Source tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
-            "quickstart 6 and FR-010: on the Zone tab, the shape (nails.shape-combo), the width and the height (nails.zone-width-number, nails.zone-height-number) and the offset (nails.zone-offset-x-number, nails.zone-offset-y-number) of the stored zone are disabled. No size or shape control is editable",
+            "quickstart 6 and FR-010: Zone 1 of Square 50 is picked on the Zone tab, and its entry reads \"Zone 1, used by 2 compositions\" (nails-source-dropdowns)",
+            "quickstart 6 and FR-010: on the Zone tab, the width and the height (nails.zone-width-number, nails.zone-height-number) and the offset (nails.zone-offset-x-number, nails.zone-offset-y-number) of the stored zone are disabled. No size control is editable. A shape chosen in the Zone dropdown starts a new zone",
             "quickstart 6: the note (nails.zone-note-text) names Zone 1 and its two compositions. Its full text is \"" + NAILS_NOTE_STORED_ZONE + "\"",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
             {"expect": "nails.zone-combo", "value": NAILS_ZONE_1_ENTRY},
-            {"invoke": "nails.next-button"},
             {"expect": "nails.zone-note-text", "contains": NAILS_NOTE_STORED_ZONE, "timeout_ms": 10000},
-            {"expect_disabled": "nails.shape-combo"},
             {"expect_disabled": "nails.zone-width-number"},
             {"expect_disabled": "nails.zone-height-number"},
             {"expect_disabled": "nails.zone-offset-x-number"},
@@ -2245,16 +2264,16 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-name-rename-delete",
-        "US7 of spec 012, FR-022 to FR-024: the name is required before Save, a name that another composition of the project "
+        "US7 of spec 012, FR-022 to FR-024: the name is required before Generate nails saves the composition, a name that another composition of the project "
         "uses is refused with the message of FR-023, a saved composition is renamed and deleted from its editor, and a change "
-        "after Generate nails disables Save. This scenario saves the picked copy of the project, and validates it after each save.",
+        "after Generate nails stays enabled and saves the composition again. This scenario saves the picked copy of the project, and validates it after each save.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 7 and FR-022: after Generate nails with an empty name, Save is disabled and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
-            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Save is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
+            "quickstart 7 and FR-022: Generate nails with an empty name is refused and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
+            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Generate nails is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
             "FR-023: the new name Portrait study is saved, and expect_file validate checks the saved project with the backend",
             "FR-024: a saved composition is opened from the list (nails.composition-list), and its editor has Rename (nails.rename-button) and Delete (nails.delete-button). A rename to the name of another composition is refused with the same message. After a rename, the list shows the new name",
-            "FR-023: a change of a value after Generate nails (the number of nails, nails.count-number) disables Save until the nails are generated again",
+            "FR-023: a change of a value after Generate nails (the number of nails, nails.count-number) keeps Generate nails enabled, the Save button being removed",
             "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
             "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-generate)",
             "Zone 2 (circle, used by 1 composition) is the zone of the new composition, so Generate nails uses a stored zone and no new zone is created",
@@ -2262,21 +2281,22 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-zone"},
             {"set": "nails.zone-combo", "value": NAILS_ZONE_2_ENTRY},
+            {"go": "nails.tab-source"},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
         ] + nails_next(3) + [
             {"set": "nails.fill-combo", "value": "Outline"},
         ] + nails_next(2) + [
-            {"expect_disabled": "nails.save-button", "timeout_ms": 10000},
+            {"set": "nails.name-box", "value": ""},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect_disabled": "nails.save-button"},
             {"expect": "nails.refusal-text", "contains": "missing", "timeout_ms": 10000},
             {"set": "nails.name-box", "value": "Portrait rectangle"},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
             {"set": "nails.name-box", "value": "Portrait study"},
-            {"expect_enabled": "nails.save-button"},
-            {"invoke": "nails.save-button", "timeout_ms": 10000},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect_file": NAILS_PATH, "check": "validate"},
             {"go": "nails.tab-source"},
             {"invoke": "nails.back-to-the-nails-button"},
@@ -2295,7 +2315,7 @@ NAILS_SCENARIOS = (
             {"go": "nails.tab-options"},
             {"set": "nails.count-number", "value": 600},
             {"go": "nails.tab-generate"},
-            {"expect_disabled": "nails.save-button"},
+            {"expect_enabled": "nails.generate-button"},
             {"invoke": "nails.delete-button", "timeout_ms": 10000},
             {"expect": "nails.composition-list", "contains": "Shapes rectangle", "timeout_ms": 10000},
             {"expect_file": NAILS_PATH, "check": "validate"},
@@ -2307,26 +2327,29 @@ NAILS_SCENARIOS = (
         "tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "Circle 200 has no stored zone, so the Zone dropdown of the Source tab shows New zone alone (FR-005, FR-004)",
+            "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab lists New zone, the separator and the shapes, and shows the new zone as Rectangle, its default shape (FR-005, FR-004)",
             "FR-007 and FR-008: the new zone takes the shape Circle, and the diameter is its only size field (nails.zone-diameter-number)",
             "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
-            "FR-023: Save is enabled after a successful Generate nails and a name (nails.name-box); Save itself is not pressed",
+            "Generate nails saves the composition before it runs (the Save button is removed): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)",
         ],
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-        ] + nails_next(1) + [
-            {"set": "nails.shape-combo", "value": "Circle"},
-            {"expect_enabled": "nails.zone-diameter-number"},
         ] + nails_next(2) + [
+            {"expect": "nails.zone-combo", "value": NAILS_NEW_ZONE_SHAPE},
+            {"expect_absent": "nails.zone-note-text"},
+            {"set": "nails.zone-combo", "value": "Circle"},
+            {"expect": "nails.zone-combo", "value": "Circle"},
+            {"expect_enabled": "nails.zone-diameter-number"},
+        ] + nails_next(1) + [
             {"set": "nails.fill-combo", "value": "Outline"},
             {"expect": "nails.fill-combo", "value": "Outline"},
         ] + nails_next(2) + [
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"set": "nails.name-box", "value": "Circle fresh"},
-            {"expect_enabled": "nails.save-button", "timeout_ms": 60000},
+            {"invoke": "nails.generate-button", "timeout_ms": 60000},
+            {"invoke": "nails.back-to-the-nails-button", "timeout_ms": 10000},
+            {"expect": "nails.composition-list", "contains": "Circle fresh", "timeout_ms": 60000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -2503,6 +2526,185 @@ def gen_positioning():
             for name, description, assumptions, files, steps in POSITIONING_SCENARIOS}
 
 
+# ---- the new project and the first-run flow (ProjectCommands.NewAsync, Prototype/Navigation.cs FirstRunFlow) -----------
+# The Supports page opens on its shape picker after New project. The first support opens the Images tab on its add action,
+# the first picture the Spools tab, and the first spool the Nails tab (Nails on the Picture view).
+FIRST_RUN_SCENARIOS = (
+    (
+        "new-project-opens-supports-page",
+        "New project on the Home page opens the Supports page on its Add action: the shape picker of a new support is shown "
+        "at once. Its Rectangle tile opens the editor of a new support, which loads its zone fields. The position fields of a "
+        "zone are framed with the shared FieldFrame style: a page whose resources cannot be found stops the application when it "
+        "opens, so the Supports page, its picker and its editor must load without error.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+            "the Supports page is shown: its section title (shell.page-title) reads Supports, and the shape picker "
+            "(supports.shape-picker) is shown at once, with no list before it (FirstRunFlow.StartSection starts the Add action "
+            "of the page)",
+            "the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm "
+            "by 200 mm, and Add zone shows the zone editor with its position fields at 0",
+            "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker "
+            "(supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "supports.add-zone-button"},
+            {"expect": "supports.zone-x-number", "value": 0, "timeout_ms": 10000},
+            {"expect": "supports.zone-y-number", "value": 0, "timeout_ms": 10000},
+            {"invoke": "supports.back-to-the-supports-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-picker-back-button"},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "new-project-title-focus",
+        "New project on the Home page opens the Supports page on its Add action and gives the focus to the project title box, "
+        "with its whole text selected, so that the person names the project at once. The title box holds the default name "
+        "Project title. The shape picker does not take the focus.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+            "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
+            "the Supports page is shown: its section title (shell.page-title) reads Supports, and its shape picker "
+            "(supports.shape-picker) is shown",
+            "expect_focus checks that the focused element is the control with this id, and with \"selected\": \"all\" that the whole "
+            "text of a TextBox is selected",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
+            {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "new-project-title-focus-titlebar",
+        "New project in the title bar opens the Supports page on its Add action, as the Home page button does (it runs the same "
+        "command), and gives the focus to the project title, with its whole text selected, so that the person names the project "
+        "at once. The button runs the same command as Ctrl+N (ShellWindow accelerator), so this scenario covers both.",
+        [
+            "no fixture: the project is created by New project in the title bar and nothing is saved, so no prompt is asked",
+            "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
+            "the Supports page is shown on its shape picker (supports.shape-picker), from the Home page",
+            "Ctrl+N itself is not sent by this runner (no key step, SendInput is not used); its accelerator calls ProjectCommands.NewAsync, the command of the button",
+        ],
+        [],
+        [
+            {"invoke": "project.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
+            {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "support-add-saves",
+        "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running. The first support of "
+        "the project opens the Images tab on its Add action, whose file picker is cancelled here, and the Supports page is still "
+        "there when it is shown again. The first row of the list used to end the application (a shared RectangleGeometry "
+        "resource as the Clip of the thumbnail). The project is not saved.",
+        [
+            "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the "
+            "shape picker is shown at once",
+            "the Clover tile (supports.shape-clover) opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
+            "the support is the first of the project, so OK opens the Images tab on its Add action (FirstRunFlow): its file picker is "
+            "answered with pick null, so nothing is imported and the Images tab stays",
+            "after the Images tab, the Supports tab is shown again (shell.nav-supports): the application stayed alive, and the page holds its Add support button, enabled",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+            {"invoke": "supports.shape-clover", "timeout_ms": 10000},
+            {"expect": "supports.save-support-button", "timeout_ms": 10000},
+            {"pick": None},
+            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"wait": 3000},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"go": "shell.nav-supports"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "first-run-flow",
+        "The first-run flow of a new project, step by step. New project opens the Supports page on its Add action. OK on the "
+        "first support opens the Images tab on its Add action, whose file picker answers the picture. OK on the first picture "
+        "opens the Spools tab on its Add action. OK on the first spool opens the Nails tab on its Add action, with the only "
+        "support and the only picture chosen, on the Picture view. Nothing is saved.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+            "pictures/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
+            "picker of the Images tab (pick), and the picture is imported under the name exif-orientation-6",
+            "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name New spool (spools.save-spool-button)",
+            "the Nails page opens on the Picture view: nails.image-x-number is shown, the only support is chosen in nails.support-combo "
+            "and the only picture in nails.image-combo",
+        ],
+        ["pictures/exif-orientation-6.jpg"],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"pick": "pictures/exif-orientation-6.jpg"},
+            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "New spool", "timeout_ms": 10000},
+            {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
+            {"expect": "nails.image-x-number", "timeout_ms": 10000},
+            {"expect": "nails.support-combo", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"expect": "nails.image-combo", "value": "exif-orientation-6", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "first-run-not-first",
+        "When the object is not the first one, the flow does not change: a second support and a second spool keep the page "
+        "shown, with its list. The project is refgen/basic.loomora, which holds one support and three spools.",
+        [
+            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
+            "Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
+            "the Clover tile of the picker (supports.shape-clover) saves a second support with OK, and the Supports page stays shown with its Add support button enabled",
+            "the spool saved with OK (spools.save-spool-button, name New spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
+        ],
+        ["refgen/basic.loomora"],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+            {"invoke": "supports.shape-clover", "timeout_ms": 10000},
+            {"expect": "supports.save-support-button", "timeout_ms": 10000},
+            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+            {"go": "shell.nav-spools"},
+            {"invoke": "spools.add-spool-button", "timeout_ms": 10000},
+            {"expect": "spools.save-spool-button", "value": "Add spool", "timeout_ms": 10000},
+            {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"expect_enabled": "spools.add-spool-button", "timeout_ms": 10000},
+        ],
+    ),
+)
+
+
+def gen_first_run():
+    """The new project and first-run flow scenarios, as {file name: (file count, text)}."""
+    return {name + ".json": (len(files), dumps_scenario(name, description, assumptions, files, steps))
+            for name, description, assumptions, files, steps in FIRST_RUN_SCENARIOS}
+
+
 def generate():
     cases = corpus_cases()
     out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
@@ -2510,6 +2712,7 @@ def generate():
     out.update(gen_compute_engine())
     out.update(gen_nails())
     out.update(gen_positioning())
+    out.update(gen_first_run())
     return out
 
 
@@ -2717,7 +2920,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="gen_ui_scenarios.py",
         description="Generator of the scenarios of tests/ui/scenarios/ (open-valid, open-invalid, roundtrip-matrix, "
-                    "compute-engine-*, nails-*) and of the fixtures they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
+                    "compute-engine-*, nails-*, positioning-*, new-project-*, first-run-*, support-add-saves) and of the fixtures "
+                    "they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
                     "See the module docstring.")
     parser.add_argument("--check", action="store_true", help="fail when a committed scenario differs from the generated one")
     parser.add_argument("--fixtures", nargs="?", const=FIXTURES, metavar="DIR",

@@ -77,7 +77,7 @@ internal sealed class SpoolItem
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. A click on a row and the Edit item of its "…" menu open the
 // editor. Delete is an item of the menu only.
-public sealed partial class SpoolsPage : Page, IEditorTab
+public sealed partial class SpoolsPage : Page, IEditorTab, IAddTab
 {
     // A project holds at most this many spools (the requirements, section 7.1).
     private const int MaxSpools = 12;
@@ -169,6 +169,13 @@ public sealed partial class SpoolsPage : Page, IEditorTab
     }
 
     private void AddSpool_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
+
+    // The first-run flow starts the same action (IAddTab): the editor of a new spool.
+    public Task StartAddAsync()
+    {
+        OpenEditor(null);
+        return Task.CompletedTask;
+    }
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
 
@@ -291,15 +298,22 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         if (_working)
             return;
         _working = true;
+        bool adding = _editingId == null;
+        int countBefore = _items.Count;
+        bool saved;
         try
         {
-            if (await SaveEditorAsync() != null)
+            saved = await SaveEditorAsync() != null;
+            if (saved)
                 ShowList();
         }
         finally
         {
             _working = false;
         }
+        // The first spool of the project opens the Nails tab (FirstRunFlow).
+        if (saved && adding && ShellWindow.Current is { } shell)
+            await shell.ContinueFirstRunAsync(FirstRunObject.Spool, countBefore);
     }
 
     // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool with the name and

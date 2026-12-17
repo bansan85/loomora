@@ -66,11 +66,11 @@ A person has generated the nails of a composition on the Nails page. On the Nail
 
 ### User Story 2 - The command says why a plan cannot be made (Priority: P2)
 
-The person sees the export command for the zone at all times on the Nails page. When a plan cannot be made, the command is disabled and the page gives the reason.
+The person sees the export command for the zone at all times on the Nail positioning page. When a plan cannot be made, the command is disabled and the page gives the reason.
 
 **Why this priority**: a plan from missing or outdated nails would print nails that the person did not check, so the rule must be visible.
 
-**Independent Test**: open a new composition, look at the export command, generate the nails, change a value, and look at the command again.
+**Independent Test**: open a new composition, generate the nails, go to the Nail positioning page and look at the export command, change a value, and look at the command again.
 
 **Acceptance Scenarios**:
 

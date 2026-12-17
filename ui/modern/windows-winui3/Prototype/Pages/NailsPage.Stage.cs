@@ -28,7 +28,7 @@ public sealed partial class NailsPage
             return;
         }
         SupportOutlineMm outline = CompositionStage.StageOutlineOf(support);
-        // The Source tab shows the support and the picture only: the zone and its nails are drawn from the tabs after it.
+        // The Source tab shows the support and the picture only. The nails are drawn from the tabs after it, the zone outline on the Zone tab.
         SupportOutlineMm? zone = null;
         List<LayoutNailMm> nails = new List<LayoutNailMm>();
         if (_tab != Tab.Source)
@@ -49,7 +49,7 @@ public sealed partial class NailsPage
             return;
         Stage.SetSupportColour(support.Background);
         Stage.SetLayoutShapes(outline, _tab == Tab.Source ? nails : MatchingRunNails ?? nails);
-        Stage.SetLayoutZone(zone);
+        Stage.SetLayoutZone(ShowsZoneOutline(_tab) ? zone : null);
         // The stage moves the zone and the nails by the zone offset, so the zone shapes stay centred on the layout origin.
         if (!double.IsNaN(OffsetXBox.Value) && !double.IsNaN(OffsetYBox.Value))
             Stage.LayoutOffsetMm = (OffsetXBox.Value, OffsetYBox.Value);

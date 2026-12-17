@@ -78,14 +78,13 @@ public sealed partial class NailsPage
         ShapeSpec? spec = stored == null ? null : Nails.ShapeOfZone(stored.Id);
         if (stored != null && spec != null && NailsSession.TokenOfShape(spec.Shape) is string token)
             _shape = token;
-        ShowShapeItems();
         bool isNew = stored == null;
         // A stored zone shows its note, and none of the boxes that edit it: its shape, sizes and offset are read only.
-        ShapeBox.Visibility = VisibleIf(isNew);
         OffsetPanel.Visibility = VisibleIf(isNew);
         ZoneNote.Visibility = VisibleIf(!isNew);
         Quietly(() =>
         {
+            SelectEntry(ZoneBox, _zoneId is int zoneId ? (object)zoneId : _shape);
             ZoneNote.Text = stored == null ? string.Empty : StoredZoneNote(stored);
             if (stored != null && spec != null)
                 SetSizeBoxes(spec);
@@ -137,40 +136,19 @@ public sealed partial class NailsPage
         _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1],
     };
 
-    // The Shape dropdown: thumbnails only, each with its accessible name. CSV coordinates is disabled with its reason. The entries are
-    // rebuilt on each call, so that every thumbnail shows the picture chosen in the Source step. The selection follows the shape.
-    private void ShowShapeItems()
+    // The entry of a shape in the Zone dropdown: a thumbnail, its name, and CSV coordinates disabled with its reason. The thumbnail
+    // shows the picture chosen in the Source step.
+    private static ComboBoxItem ShapeEntryOf(string token, Task<BitmapImage?>? picture)
     {
-        Task<BitmapImage?>? picture = ChosenImage?.ThumbnailPng is byte[] png ? DecodeThumbnailAsync(png) : null;
-        var entries = new List<ComboBoxItem>();
-        foreach ((string token, string label) in ShapeEntries)
-        {
-            bool csv = token == ShapeCsv;
-            entries.Add(EntryOf(token, label, ShapeThumbnail(token, picture), "nails.shape-" + token.Replace('_', '-'),
-                csv ? CsvReason : null));
-        }
-        Quietly(() =>
-        {
-            ShapeBox.Items.Clear();
-            foreach (ComboBoxItem entry in entries)
-                ShapeBox.Items.Add(entry);
-            SelectEntry(ShapeBox, _shape);
-        });
+        string label = ShapeEntries.First(entry => entry.Token == token).Label;
+        return EntryOf(token, label, ShapeThumbnail(token, picture), "nails.shape-" + token.Replace('_', '-'),
+            token == ShapeCsv ? CsvReason : null);
     }
 
     // The box a shape is drawn in, in mm: a circle and a square take one side, the other shapes the width and the height of a new zone.
     internal static (double Width, double Height) ShapeBoxOf(string token) => token is ShapeCircle or ShapeSquare
         ? (DefaultZoneSizeMm, DefaultZoneSizeMm)
         : (DefaultZoneSizeMm, DefaultZoneHeightMm);
-
-    private void ShapeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || ShapeBox.SelectedItem is not ComboBoxItem { Tag: string token } || token == ShapeCsv)
-            return;
-        _shape = token;
-        ShowSizeBoxes();
-        Changed();
-    }
 
     // A change of a number box of the zone, the nails or the options. The empty boxes change nothing until they hold a number.
     private void Number_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)

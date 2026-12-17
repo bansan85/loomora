@@ -1,5 +1,6 @@
 // The Fill and Options tabs of the Nails page (spec 012, User Story 4, FR-018 to FR-021), and the Generate tab (FR-022 to FR-024): the
-// fill dropdown with its availability and reasons, the sub-options of the chosen fill, the run, the save, the rename and the delete.
+// fill dropdown with its availability and reasons, the sub-options of the chosen fill, the run (which saves the composition first),
+// the rename and the delete.
 // The availability, the refusals and the storage come from NailsSession, and the names from the core. The page only shows them.
 using System;
 using System.Collections.Generic;
@@ -216,7 +217,7 @@ public sealed partial class NailsPage
             GridSpacingBox.Value, MotifStepBox.Value,
         }.All(value => !double.IsNaN(value));
 
-    // The reason the run and the save cannot start, or null when they can. The core gives the ranges of the values.
+    // The reason the run cannot start, or null when it can. The core gives the ranges of the values.
     private string? RunProblem()
     {
         if (ChosenFrame == null)
@@ -254,10 +255,9 @@ public sealed partial class NailsPage
 
     private async void Generate_Click(object sender, RoutedEventArgs e) => await GenerateAsync();
 
-    private async void Save_Click(object sender, RoutedEventArgs e) => await SaveAsync();
-
-    // Runs the fill of the composition and shows its report. A zone-only fill stores its nails in the zone. A picture-dependent fill
-    // keeps its nails in memory, and the stage draws them until a choice changes.
+    // Saves the composition, then runs its fill and shows its report. The save comes first on every run: a save that is refused
+    // stops the run, with its reason shown. A zone-only fill stores its nails in the zone. A picture-dependent fill keeps its nails
+    // in memory, and the stage draws them until a choice changes.
     private async Task GenerateAsync()
     {
         if (ChosenFrame is not FrameInfo support)
@@ -266,7 +266,12 @@ public sealed partial class NailsPage
         try
         {
             ShowRefusal(null);
-            if (!await StoreZoneAsync(support))
+            if (IsNameMissing())
+            {
+                ShowRefusal(NameMissing);
+                return;
+            }
+            if (!await SaveCompositionAsync(support))
                 return;
             FillRunResult result = await Nails.RunFillAsync(await DraftAsync(support), _lifetime.Token);
             if (result.Succeeded)
@@ -296,37 +301,24 @@ public sealed partial class NailsPage
         }
     }
 
-    // Saves the zone when it is new, then the composition. The editor stays on the saved composition, which is then listed.
-    private async Task SaveAsync()
+    // Saves the zone when it is new, then the composition, and lists it. The editor stays on the saved composition. Returns false
+    // when the zone or the composition is refused, with the reason shown.
+    private async Task<bool> SaveCompositionAsync(FrameInfo support)
     {
-        if (ChosenFrame is not FrameInfo support)
-            return;
-        SetBusy(true);
-        try
+        if (!await StoreZoneAsync(support))
+            return false;
+        SaveResult saved = await Nails.SaveCompositionAsync(await DraftAsync(support), _lifetime.Token);
+        if (!saved.Succeeded)
         {
-            ShowRefusal(null);
-            if (!await StoreZoneAsync(support))
-                return;
-            SaveResult saved = await Nails.SaveCompositionAsync(await DraftAsync(support), _lifetime.Token);
-            if (!saved.Succeeded)
-            {
-                ShowRefusal(saved.Message);
-                return;
-            }
-            ReloadItems();
-            _compositionId = _compositions.FirstOrDefault(composition => composition.Name == NameBox.Text)?.Id;
-            _reached = (int)Tab.Generate;
-            ShowLists();
-            ShowRefusal("Composition saved.");
+            ShowRefusal(saved.Message);
+            return false;
         }
-        catch (OperationCanceledException)
-        {
-            // The page was left while the save was pending: nothing is shown.
-        }
-        finally
-        {
-            SetBusy(false);
-        }
+        ReloadItems();
+        _compositionId = _compositions.FirstOrDefault(composition => composition.Name == NameBox.Text)?.Id;
+        _reached = (int)Tab.Generate;
+        ShowLists();
+        ShowRefusal("Composition saved.");
+        return true;
     }
 
     // Renames the saved composition to the name of the Name field. The core refuses an empty name and a name another composition uses.

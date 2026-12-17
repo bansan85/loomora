@@ -1,6 +1,7 @@
 // The checks of the navigation rules that need no UI: which tab is not available and why, when an open editor can be
-// left, and the colour of the Spools icon on each theme. Called by Settings.SelfTest; each failing check is added to the
-// list as a sentence.
+// left, the colour of the Spools icon on each theme, and the first-run flow. Called by Settings.SelfTest; each failing
+// check is added to the list as a sentence.
+using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
 
@@ -13,6 +14,32 @@ internal static class NavigationSelfTest
         CheckUnavailableTabs(failures);
         CheckEditorLeave(failures);
         CheckSpoolIconColour(failures);
+        CheckFirstRunFlow(failures);
+    }
+
+    // The first-run flow: a new project opens the Supports page, and the first object of each kind opens the next section. An object
+    // that is not the first of its kind changes nothing. Each section of the flow is a page with an add action (IAddTab).
+    private static void CheckFirstRunFlow(List<string> failures)
+    {
+        Expect(failures, FirstRunFlow.StartSection == "supports", "a new project opens the Supports page");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 0) == "images",
+               "the first support opens the Images tab");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 0) == "spools",
+               "the first picture opens the Spools tab");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 0) == "nails",
+               "the first spool opens the Nails tab");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 1) == null,
+               "a support that is not the first one changes nothing");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 3) == null,
+               "a picture that is not the first one changes nothing");
+        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 12) == null,
+               "a spool that is not the first one changes nothing");
+        foreach (string tag in new[] { FirstRunFlow.StartSection, "images", "spools", "nails" })
+        {
+            Type? page = Navigation.PageTypeOf(tag);
+            Expect(failures, page != null && typeof(IAddTab).IsAssignableFrom(page),
+                   "the section " + tag + " has an add action");
+        }
     }
 
     // The Spools icon is mid-grey on the light theme and white on the dark theme, with no other colour (ShellWindow.SpoolSvg).

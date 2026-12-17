@@ -292,7 +292,8 @@ internal static class ProjectCommands
     }
 
     // New: asks before it closes the open project, then about a running computation, then makes an empty project, unsaved
-    // until Save as. The title box then takes the focus with its name selected. Returns true when the project was created.
+    // until Save as. The title box then takes the focus with its name selected, and the Supports page opens on its add action
+    // (the first-run flow). Returns true when the project was created.
     // The title bar button, Ctrl+N and the Home page button all run this command.
     public static async Task<bool> NewAsync()
     {
@@ -315,6 +316,8 @@ internal static class ProjectCommands
             }
             ProjectState.MarkClean();
             ShellWindow.Current?.FocusProjectTitle();
+            if (ShellWindow.Current is { } shell)
+                await shell.ShowAddSectionAsync(FirstRunFlow.StartSection);
             return true;
         }
         finally

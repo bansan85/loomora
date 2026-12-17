@@ -1,4 +1,4 @@
-// A spool added without an "opacity" member takes the default opacity 0.4 (spool.hpp, ADR 0040), the value a new spool
+// A spool added without an "opacity" member takes the default opacity 0.1 (spool.hpp, ADR 0040), the value a new spool
 // gets on the Spools page. Public C API only: the spool is read back from the saved file with loomora_project_item_json.
 #include <catch2/catch.hpp>
 
@@ -35,7 +35,7 @@ std::string saved_spool_json(loomora_editor *editor, const std::string &path, ui
 
 } // namespace
 
-TEST_CASE("spool: a spool added without an opacity is saved with opacity 0.4", "[format]") {
+TEST_CASE("spool: a spool added without an opacity is saved with opacity 0.1", "[format]") {
     fstest::ScratchDir dir("spool-default-opacity");
     loomora_editor *editor = nullptr;
     REQUIRE(loomora_editor_create(fx::project_random(), "Default opacity", fx::kCreatedAt, &editor) == 0);
@@ -46,7 +46,7 @@ TEST_CASE("spool: a spool added without an opacity is saved with opacity 0.4", "
     const std::string json = saved_spool_json(editor, dir.file("default-opacity.loomora"), id);
     loomora_editor_close(editor);
 
-    CHECK(json.find("\"opacity\":0.4") != std::string::npos);
+    CHECK(json.find("\"opacity\":0.1") != std::string::npos);
 }
 
 TEST_CASE("spool: an explicit opacity is kept, not replaced by the default", "[format]") {

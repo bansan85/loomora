@@ -1,17 +1,16 @@
 {
   "name": "new-project-opens-supports-page",
-  "description": "New project on the Home page opens the Supports page. Add support opens the shape picker, and its Rectangle tile opens the editor of a new support, which loads its zone fields. The position fields of a zone are framed with the shared FieldFrame style: a page whose resources cannot be found stops the application when it opens, so the Supports page, its picker and its editor must load without error.",
+  "description": "New project on the Home page opens the Supports page on its Add action: the shape picker of a new support is shown at once. Its Rectangle tile opens the editor of a new support, which loads its zone fields. The position fields of a zone are framed with the shared FieldFrame style: a page whose resources cannot be found stops the application when it opens, so the Supports page, its picker and its editor must load without error.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
-    "the Supports page is shown: its section title (shell.page-title) reads Supports",
+    "the Supports page is shown: its section title (shell.page-title) reads Supports, and the shape picker (supports.shape-picker) is shown at once, with no list before it (FirstRunFlow.StartSection starts the Add action of the page)",
     "the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm by 200 mm, and Add zone shows the zone editor with its position fields at 0",
     "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker (supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again"
   ],
+  "files": [],
   "steps": [
     {"invoke": "home.new-project-button"},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
-    {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
-    {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},

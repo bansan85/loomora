@@ -151,6 +151,22 @@ internal static class CompositionStage
         return list;
     }
 
+    // The lines a job takes when the project holds none: the spool length over the smaller side of the extent of the nails,
+    // rounded to the nearest line (a half goes away from zero), at least 1 and at most the limit of the Number of lines field.
+    // Null when that side is 0 (no nail, one nail or nails on one line), so the field is left empty.
+    internal static int? DefaultLineCount(double spoolLengthMm, IReadOnlyList<LayoutNailMm> nails)
+    {
+        if (nails.Count == 0)
+            return null;
+        double width = nails.Max(nail => nail.X) - nails.Min(nail => nail.X);
+        double height = nails.Max(nail => nail.Y) - nails.Min(nail => nail.Y);
+        double side = Math.Min(width, height);
+        if (side <= 0)
+            return null;
+        double lines = Math.Round(spoolLengthMm / side, MidpointRounding.AwayFromZero);
+        return (int)Math.Clamp(Math.Max(lines, 1), 1, FieldRules.Lines.Maximum);
+    }
+
     // The outline of the support in mm (its polyline), or its rectangle when the frame holds no outline.
     internal static SupportOutlineMm OutlineOf(FrameInfo frame)
     {

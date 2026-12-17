@@ -9,6 +9,8 @@
 #     data-model.md, the evidence hashes, the fallbacks against the macros of the code;
 #   - `python3 tools/report.py --check`: the generated validation/report.md is up to date and the
 #     success criteria it prints are read from the records;
+#   - `python3 tools/gen_ui_scenarios.py --check`: the committed UI scenarios in tests/ui/scenarios/
+#     match the generator output, and the fixture names they list are produced by it.
 #   - `python3 tools/diff_verdicts.py <baseline>`: the verdicts compared with the verdicts of the
 #     TARGET branch (FR-018). The baseline is the docs revision that the target branch points to:
 #     the base of a pull request, or, on a push, the merge base of the branch and `master` (the
@@ -154,6 +156,7 @@ jobs:
           }
           check validate_records python3 tools/validate_records.py
           check report_check python3 tools/report.py --check
+          check gen_ui_scenarios python3 tools/gen_ui_scenarios.py --check
           for tool in validate_records report diff_verdicts check_probe check_imports run_vectors; do
             check "selftest_$tool" python3 "tools/$tool.py" --self-test
           done

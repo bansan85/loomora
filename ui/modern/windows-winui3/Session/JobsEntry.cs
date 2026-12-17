@@ -36,8 +36,8 @@ internal sealed record MetaheuristicParams(string Variant, int Iterations);
 
 // The members of compute_path (ADR 0026, point 1; ADR 0028, points 2 and 3). `nail_count` is not one of them: the
 // number of nails is the chosen layout's. StartNail is null for the first nail of the layout chosen on the page. Frame,
-// Layout and Image are null when nothing is chosen; Spools is null when every spool is chosen (absent in the file) and
-// empty when none is; ResultName is null when the name is empty (absent in the file).
+// Layout and Image are null when nothing is chosen; Spools is null when the file holds none (the page then chooses the
+// first spool) and empty when none is chosen; ResultName is null when the name is empty (absent in the file).
 internal sealed record ComputePathParams(
     string Mode, string Algorithm, string FillPattern, double MaxLengthM, double ErrorThresholdPct, uint? StartNail,
     int LineCount, string Resolution, string Engine,
@@ -155,6 +155,11 @@ internal static class JobsEntry
             return (ComputePathParams.Default, false);
         return (FromObject(path), true);
     }
+
+    // Whether the compute_path object of the project holds the member. A member it does not hold takes the default of the
+    // page (ADR 0028, point 4).
+    public static bool ComputePathHolds(ProjectSession session, string member) =>
+        ReadRoot(session)?["compute_path"] is JsonObject path && path.ContainsKey(member);
 
     // The compute_path object of the project as JSON text: the request of loomora_path_job_create and of
     // loomora_path_validate (data-model "Request"; the members the backend does not read are ignored). Null when the

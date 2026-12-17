@@ -4,17 +4,22 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
     // The Tag of the entries that are not a project item: New zone and No picture.
-    private const string NewZoneKey = "new";
+    internal const string NewZoneKey = "new";
+
+    // The key of the separator of the Zone dropdown: a disabled item between the zones and the shapes, never chosen.
+    internal const string SeparatorKey = "separator";
     private const string NoPictureKey = "none";
     private const string NoPictureName = "No picture";
     private const string NewZoneLabel = "New zone";
@@ -89,32 +94,69 @@ public sealed partial class NailsPage
         Changed();
     }
 
-    // The Zone dropdown: New zone first, then the stored zones of the chosen support, each with its shape and its use count.
+    // The keys of the Zone dropdown in their order: New zone, the stored zones (their ids), the separator, then the shapes (their
+    // tokens). No zone depends on the picture content, so every stored zone of the support is given.
+    internal static IEnumerable<object> ZoneBoxKeys(IEnumerable<int> zoneIds)
+    {
+        yield return NewZoneKey;
+        foreach (int zoneId in zoneIds)
+            yield return zoneId;
+        yield return SeparatorKey;
+        foreach (var entry in ShapeEntries)
+            yield return entry.Token;
+    }
+
+    // The Zone dropdown: New zone, the stored zones of the chosen support, a separator and the shapes (ZoneBoxKeys). The shapes are
+    // rebuilt here, so that their thumbnails show the picture chosen in the Source step. The selection is the zone, or the shape of
+    // a new zone.
     private void ShowZones()
     {
-        var entries = new List<ComboBoxItem>();
         bool supportChosen = ChosenFrame != null;
-        entries.Add(EntryOf(NewZoneKey, NewZoneLabel, RowOf(NewZoneThumbnail(), NewZoneLabel), null,
-            supportChosen ? null : "Choose a support first."));
-        foreach (ZoneSummary zone in ZonesOfSupport(_frameId))
-        {
-            string name = $"{zone.Name}, used by {Plural(zone.UseCount, "composition")}";
-            UIElement thumbnail = ZoneThumbnail(zone.Id);
-            entries.Add(EntryOf(zone.Id, name, RowOf(thumbnail, zone.Name, Plural(zone.UseCount, "composition"))));
-        }
+        List<ZoneSummary> zones = ZonesOfSupport(_frameId).ToList();
+        Task<BitmapImage?>? picture = ChosenImage?.ThumbnailPng is byte[] png ? DecodeThumbnailAsync(png) : null;
+        List<ComboBoxItem> entries = ZoneBoxKeys(zones.Select(zone => zone.Id)).Select(key => EntryFor(key, zones, supportChosen, picture))
+            .ToList();
         Quietly(() =>
         {
             ZoneBox.Items.Clear();
             foreach (ComboBoxItem entry in entries)
                 ZoneBox.Items.Add(entry);
-            SelectEntry(ZoneBox, _zoneId is int zoneId ? (object)zoneId : NewZoneKey);
+            SelectEntry(ZoneBox, _zoneId is int zoneId ? (object)zoneId : _shape);
             ZoneBox.IsEnabled = supportChosen;
         });
+    }
+
+    // The entry of one key of the Zone dropdown (ZoneBoxKeys).
+    private ComboBoxItem EntryFor(object key, List<ZoneSummary> zones, bool supportChosen, Task<BitmapImage?>? picture)
+    {
+        if (key is int zoneId)
+        {
+            ZoneSummary zone = zones.First(candidate => candidate.Id == zoneId);
+            string name = $"{zone.Name}, used by {Plural(zone.UseCount, "composition")}";
+            return EntryOf(zone.Id, name, RowOf(ZoneThumbnail(zone.Id), zone.Name, Plural(zone.UseCount, "composition")));
+        }
+        if (Equals(key, SeparatorKey))
+            return SeparatorOf();
+        if (Equals(key, NewZoneKey))
+            return EntryOf(NewZoneKey, NewZoneLabel, RowOf(NewZoneThumbnail(), NewZoneLabel), null,
+                supportChosen ? null : "Choose a support first.");
+        return ShapeEntryOf((string)key, picture);
+    }
+
+    // The separator: a disabled item with a line of box-drawing characters (U+2500). Its key is not a zone or a shape, so no choice
+    // of the dropdown picks it.
+    private static ComboBoxItem SeparatorOf()
+    {
+        var item = new ComboBoxItem { Tag = SeparatorKey, Content = new string('\u2500', 24), IsEnabled = false };
+        AutomationProperties.SetName(item, "Separator");
+        return item;
     }
 
     // The zones of a support, in the order of the list.
     private IEnumerable<ZoneSummary> ZonesOfSupport(uint? frameId) => _zones.Where(zone => zone.FrameId == (int?)frameId);
 
+    // A choice of the Zone dropdown: a stored zone, New zone (which leaves a stored zone), or a shape. A shape is a new zone of that
+    // shape: it leaves a stored zone first. CSV coordinates and the separator are not shapes, so they change nothing.
     private void ZoneBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || ZoneBox.SelectedItem is not ComboBoxItem { Tag: var key })
@@ -122,15 +164,25 @@ public sealed partial class NailsPage
         if (key is int zoneId)
             _zoneId = zoneId;
         else if (Equals(key, NewZoneKey) && _zoneId != null)
+            StartNewZone();
+        else if (key is string token && token != ShapeCsv && NailsSession.ShapeNameOf(token) != null)
         {
-            _zoneId = null;
-            _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
-            ResetZoneDefaults();
+            if (_zoneId != null)
+                StartNewZone();
+            _shape = token;
         }
         else
             return;
         ShowZoneBoxes();
         Changed();
+    }
+
+    // A new zone: the stored zone is left, the name is free and the sizes are the defaults.
+    private void StartNewZone()
+    {
+        _zoneId = null;
+        _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
+        ResetZoneDefaults();
     }
 
     // The Image dropdown: No picture first, then each picture of the project with its thumbnail, its name and its type.
@@ -178,7 +230,7 @@ public sealed partial class NailsPage
         ShowFills();
         ShowParameters();
         ShowPicture();
-        ShowShapeItems();
+        ShowZones();
         Changed();
         if (reason != null)
             ShowRefusal($"Fill set to Outline. {FillLabel(previous)} {NoticeReason()}.");

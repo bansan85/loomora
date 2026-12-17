@@ -2,7 +2,7 @@
 // six tabs (Source, Picture, Zone, Fill, Options, Generate). The page holds no rule of placement or storage: the fills, their
 // refusals and their storage come from NailsSession, and the names and the ranges from the core. This file holds the list, the
 // tabs and the state. NailsPage.Source.cs, NailsPage.Zone.cs and NailsPage.Picture.cs hold the tabs of their names. NailsPage.Fills.cs
-// holds the fill, the options, the run, the save and the rename. NailsPage.Stage.cs draws the stage.
+// holds the fill, the options, the run (which saves the composition first) and the rename. NailsPage.Stage.cs draws the stage.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -21,7 +21,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 // A row of the lists: the item, its name (the accessible name of the row) and the text it shows.
 internal sealed record NailsRow(object Item, string Name, string Text);
 
-public sealed partial class NailsPage : Page
+public sealed partial class NailsPage : Page, IAddTab
 {
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string NumbersNeeded = "Type a number in every field of the editor.";
@@ -246,6 +246,21 @@ public sealed partial class NailsPage : Page
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
 
+    // The first-run flow starts the + action on the Picture view (IAddTab): the new composition takes the only picture
+    // of the project, when there is one, and the only support is the first one, as StartNew chooses it.
+    public Task StartAddAsync()
+    {
+        StartNew();
+        if (_images.Length == 1)
+        {
+            uint picture = _images[0].Id;
+            Quietly(() => SelectEntry(ImageBox, picture));
+            ChooseImage(picture);
+        }
+        GoTo(Tab.Picture);
+        return Task.CompletedTask;
+    }
+
     // A new composition: the first support, no picture, the fill outline, a new zone with the default size, and a new seed.
     private void StartNew()
     {
@@ -345,6 +360,9 @@ public sealed partial class NailsPage : Page
     // Back is off on the first tab: the list is reached by the arrow above the tabs.
     internal static bool CanGoBack(bool wizardOpen, bool busy, Tab tab) => wizardOpen && !busy && tab != Tab.Source;
 
+    // The stage draws the zone outline on the Zone tab only: the Picture preview and the other tabs show none.
+    internal static bool ShowsZoneOutline(Tab tab) => tab == Tab.Zone;
+
     private void Back_Click(object sender, RoutedEventArgs e)
     {
         if (CanGoBack(_wizardOpen, _busy, _tab))
@@ -370,11 +388,11 @@ public sealed partial class NailsPage : Page
     // Shows a tab. The tab reached is the furthest one the person has shown, so the tab after it becomes enabled.
     private void GoTo(Tab tab)
     {
-        bool sourceChanged = (tab == Tab.Source) != (_tab == Tab.Source);
+        // The stage draws the nails on the tabs after Source, and the zone outline on the Zone tab only.
+        bool stageChanged = (tab == Tab.Source) != (_tab == Tab.Source) || ShowsZoneOutline(tab) != ShowsZoneOutline(_tab);
         _tab = tab;
         _reached = Math.Max(_reached, (int)tab);
-        // The stage draws the zone and its nails on the tabs after Source only.
-        if (sourceChanged)
+        if (stageChanged)
             _ = ShowStageAsync();
         ApplyState();
     }
@@ -390,7 +408,7 @@ public sealed partial class NailsPage : Page
         ShowPicture();
     }
 
-    // A change of a value: the nails of the last run no longer match it, so Save is off until the next run.
+    // A change of a value: the nails of the last run no longer match it, so the report is cleared until the next run.
     private void Changed()
     {
         _generated = false;
@@ -441,11 +459,8 @@ public sealed partial class NailsPage : Page
         GeneratePanel.Visibility = VisibleIf(_tab == Tab.Generate);
         ShowTabBar();
         string? problem = RunProblem();
-        bool ready = _wizardOpen && !_busy && problem == null;
-        GenerateButton.IsEnabled = ready;
-        SaveButton.IsEnabled = ready && _generated && !IsNameMissing();
+        GenerateButton.IsEnabled = _wizardOpen && !_busy && problem == null;
         AutomationProperties.SetHelpText(GenerateButton, problem ?? string.Empty);
-        AutomationProperties.SetHelpText(SaveButton, problem ?? (!_generated ? "Generate nails first." : IsNameMissing() ? NameMissing : string.Empty));
         SavedActions.Visibility = VisibleIf(_wizardOpen && _compositionId != null);
         RenameButton.IsEnabled = !_busy;
         DeleteButton.IsEnabled = !_busy;
