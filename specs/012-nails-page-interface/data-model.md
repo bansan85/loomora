@@ -8,7 +8,7 @@ A zone is the area that receives the nails of a fill. It belongs to one support.
 
 | Field | Source in the file | UI control | Rule |
 |---|---|---|---|
-| shape | `shape` token in the shape params (research R1) | Shape dropdown, eleven thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, crescent, free |
+| shape | `shape` token in the shape params (research R1) | Zone dropdown (Zone tab), eleven thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, crescent, free |
 | size | the shape params (`width_mm`, `height_mm`, or the diameter or side of the square and the circle) | Diameter, Side, or Width and Height, by shape | Core ranges (`kMinSizeMm` to `kMaxSizeMm` in `core/src/shape/shape.hpp`) |
 | offset x, y | zone offset (spec 011, ADR 0038) | Zone x (mm), Zone y (mm) | Core range (`kMaxOffsetMm`) |
 | minimum distance | fill settings (spec 011, FR-012) | Options tab | Core range of the placement |
@@ -25,7 +25,7 @@ A composition is one nail set: a name, a zone, at most one picture with its edit
 
 | Field | Source in the file (`compute.schema.json`, `compositions`) | UI control | Rule |
 |---|---|---|---|
-| name | `name` | Name field on Generate (spec FR-022) | Required before Save (FR-023). At most 256 characters. Unique in the project (R6). |
+| name | `name` | Name field on Generate (spec FR-022) | Required before Generate nails (FR-023). At most 256 characters. Unique in the project (R6). |
 | frame | `frame` | Support dropdown | The support of the project |
 | layout | `layout` | Zone dropdown | The new zone, or a stored zone of the support |
 | image | `image` | Image dropdown | None (no member), or an imported picture |
@@ -46,9 +46,9 @@ A composition is one nail set: a name, a zone, at most one picture with its edit
 
 **State transitions** of a composition in the editor:
 
-- **New**: opened from the + button. Name empty. Save disabled.
-- **Edited**: any value changed. The report of the last Generate nails is cleared, and Save is disabled (FR-023).
-- **Generated**: Generate nails succeeded. Save is enabled when the name is not empty and unique.
+- **New**: opened from the + button. The name is pre-filled with a name that no other composition uses.
+- **Edited**: any value changed. The report of the last Generate nails is cleared, and the stage stops showing its nails (FR-023).
+- **Generated**: Generate nails succeeded. Its run saved the composition first, which needs a name that is not empty and unique (FR-023).
 - **Saved**: the composition is in the project. Rename and Delete are available in the editor (FR-024).
 - **Deleted**: removed from the list. The zone is kept (spec 011, FR-016 covers the zone rule).
 

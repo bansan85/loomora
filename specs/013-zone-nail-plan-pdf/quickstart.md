@@ -19,10 +19,10 @@ Expected: all tests pass. The scenario checks the disabled states, the file writ
 ## Manual check
 
 1. Open the project and go to the Nails page.
-2. On the Source tab, pick the support, the zone New zone and the picture. On the Zone tab, pick the Rectangle shape, with a width of 200 mm and a height of 150 mm.
+2. On the Source tab, pick the support and the picture. On the Zone tab, pick the Rectangle shape in the Zone dropdown, with a width of 200 mm and a height of 150 mm.
 3. On the Fill tab, pick the Grid fill. On the Options tab, set 500 nails.
-4. On the Generate tab, press Generate nails.
-5. Save the project: the plan is made from the saved file.
+4. On the Generate tab, type a name in the Name field, then press Generate nails. It saves the composition and runs the fill.
+5. Save the project with the title-bar Save. Generate nails does not write the file. The plan is made from the saved file.
 6. Go to the Nail positioning page, choose the layout New zone in the Nail layout box, press Nail plan, then press Export nail plan (PDF). Pick A4 and save as `plan.pdf`.
 7. Open `plan.pdf` in a PDF reader.
 

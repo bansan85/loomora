@@ -3,7 +3,7 @@ Traceability of the requirements, success criteria and user stories of spec 013 
 | ID | Requirement | Proof (test case or scenario step) | Status | Reason |
 |---|---|---|---|---|
 | FR-001 | Export command on the Nails page | `tests/ui/scenarios/nails-zone-plan-pdf.json`, steps `expect_disabled` and `invoke` on `nails.export-plan-button` | automated | - |
-| FR-002 | Enabled after Generate nails, no name needed | `tests/ui/scenarios/nails-zone-plan-pdf.json`, step `expect_enabled` on `nails.export-plan-button` after `invoke nails.generate-button`, with the name box empty | automated | - |
+| FR-002 | Enabled after Generate nails, no name needed | `tests/ui/scenarios/nails-zone-plan-pdf.json`, step `expect_enabled` on `nails.export-plan-button` after `invoke nails.generate-button`, with a name in the name box (Generate nails refuses an empty name) | automated | - |
 | FR-003 | Reason shown when disabled | `tests/ui/scenarios/nails-zone-plan-pdf.json`, steps `expect` on `nails.export-plan-reason-text` with "Generate the nails first." and with "The nails are out of date. Generate them again." | automated | - |
 | FR-004 | Paper size A4 or A3, A4 by default | `tests/ui/scenarios/nails-zone-plan-pdf.json`, step `expect` on `nails.plan-paper-combo` with "A4". A3 sheets: `core/tests/exports/test_nail_plan_coverage.cpp`: `exports.nail_plan_a3_sheet_size` | automated | - |
 | FR-005 | Actual size (1:1) | `core/tests/exports/test_nail_template.cpp`: `exports.nail_template_outline_is_actual_size`, `exports.nail_template_eleven_shapes_match_outline` | automated | - |

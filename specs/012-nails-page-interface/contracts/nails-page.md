@@ -17,16 +17,15 @@
 | Options | `nails.tab-options` | Fill reached |
 | Generate | `nails.tab-generate` | Options reached |
 
-A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). On Source the stage shows the support and the picture only: the zone and its nails are shown on the tabs after Source.
+A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). On Source the stage shows the support and the picture only. The nails are drawn on the tabs after Source, and the zone outline on the Zone tab only.
 
 ## 2. Controls per tab
 
 | Tab | Control | Automation id | Core call |
 |---|---|---|---|
 | Source | Support ComboBox | `nails.support-combo` | Supports of the project |
-| Zone | Zone ComboBox (New zone first, then the stored zones of the support), above the note | `nails.zone-combo` | Layouts (zones) of the project. Shape by `loomora_shape_resolve`. |
+| Zone | Zone ComboBox: New zone first, then the stored zones of the support, a separator (disabled, not a choice), then the eleven shapes as thumbnails. Choosing a shape while a stored zone is shown starts a new zone. Above the note | `nails.zone-combo` | Layouts (zones) of the project. Shapes by `loomora_shape_resolve`. |
 | Source | Image ComboBox (No picture first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. |
-| Zone | Shape ComboBox, thumbnails only | `nails.shape-combo` | Eleven kinds, order of the support picker |
 | Zone | Diameter, Side, Width, Height, Zone x, Zone y | `nails.zone-diameter-number`, `nails.zone-side-number`, `nails.zone-width-number`, `nails.zone-height-number`, `nails.zone-offset-x-number`, `nails.zone-offset-y-number` | `loomora_placement_check` for the range |
 | Zone | Stored-zone note (none for a new zone). A stored zone hides the shape, size and offset boxes | `nails.zone-note-text` | none (read only) |
 | Picture | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
@@ -44,17 +43,17 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Options | Number of nails, nail diameter, minimum distance | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | ranges by `loomora_placement_check` |
 | Generate | Name | `nails.name-box` | name rule of section 3 |
 | Generate | Storage note | `nails.storage-text` | none |
-| Generate | Generate nails | `nails.generate-button` | `loomora_placement_run` at full size |
+| Generate | Generate nails | `nails.generate-button` | Saves a new zone, then the composition (`loomora_jobs_validate`, then `loomora_editor_set_compute`). Then `loomora_placement_run` at full size. A refused save stops the run. |
 | Generate | Report | `nails.report-text` | the run report |
-| Generate | Save | `nails.save-button` | `loomora_jobs_validate` (name rule), then `loomora_editor_set_compute` |
 | Generate | Rename, Delete (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | `loomora_jobs_validate` on the changed compute.json, then `loomora_editor_set_compute` |
 
 Ids used by the tests that the table above does not list:
 
 - `nails.add-button`: adds a composition (opens the editor on a new one). `nails.composition-list`: the compositions of the list. A `set` on it opens the chosen composition on Source.
 - `nails.zone-list`: the zones of the list. `nails.zone-delete-button`: deletes the chosen zone, refused while a composition uses it.
+- `nails.shape-<name>`: the shape entries of the Zone dropdown (CSV coordinates is disabled). They are listed in `tests/ui/automation-ids.md`.
 - `nails.back-button` and `nails.next-button`: the tab before and the tab after, on the right of the tab row. Back is off on Source. `nails.back-to-the-nails-button`, an arrow at the top of the editor, above the description line and the tabs, returns to the list from any tab.
-- `nails.refusal-text` (live region, assertive): the reason of a refused value, of Generate nails or of Save, beside the control that caused it. It also shows the notice of a fill set to Outline.
+- `nails.refusal-text` (live region, assertive): the reason of a refused value or of a refused Generate nails (missing name, refused save), beside the control that caused it. It also shows the notice of a fill set to Outline and the outcome of a save.
 - `nails.zoom-in-button`, `nails.zoom-out-button` and `nails.reset-view-button`: the view tools of the stage. Zoom in and out multiply or divide the zoom by 1.25 around the middle of the stage, and reset gives 100 %. The zoom text is not shown.
 
 ## 3. Additions to the core (additive, C API version unchanged)
@@ -63,7 +62,7 @@ Ids used by the tests that the table above does not list:
 2. **Composition name rule**: `loomora_jobs_validate` refuses a name that another composition of the project already uses. The refusal is `composition.duplicate_name`, with the field `name` and the reason "a composition of the project already has this name" (research R6). The name is counted in Unicode characters, as `maxLength` in `compute.schema.json`, not in bytes. The UI calls it before `loomora_editor_set_compute`, which stores the result.
 
 3. **Zone name rule** (aligned on section 2, research R6): the computed name of a new zone must be unique in the project. The check in `c_api_placement.cpp` (line 176) drops its per-frame condition. The refusal keeps the code `computed_name`. The rule is stricter: a name used on another support is refused.
-4. **Preview copy** (research R5): `loomora_image_thumbnail` with a max side of 512 makes the copy that the adjustments and the crop-rotate run on during a drag. The full-size picture is used by Generate nails and Save.
+4. **Preview copy** (research R5): `loomora_image_thumbnail` with a max side of 512 makes the copy that the adjustments and the crop-rotate run on during a drag. The full-size picture is used by Generate nails, which saves the composition first.
 
 The UI shows the reason of every refusal beside the control that caused it (spec 011, FR-019).
 
