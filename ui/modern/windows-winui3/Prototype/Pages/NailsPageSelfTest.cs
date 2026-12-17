@@ -124,15 +124,15 @@ internal static class NailsPageSelfTest
         Expect(failures, !NailsPage.CanGoBack(false, false, NailsPage.Tab.Zone), "Back must be disabled when no composition is open");
     }
 
-    // The zone outline is drawn on the Zone tab only: no other tab shows it, the Picture tab included.
+    // The zone outline is drawn from the Zone tab on: Zone, Fill, Options and Generate show it, Source and Picture do not.
     private static void CheckZoneOutline(List<string> failures)
     {
         Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Zone), "the zone outline must be drawn on the Zone tab");
         Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Source), "the zone outline must not be drawn on Source");
         Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Picture), "the zone outline must not be drawn on the Picture tab");
-        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Fill), "the zone outline must not be drawn on the Fill tab");
-        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Options), "the zone outline must not be drawn on the Options tab");
-        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Generate), "the zone outline must not be drawn on the Generate tab");
+        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Fill), "the zone outline must be drawn on the Fill tab");
+        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Options), "the zone outline must be drawn on the Options tab");
+        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Generate), "the zone outline must be drawn on the Generate tab");
     }
 
     // The Zone dropdown lists New zone, then every stored zone of the support (no zone depends on the picture content, so none is
