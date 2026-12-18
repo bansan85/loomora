@@ -777,8 +777,8 @@ def sec_conclusion(rec):
     v9 = next((h for h in rec.hypotheses if h.get("id") == "V9"), None)
     if v1 and v9:
         out.append("- Milestone G0 asked for the go / no-go on XP through V1 (Rust toolchain) and V9 "
-                   "(MFC on XP). Both questions are superseded: Rust and MFC no longer exist in "
-                   "the project (hypotheses V1 and V9). The XP question is now \"does the Win32 "
+                   "(MFC on XP). Both questions are superseded: the project has neither Rust nor MFC "
+                   "(hypotheses V1 and V9). The XP question is \"does the Win32 "
                    "C++11 executable run on XP\", which no trial answers.")
     out.append("")
     out.append("**Not known**: whether the executable loads on XP (SP1, SP2, SP3, x64), whether "
@@ -965,7 +965,7 @@ def sec_spikes(rec):
             s.get("id"), s.get("status"), clip(s.get("question", ""), 200), text,
             (" Decision: `%s`." % s["adr"]) if s.get("adr") else ""))
     out.append("")
-    out.append("S4 was removed on 2026-11-14 (ADR 0007: Linux binaries are built on the machine "
+    out.append("S4 is not a spike (ADR 0007: Linux binaries are built on the machine "
                "that runs them).")
     out.append("")
     return out

@@ -35,7 +35,7 @@ Rules enforced as ERROR, each quoted from data-model.md:
     (see below).
   * Deliverable -> Fallback: every id of fallbacks[] exists in fallbacks.json; Fallback
     platform_ids[] and Hypothesis platform_ids[] reference existing platforms; ids are unique;
-    Spike ids are S1-S11 except S4 (removed on 2026-11-14), status in {open, confirmed, refuted}, "result" non-empty unless open,
+    Spike ids are S1-S11 except S4 (not a spike), status in {open, confirmed, refuted}, "result" non-empty unless open,
     "A refuted spike must name the chosen fallback" (field "fallback" or "adr"); an "adr" path
     must exist; "sources" lists (any record) reference ids of sources.json.
   * Fallback -> code (T115, when the main repository is available, --code-root): every switch
@@ -83,7 +83,7 @@ ENVIRONMENTS = ("physical", "vm", "emulator", "browser-archive")
 OUTPUTS = ("native", "wasm", "js")
 WEB_PATHS = ("wasm", "js")
 SPIKE_STATUSES = ("open", "confirmed", "refuted")
-# S4 (manylinux2010 build, glibc 2.12) was removed on 2026-11-14: Linux binaries are built on the
+# S4 (manylinux2010 build, glibc 2.12) is not a spike: Linux binaries are built on the
 # machine that runs them (docs/implementation/adr/0007).
 SPIKE_IDS = tuple("S%d" % i for i in range(1, 12) if i != 4) + ("S-F1", "S-F2", "S-F3")  # S-F*: spec 002 (file format)
 HYPOTHESIS_IDS = tuple("V%d" % i for i in range(1, 21))

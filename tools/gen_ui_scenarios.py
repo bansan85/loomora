@@ -2313,7 +2313,7 @@ NAILS_SCENARIOS = (
             "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab lists New zone, the separator and the shapes, and shows the new zone as Rectangle, its default shape (FR-005, FR-004)",
             "FR-007 and FR-008: the new zone takes the shape Circle, and the diameter is its only size field (nails.zone-diameter-number)",
             "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
-            "Generate nails saves the composition before it runs (the Save button is removed): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)",
+            "Generate nails saves the composition before it runs (there is no Save button): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)",
         ],
         [NAILS_PATH],
         nails_open() + [
@@ -2592,8 +2592,8 @@ FIRST_RUN_SCENARIOS = (
         "support-add-saves",
         "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running. The first support of "
         "the project opens the Images tab on its Add action, whose file picker is cancelled here, and the Supports page is still "
-        "there when it is shown again. The first row of the list used to end the application (a shared RectangleGeometry "
-        "resource as the Clip of the thumbnail). The project is not saved.",
+        "there when it is shown again. The first row of the list must not end the application: its thumbnail Clip is "
+        "a RectangleGeometry of its own, never shared. The project is not saved.",
         [
             "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the "
             "shape picker is shown at once",

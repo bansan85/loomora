@@ -4,7 +4,7 @@
   "assumptions": [
     "the file is a fixture: python tools/gen_ui_scenarios.py --fixtures writes tests/ui/fixtures/large/large-project.loomora (about 14 MB, about 10 s); it is not committed",
     "the heartbeat covers the open, the browse and the save: it starts before the Open step and is checked once the save has ended; the host steps after it (expect_file) do not run in the application process of the heartbeat",
-    "the zone of the generated project has the identifier 2 (the case absent of the field matrix model, tools/gen_field_matrix.py FIXED_IDS), and it is the only stored zone of its support: the Zone dropdown of the Source tab (nails.zone-combo) lists it as Grid of 100000 nails, after New zone, which is the entry shown by default. The Nail layouts page that listed it is removed (spec 011)",
+    "the zone of the generated project has the identifier 2 (the case absent of the field matrix model, tools/gen_field_matrix.py FIXED_IDS), and it is the only stored zone of its support: the Zone dropdown of the Source tab (nails.zone-combo) lists it as Grid of 100000 nails, after New zone, which is the entry shown by default. The product has no Nail layouts page (spec 011)",
     "the limit is 1000 ms between two ticks of the dispatcher timer of the UI thread (100 ms period), the largest gap included: the check fails on a long block, never on the work itself, which runs on a worker thread behind the progress dialog",
     "the generated project holds exactly the warning thresholds of the format (100,000 nails, 5,000,000 steps), which warn above them: the report lists no warning",
     "the run needs more than the 60 s default of tools/run_ui_tests.py: python tools/run_ui_tests.py --timeout 600 large-project",
