@@ -219,9 +219,8 @@ TEST_CASE("image_ops.crop_rectangular", "[image_ops]") {
     CHECK(run_crop_vectors(prefixes) == 4);
 }
 
-TEST_CASE("image_ops.crop_rotate refuses the removed circle mask flag", "[image_ops]") {
-    // The circle mask was removed. Its value 4 is no known flag now, so the call is refused and
-    // writes nothing.
+TEST_CASE("image_ops.crop_rotate refuses flag 4, which is not a known flag", "[image_ops]") {
+    // Flag value 4 is refused, and nothing is written.
     const Pic a = picture("a 4x3");
     Bytes out(48, 0x5A);
     int ow = 0;

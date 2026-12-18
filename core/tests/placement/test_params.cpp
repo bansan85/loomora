@@ -395,8 +395,7 @@ TEST_CASE("params: a targets member is ignored, whatever its value, and never re
 
 TEST_CASE("params: a fit member is ignored, whatever its value, and never refused",
           "[placement][params]") {
-    // The crop of the picture was removed: params_json still holding fit opens, and the member is
-    // not read.
+    // params_json holding a fit member opens, and the member is not read.
     Members density_members = valid("density");
     density_members["fit"] = "\"circular\"";
     accepted(text_of(density_members));

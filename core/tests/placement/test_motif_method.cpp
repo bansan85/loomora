@@ -221,9 +221,8 @@ TEST_CASE("test_motif_method_ok_answer", "[placement][motif]") {
     }
 }
 
-TEST_CASE("test_motif_method_ignores_the_removed_fit_member", "[placement][motif]") {
-    // The crop of the picture was removed: a fit member is not read, so the run is the same with it
-    // and without it.
+TEST_CASE("test_motif_method_ignores_fit_member", "[placement][motif]") {
+    // A fit member is not read: the run is the same with it and without it.
     Editor editor;
     const std::vector<uint8_t> dark(kPictureSide * kPictureSide, 0);
     const std::string members = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";

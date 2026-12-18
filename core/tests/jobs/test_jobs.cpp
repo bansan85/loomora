@@ -1672,10 +1672,9 @@ TEST_CASE("compositions: rotation is finite and normalised to [0, 360) when save
     }
 }
 
-TEST_CASE("compositions: the removed members fit and centring are refused by name",
+TEST_CASE("compositions: the members fit and centring are refused by name",
           "[jobs][composition]") {
-    // The crop to the support and the centring were removed: a file that still holds them is
-    // refused.
+    // A file that holds the fit or the centring member is refused.
     CompDoc d;
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
     d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"fit\":\"rectangular\","),
