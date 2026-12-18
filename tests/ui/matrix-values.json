@@ -858,67 +858,67 @@
     },
     "nail.id": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.x": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.y": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.z": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.diameter": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.kind": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.corner": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.label": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.axis": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.axis[]": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.length": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.side": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.face": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.face.triangle": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.face.u": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "nail.face.v": {
       "class": "unreachable",
-      "detail": "the Nails page has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+      "detail": "the Nails page has no nail table (the nails come from Generate or the table import); the 3D fields have no control"
     },
     "image.id": {
       "class": "derived",

@@ -1949,6 +1949,7 @@ NAILS_PICTURE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails
                           "nails.rotation-slider", "nails.size-slider", "nails.brightness-slider", "nails.contrast-slider",
                           "nails.gamma-slider", "nails.blur-slider", "nails.threshold-check", "nails.threshold-slider",
                           "nails.grayscale-check", "nails.invert-check", "nails.reset-edits-button")
+NAILS_PICTURE_SECTIONS = ("nails.picture-position-section", "nails.picture-adjustments-section")
 NAILS_NOTE_STORED_NAILING_AREA = ("Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
                           "Its shape and size are read only.")
 NAILS_MESSAGE_USED = "The name is already used in the project."
@@ -1967,6 +1968,11 @@ def nails_back(count):
     return [{"invoke": "nails.back-button"} for _ in range(count)]
 
 
+def nails_open_picture_sections():
+    """Opens the two collapsed expanders of the Picture tab: their controls are not in the tree until they are opened."""
+    return [{"invoke": section} for section in NAILS_PICTURE_SECTIONS]
+
+
 # The nail plan is exported from the Nail positioning page, from the nails stored in a layout: the field matrix project has a
 # layout with no nail (Layout min) and one with nails (Layout typical, as in positioning-template-labels).
 NAILS_PLAN_PROJECT = MATRIX_FIXTURES[0]
@@ -1976,15 +1982,15 @@ NAILS_PLAN_LAYOUT = "Layout typical"
 NAILS_SCENARIOS = (
     (
         "nails-tabs",
-        "US5 of spec 012, FR-001 and FR-002: the six tabs in their order (Source, Picture, Nailing area, Fill, Options, Generate), Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the nailing area outline is drawn from the Nailing area tab on. "
+        "US5 of spec 012, FR-001 and FR-002: the three tabs in their order (Source, Picture, Nailing area), Next and Back move one tab, a tab is reached "
+        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the nailing area outline is drawn on every tab. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored nailing areas Nailing area 1 (rectangle of 4 nails, used by 2 compositions) and Nailing area 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no nailing area, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
-            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-picture, nails.tab-nailing-area, nails.tab-fill, nails.tab-options and nails.tab-generate, in this order. A new composition opens on Source, with Picture enabled and the later tabs disabled",
+            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-picture and nails.tab-nailing-area, in this order. A new composition opens on Source, with Picture enabled and Nailing area disabled",
             "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
-            "FR-002: the stage is shown on every tab. On Source the nailing area and its nails are not drawn, and the nailing area dropdown (nails.nailing-area-combo) is on the Nailing area tab, not on Source. The nailing area outline is drawn from the Nailing area tab on, and the nails of the nailing area on the tabs after Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
-            "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options tab)",
+            "FR-002: the stage is shown on every tab. The nailing area outline is drawn on every tab, Source included, and the nails of the nailing area on the tabs after Source. The nailing area dropdown (nails.nailing-area-combo) is on the Nailing area tab, not on Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
+            "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options boxes of the Nailing area tab)",
             "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
             "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
         ],
@@ -1993,36 +1999,23 @@ NAILS_SCENARIOS = (
             {"expect_enabled": "nails.tab-source", "timeout_ms": 10000},
             {"expect_enabled": "nails.tab-picture"},
             {"expect_disabled": "nails.tab-nailing-area"},
-            {"expect_disabled": "nails.tab-fill"},
-            {"expect_disabled": "nails.tab-options"},
-            {"expect_disabled": "nails.tab-generate"},
             {"expect_absent": "nails.nailing-area-combo"},
             {"expect_absent": "nails.stage-zoom-text"},
             {"expect_absent": "nails.picture-type-text"},
+            {"expect_disabled": "nails.back-button"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"invoke": "nails.next-button"},
             {"expect_enabled": "nails.tab-nailing-area"},
-            {"expect_disabled": "nails.tab-fill"},
             {"expect_absent": "nails.nailing-area-combo"},
             {"expect_absent": "nails.stage-zoom-text"},
             {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.tab-fill"},
-            {"expect_disabled": "nails.tab-options"},
             {"expect_enabled": "nails.nailing-area-combo"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.tab-options"},
-            {"expect_disabled": "nails.tab-generate"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.tab-generate"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"invoke": "nails.next-button"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"invoke": "nails.back-button"},
-            {"invoke": "nails.back-button"},
             {"expect_enabled": "nails.fill-combo"},
-            {"go": "nails.tab-options"},
+            {"expect_absent": "nails.stage-zoom-text"},
+            {"expect_disabled": "nails.next-button"},
+            {"invoke": "nails.back-button"},
+            {"invoke": "nails.back-button"},
+            {"go": "nails.tab-nailing-area"},
             {"expect": "nails.count-number", "value": 500},
             {"go": "nails.tab-source"},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
@@ -2111,12 +2104,13 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-picture-edits",
-        "US3 of spec 012, FR-011 to FR-017: the Picture tab disabled while No picture is chosen, the orientation, rotation, size "
+        "US3 of spec 012, FR-011 to FR-017: the Picture controls disabled while No picture is chosen, the orientation, rotation, size "
         "and adjustment controls, and Reset all edits. The picture on the stage follows each control, which the "
         "owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "quickstart 3 and FR-017: with No picture, every picture control of the Picture tab is disabled (the controls listed by the scenario)",
+            "the two expanders of the Picture tab (Position and size, Orientation and adjustments) are collapsed by default, so the scenario invokes each one once, before its first check (a collapsed expander hides its controls from the runner)",
             "FR-012 and quickstart 3: Rotate left turns the picture 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
             "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
             "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 100, default 0\" and Threshold \"0 to 255\", off until its check (nails.threshold-check) is on, the slider then sets the value. Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
@@ -2128,7 +2122,7 @@ NAILS_SCENARIOS = (
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"set": "nails.image-combo", "value": NAILS_NO_PICTURE},
-        ] + nails_next(1) + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(1) + [
+        ] + nails_next(1) + nails_open_picture_sections() + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(1) + [
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
         ] + nails_next(1) + [
@@ -2195,14 +2189,14 @@ NAILS_SCENARIOS = (
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
             {"expect_absent": "nails.picture-type-text"},
-        ] + nails_next(3) + [
+        ] + nails_next(2) + [
             {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},
             {"set": "nails.fill-combo", "value": "Outline"},
             {"expect": "nails.fill-combo", "value": "Outline"},
-        ] + nails_back(3) + [
+        ] + nails_back(2) + [
             {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-        ] + nails_next(3) + [
+        ] + nails_next(2) + [
             {"set": "nails.fill-combo", "value": "Density"},
             {"expect_enabled": "nails.density-radio"},
             {"set": "nails.density-poisson-radio", "value": True},
@@ -2216,10 +2210,10 @@ NAILS_SCENARIOS = (
             {"expect": "nails.motif-hatching-radio", "value": True},
             {"set": "nails.motif-step-number", "value": 5},
             {"expect": "nails.motif-step-number", "value": 5},
-        ] + nails_back(3) + [
+        ] + nails_back(2) + [
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
             {"expect": "nails.refusal-text", "contains": "Fill set to Outline. Motif needs solid shapes.", "timeout_ms": 10000},
-        ] + nails_next(3) + [
+        ] + nails_next(2) + [
             {"expect": "nails.fill-combo", "value": "Outline"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
@@ -2252,19 +2246,20 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-name-rename-delete",
-        "US7 of spec 012, FR-022 to FR-024: the name is required before Generate nails saves the composition, a name that another composition of the project "
+        "US7 of spec 012, FR-022 to FR-024: the name is required before Generate saves the composition, a name that another composition of the project "
         "uses is refused with the message of FR-023, a saved composition is renamed and deleted from its editor, and a change "
-        "after Generate nails stays enabled and saves the composition again. This scenario saves the picked copy of the project, and validates it after each save.",
+        "after Generate stays enabled and saves the composition again. This scenario saves the picked copy of the project, and validates it after each save.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 7 and FR-022: Generate nails with an empty name is refused and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
-            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Generate nails is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
+            "quickstart 7 and FR-022: Generate with an empty name is refused and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
+            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Generate is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
             "FR-023: the new name Portrait study is saved, and expect_file validate checks the saved project with the backend",
+            "FR-022: the name (nails.name-box) is typed on the Source tab, and Generate, Rename and Delete are on the Nailing area tab",
             "FR-024: a saved composition is opened from the list (nails.composition-list), and its editor has Rename (nails.rename-button) and Delete (nails.delete-button). A rename to the name of another composition is refused with the same message. After a rename, the list shows the new name",
-            "FR-023: a change of a value after Generate nails (the number of nails, nails.count-number) keeps Generate nails enabled, the Save button being removed",
+            "FR-023: a change of a value after Generate (the number of nails, nails.count-number) keeps Generate enabled, the Save button being removed",
             "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
-            "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-generate)",
-            "Nailing area 2 (circle, used by 1 composition) is the nailing area of the new composition, so Generate nails uses a stored nailing area and no new nailing area is created",
+            "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-picture and nails.tab-nailing-area)",
+            "Nailing area 2 (circle, used by 1 composition) is the nailing area of the new composition, so Generate uses a stored nailing area and no new nailing area is created",
         ],
         [NAILS_PATH],
         nails_open() + [
@@ -2274,35 +2269,39 @@ NAILS_SCENARIOS = (
             {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
             {"go": "nails.tab-source"},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-        ] + nails_next(3) + [
-            {"set": "nails.fill-combo", "value": "Outline"},
-        ] + nails_next(2) + [
             {"set": "nails.name-box", "value": ""},
+            {"go": "nails.tab-nailing-area"},
+            {"set": "nails.fill-combo", "value": "Outline"},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.refusal-text", "contains": "missing", "timeout_ms": 10000},
+            {"go": "nails.tab-source"},
             {"set": "nails.name-box", "value": "Portrait rectangle"},
+            {"go": "nails.tab-nailing-area"},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
+            {"go": "nails.tab-source"},
             {"set": "nails.name-box", "value": "Portrait study"},
+            {"go": "nails.tab-nailing-area"},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"expect_file": NAILS_PATH, "check": "validate"},
             {"go": "nails.tab-source"},
             {"invoke": "nails.back-to-the-nails-button"},
             {"expect": "nails.composition-list", "contains": "Portrait study", "timeout_ms": 10000},
             {"set": "nails.composition-list", "value": "Portrait study"},
-            {"go": "nails.tab-generate"},
             {"set": "nails.name-box", "value": "Shapes rectangle"},
+            {"go": "nails.tab-nailing-area"},
             {"invoke": "nails.rename-button", "timeout_ms": 10000},
             {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
+            {"go": "nails.tab-source"},
             {"set": "nails.name-box", "value": "Portrait renamed"},
+            {"go": "nails.tab-nailing-area"},
             {"invoke": "nails.rename-button", "timeout_ms": 10000},
             {"go": "nails.tab-source"},
             {"invoke": "nails.back-to-the-nails-button"},
             {"expect": "nails.composition-list", "contains": "Portrait renamed", "timeout_ms": 10000},
             {"set": "nails.composition-list", "value": "Portrait renamed"},
-            {"go": "nails.tab-options"},
+            {"go": "nails.tab-nailing-area"},
             {"set": "nails.count-number", "value": 600},
-            {"go": "nails.tab-generate"},
             {"expect_enabled": "nails.generate-button"},
             {"invoke": "nails.delete-button", "timeout_ms": 10000},
             {"expect": "nails.composition-list", "contains": "Shapes rectangle", "timeout_ms": 10000},
@@ -2317,24 +2316,22 @@ NAILS_SCENARIOS = (
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "Circle 200 has no stored nailing area, so the Nailing area dropdown of the Nailing area tab lists New nailing area, the separator and the shapes, and shows the new nailing area as Rectangle, its default shape (FR-005, FR-004)",
             "FR-007 and FR-008: the new nailing area takes the shape Circle, and the diameter is its only size field (nails.nailing-area-diameter-number)",
-            "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
-            "Generate nails saves the composition before it runs (there is no Save button): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)",
+            "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate runs on the Nailing area tab",
+            "Generate saves the composition before it runs (there is no Save button): the name (nails.name-box, on the Source tab) is set before Generate, and the composition is listed once the page is left (nails.composition-list)",
         ],
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
             {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"set": "nails.name-box", "value": "Circle fresh"},
         ] + nails_next(2) + [
             {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
             {"expect_absent": "nails.nailing-area-note-text"},
             {"set": "nails.nailing-area-combo", "value": "Circle"},
             {"expect": "nails.nailing-area-combo", "value": "Circle"},
             {"expect_enabled": "nails.nailing-area-diameter-number"},
-        ] + nails_next(1) + [
             {"set": "nails.fill-combo", "value": "Outline"},
             {"expect": "nails.fill-combo", "value": "Outline"},
-        ] + nails_next(2) + [
-            {"set": "nails.name-box", "value": "Circle fresh"},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
             {"invoke": "nails.back-to-the-nails-button", "timeout_ms": 10000},
             {"expect": "nails.composition-list", "contains": "Circle fresh", "timeout_ms": 60000},
@@ -2350,6 +2347,7 @@ NAILS_SCENARIOS = (
             "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
             "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in "
             "tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
+            "the two expanders of the Picture tab are opened before its check, so that their controls are named too (as in a11y-names)",
             "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved",
         ],
         [NAILS_PATH],
@@ -2359,19 +2357,12 @@ NAILS_SCENARIOS = (
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
             {"expect_enabled": "nails.tab-nailing-area"},
             {"expect_enabled": "nails.tab-picture"},
-            {"expect_enabled": "nails.tab-fill"},
-            {"expect_enabled": "nails.tab-options"},
-            {"expect_enabled": "nails.tab-generate"},
             {"expect_named": "window"},
             {"go": "nails.tab-nailing-area"},
             {"expect_named": "window"},
             {"go": "nails.tab-picture"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-fill"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-options"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-generate"},
+            {"invoke": "nails.picture-position-section"},
+            {"invoke": "nails.picture-adjustments-section"},
             {"expect_named": "window"},
             {"go": "nails.tab-source"},
             {"expect_named": "window"},
@@ -2516,7 +2507,7 @@ def gen_positioning():
 
 # ---- the new project and the first-run flow (ProjectCommands.NewAsync, Prototype/Navigation.cs FirstRunFlow) -----------
 # The Supports page opens on its shape picker after New project. The first support opens the Images tab on its add action,
-# the first picture the Spools tab, and the first spool the Nails tab (Nails on the Picture view).
+# the first picture the Spools tab, and the first spool the Nails tab (Nails on the Source tab).
 FIRST_RUN_SCENARIOS = (
     (
         "new-project-opens-supports-page",
@@ -2627,14 +2618,14 @@ FIRST_RUN_SCENARIOS = (
         "The first-run flow of a new project, step by step. New project opens the Supports page on its Add action. OK on the "
         "first support opens the Images tab on its Add action, whose file picker answers the picture. OK on the first picture "
         "opens the Spools tab on its Add action. OK on the first spool opens the Nails tab on its Add action, with the only "
-        "support and the only picture chosen, on the Picture view. Nothing is saved.",
+        "support and the only picture chosen, on the Source tab. Nothing is saved.",
         [
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
             "pictures/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker of the Images tab (pick), and the picture is imported under the name exif-orientation-6",
             "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
-            "the Nails page opens on the Picture view: nails.image-x-number is shown, the only support is chosen in nails.support-combo "
-            "and the only picture in nails.image-combo",
+            "the Nails page opens on its Source tab: the only support is chosen in nails.support-combo "
+            "and the only picture in nails.image-combo. The Picture controls are not shown there, so the scenario does not check them",
         ],
         ["pictures/exif-orientation-6.jpg"],
         [
@@ -2649,7 +2640,7 @@ FIRST_RUN_SCENARIOS = (
             {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
             {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
-            {"expect": "nails.image-x-number", "timeout_ms": 10000},
+            {"expect_absent": "nails.image-x-number"},
             {"expect": "nails.support-combo", "value": "Rectangle 200 mm", "timeout_ms": 10000},
             {"expect": "nails.image-combo", "value": "exif-orientation-6", "timeout_ms": 10000},
         ],
