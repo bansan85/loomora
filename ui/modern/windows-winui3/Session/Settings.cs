@@ -197,6 +197,7 @@ internal sealed class Settings
             DefaultsSelfTest.Run(failures);
             NoStringSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
+            LatestRunnerSelfTest.Run(failures);
             PathStringsSelfTest.Run(failures);
             NailsPageSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
