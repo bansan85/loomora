@@ -11,7 +11,7 @@ A nailing area is the area that receives the nails of a fill. It belongs to one 
 | shape | `shape` token in the shape params (research R1) | Nailing area dropdown (Nailing area tab), eleven thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, crescent, free |
 | size | the shape params (`width_mm`, `height_mm`, or the diameter or side of the square and the circle) | Diameter, Side, or Width and Height, by shape | Core ranges (`kMinSizeMm` to `kMaxSizeMm` in `core/src/shape/shape.hpp`) |
 | offset x, y | nailing area offset (spec 011, ADR 0038) | Nailing area x (mm), Nailing area y (mm) | Core range (`kMaxOffsetMm`) |
-| minimum distance | fill settings (spec 011, FR-012) | Options tab | Core range of the placement |
+| minimum distance | fill settings (spec 011, FR-012) | Options section of the Nailing area tab | Core range of the placement |
 | name | the computed name of the nailing area (`computed_name`) | not shown | Unique in the project (research R6) |
 | nails | the nailing area, for a nailing-area-only fill (outline, grid) | not shown | Stored only for nailing-area-only fills (spec 011, FR-008) |
 
@@ -25,7 +25,7 @@ A composition is one nail set: a name, a nailing area, at most one picture with 
 
 | Field | Source in the file (`compute.schema.json`, `compositions`) | UI control | Rule |
 |---|---|---|---|
-| name | `name` | Name field on Generate (spec FR-022) | Required before Generate nails (FR-023). At most 256 characters. Unique in the project (R6). |
+| name | `name` | Name field on Source (spec FR-022) | Required before Generate (FR-023). At most 256 characters. Unique in the project (R6). |
 | frame | `frame` | Support dropdown | The support of the project |
 | layout | `layout` | Nailing area dropdown | The new nailing area, or a stored nailing area of the support |
 | image | `image` | Image dropdown | None (no member), or an imported picture |
@@ -45,9 +45,9 @@ A composition is one nail set: a name, a nailing area, at most one picture with 
 **State transitions** of a composition in the editor:
 
 - **New**: opened from the + button. The name is pre-filled with a name that no other composition uses.
-- **Edited**: any value changed. The report of the last Generate nails is cleared, and the stage stops showing its nails (FR-023).
-- **Generated**: Generate nails succeeded. Its run saved the composition first, which needs a name that is not empty and unique (FR-023).
-- **Saved**: the composition is in the project. Rename and Delete are available in the editor (FR-024).
+- **Edited**: any value changed. The report of the last Generate is cleared, and the stage stops showing its nails (FR-023).
+- **Generated**: Generate succeeded. Its run saved the composition first, which needs a name that is not empty and unique (FR-023).
+- **Saved**: the composition is in the project. Rename and Delete are available on the Nailing area tab (FR-024).
 - **Deleted**: removed from the list. The nailing area is kept (spec 011, FR-016 covers the nailing area rule).
 
 ## Image

@@ -1,4 +1,4 @@
-# Feature Specification: Nails page interface (six tabs, dropdowns, picture edits)
+# Feature Specification: Nails page interface (three tabs, dropdowns, picture edits)
 
 **Feature Branch**: `feat/nails-page-interface` (worktree created by T000 in tasks.md)
 
@@ -12,9 +12,9 @@
 
 ## Scope
 
-The Nails page keeps its list of nailing areas and compositions. A new item opens a wizard of six tabs: Source, Picture, Nailing area, Fill, Options and Generate. The stage shows the support and the picture on every tab, and the nails on every tab after Source.
+The Nails page keeps its list of nailing areas and compositions. A new item opens a wizard of three tabs: Source, Picture and Nailing area. The stage shows the support, the nailing area outline and the picture on every tab, and the nails on every tab after Source.
 
-**Included**: the six tabs and their order, the dropdowns with thumbnails (Support and Image on the Source tab, Nailing area on the Nailing area tab, Fill on the Fill tab), the nailing area shapes of the support picker in the Nailing area dropdown, the picture controls of the Picture tab (position, orientation, size, adjustments, reset), the sub-options of each fill, the Options and Generate tabs, the composition name with rename and delete, the UI test scenarios and the automation ids of the new page.
+**Included**: the three tabs and their order, the dropdowns with thumbnails (Support and Image on the Source tab, nailing area and Fill on the Nailing area tab), the nailing area shapes of the support picker in the Nailing area dropdown, the picture controls of the Picture tab (position and size, orientation, adjustments, reset), the sub-options of each fill, the Options and the Generate button of the Nailing area tab, the composition name on the Source tab with rename and delete, the UI test scenarios and the automation ids of the new page.
 
 **Not included**:
 
@@ -30,8 +30,8 @@ The Nails page keeps its list of nailing areas and compositions. A new item open
 
 | Item | Impact |
 |---|---|
-| `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml` and `NailsPage.*.cs` | Rebuilt for six tabs, dropdowns and picture controls. |
-| `tests/ui/scenarios/nails-wizard-steps.json`, `tests/ui/automation-ids.md`, `tools/gen_ui_scenarios.py` | Rewritten for the six tabs and the new ids. |
+| `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml` and `NailsPage.*.cs` | Rebuilt for three tabs, dropdowns and picture controls. |
+| `tests/ui/scenarios/nails-wizard-steps.json`, `tests/ui/automation-ids.md`, `tools/gen_ui_scenarios.py` | Rewritten for the three tabs and the new ids. |
 | Nailing area geometry of the core (`core/src/placement/`) | Accepts a nailing area of each of the eleven shapes (FR-009). |
 | `.loomora` schema `compute.schema.json` and `tools/check_loomora.py` | No schema change (research R1, R7). |
 | Archived contracts of spec 011 (`contracts/nails-page.md`, sections 2, 3 and 6) | Superseded by this spec. The archived files stay as history. |
@@ -62,7 +62,7 @@ A person opens the Source tab. Support and Image are dropdowns, and the nailing 
 
 **Why this priority**: every composition starts here. No other tab can be used before a support is chosen.
 
-**Independent Test**: open a project with two supports and two pictures, open each dropdown, and pick each entry. The stage follows each choice, and the Generate tab shows no summary line.
+**Independent Test**: open a project with two supports and two pictures, open each dropdown, and pick each entry. The stage follows each choice, and the Nailing area tab shows no summary line.
 
 **Acceptance Scenarios**:
 
@@ -94,7 +94,7 @@ On the Picture tab, the person places the picture under the nailing area and adj
 
 **Why this priority**: the picture-dependent fills read the picture as edited, so the adjustments decide the nails.
 
-**Independent Test**: pick a picture, move each control in turn, check the stage after each change, then choose Reset all edits and check the defaults.
+**Independent Test**: pick a picture, open both groups, move each control in turn, check the stage after each change, then choose Reset all edits and check the defaults.
 
 **Acceptance Scenarios**:
 
@@ -107,7 +107,7 @@ On the Picture tab, the person places the picture under the nailing area and adj
 
 ### User Story 4 - Choose the fill from a dropdown (Priority: P1)
 
-On the Fill tab, the fill is picked from a dropdown of thumbnails. A fill the picture does not allow is disabled and shows its reason. When a picture change makes the chosen fill unavailable, the fill falls back to Outline and the page says so.
+On the Nailing area tab, below the nailing area, the fill is picked from a dropdown of thumbnails. A fill the picture does not allow is disabled and shows its reason. When a picture change makes the chosen fill unavailable, the fill falls back to Outline and the page says so.
 
 **Why this priority**: an unavailable fill must never be left selected, or the person gets a refusal later.
 
@@ -120,9 +120,9 @@ On the Fill tab, the fill is picked from a dropdown of thumbnails. A fill the pi
 
 ---
 
-### User Story 5 - Move through the six tabs (Priority: P2)
+### User Story 5 - Move through the three tabs (Priority: P2)
 
-The six tabs appear as a tab bar. A tab can be reached by its label once the person has reached it. Next and Back move one tab.
+The three tabs appear as a tab bar. A tab can be reached by its label once the person has reached it. Next and Back move one tab.
 
 **Why this priority**: the tab order follows the dependencies between choices, and the bar must show which tabs are open.
 
@@ -131,8 +131,8 @@ The six tabs appear as a tab bar. A tab can be reached by its label once the per
 **Acceptance Scenarios**:
 
 1. **Given** a new composition on the Source tab, **When** the person looks at the tab bar, **Then** Picture is the next reachable tab and the later tabs are disabled.
-2. **Given** the Fill tab is open, **When** the person chooses Back, **Then** the Nailing area tab opens.
-3. **Given** Generate nails has run, **When** the person changes any value, **Then** the report is cleared, and the stage stops showing the nails of the last run until the nails are generated again.
+2. **Given** the Nailing area tab is open, **When** the person chooses Back, **Then** the Picture tab opens.
+3. **Given** Generate has run, **When** the person changes any value, **Then** the report is cleared, and the stage stops showing the nails of the last run until the nails are generated again.
 
 ---
 
@@ -152,15 +152,15 @@ When the person picks a stored nailing area, the Nailing area tab shows its name
 
 ### User Story 7 - Name, rename and delete a composition (Priority: P2)
 
-The Generate tab has a Name field. The name is required before Generate nails, which saves the composition. Once saved, the person can rename the composition or delete it from the editor.
+The Source tab has a Name field. The name is required before Generate, which saves the composition. Once saved, the person can rename the composition or delete it on the Nailing area tab.
 
 **Why this priority**: the list of compositions needs names to tell saved compositions apart. Rename and Delete keep the list usable after the first save.
 
-**Independent Test**: create a composition with an empty name, give it a name, save it, rename it and delete it.
+**Independent Test**: create a composition with an empty name, give it a name, generate it, rename it and delete it.
 
 **Acceptance Scenarios**:
 
-1. **Given** a composition with an empty name, **When** the person chooses Generate nails, **Then** nothing is saved or run, and the page says that the name is missing.
+1. **Given** a composition with an empty name, **When** the person chooses Generate, **Then** nothing is saved or run, and the page says that the name is missing.
 2. **Given** a saved composition, **When** the person renames it, **Then** the list shows the new name.
 3. **Given** a saved composition, **When** the person chooses Delete composition, **Then** the composition is removed from the list.
 
@@ -182,12 +182,12 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 **Tabs and stage**
 
-- **FR-001**: The Nails page has six tabs in this order: Source, Picture, Nailing area, Fill, Options and Generate. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once.
-- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), and the nails on every tab after Source. The nailing area outline is drawn from the Nailing area tab on, so Source and Picture show none.
+- **FR-001**: The Nails page has three tabs in this order: Source, Picture and Nailing area. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once. When the first spool of the project is validated, the Nails page opens on the Source tab.
+- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), the nailing area outline on every tab, and the nails on every tab after Source.
 
 **Source tab**
 
-- **FR-003**: The Source tab has two dropdowns: Support and Image. The Support dropdown lists the supports of the project. Each entry shows the number of nailing areas stored on that support. The nailing area is chosen on the Nailing area tab (FR-004).
+- **FR-003**: The Source tab has two dropdowns, Support and Image, and the Name field of the composition (FR-022). The Support dropdown lists the supports of the project. Each entry shows the number of nailing areas stored on that support. The nailing area is chosen on the Nailing area tab (FR-004).
 - **FR-004**: The Nailing area dropdown is on the Nailing area tab. It lists New nailing area first, then the stored nailing areas of the chosen support, a separator that cannot be chosen, and the eleven shapes (FR-007). Each stored nailing area has a thumbnail of its shape and shows the number of compositions that use it.
 - **FR-005**: Choosing a support resets the nailing area to New nailing area (spec 011, contract section 5).
 - **FR-006**: The Image dropdown lists No picture first, then every imported picture. Each picture has a thumbnail, its name and its type (Photograph or Solid shapes). The type is set on the Images page and is not edited on the Nails page (spec 011, FR-004).
@@ -202,25 +202,25 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 **Picture tab**
 
-- **FR-011**: The Picture tab holds these controls, in this order: Image x and Image y (mm, from the centre of the crop frame), Orientation (rotate left, rotate right, mirror horizontal, mirror vertical), Rotation (-180 to 180 degrees), Size (10 to 300 percent, default 100), Adjustments and Reset all edits.
+- **FR-011**: The Picture tab holds two groups, collapsed by default. Position and size holds Image x and Image y (mm, from the centre of the crop frame) and Size (10 to 300 percent, default 100). Orientation and adjustments holds Orientation (rotate left, rotate right, mirror horizontal, mirror vertical), Rotation (-180 to 180 degrees), the Adjustments and Reset all edits.
 - **FR-012**: Rotate left and rotate right turn the picture by 90 degrees. Mirror horizontal and mirror vertical are toggles.
 - FR-013 and FR-014 are not used: the picture has no crop to the support and no centring.
 - **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 100, default 0), Threshold (0 to 255, off until its check is on, the slider then sets the value) and two checkboxes, Grayscale and Invert. Each adjustment changes the picture on the stage continuously while its slider is dragged.
 - **FR-016**: Reset all edits restores Image x, Image y, orientation, rotation, size and the adjustments to their defaults.
 - **FR-017**: Every picture control is disabled while No picture is chosen.
 
-**Fill tab**
+**Fill (Nailing area tab)**
 
-- **FR-018**: The Fill tab has a dropdown of the six fills. Each entry has a thumbnail and its name. A fill the picture does not allow is disabled and shows its reason (spec 011, FR-007).
+- **FR-018**: The Fill dropdown, on the Nailing area tab, lists the six fills. Each entry has a thumbnail and its name. A fill the picture does not allow is disabled and shows its reason (spec 011, FR-007).
 - **FR-019**: When a picture change makes the chosen fill unavailable, the fill becomes Outline. The page shows the notice "Fill set to Outline. [fill name] [reason]."
-- **FR-020**: The sub-options of the chosen fill appear on the Fill tab. Density shows its method (blue noise, Voronoi halftoning, Poisson disk sampling). Motif shows its pattern (hatching, triangulation) and its step. Grid and Grid following the contours show the grid spacing (spec 011, FR-012).
+- **FR-020**: The sub-options of the chosen fill appear under the Fill dropdown. Density shows its method (blue noise, Voronoi halftoning, Poisson disk sampling). Motif shows its pattern (hatching, triangulation) and its step. Grid and Grid following the contours show the grid spacing (spec 011, FR-012).
 
-**Options and Generate tabs**
+**Options and Generate (Nailing area tab)**
 
-- **FR-021**: The Options tab holds the number of nails (5 to 100,000, default 500), the nail diameter and the minimum distance (spec 011, FR-012, unchanged).
-- **FR-022**: The Generate tab shows a Name field, the storage note of the fill, the Generate nails button and the report (spec 011, FR-013). The Generate tab shows no summary line. The Name field is required before Generate nails.
-- **FR-023**: The Nails page has no Save button. Generate nails first saves the composition held by the editor, storing a new nailing area before it, and then runs the fill. A missing name or a refused save stops the run, and the reason is shown. A name that another composition of the project already uses is refused with the message "The name is already used in the project." A change to any value after Generate nails clears the report and stops the stage from showing the nails of that run. A successful run that creates the first composition of the project opens the Compute path tab.
-- **FR-024**: The editor of a saved composition has a Rename button and a Delete button. Rename applies the name rule of FR-023 before the new name is kept. Rename changes the name shown in the list. Delete removes the composition from the list.
+- **FR-021**: The Options section of the Nailing area tab holds the number of nails (5 to 100,000, default 500), the nail diameter and the minimum distance (spec 011, FR-012, unchanged).
+- **FR-022**: The Nailing area tab shows, after the Options section, the storage note of the fill, the Generate button and the report (spec 011, FR-013). The tab shows no summary line. The Name field on the Source tab is required before Generate.
+- **FR-023**: The Nails page has no Save button. Generate first saves the composition held by the editor, storing a new nailing area before it, and then runs the fill. A missing name or a refused save stops the run, and the reason is shown. A name that another composition of the project already uses is refused with the message "The name is already used in the project." A change to any value after Generate clears the report and stops the stage from showing the nails of that run. A successful run that creates the first composition of the project opens the Compute path tab.
+- **FR-024**: On the Nailing area tab, a saved composition has a Rename button and a Delete button. Rename applies the name rule of FR-023 before the new name is kept. Rename changes the name shown in the list. Delete removes the composition from the list.
 
 **Platform and tests**
 
@@ -246,9 +246,9 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 - **SC-003**: In 100% of the cases tested, each picture control (orientation, rotation, size and adjustments) changes the picture on the stage.
 - **SC-004**: In 100% of the cases tested, every disabled fill and picture control shows its reason.
 - **SC-005**: In 100% of the cases tested, every dropdown entry, radio button and tab has an accessible name.
-- **SC-006**: In 100% of the cases tested, a change of a value after Generate nails clears the report.
+- **SC-006**: In 100% of the cases tested, a change of a value after Generate clears the report.
 - **SC-007**: In 100% of the cases tested, the nails generated for each of the eleven nailing area shapes lie inside the outline.
-- **SC-008**: In 100% of the cases tested, a composition with an empty name, or with a name another composition of the project already uses, cannot be saved by Generate nails, and a renamed composition shows its new name in the list.
+- **SC-008**: In 100% of the cases tested, a composition with an empty name, or with a name another composition of the project already uses, cannot be saved by Generate, and a renamed composition shows its new name in the list.
 
 ## Assumptions
 
@@ -258,7 +258,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 - Continuous redraw during a drag (FR-015) calls the core at each step of the drag. The response time target for that redraw is 100 ms per step (plan). It is measured in iteration 3 (T008 in tasks.md).
 - The support picker and the nailing area share one list of shapes in the core. A change to the support list also changes the nailing area list.
 - The rules of spec 011 (availability, storage, refusals, sharing and Compute path) stay as they are. Files saved before this change are not supported (see Not included).
-- Open point: whether Generate nails should also write the `.loomora` file is not decided. Today only the title-bar Save writes it.
+- Open point: whether Generate should also write the `.loomora` file is not decided. Today only the title-bar Save writes it.
 - Open point: a filter that would keep only the nailing areas whose nails do not depend on the picture content is not implemented. The model has no flag for it, because only the fills depend on the picture. The Nailing area dropdown lists every stored nailing area of the support.
 - The Compute path page fills, when it opens, only the fields the project does not hold. These are the composition (when the project has exactly one), the first spool, the maximum string length in metres (the length of that spool) and the number of lines. The number of lines is the spool length in millimetres divided by the smaller side of the extent of the nails of the layout, rounded to the nearest integer and kept between 1 and the field maximum. It stays empty when there is no composition, no spool, no nail, or when that side is 0. A choice made later on the page fills nothing. The opacity field shows the opacity of the chosen spool, and 0.1 is the default of a new spool.
 - Open point: when the page opens with a composition and no spool, the line count stays empty and the maximum string length keeps its value. The computed defaults need a spool, so the static defaults (3000 lines, 300 m) do not apply in that case. Whether they should is not decided.

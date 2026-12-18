@@ -14,7 +14,7 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 ## R2: Step bar is the native SelectorBar
 
-**Decision**: the six tabs use `SelectorBar` with one `SelectorBarItem` per tab. A tab is disabled until it is reached.
+**Decision**: the three tabs use `SelectorBar` with one `SelectorBarItem` per tab. A tab is disabled until it is reached.
 
 **Rationale**: the WinUI package `Microsoft.WindowsAppSDK.WinUI` 2.6.5 lists `SelectorBar` in its `LiftedWinRTClassRegistrations.xml`. The control matches the Fluent look of the approved design, and it gives keyboard and screen reader support.
 
@@ -22,7 +22,7 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 ## R3: Dropdowns with thumbnails are ComboBox with an item template
 
-**Decision**: the Source (Support, Nailing area, Image), Nailing area (Shape) and Fill dropdowns are `ComboBox` controls with an `ItemTemplate` that shows the thumbnail and the name. The project already uses `ComboBox` (`ComputePage.xaml`, `ImagesPage.xaml`, `JobStage.xaml`).
+**Decision**: the Source (Support, Image), Nailing area (nailing area and its shapes) and Fill dropdowns are `ComboBox` controls with an `ItemTemplate` that shows the thumbnail and the name. The project already uses `ComboBox` (`ComputePage.xaml`, `ImagesPage.xaml`, `JobStage.xaml`).
 
 **Thumbnails**:
 - A shape thumbnail is a `Path` built from the polyline that `loomora_shape_resolve` returns. It is vector, so it needs no file.
@@ -51,7 +51,7 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 ## R5: Continuous redraw uses a preview copy
 
-**Decision** (answer 4 of the clarification, option B): every slider updates the stage during the drag. The adjustments run on a preview copy of the picture whose longer side is at most 512 pixels. The full-size result is computed only for Generate nails and Save. The copy is made by `loomora_image_thumbnail` with a max side of 512 (contract §3.3).
+**Decision** (answer 4 of the clarification, option B): every slider updates the stage during the drag. The adjustments run on a preview copy of the picture whose longer side is at most 512 pixels. The full-size result is computed only for Generate. The copy is made by `loomora_image_thumbnail` with a max side of 512 (contract §3.3).
 
 **Performance goal**: a slider step redraws the stage in at most 100 ms on the preview size. The goal comes from the need for about ten redraws per second to feel continuous. The measurement runs in iteration 3 (T008 in tasks.md), as the owner ordered it.
 
@@ -61,7 +61,7 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 ## R6: Composition names are unique in the project
 
-**Decision** (answer 5 of the clarification, option A): Save refuses a name that another composition of the project already uses. The refusal is made in the core, by `loomora_jobs_validate` (the check the UI runs before it stores compute.json), with a new additive refusal code `composition.duplicate_name`.
+**Decision** (answer 5 of the clarification, option A): the save that Generate runs (FR-023) refuses a name that another composition of the project already uses. The refusal is made in the core, by `loomora_jobs_validate` (the check the UI runs before it stores compute.json), with a new additive refusal code `composition.duplicate_name`.
 
 **Existing rule**: `core/src/c_api_placement.cpp` (line 176) refuses a duplicate layout name, but only within the same frame. Layouts are the nailing areas of this spec. The composition rule is new.
 
