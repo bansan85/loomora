@@ -63,11 +63,9 @@ internal sealed record CompositionPoint(double X, double Y);
 // after rotation.
 internal sealed record CompositionCrop(double Left, double Top, double Width, double Height);
 
-// The geometry of a composition. Fit is "rectangular" or "circular"; Centring is "subject", "frame" or "manual"
-// (the closed lists of the backend, ADR 0025 and spec 007 D3).
+// The geometry of a composition: the turn, the mirrors, the zoom, the pan and the crop (ADR 0025 and spec 007 D3).
 internal sealed record CompositionGeometry(
-    double Rotation, bool FlipHorizontal, bool FlipVertical, double Zoom, CompositionPoint Pan, CompositionCrop Crop,
-    string Fit, string Centring);
+    double Rotation, bool FlipHorizontal, bool FlipVertical, double Zoom, CompositionPoint Pan, CompositionCrop Crop);
 
 // The adjustments of a composition, with the keys and ranges of images.<id>.adjustments (ADR 0025). Threshold is null
 // while its step is off. InvertMode is "auto" or "manual".
@@ -746,8 +744,7 @@ internal static class JobsEntry
     private static CompositionGeometry ReadGeometry(JsonObject geometry) => new CompositionGeometry(
         Number(geometry, "rotation") ?? 0, Flag(geometry, "flip_horizontal") ?? false,
         Flag(geometry, "flip_vertical") ?? false, Number(geometry, "zoom") ?? 100, ReadPoint(Child(geometry, "pan")),
-        ReadCrop(Child(geometry, "crop")), Token(geometry, "fit") ?? "rectangular",
-        Token(geometry, "centring") ?? "subject");
+        ReadCrop(Child(geometry, "crop")));
 
     private static CompositionAdjustments ReadAdjustments(JsonObject adjustments) => new CompositionAdjustments(
         Number(adjustments, "brightness") ?? 0, Number(adjustments, "contrast") ?? 0, Number(adjustments, "gamma") ?? 1,
@@ -779,8 +776,6 @@ internal static class JobsEntry
                 ["width"] = g.Crop.Width,
                 ["height"] = g.Crop.Height,
             },
-            ["fit"] = g.Fit,
-            ["centring"] = g.Centring,
         };
         CompositionAdjustments a = c.Adjustments;
         var adjustments = new JsonObject

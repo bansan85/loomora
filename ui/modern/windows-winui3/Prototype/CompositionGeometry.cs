@@ -4,7 +4,6 @@
 namespace Loomora.WinUI.Prototype;
 
 // Rotation: degrees in [0, 360). ZoomPercent: 5 to 2000. PanX, PanY: the move of the picture under the frame. CropX, CropY,
-// CropWidth, CropHeight: the crop frame, from its top left corner, in 0 to 1 of the picture. Fit: always "rectangular" on the
-// Composition tab (the composition is rectangular). Centring: "subject", "frame" or "manual".
+// CropWidth, CropHeight: the crop frame, from its top left corner, in 0 to 1 of the picture.
 public record CompositionGeometry(double Rotation, bool FlipHorizontal, bool FlipVertical, double ZoomPercent,
-    double PanX, double PanY, double CropX, double CropY, double CropWidth, double CropHeight, string Fit, string Centring);
+    double PanX, double PanY, double CropX, double CropY, double CropWidth, double CropHeight);

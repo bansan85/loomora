@@ -1,5 +1,5 @@
 // Edits of a picture, as chosen in the editor window. Import edits are baked into the imported picture;
-// job edits (fit to the support and adjustments) belong to one computation and never change the picture.
+// job edits (placement and adjustments) belong to one computation and never change the picture.
 // The frame and the position are in stage pixels: the frame's left and top are relative to the centre of the stage,
 // and the picture's move is relative to its centred place.
 using System.Collections.Generic;
@@ -17,8 +17,6 @@ internal sealed record ImageEdit(
     double FrameTop = -100,
     double FrameWidth = 300,
     double FrameHeight = 200,
-    string Fit = "Rectangular",
-    string Centring = "Centre on the subject",
     double Brightness = 0,
     double Contrast = 0,
     double Gamma = 1,
@@ -34,7 +32,7 @@ internal sealed record ImageEdit(
     public const double DefaultFrameWidth = 300;
     public const double DefaultFrameHeight = 200;
 
-    // Short sentence of what was changed, for the job summary: "rotated 90°, circular fit", or "as imported".
+    // Short sentence of what was changed, for the job summary: "rotated 90°, adjusted", or "as imported".
     public string Summary
     {
         get
@@ -52,10 +50,6 @@ internal sealed record ImageEdit(
                 parts.Add("moved");
             if (FrameWidth != DefaultFrameWidth || FrameHeight != DefaultFrameHeight)
                 parts.Add("crop " + FrameWidth.ToString("0") + " × " + FrameHeight.ToString("0") + " px");
-            if (Fit == "Circular")
-                parts.Add("circular fit");
-            if (Centring != "Centre on the subject")
-                parts.Add(Centring.ToLowerInvariant());
             bool adjusted = Brightness != 0 || Contrast != 0 || Gamma != 1 || Blur != 0
                 || Threshold != null || Grayscale || Invert;
             if (adjusted)

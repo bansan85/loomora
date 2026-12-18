@@ -279,9 +279,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Button (Picture) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
 | ToggleButton (Picture) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
 | Slider (Picture) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
-| RadioButtons (Picture) | `nails.crop-radio` | RadioButtons | Crop to the support: Circular, Rectangular (default) |
-| RadioButton entries (Picture) | `nails.crop-circular-radio`, `nails.crop-rectangular-radio` | RadioButton | Circular, Rectangular (default) |
-| ComboBox (Picture) | `nails.centring-combo` | ComboBox | Centring: Centre on the subject (default), Centre on the frame, Manual |
 | Slider (Picture) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
 | CheckBox (Picture) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
 | Button (Picture) | `nails.reset-edits-button` | Button | Reset all edits |

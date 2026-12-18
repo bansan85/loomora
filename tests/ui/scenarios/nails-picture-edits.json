@@ -1,16 +1,14 @@
 {
   "name": "nails-picture-edits",
-  "description": "US3 of spec 012, FR-011 to FR-017: the Picture tab disabled while No picture is chosen, the orientation, rotation, size, crop, centring and adjustment controls, and Reset all edits. The picture on the stage follows each control, which the owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
+  "description": "US3 of spec 012, FR-011 to FR-017: the Picture tab disabled while No picture is chosen, the orientation, rotation, size and adjustment controls, and Reset all edits. The picture on the stage follows each control, which the owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "quickstart 3 and FR-017: with No picture, every picture control of the Picture tab is disabled (the controls listed by the scenario)",
     "FR-012 and quickstart 3: Rotate left turns the picture 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
     "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
     "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 10, default 0\" and Threshold \"0 to 255, off until the slider is moved\". Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
-    "FR-013: Crop to the support is Rectangular by default, and the scenario chooses Circular (nails.crop-radio). The stage then cuts the picture to the disc (owner check)",
-    "FR-014: Centring is Centre on the subject by default, and the scenario chooses Centre on the frame (nails.centring-combo). The crop and the centring keep their values through Reset all edits",
     "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the picture on the stage (owner check)",
-    "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off. Circular and Centre on the frame are kept",
+    "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off",
     "expect_file same-bytes: no value is saved, so the project keeps its bytes"
   ],
   "files": [
@@ -32,8 +30,6 @@
     {"expect_disabled": "nails.mirror-vertical-toggle"},
     {"expect_disabled": "nails.rotation-slider"},
     {"expect_disabled": "nails.size-slider"},
-    {"expect_disabled": "nails.crop-radio"},
-    {"expect_disabled": "nails.centring-combo"},
     {"expect_disabled": "nails.brightness-slider"},
     {"expect_disabled": "nails.contrast-slider"},
     {"expect_disabled": "nails.gamma-slider"},
@@ -71,12 +67,6 @@
     {"expect": "nails.invert-check", "value": true},
     {"set": "nails.mirror-horizontal-toggle", "value": true},
     {"expect": "nails.mirror-horizontal-toggle", "value": true},
-    {"expect": "nails.crop-rectangular-radio", "value": true},
-    {"set": "nails.crop-circular-radio", "value": true},
-    {"expect": "nails.crop-circular-radio", "value": true},
-    {"expect": "nails.centring-combo", "value": "Centre on the subject"},
-    {"set": "nails.centring-combo", "value": "Centre on the frame"},
-    {"expect": "nails.centring-combo", "value": "Centre on the frame"},
     {"set": "nails.image-x-number", "value": 5},
     {"expect": "nails.image-x-number", "value": 5},
     {"set": "nails.image-y-number", "value": -3},
@@ -91,8 +81,6 @@
     {"expect": "nails.gamma-slider", "value": 1},
     {"expect": "nails.blur-slider", "value": 0},
     {"expect": "nails.mirror-horizontal-toggle", "value": false},
-    {"expect": "nails.crop-circular-radio", "value": true},
-    {"expect": "nails.centring-combo", "value": "Centre on the frame"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]
 }

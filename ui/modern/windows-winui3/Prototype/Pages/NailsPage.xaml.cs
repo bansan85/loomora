@@ -83,8 +83,6 @@ public sealed partial class NailsPage : Page, IAddTab
     private uint? _imageId;
     private string _zoneName = NewZoneName;
     private string _shape = ShapeRectangle;
-    private string _crop = CropRectangular;
-    private string _centring = CentringSubject;
     private string _fill = FillOutline;
     private string _densityMethod = DensityBlue;
     private string _motifPattern = MotifHatching;
@@ -270,8 +268,6 @@ public sealed partial class NailsPage : Page, IAddTab
         _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
         _imageId = null;
         _shape = ShapeRectangle;
-        _crop = CropRectangular;
-        _centring = CentringSubject;
         _fill = FillOutline;
         _densityMethod = DensityBlue;
         _motifPattern = MotifHatching;
@@ -290,8 +286,6 @@ public sealed partial class NailsPage : Page, IAddTab
         _zoneId = composition.LayoutId;
         _imageId = composition.ImageId is int image ? (uint)image : (uint?)null;
         _shape = ShapeRectangle;
-        _crop = stored?.Geometry.Fit == CropCircular ? CropCircular : CropRectangular;
-        _centring = stored?.Geometry.Centring ?? CentringSubject;
         _fill = composition.Fill;
         _seed = composition.Seed ?? NewSeed();
         _densityMethod = composition.DensityMethod ?? DensityBlue;

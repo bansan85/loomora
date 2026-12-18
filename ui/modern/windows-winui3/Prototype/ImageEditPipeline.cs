@@ -6,8 +6,7 @@
 //  - an import edit (the mirror, the rotation and the crop frame) is baked into the target of the image:
 //    loomora_editor_replace_image, with the target and its thumbnail as PNG and the source kept as it is;
 //  - the adjustments of a job are the images.<id>.adjustments object of compute.json, with the keys and the
-//    ranges of ADR 0025. The fit to the support (circular, rectangular) is shown in the preview only: no member of
-//    the frozen schema holds it (ADR 0025, rule 7).
+//    ranges of ADR 0025.
 //
 // The threshold has no member of its own in the schema: "threshold" is written only while the step is on (ImageEdit
 // keeps it null while off), so an absent key means no threshold.
@@ -64,8 +63,8 @@ internal static class ImageEditPipeline
         return await Pictures.DecodeAsync(bytes, name);
     }
 
-    // The target pixels of a picture under an edit: the geometry, then the adjustments. The mirror and the rotation, then
-    // the crop to the support (with the circle mask when the fit is circular), go through loomora_image_crop_rotate;
+    // The target pixels of a picture under an edit: the geometry, then the adjustments. The mirror, the rotation and the
+    // crop to the support go through loomora_image_crop_rotate;
     // without a support the whole rotated picture is kept. The colour adjustments then go through loomora_image_adjust.
     // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition (spec 007, D5);
     // the import target (TargetAsync) does not use it.
@@ -81,8 +80,7 @@ internal static class ImageEditPipeline
         {
             (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, flags, edit.Rotation);
             (int x, int y, int w, int h) = SupportCrop(width, height, support);
-            uint mask = edit.Fit == "Circular" ? ImageOperations.MaskCircle : 0;
-            geometry = await ImageOperations.CropRotateAsync(picture, flags | mask, edit.Rotation, x, y, w, h);
+            geometry = await ImageOperations.CropRotateAsync(picture, flags, edit.Rotation, x, y, w, h);
         }
         return await ImageOperations.AdjustAsync(geometry, edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
             (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
@@ -92,18 +90,16 @@ internal static class ImageEditPipeline
     public static Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support) =>
         BuildTargetAsync(source, edit, support);
 
-    // The target of a composition (spec 007, T039): the mirror, the rotation, the crop and the fit come from the
-    // composition, not from a support, then the adjustments of the composition. The crop is the composition's frame as
-    // fractions of the picture after the rotation (data-model.md), converted to pixels of that picture here; the zoom and
-    // the pan are already inside that frame, so they are not needed. A circular fit keeps the circle mask over the square
-    // it is saved as. Compute nails and Compute path use this builder for the picture of a composition.
+    // The target of a composition (spec 007, T039): the mirror, the rotation and the crop come from the composition, not from
+    // a support, then the adjustments of the composition. The crop is the composition's frame as fractions of the picture
+    // after the rotation (data-model.md), converted to pixels of that picture here; the zoom and the pan are already inside
+    // that frame, so they are not needed. Compute nails and Compute path use this builder for the picture of a composition.
     public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture,
                                                          Loomora.WinUI.Session.CompositionGeometry geometry,
                                                          Loomora.WinUI.Session.CompositionAdjustments adjustments)
     {
         uint flags = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
                      | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
-        uint mask = geometry.Fit == "circular" ? ImageOperations.MaskCircle : 0u;
         (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, flags, geometry.Rotation);
         // The frame is taken as it is saved: it may reach beyond the picture (data-model.md, geometry.crop), and the backend
         // gives transparent pixels there. It is not clamped to the picture, which would stretch the picture over the frame
@@ -113,7 +109,7 @@ internal static class ImageEditPipeline
         int y = ToInt(crop.Top * height);
         int w = Math.Max(1, ToInt(crop.Width * width));
         int h = Math.Max(1, ToInt(crop.Height * height));
-        RgbaImage geometryTarget = await ImageOperations.CropRotateAsync(picture, flags | mask, geometry.Rotation, x, y, w, h);
+        RgbaImage geometryTarget = await ImageOperations.CropRotateAsync(picture, flags, geometry.Rotation, x, y, w, h);
         uint adjust = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
                       | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
                       | (adjustments.Invert ? ImageOperations.Invert : 0u);
@@ -222,8 +218,8 @@ internal static class ImageEditPipeline
         return (ToInt(x), ToInt(y), width, height);
     }
 
-    // The crop of a job: the largest rectangle of the support's proportions, centred on the canvas. No subject is
-    // found, so "Centre on the subject" centres as well. (0, 0, 0, 0) (the whole canvas) when the support has no size.
+    // The crop of a job: the largest rectangle of the support's proportions, centred on the canvas. (0, 0, 0, 0) (the whole
+    // canvas) when the support has no size.
     internal static (int X, int Y, int Width, int Height) SupportCrop(int canvasWidth, int canvasHeight,
                                                                       SupportRow support)
     {

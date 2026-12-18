@@ -410,8 +410,8 @@ public sealed partial class NailsPage
             adjustments);
     }
 
-    // The picture's geometry as the composition stores it: the stage's geometry in stored fractions, with the crop and the centring of
-    // the editor. Without a picture the geometry is the default one.
+    // The picture's geometry as the composition stores it: the stage's geometry in stored fractions. Without a picture the
+    // geometry is the default one.
     private async Task<Loomora.WinUI.Session.CompositionGeometry> StoredGeometryAsync()
     {
         Loomora.WinUI.Session.CompositionGeometry stored = DefaultGeometry();
@@ -421,11 +421,11 @@ public sealed partial class NailsPage
             if (canvas != null)
                 stored = CompositionStage.ToStored(stage, canvas.Value, Stage.PictureBox);
         }
-        return stored with { Fit = _crop, Centring = _centring };
+        return stored;
     }
 
     private static Loomora.WinUI.Session.CompositionGeometry DefaultGeometry() => new Loomora.WinUI.Session.CompositionGeometry(
-        0, false, false, DefaultSizePercent, new CompositionPoint(0, 0), new CompositionCrop(0, 0, 1, 1), CropRectangular, CentringSubject);
+        0, false, false, DefaultSizePercent, new CompositionPoint(0, 0), new CompositionCrop(0, 0, 1, 1));
 
     // The adjustments of the stage as the composition stores them.
     private Loomora.WinUI.Session.CompositionAdjustments AdjustmentsOfStage()

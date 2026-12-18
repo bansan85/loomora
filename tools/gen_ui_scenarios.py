@@ -1016,28 +1016,22 @@ def check_workshop(data):
 
 
 # ---- compositions of compute.json (nails and path projects) -----------------------------------------------------
-def composition(name, frame, layout, image, fit):
-    """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, with
-    the fit `fit`, at the centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
+def composition(name, frame, layout, image):
+    """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, at the
+    centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
     return OrderedDict([("name", name), ("frame", frame), ("layout", layout),
                         ("offset", OrderedDict([("x", 0.0), ("y", 0.0)])), ("image", image),
                         ("geometry", OrderedDict([("rotation", 0.0), ("flip_horizontal", False), ("flip_vertical", False),
                                                   ("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
                                                   ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0),
-                                                                        ("height", 1.0)])),
-                                                  ("fit", fit), ("centring", "subject")])),
+                                                                        ("height", 1.0)]))])),
                         ("adjustments", OrderedDict([("brightness", 0), ("contrast", 0), ("gamma", 1.0), ("blur", 0),
                                                      ("grayscale", True), ("invert", False), ("invert_mode", "auto")]))])
 
 
-def circle_composition(name, image):
-    """A composition on the support 1 and its layout 1 (see composition), fit circular."""
-    return composition(name, 1, 1, image, "circular")
-
-
 def add_basic_composition(data):
     """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the composition BASIC_COMPOSITION on the
-    support 1, the layout 1 and the picture 1 of the project, fit rectangular, the whole picture. loomora_refgen writes
+    support 1, the layout 1 and the picture 1 of the project, the whole picture. loomora_refgen writes
     no composition (its host program is not changed for it), so the entry is added to the archive here, and the manifest
     lists it with its size and SHA-256, as the entries of gen_field_matrix.assemble do. Returns the new bytes."""
     import gen_field_matrix as gfm
@@ -1048,7 +1042,7 @@ def add_basic_composition(data):
     # The picture type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
     # point placement requires it (spec 008, FR-002; params.cpp).
     jobs = OrderedDict([("version", 1), ("next_composition_id", 2),
-                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1, "rectangular"))])),
+                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_PICTURE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
@@ -1101,8 +1095,7 @@ def check_basic_composition(data):
             raise Fail("%s: the compositions are %r" % (label, found))
         want = {"name": BASIC_COMPOSITION, "frame": 1, "layout": 1, "image": 1, "offset": {"x": 0, "y": 0},
                 "geometry": {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
-                             "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
-                             "fit": "rectangular", "centring": "subject"},
+                             "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1}},
                 "adjustments": {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True,
                                 "invert": False, "invert_mode": "auto"}}
         if jobs["compositions"]["1"] != want:
@@ -1170,7 +1163,7 @@ def nails_project_bytes():
     setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
                         ("layouts", OrderedDict([("1", setting), ("2", setting)]))])
-    jobs["compositions"] = OrderedDict((str(k), composition(name, frame, layout, image, "rectangular"))
+    jobs["compositions"] = OrderedDict((str(k), composition(name, frame, layout, image))
                                        for k, (name, frame, layout, image) in enumerate(NAILS_COMPOSITIONS, 1))
     jobs["next_composition_id"] = len(NAILS_COMPOSITIONS) + 1   # greater than every key of compositions (data-model.md, rule 2)
     jobs["images"] = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
@@ -1259,7 +1252,7 @@ def path_project_bytes(spec):
     nails on a circle of spec.ring_mm, numbered from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px:
     its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
     diameter spec.string_mm when it is set). Without spec.composition the compute.json holds the picture type only (ADR 0025).
-    With it, a compute.json holds that composition (support 1, layout 1, picture 1, fit circular), the settings of the
+    With it, a compute.json holds that composition (support 1, layout 1, picture 1), the settings of the
     layout and the picture type, as add_basic_composition does. Built with the entries of
     the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
     bytes at every run."""
@@ -1314,7 +1307,7 @@ def path_compute(spec):
     return OrderedDict([("version", 1), ("next_composition_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
-                        ("compositions", OrderedDict([("1", circle_composition(spec.composition, 1))])),
+                        ("compositions", OrderedDict([("1", composition(spec.composition, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_PICTURE_TYPE)]))]))]))])
 
@@ -1442,11 +1435,11 @@ def vector_png(side, black):
 
 def vector_compute():
     """The compute.json of the solid vector project: the layout settings, the composition on the support 1, the layout 1
-    and the picture 1 (fit rectangular), and the picture type solid shapes."""
+    and the picture 1, and the picture type solid shapes."""
     return OrderedDict([("version", 1), ("next_composition_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
-                        ("compositions", OrderedDict([("1", composition(VECTOR_COMPOSITION, 1, 1, 1, "rectangular"))])),
+                        ("compositions", OrderedDict([("1", composition(VECTOR_COMPOSITION, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", VECTOR_PICTURE_TYPE)]))]))]))])
 
@@ -1953,9 +1946,9 @@ NAILS_SIZE_FIELDS = ("nails.zone-diameter-number", "nails.zone-side-number", "na
                      "nails.zone-height-number")
 NAILS_PICTURE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails.rotate-left-button",
                           "nails.rotate-right-button", "nails.mirror-horizontal-toggle", "nails.mirror-vertical-toggle",
-                          "nails.rotation-slider", "nails.size-slider", "nails.crop-radio", "nails.centring-combo",
-                          "nails.brightness-slider", "nails.contrast-slider", "nails.gamma-slider", "nails.blur-slider",
-                          "nails.threshold-slider", "nails.grayscale-check", "nails.invert-check", "nails.reset-edits-button")
+                          "nails.rotation-slider", "nails.size-slider", "nails.brightness-slider", "nails.contrast-slider",
+                          "nails.gamma-slider", "nails.blur-slider", "nails.threshold-slider", "nails.grayscale-check",
+                          "nails.invert-check", "nails.reset-edits-button")
 NAILS_NOTE_STORED_ZONE = ("Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
                           "Its shape and size are read only.")
 NAILS_MESSAGE_USED = "The name is already used in the project."
@@ -2118,8 +2111,8 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-picture-edits",
-        "US3 of spec 012, FR-011 to FR-017: the Picture tab disabled while No picture is chosen, the orientation, rotation, size, "
-        "crop, centring and adjustment controls, and Reset all edits. The picture on the stage follows each control, which the "
+        "US3 of spec 012, FR-011 to FR-017: the Picture tab disabled while No picture is chosen, the orientation, rotation, size "
+        "and adjustment controls, and Reset all edits. The picture on the stage follows each control, which the "
         "owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
@@ -2127,10 +2120,8 @@ NAILS_SCENARIOS = (
             "FR-012 and quickstart 3: Rotate left turns the picture 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
             "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
             "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 10, default 0\" and Threshold \"0 to 255, off until the slider is moved\". Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
-            "FR-013: Crop to the support is Rectangular by default, and the scenario chooses Circular (nails.crop-radio). The stage then cuts the picture to the disc (owner check)",
-            "FR-014: Centring is Centre on the subject by default, and the scenario chooses Centre on the frame (nails.centring-combo). The crop and the centring keep their values through Reset all edits",
             "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the picture on the stage (owner check)",
-            "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off. Circular and Centre on the frame are kept",
+            "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
         [NAILS_PATH],
@@ -2166,12 +2157,6 @@ NAILS_SCENARIOS = (
             {"expect": "nails.invert-check", "value": True},
             {"set": "nails.mirror-horizontal-toggle", "value": True},
             {"expect": "nails.mirror-horizontal-toggle", "value": True},
-            {"expect": "nails.crop-rectangular-radio", "value": True},
-            {"set": "nails.crop-circular-radio", "value": True},
-            {"expect": "nails.crop-circular-radio", "value": True},
-            {"expect": "nails.centring-combo", "value": "Centre on the subject"},
-            {"set": "nails.centring-combo", "value": "Centre on the frame"},
-            {"expect": "nails.centring-combo", "value": "Centre on the frame"},
             {"set": "nails.image-x-number", "value": 5},
             {"expect": "nails.image-x-number", "value": 5},
             {"set": "nails.image-y-number", "value": -3},
@@ -2186,8 +2171,6 @@ NAILS_SCENARIOS = (
             {"expect": "nails.gamma-slider", "value": 1},
             {"expect": "nails.blur-slider", "value": 0},
             {"expect": "nails.mirror-horizontal-toggle", "value": False},
-            {"expect": "nails.crop-circular-radio", "value": True},
-            {"expect": "nails.centring-combo", "value": "Centre on the frame"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),

@@ -156,7 +156,7 @@
                                           AutomationProperties.AutomationId="nails.image-combo" />
                             </StackPanel>
 
-                            <!-- Picture: the placement, the orientation, the size, the crop, the centring, the adjustments, the reset. -->
+                            <!-- Picture: the placement, the orientation, the size, the adjustments, the reset. -->
                             <StackPanel x:Name="PicturePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Picture" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -205,22 +205,6 @@
                                         Value="100" ValueChanged="Size_ValueChanged"
                                         AutomationProperties.Name="Size in percent"
                                         AutomationProperties.AutomationId="nails.size-slider" />
-                                <RadioButtons x:Name="CropRadio" Header="Crop to the support" SelectionChanged="Crop_SelectionChanged"
-                                              AutomationProperties.Name="Crop to the support"
-                                              AutomationProperties.AutomationId="nails.crop-radio">
-                                    <RadioButton Content="Circular" Tag="circular" AutomationProperties.Name="Circular"
-                                                 AutomationProperties.AutomationId="nails.crop-circular-radio" />
-                                    <RadioButton Content="Rectangular" Tag="rectangular" AutomationProperties.Name="Rectangular"
-                                                 AutomationProperties.AutomationId="nails.crop-rectangular-radio" />
-                                </RadioButtons>
-                                <ComboBox x:Name="CentringBox" Header="Centring" HorizontalAlignment="Stretch"
-                                          SelectionChanged="CentringBox_SelectionChanged"
-                                          AutomationProperties.Name="Centring"
-                                          AutomationProperties.AutomationId="nails.centring-combo">
-                                    <ComboBoxItem Content="Centre on the subject" Tag="subject" />
-                                    <ComboBoxItem Content="Centre on the frame" Tag="frame" />
-                                    <ComboBoxItem Content="Manual" Tag="manual" />
-                                </ComboBox>
                                 <TextBlock Text="Adjustments" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                 <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
                                         Value="0" ValueChanged="Adjustment_ValueChanged"

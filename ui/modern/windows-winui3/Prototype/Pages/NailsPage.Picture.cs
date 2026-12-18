@@ -1,5 +1,5 @@
-// The Picture tab of the Nails page (spec 012, User Story 3, FR-011 to FR-017): the position, the orientation, the rotation, the size,
-// the crop, the centring and the adjustments of the picture. Each control changes the picture on the stage. The picture controls
+// The Picture tab of the Nails page (spec 012, User Story 3, FR-011 to FR-017): the position, the orientation, the rotation, the size
+// and the adjustments of the picture. Each control changes the picture on the stage. The picture controls
 // are off while No picture is chosen, each with its reason as help text. The geometry and the adjustments are read back from the
 // stage when the composition is saved (NailsPage.Fills.cs).
 using System;
@@ -13,11 +13,6 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
-    // The crop and the centring tokens of the composition (CompositionGeometry: Fit, Centring).
-    private const string CropCircular = "circular";
-    private const string CropRectangular = "rectangular";
-    private const string CentringSubject = "subject";
-
     private const string NoPictureReason = "No picture is chosen.";
     private const double DefaultSizePercent = 100;
     private const int DefaultThreshold = 128;
@@ -27,7 +22,7 @@ public sealed partial class NailsPage
     private Control[] PictureControls() => new Control[]
     {
         ImageXBox, ImageYBox, RotateLeftButton, RotateRightButton, MirrorHorizontalToggle, MirrorVerticalToggle, RotationSlider,
-        SizeSlider, CropRadio, CentringBox, BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdSlider,
+        SizeSlider, BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdSlider,
         GrayscaleCheck, InvertCheck, ResetEditsButton,
     };
 
@@ -53,8 +48,6 @@ public sealed partial class NailsPage
             SizeSlider.Value = geometry?.ZoomPercent ?? DefaultSizePercent;
             MirrorHorizontalToggle.IsChecked = geometry?.FlipHorizontal ?? false;
             MirrorVerticalToggle.IsChecked = geometry?.FlipVertical ?? false;
-            CropRadio.SelectedIndex = _crop == CropCircular ? 0 : 1;
-            SelectEntry(CentringBox, _centring);
             BrightnessSlider.Value = adjustments?.Brightness ?? 0;
             ContrastSlider.Value = adjustments?.Contrast ?? 0;
             GammaSlider.Value = adjustments?.Gamma ?? 1;
@@ -132,27 +125,6 @@ public sealed partial class NailsPage
         Changed();
     }
 
-    // Crop to the support: circular or rectangular. The placement reads the value as the fit of the run and of the save.
-    private void Crop_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading)
-            return;
-        _crop = CropRadio.SelectedIndex == 0 ? CropCircular : CropRectangular;
-        Stage.CircularCrop = _crop == CropCircular;
-        Changed();
-    }
-
-    // Centring: how the crop frame is placed on the picture.
-    private void CentringBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || CentringBox.SelectedItem is not ComboBoxItem { Tag: string token })
-            return;
-        _centring = token;
-        if (Stage.Geometry is CompositionGeometry geometry)
-            Stage.Geometry = geometry with { Centring = token };
-        Changed();
-    }
-
     private void Adjustment_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_loading)
@@ -183,8 +155,7 @@ public sealed partial class NailsPage
         BrightnessSlider.Value, ContrastSlider.Value, GammaSlider.Value, BlurSlider.Value, _threshold,
         GrayscaleCheck.IsChecked == true, InvertCheck.IsChecked == true);
 
-    // Reset all edits: the position, the orientation, the rotation, the size and the adjustments return to their defaults. The crop
-    // and the centring keep their values.
+    // Reset all edits: the position, the orientation, the rotation, the size and the adjustments return to their defaults.
     private void ResetEdits_Click(object sender, RoutedEventArgs e)
     {
         if (Stage.Geometry is CompositionGeometry geometry)

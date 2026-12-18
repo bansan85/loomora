@@ -26,7 +26,7 @@ public sealed record StageAdjustments(double Brightness, double Contrast, double
     bool Grayscale, bool Invert);
 
 // The stage of a job, hosted by the Composition and Compute pages: the picture processed by the backend under the frame
-// of the support's shape, with the rotation, zoom, fit and adjustments of one computation.
+// of the support's shape, with the rotation, zoom and adjustments of one computation.
 public sealed partial class JobStage : UserControl
 {
     // The edit of the job, as the controls set it.
@@ -61,8 +61,6 @@ public sealed partial class JobStage : UserControl
     // The composition layer (LayoutMode only): the support outline and the nails of the layout, in mm from the centre of
     // the support, and the layout offset in mm. The Compute path never reads them.
     private bool _layoutMode;
-    // The crop of the picture on the Nails page (spec 012, FR-013): true draws the disc of the crop frame. Read in LayoutMode only.
-    private bool _circularCrop;
     // The longest side of the preview copy, in px. The Nails page sets its own (spec 012, research R5).
     private int _previewMaxSide = ImageEditPipeline.PreviewMaxSide;
     private SupportOutlineMm? _outline;
@@ -224,21 +222,6 @@ public sealed partial class JobStage : UserControl
         Render();
     }
 
-    // The crop of the picture in LayoutMode: a disc inscribed in the crop frame when true (spec 012, FR-013, Q14). The
-    // Compute path has no crop control and keeps the rectangle.
-    public bool CircularCrop
-    {
-        get => _circularCrop;
-        set
-        {
-            if (_circularCrop == value)
-                return;
-            _circularCrop = value;
-            if (_layoutMode)
-                Apply(_edit);
-        }
-    }
-
     // The longest side of the preview copy, in px (the Nails page uses 512, spec 012, Q15). Other pages keep the default.
     public int PreviewMaxSide
     {
@@ -340,7 +323,6 @@ public sealed partial class JobStage : UserControl
             double shownHeight = boxHeight * zoom / 100;
             double panX = g.PanX * shownWidth;
             double panY = g.PanY * shownHeight;
-            // The crop is the one of the page (CircularCrop), not the stored fit (see Apply).
             SetEdit(_edit with
             {
                 Rotation = WrapAngle(g.Rotation),
@@ -353,8 +335,6 @@ public sealed partial class JobStage : UserControl
                 FrameTop = (g.CropY - 0.5) * shownHeight + panY,
                 FrameWidth = g.CropWidth * shownWidth,
                 FrameHeight = g.CropHeight * shownHeight,
-                Fit = CropToken(),
-                Centring = CentringText(g.Centring),
             });
         }
     }
@@ -423,8 +403,8 @@ public sealed partial class JobStage : UserControl
     }
 
     // The whole picture as the crop: the frame is the displayed picture (shown: its size after the fit in the box, centred on the
-    // box, as the composition stores it: CropX 0, CropY 0, CropWidth 1, CropHeight 1), at zoom 100 %, with no turn and no mirror,
-    // a rectangular fit centred on the subject. The adjustments are those of start.
+    // box, as the composition stores it: CropX 0, CropY 0, CropWidth 1, CropHeight 1), at zoom 100 %, with no turn and no mirror.
+    // The adjustments are those of start.
     private static ImageEdit WholePicture(ImageEdit start, (double Width, double Height) shown) => start with
     {
         Rotation = 0,
@@ -437,8 +417,6 @@ public sealed partial class JobStage : UserControl
         FrameTop = -shown.Height / 2,
         FrameWidth = shown.Width,
         FrameHeight = shown.Height,
-        Fit = "Rectangular",
-        Centring = "Centre on the subject",
     };
 
     private void LoadControls(ImageEdit edit)
@@ -448,8 +426,6 @@ public sealed partial class JobStage : UserControl
         ZoomSlider.Value = edit.Zoom;
         FlipHorizontalToggle.IsChecked = edit.FlipHorizontal;
         FlipVerticalToggle.IsChecked = edit.FlipVertical;
-        FitRadios.SelectedIndex = edit.Fit == "Circular" ? 0 : 1;
-        Pickers.Select(CentringBox, edit.Centring);
         BrightnessSlider.Value = edit.Brightness;
         ContrastSlider.Value = edit.Contrast;
         GammaSlider.Value = edit.Gamma;
@@ -467,13 +443,8 @@ public sealed partial class JobStage : UserControl
         Apply(change(_edit));
     }
 
-    private string CropToken() => _circularCrop ? "Circular" : "Rectangular";
-
     private void Apply(ImageEdit next)
     {
-        // The crop follows CircularCrop in LayoutMode (the Compute path stays rectangular).
-        if (_layoutMode)
-            next = next with { Fit = CropToken() };
         bool processed = NeedsPreview(next);
         ImageEdit before = _edit;
         _edit = next;
@@ -526,9 +497,7 @@ public sealed partial class JobStage : UserControl
             0.5 + (edit.FrameLeft - edit.PanX) / shownWidth,
             0.5 + (edit.FrameTop - edit.PanY) / shownHeight,
             edit.FrameWidth / shownWidth,
-            edit.FrameHeight / shownHeight,
-            "rectangular",
-            CentringKey(edit.Centring));
+            edit.FrameHeight / shownHeight);
     }
 
     // The composition's target of the picture under an edit (Composition tab): the geometry as the page stores it (StoredOf),
@@ -564,26 +533,11 @@ public sealed partial class JobStage : UserControl
         double.IsFinite(g.Rotation) && double.IsFinite(g.ZoomPercent) && double.IsFinite(g.PanX) && double.IsFinite(g.PanY)
         && double.IsFinite(g.CropX) && double.IsFinite(g.CropY) && double.IsFinite(g.CropWidth) && double.IsFinite(g.CropHeight);
 
-    private static string CentringKey(string centring) => centring switch
-    {
-        "Centre on the frame" => "frame",
-        "Manual" => "manual",
-        _ => "subject",
-    };
-
-    private static string CentringText(string key) => key switch
-    {
-        "frame" => "Centre on the frame",
-        "manual" => "Manual",
-        _ => "Centre on the subject",
-    };
-
     // The settings that change the picture the preview shows. The zoom, the pan and the frame belong to the stage:
     // they move the picture on the stage without a new preview.
     private static ImageEdit Processing(ImageEdit edit) => edit with
     {
         Zoom = 100, PanX = 0, PanY = 0, FrameLeft = 0, FrameTop = 0, FrameWidth = 0, FrameHeight = 0,
-        Centring = string.Empty,
     };
 
     // Whether a change of the edit needs a new preview: a change of the processing, and on the Composition tab any change of
@@ -736,7 +690,6 @@ public sealed partial class JobStage : UserControl
         double top;
         double width;
         double height;
-        double radius;
         if (_support != null && !_layoutMode)
         {
             // The support's longer side is 280 px on screen; the frame takes its proportions, centred.
@@ -745,7 +698,6 @@ public sealed partial class JobStage : UserControl
             height = _support.HeightMm * scale;
             left = -width / 2;
             top = -height / 2;
-            radius = _edit.Fit == "Circular" ? Math.Min(width, height) / 2 : 0;
             StageCaption.Text = "Support: " + _support.Name + ", " + _support.WidthMm + " × " + _support.HeightMm + " mm";
         }
         else
@@ -754,11 +706,9 @@ public sealed partial class JobStage : UserControl
             top = _edit.FrameTop;
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
-            radius = _layoutMode && _circularCrop ? Math.Min(width, height) / 2 : 0;
             StageCaption.Text = _readOnly || _layoutMode ? _message : "Drag a handle of the picture outline to scale the picture. Drag the picture to move it under the frame.";
         }
 
-        CropFrame.CornerRadius = new CornerRadius(radius * view);
         CropFrame.Width = width * view;
         CropFrame.Height = height * view;
         Canvas.SetLeft(CropFrame, cx + left * view);
@@ -1496,17 +1446,6 @@ public sealed partial class JobStage : UserControl
     private double FrameCentreX => _edit.FrameLeft + _edit.FrameWidth / 2;
 
     private double FrameCentreY => _edit.FrameTop + _edit.FrameHeight / 2;
-
-    private void Fit_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        Change(edit => edit with { Fit = FitRadios.SelectedIndex == 0 ? "Circular" : "Rectangular" });
-    }
-
-    private void Centring_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        string centring = (CentringBox.SelectedItem as ComboBoxItem)?.Content as string ?? string.Empty;
-        Change(edit => edit with { Centring = centring });
-    }
 
     private void Adjustment_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
