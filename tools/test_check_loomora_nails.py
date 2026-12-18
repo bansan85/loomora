@@ -81,8 +81,8 @@ def check_project(compute=None):
 
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
-class FillsStoredInZoneTest(unittest.TestCase):
-    """Fills that store their nails in the zone and do not read the picture (contracts/nails-format.md, section 1)."""
+class FillsStoredInNailingAreaTest(unittest.TestCase):
+    """Fills that store their nails in the nailing area and do not read the picture (contracts/nails-format.md, section 1)."""
 
     def test_outline_fill_on_photograph_is_accepted(self):
         rep = check_project(compute_json(fill_entry("outline"), "photograph"))
@@ -189,7 +189,7 @@ class ReaderCodesTest(unittest.TestCase):
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
 class OnePictureTest(unittest.TestCase):
-    """A composition refers to one zone and at most one picture (FR-015)."""
+    """A composition refers to one nailing area and at most one picture (FR-015)."""
 
     def test_a_composition_with_a_list_of_pictures_is_refused(self):
         doc = compute_json(fill_entry("outline"))

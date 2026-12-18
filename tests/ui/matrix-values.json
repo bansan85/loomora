@@ -746,31 +746,31 @@
     },
     "frame.exclusions": {
       "class": "unreachable",
-      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+      "detail": "the nailing area controls take another support and a position, not the type and size of an exclusion"
     },
     "frame.exclusions[]": {
       "class": "unreachable",
-      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+      "detail": "the nailing area controls take another support and a position, not the type and size of an exclusion"
     },
     "frame.exclusions[].type": {
       "class": "unreachable",
-      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+      "detail": "the nailing area controls take another support and a position, not the type and size of an exclusion"
     },
     "frame.exclusions[].params": {
       "class": "unreachable",
-      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+      "detail": "the nailing area controls take another support and a position, not the type and size of an exclusion"
     },
     "frame.exclusions[].polyline": {
       "class": "unreachable",
-      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+      "detail": "the nailing area controls take another support and a position, not the type and size of an exclusion"
     },
     "frame.exclusions[].polyline[]": {
       "class": "unreachable",
-      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+      "detail": "the nailing area controls take another support and a position, not the type and size of an exclusion"
     },
     "frame.exclusions[].polyline[][]": {
       "class": "unreachable",
-      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+      "detail": "the nailing area controls take another support and a position, not the type and size of an exclusion"
     },
     "frame.surface": {
       "class": "unreachable",
@@ -834,27 +834,27 @@
     },
     "layout.name": {
       "class": "blocked",
-      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
+      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the nailing area fields of the Nails page are not typed by this matrix yet"
     },
     "layout.frame": {
       "class": "blocked",
-      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
+      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the nailing area fields of the Nails page are not typed by this matrix yet"
     },
     "layout.nail_count": {
       "class": "blocked",
-      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
+      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the nailing area fields of the Nails page are not typed by this matrix yet"
     },
     "layout.x_mm": {
       "class": "blocked",
-      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
+      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the nailing area fields of the Nails page are not typed by this matrix yet"
     },
     "layout.y_mm": {
       "class": "blocked",
-      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
+      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the nailing area fields of the Nails page are not typed by this matrix yet"
     },
     "layout.motif": {
       "class": "blocked",
-      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed by this matrix yet"
+      "detail": "there is no Nail layouts page (spec 011, ADR 0044): the nailing area fields of the Nails page are not typed by this matrix yet"
     },
     "nail.id": {
       "class": "unreachable",

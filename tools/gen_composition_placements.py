@@ -7,12 +7,12 @@ C API: loomora_placement_run, the same call the Windows UI makes), and writes:
   tests/placement/composition/<case>.csv   the nails, as loomora_nails_export writes them (committed)
   tests/placement/composition/cases.json   the cases: parameters, report of each run (committed)
   build/composition-placements/<case>-nails.png     the nails over the picture (not committed)
-  build/composition-placements/<case>-contours.png  the contours of the shape and the layout zone (not committed)
+  build/composition-placements/<case>-contours.png  the contours of the shape and the layout nailing area (not committed)
 
 The request is built the way the UI builds it, so that the results are the ones the application gives:
   - the picture: ImageEditPipeline.LuminanceAsync and BuildTargetAsync (crop, rotation, adjustments, then the
     luminance), through loomora_image_crop_rotate and loomora_image_adjust;
-  - the outline: the support outline; for the outline placement, the zone of the layout (NailsSession.RequestAsync);
+  - the outline: the support outline; for the outline placement, the nailing area of the layout (NailsSession.RequestAsync);
   - the parameters: JobsEntry.PlacementJson and PlacementBackend.WithOffset, plus picture_type when a picture is read.
 Density is not in the matrix: it is greyed for solid shapes (the fill check of the Nails page, photograph only).
 
@@ -236,7 +236,7 @@ def luminance_of(core, target, width, height):
 
 
 class Session:
-    """The composition of a project, its picture, outline and zone, and the editor the core checks names with."""
+    """The composition of a project, its picture, outline and nailing area, and the editor the core checks names with."""
 
     def __init__(self, core, project_path, composition_id=None):
         self.core = core
@@ -262,11 +262,11 @@ class Session:
         self.nail_diameter_mm = layout["nail_diameter_mm"]
         self.max_nails = layout.get("max_nails", 0)
         self.shape = layout["shape"]
-        # The zone belongs to the layout and moves with the composition: it is given at its place on the support
+        # The nailing area belongs to the layout and moves with the composition: it is given at its place on the support
         # (NailsSession.RequestAsync), so its radius is taken from the centre of the support, once moved.
-        zone = core.shape_resolve(self.shape)
-        self.zone = [(x + self.offset[0], y + self.offset[1]) for x, y in zone]
-        self.zone_radius_mm = max(math.hypot(x, y) for x, y in self.zone)
+        nailing_area = core.shape_resolve(self.shape)
+        self.nailing_area = [(x + self.offset[0], y + self.offset[1]) for x, y in nailing_area]
+        self.nailing_area_radius_mm = max(math.hypot(x, y) for x, y in self.nailing_area)
 
         image = json_of(self.entries, "images/%d/image.json" % self.image_id)
         self.picture_type = compute["images"][str(self.image_id)]["adjustments"]["type"]
@@ -318,8 +318,8 @@ class Session:
         core, lib = self.core, self.core.lib
         text = json.dumps(self.params(variant, "Computed nails")).encode("utf-8") + b"\0"
         if variant["placement"] == "outline":
-            # The outline placement runs on the zone of the layout, with no picture (RequestOf).
-            outline = self.zone
+            # The outline placement runs on the nailing area of the layout, with no picture (RequestOf).
+            outline = self.nailing_area
             xs = [x for x, _ in outline]
             ys = [y for _, y in outline]
             width, height = max(xs) - min(xs), max(ys) - min(ys)
@@ -361,7 +361,7 @@ class Session:
 
         size = (int(self.frame_w * scale), int(self.frame_h * scale))
         outline_px = [to_px(p) for p in self.outline]
-        zone_px = [to_px(p) for p in self.zone]
+        nailing_area_px = [to_px(p) for p in self.nailing_area]
         tw, th = self.picture_size
         picture = Image.frombytes("L", (tw, th), self.gray)
 
@@ -377,7 +377,7 @@ class Session:
         nails = picture.resize(size, Image.Resampling.BILINEAR).convert("RGB")
         draw = ImageDraw.Draw(nails)
         draw.polygon(outline_px, outline=(0, 0, 255))
-        draw.polygon(zone_px, outline=(0, 150, 0))
+        draw.polygon(nailing_area_px, outline=(0, 150, 0))
         draw.rectangle(picture_px, outline=(255, 0, 255), width=2)
         # A nail is a 4 px dot (1.2 mm at this scale); a nail outside the picture is orange.
         outside = 0
@@ -401,7 +401,7 @@ class Session:
         contours.paste((0, 0, 0), whole, mask=ring.resize(size, Image.Resampling.NEAREST))
         draw = ImageDraw.Draw(contours)
         draw.polygon(outline_px, outline=(0, 0, 255))
-        draw.polygon(zone_px, outline=(0, 150, 0))
+        draw.polygon(nailing_area_px, outline=(0, 150, 0))
         draw.rectangle(picture_px, outline=(255, 0, 255), width=2)
         contours.save(os.path.join(render_dir, name + "-contours.png"))
 

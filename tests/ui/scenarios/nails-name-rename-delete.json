@@ -10,7 +10,7 @@
     "FR-023: a change of a value after Generate nails (the number of nails, nails.count-number) keeps Generate nails enabled, the Save button being removed",
     "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
     "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-generate)",
-    "Zone 2 (circle, used by 1 composition) is the zone of the new composition, so Generate nails uses a stored zone and no new zone is created"
+    "Nailing area 2 (circle, used by 1 composition) is the nailing area of the new composition, so Generate nails uses a stored nailing area and no new nailing area is created"
   ],
   "files": [
     "nails/nails-project.loomora"
@@ -22,8 +22,8 @@
     {"invoke": "nails.add-button", "timeout_ms": 10000},
     {"set": "nails.support-combo", "value": "Square 50"},
     {"go": "nails.tab-picture"},
-    {"go": "nails.tab-zone"},
-    {"set": "nails.zone-combo", "value": "Zone 2, used by 1 composition"},
+    {"go": "nails.tab-nailing-area"},
+    {"set": "nails.nailing-area-combo", "value": "Nailing area 2, used by 1 composition"},
     {"go": "nails.tab-source"},
     {"set": "nails.image-combo", "value": "Portrait, Photograph"},
     {"invoke": "nails.next-button"},
