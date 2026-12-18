@@ -1875,7 +1875,7 @@ UI_RULES = [
     ("layout.motif*", "blocked", LAYOUT_BLOCKED),
     ("layout.x_mm", "blocked", LAYOUT_BLOCKED),
     ("layout.y_mm", "blocked", LAYOUT_BLOCKED),
-    ("nail.*", "unreachable", "the Nails page has no nail table (the nails come from Generate nails or the table import); "
+    ("nail.*", "unreachable", "the Nails page has no nail table (the nails come from Generate or the table import); "
                               "the 3D fields have no control"),
     ("image.id", "derived", "allocated by the editor"),
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),

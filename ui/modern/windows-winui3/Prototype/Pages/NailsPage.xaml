@@ -6,8 +6,8 @@
     xmlns:local="using:Loomora.WinUI.Prototype">
 
     <!-- The Nails page (spec 012, contracts/nails-page.md). Two views: the list of the nailing areas and the compositions, and the editor of
-         six tabs (Source, Picture, Nailing area, Fill, Options, Generate). The stage shows the support and the picture on every tab, and
-         the nailing area outline from the Nailing area tab on, and the nails of the nailing area on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
+         three tabs (Source, Picture, Nailing area). The stage shows the support, the picture and the nailing area on every tab, and the
+         nails of the nailing area on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
          and the stage stays at the top while the panel scrolls. Narrow: the panel goes under it. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -65,7 +65,7 @@
             </ScrollViewer>
 
             <!-- The editor. Its header (the arrow back to the list, as on the Supports, Images and Spools pages, the description and
-                 the six tabs with Back and Next on their right) is at the top. Below it, the stage and the panel of the chosen tab:
+                 the three tabs with Back and Next on their right) is at the top. Below it, the stage and the panel of the chosen tab:
                  the panel scrolls, the stage does not. -->
             <Grid x:Name="WizardPanel" Visibility="Collapsed" Padding="24,8,24,24" RowSpacing="24">
                 <Grid.RowDefinitions>
@@ -98,18 +98,9 @@
                             <SelectorBarItem x:Name="TabNailingArea" Text="Nailing area" Tag="2"
                                              AutomationProperties.Name="Nailing area"
                                              AutomationProperties.AutomationId="nails.tab-nailing-area" />
-                            <SelectorBarItem x:Name="TabFill" Text="Fill" Tag="3"
-                                             AutomationProperties.Name="Fill"
-                                             AutomationProperties.AutomationId="nails.tab-fill" />
-                            <SelectorBarItem x:Name="TabOptions" Text="Options" Tag="4"
-                                             AutomationProperties.Name="Options"
-                                             AutomationProperties.AutomationId="nails.tab-options" />
-                            <SelectorBarItem x:Name="TabGenerate" Text="Generate" Tag="5"
-                                             AutomationProperties.Name="Generate"
-                                             AutomationProperties.AutomationId="nails.tab-generate" />
                         </SelectorBar>
 
-                        <!-- Back and Next. Back is off on Source. Next is off on Generate, which has no tab after it. -->
+                        <!-- Back and Next. Back is off on Source. Next is off on Nailing area, which has no tab after it. -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                             <Button x:Name="BackButton" Content="Back" Click="Back_Click"
                                     AutomationProperties.Name="Back"
@@ -140,7 +131,7 @@
                                       HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="Rail" Spacing="16" Margin="0,0,12,0">
 
-                            <!-- Source: the support and the image, each a box with its entries. -->
+                            <!-- Source: the support, the image and the name of the composition, each a box with its entries. -->
                             <StackPanel x:Name="SourcePanel" Spacing="8">
                                 <TextBlock Text="Source" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -154,91 +145,108 @@
                                           SelectionChanged="ImageBox_SelectionChanged"
                                           AutomationProperties.Name="Image"
                                           AutomationProperties.AutomationId="nails.image-combo" />
+                                <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition"
+                                         TextChanged="NameBox_TextChanged"
+                                         AutomationProperties.Name="Name of the composition"
+                                         AutomationProperties.HelpText="Required by Generate. At most 256 characters. Unique in the project."
+                                         AutomationProperties.AutomationId="nails.name-box" />
                             </StackPanel>
 
-                            <!-- Picture: the placement, the orientation, the size, the adjustments, the reset. -->
+                            <!-- Picture: the position and the size in one section, the orientation and the adjustments in another. Both are collapsed at first. -->
                             <StackPanel x:Name="PicturePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Picture" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
-                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.5" SpinButtonPlacementMode="Compact"
-                                               ValueChanged="Picture_ValueChanged"
-                                               AutomationProperties.Name="Image x in millimetres"
-                                               AutomationProperties.AutomationId="nails.image-x-number" />
-                                    <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.5" SpinButtonPlacementMode="Compact"
-                                               ValueChanged="Picture_ValueChanged"
-                                               AutomationProperties.Name="Image y in millimetres"
-                                               AutomationProperties.AutomationId="nails.image-y-number" />
-                                </StackPanel>
-                                <TextBlock Text="Orientation" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <Grid ColumnSpacing="8" RowSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Button x:Name="RotateLeftButton" Content="Rotate left" HorizontalAlignment="Stretch"
-                                            Click="RotateLeft_Click"
-                                            AutomationProperties.Name="Rotate left"
-                                            AutomationProperties.AutomationId="nails.rotate-left-button" />
-                                    <Button x:Name="RotateRightButton" Grid.Column="1" Content="Rotate right" HorizontalAlignment="Stretch"
-                                            Click="RotateRight_Click"
-                                            AutomationProperties.Name="Rotate right"
-                                            AutomationProperties.AutomationId="nails.rotate-right-button" />
-                                    <ToggleButton x:Name="MirrorHorizontalToggle" Grid.Row="1" Content="Mirror horizontal"
-                                                  HorizontalAlignment="Stretch" Click="Mirror_Click"
-                                                  AutomationProperties.Name="Mirror horizontal"
-                                                  AutomationProperties.AutomationId="nails.mirror-horizontal-toggle" />
-                                    <ToggleButton x:Name="MirrorVerticalToggle" Grid.Row="1" Grid.Column="1" Content="Mirror vertical"
-                                                  HorizontalAlignment="Stretch" Click="Mirror_Click"
-                                                  AutomationProperties.Name="Mirror vertical"
-                                                  AutomationProperties.AutomationId="nails.mirror-vertical-toggle" />
-                                </Grid>
-                                <Slider x:Name="RotationSlider" Header="Rotation (degrees)" Minimum="-180" Maximum="180" StepFrequency="1"
-                                        Value="0" ValueChanged="Rotation_ValueChanged"
-                                        AutomationProperties.Name="Rotation in degrees"
-                                        AutomationProperties.AutomationId="nails.rotation-slider" />
-                                <Slider x:Name="SizeSlider" Header="Size (%)" Minimum="10" Maximum="300" StepFrequency="1"
-                                        Value="100" ValueChanged="Size_ValueChanged"
-                                        AutomationProperties.Name="Size in percent"
-                                        AutomationProperties.AutomationId="nails.size-slider" />
-                                <TextBlock Text="Adjustments" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
-                                        Value="0" ValueChanged="Adjustment_ValueChanged"
-                                        AutomationProperties.Name="Brightness"
-                                        AutomationProperties.AutomationId="nails.brightness-slider" />
-                                <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" StepFrequency="1"
-                                        Value="0" ValueChanged="Adjustment_ValueChanged"
-                                        AutomationProperties.Name="Contrast"
-                                        AutomationProperties.AutomationId="nails.contrast-slider" />
-                                <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01"
-                                        Value="1" ValueChanged="Adjustment_ValueChanged"
-                                        AutomationProperties.Name="Gamma"
-                                        AutomationProperties.AutomationId="nails.gamma-slider" />
-                                <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
-                                        Value="0" ValueChanged="Adjustment_ValueChanged"
-                                        AutomationProperties.Name="Blur"
-                                        AutomationProperties.AutomationId="nails.blur-slider" />
-                                <CheckBox x:Name="ThresholdCheck" Content="Threshold" Click="Threshold_Click"
-                                          AutomationProperties.AutomationId="nails.threshold-check" />
-                                <Slider x:Name="ThresholdSlider" Minimum="0" Maximum="255" StepFrequency="1"
-                                        Value="128" ValueChanged="Threshold_ValueChanged"
-                                        AutomationProperties.Name="Threshold"
-                                        AutomationProperties.AutomationId="nails.threshold-slider" />
-                                <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click"
-                                          AutomationProperties.AutomationId="nails.grayscale-check" />
-                                <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click"
-                                          AutomationProperties.AutomationId="nails.invert-check" />
-                                <Button x:Name="ResetEditsButton" Content="Reset all edits" Click="ResetEdits_Click"
-                                        AutomationProperties.Name="Reset all edits"
-                                        AutomationProperties.AutomationId="nails.reset-edits-button" />
+                                <Expander Header="Position and size" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          AutomationProperties.Name="Position and size"
+                                          AutomationProperties.AutomationId="nails.picture-position-section">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.5" SpinButtonPlacementMode="Compact"
+                                                       ValueChanged="Picture_ValueChanged"
+                                                       AutomationProperties.Name="Image x in millimetres"
+                                                       AutomationProperties.AutomationId="nails.image-x-number" />
+                                            <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.5" SpinButtonPlacementMode="Compact"
+                                                       ValueChanged="Picture_ValueChanged"
+                                                       AutomationProperties.Name="Image y in millimetres"
+                                                       AutomationProperties.AutomationId="nails.image-y-number" />
+                                        </StackPanel>
+                                        <Slider x:Name="SizeSlider" Header="Size (%)" Minimum="10" Maximum="300" StepFrequency="1"
+                                                Value="100" ValueChanged="Size_ValueChanged"
+                                                AutomationProperties.Name="Size in percent"
+                                                AutomationProperties.AutomationId="nails.size-slider" />
+                                    </StackPanel>
+                                </Expander>
+                                <Expander Header="Orientation and adjustments" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          AutomationProperties.Name="Orientation and adjustments"
+                                          AutomationProperties.AutomationId="nails.picture-adjustments-section">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Orientation" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <Grid ColumnSpacing="8" RowSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Button x:Name="RotateLeftButton" Content="Rotate left" HorizontalAlignment="Stretch"
+                                                    Click="RotateLeft_Click"
+                                                    AutomationProperties.Name="Rotate left"
+                                                    AutomationProperties.AutomationId="nails.rotate-left-button" />
+                                            <Button x:Name="RotateRightButton" Grid.Column="1" Content="Rotate right" HorizontalAlignment="Stretch"
+                                                    Click="RotateRight_Click"
+                                                    AutomationProperties.Name="Rotate right"
+                                                    AutomationProperties.AutomationId="nails.rotate-right-button" />
+                                            <ToggleButton x:Name="MirrorHorizontalToggle" Grid.Row="1" Content="Mirror horizontal"
+                                                          HorizontalAlignment="Stretch" Click="Mirror_Click"
+                                                          AutomationProperties.Name="Mirror horizontal"
+                                                          AutomationProperties.AutomationId="nails.mirror-horizontal-toggle" />
+                                            <ToggleButton x:Name="MirrorVerticalToggle" Grid.Row="1" Grid.Column="1" Content="Mirror vertical"
+                                                          HorizontalAlignment="Stretch" Click="Mirror_Click"
+                                                          AutomationProperties.Name="Mirror vertical"
+                                                          AutomationProperties.AutomationId="nails.mirror-vertical-toggle" />
+                                        </Grid>
+                                        <Slider x:Name="RotationSlider" Header="Rotation (degrees)" Minimum="-180" Maximum="180" StepFrequency="1"
+                                                Value="0" ValueChanged="Rotation_ValueChanged"
+                                                AutomationProperties.Name="Rotation in degrees"
+                                                AutomationProperties.AutomationId="nails.rotation-slider" />
+                                        <TextBlock Text="Adjustments" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
+                                                Value="0" ValueChanged="Adjustment_ValueChanged"
+                                                AutomationProperties.Name="Brightness"
+                                                AutomationProperties.AutomationId="nails.brightness-slider" />
+                                        <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" StepFrequency="1"
+                                                Value="0" ValueChanged="Adjustment_ValueChanged"
+                                                AutomationProperties.Name="Contrast"
+                                                AutomationProperties.AutomationId="nails.contrast-slider" />
+                                        <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01"
+                                                Value="1" ValueChanged="Adjustment_ValueChanged"
+                                                AutomationProperties.Name="Gamma"
+                                                AutomationProperties.AutomationId="nails.gamma-slider" />
+                                        <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
+                                                Value="0" ValueChanged="Adjustment_ValueChanged"
+                                                AutomationProperties.Name="Blur"
+                                                AutomationProperties.AutomationId="nails.blur-slider" />
+                                        <CheckBox x:Name="ThresholdCheck" Content="Threshold" Click="Threshold_Click"
+                                                  AutomationProperties.AutomationId="nails.threshold-check" />
+                                        <Slider x:Name="ThresholdSlider" Minimum="0" Maximum="255" StepFrequency="1"
+                                                Value="128" ValueChanged="Threshold_ValueChanged"
+                                                AutomationProperties.Name="Threshold"
+                                                AutomationProperties.AutomationId="nails.threshold-slider" />
+                                        <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click"
+                                                  AutomationProperties.AutomationId="nails.grayscale-check" />
+                                        <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click"
+                                                  AutomationProperties.AutomationId="nails.invert-check" />
+                                        <Button x:Name="ResetEditsButton" Content="Reset all edits" Click="ResetEdits_Click"
+                                                AutomationProperties.Name="Reset all edits"
+                                                AutomationProperties.AutomationId="nails.reset-edits-button" />
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
 
                             <!-- Nailing area: the nailing area chosen in one dropdown (New nailing area, the stored nailing areas, a separator and the shapes), the stored nailing area note, and the sizes and the
-                                 offset of a new nailing area. -->
+                                 offset of a new nailing area. Then the fill and the options of the nails, and Generate with its report and the actions of a saved composition. -->
                             <StackPanel x:Name="NailingAreaPanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Nailing area" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -277,12 +285,8 @@
                                                AutomationProperties.Name="Nailing area y offset in millimetres"
                                                AutomationProperties.AutomationId="nails.nailing-area-offset-y-number" />
                                 </StackPanel>
-                            </StackPanel>
-
-                            <!-- Fill: the six fills, and the sub-options of the chosen one. -->
-                            <StackPanel x:Name="FillPanel" Spacing="8" Visibility="Collapsed">
-                                <TextBlock Text="Fill" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                           AutomationProperties.HeadingLevel="Level2" />
+                                <!-- Fill: the six fills, and the sub-options of the chosen one. -->
+                                <TextBlock Text="Fill" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                 <ComboBox x:Name="FillBox" HorizontalAlignment="Stretch"
                                           SelectionChanged="FillBox_SelectionChanged"
                                           AutomationProperties.Name="Fill"
@@ -321,12 +325,8 @@
                                            SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged" Visibility="Collapsed"
                                            AutomationProperties.Name="Grid spacing in millimetres"
                                            AutomationProperties.AutomationId="nails.grid-spacing-number" />
-                            </StackPanel>
-
-                            <!-- Options: the number of nails, the nail diameter and the minimum distance. The core gives the ranges. -->
-                            <StackPanel x:Name="OptionsPanel" Spacing="8" Visibility="Collapsed">
-                                <TextBlock Text="Options" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                           AutomationProperties.HeadingLevel="Level2" />
+                                <!-- Options: the number of nails, the nail diameter and the minimum distance. The core gives the ranges. -->
+                                <TextBlock Text="Options" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                 <NumberBox x:Name="CountBox" Header="Number of nails" Width="200" Value="500" SmallChange="1" LargeChange="100"
                                            SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
                                            AutomationProperties.Name="Number of nails"
@@ -340,22 +340,10 @@
                                            SpinButtonPlacementMode="Compact" ValueChanged="Number_ValueChanged"
                                            AutomationProperties.Name="Minimum distance in millimetres"
                                            AutomationProperties.AutomationId="nails.min-distance-number" />
-                            </StackPanel>
-
-                            <!-- Generate: the name, the storage note, Generate nails (it saves the composition first, then shows the report), and for a saved composition
-                                 Rename and Delete composition. -->
-                            <StackPanel x:Name="GeneratePanel" Spacing="8" Visibility="Collapsed">
-                                <TextBlock Text="Generate" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                           AutomationProperties.HeadingLevel="Level2" />
-                                <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition"
-                                         TextChanged="NameBox_TextChanged"
-                                         AutomationProperties.Name="Name of the composition"
-                                         AutomationProperties.HelpText="Required by Generate nails. At most 256 characters. Unique in the project."
-                                         AutomationProperties.AutomationId="nails.name-box" />
                                 <TextBlock x:Name="StorageText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="nails.storage-text" />
-                                <Button x:Name="GenerateButton" Content="Generate nails" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="Generate_Click"
-                                        AutomationProperties.Name="Generate nails"
+                                <Button x:Name="GenerateButton" Content="Generate" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Click="Generate_Click"
+                                        AutomationProperties.Name="Generate"
                                         AutomationProperties.AutomationId="nails.generate-button" />
                                 <TextBlock x:Name="ReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                            AutomationProperties.AutomationId="nails.report-text" />

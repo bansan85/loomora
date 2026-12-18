@@ -1,5 +1,5 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
-// of each nailing area shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the nailing area outline by tab, the keys of the Nailing area dropdown,
+// of each nailing area shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the tabs of the editor, the keys of the Nailing area dropdown,
 // and the threshold of the picture. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -21,7 +21,7 @@ internal static class NailsPageSelfTest
         CheckIconNails(failures);
         CheckStageOrientation(failures);
         CheckDefaultName(failures);
-        CheckNailingAreaOutline(failures);
+        CheckTabs(failures);
         CheckNailingAreaBoxKeys(failures);
         CheckThreshold(failures);
     }
@@ -131,22 +131,20 @@ internal static class NailsPageSelfTest
 
     private static void CheckBackEnablement(List<string> failures)
     {
-        Expect(failures, !NailsPage.CanGoBack(true, false, NailsPage.Tab.Source), "Back must be disabled on the Source step");
-        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.NailingArea), "Back must be enabled on the Nailing area step");
-        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Generate), "Back must be enabled on the Generate step");
         Expect(failures, !NailsPage.CanGoBack(true, true, NailsPage.Tab.NailingArea), "Back must be disabled while a run or a save is pending");
         Expect(failures, !NailsPage.CanGoBack(false, false, NailsPage.Tab.NailingArea), "Back must be disabled when no composition is open");
     }
 
-    // The nailing area outline is drawn from the Nailing area tab on: Nailing area, Fill, Options and Generate show it, Source and Picture do not.
-    private static void CheckNailingAreaOutline(List<string> failures)
+    // The tabs of the editor are Source, Picture and Nailing area, in this order. Back is off on Source and on for the two other tabs.
+    private static void CheckTabs(List<string> failures)
     {
-        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.NailingArea), "the nailing area outline must be drawn on the Nailing area tab");
-        Expect(failures, !NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Source), "the nailing area outline must not be drawn on Source");
-        Expect(failures, !NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Picture), "the nailing area outline must not be drawn on the Picture tab");
-        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Fill), "the nailing area outline must be drawn on the Fill tab");
-        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Options), "the nailing area outline must be drawn on the Options tab");
-        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Generate), "the nailing area outline must be drawn on the Generate tab");
+        NailsPage.Tab[] tabs = Enum.GetValues<NailsPage.Tab>();
+        Expect(failures, tabs.SequenceEqual(new[] { NailsPage.Tab.Source, NailsPage.Tab.Picture, NailsPage.Tab.NailingArea }),
+               "the tabs of the editor must be Source, Picture and Nailing area, in this order");
+        Expect(failures, tabs[^1] == NailsPage.Tab.NailingArea, "no tab must come after Nailing area");
+        Expect(failures, !NailsPage.CanGoBack(true, false, NailsPage.Tab.Source), "Back must be disabled on the Source tab");
+        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Picture), "Back must be enabled on the Picture tab");
+        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.NailingArea), "Back must be enabled on the Nailing area tab");
     }
 
     // The Nailing area dropdown lists New nailing area, then every stored nailing area of the support (no nailing area depends on the picture content, so none is

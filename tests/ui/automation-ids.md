@@ -255,7 +255,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 
 ## Nails (`nails.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.*.cs`. The contract is `specs/012-nails-page-interface/contracts/nails-page.md` (spec 012, which replaces the five-step wizard of spec 011). The page keeps its lists of compositions and nailing areas, and its `+` button opens the editor on a new composition. The editor has six tabs, Source, Nailing area, Picture, Fill, Options and Generate, and the stage of the Job stage section stays on every tab. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the editor, on the Source tab, with every tab enabled. The entries of the combo boxes and the radio buttons of a group are chosen by their accessible name, through the id of their control (see the note at the top of this file).
+Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.*.cs`. The contract is `specs/012-nails-page-interface/contracts/nails-page.md` (spec 012, which replaces the five-step wizard of spec 011). The page keeps its lists of compositions and nailing areas, and its `+` button opens the editor on a new composition. The editor has three tabs, Source, Picture and Nailing area. The stage draws the nailing area outline on every tab, and the nails on the tabs after Source. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the editor, on the Source tab, with every tab enabled. The entries of the combo boxes and the radio buttons of a group are chosen by their accessible name, through the id of their control (see the note at the top of this file).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -263,10 +263,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ListView of the compositions | `nails.composition-list` | List | Compositions (name, support, nailing area, picture, fill, storage) |
 | ListView of the nailing areas | `nails.nailing-area-list` | List | Nailing areas (name, support, offset, number of compositions that use the nailing area) |
 | Button "Delete nailing area" (under the list of nailing areas) | `nails.nailing-area-delete-button` | Button | Delete nailing area (refused while a composition uses the nailing area) |
-| SelectorBar, six items in this order | `nails.tab-source`, `nails.tab-picture`, `nails.tab-nailing-area`, `nails.tab-fill`, `nails.tab-options`, `nails.tab-generate` | SelectorBarItem | Source, Picture, Nailing area, Fill, Options, Generate. Enabled once the tab is reached (all of them on a saved composition) |
+| SelectorBar, three items in this order | `nails.tab-source`, `nails.tab-picture`, `nails.tab-nailing-area` | SelectorBarItem | Source, Picture, Nailing area. Enabled once the tab is reached (all of them on a saved composition) |
 | Button "Back to the nails" (above the tabs) | `nails.back-to-the-nails-button` | Button | Returns to the list of the compositions and nailing areas, from any tab |
 | Button "Back" (right of the tabs) | `nails.back-button` | Button | Back: the tab before. Off on Source |
-| Button "Next" | `nails.next-button` | Button | Next: the tab after |
+| Button "Next" | `nails.next-button` | Button | Next: the tab after. Off on Nailing area |
 | ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
 | ComboBox (Nailing area) | `nails.nailing-area-combo` | ComboBox | Nailing area: New nailing area first, then the stored nailing areas of the support (each with its thumbnail and its use, used by N compositions), a separator (disabled, not a choice), then the shapes of a new nailing area with their thumbnails (CSV coordinates disabled). A new nailing area shows its shape |
 | ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail and its name |
@@ -275,6 +275,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | NumberBox (Nailing area) | `nails.nailing-area-diameter-number`, `nails.nailing-area-side-number`, `nails.nailing-area-width-number`, `nails.nailing-area-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
 | NumberBox (Nailing area) | `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
 | TextBlock (Nailing area) | `nails.nailing-area-note-text` | Text | Note on the nailing area: no text for a new nailing area (the note is hidden), or "Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored nailing area (the names are those of the nailing area and its compositions) |
+| Expander "Position and size" | `nails.picture-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls) |
+| Expander "Orientation and adjustments" | `nails.picture-adjustments-section` | Group | Orientation and adjustments (collapsed by default: invoke it to show the controls) |
 | NumberBox (Picture) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
 | Button (Picture) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
 | ToggleButton (Picture) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
@@ -282,18 +284,18 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Slider (Picture) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
 | CheckBox (Picture) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
 | Button (Picture) | `nails.reset-edits-button` | Button | Reset all edits |
-| ComboBox (Fill) | `nails.fill-combo` | ComboBox | Fill: Outline, Grid, Edge, Density, Motif, Grid following the contours, each with its thumbnail and its name. A disabled fill gives its reason as help text |
-| ComboBoxItem entries (Fill) | `nails.fill-outline`, `nails.fill-grid`, `nails.fill-edge`, `nails.fill-density`, `nails.fill-motif`, `nails.fill-mesh` (Grid following the contours) | ComboBoxItem | The fill's name. A disabled fill gives its reason as help text |
-| RadioButtons (Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
-| RadioButtons (Fill) | `nails.motif-radio` | RadioButtons | Motif pattern: Hatching, Triangulation |
-| RadioButton entries (Fill) | `nails.density-blue-noise-radio`, `nails.density-voronoi-radio`, `nails.density-poisson-radio`, `nails.motif-hatching-radio`, `nails.motif-triangulation-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling. Motif: Hatching, Triangulation |
-| NumberBox (Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
-| NumberBox (Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
-| TextBox (Generate) | `nails.name-box` | TextBox | Name of the composition, required by Generate nails |
-| TextBlock (Generate) | `nails.storage-text` | Text | Storage note of the fill |
-| Button "Generate nails" (Generate) | `nails.generate-button` | Button | Generate nails: saves the composition first, then runs its fill and shows the report. A run that creates the first composition of the project opens Compute path |
+| ComboBox (Nailing area, Fill) | `nails.fill-combo` | ComboBox | Fill: Outline, Grid, Edge, Density, Motif, Grid following the contours, each with its thumbnail and its name. A disabled fill gives its reason as help text |
+| ComboBoxItem entries (Nailing area, Fill) | `nails.fill-outline`, `nails.fill-grid`, `nails.fill-edge`, `nails.fill-density`, `nails.fill-motif`, `nails.fill-mesh` (Grid following the contours) | ComboBoxItem | The fill's name. A disabled fill gives its reason as help text |
+| RadioButtons (Nailing area, Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
+| RadioButtons (Nailing area, Fill) | `nails.motif-radio` | RadioButtons | Motif pattern: Hatching, Triangulation |
+| RadioButton entries (Nailing area, Fill) | `nails.density-blue-noise-radio`, `nails.density-voronoi-radio`, `nails.density-poisson-radio`, `nails.motif-hatching-radio`, `nails.motif-triangulation-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling. Motif: Hatching, Triangulation |
+| NumberBox (Nailing area, Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
+| NumberBox (Nailing area, Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
+| TextBox (Source) | `nails.name-box` | TextBox | Name of the composition (header Name), required by Generate |
+| TextBlock (Nailing area) | `nails.storage-text` | Text | Storage note of the fill |
+| Button "Generate" (Nailing area) | `nails.generate-button` | Button | Generate: saves the composition first, then runs its fill and shows the report. A run that creates the first composition of the project opens Compute path |
 | Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
-| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, or of a refused Generate nails (the name, the save or the run), shown beside the control that caused it. It also shows the notice of a fill set to Outline and the message Composition saved |
+| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, or of a refused Generate (the name, the save or the run), shown beside the control that caused it. It also shows the notice of a fill set to Outline and the message Composition saved |
 | TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
 
 ## Compute path (`compute.`)

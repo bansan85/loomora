@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Nails page interface (six tabs, dropdowns, picture edits)
+# Specification Quality Checklist: Nails page interface (three tabs, dropdowns, picture edits)
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-12

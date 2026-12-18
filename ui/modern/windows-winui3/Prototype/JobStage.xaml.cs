@@ -170,20 +170,23 @@ public sealed partial class JobStage : UserControl
     }
 
     // Fills the support with its colour: the frame's background, "#rrggbb"; white when the text is not one (the core's default).
-    // The outline takes SupportStore.OutlineBrush of that colour, so it reads on the fill. The fill is drawn behind the picture
-    // (LayoutMode only). A page that does not call this draws no fill and the accent outline.
+    // The outline takes DrawingStyle.SupportOutlineBrush of that colour, so it reads on the fill. The fill is drawn behind the
+    // picture (LayoutMode only). A page that does not call this draws no fill and the default outline (SupportOutlineDefault).
     public void SetSupportColour(string? hex)
     {
         Windows.UI.Color colour = ColourOf(hex) ?? Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
         SupportFill.Fill = new SolidColorBrush(colour);
-        SupportPath.Stroke = SupportStore.OutlineBrush(colour);
+        SupportPath.Stroke = DrawingStyle.SupportOutlineBrush(colour);
     }
 
-    // The lines and colours of the drawings, from DrawingStyle, the same on every page. The support keeps the accent colour of
-    // the theme (set in the XAML); the crop frame of the Compute path is the support, so it has the same line.
+    // The lines and colours of the drawings, from DrawingStyle, the same on every page. The support outline keeps the default
+    // brush until SetSupportColour gives it the brush of its fill. The crop frame of a job is the support's frame, so it
+    // has the same line.
     private void ApplyDrawingStyle()
     {
+        SupportPath.Stroke = DrawingStyle.SupportOutlineDefault;
         SupportPath.StrokeThickness = DrawingStyle.SupportThickness;
+        CropFrame.BorderBrush = DrawingStyle.SupportOutlineDefault;
         CropFrame.BorderThickness = new Thickness(DrawingStyle.SupportThickness);
         NailingAreaPath.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
         NailingAreaPath.StrokeThickness = DrawingStyle.ShapeThickness;

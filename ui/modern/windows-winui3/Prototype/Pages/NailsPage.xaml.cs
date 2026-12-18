@@ -1,5 +1,5 @@
 // The Nails page (spec 012, contracts/nails-page.md): the list of the nailing areas and the compositions of the project, and the editor of
-// six tabs (Source, Picture, Nailing area, Fill, Options, Generate). The page holds no rule of placement or storage: the fills, their
+// three tabs (Source, Picture, Nailing area). The page holds no rule of placement or storage: the fills, their
 // refusals and their storage come from NailsSession, and the names and the ranges from the core. This file holds the list, the
 // tabs and the state. NailsPage.Source.cs, NailsPage.NailingArea.cs and NailsPage.Picture.cs hold the tabs of their names. NailsPage.Fills.cs
 // holds the fill, the options, the run (which saves the composition first) and the rename. NailsPage.Stage.cs draws the stage.
@@ -25,7 +25,7 @@ public sealed partial class NailsPage : Page, IAddTab
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string NumbersNeeded = "Type a number in every field of the editor.";
     private const string NoSupport = "Choose a support first.";
-    private const string NoFill = "Choose a fill in the Fill tab.";
+    private const string NoFill = "Choose a fill in the Nailing area tab.";
     private const string NewNailingAreaName = "Nailing area";
     private const double TwoColumnsMinWidth = 960;
     private const double RailWidth = 340;
@@ -36,9 +36,6 @@ public sealed partial class NailsPage : Page, IAddTab
         Source,
         Picture,
         NailingArea,
-        Fill,
-        Options,
-        Generate,
     }
 
     private static ProjectSession Session => ProjectState.Session;
@@ -89,7 +86,7 @@ public sealed partial class NailsPage : Page, IAddTab
     // The threshold of the picture: null while its check is off.
     private int? _threshold;
 
-    // True when Generate nails has succeeded for the values shown. Any value change but the name clears it.
+    // True when Generate has succeeded for the values shown. Any value change but the name clears it.
     private bool _generated;
 
     // The seed of the composition: drawn for a new one, read from a stored one (ADR 0034). Runs and saves send it unchanged.
@@ -243,7 +240,7 @@ public sealed partial class NailsPage : Page, IAddTab
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
 
-    // The first-run flow starts the + action on the Picture view (IAddTab): the new composition takes the only picture
+    // The first-run flow starts the + action on the Source tab (IAddTab): the new composition takes the only picture
     // of the project, when there is one, and the only support is the first one, as StartNew chooses it.
     public Task StartAddAsync()
     {
@@ -254,7 +251,7 @@ public sealed partial class NailsPage : Page, IAddTab
             Quietly(() => SelectEntry(ImageBox, picture));
             ChooseImage(picture);
         }
-        GoTo(Tab.Picture);
+        GoTo(Tab.Source);
         return Task.CompletedTask;
     }
 
@@ -331,7 +328,7 @@ public sealed partial class NailsPage : Page, IAddTab
     {
         _wizardOpen = true;
         _tab = Tab.Source;
-        _reached = saved ? (int)Tab.Generate : (int)Tab.Source;
+        _reached = saved ? (int)Tab.NailingArea : (int)Tab.Source;
         _generated = false;
         _runNails = null;
         ShowRefusal(null);
@@ -353,9 +350,6 @@ public sealed partial class NailsPage : Page, IAddTab
     // Back is off on the first tab: the list is reached by the arrow above the tabs.
     internal static bool CanGoBack(bool wizardOpen, bool busy, Tab tab) => wizardOpen && !busy && tab != Tab.Source;
 
-    // The stage draws the nailing area outline from the Nailing area tab on: the Source and Picture tabs show none.
-    internal static bool ShowsNailingAreaOutline(Tab tab) => tab >= Tab.NailingArea;
-
     private void Back_Click(object sender, RoutedEventArgs e)
     {
         if (CanGoBack(_wizardOpen, _busy, _tab))
@@ -367,7 +361,7 @@ public sealed partial class NailsPage : Page, IAddTab
 
     private void Next_Click(object sender, RoutedEventArgs e)
     {
-        if (_tab != Tab.Generate)
+        if (_tab != Tab.NailingArea)
             GoTo(_tab + 1);
     }
 
@@ -381,8 +375,8 @@ public sealed partial class NailsPage : Page, IAddTab
     // Shows a tab. The tab reached is the furthest one the person has shown, so the tab after it becomes enabled.
     private void GoTo(Tab tab)
     {
-        // The stage draws the nails on the tabs after Source, and the nailing area outline from the Nailing area tab on.
-        bool stageChanged = (tab == Tab.Source) != (_tab == Tab.Source) || ShowsNailingAreaOutline(tab) != ShowsNailingAreaOutline(_tab);
+        // The stage draws the nails on the tabs after Source. The nailing area outline is drawn on every tab.
+        bool stageChanged = (tab == Tab.Source) != (_tab == Tab.Source);
         _tab = tab;
         _reached = Math.Max(_reached, (int)tab);
         if (stageChanged)
@@ -447,9 +441,6 @@ public sealed partial class NailsPage : Page, IAddTab
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
         NailingAreaPanel.Visibility = VisibleIf(_tab == Tab.NailingArea);
         PicturePanel.Visibility = VisibleIf(_tab == Tab.Picture);
-        FillPanel.Visibility = VisibleIf(_tab == Tab.Fill);
-        OptionsPanel.Visibility = VisibleIf(_tab == Tab.Options);
-        GeneratePanel.Visibility = VisibleIf(_tab == Tab.Generate);
         ShowTabBar();
         string? problem = RunProblem();
         GenerateButton.IsEnabled = _wizardOpen && !_busy && problem == null;
@@ -459,7 +450,7 @@ public sealed partial class NailsPage : Page, IAddTab
         DeleteButton.IsEnabled = !_busy;
         BackButton.IsEnabled = CanGoBack(_wizardOpen, _busy, _tab);
         BackToListButton.IsEnabled = _wizardOpen && !_busy;
-        NextButton.IsEnabled = _wizardOpen && !_busy && _tab != Tab.Generate;
+        NextButton.IsEnabled = _wizardOpen && !_busy && _tab != Tab.NailingArea;
         AddButton.IsEnabled = !_busy && !_wizardOpen && Session.HasProject;
         DeleteNailingAreaButton.IsEnabled = !_busy && !_wizardOpen && NailingAreaList.SelectedItem is NailsRow;
         StorageText.Text = StorageNote(_fill);
@@ -469,7 +460,7 @@ public sealed partial class NailsPage : Page, IAddTab
     // gives its reason as help text (SC-004).
     private void ShowTabBar()
     {
-        SelectorBarItem[] tabs = { TabSource, TabPicture, TabNailingArea, TabFill, TabOptions, TabGenerate };
+        SelectorBarItem[] tabs = { TabSource, TabPicture, TabNailingArea };
         Quietly(() =>
         {
             for (int i = 0; i < tabs.Length; i++)
@@ -482,7 +473,7 @@ public sealed partial class NailsPage : Page, IAddTab
         });
     }
 
-    private static readonly string[] TabNames = { "Source", "Picture", "Nailing area", "Fill", "Options", "Generate" };
+    private static readonly string[] TabNames = { "Source", "Picture", "Nailing area" };
 
     // The reason a tab is disabled: no composition is open, or the tab before it has not been reached.
     private string TabReason(int index) =>

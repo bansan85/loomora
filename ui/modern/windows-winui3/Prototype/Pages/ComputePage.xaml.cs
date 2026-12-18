@@ -1144,7 +1144,10 @@ public sealed partial class ComputePage : Page
     {
         int ticket = ++_previewTicket;
         CompositionParams? composition = SelectedComposition;
-        await CompositionStage.ShowAsync(PathStage, Session, composition == null ? null : FrameOf(composition),
+        FrameInfo? frame = composition == null ? null : FrameOf(composition);
+        // The stage takes the colour of the support first: its fill and its outline (DrawingStyle) are then those of the Nails stage.
+        PathStage.SetSupportColour(frame?.Background);
+        await CompositionStage.ShowAsync(PathStage, Session, frame,
                                          composition == null ? null : LayoutOf(composition),
                                          composition == null ? null : ImageOf(composition), composition,
                                          () => ticket == _previewTicket);

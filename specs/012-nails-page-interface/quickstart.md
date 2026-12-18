@@ -24,27 +24,28 @@ Run each one in order. The expected result comes from the user stories of spec.m
    - Check that CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version.
 
 3. **Picture edits (User Story 3)**
-   - With No picture, open the Picture tab. Expect every picture control disabled.
-   - Pick a picture. Click Rotate left. Expect the stage picture to turn and the rotation to read -90 degrees.
+   - With No picture, open the Picture tab. Expect the two groups, Position and size and Orientation and adjustments, collapsed. Open each group: expect every picture control disabled.
+   - Pick a picture on the Source tab. On the Picture tab, open Orientation and adjustments and click Rotate left. Expect the stage picture to turn and the rotation to read -90 degrees.
    - Move Brightness. Expect the stage picture to change while the slider moves.
    - Choose Reset all edits. Expect the position, orientation, size and adjustments to return to their defaults.
 
 4. **Fill dropdown (User Story 4)**
-   - With a photograph, open the Fill dropdown. Expect Motif and Grid following the contours disabled, with the reason "Needs solid shapes".
-   - With solid shapes, choose Motif. Change the picture to a photograph. Expect the fill to become Outline and the notice "Fill set to Outline. Motif needs solid shapes."
+   - With a photograph, open the Fill dropdown on the Nailing area tab. Expect Motif and Grid following the contours disabled, with the reason "Needs solid shapes".
+   - With solid shapes, choose Motif. On the Source tab, change the Image to a photograph. Expect the fill to become Outline and the notice "Fill set to Outline. Motif needs solid shapes."
 
 5. **Tabs (User Story 5)**
    - Open a new composition. Expect Picture enabled and the later tabs disabled.
-   - Use Next to reach Generate. Use Back to return to Options.
-   - Generate nails, then change a value. Expect the report to clear, and the stage to stop showing the nails of the run.
+   - On Source and Picture, expect the nailing area outline on the stage.
+   - Use Next to reach Nailing area. Use Back to return to Picture.
+   - Press Generate, then change a value. Expect the report to clear, and the stage to stop showing the nails of the run.
 
 6. **Stored nailing area (User Story 6)**
    - Pick Nailing area 1 on Support A and open the Nailing area tab. Expect no editable shape or size control, and a note that names Nailing area 1 and its two compositions.
 
 7. **Name, rename and delete (User Story 7)**
-   - Clear the name, then press Generate nails. Expect no run and the message that the name is missing.
-   - Enter the name of another composition of the project, then press Generate nails. Expect the run refused with the message that the name is already used.
-   - Enter a new name and press Generate nails, which saves the composition. Rename the composition, then delete it. Expect the list to show each change.
+   - On Source, clear the name. On Nailing area, press Generate. Expect no run and the message that the name is missing.
+   - On Source, enter the name of another composition of the project. On Nailing area, press Generate. Expect the run refused with the message that the name is already used.
+   - On Source, enter a new name, then press Generate on Nailing area, which saves the composition. Rename the composition, then delete it, both on Nailing area. Expect the list to show each change.
 
 ## Expected results when the checks are run
 

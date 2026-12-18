@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.UI;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -26,16 +25,16 @@ internal static class PlacementIcons
     private const double NailRadius = 1.6;
 
     // Draws the icon of a placement index (the order of the radio buttons) in the canvas of its icon: the support, the
-    // shape and the nails. The support takes the accent colour of the theme, the nails the orange of the layout shape
-    // (DrawingStyle.ShapeColor); the shape keeps black.
+    // shape and the nails. The support has no fill here, so its outline is the default one of DrawingStyle. The nails take the
+    // orange of the layout shape (DrawingStyle.ShapeColor). The shape keeps black.
     public static void Fill(Canvas icon, int placement)
     {
         icon.Children.Clear();
         icon.Children.Add(new Path
         {
             Data = new RectangleGeometry { Rect = new Rect(Left, Top, Side, Side) },
-            Stroke = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"],
-            StrokeThickness = 1,
+            Stroke = DrawingStyle.SupportOutlineDefault,
+            StrokeThickness = DrawingStyle.SupportThickness,
         });
         icon.Children.Add(new Path
         {

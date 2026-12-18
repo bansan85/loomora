@@ -10,8 +10,8 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 
 | Row | Requirement | Proof |
 |---|---|---|
-| FR-001 | Six tabs in order, Next and Back, saved composition opens on Source | UI: `nails-tabs`, `nails-saved-and-names` (new), `a11y-names` (tab order) |
-| FR-002 | Stage visible on every tab | UI: `nails-tabs` (stage zoom text on each tab). The stage content is an **owner** check (quickstart) |
+| FR-001 | Three tabs in order, Next and Back, saved composition opens on Source. First spool validated opens the page on Source | UI: `nails-tabs`, `nails-saved-and-names` (new), `a11y-names` (tab order). The first-spool opening has no scenario: **gap** |
+| FR-002 | Stage visible on every tab, nailing area outline on every tab | UI: `nails-tabs` (stage zoom text on each tab). The stage content and the outline are an **owner** check (quickstart) |
 | FR-003 | Support dropdown with the nailing area count of each support | UI: `nails-source-dropdowns` |
 | FR-004 | Nailing area dropdown on the Nailing area tab: New nailing area first, stored nailing areas with shape and use count, separator, shapes | UI: `nails-source-dropdowns`, `nails-stored-nailing-area`. Thumbnail drawing is an **owner** check |
 | FR-005 | Support change resets the nailing area to New nailing area | UI: `nails-source-dropdowns`, `nails-build-new-nailing-area` (new) |
@@ -20,7 +20,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-008 | Size fields follow the shape | UI: `nails-nailing-area-shapes` |
 | FR-009 | Core accepts a nailing area of each shape, nails inside the outline | Core: `core/tests/shape/test_nailing_area_nails_inside_outline.cpp`, `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
 | FR-010 | Stored nailing area read only, name and use count | UI: `nails-stored-nailing-area` |
-| FR-011 | Picture controls in the order given | UI: `nails-picture-edits` (presence). The order is an **owner** check |
+| FR-011 | Picture tab: two groups, collapsed by default, with their controls | UI: `nails-picture-edits` (presence). The collapsed state of the groups is an **owner** check |
 | FR-012 | Rotate left and right by 90 degrees, mirror toggles | UI: `nails-picture-edits` |
 | FR-013, FR-014 | Not used: no crop to the support, no centring | none |
 | FR-015 | Adjustments, and each slider redraws the stage while dragged | UI: `nails-picture-edits` (sliders). The continuous redraw is an **owner** check, and its timing is the benchmark of T008 (not run in this task). **gap** for the drag itself |
@@ -28,11 +28,11 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-017 | Picture controls disabled while No picture is chosen | UI: `nails-picture-edits` |
 | FR-018 | Fill dropdown of six fills, disabled fills show the reason | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp`, `core/tests/placement/test_c_api_fill.cpp` (reason "needs solid shapes"). Thumbnails are letter tiles (deviation Q16, recorded in the report) |
 | FR-019 | Fill falls back to Outline with the notice | UI: `nails-fill-dropdown` (notice "Fill set to Outline. Motif needs solid shapes."). Core: `core/tests/placement/test_fill_rules.cpp` |
-| FR-020 | Sub-options of the chosen fill on the Fill tab | UI: `nails-fill-dropdown` |
-| FR-021 | Options: count 5 to 100,000 default 500, diameter, minimum distance | UI: `nails-tabs` (default 500). The range is the rule of spec 005 (unchanged), tested by the spec 005 tests of `core/tests/placement/` |
-| FR-022 | Generate tab: Name field, storage note, Generate nails, report | UI: `nails-name-rename-delete` (name missing), `nails-build-new-nailing-area` (generate, name). Core: `core/tests/format/test_composition_name.cpp` (empty name). The storage note is an **owner** check |
-| FR-023 | No Save button: Generate nails saves first, a missing or duplicate name stops the run, change clears the report | UI: `nails-name-rename-delete`. Core: `core/tests/format/test_composition_name.cpp` (6 tests), `core/tests/jobs/test_jobs.cpp` (code `composition.duplicate_name`) |
-| FR-024 | Rename and Delete in the editor | UI: `nails-name-rename-delete`. Core: `test_composition_rename_to_stored_name_is_refused` in `core/tests/format/test_composition_name.cpp` |
+| FR-020 | Sub-options of the chosen fill under the Fill dropdown, on the Nailing area tab | UI: `nails-fill-dropdown` |
+| FR-021 | Options section of the Nailing area tab: count 5 to 100,000 default 500, diameter, minimum distance | UI: `nails-tabs` (default 500). The range is the rule of spec 005 (unchanged), tested by the spec 005 tests of `core/tests/placement/` |
+| FR-022 | Name field on Source. Nailing area tab: storage note, Generate, report | UI: `nails-name-rename-delete` (name missing), `nails-build-new-nailing-area` (generate, name). Core: `core/tests/format/test_composition_name.cpp` (empty name). The storage note is an **owner** check |
+| FR-023 | No Save button: Generate saves first, a missing or duplicate name stops the run, change clears the report | UI: `nails-name-rename-delete`. Core: `core/tests/format/test_composition_name.cpp` (6 tests), `core/tests/jobs/test_jobs.cpp` (code `composition.duplicate_name`) |
+| FR-024 | Rename and Delete on the Nailing area tab | UI: `nails-name-rename-delete`. Core: `test_composition_rename_to_stored_name_is_refused` in `core/tests/format/test_composition_name.cpp` |
 | FR-025 | WinUI 3 only, controls match the approved design | **owner** check. The design is outside the repository |
 | FR-026 | Automation id and accessible name of each control, listed in `tests/ui/automation-ids.md` | UI: `a11y-names` (part 1 on the tabs it reaches), `nails-saved-and-names` (new, `expect_named` on each tab). The removal of the wizard ids is checked by grep only: **gap** (see gaps) |
 | FR-027 | Scenarios cover each tab, each dropdown, name, rename and delete | UI: the nine `nails-*.json` scenarios and the four Q7 scenarios (`compute-path-unsaved`, `large-project`, `support-layouts-workshop-colour`, `workshop-unsaved`) |
@@ -55,10 +55,10 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | US4-1 | Photograph: Motif and Grid following the contours disabled, reason "Needs solid shapes" | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp` |
 | US4-2 | Motif with solid shapes, then a photograph: fill becomes Outline and the notice reads "Motif needs solid shapes." | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp` |
 | US5-1 | Picture is the next reachable tab, the later tabs are disabled | UI: `nails-tabs` |
-| US5-2 | Back on Fill opens Nailing area | UI: `nails-tabs` |
-| US5-3 | A change after Generate nails clears the report | UI: `nails-name-rename-delete` (count change keeps Generate nails enabled) |
+| US5-2 | Back on Nailing area opens Picture | UI: `nails-tabs` |
+| US5-3 | A change after Generate clears the report | UI: `nails-name-rename-delete` (count change keeps Generate enabled) |
 | US6-1 | Stored nailing area read only, note names Nailing area 1 and its two compositions | UI: `nails-stored-nailing-area` |
-| US7-1 | Empty name: Generate nails runs nothing, the page says the name is missing | UI: `nails-name-rename-delete`. Core: `test_composition_name_empty_is_refused` |
+| US7-1 | Empty name: Generate runs nothing, the page says the name is missing | UI: `nails-name-rename-delete`. Core: `test_composition_name_empty_is_refused` |
 | US7-2 | Renamed composition shows its new name in the list | UI: `nails-name-rename-delete` |
 | US7-3 | Delete removes the composition from the list | UI: `nails-name-rename-delete` |
 
@@ -71,7 +71,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | SC-003 | Each picture control changes the picture on the stage | UI: `nails-picture-edits` (values). The stage is an **owner** check |
 | SC-004 | Each disabled fill and picture control shows its reason | UI: `nails-fill-dropdown` (fill reasons). Picture reasons: partial, `nails-picture-edits` |
 | SC-005 | Each dropdown entry, radio button and tab has an accessible name | UI: `a11y-names` and `nails-saved-and-names` (the runner checks the controls shown on each tab it reaches). Dropdown entries are checked through the ids of `automation-ids.md` only |
-| SC-006 | A change after Generate nails clears the report | UI: `nails-name-rename-delete` |
+| SC-006 | A change after Generate clears the report | UI: `nails-name-rename-delete` |
 | SC-007 | Nails of each of the eleven shapes lie inside the outline | Core: `core/tests/shape/test_nailing_area_nails_inside_outline.cpp` |
 | SC-008 | Empty or duplicate name refused, renamed name shown | Core: `core/tests/format/test_composition_name.cpp`. UI: `nails-name-rename-delete` |
 
@@ -83,7 +83,7 @@ The four Q7 scenarios were rewritten by hand to the ids of the contract (`contra
 
 ## Owner checks (quickstart)
 
-Stage content and its redraw during a drag (FR-002, FR-011 order, FR-015, SC-003), the storage note (FR-022), the design (FR-025), the thumbnails of the fill dropdown (Q16, deviation accepted), the long names shortened on screen, and the window narrower than 960 px.
+Stage content, the nailing area and support outlines and their redraw during a drag (FR-002, FR-011 groups, FR-015, SC-003), the storage note (FR-022), the design (FR-025), the thumbnails of the fill dropdown (Q16, deviation accepted), the long names shortened on screen, and the window narrower than 960 px.
 
 ## Gaps
 

@@ -55,6 +55,8 @@ public sealed partial class NailPicture : UserControl
     {
         InitializeComponent();
         Stage.Clip = new RectangleGeometry { Rect = new Rect(0, 0, Side, Side) };
+        OutlineShape.Stroke = DrawingStyle.SupportOutlineDefault;
+        OutlineShape.StrokeThickness = DrawingStyle.SupportThickness;
     }
 
     internal FrameInfo? Support
@@ -144,11 +146,11 @@ public sealed partial class NailPicture : UserControl
             for (int i = 0; i + 1 < outline.Length; i += 2)
                 outlinePoints.Add(Screen(Base(outline[i] + width / 2, height / 2 - outline[i + 1])));
         }
-        // The support area takes its colour. The outline of the support reads on it as the accent colour does, else black or white
-        // (SupportStore.OutlineBrush, as the support editor draws it).
+        // The support area takes its colour. Its outline takes the brush of that colour (DrawingStyle.SupportOutlineBrush), as the
+        // support editor draws it.
         Windows.UI.Color fill = Swatch.Of(hex).Color;
         OutlineShape.Fill = new SolidColorBrush(fill);
-        OutlineShape.Stroke = SupportStore.OutlineBrush(fill);
+        OutlineShape.Stroke = DrawingStyle.SupportOutlineBrush(fill);
         OutlineShape.Points = outlinePoints;
 
         double nailRadius = zoomed ? 2.5 : 1.2;

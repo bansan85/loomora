@@ -1,5 +1,5 @@
 // The Source tab of the Nails page (spec 012, User Story 1, FR-003 to FR-006): the Support and Image dropdowns, each entry with its
-// thumbnail and its accessible name. Choosing a support resets the nailing area to New nailing area. The Nailing area dropdown is shown on the Nailing area tab.
+// thumbnail and its accessible name, and the name of the composition. Choosing a support resets the nailing area to New nailing area. The Nailing area dropdown is shown on the Nailing area tab.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

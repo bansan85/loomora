@@ -64,6 +64,7 @@ public sealed partial class SupportStage : UserControl
     {
         InitializeComponent();
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
+        SupportOutline.Stroke = DrawingStyle.SupportOutlineDefault;
         SupportOutline.StrokeThickness = DrawingStyle.SupportThickness;
         _view.Changed += (sender, e) => Render();
         ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageCentre(), StageView.StepFactor);
@@ -89,13 +90,13 @@ public sealed partial class SupportStage : UserControl
     }
 
     // The colour of the support, as "#rrggbb" (the page has checked it). The outline is filled with it and stroked with
-    // SupportStore.OutlineBrush, as the thumbnails of the Nails page are. The zones keep their red dashed line unless red does
-    // not read on this colour (SupportStore.LineOn).
+    // DrawingStyle.SupportOutlineBrush, as the thumbnails of the Nails page are. The zones keep their red dashed line unless red
+    // does not read on this colour (SupportStore.LineOn).
     public void SetSupportColour(string hex)
     {
         _fill = Swatch.Of(hex).Color;
         SupportOutline.Fill = new SolidColorBrush(_fill);
-        SupportOutline.Stroke = SupportStore.OutlineBrush(_fill);
+        SupportOutline.Stroke = DrawingStyle.SupportOutlineBrush(_fill);
         Render();
     }
 

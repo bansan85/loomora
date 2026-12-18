@@ -58,7 +58,6 @@
                    AutomationProperties.Name="Composition picture" />
 
             <Border x:Name="CropFrame" Width="300" Height="200"
-                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     IsHitTestVisible="False" AutomationProperties.Name="Crop frame" />
 
             <!-- The outline of the picture (LayoutMode only): the picture's displayed size at its zoom, moved by its pan. Its
@@ -73,9 +72,8 @@
 
             <!-- The composition layer (LayoutMode only, collapsed otherwise): the support outline (solid), then the shape of the
                  layout (dashed: the area its nails may lie in) and its nails (dots), both moved by the layout offset. Their lines and
-                 colours come from DrawingStyle (the code behind), the support keeps the accent colour of the theme. -->
-            <Path x:Name="SupportPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                  Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
+                 colours come from DrawingStyle (the code behind), the support outline included. -->
+            <Path x:Name="SupportPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
             <Path x:Name="NailingAreaPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nail layout shape">
                 <Path.RenderTransform>
                     <TranslateTransform x:Name="NailingAreaMove" />

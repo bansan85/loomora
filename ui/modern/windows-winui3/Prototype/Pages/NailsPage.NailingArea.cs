@@ -1,6 +1,7 @@
 // The Nailing area tab of the Nails page (spec 012, User Stories 2 and 6, FR-007 to FR-010): the shape of a new nailing area from the eleven shapes of
-// the support picker, the sizes that the shape takes, the offset, and the read-only note of a stored nailing area. The thumbnails of the
-// dropdowns are drawn here: a shape from the polyline of the shape module, a picture from its thumbnail.
+// the support picker, the sizes that the shape takes, the offset, and the read-only note of a stored nailing area. The fill, the options
+// and the run of the same tab are in NailsPage.Fills.cs. The thumbnails of the dropdowns are drawn here: a shape from the polyline of
+// the shape module, a picture from its thumbnail.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
