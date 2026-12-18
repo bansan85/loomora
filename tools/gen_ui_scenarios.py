@@ -1955,7 +1955,8 @@ NAILS_PICTURE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails
                           "nails.rotate-right-button", "nails.mirror-horizontal-toggle", "nails.mirror-vertical-toggle",
                           "nails.rotation-slider", "nails.size-slider", "nails.crop-radio", "nails.centring-combo",
                           "nails.brightness-slider", "nails.contrast-slider", "nails.gamma-slider", "nails.blur-slider",
-                          "nails.threshold-slider", "nails.grayscale-check", "nails.invert-check", "nails.reset-edits-button")
+                          "nails.threshold-check", "nails.threshold-slider", "nails.grayscale-check", "nails.invert-check",
+                          "nails.reset-edits-button")
 NAILS_NOTE_STORED_ZONE = ("Zone 1 is a stored zone, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
                           "Its shape and size are read only.")
 NAILS_MESSAGE_USED = "The name is already used in the project."
@@ -2126,7 +2127,7 @@ NAILS_SCENARIOS = (
             "quickstart 3 and FR-017: with No picture, every picture control of the Picture tab is disabled (the controls listed by the scenario)",
             "FR-012 and quickstart 3: Rotate left turns the picture 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
             "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
-            "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 10, default 0\" and Threshold \"0 to 255, off until the slider is moved\". Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
+            "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 10, default 0\" and Threshold \"0 to 255\", off until its check (nails.threshold-check) is on, the slider then sets the value. Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
             "FR-013: Crop to the support is Rectangular by default, and the scenario chooses Circular (nails.crop-radio). The stage then cuts the picture to the disc (owner check)",
             "FR-014: Centring is Centre on the subject by default, and the scenario chooses Centre on the frame (nails.centring-combo). The crop and the centring keep their values through Reset all edits",
             "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the picture on the stage (owner check)",
@@ -2158,6 +2159,10 @@ NAILS_SCENARIOS = (
             {"expect": "nails.gamma-slider", "value": 1.5},
             {"set": "nails.blur-slider", "value": 2},
             {"expect": "nails.blur-slider", "value": 2},
+            {"expect": "nails.threshold-check", "value": False},
+            {"expect_disabled": "nails.threshold-slider"},
+            {"set": "nails.threshold-check", "value": True},
+            {"expect": "nails.threshold-check", "value": True},
             {"set": "nails.threshold-slider", "value": 128},
             {"expect": "nails.threshold-slider", "value": 128},
             {"set": "nails.grayscale-check", "value": True},
@@ -2185,6 +2190,7 @@ NAILS_SCENARIOS = (
             {"expect": "nails.contrast-slider", "value": 0},
             {"expect": "nails.gamma-slider", "value": 1},
             {"expect": "nails.blur-slider", "value": 0},
+            {"expect": "nails.threshold-check", "value": False},
             {"expect": "nails.mirror-horizontal-toggle", "value": False},
             {"expect": "nails.crop-circular-radio", "value": True},
             {"expect": "nails.centring-combo", "value": "Centre on the frame"},

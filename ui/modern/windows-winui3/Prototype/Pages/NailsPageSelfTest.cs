@@ -1,6 +1,6 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
-// of each zone shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the zone outline by tab, and the keys of the Zone dropdown.
-// Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+// of each zone shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the zone outline by tab, the keys of the Zone dropdown,
+// and the threshold of the picture. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,6 +23,20 @@ internal static class NailsPageSelfTest
         CheckDefaultName(failures);
         CheckZoneOutline(failures);
         CheckZoneBoxKeys(failures);
+        CheckThreshold(failures);
+    }
+
+    // The threshold is off (null) while its check is off, whatever the slider shows. While the check is on, it is the slider
+    // value rounded to a whole number (Math.Round rounds a half to the even neighbour: 127.5 gives 128).
+    private static void CheckThreshold(List<string> failures)
+    {
+        Expect(failures, NailsPage.ThresholdOf(true, 128) == 128, "an enabled threshold at 128 must be 128");
+        Expect(failures, NailsPage.ThresholdOf(true, 127.5) == 128, "an enabled threshold at 127.5 must round to 128");
+        Expect(failures, NailsPage.ThresholdOf(true, 0) == 0, "an enabled threshold at the bottom of the slider must be 0");
+        Expect(failures, NailsPage.ThresholdOf(true, 255) == 255, "an enabled threshold at the top of the slider must be 255");
+        Expect(failures, NailsPage.ThresholdOf(false, 128) == null, "a disabled threshold must be off whatever the slider");
+        Expect(failures, NailsPage.ThresholdOf(false, 0) == null, "a disabled threshold must be off at 0");
+        Expect(failures, NailsPage.ThresholdOf(false, 255) == null, "a disabled threshold must be off at 255");
     }
 
     // A new composition takes the first "Composition <n>" that no composition of the project has, so a free number is reused.
