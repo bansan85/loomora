@@ -349,11 +349,11 @@ void check_adjustments(const Value &adj, const std::string &path) {
 }
 
 // Checks compute_path (ADR 0025 as amended by ADR 0026 and ADR 0028). `mode` is the drawing mode (photo or vector) and
-// `algorithm` the computation algorithm. `nail_count` and `transparency` are no longer stored: an old file that holds
-// them keeps them as unknown members, which are never read (the opacity of a job is the spool's). `start_nail` is a
+// `algorithm` the computation algorithm. `nail_count` and `transparency` are not stored: a file that holds
+// them keeps them as unknown members, never read (the opacity of a job is the spool's). `start_nail` is a
 // nail id or null; it names a nail of the layout chosen on the
 // page, so it is not checked here against the project and never pruned (the computation checks it when it starts).
-// The members of ADR 0028 are checked when present; the ones an old file lacks are supplied by complete_compute_path.
+// The members of ADR 0028 are checked when present; the ones a file lacks are supplied by complete_compute_path.
 // The composition (ADR 0035) is an id here; validate prunes it when no composition has that id.
 void check_compute_path(const Value &p, const std::string &path) {
     object_at(p, path);
@@ -842,7 +842,7 @@ void put_object(Value &obj, const char *name, Value &o, Allocator &a) {
     obj.AddMember(key, o, a);
 }
 
-// A targets member of a fill, written by a file before spec 008, is dropped here: the zones follow the placement and
+// A targets member of a fill is dropped here: the zones follow the placement and
 // nothing stores them (FR-013).
 void drop_targets(Value &compositions) {
     for (Value::MemberIterator it = compositions.MemberBegin(); it != compositions.MemberEnd(); ++it) {

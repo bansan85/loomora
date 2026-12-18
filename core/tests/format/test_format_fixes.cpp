@@ -271,8 +271,7 @@ TEST_CASE("format fixes: a mesh given for a frame without one is refused", "[for
     uint32_t id = 0;
     REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &id) == 0);
 
-    // The same frame with a mesh description: the frame has no mesh, so the description is refused (it used to be
-    // dropped without a word).
+    // The same frame with a mesh description: the frame has no mesh, so the description is refused.
     const std::string with_mesh = frame.substr(0, frame.size() - 1) +
         ",\"mesh\":{\"vertices\":4,\"triangles\":4,\"watertight\":true,\"manifold\":true,\"has_normals\":false}}";
     CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_FRAME, id, with_mesh.c_str(), 0) == LOOMORA_ERR_INVALID_ITEM);

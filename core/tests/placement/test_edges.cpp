@@ -358,9 +358,9 @@ TEST_CASE("the thresholds do not change a Sobel placement", "[placement][edges]"
 
 TEST_CASE("the edge placement uses no outline mass: its nails lie on the shape only (FR-001, SC-007)",
           "[placement][edges]") {
-    // A bright square well inside the layout: its strong edges never reach the outer contour. The former
-    // equal-mass placement spread nails along that contour; the singular-point placement puts them on the square
-    // (its corners, then the fill along its outline), so no nail is of kind boundary and each lies on the square.
+    // A bright square well inside the layout: its strong edges never reach the outer contour. The singular-point
+    // placement puts the nails on the square (its corners, then the fill along its outline), so no nail is of kind
+    // boundary and each lies on the square.
     const std::uint32_t side = 16;
     std::vector<std::uint8_t> luma(side * side, 0);
     for (std::uint32_t y = 4; y < 12; ++y)
