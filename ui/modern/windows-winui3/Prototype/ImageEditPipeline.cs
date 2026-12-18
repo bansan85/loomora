@@ -31,7 +31,7 @@ internal static class ImageEditPipeline
     public const double BoxWidth = 300;
     public const double BoxHeight = 225;
 
-    // The longest side of the preview, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
+    // The default longest side of the preview copy, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
     public const int PreviewMaxSide = 600;
 
     // The longest side of the picture of a placement run (loomora_placement_input.gray: at most 4096 pixels a side).
@@ -86,10 +86,23 @@ internal static class ImageEditPipeline
                 AdjustFlags(edit)), cache);
     }
 
-    // The picture as the job preview shows it: the target of BuildTargetAsync.
+    // The picture as the job preview shows it: the target of BuildTargetAsync, made from the preview copy with the edit that
+    // WithPreviewBlur scaled to it.
     public static Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support,
                                                BlurCache? cache = null) =>
         BuildTargetAsync(source, edit, support, cache);
+
+    // The blur factor of a preview copy: the copy's longer side over the picture's, so the blur reaches the same part of the
+    // picture at the copy's size. 1 when the copy has the picture's size. A side of 0 px or less is refused.
+    public static double PreviewBlurScale(int fullWidth, int fullHeight, int copyWidth, int copyHeight)
+    {
+        if (fullWidth <= 0 || fullHeight <= 0 || copyWidth <= 0 || copyHeight <= 0)
+            throw new ArgumentOutOfRangeException(nameof(fullWidth), "The picture and its copy must have sides of 1 px or more.");
+        return Math.Max(copyWidth, copyHeight) / (double)Math.Max(fullWidth, fullHeight);
+    }
+
+    // The edit the previews run with: its blur times the scale of the preview copy. The other settings are kept.
+    public static ImageEdit WithPreviewBlur(ImageEdit edit, double scale) => edit with { Blur = edit.Blur * scale };
 
     // The target of a composition (spec 007, T039): the mirror, the rotation and the crop come from the composition, not from
     // a support, then the adjustments of the composition. The crop is the composition's frame as fractions of the picture

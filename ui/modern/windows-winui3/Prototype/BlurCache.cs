@@ -1,8 +1,8 @@
 // The blurred picture of the picture preview, kept for the next preview of the same picture. When only the levels, the
-// grayscale, the threshold or the invert change, the blur is not computed again. One entry per instance: an entry is a full-size
-// RGBA buffer. The page keeps one instance for the target and one for the source. The key holds everything the blur reads: the
-// source picture, the crop and the rotation in pixels (the zoom, the pan, the mirror and the support's crop all reach the backend
-// through them), and the blur. Used on the UI thread only.
+// grayscale, the threshold or the invert change, the blur is not computed again. One entry per instance: an entry is an
+// RGBA buffer of the preview copy's size. The page keeps one instance for the target and one for the source. The key
+// holds everything the blur reads: the source picture, the crop and the rotation in pixels (the zoom, the pan, the
+// mirror and the support's crop all reach the backend through them), and the blur. Used on the UI thread only.
 using Loomora.WinUI.Services;
 
 namespace Loomora.WinUI.Prototype;
