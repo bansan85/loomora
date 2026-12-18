@@ -33,8 +33,6 @@ A composition is one nail set: a name, a zone, at most one picture with its edit
 | flip horizontal, vertical | `geometry.flip_horizontal`, `geometry.flip_vertical` | Mirror toggles | Boolean |
 | size | `geometry.zoom` (to confirm, research R9) | Size slider | 10 to 300 percent, default 100 |
 | image x, y | `geometry.pan` | Image x (mm), Image y (mm) | Millimetres from the centre of the crop frame |
-| crop | `geometry.fit` | Crop to the support | `circular` or `rectangular`, default rectangular (FR-013) |
-| centring | `geometry.centring` | Centring | `subject` (default), `frame` or `manual` (FR-014) |
 | brightness | `adjustments.brightness` | Brightness slider | -100 to 100, default 0 |
 | contrast | `adjustments.contrast` | Contrast slider | -100 to 100, default 0 |
 | gamma | `adjustments.gamma` | Gamma slider | 0.1 to 3, default 1 |

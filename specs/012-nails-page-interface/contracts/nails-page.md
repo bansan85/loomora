@@ -31,10 +31,8 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Picture | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
 | Picture | Rotate left, Rotate right | `nails.rotate-left-button`, `nails.rotate-right-button` | none (preview only) |
 | Picture | Mirror horizontal, Mirror vertical | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | none (preview only) |
-| Picture | Rotation slider | `nails.rotation-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.4) |
-| Picture | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.4) |
-| Picture | Crop to the support (Circular, Rectangular) | `nails.crop-radio`, `nails.crop-circular-radio`, `nails.crop-rectangular-radio` | the fit is sent to the placement (research R4) |
-| Picture | Centring ComboBox | `nails.centring-combo` | the centring is sent to the placement |
+| Picture | Rotation slider | `nails.rotation-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
+| Picture | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
 | Picture | Brightness, Contrast, Gamma, Blur, Threshold sliders | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
 | Picture | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
 | Picture | Reset all edits | `nails.reset-edits-button` | none |
@@ -58,11 +56,10 @@ Ids used by the tests that the table above does not list:
 
 ## 3. Additions to the core (additive, C API version unchanged)
 
-1. **Circular fit of the picture**: the placement input accepts the fit (`circular` or `rectangular`). With `circular`, the pixels outside the ellipse inscribed in the crop count as no picture (research R4). The key is optional, and an absent key means `rectangular`.
-2. **Composition name rule**: `loomora_jobs_validate` refuses a name that another composition of the project already uses. The refusal is `composition.duplicate_name`, with the field `name` and the reason "a composition of the project already has this name" (research R6). The name is counted in Unicode characters, as `maxLength` in `compute.schema.json`, not in bytes. The UI calls it before `loomora_editor_set_compute`, which stores the result.
+1. **Composition name rule**: `loomora_jobs_validate` refuses a name that another composition of the project already uses. The refusal is `composition.duplicate_name`, with the field `name` and the reason "a composition of the project already has this name" (research R6). The name is counted in Unicode characters, as `maxLength` in `compute.schema.json`, not in bytes. The UI calls it before `loomora_editor_set_compute`, which stores the result.
 
-3. **Zone name rule** (aligned on section 2, research R6): the computed name of a new zone must be unique in the project. The check in `c_api_placement.cpp` (line 176) drops its per-frame condition. The refusal keeps the code `computed_name`. The rule is stricter: a name used on another support is refused.
-4. **Preview copy** (research R5): `loomora_image_thumbnail` with a max side of 512 makes the copy that the adjustments and the crop-rotate run on during a drag. The full-size picture is used by Generate nails, which saves the composition first.
+2. **Zone name rule** (aligned on section 2, research R6): the computed name of a new zone must be unique in the project. The check in `c_api_placement.cpp` (line 176) drops its per-frame condition. The refusal keeps the code `computed_name`. The rule is stricter: a name used on another support is refused.
+3. **Preview copy** (research R5): `loomora_image_thumbnail` with a max side of 512 makes the copy that the adjustments and the crop-rotate run on during a drag. The full-size picture is used by Generate nails, which saves the composition first.
 
 The UI shows the reason of every refusal beside the control that caused it (spec 011, FR-019).
 
