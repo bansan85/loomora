@@ -45,8 +45,8 @@ Decided without question (orchestrator):
 - Nails Size slider: writes `geometry.zoom` and the crop from the same edit, because the picture build ignores the zoom (T001 answer 3). Given to T007.
 - `Unavailable.cs` gets the CSV row (Q3, option A).
 - The name unit and the code of Q5 and Q6 apply to the other files too. T006 changes `core/tests/jobs/test_jobs.cpp` (the test named in Q6). T009 changes the name line of `tools/gen_field_matrix.py` (lines 188 and 189, `maxBytes` becomes characters) before it regenerates `field_matrix.json`, because the generator still declares bytes (T002 report).
-- The UI passes the zone to placement as the `shape` member of the parameters JSON, not as a resolved polyline. `loomora_shape_resolve` is y down, the placement frame is y up (T002 report). Given to T007.
-- T003 left the Nails UI scenarios and the wizard ids as the contract gives them. The zone-in-use delete refusal lost its scenario, so T009 must cover it in the core tests, and the stage checks stay owner checks in `quickstart.md`.
+- The UI passes the nailing area to placement as the `shape` member of the parameters JSON, not as a resolved polyline. `loomora_shape_resolve` is y down, the placement frame is y up (T002 report). Given to T007.
+- T003 left the Nails UI scenarios and the wizard ids as the contract gives them. The nailing-area-in-use delete refusal lost its scenario, so T009 must cover it in the core tests, and the stage checks stay owner checks in `quickstart.md`.
 - `tests/ui/matrix-values.json` is unchanged: its `nails.*` entries are format field names, still true under spec 012 (T003 report). Accepted.
 - Delete composition shows no confirmation dialog, because the spec names none (T003 decision 4). Accepted.
 - The seven regenerated files of the UI worktree (`compute-engine-*`, `open-*`, `roundtrip-matrix`) differ from HEAD only in line endings. They are not in the branch and are discarded with the worktree.
@@ -63,7 +63,7 @@ Decided without question (orchestrator):
   - C: add runner support for finding disabled combo items by their accessible name.
   - Taken: A (no answer). T007 must set the automation ids on the items of the three lists.
 
-- [ ] Q9 (iteration 1, T003): The page uses automation ids that the contract's section 2 does not list (the add and remove buttons of the lists, the zone delete, the Next and Back buttons, the stage zoom, and the refusal text). Should the contract list them? Why it matters: the contract is the reference for T007 and for the scenarios.
+- [ ] Q9 (iteration 1, T003): The page uses automation ids that the contract's section 2 does not list (the add and remove buttons of the lists, the nailing area delete, the Next and Back buttons, the stage zoom, and the refusal text). Should the contract list them? Why it matters: the contract is the reference for T007 and for the scenarios.
   - A (Recommended): add them to section 2 of `contracts/nails-page.md` in the iteration 1 progress commit, so the contract lists every id that a test uses.
   - B: keep the contract as it is, and let T003's `automation-ids.md` be the only list of the extra ids.
   - C: remove the extra ids from the tests, and check their behaviour by name only.
@@ -105,19 +105,19 @@ Decided without question (orchestrator):
   - C: change `PreviewMaxSide` for every page. This changes pages outside spec 012.
   - Taken: A (no answer). T009 receives this in its step 4.
 
-- [ ] Q16 (iteration 2, T007): The fill dropdown and the New zone entry show letter or plus tiles, not drawn previews. The task asked for thumbnails. Is that acceptable for this version? Why it matters: the spec asks for thumbnails in the lists, and a drawn preview of a fill needs a core preview that does not exist yet.
-  - A (Recommended): accept the letter tiles for the fill dropdown and the plus tile for New zone in this version, and record the deviation in the final report.
+- [ ] Q16 (iteration 2, T007): The fill dropdown and the New nailing area entry show letter or plus tiles, not drawn previews. The task asked for thumbnails. Is that acceptable for this version? Why it matters: the spec asks for thumbnails in the lists, and a drawn preview of a fill needs a core preview that does not exist yet.
+  - A (Recommended): accept the letter tiles for the fill dropdown and the plus tile for New nailing area in this version, and record the deviation in the final report.
   - B: draw a fill preview with the existing shape path for each fill, which needs a new core call in iteration 3.
   - C: drop the thumbnails from the fill dropdown, which goes against the spec.
   - Taken: A (no answer). Recorded as a deviation in the final report.
 
-Decided for T009 (orchestrator, from the T007 report): `tests/ui/automation-ids.md` is updated to the ids that T007 wrote and without the removed wizard ids; the core is checked to read the `shape` member of the placement parameters for a zone; the text "Fill set to Outline" is checked against the native fill-check reason (it should read "needs solid shapes").
+Decided for T009 (orchestrator, from the T007 report): `tests/ui/automation-ids.md` is updated to the ids that T007 wrote and without the removed wizard ids; the core is checked to read the `shape` member of the placement parameters for a nailing area; the text "Fill set to Outline" is checked against the native fill-check reason (it should read "needs solid shapes").
 
-Decided for T011 (orchestrator): the three spec 005 texts that still scope the zone name to the frame (FR-002 and two lines of `data-model.md`) follow the project scope, in the same docs branch (T011b). Decided for the final check: the format stores the crop as `geometry.fit` (`compute.schema.json`), while the placement reads a top-level `fit` in the parameters JSON (T011 report). After the iteration 3 merge, the orchestrator checks that the Nails page writes the same value to both.
+Decided for T011 (orchestrator): the three spec 005 texts that still scope the nailing area name to the frame (FR-002 and two lines of `data-model.md`) follow the project scope, in the same docs branch (T011b). Decided for the final check: the format stores the crop as `geometry.fit` (`compute.schema.json`), while the placement reads a top-level `fit` in the parameters JSON (T011 report). After the iteration 3 merge, the orchestrator checks that the Nails page writes the same value to both.
 
 - [ ] Q17 (iteration 3, T010): The field matrix generator (`tools/gen_field_matrix.py`) predates the 2026-12-11 schema commits. It has no `compositions` block, and its `jobs.compute_nails` block describes members that `compute.schema.json` no longer has. Should T009 bring the generator fully up to date before it regenerates `field_matrix.json`? Why it matters: changing only the name unit (lines 188 and 189) fixes the two lines that no longer match T005 and T006, but leaves the stale block.
   - A (Recommended, taken): change only the unit of the two name lines, regenerate, and record the stale block as a known gap in the final report and in `test-coverage.md`. The composition name rule is still proved by `core/tests/format/test_composition_name.cpp`.
-  - B: rewrite the generator's `JOBS_SCHEMA` from `compute.schema.json`, add the composition and zone name rows, and regenerate. This is a larger change, and it reaches outside spec 012.
+  - B: rewrite the generator's `JOBS_SCHEMA` from `compute.schema.json`, add the composition and nailing area name rows, and regenerate. This is a larger change, and it reaches outside spec 012.
   - C: stop the regeneration and leave `field_matrix.json` as it is. This leaves two lines that disagree with the rules, so it is listed only to show that it was rejected.
   - Taken: A (no answer). Sent to T009 in its step 4 (e).
 
@@ -127,7 +127,7 @@ Decided for T011 (orchestrator): the three spec 005 texts that still scope the z
   - C: delete the two cases. Not allowed: a test is never deleted to pass.
   - Taken: A (no answer). Sent to the continuation of T009.
 
-- [ ] Q19 (iteration 3, T009): `loomora_shape_resolve` refuses the token `free` with -21, while `data-model.md` lists it among the eleven tokens. Which one changes? Why it matters: `free` is a shape the user can pick in the Zone tab.
+- [ ] Q19 (iteration 3, T009): `loomora_shape_resolve` refuses the token `free` with -21, while `data-model.md` lists it among the eleven tokens. Which one changes? Why it matters: `free` is a shape the user can pick in the Nailing area tab.
   - A (Recommended, taken): fix the resolver in `core/src/shape` so that `free` resolves, as the data model says.
   - B: remove `free` from the data model and from the page. This is a format change, and it reduces the shapes the spec promised.
   - C: leave it refused and report it. The test stays red, so it is listed only to show that it was rejected.

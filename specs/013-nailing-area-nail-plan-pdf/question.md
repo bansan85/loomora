@@ -50,9 +50,9 @@ Each entry gives the question, the recommendation and the choice. A line marked 
   - C: leave the drift and report it. The check stays red, which the owner has said is not acceptable.
   - Taken: A (no answer). Fixed in group 3 (T011).
 
-- [ ] Q9 (group 2, T007): `zone_name` has no length limit in the contract, and a single word longer than the caption line runs past the caption area. How should a long zone name be drawn? Why it matters: a plan printed at actual size must keep its caption inside the sheet, and a clipped or overflowing name shows the wrong label.
+- [ ] Q9 (group 2, T007): `nailing_area_name` has no length limit in the contract, and a single word longer than the caption line runs past the caption area. How should a long nailing area name be drawn? Why it matters: a plan printed at actual size must keep its caption inside the sheet, and a clipped or overflowing name shows the wrong label.
   - A (Recommended, taken): wrap the name over several caption lines, split at spaces, and break a word that is longer than a line at the last character that fits. The width is measured with the Helvetica widths of the writer, or 0.6 em per byte when no table exists. No new error code, and no change to the contract.
-  - B: refuse a zone name longer than a fixed number of bytes, with `LOOMORA_ERR_INVALID_ITEM`. This adds a limit that the data model does not state, and it needs a contract change.
+  - B: refuse a nailing area name longer than a fixed number of bytes, with `LOOMORA_ERR_INVALID_ITEM`. This adds a limit that the data model does not state, and it needs a contract change.
   - C: draw the name on one line and let the overflow be clipped by the sheet. The name is cut without any sign, so the plan prints a wrong label.
   - Taken: A (no answer). Sent to the core agent.
 
@@ -62,7 +62,7 @@ Each entry gives the question, the recommendation and the choice. A line marked 
   - C: remove the nail template from the C API so that no list needs it. This removes a function the spec requires.
   - Taken: A (no answer). Sent to the core agent.
 
-- [ ] Q11 (group 3, T011 step 2): the scenario steps 37 and 43 of `nails-zone-plan-pdf` (`expect_live` on the status) read the live setting at once, while the export runs in the background. Run 1 read Polite and run 2 passed, so the check is timing dependent. Where should the fix go? Why it matters: a check that passes by timing is not a proof of FR-018, and the owner asked for green that holds on every run.
+- [ ] Q11 (group 3, T011 step 2): the scenario steps 37 and 43 of `nails-nailing-area-plan-pdf` (`expect_live` on the status) read the live setting at once, while the export runs in the background. Run 1 read Polite and run 2 passed, so the check is timing dependent. Where should the fix go? Why it matters: a check that passes by timing is not a proof of FR-018, and the owner asked for green that holds on every run.
   - A (Recommended, taken): the runner's `expect_live` waits up to its timeout, as `expect` does, in `ui/modern/windows-winui3/UiTest/ScenarioRunnerA11y.cs`. This changes every scenario that uses `expect_live`, so the whole UI set is run again.
   - B: the scenario waits for the status text first (an `expect` on the text "unchanged" with a timeout), and then reads the setting. No runner change, but each scenario that needs the wait must add its own step.
   - C: keep the single read and accept a flaky step. This is not allowed, because the owner asked for a reliable check.
@@ -93,7 +93,7 @@ Each entry gives the question, the recommendation and the choice. A line marked 
   - Taken: A (no answer).
 
 - [ ] Q16 (convergence, group 4, T017): FR-015 (the save dialog opens before any file is written) is proved only by code review. Can an automated check prove it? Why it matters: the coverage report must say how each requirement is proved, and a review claim without a location is weak evidence.
-  - A (Recommended, taken): keep it as an owner check, with the code location named in the coverage report (the picker call in `ExportZonePlanAsync`, before `PartialPath` is created). The UI runner cannot watch the order of a system dialog, so no test can observe it.
+  - A (Recommended, taken): keep it as an owner check, with the code location named in the coverage report (the picker call in `ExportNailingAreaPlanAsync`, before `PartialPath` is created). The UI runner cannot watch the order of a system dialog, so no test can observe it.
   - B: add a runner step that watches the work folder while the dialog is open. This is a large runner feature for one ordering rule, and it is not reliable with a system dialog.
   - C: drop FR-015 from the spec. The spec asks for the rule, so this is rejected.
   - Taken: A (no answer).

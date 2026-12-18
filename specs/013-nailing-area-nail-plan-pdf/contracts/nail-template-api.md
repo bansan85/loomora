@@ -10,9 +10,9 @@ typedef struct {
     const loomora_nail *nails;     /* nail_count records: id, x, y, diameter (mm, placement frame) */
     const char *const *labels;     /* NULL, or nail_count entries: a NUL-terminated UTF-8 label, or NULL */
     size_t nail_count;
-    const char *shape_json;        /* NULL: the frame box of the options. Else the zone parameters
+    const char *shape_json;        /* NULL: the frame box of the options. Else the nailing area parameters
                                       (loomora_shape_resolve), and the sheets follow its outline */
-    const char *zone_name;         /* NULL: no name in the caption. Else UTF-8, printed in the caption */
+    const char *nailing_area_name;         /* NULL: no name in the caption. Else UTF-8, printed in the caption */
 } loomora_nail_template_input;
 
 /* Writes a PDF 1.4 document of the tiled nail template. Options as loomora_export_pdf_template. With
@@ -63,7 +63,7 @@ The bytes already handed to the sink are not taken back: the caller discards the
 | Status text | `positioning.export-plan-status-text` (TextBlock): a live region. Polite for progress, success and a cancel, Assertive for a refusal or a failure. It gives the reason, what stayed unchanged and the next step |
 | Errors | shown with the reason, what stayed unchanged and the next step (spec 004, FR-037) |
 
-The page reads the nails of the layout (`CompositionStage.ReadNailsAsync`), their labels (`StoredNailLabels`, which calls `loomora_layout_nail_label`) and the shape of its zone (`ProjectSession.ZoneShapeJsonAsync`: the stored shape of the layout, as `SupportStore.ShapeJson` writes it). A layout with no stored shape gives no plan, and the status text says so. The labels are `NULL` for a nail without one. The page passes the layout as the `NailSource` of the export and the `ZonePlan` (nails, labels, shape JSON, layout name) to `ExportZonePlanAsync`, which refuses the export as the other nail exports do. It passes margin 5 mm and overlap 10 mm in the options, and scale 100.
+The page reads the nails of the layout (`CompositionStage.ReadNailsAsync`), their labels (`StoredNailLabels`, which calls `loomora_layout_nail_label`) and the shape of its nailing area (`ProjectSession.NailingAreaShapeJsonAsync`: the stored shape of the layout, as `SupportStore.ShapeJson` writes it). A layout with no stored shape gives no plan, and the status text says so. The labels are `NULL` for a nail without one. The page passes the layout as the `NailSource` of the export and the `NailingAreaPlan` (nails, labels, shape JSON, layout name) to `ExportNailingAreaPlanAsync`, which refuses the export as the other nail exports do. It passes margin 5 mm and overlap 10 mm in the options, and scale 100.
 
 ## 3. Positioning template
 

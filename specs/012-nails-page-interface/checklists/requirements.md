@@ -33,4 +33,4 @@
 
 - Validation run on 2026-12-12, first pass. All items pass.
 - Defaults chosen without asking (listed in Assumptions): centring does not lock Image x and y, Reset all edits keeps the crop and the centring, Gamma and Threshold are drawn on the stage.
-- Open point for planning: the core must support a Circular crop for Nails, and the `.loomora` zone shape may need a new enum value (Impact table).
+- Open point for planning: the core must support a Circular crop for Nails, and the `.loomora` nailing area shape may need a new enum value (Impact table).

@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Zone nail plan as PDF
+# Specification Quality Checklist: Nailing area nail plan as PDF
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-14

@@ -48,16 +48,16 @@ The Size range of the Nails page (10 to 300) lies inside the schema range (5 to 
 
 **Caveat for the Size control.** Zoom does not change the picture that the placement receives. `ImageEditPipeline.cs`, lines 70 to 71 and 97 to 99, say that the zoom and the pan are already inside the crop frame. `tools/gen_composition_placements.py` stores `zoom_percent` at line 281 and never reads it again. The effect of zoom reaches the placement through the crop, which `GeometryOf` (`JobStage.xaml.cs`, lines 486 to 493) computes from the shown size. The Nails page must therefore write `zoom` and `crop` from the same edit, or the two members disagree.
 
-## 4. Zone names on the read path (R6)
+## 4. Nailing area names on the read path (R6)
 
-**Answer.** No. The read path checks the length of a layout name in bytes and nothing else. No code compares zone names on read or on write. The only zone name comparison is the placement name rule.
+**Answer.** No. The read path checks the length of a layout name in bytes and nothing else. No code compares nailing area names on read or on write. The only nailing area name comparison is the placement name rule.
 
 - Read: `core/src/format/project_reader.cpp`, line 895, calls `model::check_layout`. That function checks the name with `check_length` (`core/src/format/model/layout.cpp`, lines 89 to 90, and `core/src/format/model/common.cpp`, lines 129 to 133). The limit is 256 bytes (`core/src/format/model/common.hpp`, line 31). An empty name is accepted on read.
 - Write: `core/src/format/project_editor.cpp`, lines 312, 333 and 989, call the same check. There is no uniqueness check there.
 - `core/src/format/validate/validator.cpp`, lines 213 to 247, checks references only.
-- The only uniqueness check of zone names is `name_rule` in `core/src/c_api_placement.cpp`, lines 152 to 177. It compares the names of the layouts of one frame: the condition is at line 175, and the refusal `computed_name` at line 176. It runs in check, validate and run.
+- The only uniqueness check of nailing area names is `name_rule` in `core/src/c_api_placement.cpp`, lines 152 to 177. It compares the names of the layouts of one frame: the condition is at line 175, and the refusal `computed_name` at line 176. It runs in check, validate and run.
 
-Consequence: the read path needs no change for the zone rule. A file that already holds the same zone name on two supports is not refused when it is opened. Research R6 leaves that case out of scope.
+Consequence: the read path needs no change for the nailing area rule. A file that already holds the same nailing area name on two supports is not refused when it is opened. Research R6 leaves that case out of scope.
 
 ## 5. `loomora_jobs_validate` and the composition name (T001 check 5)
 
@@ -80,7 +80,7 @@ Each item gives the question, the recommendation of the spec or research, and th
 
 - Question: is the 256 limit of a composition name counted in bytes (the format) or in Unicode characters (the spec)?
 - Spec: "At most 256 characters" (`specs/012-nails-page-interface/data-model.md`, line 28), and T002 and T006 count code points, "not bytes".
-- Format: the description of `compute.schema.json` (line 4) says that the reader checks "the byte length of computed_name, result_name and the composition name (UTF-8 bytes, as the other names)", and that "A schema maxLength counts characters and only bounds the byte length". The zone name, the computed name (`core/src/placement/params.cpp`, line 24) and the layout names (`core/src/format/model/common.hpp`, line 31) are all bytes.
+- Format: the description of `compute.schema.json` (line 4) says that the reader checks "the byte length of computed_name, result_name and the composition name (UTF-8 bytes, as the other names)", and that "A schema maxLength counts characters and only bounds the byte length". The nailing area name, the computed name (`core/src/placement/params.cpp`, line 24) and the layout names (`core/src/format/model/common.hpp`, line 31) are all bytes.
 - Options:
   1. Characters (Recommended by the spec, and the choice taken for this check). Count code points in `text_in` for the name. Change line 4 of the schema description. Names of up to 1024 bytes would then be stored, above the 256 byte limit that the format states today.
   2. Bytes. Keep the format rule. Change the T002 cases to bytes, change T006, and change the wording of data-model.md line 28 to "at most 256 bytes of UTF-8". No format change, and the existing test stays valid.

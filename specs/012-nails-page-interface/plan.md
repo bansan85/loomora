@@ -6,11 +6,11 @@
 
 ## Summary
 
-The Nails page of the WinUI 3 UI moves from the five-step wizard of spec 011 to six tabs: Source, Zone, Picture, Fill, Options and Generate. Source, Zone and Fill use dropdowns with thumbnails. The Picture tab takes the picture controls of the old Composition page. Storage, availability and refusal rules stay in the core.
+The Nails page of the WinUI 3 UI moves from the five-step wizard of spec 011 to six tabs: Source, Nailing area, Picture, Fill, Options and Generate. Source, Nailing area and Fill use dropdowns with thumbnails. The Picture tab takes the picture controls of the old Composition page. Storage, availability and refusal rules stay in the core.
 
 Two additions reach the core. None changes the C API version, and no new function is added:
 
-1. a composition name and a zone name must each be unique in the project. The composition check is the refusal `composition.duplicate_name` of `loomora_jobs_validate`, the check the UI runs before it stores compute.json (research R6). The zone check is the existing `computed_name` refusal, widened to the project.
+1. a composition name and a nailing area name must each be unique in the project. The composition check is the refusal `composition.duplicate_name` of `loomora_jobs_validate`, the check the UI runs before it stores compute.json (research R6). The nailing area check is the existing `computed_name` refusal, widened to the project.
 2. the adjustments run on a preview copy during a drag (research R5). This needs no core change, only the preview size.
 
 ## Technical Context
@@ -31,7 +31,7 @@ Two additions reach the core. None changes the C API version, and no new functio
 
 **Constraints**: the UI holds no logic (constitution II). The C API changes are additive, and the ABI version stays the same. The backend stays in C++11. A picture for the placement is at most 4096 pixels on a side (`core/include/loomora_placement.h`).
 
-**Scale/Scope**: a project holds several supports, zones and compositions. A zone or a composition holds up to 100,000 nails (spec 011). Eleven zone shapes.
+**Scale/Scope**: a project holds several supports, nailing areas and compositions. A nailing area or a composition holds up to 100,000 nails (spec 011). Eleven nailing area shapes.
 
 ## Constitution Check
 
@@ -79,20 +79,20 @@ core/
 ├── include/
 │   └── loomora_project.h       # loomora_jobs_validate: refusal composition.duplicate_name
 ├── src/
-│   ├── c_api_placement.cpp     # zone name rule, project-wide
+│   ├── c_api_placement.cpp     # nailing area name rule, project-wide
 │   ├── c_api_jobs.cpp          # loomora_jobs_validate: reads the composition name
 │   └── jobs/jobs.cpp           # project-wide composition name check (loomora_jobs_validate)
 └── tests/
-    ├── placement/              # zone name project-wide (tests first)
+    ├── placement/              # nailing area name project-wide (tests first)
     ├── format/                 # composition name refused by loomora_jobs_validate (tests first)
-    ├── shape/                  # round trip of the eleven zone shape tokens
+    ├── shape/                  # round trip of the eleven nailing area shape tokens
     └── bench_nails_preview.cpp # 512 px preview benchmark (run in iteration 3)
 
 ui/modern/windows-winui3/
 ├── Prototype/Pages/
 │   ├── NailsPage.xaml          # six tabs, SelectorBar, ComboBox dropdowns, picture controls
-│   ├── NailsPage.Source.cs     # Source tab: support, zone, image
-│   ├── NailsPage.Zone.cs       # Zone tab: shape, size, offset
+│   ├── NailsPage.Source.cs     # Source tab: support, nailing area, image
+│   ├── NailsPage.NailingArea.cs       # Nailing area tab: shape, size, offset
 │   ├── NailsPage.Picture.cs    # Picture tab: position, orientation, adjustments
 │   ├── NailsPage.Fills.cs      # Fill tab and its sub-options (existing file)
 │   ├── NailsPage.Stage.cs      # stage, preview copy during a drag
@@ -120,13 +120,13 @@ See [research.md](research.md). Decisions R1 to R8 are final. R9 lists two check
 
 ## Phase 1: Design and contracts
 
-- [data-model.md](data-model.md): zone, composition, image, fill settings, state transitions and validation.
+- [data-model.md](data-model.md): nailing area, composition, image, fill settings, state transitions and validation.
 - [contracts/nails-page.md](contracts/nails-page.md): the six tabs, the controls with their automation ids, the core call of each control, and the two additive core changes.
 - [quickstart.md](quickstart.md): the seven user stories as a manual run, for the owner.
 
 ## Owner decisions (2026-12-12)
 
-1. **Name scope** (research R6): aligned. Zone names and composition names are each unique in the project. The zone rule changes in `c_api_placement.cpp`, and its test is updated in the same change.
+1. **Name scope** (research R6): aligned. Nailing area names and composition names are each unique in the project. The nailing area rule changes in `c_api_placement.cpp`, and its test is updated in the same change.
 2. **Composition check** (2026-12-12): located in `loomora_jobs_validate`, which the UI already calls before it stores compute.json. No new C function.
 3. **Constitution VI** amended to 1.1.0 (2026-12-12): the docs branch merge follows the CLAUDE.md agreement.
 4. **Preview benchmark** (2026-12-12): measured in iteration 3 by `loomora_bench_nails_preview`.
