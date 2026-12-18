@@ -13,7 +13,7 @@ using System.Text.Json.Nodes;
 namespace Loomora.WinUI.Session;
 
 // What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the fill of the composition with the minimum
-// distance and the nail diameter of the chosen zone), the box of the support in mm, its outline and its exclusion
+// distance and the nail diameter of the chosen nailing area), the box of the support in mm, its outline and its exclusion
 // polygons, as x, y pairs, and the picture of the run (null for the outline placement, which reads none).
 internal sealed record PlacementRequest(string ParamsJson, double WidthMm, double HeightMm, double[] Outline,
                                         IReadOnlyList<double[]> Exclusions, PlacementPicture? Picture = null);
@@ -49,10 +49,10 @@ internal sealed record PlacementReport(long Requested, long Placed, string Reaso
     {
         "no_room" => "there is no room left at the minimum distance",
         "min_distance" => "some nails would have been closer than the minimum distance",
-        "no_edge" => "the picture has no edge in the chosen zones",
+        "no_edge" => "the picture has no edge in the chosen nailing areas",
         "no_detail" => "the picture has no detail, the nails are spread evenly",
-        "no_zone" => "the chosen zones are empty",
-        "outside_zone" => "some nails would have been outside the zone of the layout",
+        "no_nailing_area" => "the chosen nailing areas are empty",
+        "outside_nailing_area" => "some nails would have been outside the nailing area of the layout",
         _ => "the computation stopped before every nail was placed",
     };
 }

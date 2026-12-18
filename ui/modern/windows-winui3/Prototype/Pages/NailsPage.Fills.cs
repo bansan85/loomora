@@ -36,7 +36,7 @@ public sealed partial class NailsPage
 
     private const string NameMissing = "The name is missing.";
     private const string NewCompositionName = "Composition";
-    private const string StoredNote = "The nails are stored in the zone and shared by every composition that uses it.";
+    private const string StoredNote = "The nails are stored in the nailing area and shared by every composition that uses it.";
     private const string RecomputedNote = "The nails are recomputed when needed. Nothing is stored. The same inputs give the same nails.";
     private const int DefaultCount = 500;
     private const double DefaultDiameterMm = 1;
@@ -97,7 +97,7 @@ public sealed partial class NailsPage
         _ => fill,
     };
 
-    private static string StorageBadge(bool dependent) => dependent ? "Recomputed on use" : "Stored in the zone";
+    private static string StorageBadge(bool dependent) => dependent ? "Recomputed on use" : "Stored in the nailing area";
 
     // The storage note of the Generate tab, for the chosen fill.
     private static string StorageNote(string fill) => IsDependentFill(fill) ? RecomputedNote : StoredNote;
@@ -254,7 +254,7 @@ public sealed partial class NailsPage
     private async void Generate_Click(object sender, RoutedEventArgs e) => await GenerateAsync();
 
     // Saves the composition, then runs its fill and shows its report. The save comes first on every run: a save that is refused
-    // stops the run, with its reason shown. A zone-only fill stores its nails in the zone. A picture-dependent fill keeps its nails
+    // stops the run, with its reason shown. A nailing-area-only fill stores its nails in the nailing area. A picture-dependent fill keeps its nails
     // in memory, and the stage draws them until a choice changes. A successful run that creates the first composition of the
     // project opens the Compute path tab (FirstRunFlow), once the run is over.
     private async Task GenerateAsync()
@@ -306,11 +306,11 @@ public sealed partial class NailsPage
             await shell.ContinueFirstRunAsync(FirstRunObject.Composition, countBefore);
     }
 
-    // Saves the zone when it is new, then the composition, and lists it. The editor stays on the saved composition. Returns false
-    // when the zone or the composition is refused, with the reason shown.
+    // Saves the nailing area when it is new, then the composition, and lists it. The editor stays on the saved composition. Returns false
+    // when the nailing area or the composition is refused, with the reason shown.
     private async Task<bool> SaveCompositionAsync(FrameInfo support)
     {
-        if (!await StoreZoneAsync(support))
+        if (!await StoreNailingAreaAsync(support))
             return false;
         SaveResult saved = await Nails.SaveCompositionAsync(await DraftAsync(support), _lifetime.Token);
         if (!saved.Succeeded)
@@ -354,7 +354,7 @@ public sealed partial class NailsPage
         }
     }
 
-    // Deletes the saved composition. Its zone is kept. The editor closes and the list shows the rest.
+    // Deletes the saved composition. Its nailing area is kept. The editor closes and the list shows the rest.
     private async void DeleteComposition_Click(object sender, RoutedEventArgs e) => await DeleteCompositionAsync();
 
     private async Task DeleteCompositionAsync()
@@ -391,7 +391,7 @@ public sealed partial class NailsPage
         return new CompositionDraft(
             _compositionId,
             (int)support.Id,
-            _zoneId ?? throw new InvalidOperationException("The zone is stored before its composition is run or saved."),
+            _nailingAreaId ?? throw new InvalidOperationException("The nailing area is stored before its composition is run or saved."),
             _imageId is uint imageId ? (int?)(int)imageId : null,
             _fill,
             _densityMethod,
@@ -433,29 +433,29 @@ public sealed partial class NailsPage
             values.Threshold, values.Grayscale, values.Invert, "auto");
     }
 
-    // Saves the zone when it is new the first time a run or a save needs it, then reads its id back by its name. Once stored, the zone
-    // is read only on the Zone tab. Returns false when the zone is refused, with the reason shown.
-    private async Task<bool> StoreZoneAsync(FrameInfo support)
+    // Saves the nailing area when it is new the first time a run or a save needs it, then reads its id back by its name. Once stored, the nailing area
+    // is read only on the Nailing area tab. Returns false when the nailing area is refused, with the reason shown.
+    private async Task<bool> StoreNailingAreaAsync(FrameInfo support)
     {
-        if (_zoneId != null)
+        if (_nailingAreaId != null)
             return true;
-        ZoneDraft draft = ZoneDraftOf(support);
-        SaveResult saved = await Nails.SaveZoneAsync(draft, _lifetime.Token);
+        NailingAreaDraft draft = NailingAreaDraftOf(support);
+        SaveResult saved = await Nails.SaveNailingAreaAsync(draft, _lifetime.Token);
         if (!saved.Succeeded)
         {
             ShowRefusal(saved.Message);
             return false;
         }
         ReloadItems();
-        ZoneSummary? zone = _zones.FirstOrDefault(candidate => candidate.FrameId == (int)support.Id && candidate.Name == draft.Name);
-        if (zone == null)
+        NailingAreaSummary? nailingArea = _nailingAreas.FirstOrDefault(candidate => candidate.FrameId == (int)support.Id && candidate.Name == draft.Name);
+        if (nailingArea == null)
         {
-            ShowRefusal("The zone was saved, but the list of zones does not show it.");
+            ShowRefusal("The nailing area was saved, but the list of nailing areas does not show it.");
             return false;
         }
-        _zoneId = zone.Id;
-        ShowZones();
-        ShowZoneBoxes();
+        _nailingAreaId = nailingArea.Id;
+        ShowNailingAreas();
+        ShowNailingAreaBoxes();
         return true;
     }
 }

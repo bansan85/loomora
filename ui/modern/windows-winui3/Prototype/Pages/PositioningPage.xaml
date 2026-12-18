@@ -59,7 +59,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2">
                                 <TextBlock Text="Nail plan" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="A PDF file of the nails of the layout, at actual size, on the outline of its zone."
+                                <TextBlock Text="A PDF file of the nails of the layout, at actual size, on the outline of its nailing area."
                                            Style="{StaticResource Hint}" TextWrapping="Wrap" />
                             </StackPanel>
                             <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
@@ -207,7 +207,7 @@
                         AutomationProperties.AutomationId="positioning.export-nail-file-button" />
             </StackPanel>
 
-            <!-- Nail plan: the paper is chosen, then the plan is exported. Its nails and zone are those of the layout chosen above. -->
+            <!-- Nail plan: the paper is chosen, then the plan is exported. Its nails and nailing area are those of the layout chosen above. -->
             <StackPanel x:Name="PlanPanel" Spacing="24" Visibility="Collapsed">
                 <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
@@ -219,7 +219,7 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="Nail plan" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level1" />
-                    <TextBlock Text="The nails of the layout chosen above, at actual size, on the outline of its zone, with their labels."
+                    <TextBlock Text="The nails of the layout chosen above, at actual size, on the outline of its nailing area, with their labels."
                                Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 </StackPanel>
 

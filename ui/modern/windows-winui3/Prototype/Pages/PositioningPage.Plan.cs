@@ -1,7 +1,7 @@
 // The nail plan of the Nail positioning page (spec 013, FR-002 to FR-004 and FR-018, User Stories 1 to 4): the PDF of the
-// nails of the layout the page exports from, at actual size, on the outline of its zone. The nails, their labels and the
-// zone are read from the saved layout (CompositionStage.ReadNailsAsync, ProjectSession.StoredNailLabels and
-// ProjectSession.ZoneShapeJsonAsync), and the session writes the file (ProjectSession.ExportZonePlanAsync). The page holds
+// nails of the layout the page exports from, at actual size, on the outline of its nailing area. The nails, their labels and the
+// nailing area are read from the saved layout (CompositionStage.ReadNailsAsync, ProjectSession.StoredNailLabels and
+// ProjectSession.NailingAreaShapeJsonAsync), and the session writes the file (ProjectSession.ExportNailingAreaPlanAsync). The page holds
 // the state of the command and its texts only.
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +18,7 @@ public sealed partial class PositioningPage
 {
     private const string PlanHelp = "Exports the nail plan of the layout chosen above.";
     private const string NoNailsHelp = "The layout chosen above has no nail to draw on the plan.";
-    private const string PlanUnreadable = "The nails or the zone of the layout cannot be read, so no plan can be drawn.";
+    private const string PlanUnreadable = "The nails or the nailing area of the layout cannot be read, so no plan can be drawn.";
     private const string PlanCancelled = "Export of the nail plan cancelled. No file is written, the project is unchanged.";
     private const string PlanNoFileWritten = "No file was written: the project is unchanged.";
 
@@ -40,7 +40,7 @@ public sealed partial class PositioningPage
             ShowPlanStatus("Export of the nail plan is not available. " + reason, AutomationLiveSetting.Assertive);
             return;
         }
-        ZonePlan? plan = await PlanOfAsync(source.Layout);
+        NailingAreaPlan? plan = await PlanOfAsync(source.Layout);
         if (plan == null)
         {
             ShowPlanStatus(PlanUnreadable, AutomationLiveSetting.Assertive);
@@ -59,7 +59,7 @@ public sealed partial class PositioningPage
         try
         {
             ShowPlanStatus("Exporting the nail plan to " + name + ".", AutomationLiveSetting.Polite);
-            SessionResult result = await Session.ExportZonePlanAsync(path, source, plan, PlanSettings());
+            SessionResult result = await Session.ExportNailingAreaPlanAsync(path, source, plan, PlanSettings());
             if (result.Succeeded)
                 ShowPlanStatus("Nail plan exported to " + name + ".", AutomationLiveSetting.Polite);
             else if (result.Cancelled)
@@ -75,17 +75,17 @@ public sealed partial class PositioningPage
         }
     }
 
-    // The plan of a layout: its stored nails with their labels, and the outline of its zone under the name of the layout.
-    // Null when the nails or the zone cannot be read.
-    private async Task<ZonePlan?> PlanOfAsync(uint layout)
+    // The plan of a layout: its stored nails with their labels, and the outline of its nailing area under the name of the layout.
+    // Null when the nails or the nailing area cannot be read.
+    private async Task<NailingAreaPlan?> PlanOfAsync(uint layout)
     {
         List<LayoutNailMm>? nails = await CompositionStage.ReadNailsAsync(Session, layout);
-        string? shape = await Session.ZoneShapeJsonAsync(layout);
+        string? shape = await Session.NailingAreaShapeJsonAsync(layout);
         if (nails == null || shape == null)
             return null;
         IReadOnlyList<string?> labels = Session.StoredNailLabels(layout, nails.Select(nail => (uint)nail.Id).ToList());
         string name = TwoDimensionalLayouts().FirstOrDefault(candidate => candidate.Id == layout)?.Name ?? string.Empty;
-        return new ZonePlan(nails, labels, shape, name);
+        return new NailingAreaPlan(nails, labels, shape, name);
     }
 
     // The paper the person chose, with the overlap and the margin of the plan.

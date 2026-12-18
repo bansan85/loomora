@@ -1,7 +1,7 @@
-// The Nails page (spec 012, contracts/nails-page.md): the list of the zones and the compositions of the project, and the editor of
-// six tabs (Source, Picture, Zone, Fill, Options, Generate). The page holds no rule of placement or storage: the fills, their
+// The Nails page (spec 012, contracts/nails-page.md): the list of the nailing areas and the compositions of the project, and the editor of
+// six tabs (Source, Picture, Nailing area, Fill, Options, Generate). The page holds no rule of placement or storage: the fills, their
 // refusals and their storage come from NailsSession, and the names and the ranges from the core. This file holds the list, the
-// tabs and the state. NailsPage.Source.cs, NailsPage.Zone.cs and NailsPage.Picture.cs hold the tabs of their names. NailsPage.Fills.cs
+// tabs and the state. NailsPage.Source.cs, NailsPage.NailingArea.cs and NailsPage.Picture.cs hold the tabs of their names. NailsPage.Fills.cs
 // holds the fill, the options, the run (which saves the composition first) and the rename. NailsPage.Stage.cs draws the stage.
 using System;
 using System.Collections.Generic;
@@ -26,7 +26,7 @@ public sealed partial class NailsPage : Page, IAddTab
     private const string NumbersNeeded = "Type a number in every field of the editor.";
     private const string NoSupport = "Choose a support first.";
     private const string NoFill = "Choose a fill in the Fill tab.";
-    private const string NewZoneName = "Zone";
+    private const string NewNailingAreaName = "Nailing area";
     private const double TwoColumnsMinWidth = 960;
     private const double RailWidth = 340;
 
@@ -35,7 +35,7 @@ public sealed partial class NailsPage : Page, IAddTab
     {
         Source,
         Picture,
-        Zone,
+        NailingArea,
         Fill,
         Options,
         Generate,
@@ -43,7 +43,7 @@ public sealed partial class NailsPage : Page, IAddTab
 
     private static ProjectSession Session => ProjectState.Session;
 
-    // The nails session of the project: the zones, the compositions, the fills and their runs. It is made on first use, once the
+    // The nails session of the project: the nailing areas, the compositions, the fills and their runs. It is made on first use, once the
     // page is in its window, because the session needs the XAML root of the window for its dialogs.
     private NailsSession? _nailsSession;
     private NailsSession Nails => _nailsSession ??= new NailsSession(Session, XamlRoot);
@@ -65,10 +65,10 @@ public sealed partial class NailsPage : Page, IAddTab
     private int _generation = -1;
     private string? _projectId;
 
-    // The items of the project: the 2D supports, the pictures, and the zones and compositions of every support.
+    // The items of the project: the 2D supports, the pictures, and the nailing areas and compositions of every support.
     private List<FrameInfo> _supports = new List<FrameInfo>();
     private ImageItem[] _images = Array.Empty<ImageItem>();
-    private List<ZoneSummary> _zones = new List<ZoneSummary>();
+    private List<NailingAreaSummary> _nailingAreas = new List<NailingAreaSummary>();
     private List<CompositionSummary> _compositions = new List<CompositionSummary>();
 
     // The editor. _compositionId is null for a new composition, and a saved one keeps its id. _tab is the tab shown, and _reached is the
@@ -78,9 +78,9 @@ public sealed partial class NailsPage : Page, IAddTab
     private int _reached;
     private int? _compositionId;
     private uint? _frameId;
-    private int? _zoneId;
+    private int? _nailingAreaId;
     private uint? _imageId;
-    private string _zoneName = NewZoneName;
+    private string _nailingAreaName = NewNailingAreaName;
     private string _shape = ShapeRectangle;
     private string _fill = FillOutline;
     private string _densityMethod = DensityBlue;
@@ -129,10 +129,10 @@ public sealed partial class NailsPage : Page, IAddTab
         ApplyState();
     }
 
-    // The support, the picture and the zone the editor has chosen (null when it has none).
+    // The support, the picture and the nailing area the editor has chosen (null when it has none).
     private FrameInfo? ChosenFrame => _supports.FirstOrDefault(frame => frame.Id == _frameId);
     private ImageItem? ChosenImage => _images.FirstOrDefault(image => image.Id == _imageId);
-    private ZoneSummary? StoredZone => _zones.FirstOrDefault(zone => zone.Id == _zoneId);
+    private NailingAreaSummary? StoredNailingArea => _nailingAreas.FirstOrDefault(nailingArea => nailingArea.Id == _nailingAreaId);
 
     // Runs `change` with the events of the controls ignored (they set the controls from the project or from a choice).
     private void Quietly(Action change)
@@ -155,7 +155,7 @@ public sealed partial class NailsPage : Page, IAddTab
             Refresh();
     }
 
-    // Reads the supports, the pictures, the zones and the compositions of the project. A new, opened or saved project replaces
+    // Reads the supports, the pictures, the nailing areas and the compositions of the project. A new, opened or saved project replaces
     // them: the editor then closes and its choices are cleared.
     private void Refresh()
     {
@@ -178,46 +178,46 @@ public sealed partial class NailsPage : Page, IAddTab
         ApplyState();
     }
 
-    // Reads the zones and the compositions of every support of the project.
+    // Reads the nailing areas and the compositions of every support of the project.
     private void ReloadItems()
     {
-        var zones = new List<ZoneSummary>();
+        var nailingAreas = new List<NailingAreaSummary>();
         var compositions = new List<CompositionSummary>();
         foreach (FrameInfo support in _supports)
         {
-            zones.AddRange(Nails.ZonesOf((int)support.Id));
+            nailingAreas.AddRange(Nails.NailingAreasOf((int)support.Id));
             compositions.AddRange(Nails.CompositionsOf((int)support.Id));
         }
-        _zones = zones;
+        _nailingAreas = nailingAreas;
         _compositions = compositions;
     }
 
     // ---- the list ----
 
-    // Shows the rows of the compositions and of the zones. The selection is cleared, so choosing a row again opens it.
+    // Shows the rows of the compositions and of the nailing areas. The selection is cleared, so choosing a row again opens it.
     private void ShowLists()
     {
         Quietly(() =>
         {
             CompositionList.ItemsSource = _compositions
                 .Select(composition => new NailsRow(composition, composition.Name, CompositionText(composition))).ToList();
-            ZoneList.ItemsSource = _zones.Select(zone => new NailsRow(zone, zone.Name, ZoneText(zone))).ToList();
+            NailingAreaList.ItemsSource = _nailingAreas.Select(nailingArea => new NailsRow(nailingArea, nailingArea.Name, NailingAreaText(nailingArea))).ToList();
             CompositionList.SelectedItem = null;
-            ZoneList.SelectedItem = null;
+            NailingAreaList.SelectedItem = null;
         });
     }
 
     private string CompositionText(CompositionSummary composition) =>
-        $"{composition.Name}: {SupportName(composition.FrameId)}, zone {ZoneName(composition.LayoutId)}, " +
+        $"{composition.Name}: {SupportName(composition.FrameId)}, nailing area {NailingAreaName(composition.LayoutId)}, " +
         $"{ImageName(composition.ImageId)}, fill {FillLabel(composition.Fill)}, {StorageBadge(composition.Dependent)}";
 
-    private string ZoneText(ZoneSummary zone) =>
-        $"{zone.Name}: {SupportName(zone.FrameId)}, offset {Mm(zone.OffsetXmm)} x {Mm(zone.OffsetYmm)} mm, " +
-        $"used by {Plural(zone.UseCount, "composition")}";
+    private string NailingAreaText(NailingAreaSummary nailingArea) =>
+        $"{nailingArea.Name}: {SupportName(nailingArea.FrameId)}, offset {Mm(nailingArea.OffsetXmm)} x {Mm(nailingArea.OffsetYmm)} mm, " +
+        $"used by {Plural(nailingArea.UseCount, "composition")}";
 
     private string SupportName(int frameId) => _supports.FirstOrDefault(frame => (int)frame.Id == frameId)?.Name ?? "unknown support";
 
-    private string ZoneName(int zoneId) => _zones.FirstOrDefault(zone => zone.Id == zoneId)?.Name ?? "unknown zone";
+    private string NailingAreaName(int nailingAreaId) => _nailingAreas.FirstOrDefault(nailingArea => nailingArea.Id == nailingAreaId)?.Name ?? "unknown nailing area";
 
     private string ImageName(int? imageId) =>
         imageId is int id ? _images.FirstOrDefault(image => (int)image.Id == id)?.Name ?? "unknown picture" : "no picture";
@@ -228,14 +228,14 @@ public sealed partial class NailsPage : Page, IAddTab
             OpenComposition(composition);
     }
 
-    // The accessible name of a row is the name of its composition or zone, not the text it shows.
+    // The accessible name of a row is the name of its composition or nailing area, not the text it shows.
     private void NailsList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (!args.InRecycleQueue && args.Item is NailsRow row)
             AutomationProperties.SetName(args.ItemContainer, row.Name);
     }
 
-    private void ZoneList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void NailingAreaList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_loading)
             ApplyState();
@@ -258,13 +258,13 @@ public sealed partial class NailsPage : Page, IAddTab
         return Task.CompletedTask;
     }
 
-    // A new composition: the first support, no picture, the fill outline, a new zone with the default size, and a new seed.
+    // A new composition: the first support, no picture, the fill outline, a new nailing area with the default size, and a new seed.
     private void StartNew()
     {
         _compositionId = null;
-        _zoneId = null;
+        _nailingAreaId = null;
         _frameId = _supports.FirstOrDefault()?.Id;
-        _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
+        _nailingAreaName = UniqueName(NewNailingAreaName, _nailingAreas.Select(nailingArea => nailingArea.Name));
         _imageId = null;
         _shape = ShapeRectangle;
         _fill = FillOutline;
@@ -276,13 +276,13 @@ public sealed partial class NailsPage : Page, IAddTab
         OpenEditor(saved: false);
     }
 
-    // Edits a saved composition: its support, its zone (read only), its picture, its fill, its seed and its numbers.
+    // Edits a saved composition: its support, its nailing area (read only), its picture, its fill, its seed and its numbers.
     private void OpenComposition(CompositionSummary composition)
     {
         CompositionParams? stored = JobsEntry.Compositions(Session).FirstOrDefault(c => c.Id == (uint)composition.Id);
         _compositionId = composition.Id;
         _frameId = (uint)composition.FrameId;
-        _zoneId = composition.LayoutId;
+        _nailingAreaId = composition.LayoutId;
         _imageId = composition.ImageId is int image ? (uint)image : (uint?)null;
         _shape = ShapeRectangle;
         _fill = composition.Fill;
@@ -299,17 +299,17 @@ public sealed partial class NailsPage : Page, IAddTab
     // A seed of 16 lower-case hexadecimal digits (ADR 0034). The page draws it once per composition, so each run gives the same nails.
     private static string NewSeed() => Random.Shared.NextInt64().ToString("x16", CultureInfo.InvariantCulture);
 
-    private async void DeleteZone_Click(object sender, RoutedEventArgs e) => await DeleteZoneAsync();
+    private async void DeleteNailingArea_Click(object sender, RoutedEventArgs e) => await DeleteNailingAreaAsync();
 
-    // Deletes the zone chosen in the list. The session refuses it while a composition uses it, and names the compositions.
-    private async Task DeleteZoneAsync()
+    // Deletes the nailing area chosen in the list. The session refuses it while a composition uses it, and names the compositions.
+    private async Task DeleteNailingAreaAsync()
     {
-        if (ZoneList.SelectedItem is not NailsRow { Item: ZoneSummary zone })
+        if (NailingAreaList.SelectedItem is not NailsRow { Item: NailingAreaSummary nailingArea })
             return;
         SetBusy(true);
         try
         {
-            SaveResult result = await Nails.DeleteZoneAsync(zone.Id, _lifetime.Token);
+            SaveResult result = await Nails.DeleteNailingAreaAsync(nailingArea.Id, _lifetime.Token);
             ShowRefusal(result.Succeeded ? null : result.Message);
             ReloadItems();
             ShowLists();
@@ -353,8 +353,8 @@ public sealed partial class NailsPage : Page, IAddTab
     // Back is off on the first tab: the list is reached by the arrow above the tabs.
     internal static bool CanGoBack(bool wizardOpen, bool busy, Tab tab) => wizardOpen && !busy && tab != Tab.Source;
 
-    // The stage draws the zone outline from the Zone tab on: the Source and Picture tabs show none.
-    internal static bool ShowsZoneOutline(Tab tab) => tab >= Tab.Zone;
+    // The stage draws the nailing area outline from the Nailing area tab on: the Source and Picture tabs show none.
+    internal static bool ShowsNailingAreaOutline(Tab tab) => tab >= Tab.NailingArea;
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
@@ -381,8 +381,8 @@ public sealed partial class NailsPage : Page, IAddTab
     // Shows a tab. The tab reached is the furthest one the person has shown, so the tab after it becomes enabled.
     private void GoTo(Tab tab)
     {
-        // The stage draws the nails on the tabs after Source, and the zone outline from the Zone tab on.
-        bool stageChanged = (tab == Tab.Source) != (_tab == Tab.Source) || ShowsZoneOutline(tab) != ShowsZoneOutline(_tab);
+        // The stage draws the nails on the tabs after Source, and the nailing area outline from the Nailing area tab on.
+        bool stageChanged = (tab == Tab.Source) != (_tab == Tab.Source) || ShowsNailingAreaOutline(tab) != ShowsNailingAreaOutline(_tab);
         _tab = tab;
         _reached = Math.Max(_reached, (int)tab);
         if (stageChanged)
@@ -394,7 +394,7 @@ public sealed partial class NailsPage : Page, IAddTab
     private void ShowChoices()
     {
         ShowSupports();
-        ShowZoneBoxes();
+        ShowNailingAreaBoxes();
         ShowImages();
         ShowFills();
         ShowParameters();
@@ -413,7 +413,7 @@ public sealed partial class NailsPage : Page, IAddTab
     // Shows the number boxes and the name: the stored values of a composition, or the defaults of a new one (a free name).
     private void ShowNumbers(CompositionSummary? composition)
     {
-        ResetZoneDefaults();
+        ResetNailingAreaDefaults();
         Quietly(() =>
         {
             CountBox.Value = composition?.Count ?? DefaultCount;
@@ -445,7 +445,7 @@ public sealed partial class NailsPage : Page, IAddTab
         ListScroll.Visibility = VisibleIf(!_wizardOpen);
         WizardPanel.Visibility = VisibleIf(_wizardOpen);
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
-        ZonePanel.Visibility = VisibleIf(_tab == Tab.Zone);
+        NailingAreaPanel.Visibility = VisibleIf(_tab == Tab.NailingArea);
         PicturePanel.Visibility = VisibleIf(_tab == Tab.Picture);
         FillPanel.Visibility = VisibleIf(_tab == Tab.Fill);
         OptionsPanel.Visibility = VisibleIf(_tab == Tab.Options);
@@ -461,7 +461,7 @@ public sealed partial class NailsPage : Page, IAddTab
         BackToListButton.IsEnabled = _wizardOpen && !_busy;
         NextButton.IsEnabled = _wizardOpen && !_busy && _tab != Tab.Generate;
         AddButton.IsEnabled = !_busy && !_wizardOpen && Session.HasProject;
-        DeleteZoneButton.IsEnabled = !_busy && !_wizardOpen && ZoneList.SelectedItem is NailsRow;
+        DeleteNailingAreaButton.IsEnabled = !_busy && !_wizardOpen && NailingAreaList.SelectedItem is NailsRow;
         StorageText.Text = StorageNote(_fill);
     }
 
@@ -469,7 +469,7 @@ public sealed partial class NailsPage : Page, IAddTab
     // gives its reason as help text (SC-004).
     private void ShowTabBar()
     {
-        SelectorBarItem[] tabs = { TabSource, TabPicture, TabZone, TabFill, TabOptions, TabGenerate };
+        SelectorBarItem[] tabs = { TabSource, TabPicture, TabNailingArea, TabFill, TabOptions, TabGenerate };
         Quietly(() =>
         {
             for (int i = 0; i < tabs.Length; i++)
@@ -482,7 +482,7 @@ public sealed partial class NailsPage : Page, IAddTab
         });
     }
 
-    private static readonly string[] TabNames = { "Source", "Picture", "Zone", "Fill", "Options", "Generate" };
+    private static readonly string[] TabNames = { "Source", "Picture", "Nailing area", "Fill", "Options", "Generate" };
 
     // The reason a tab is disabled: no composition is open, or the tab before it has not been reached.
     private string TabReason(int index) =>

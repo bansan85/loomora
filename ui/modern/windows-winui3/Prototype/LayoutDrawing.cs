@@ -64,27 +64,27 @@ internal static class LayoutDrawing
         return points;
     }
 
-    // The zone of a layout in a square of `size` px, placed as the support is: empty when the layout has no zone to draw.
-    internal static PointCollection ZonePoints(FrameInfo frame, double[]? zone, double size, double margin = 0)
+    // The nailing area of a layout in a square of `size` px, placed as the support is: empty when the layout has no nailing area to draw.
+    internal static PointCollection NailingAreaPoints(FrameInfo frame, double[]? nailingArea, double size, double margin = 0)
     {
-        return zone is { Length: >= 6 } ? PolylinePoints(zone, Scale(frame, size), size / 2 + margin) : new PointCollection();
+        return nailingArea is { Length: >= 6 } ? PolylinePoints(nailingArea, Scale(frame, size), size / 2 + margin) : new PointCollection();
     }
 
-    // The outline in mm of the zone a layout stores (its shape parameters, as compute.json keeps them), or null when it stores none
+    // The outline in mm of the nailing area a layout stores (its shape parameters, as compute.json keeps them), or null when it stores none
     // or its shape is not valid.
-    internal static double[]? ZoneOf(string? zoneJson)
+    internal static double[]? NailingAreaOf(string? nailingAreaJson)
     {
-        if (zoneJson == null)
+        if (nailingAreaJson == null)
             return null;
-        ShapeSpec? spec = SupportStore.ShapeFromParamsJson(zoneJson, out double[]? polyline);
+        ShapeSpec? spec = SupportStore.ShapeFromParamsJson(nailingAreaJson, out double[]? polyline);
         return spec == null ? null : SupportStore.Resolve(spec, polyline, out _);
     }
 
-    // The shape of a layout as a closed geometry that is not filled (to be stroked, dashed) in a square of `size` px: its zone, or
-    // the outline of its support when the zone is null (its nails may then lie anywhere on the support).
-    internal static Geometry? ShapeGeometry(FrameInfo frame, double[]? zone, double size, double margin = 0)
+    // The shape of a layout as a closed geometry that is not filled (to be stroked, dashed) in a square of `size` px: its nailing area, or
+    // the outline of its support when the nailing area is null (its nails may then lie anywhere on the support).
+    internal static Geometry? ShapeGeometry(FrameInfo frame, double[]? nailingArea, double size, double margin = 0)
     {
-        return Closed(zone is { Length: >= 6 } ? ZonePoints(frame, zone, size, margin) : OutlinePoints(frame, size, margin));
+        return Closed(nailingArea is { Length: >= 6 } ? NailingAreaPoints(frame, nailingArea, size, margin) : OutlinePoints(frame, size, margin));
     }
 
     // The outline as a closed geometry that is not filled (to be stroked), or null for a support with no outline to draw.

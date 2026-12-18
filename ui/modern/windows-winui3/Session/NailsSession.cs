@@ -1,6 +1,6 @@
 // The session of the Nails page (ADR 0044, contracts/nails-page.md). The page holds no rule: the availability of a fill,
-// its refusals and its storage are decided here and by the core. A zone-only fill (outline, grid) stores its nails in the
-// zone. A picture-dependent fill (edge, density, motif, mesh with contours) returns its nails in memory and stores none.
+// its refusals and its storage are decided here and by the core. A nailing-area-only fill (outline, grid) stores its nails in the
+// nailing area. A picture-dependent fill (edge, density, motif, mesh with contours) returns its nails in memory and stores none.
 // Fills are named as in tasks.md section A: a grid is the mesh placement without contours.
 using System;
 using System.Collections.Generic;
@@ -13,11 +13,11 @@ using Microsoft.UI.Xaml;
 
 namespace Loomora.WinUI.Session;
 
-// A zone of a support: Id is the layout, UseCount the number of compositions that use it.
-internal sealed record ZoneSummary(int Id, string Name, int FrameId, double OffsetXmm, double OffsetYmm, int UseCount);
+// A nailing area of a support: Id is the layout, UseCount the number of compositions that use it.
+internal sealed record NailingAreaSummary(int Id, string Name, int FrameId, double OffsetXmm, double OffsetYmm, int UseCount);
 
 // A composition of a support. Fill is the UI name of its fill, or empty when it holds none. ImageId is null when the
-// composition has no picture. Count and Seed are null when it holds no fill. DiameterMm and MinDistanceMm come from its zone.
+// composition has no picture. Count and Seed are null when it holds no fill. DiameterMm and MinDistanceMm come from its nailing area.
 internal sealed record CompositionSummary(int Id, string Name, int FrameId, int LayoutId, int? ImageId, string Fill, bool Dependent,
                                           int? Count, double DiameterMm, double MinDistanceMm, double Brightness, string? Seed,
                                           string? DensityMethod, string? MotifPattern);
@@ -26,15 +26,15 @@ internal sealed record CompositionSummary(int Id, string Name, int FrameId, int 
 internal sealed record FillAvailability(string Fill, bool Allowed, string Reason, bool Dependent);
 
 // The outcome of a run. Report is the text shown to the person (or the refusal). Nails are a copy of the placed nails.
-// Stored tells whether the nails were written to the zone.
+// Stored tells whether the nails were written to the nailing area.
 internal sealed record FillRunResult(bool Succeeded, string Report, IReadOnlyList<Native.LoomoraNail> Nails, bool Stored);
 
 // The outcome of a save. Message is empty on success, else the reason, with the unchanged state when there is one.
 internal sealed record SaveResult(bool Succeeded, string Message);
 
-// The values of a zone as the page shows them. Id is null for a new zone. Shape is one of the shape tokens of
-// NailsSession.ZoneShapes. WidthMm is the diameter of a circle and the side of a square.
-internal sealed record ZoneDraft(int? Id, int FrameId, string Name, string Shape, double WidthMm, double HeightMm,
+// The values of a nailing area as the page shows them. Id is null for a new nailing area. Shape is one of the shape tokens of
+// NailsSession.NailingAreaShapes. WidthMm is the diameter of a circle and the side of a square.
+internal sealed record NailingAreaDraft(int? Id, int FrameId, string Name, string Shape, double WidthMm, double HeightMm,
                                  double OffsetXmm, double OffsetYmm, double MinDistanceMm);
 
 // The values of a composition as the page shows them. Fill is the UI name of section A of tasks.md. The picture type is read
@@ -55,15 +55,15 @@ internal sealed class NailsSession
     // The UI names of the fills, in the order of the page.
     private static readonly string[] FillNames = { "outline", "grid", "edge", "density", "motif", "mesh" };
 
-    // The shape tokens of a zone, in the order of the support picker (SupportStore). The CSV coordinates token (free) is listed
+    // The shape tokens of a nailing area, in the order of the support picker (SupportStore). The CSV coordinates token (free) is listed
     // for the page, which disables it: this version cannot read a CSV file.
-    internal static readonly string[] ZoneShapes =
+    internal static readonly string[] NailingAreaShapes =
     {
         "circle", "ellipse", "rectangle", "square", "regular_polygon", "heart", "drop", "star", "clover", "crescent",
         "free",
     };
 
-    // The shape module's name of each token that a zone can be drawn with (the free token is refused).
+    // The shape module's name of each token that a nailing area can be drawn with (the free token is refused).
     private static readonly Dictionary<string, string> ShapeNames = new Dictionary<string, string>
     {
         ["circle"] = "Circle",
@@ -101,19 +101,19 @@ internal sealed class NailsSession
 
     // ---- reading ----
 
-    // The zones of a support, in display order. UseCount counts the compositions that name the zone.
-    public IReadOnlyList<ZoneSummary> ZonesOf(int frameId)
+    // The nailing areas of a support, in display order. UseCount counts the compositions that name the nailing area.
+    public IReadOnlyList<NailingAreaSummary> NailingAreasOf(int frameId)
     {
         IReadOnlyList<CompositionParams> compositions = JobsEntry.Compositions(session);
-        var zones = new List<ZoneSummary>();
+        var nailingAreas = new List<NailingAreaSummary>();
         foreach (LayoutInfo layout in AllLayouts())
         {
             if ((int)layout.Frame != frameId)
                 continue;
             int uses = compositions.Count(c => c.Layout == layout.Id);
-            zones.Add(new ZoneSummary((int)layout.Id, layout.Name, (int)layout.Frame, layout.Offset.X, layout.Offset.Y, uses));
+            nailingAreas.Add(new NailingAreaSummary((int)layout.Id, layout.Name, (int)layout.Frame, layout.Offset.X, layout.Offset.Y, uses));
         }
-        return zones;
+        return nailingAreas;
     }
 
     // The compositions of a support, in the order of the file. Fill is empty when the composition holds no fill.
@@ -125,11 +125,11 @@ internal sealed class NailsSession
             if ((int)composition.Frame != frameId)
                 continue;
             ComputeNailsParams? fill = JobsEntry.CompositionFill(session, composition);
-            LayoutParams zone = store.ParamsOf(composition.Layout);
+            LayoutParams nailingArea = store.ParamsOf(composition.Layout);
             string name = fill == null ? string.Empty : FillOf(fill);
             list.Add(new CompositionSummary((int)(composition.Id ?? 0u), composition.Name, (int)composition.Frame,
                                             (int)composition.Layout, composition.Image == 0 ? null : (int?)composition.Image,
-                                            name, IsDependent(name), fill?.Count, zone.NailDiameterMm, zone.MinDistanceMm,
+                                            name, IsDependent(name), fill?.Count, nailingArea.NailDiameterMm, nailingArea.MinDistanceMm,
                                             composition.Adjustments.Brightness, fill?.Seed, fill?.DensityMethod,
                                             fill?.Motif == null ? null : MotifPatternOf(fill.Motif)));
         }
@@ -150,7 +150,7 @@ internal sealed class NailsSession
 
     // ---- changes ----
 
-    // Computes the nails of the draft with the placement run. A zone-only fill replaces the nails of its zone. A dependent fill
+    // Computes the nails of the draft with the placement run. A nailing-area-only fill replaces the nails of its nailing area. A dependent fill
     // returns its nails and stores none: a Compute path request runs it again (WithRunNailsAsync). A refused run returns
     // Succeeded false with the reason in Report.
     public async Task<FillRunResult> RunFillAsync(CompositionDraft draft, CancellationToken ct)
@@ -164,10 +164,10 @@ internal sealed class NailsSession
         (bool allowed, string reason) = CheckFill(picture, draft.Fill);
         if (!allowed)
             return Refused(reason);
-        LayoutInfo? zone = LayoutOf(draft.LayoutId);
+        LayoutInfo? nailingArea = LayoutOf(draft.LayoutId);
         FrameInfo? frame = FrameOf(draft.FrameId);
-        if (zone == null || frame == null)
-            return Refused("The support or the zone is not in the project.");
+        if (nailingArea == null || frame == null)
+            return Refused("The support or the nailing area is not in the project.");
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return Refused(Text(ensured));
@@ -187,33 +187,33 @@ internal sealed class NailsSession
             return Refused(RunRefusal(outcome));
 
         using NailSet nails = outcome.Nails!;
-        string report = outcome.Report!.Text(ComputedNameOf(zone));
+        string report = outcome.Report!.Text(ComputedNameOf(nailingArea));
         IReadOnlyList<Native.LoomoraNail> copy = CopyOf(nails);
         if (dependent)
             return new FillRunResult(true, report, copy, false);
         if (nails.Count == 0)
             return new FillRunResult(true, report, copy, false);
 
-        nails.MarkReplaced(zone.NailCount > 0);
-        SessionResult saved = await store.SaveAsync(root, new LayoutEdit(zone, zone.Frame, zone.Name, nails,
-            runParams.MinDistanceMm, runParams.NailDiameterMm, runParams.MaxNails, runParams.ZoneJson, ClearsMotif: true));
+        nails.MarkReplaced(nailingArea.NailCount > 0);
+        SessionResult saved = await store.SaveAsync(root, new LayoutEdit(nailingArea, nailingArea.Frame, nailingArea.Name, nails,
+            runParams.MinDistanceMm, runParams.NailDiameterMm, runParams.MaxNails, runParams.NailingAreaJson, ClearsMotif: true));
         if (!saved.Succeeded)
             return new FillRunResult(false, Text(saved), copy, false);
-        Prototype.LayoutDrawing.Forget(zone.Id);
+        Prototype.LayoutDrawing.Forget(nailingArea.Id);
         return new FillRunResult(true, report, copy, true);
     }
 
-    // Creates or changes a zone. The nails of the zone are not written here (WritesNails false). The offset is checked
-    // against the nails of the zone (CompositionFit) before it is set.
-    public async Task<SaveResult> SaveZoneAsync(ZoneDraft draft, CancellationToken ct)
+    // Creates or changes a nailing area. The nails of the nailing area are not written here (WritesNails false). The offset is checked
+    // against the nails of the nailing area (CompositionFit) before it is set.
+    public async Task<SaveResult> SaveNailingAreaAsync(NailingAreaDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Prototype.ShapeSpec? spec = ShapeOf(draft);
         if (spec == null)
-            return new SaveResult(false, "This zone shape is not available in this version.");
+            return new SaveResult(false, "This nailing area shape is not available in this version.");
         LayoutInfo? existing = draft.Id is int id ? LayoutOf(id) : null;
         if (draft.Id != null && existing == null)
-            return new SaveResult(false, "The zone is not in the project.");
+            return new SaveResult(false, "The nailing area is not in the project.");
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return new SaveResult(false, Text(ensured));
@@ -229,7 +229,7 @@ internal sealed class NailsSession
         if (!saved.Succeeded)
             return new SaveResult(false, Text(saved));
         uint layoutId = existing?.Id ?? store.LastAddedId;
-        return await MoveZoneAsync((uint)draft.FrameId, layoutId, offset);
+        return await MoveNailingAreaAsync((uint)draft.FrameId, layoutId, offset);
     }
 
     // Saves a composition and its fill: its entry in compositions, then its fill (section H). The nails are not stored here.
@@ -244,14 +244,14 @@ internal sealed class NailsSession
         (bool allowed, string reason) = CheckFill(picture, draft.Fill);
         if (!allowed)
             return new SaveResult(false, reason);
-        LayoutInfo? zone = LayoutOf(draft.LayoutId);
-        if (zone == null)
-            return new SaveResult(false, "The zone is not in the project.");
+        LayoutInfo? nailingArea = LayoutOf(draft.LayoutId);
+        if (nailingArea == null)
+            return new SaveResult(false, "The nailing area is not in the project.");
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return new SaveResult(false, Text(ensured));
 
-        string name = draft.Name ?? zone.Name + " " + draft.Fill;
+        string name = draft.Name ?? nailingArea.Name + " " + draft.Fill;
         (SessionResult saved, string? problem, uint? savedId) = await JobsEntry.SaveCompositionAsync(session, CompositionFor(draft, name));
         if (!saved.Succeeded || savedId == null)
             return new SaveResult(false, NameMessage(problem ?? Text(saved)));
@@ -269,7 +269,7 @@ internal sealed class NailsSession
         return renamed.Succeeded ? Ok() : new SaveResult(false, NameMessage(problem ?? Text(renamed)));
     }
 
-    // Deletes a saved composition. Its zone is kept (spec 011, FR-016).
+    // Deletes a saved composition. Its nailing area is kept (spec 011, FR-016).
     public async Task<SaveResult> DeleteCompositionAsync(int id, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -277,17 +277,17 @@ internal sealed class NailsSession
         return deleted.Succeeded ? Ok() : new SaveResult(false, problem ?? Text(deleted));
     }
 
-    // The shape of a stored zone, as the page shows it, or null when the zone keeps no shape.
-    public Prototype.ShapeSpec? ShapeOfZone(int layoutId)
+    // The shape of a stored nailing area, as the page shows it, or null when the nailing area keeps no shape.
+    public Prototype.ShapeSpec? ShapeOfNailingArea(int layoutId)
     {
-        string? zoneJson = store.ParamsOf((uint)layoutId).ZoneJson;
-        return zoneJson == null ? null : Prototype.SupportStore.ShapeFromParamsJson(zoneJson, out _);
+        string? nailingAreaJson = store.ParamsOf((uint)layoutId).NailingAreaJson;
+        return nailingAreaJson == null ? null : Prototype.SupportStore.ShapeFromParamsJson(nailingAreaJson, out _);
     }
 
-    // The shape module's name of a zone token ("circle" to Circle), or null for a token the page does not draw.
+    // The shape module's name of a nailing area token ("circle" to Circle), or null for a token the page does not draw.
     internal static string? ShapeNameOf(string token) => ShapeNames.GetValueOrDefault(token);
 
-    // The token of a shape module name (Circle to "circle"), or null when no zone token has it.
+    // The token of a shape module name (Circle to "circle"), or null when no nailing area token has it.
     public static string? TokenOfShape(string shapeName) =>
         ShapeNames.FirstOrDefault(pair => pair.Value == shapeName).Key;
 
@@ -297,24 +297,24 @@ internal sealed class NailsSession
             ? DuplicateNameText
             : text;
 
-    // Deletes a zone. A zone a composition uses is refused with the reason of the core (jobs.zone_in_use), which names the
-    // compositions, before the dependents dialog is asked. The dialog lists the results that go with a free zone.
-    public async Task<SaveResult> DeleteZoneAsync(int layoutId, CancellationToken ct)
+    // Deletes a nailing area. A nailing area a composition uses is refused with the reason of the core (jobs.nailing_area_in_use), which names the
+    // compositions, before the dependents dialog is asked. The dialog lists the results that go with a free nailing area.
+    public async Task<SaveResult> DeleteNailingAreaAsync(int layoutId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         uint layout = (uint)layoutId;
-        LayoutInfo? zone = LayoutOf(layoutId);
-        if (zone == null)
-            return new SaveResult(false, "The zone is not in the project.");
+        LayoutInfo? nailingArea = LayoutOf(layoutId);
+        if (nailingArea == null)
+            return new SaveResult(false, "The nailing area is not in the project.");
         if (JobsEntry.Compositions(session).Any(c => c.Layout == layout))
-            return await RefuseUsedZoneAsync(layout);
-        SessionResult removed = await store.RemoveAsync(root, zone);
+            return await RefuseUsedNailingAreaAsync(layout);
+        SessionResult removed = await store.RemoveAsync(root, nailingArea);
         return removed.Succeeded ? Ok() : new SaveResult(false, Text(removed));
     }
 
-    // The refusal of the removal of a zone that compositions use, as loomora_editor_remove_item_report words it. The core
+    // The refusal of the removal of a nailing area that compositions use, as loomora_editor_remove_item_report words it. The core
     // refuses the removal and changes nothing, so asking it is the way to read the names of the compositions.
-    private async Task<SaveResult> RefuseUsedZoneAsync(uint layout)
+    private async Task<SaveResult> RefuseUsedNailingAreaAsync(uint layout)
     {
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
@@ -323,7 +323,7 @@ internal sealed class NailsSession
         IReadOnlyList<SessionIssue> issues = ProjectBackend.TakeReport(report);
         if (code == 0)
         {
-            session.NotifyEdited(); // the project changed after all: the zone is gone
+            session.NotifyEdited(); // the project changed after all: the nailing area is gone
             return Ok();
         }
         SessionIssue? issue = issues.FirstOrDefault(candidate => candidate.IsError);
@@ -358,16 +358,16 @@ internal sealed class NailsSession
         return draft == null ? null : await RunFillAsync(draft, ct);
     }
 
-    // The draft of a saved composition: the values its fill and its zone hold.
+    // The draft of a saved composition: the values its fill and its nailing area hold.
     private CompositionDraft? SavedDraftOf(CompositionParams composition)
     {
         ComputeNailsParams? fill = JobsEntry.CompositionFill(session, composition);
         if (composition.Id is not uint id || fill == null)
             return null;
-        LayoutParams zone = store.ParamsOf(composition.Layout);
+        LayoutParams nailingArea = store.ParamsOf(composition.Layout);
         return new CompositionDraft((int)id, (int)composition.Frame, (int)composition.Layout,
             composition.Image == 0 ? null : (int?)composition.Image, FillOf(fill), fill.DensityMethod, MotifPatternOf(fill.Motif),
-            fill.GridSpacingMm, MotifStepOf(fill.Motif), fill.Count, zone.NailDiameterMm, zone.MinDistanceMm,
+            fill.GridSpacingMm, MotifStepOf(fill.Motif), fill.Count, nailingArea.NailDiameterMm, nailingArea.MinDistanceMm,
             composition.Adjustments.Brightness, fill.Seed ?? string.Empty);
     }
 
@@ -447,35 +447,35 @@ internal sealed class NailsSession
     private async Task<PlacementRequest> RequestAsync(CompositionDraft draft, FrameInfo frame, LayoutParams layout, bool dependent)
     {
         ComputeNailsParams parameters = ParametersOf(draft);
-        CompositionPoint offset = OffsetOfZone(draft.LayoutId);
+        CompositionPoint offset = OffsetOfNailingArea(draft.LayoutId);
         string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, layout, dependent), offset);
-        json = WithShape(json, layout.ZoneJson);
+        json = WithShape(json, layout.NailingAreaJson);
         PlacementPicture? picture = dependent
             ? await Prototype.ImageEditPipeline.LuminanceAsync(session, CompositionFor(draft, string.Empty))
             : null;
         return GeometryOf(frame, json, picture);
     }
 
-    // Adds the zone as its shape parameter to the placement input. The zone is sent as its shape, never as a resolved
+    // Adds the nailing area as its shape parameter to the placement input. The nailing area is sent as its shape, never as a resolved
     // polyline: the placement resolves it, in its own frame.
-    private static string WithShape(string json, string? zoneJson)
+    private static string WithShape(string json, string? nailingAreaJson)
     {
         if (JsonNode.Parse(json) is not JsonObject root)
             throw new InvalidOperationException("The placement parameters are not a JSON object.");
-        if (zoneJson != null)
-            root["shape"] = JsonNode.Parse(zoneJson);
+        if (nailingAreaJson != null)
+            root["shape"] = JsonNode.Parse(nailingAreaJson);
         return root.ToJsonString();
     }
 
-    // The offset of a zone as the project holds it (ADR 0038: a composition has no offset of its own).
-    private CompositionPoint OffsetOfZone(int layoutId)
+    // The offset of a nailing area as the project holds it (ADR 0038: a composition has no offset of its own).
+    private CompositionPoint OffsetOfNailingArea(int layoutId)
     {
         (double x, double y) = store.OffsetOf((uint)layoutId);
         return new CompositionPoint(x, y);
     }
 
-    // The box and the outline of the run: the support. The zone reaches the core as the shape member of the input (see
-    // WithShape), so the run needs no polygon of the zone here.
+    // The box and the outline of the run: the support. The nailing area reaches the core as the shape member of the input (see
+    // WithShape), so the run needs no polygon of the nailing area here.
     private static PlacementRequest GeometryOf(FrameInfo frame, string json, PlacementPicture? picture)
     {
         (double width, double height) = PlacementGeometry.BoxOf(frame);
@@ -505,8 +505,8 @@ internal sealed class NailsSession
 
     // ---- storage ----
 
-    // Moves a zone to an offset. The move is refused when the nails of the zone would leave the support (CompositionFit).
-    private async Task<SaveResult> MoveZoneAsync(uint frame, uint layout, CompositionPoint offset)
+    // Moves a nailing area to an offset. The move is refused when the nails of the nailing area would leave the support (CompositionFit).
+    private async Task<SaveResult> MoveNailingAreaAsync(uint frame, uint layout, CompositionPoint offset)
     {
         if (RefusedOffset(frame, layout, offset) is SaveResult refusal)
             return refusal;
@@ -517,7 +517,7 @@ internal sealed class NailsSession
         return moved.Succeeded ? Ok() : new SaveResult(false, Text(moved));
     }
 
-    // The refusal of an offset that moves the nails of the zone off the support, or null when the offset may be set.
+    // The refusal of an offset that moves the nails of the nailing area off the support, or null when the offset may be set.
     private SaveResult? RefusedOffset(uint frame, uint layout, CompositionPoint candidate)
     {
         (double x, double y) = store.OffsetOf(layout);
@@ -541,11 +541,11 @@ internal sealed class NailsSession
 
     private FrameInfo? FrameOf(int id) => store.Frames().Find((uint)id);
 
-    private static string ComputedNameOf(LayoutInfo zone) => zone.Name.Length > 0 ? zone.Name : DefaultComputedName;
+    private static string ComputedNameOf(LayoutInfo nailingArea) => nailingArea.Name.Length > 0 ? nailingArea.Name : DefaultComputedName;
 
-    // The shape of a zone the store can write: a circle and a square take one size (diameter, side), the other shapes a width
+    // The shape of a nailing area the store can write: a circle and a square take one size (diameter, side), the other shapes a width
     // and a height. Null for a token the page does not draw (the CSV coordinates).
-    internal static Prototype.ShapeSpec? ShapeOf(ZoneDraft draft)
+    internal static Prototype.ShapeSpec? ShapeOf(NailingAreaDraft draft)
     {
         if (!ShapeNames.TryGetValue(draft.Shape, out string? name))
             return null;

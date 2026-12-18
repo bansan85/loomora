@@ -36,10 +36,10 @@ internal sealed record TemplateSettings(bool A3Paper, double OverlapMm, double M
 // on it).
 internal sealed record NailSource(uint? Result, uint Layout, double WidthMm, double HeightMm);
 
-// The nail plan of a zone: its nails in millimetres, one label entry per nail (null for a nail without one), the shape JSON
-// of the zone and its name.
-internal sealed record ZonePlan(IReadOnlyList<Prototype.LayoutNailMm> Nails, IReadOnlyList<string?> Labels,
-                                string ShapeJson, string ZoneName);
+// The nail plan of a nailing area: its nails in millimetres, one label entry per nail (null for a nail without one), the shape JSON
+// of the nailing area and its name.
+internal sealed record NailingAreaPlan(IReadOnlyList<Prototype.LayoutNailMm> Nails, IReadOnlyList<string?> Labels,
+                                string ShapeJson, string NailingAreaName);
 
 // The reads of the Nail positioning page and the reason why its exports are not offered.
 internal static class NailExports
@@ -229,9 +229,9 @@ internal sealed partial class ProjectSession
     }
 
     // The nail plan of a layout, written to `path` at actual size: the nails of the layout, their labels (one entry per nail,
-    // null for none), the outline of its zone and its name (`plan`). The paper, the margin and the overlap come from `settings`.
+    // null for none), the outline of its nailing area and its name (`plan`). The paper, the margin and the overlap come from `settings`.
     // Refused like the other nail exports of `source`, and cancelled through `cancel` like them.
-    public async Task<SessionResult> ExportZonePlanAsync(string path, NailSource source, ZonePlan plan, TemplateSettings settings,
+    public async Task<SessionResult> ExportNailingAreaPlanAsync(string path, NailSource source, NailingAreaPlan plan, TemplateSettings settings,
                                                          CancellationToken cancel = default)
     {
         SessionResult? refused = RefuseNailExport(path, source);
@@ -247,7 +247,7 @@ internal sealed partial class ProjectSession
         {
             ProjectBackend.Bridge bridge = MakeBridge(TrackProgress(null), linked.Token);
             int code = await RunWorker(
-                () => NailBackend.WriteZonePlan(plan, settings, path, bridge, linked.Token),
+                () => NailBackend.WriteNailingAreaPlan(plan, settings, path, bridge, linked.Token),
                 failed => failed);
             return code == 0 ? SessionResult.Ok() : SessionResult.Fail(code, NailExports.ReasonOf(code), NailNotWritten);
         }
@@ -259,14 +259,14 @@ internal sealed partial class ProjectSession
         }
     }
 
-    // The outline of the zone of a stored layout, as the shape module writes it (SupportStore.ShapeJson), read from the saved
-    // parameters. Null when the layout keeps no zone or its zone cannot be read.
-    public async Task<string?> ZoneShapeJsonAsync(uint layout)
+    // The outline of the nailing area of a stored layout, as the shape module writes it (SupportStore.ShapeJson), read from the saved
+    // parameters. Null when the layout keeps no nailing area or its nailing area cannot be read.
+    public async Task<string?> NailingAreaShapeJsonAsync(uint layout)
     {
-        string? zoneJson = (await new LayoutStore(this).ParamsOfAsync(layout)).ZoneJson;
-        if (zoneJson == null)
+        string? nailingAreaJson = (await new LayoutStore(this).ParamsOfAsync(layout)).NailingAreaJson;
+        if (nailingAreaJson == null)
             return null;
-        Prototype.ShapeSpec? spec = Prototype.SupportStore.ShapeFromParamsJson(zoneJson, out double[]? polyline);
+        Prototype.ShapeSpec? spec = Prototype.SupportStore.ShapeFromParamsJson(nailingAreaJson, out double[]? polyline);
         return spec == null ? null : Prototype.SupportStore.ShapeJson(spec, polyline);
     }
 
@@ -335,7 +335,7 @@ internal static unsafe class NailBackend
                     Labels = (byte**)labelPointers,
                     NailCount = (nuint)set.Count,
                     ShapeJson = null,
-                    ZoneName = null,
+                    NailingAreaName = null,
                 };
                 Native.LoomoraPdfTemplateOptions options = TemplateOptions(source.WidthMm, source.HeightMm, settings);
                 return WriteSheets(path, bridge, cancel, options, input);
@@ -400,9 +400,9 @@ internal static unsafe class NailBackend
         return Publish(partial, path, writeFailed && code == Native.ErrCancelled ? Native.ErrIo : code);
     }
 
-    // The nail plan of a zone (loomora_export_nail_template with the outline of the zone), streamed into a partial file that
+    // The nail plan of a nailing area (loomora_export_nail_template with the outline of the nailing area), streamed into a partial file that
     // replaces `path` only when the whole plan was written.
-    internal static int WriteZonePlan(ZonePlan plan, TemplateSettings settings, string path, ProjectBackend.Bridge bridge,
+    internal static int WriteNailingAreaPlan(NailingAreaPlan plan, TemplateSettings settings, string path, ProjectBackend.Bridge bridge,
                                       CancellationToken cancel)
     {
         var nails = new Native.LoomoraNail[plan.Nails.Count];
@@ -419,7 +419,7 @@ internal static unsafe class NailBackend
         }
         nint[] labels = plan.Labels.Select(LabelPointer).ToArray();
         nint shape = Marshal.StringToCoTaskMemUTF8(plan.ShapeJson);
-        nint zone = Marshal.StringToCoTaskMemUTF8(plan.ZoneName);
+        nint nailingArea = Marshal.StringToCoTaskMemUTF8(plan.NailingAreaName);
         try
         {
             fixed (Native.LoomoraNail* nailPointer = nails)
@@ -431,7 +431,7 @@ internal static unsafe class NailBackend
                     Labels = (byte**)labelPointers,
                     NailCount = (nuint)nails.Length,
                     ShapeJson = (byte*)shape,
-                    ZoneName = (byte*)zone,
+                    NailingAreaName = (byte*)nailingArea,
                 };
                 // The outline gives the box, so the width and the height are not read.
                 Native.LoomoraPdfTemplateOptions options = TemplateOptions(0, 0, settings);
@@ -442,7 +442,7 @@ internal static unsafe class NailBackend
         {
             FreeLabels(labels);
             Marshal.FreeCoTaskMem(shape);
-            Marshal.FreeCoTaskMem(zone);
+            Marshal.FreeCoTaskMem(nailingArea);
         }
     }
 

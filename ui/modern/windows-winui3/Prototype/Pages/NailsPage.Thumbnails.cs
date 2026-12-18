@@ -1,5 +1,5 @@
 // The thumbnails of the Nails page that are drawn in code: the outline of a support in the look of the Supports page list, and the
-// fit of an outline in a square, which the zone thumbnails use too (NailsPage.Zone.cs).
+// fit of an outline in a square, which the nailing area thumbnails use too (NailsPage.NailingArea.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;

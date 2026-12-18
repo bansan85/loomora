@@ -78,8 +78,8 @@ public sealed partial class JobStage : UserControl
     // The longest side of the preview copy, in px. The Nails page sets its own (spec 012, research R5).
     private int _previewMaxSide = ImageEditPipeline.PreviewMaxSide;
     private SupportOutlineMm? _outline;
-    // The shape of the layout (its zone), in mm from the centre of the support: null when none is shown.
-    private SupportOutlineMm? _zone;
+    // The shape of the layout (its nailing area), in mm from the centre of the support: null when none is shown.
+    private SupportOutlineMm? _nailingArea;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
     // The message of the last refused move, so that a refusal repeated on each move is reported once.
     private string? _refusal;
@@ -185,9 +185,9 @@ public sealed partial class JobStage : UserControl
     {
         SupportPath.StrokeThickness = DrawingStyle.SupportThickness;
         CropFrame.BorderThickness = new Thickness(DrawingStyle.SupportThickness);
-        ZonePath.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
-        ZonePath.StrokeThickness = DrawingStyle.ShapeThickness;
-        ZonePath.StrokeDashArray = DrawingStyle.ShapeDashes();
+        NailingAreaPath.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
+        NailingAreaPath.StrokeThickness = DrawingStyle.ShapeThickness;
+        NailingAreaPath.StrokeDashArray = DrawingStyle.ShapeDashes();
         NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
         PictureOutline.BorderBrush = DrawingStyle.Brush(DrawingStyle.PictureColor);
         PictureOutline.BorderThickness = new Thickness(DrawingStyle.PictureThickness);
@@ -302,7 +302,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // Sets the shapes of the layout: the support outline (solid) and the nails (dots) at the current offset. The nails are in mm
-    // from the centre of the support. The shape of the layout is set by SetLayoutZone.
+    // from the centre of the support. The shape of the layout is set by SetLayoutNailingArea.
     public void SetLayoutShapes(SupportOutlineMm outline, IReadOnlyList<LayoutNailMm> nails)
     {
         _outline = outline;
@@ -317,11 +317,11 @@ public sealed partial class JobStage : UserControl
         RenderLayout();
     }
 
-    // Sets the shape of the layout (its zone, the area its nails may lie in), in mm from the centre of the support like the nails.
+    // Sets the shape of the layout (its nailing area, the area its nails may lie in), in mm from the centre of the support like the nails.
     // It is drawn dashed and moves with the layout offset, as the nails do. Null hides it.
-    public void SetLayoutZone(SupportOutlineMm? zone)
+    public void SetLayoutNailingArea(SupportOutlineMm? nailingArea)
     {
-        _zone = zone;
+        _nailingArea = nailingArea;
         RenderLayout();
     }
 
@@ -873,7 +873,7 @@ public sealed partial class JobStage : UserControl
         RulerLabels.Visibility = visibility;
         SupportFill.Visibility = visibility;
         SupportPath.Visibility = visibility;
-        ZonePath.Visibility = visibility;
+        NailingAreaPath.Visibility = visibility;
         NailsPath.Visibility = visibility;
         ReadoutText.Visibility = visibility;
         ViewTools.Visibility = visibility;
@@ -890,7 +890,7 @@ public sealed partial class JobStage : UserControl
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         SupportFill.Data = OutlineGeometry(_outline);
         SupportPath.Data = OutlineGeometry(_outline);
-        ZonePath.Data = OutlineGeometry(_zone);
+        NailingAreaPath.Data = OutlineGeometry(_nailingArea);
         NailsPath.Data = NailsGeometry();
         GripsPath.Data = OutlineGripsGeometry();
         RenderRulers();
@@ -912,8 +912,8 @@ public sealed partial class JobStage : UserControl
         double y = -_offset.Y * MmScale; // y up in mm, down in pixels
         NailsMove.X = x;
         NailsMove.Y = y;
-        ZoneMove.X = x;
-        ZoneMove.Y = y;
+        NailingAreaMove.X = x;
+        NailingAreaMove.Y = y;
         ShowReadout(LayoutText());
     }
 

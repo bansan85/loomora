@@ -28,8 +28,8 @@ internal static class ShapeFieldRulesSelfTest
                        shape + ": the module must take " + petals + " petals");
             }
         }
-        Expect(failures, Array.IndexOf(NailsSession.ZoneShapes, "clover_disk") < 0,
-               "the removed token clover_disk is not a zone shape");
+        Expect(failures, Array.IndexOf(NailsSession.NailingAreaShapes, "clover_disk") < 0,
+               "the removed token clover_disk is not a nailing area shape");
     }
 
     // A field with a bound the module takes: the bound is accepted and a value beyond it is refused. The offset of a crescent
