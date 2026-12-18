@@ -1,4 +1,4 @@
-# Research: Zone nail plan as PDF
+# Research: Nailing area nail plan as PDF
 
 Each decision answers one question of the Technical Context of [plan.md](plan.md).
 
@@ -10,9 +10,9 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Alternatives considered**: drawing in each UI (rejected: the rule would be written in several places and the 1:1 scale would depend on the printer driver). A third-party PDF library (rejected: a new dependency for a few drawing operators, see constitution and the dependency rule).
 
-## R2: Source of the zone outline
+## R2: Source of the nailing area outline
 
-**Decision**: the UI passes the zone's shape parameters as JSON, the same text it passes to placement in the `shape` member. The core resolves the outline with `loomora_shape_resolve`, then converts it to the placement frame.
+**Decision**: the UI passes the nailing area's shape parameters as JSON, the same text it passes to placement in the `shape` member. The core resolves the outline with `loomora_shape_resolve`, then converts it to the placement frame.
 
 **Rationale**: `loomora_shape_resolve` returns points in y-down order, centred at the origin (`core/src/shape/shape.hpp`). The placement frame is y-up. The conversion already exists in the placement code (`core/src/placement/params.cpp`), and reusing it keeps the outline and the nails in one frame. The UI never computes geometry.
 
@@ -44,9 +44,9 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Alternatives considered**: centre the number in the circle (rejected: small nails cannot hold a number legibly). A width table for every letter (rejected: more code for a rare case).
 
-## R6: Caption and zone name
+## R6: Caption and nailing area name
 
-**Decision**: the caption of a nail plan starts with the zone name, then the scale, the overlap, the tile number, the column and the row. The writer prints characters outside printable ASCII as `?`.
+**Decision**: the caption of a nail plan starts with the nailing area name, then the scale, the overlap, the tile number, the column and the row. The writer prints characters outside printable ASCII as `?`.
 
 **Rationale**: spec 013, FR-011 and the assumptions. The existing caption code already wraps lines and checks the room, so the name is one more caption line.
 
@@ -60,6 +60,6 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Decision**: the export reads the state that the Nails page already holds after a successful Generate nails. `NailsPage.Fills.cs` (`GenerateAsync`) keeps the run nails in `_runNails`, with their identifiers and positions, and sets `_generated`. The export command reads `_runNails`, and it needs no name and no save.
 
-**Rationale**: spec 013, FR-002. A picture-dependent fill keeps its nails in memory only (spec 011), so the page is the holder of its nails before Save. A zone-only fill stores its nails in the zone, and the page reads the labels of the stored layout for them (`loomora_layout_nail_label`).
+**Rationale**: spec 013, FR-002. A picture-dependent fill keeps its nails in memory only (spec 011), so the page is the holder of its nails before Save. A nailing-area-only fill stores its nails in the nailing area, and the page reads the labels of the stored layout for them (`loomora_layout_nail_label`).
 
 **Alternatives considered**: a new core call that recomputes the nails for the export (rejected: a second run could differ from the nails on screen, and the composition would run twice).

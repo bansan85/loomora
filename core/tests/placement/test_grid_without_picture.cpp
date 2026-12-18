@@ -1,6 +1,7 @@
-// The zone-only grid (spec 011, contracts/nails-format.md section 2; ADR 0033, point 6): a mesh without contours
-// needs no picture and places its nails on the grid of the zone. A mesh with contours, edge and density still need
-// the picture. Tests through the C API of the placement.
+// The nailing-area-only grid (spec 011, contracts/nails-format.md section 2; ADR 0033, point 6): a
+// mesh without contours needs no picture and places its nails on the grid of the nailing area. A
+// mesh with contours, edge and density still need the picture. Tests through the C API of the
+// placement.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -40,7 +41,8 @@ const char kGridContoursOn[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_sp
 const char kEdgeMethod[] = "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
 const char kDensityMethod[] = "\"density\":{\"method\":\"blue_noise\",\"percent\":50}";
 
-// The members that close every params object: 100 nails and a zone of 200 by 100 mm around the centre of the frame.
+// The members that close every params object: 100 nails and a nailing area of 200 by 100 mm around
+// the centre of the frame.
 const char kCommonMembers[] = ",\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Grid\","
                               "\"min_distance_mm\":2,\"nail_diameter_mm\":2,"
                               "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}}";
@@ -95,7 +97,8 @@ std::vector<loomora_nail> nails_of(const loomora_placement *h) {
 
 } // namespace
 
-TEST_CASE("zone-only grid: a mesh without contours runs without a picture and stays in the zone",
+TEST_CASE("nailing-area-only grid: a mesh without contours runs without a picture and stays in the "
+          "nailing area",
           "[placement][c_api][grid]") {
     Project p;
     // No contours member, contours false, and a photograph (a photograph never takes the contours).
@@ -121,7 +124,8 @@ TEST_CASE("zone-only grid: a mesh without contours runs without a picture and st
     }
 }
 
-TEST_CASE("zone-only grid: a Delaunay mesh without contours runs without a picture", "[placement][c_api][grid]") {
+TEST_CASE("nailing-area-only grid: a Delaunay mesh without contours runs without a picture",
+          "[placement][c_api][grid]") {
     Project p;
     const std::string params = params_of(p, "mesh", "", kDelaunayMethod);
     std::string message;
@@ -138,7 +142,8 @@ TEST_CASE("zone-only grid: a Delaunay mesh without contours runs without a pictu
     loomora_placement_free(o.handle);
 }
 
-TEST_CASE("zone-only grid: a mesh with contours is refused without a picture, with the picture message",
+TEST_CASE("nailing-area-only grid: a mesh with contours is refused without a picture, with the "
+          "picture message",
           "[placement][c_api][grid]") {
     Project p;
     const std::string solid = ",\"picture_type\":\"solid_shapes\"";
@@ -160,7 +165,8 @@ TEST_CASE("zone-only grid: a mesh with contours is refused without a picture, wi
     }
 }
 
-TEST_CASE("zone-only grid: edge and density without a picture are refused as before", "[placement][c_api][grid]") {
+TEST_CASE("nailing-area-only grid: edge and density without a picture are refused as before",
+          "[placement][c_api][grid]") {
     Project p;
     const std::string edge = params_of(p, "edge", ",\"picture_type\":\"solid_shapes\"", kEdgeMethod);
     const std::string density = params_of(p, "density", "", kDensityMethod);

@@ -1,4 +1,4 @@
-# Data Model: Zone nail plan as PDF
+# Data Model: Nailing area nail plan as PDF
 
 The plan is an output, not a stored entity (spec 013, Key Entities). This document lists the values that the export receives and the rules that turn them into sheets. The C declarations are in [contracts/nail-template-api.md](contracts/nail-template-api.md).
 
@@ -8,9 +8,9 @@ The plan is an output, not a stored entity (spec 013, Key Entities). This docume
 |-------|------|--------|------|
 | Nails | `loomora_nail` array | placement output (`loomora_placement_read`) or a stored layout (`loomora_layout_read_nails`) | Positions and diameters in mm, placement frame, y up. `id` is unique within the array. |
 | Labels | one entry per nail, `NULL` when the nail has none | `loomora_layout_nail_label`, or `NULL` for placement output | UTF-8, at most 64 bytes (format rule). |
-| Shape | JSON text, the zone parameters | the zone on the Nails page | Resolved by `loomora_shape_resolve`. `NULL` for the Positioning template. |
+| Shape | JSON text, the nailing area parameters | the nailing area on the Nails page | Resolved by `loomora_shape_resolve`. `NULL` for the Positioning template. |
 | Frame box | `width_mm`, `height_mm` | the frame of the Positioning template | Used only when the shape is `NULL`. The origin is the centre of the box. |
-| Zone name | UTF-8 text, or `NULL` | the zone | Printed in the caption of each sheet. |
+| Nailing area name | UTF-8 text, or `NULL` | the nailing area | Printed in the caption of each sheet. |
 | Paper | `A4` or `A3` | the person | Default A4. |
 | Margin | 0 to 50 mm | the page | Default 5 mm. |
 | Overlap | at least 0, below the printable size | the page | Default 10 mm. |
@@ -35,7 +35,7 @@ Numbers are unique per array only when the labels are unique. The format does no
 
 - The sheets follow the existing tiling: the printable area is the page less the margin, and neighbouring tiles overlap by the overlap value.
 - Each sheet has the outline (nail plan only), the nails that fall in its area (a nail in an overlap band is drawn on both sheets with the same number), the crosshair when its centre lies on the sheet, the registration marks at the corners of the printable area, and a caption.
-- The caption has the zone name (nail plan only), the scale, the overlap, the tile number, the column and the row.
+- The caption has the nailing area name (nail plan only), the scale, the overlap, the tile number, the column and the row.
 
 ## 5. Refusals
 

@@ -421,10 +421,10 @@ TEST_CASE("the Voronoi method calls attempt() once per cell of a Lloyd step",
 
 namespace {
 
-using loomora::placement::ContourPlacement;
-using loomora::placement::ContourZoneResult;
-using loomora::placement::Point;
 using loomora::placement::contour_density_placement;
+using loomora::placement::ContourNailingAreaResult;
+using loomora::placement::ContourPlacement;
+using loomora::placement::Point;
 
 // A closed square of the given side in millimetres, centred on (cx, cy).
 std::vector<Point> square_mm(double cx, double cy, double side) {
@@ -443,28 +443,29 @@ ContourPlacement place_contours(const DensityField &field, std::int64_t d_um, st
                                      interior_mean_rho, recorder.hooks());
 }
 
-// The nails of a placement, zone after zone, in generation order.
+// The nails of a placement, nailing area after nailing area, in generation order.
 std::vector<PointUm> nails_of(const ContourPlacement &placement) {
     std::vector<PointUm> all;
-    for (const ContourZoneResult &zone : placement.contours)
-        all.insert(all.end(), zone.nails.begin(), zone.nails.end());
+    for (const ContourNailingAreaResult &nailing_area : placement.contours)
+        all.insert(all.end(), nailing_area.nails.begin(), nailing_area.nails.end());
     return all;
 }
 
 } // namespace
 
-TEST_CASE("the shares of the zones add up to the count, the interior included", "[placement][density]") {
+TEST_CASE("the shares of the nailing areas add up to the count, the interior included",
+          "[placement][density]") {
     const DensityField field = flat_field(4, 4, 1.0);
     const std::vector<std::vector<Point> > contours = {square_mm(-2.5, 0.0, 4.0), square_mm(2.5, 0.0, 4.0)};
     const ContourPlacement placement = place_contours(field, 1000, 7, contours, 20.0, 1.0);
     std::uint32_t total = placement.interior_share;
-    for (const ContourZoneResult &zone : placement.contours)
-        total += zone.share;
+    for (const ContourNailingAreaResult &nailing_area : placement.contours)
+        total += nailing_area.share;
     REQUIRE(total == 7);
     REQUIRE(placement.interior_share > 0);
 }
 
-TEST_CASE("a remainder tie goes to the lower zone index", "[placement][density]") {
+TEST_CASE("a remainder tie goes to the lower nailing area index", "[placement][density]") {
     // Two identical squares have the same expected count: the spare nail goes to the first one.
     const DensityField field = flat_field(4, 4, 1.0);
     const std::vector<std::vector<Point> > twins = {square_mm(-2.5, 0.0, 4.0), square_mm(2.5, 0.0, 4.0)};
@@ -477,8 +478,8 @@ TEST_CASE("a remainder tie goes to the lower zone index", "[placement][density]"
 }
 
 TEST_CASE("the count above floor(L / d_min) is dropped, not placed", "[placement][density]") {
-    // A square of 4 mm: L = 16 mm and d_min = 2 mm, so the cap is 8. Asked 20, the zone makes at most 8
-    // attempts: the limit of 8 attempts would cancel a run that placed more.
+    // A square of 4 mm: L = 16 mm and d_min = 2 mm, so the cap is 8. Asked 20, the nailing area
+    // makes at most 8 attempts: the limit of 8 attempts would cancel a run that placed more.
     const DensityField field = flat_field(4, 4, 1.0);
     const std::vector<std::vector<Point> > one = {square_mm(0.0, 0.0, 4.0)};
     const ContourPlacement placement = place_contours(field, 2000, 20, one, 0.0, 0.0, 8);
@@ -494,8 +495,8 @@ TEST_CASE("no two contour nails of a run are closer than d_min", "[placement][de
     const std::vector<PointUm> all = nails_of(placement);
     REQUIRE_FALSE(all.empty());
     REQUIRE(all_apart(all, 1000));
-    for (const ContourZoneResult &zone : placement.contours)
-        REQUIRE(zone.placed == zone.nails.size());
+    for (const ContourNailingAreaResult &nailing_area : placement.contours)
+        REQUIRE(nailing_area.placed == nailing_area.nails.size());
 }
 
 TEST_CASE("the same input gives the same contour nails", "[placement][density]") {
@@ -522,7 +523,7 @@ TEST_CASE("a contour with rho 0 all along it gets no nail", "[placement][density
     REQUIRE(placement.contours[1].share == 0);
     REQUIRE(placement.contours[1].nails.empty());
 
-    // Alone, the white contour has no expected count: no zone gets a nail.
+    // Alone, the white contour has no expected count: no nailing area gets a nail.
     const std::vector<std::vector<Point> > white_only = {white};
     const ContourPlacement alone = place_contours(field, 1000, 4, white_only);
     REQUIRE(alone.contours[0].placed == 0);

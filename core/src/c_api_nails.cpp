@@ -115,7 +115,8 @@ int32_t loomora_nails_validate(const loomora_nail *nails, size_t count, const ch
     }
 }
 
-int32_t loomora_nails_check_limits(const loomora_nail *nails, size_t count, const char *zone_json, uint32_t max_nails,
+int32_t loomora_nails_check_limits(const loomora_nail *nails, size_t count,
+                                   const char *nailing_area_json, uint32_t max_nails,
                                    loomora_report **report) {
     if (report != nullptr)
         *report = nullptr;
@@ -123,17 +124,18 @@ int32_t loomora_nails_check_limits(const loomora_nail *nails, size_t count, cons
         return LOOMORA_ERR_INVALID;
     loomora::format::Report rep;
     try {
-        Frame zone;
-        bool has_zone = zone_json != nullptr && zone_json[0] != '\0';
-        if (has_zone) {
+        Frame nailing_area;
+        bool has_nailing_area = nailing_area_json != nullptr && nailing_area_json[0] != '\0';
+        if (has_nailing_area) {
             rapidjson::Document doc;
-            loomora::shape::parse_text(zone_json, std::strlen(zone_json), doc);
-            const std::vector<loomora::shape::Point> outline = loomora::shape::resolve_zone_frame(doc, std::string());
+            loomora::shape::parse_text(nailing_area_json, std::strlen(nailing_area_json), doc);
+            const std::vector<loomora::shape::Point> outline =
+                loomora::shape::resolve_nailing_area_frame(doc, std::string());
             std::vector<std::pair<double, double> > points;
             points.reserve(outline.size());
             for (size_t i = 0; i < outline.size(); ++i)
                 points.push_back(std::make_pair(outline[i].x, outline[i].y));
-            zone = Frame::from_polygon(points);
+            nailing_area = Frame::from_polygon(points);
         }
         std::vector<Nail> list;
         list.reserve(count);
@@ -146,12 +148,13 @@ int32_t loomora_nails_check_limits(const loomora_nail *nails, size_t count, cons
             n.diameter = nails[i].diameter;
             list.push_back(n);
         }
-        loomora::nails_io::check_layout_limits(list, has_zone ? &zone : nullptr, max_nails, rep);
+        loomora::nails_io::check_layout_limits(list, has_nailing_area ? &nailing_area : nullptr,
+                                               max_nails, rep);
         give(report, rep);
         return rep.has_errors() ? LOOMORA_ERR_INVALID_ITEM : 0;
     } catch (const loomora::format::FormatError &err) {
         try {
-            rep.add(err, "nails.zone", "shape");
+            rep.add(err, "nails.nailing_area", "shape");
         } catch (...) {
         }
         give(report, rep);

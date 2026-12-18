@@ -1,5 +1,5 @@
 // The Source tab of the Nails page (spec 012, User Story 1, FR-003 to FR-006): the Support and Image dropdowns, each entry with its
-// thumbnail and its accessible name. Choosing a support resets the zone to New zone. The Zone dropdown is shown on the Zone tab.
+// thumbnail and its accessible name. Choosing a support resets the nailing area to New nailing area. The Nailing area dropdown is shown on the Nailing area tab.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,14 +15,14 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
-    // The Tag of the entries that are not a project item: New zone and No picture.
-    internal const string NewZoneKey = "new";
+    // The Tag of the entries that are not a project item: New nailing area and No picture.
+    internal const string NewNailingAreaKey = "new";
 
-    // The key of the separator of the Zone dropdown: a disabled item between the zones and the shapes, never chosen.
+    // The key of the separator of the Nailing area dropdown: a disabled item between the nailing areas and the shapes, never chosen.
     internal const string SeparatorKey = "separator";
     private const string NoPictureKey = "none";
     private const string NoPictureName = "No picture";
-    private const string NewZoneLabel = "New zone";
+    private const string NewNailingAreaLabel = "New nailing area";
 
     // The dropdown entries of a box, with their thumbnail and their accessible name. A disabled entry gives its reason as help text.
     internal static ComboBoxItem EntryOf(object key, string name, UIElement content, string? automationId = null,
@@ -57,7 +57,7 @@ public sealed partial class NailsPage
         return row;
     }
 
-    // The Support dropdown: the 2D supports of the project, each with its name and the number of zones stored on it.
+    // The Support dropdown: the 2D supports of the project, each with its name and the number of nailing areas stored on it.
     private void ShowSupports()
     {
         Quietly(() =>
@@ -65,15 +65,15 @@ public sealed partial class NailsPage
             SupportBox.Items.Clear();
             foreach (FrameInfo support in _supports)
             {
-                int zones = _zones.Count(zone => zone.FrameId == (int)support.Id);
+                int nailingAreas = _nailingAreas.Count(nailingArea => nailingArea.FrameId == (int)support.Id);
                 UIElement thumbnail = SupportThumbnail(support);
                 SupportBox.Items.Add(EntryOf(support.Id, support.Name,
-                    RowOf(thumbnail, support.Name, Plural(zones, "zone") + " stored")));
+                    RowOf(thumbnail, support.Name, Plural(nailingAreas, "nailing area") + " stored")));
             }
             SelectEntry(SupportBox, _frameId);
             SupportBox.IsEnabled = _supports.Count > 0;
         });
-        ShowZones();
+        ShowNailingAreas();
     }
 
     private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -82,68 +82,68 @@ public sealed partial class NailsPage
             ChooseSupport(frameId);
     }
 
-    // The support chosen: its zone is New zone, with the default sizes and an unused name.
+    // The support chosen: its nailing area is New nailing area, with the default sizes and an unused name.
     private void ChooseSupport(uint frameId)
     {
         _frameId = frameId;
-        _zoneId = null;
-        _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
-        ResetZoneDefaults();
-        ShowZones();
-        ShowZoneBoxes();
+        _nailingAreaId = null;
+        _nailingAreaName = UniqueName(NewNailingAreaName, _nailingAreas.Select(nailingArea => nailingArea.Name));
+        ResetNailingAreaDefaults();
+        ShowNailingAreas();
+        ShowNailingAreaBoxes();
         Changed();
     }
 
-    // The keys of the Zone dropdown in their order: New zone, the stored zones (their ids), the separator, then the shapes (their
-    // tokens). No zone depends on the picture content, so every stored zone of the support is given.
-    internal static IEnumerable<object> ZoneBoxKeys(IEnumerable<int> zoneIds)
+    // The keys of the Nailing area dropdown in their order: New nailing area, the stored nailing areas (their ids), the separator, then the shapes (their
+    // tokens). No nailing area depends on the picture content, so every stored nailing area of the support is given.
+    internal static IEnumerable<object> NailingAreaBoxKeys(IEnumerable<int> nailingAreaIds)
     {
-        yield return NewZoneKey;
-        foreach (int zoneId in zoneIds)
-            yield return zoneId;
+        yield return NewNailingAreaKey;
+        foreach (int nailingAreaId in nailingAreaIds)
+            yield return nailingAreaId;
         yield return SeparatorKey;
         foreach (var entry in ShapeEntries)
             yield return entry.Token;
     }
 
-    // The Zone dropdown: New zone, the stored zones of the chosen support, a separator and the shapes (ZoneBoxKeys). The shapes are
-    // rebuilt here, so that their thumbnails show the picture chosen in the Source step. The selection is the zone, or the shape of
-    // a new zone.
-    private void ShowZones()
+    // The Nailing area dropdown: New nailing area, the stored nailing areas of the chosen support, a separator and the shapes (NailingAreaBoxKeys). The shapes are
+    // rebuilt here, so that their thumbnails show the picture chosen in the Source step. The selection is the nailing area, or the shape of
+    // a new nailing area.
+    private void ShowNailingAreas()
     {
         bool supportChosen = ChosenFrame != null;
-        List<ZoneSummary> zones = ZonesOfSupport(_frameId).ToList();
+        List<NailingAreaSummary> nailingAreas = NailingAreasOfSupport(_frameId).ToList();
         Task<BitmapImage?>? picture = ChosenImage?.ThumbnailPng is byte[] png ? DecodeThumbnailAsync(png) : null;
-        List<ComboBoxItem> entries = ZoneBoxKeys(zones.Select(zone => zone.Id)).Select(key => EntryFor(key, zones, supportChosen, picture))
+        List<ComboBoxItem> entries = NailingAreaBoxKeys(nailingAreas.Select(nailingArea => nailingArea.Id)).Select(key => EntryFor(key, nailingAreas, supportChosen, picture))
             .ToList();
         Quietly(() =>
         {
-            ZoneBox.Items.Clear();
+            NailingAreaBox.Items.Clear();
             foreach (ComboBoxItem entry in entries)
-                ZoneBox.Items.Add(entry);
-            SelectEntry(ZoneBox, _zoneId is int zoneId ? (object)zoneId : _shape);
-            ZoneBox.IsEnabled = supportChosen;
+                NailingAreaBox.Items.Add(entry);
+            SelectEntry(NailingAreaBox, _nailingAreaId is int nailingAreaId ? (object)nailingAreaId : _shape);
+            NailingAreaBox.IsEnabled = supportChosen;
         });
     }
 
-    // The entry of one key of the Zone dropdown (ZoneBoxKeys).
-    private ComboBoxItem EntryFor(object key, List<ZoneSummary> zones, bool supportChosen, Task<BitmapImage?>? picture)
+    // The entry of one key of the Nailing area dropdown (NailingAreaBoxKeys).
+    private ComboBoxItem EntryFor(object key, List<NailingAreaSummary> nailingAreas, bool supportChosen, Task<BitmapImage?>? picture)
     {
-        if (key is int zoneId)
+        if (key is int nailingAreaId)
         {
-            ZoneSummary zone = zones.First(candidate => candidate.Id == zoneId);
-            string name = $"{zone.Name}, used by {Plural(zone.UseCount, "composition")}";
-            return EntryOf(zone.Id, name, RowOf(ZoneThumbnail(zone.Id), zone.Name, Plural(zone.UseCount, "composition")));
+            NailingAreaSummary nailingArea = nailingAreas.First(candidate => candidate.Id == nailingAreaId);
+            string name = $"{nailingArea.Name}, used by {Plural(nailingArea.UseCount, "composition")}";
+            return EntryOf(nailingArea.Id, name, RowOf(NailingAreaThumbnail(nailingArea.Id), nailingArea.Name, Plural(nailingArea.UseCount, "composition")));
         }
         if (Equals(key, SeparatorKey))
             return SeparatorOf();
-        if (Equals(key, NewZoneKey))
-            return EntryOf(NewZoneKey, NewZoneLabel, RowOf(NewZoneThumbnail(), NewZoneLabel), null,
+        if (Equals(key, NewNailingAreaKey))
+            return EntryOf(NewNailingAreaKey, NewNailingAreaLabel, RowOf(NewNailingAreaThumbnail(), NewNailingAreaLabel), null,
                 supportChosen ? null : "Choose a support first.");
         return ShapeEntryOf((string)key, picture);
     }
 
-    // The separator: a disabled item with a line of box-drawing characters (U+2500). Its key is not a zone or a shape, so no choice
+    // The separator: a disabled item with a line of box-drawing characters (U+2500). Its key is not a nailing area or a shape, so no choice
     // of the dropdown picks it.
     private static ComboBoxItem SeparatorOf()
     {
@@ -152,37 +152,37 @@ public sealed partial class NailsPage
         return item;
     }
 
-    // The zones of a support, in the order of the list.
-    private IEnumerable<ZoneSummary> ZonesOfSupport(uint? frameId) => _zones.Where(zone => zone.FrameId == (int?)frameId);
+    // The nailing areas of a support, in the order of the list.
+    private IEnumerable<NailingAreaSummary> NailingAreasOfSupport(uint? frameId) => _nailingAreas.Where(nailingArea => nailingArea.FrameId == (int?)frameId);
 
-    // A choice of the Zone dropdown: a stored zone, New zone (which leaves a stored zone), or a shape. A shape is a new zone of that
-    // shape: it leaves a stored zone first. CSV coordinates and the separator are not shapes, so they change nothing.
-    private void ZoneBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // A choice of the Nailing area dropdown: a stored nailing area, New nailing area (which leaves a stored nailing area), or a shape. A shape is a new nailing area of that
+    // shape: it leaves a stored nailing area first. CSV coordinates and the separator are not shapes, so they change nothing.
+    private void NailingAreaBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || ZoneBox.SelectedItem is not ComboBoxItem { Tag: var key })
+        if (_loading || NailingAreaBox.SelectedItem is not ComboBoxItem { Tag: var key })
             return;
-        if (key is int zoneId)
-            _zoneId = zoneId;
-        else if (Equals(key, NewZoneKey) && _zoneId != null)
-            StartNewZone();
+        if (key is int nailingAreaId)
+            _nailingAreaId = nailingAreaId;
+        else if (Equals(key, NewNailingAreaKey) && _nailingAreaId != null)
+            StartNewNailingArea();
         else if (key is string token && token != ShapeCsv && NailsSession.ShapeNameOf(token) != null)
         {
-            if (_zoneId != null)
-                StartNewZone();
+            if (_nailingAreaId != null)
+                StartNewNailingArea();
             _shape = token;
         }
         else
             return;
-        ShowZoneBoxes();
+        ShowNailingAreaBoxes();
         Changed();
     }
 
-    // A new zone: the stored zone is left, the name is free and the sizes are the defaults.
-    private void StartNewZone()
+    // A new nailing area: the stored nailing area is left, the name is free and the sizes are the defaults.
+    private void StartNewNailingArea()
     {
-        _zoneId = null;
-        _zoneName = UniqueName(NewZoneName, _zones.Select(zone => zone.Name));
-        ResetZoneDefaults();
+        _nailingAreaId = null;
+        _nailingAreaName = UniqueName(NewNailingAreaName, _nailingAreas.Select(nailingArea => nailingArea.Name));
+        ResetNailingAreaDefaults();
     }
 
     // The Image dropdown: No picture first, then each picture of the project with its thumbnail, its name and its type.
@@ -230,7 +230,7 @@ public sealed partial class NailsPage
         ShowFills();
         ShowParameters();
         ShowPicture();
-        ShowZones();
+        ShowNailingAreas();
         Changed();
         if (reason != null)
             ShowRefusal($"Fill set to Outline. {FillLabel(previous)} {NoticeReason()}.");

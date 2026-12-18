@@ -14,25 +14,25 @@
 #include "placement/outline.hpp"
 #include "placement/placement.hpp"
 
-using loomora::placement::Geometry;
-using loomora::placement::Params;
-using loomora::placement::PlacedNail;
-using loomora::placement::Point;
-using loomora::placement::PointUm;
-using loomora::placement::Result;
 using loomora::placement::allocate_by_length;
 using loomora::placement::closed_arc_length;
+using loomora::placement::Geometry;
 using loomora::placement::kKindBoundary;
 using loomora::placement::kKindExclusionBoundary;
 using loomora::placement::kMinDistance;
-using loomora::placement::kNoZone;
+using loomora::placement::kNoNailingArea;
 using loomora::placement::kNone;
 using loomora::placement::kOutline;
 using loomora::placement::method_of;
+using loomora::placement::Params;
 using loomora::placement::place;
 using loomora::placement::place_on_contour;
 using loomora::placement::place_outline;
+using loomora::placement::PlacedNail;
+using loomora::placement::Point;
 using loomora::placement::point_in_polygon;
+using loomora::placement::PointUm;
+using loomora::placement::Result;
 using loomora::placement::run_method;
 
 namespace {
@@ -71,7 +71,7 @@ Geometry geometry_of(const std::vector<Point> &outline,
     return geometry;
 }
 
-// Parameters of an outline placement: the count, the minimum distance and the target zones.
+// Parameters of an outline placement: the count, the minimum distance and the target nailing areas.
 Params params_of(std::uint32_t count, double min_distance_mm, bool outer, bool exclusions) {
     Params params = Params();
     params.placement = kOutline;
@@ -314,7 +314,8 @@ TEST_CASE("a nail too close to an accepted one is dropped with reason min_distan
     REQUIRE(keeps_minimum_distance(result.nails, 6000));
 }
 
-TEST_CASE("no selected zone gives reason no_zone and no nail", "[placement][outline]") {
+TEST_CASE("no selected nailing area gives reason no_nailing_area and no nail",
+          "[placement][outline]") {
     const std::vector<Point> outer = rectangle(-100.0, -100.0, 100.0, 100.0);
     const std::vector<Point> hole = rectangle(-20.0, -20.0, 20.0, 20.0);
     const std::vector<std::vector<Point> > exclusions(1, hole);
@@ -322,14 +323,14 @@ TEST_CASE("no selected zone gives reason no_zone and no nail", "[placement][outl
     // No target checked at all.
     const Result none = run_outline(params_of(50, 5.0, false, false), geometry_of(outer, exclusions));
     REQUIRE_FALSE(none.cancelled);
-    REQUIRE(none.report.reason == kNoZone);
+    REQUIRE(none.report.reason == kNoNailingArea);
     REQUIRE(none.report.placed == 0u);
     REQUIRE(none.report.requested == 50u);
     REQUIRE(none.nails.empty());
 
     // Exclusion contours selected, but the frame has none.
     const Result empty = run_outline(params_of(50, 5.0, false, true), geometry_of(outer, {}));
-    REQUIRE(empty.report.reason == kNoZone);
+    REQUIRE(empty.report.reason == kNoNailingArea);
     REQUIRE(empty.report.placed == 0u);
     REQUIRE(empty.nails.empty());
 }

@@ -1,17 +1,19 @@
 // The tiled template (pdf_template.hpp) over the PDF writer (pdf_writer.hpp).
 //
-// Geometry, in millimetres of paper. The drawing is the bounding box of the outline at the scale (the box of
-// the options without a zone), its bottom left corner at (0, 0), and the origin of the template is its middle.
-// A tile is a window of the page: the printable area, the page less the
-// print margin on each edge (there is no glue margin: gluing is done by the overlap only). The windows
-// advance by the window size less the overlap, so two neighbouring tiles share `overlap` millimetres. The
-// number of tiles along an axis is the smallest one whose windows cover the drawing: one when the drawing
-// fits the window, else ceil((extent - overlap) / (window - overlap)), at least 2.
+// Geometry, in millimetres of paper. The drawing is the bounding box of the outline at the scale
+// (the box of the options without a nailing area), its bottom left corner at (0, 0), and the origin
+// of the template is its middle. A tile is a window of the page: the printable area, the page less
+// the print margin on each edge (there is no glue margin: gluing is done by the overlap only). The
+// windows advance by the window size less the overlap, so two neighbouring tiles share `overlap`
+// millimetres. The number of tiles along an axis is the smallest one whose windows cover the
+// drawing: one when the drawing fits the window, else ceil((extent - overlap) / (window -
+// overlap)), at least 2.
 //
 // Example (the one of the test of this module): a 300 x 200 mm frame at 100 % on A4 (210 x 297 mm,
-// window 210 x 297 mm without margin), overlap 10 mm. Along x, 300 > 210 and the step is 210 - 10 = 200 mm,
-// so ceil((300 - 10) / 200) = ceil(1.45) = 2 columns; along y, 200 <= 297 gives one row. Two pages.
-// With a margin of 5 mm the window is 200 x 287 mm: ceil((300 - 10) / 190) = 2 columns, still two pages.
+// window 210 x 297 mm without margin), overlap 10 mm. Along x, 300 > 210 and the step is 210 - 10 =
+// 200 mm, so ceil((300 - 10) / 200) = ceil(1.45) = 2 columns; along y, 200 <= 297 gives one row.
+// Two pages. With a margin of 5 mm the window is 200 x 287 mm: ceil((300 - 10) / 190) = 2 columns,
+// still two pages.
 #include "pdf_template.hpp"
 
 #include <algorithm>
@@ -99,11 +101,12 @@ struct Bounds {
     double max_y;
 };
 
-// The outline of the sheets: the outline of the zone or, without one, the corners of the box of the options,
-// centred on the origin.
-std::vector<MmPoint> outline_of(const TemplateOptions &options, const TemplateZone &zone) {
-    if (!zone.outline.empty())
-        return zone.outline;
+// The outline of the sheets: the outline of the nailing area or, without one, the corners of the
+// box of the options, centred on the origin.
+std::vector<MmPoint> outline_of(const TemplateOptions &options,
+                                const TemplateNailingArea &nailing_area) {
+    if (!nailing_area.outline.empty())
+        return nailing_area.outline;
     if (!(std::isfinite(options.width_mm) && options.width_mm > 0))
         refuse("width_mm must be a positive number");
     if (!(std::isfinite(options.height_mm) && options.height_mm > 0))
@@ -281,14 +284,14 @@ DrawnNail drawn_nail(const Plan &plan, std::size_t index, const TemplateNail &na
     return d;
 }
 
-// What the sheets of one template share: the options, the plan, the outline and the nails in drawing millimetres,
-// and the zone name.
+// What the sheets of one template share: the options, the plan, the outline and the nails in
+// drawing millimetres, and the nailing area name.
 struct Drawing {
     TemplateOptions options;
     Plan plan;
     std::vector<MmPoint> outline;
     std::vector<DrawnNail> nails;
-    std::string zone_name;
+    std::string nailing_area_name;
 };
 
 // One sheet: the tile of the drawing it shows, and where the drawing lands on the page (page = drawing + shift).
@@ -312,7 +315,8 @@ Tile make_tile(const Plan &plan, std::uint64_t column, std::uint64_t row) {
     return tile;
 }
 
-// The outline of the zone, or the box of the options, as one closed path, clipped to the window.
+// The outline of the nailing area, or the box of the options, as one closed path, clipped to the
+// window.
 void draw_outline(Content &content, const Drawing &drawing, const Tile &tile) {
     std::vector<std::pair<double, double> > page;
     for (std::size_t i = 0; i < drawing.outline.size(); ++i)
@@ -407,11 +411,11 @@ void draw_marks(Content &content, const Plan &plan) {
     }
 }
 
-// The caption is wrapped to the room inside the overlap bands and the marks, which lies between `clear` and
-// the page less `clear` on each axis: `clear` reaches past every band (margin + overlap, from the page edge)
-// and every mark (margin + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
-// start at the bottom left of the room, the first line on top, and the zone name (if any) is the first line.
-// Width bound: one em of 7 pt per byte.
+// The caption is wrapped to the room inside the overlap bands and the marks, which lies between
+// `clear` and the page less `clear` on each axis: `clear` reaches past every band (margin +
+// overlap, from the page edge) and every mark (margin + its arm), so no glyph box meets a band or a
+// mark, whatever the margin. Lines start at the bottom left of the room, the first line on top, and
+// the nailing area name (if any) is the first line. Width bound: one em of 7 pt per byte.
 void draw_caption(Content &content, const Drawing &drawing, const Tile &tile) {
     const Plan &plan = drawing.plan;
     const double clear = plan.margin_mm + std::max(drawing.options.overlap_mm, kMarkArmMm);
@@ -422,8 +426,8 @@ void draw_caption(Content &content, const Drawing &drawing, const Tile &tile) {
     const std::uint64_t total = plan.columns * plan.rows;
     std::vector<std::string> lines =
         wrap_caption(caption_of(drawing.options, index, total, tile.column, tile.row), capacity);
-    if (!drawing.zone_name.empty()) {
-        const std::vector<std::string> name = wrap_caption(drawing.zone_name, capacity);
+    if (!drawing.nailing_area_name.empty()) {
+        const std::vector<std::string> name = wrap_caption(drawing.nailing_area_name, capacity);
         lines.insert(lines.begin(), name.begin(), name.end());
     }
     const double origin_mm = clear + kCaptionGapMm;
@@ -462,12 +466,12 @@ std::string reference(std::uint32_t num) {
 
 // The drawing of a template. Every refusal of the options, the outline and the nails comes before the first byte.
 Drawing prepare_drawing(const TemplateOptions &options, const std::vector<TemplateNail> &nails,
-                        const TemplateZone &zone) {
-    const std::vector<MmPoint> outline = outline_of(options, zone);
+                        const TemplateNailingArea &nailing_area) {
+    const std::vector<MmPoint> outline = outline_of(options, nailing_area);
     Drawing drawing;
     drawing.options = options;
     drawing.plan = make_plan(options, bounds_of(outline));
-    drawing.zone_name = zone.name;
+    drawing.nailing_area_name = nailing_area.name;
     for (std::size_t i = 0; i < outline.size(); ++i)
         drawing.outline.push_back(to_drawing(drawing.plan, outline[i].first, outline[i].second));
     drawing.nails.reserve(nails.size());
@@ -479,8 +483,9 @@ Drawing prepare_drawing(const TemplateOptions &options, const std::vector<Templa
 } // namespace
 
 void write_nail_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails,
-                         const TemplateZone &zone, ByteSink &sink, const TemplateProgress &progress) {
-    const Drawing drawing = prepare_drawing(options, nails, zone);
+                         const TemplateNailingArea &nailing_area, ByteSink &sink,
+                         const TemplateProgress &progress) {
+    const Drawing drawing = prepare_drawing(options, nails, nailing_area);
     const Plan &plan = drawing.plan;
 
     // Object numbers are fixed by the order of creation: 1 catalog, 2 page tree, 3 font, then the
@@ -544,7 +549,7 @@ void write_nail_template(const TemplateOptions &options, const std::vector<Templ
 
 void write_pdf_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails, ByteSink &sink,
                         const TemplateProgress &progress) {
-    write_nail_template(options, nails, TemplateZone(), sink, progress);
+    write_nail_template(options, nails, TemplateNailingArea(), sink, progress);
 }
 
 } // namespace exports

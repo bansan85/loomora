@@ -55,7 +55,8 @@ const double kStopDelayS = 0.2;
 const double kSc004LimitS = 5.0;
 const double kSc005LimitS = 1.0;
 
-// One method of the benchmark: its placement, its density, edge or mesh member, and its zones.
+// One method of the benchmark: its placement, its density, edge or mesh member, and its nailing
+// areas.
 struct Method {
     const char *label;     // the row of the tables
     const char *placement; // "outline", "edge", "density" or "mesh"

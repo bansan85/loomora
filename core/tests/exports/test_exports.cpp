@@ -590,8 +590,9 @@ TEST_CASE("exports.pdf_template_passes_pdf_check", "[exports]") {
     check_pdf(pdf, "--pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1");
 }
 
-// The nail template (spec 013) of a zone outline with 500 nails on a circle of 200 mm: half of them labelled, and the
-// zone name on the sheets. The same PDF checker passes on its four sheets (402 mm outline, A4, 5 mm overlap).
+// The nail template (spec 013) of a nailing area outline with 500 nails on a circle of 200 mm: half
+// of them labelled, and the nailing area name on the sheets. The same PDF checker passes on its
+// four sheets (402 mm outline, A4, 5 mm overlap).
 TEST_CASE("exports.nail_template_passes_pdf_check", "[exports]") {
     std::vector<loomora_nail> nails(500);
     std::vector<std::string> text(500);
@@ -613,7 +614,7 @@ TEST_CASE("exports.nail_template_passes_pdf_check", "[exports]") {
     input.labels = &labels[0];
     input.nail_count = nails.size();
     input.shape_json = "{\"shape\":\"circle\",\"width_mm\":402,\"height_mm\":402}";
-    input.zone_name = "Zone A";
+    input.nailing_area_name = "Nailing area A";
     loomora_pdf_template_options options = loomora_pdf_template_options(); // zeroed first
     options.width_mm = 402;
     options.height_mm = 402;

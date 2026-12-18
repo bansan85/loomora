@@ -17,8 +17,8 @@ operation enters a value, and no transcendental function is used (research R4, r
   outline_arc         equal arc-length positions, nail k at arc length (k + 1/2) L / n (R5)
   outline_quantile    equal-mass quantile positions along the outline; the mass of each sample interval
                       comes from the picture (outline weight, sampling step; R6)
-  zone_allocation     largest-remainder allocation of the count between the contours, then the caps (R5)
-  density_allocation  the same allocation, shares = expected count of each zone (mean density x length / d_min,
+  nailing_area_allocation     largest-remainder allocation of the count between the contours, then the caps (R5)
+  density_allocation  the same allocation, shares = expected count of each nailing area (mean density x length / d_min,
                       or x area / d_min^2) (R7)
   rounding            round half away from zero, the rule of the positions (R4, rule 4)
 
@@ -544,8 +544,8 @@ def allocate(count, shares):
     return base
 
 
-def place_zones(count, shares, caps):
-    """Owner decision 7: the largest-remainder allocation comes first; a zone above its cap keeps the cap and
+def place_nailing_areas(count, shares, caps):
+    """Owner decision 7: the largest-remainder allocation comes first; a nailing area above its cap keeps the cap and
     the excess is DROPPED (not redistributed), so the count placed may be lower than the count requested."""
     before = allocate(count, shares)
     capped = [b if c is None else min(b, c) for b, c in zip(before, caps)]
@@ -559,45 +559,45 @@ def place_zones(count, shares, caps):
     }
 
 
-def zone_case(name, count, zones, d_min=None):
-    """zones: list of (share, contour length in um or None for the interior)."""
-    shares = [z[0] for z in zones]
-    caps = [z[1] // d_min if (d_min is not None and z[1] is not None) else None for z in zones]
+def nailing_area_case(name, count, nailing_areas, d_min=None):
+    """nailing_areas: list of (share, contour length in um or None for the interior)."""
+    shares = [z[0] for z in nailing_areas]
+    caps = [z[1] // d_min if (d_min is not None and z[1] is not None) else None for z in nailing_areas]
     case = {
         "name": name,
         "count": count,
         "d_min_um": d_min,
-        "zones": [{"share": share_json(z[0]), "length_um": z[1], "cap": c}
-                  for z, c in zip(zones, caps)],
+        "nailing_areas": [{"share": share_json(z[0]), "length_um": z[1], "cap": c}
+                  for z, c in zip(nailing_areas, caps)],
     }
-    case.update(place_zones(count, shares, caps))
+    case.update(place_nailing_areas(count, shares, caps))
     if sum(shares, Fraction(0)) == 0:
-        case["no_zone"] = True
+        case["no_nailing_area"] = True
     return case
 
 
-def zone_allocation_section():
+def nailing_area_allocation_section():
     cases = [
-        zone_case("outer_and_two_exclusions", 10, [(16000, 16000), (8000, 8000), (4000, 4000)]),
-        zone_case("outer_and_two_exclusions_capped", 10, [(16000, 16000), (8000, 8000), (4000, 4000)], 3000),
-        zone_case("equal_lengths_ties_by_index", 5, [(1000, 1000), (1000, 1000), (1000, 1000)]),
-        zone_case("cap_binds_excess_dropped", 10, [(3000, 3000), (9000, 9000)], 2000),
-        zone_case("zero_length_zone", 6, [(0, 0), (5000, 5000), (5000, 5000)], 2000),
-        zone_case("no_zone_selected", 5, [(0, 0), (0, 0)]),
+        nailing_area_case("outer_and_two_exclusions", 10, [(16000, 16000), (8000, 8000), (4000, 4000)]),
+        nailing_area_case("outer_and_two_exclusions_capped", 10, [(16000, 16000), (8000, 8000), (4000, 4000)], 3000),
+        nailing_area_case("equal_lengths_ties_by_index", 5, [(1000, 1000), (1000, 1000), (1000, 1000)]),
+        nailing_area_case("cap_binds_excess_dropped", 10, [(3000, 3000), (9000, 9000)], 2000),
+        nailing_area_case("zero_length_nailing_area", 6, [(0, 0), (5000, 5000), (5000, 5000)], 2000),
+        nailing_area_case("no_nailing_area_selected", 5, [(0, 0), (0, 0)]),
     ]
-    return {"rule": "allocation = largest remainder of count * share / sum(share), ties by zone index; "
+    return {"rule": "allocation = largest remainder of count * share / sum(share), ties by nailing area index; "
                     "then each contour is capped at floor(length / d_min); the excess is dropped, not "
                     "redistributed, so the count placed may be lower than the count requested",
             "cases": cases}
 
 
-def density_case(name, count, d_min, zones):
+def density_case(name, count, d_min, nailing_areas):
     """Density shares as R7 gives them (owner correction B of decision 8).
 
-    zones: ("contour", length in um, mean_rho) or ("interior", area in um2, mean_rho), mean_rho being the mean of
-    the density field rho over the zone (an input of the case, an exact rational; rho = 1 at density 0 %).
+    nailing_areas: ("contour", length in um, mean_rho) or ("interior", area in um2, mean_rho), mean_rho being the mean of
+    the density field rho over the nailing area (an input of the case, an exact rational; rho = 1 at density 0 %).
     Expected count of a contour: E = mean_rho x M / d_min, M the length in mm, d_min in mm (dimensionless: the number
-    of spacings d_min the zone holds at that density). Expected count of the interior: E = mean_rho x A / d_min^2,
+    of spacings d_min the nailing area holds at that density). Expected count of the interior: E = mean_rho x A / d_min^2,
     A the area in mm2. The shares are the E_z, then the largest remainder; a contour keeps its cap
     floor(length / d_min) and the excess is dropped (decision 7). The interior has no cap.
     """
@@ -605,7 +605,7 @@ def density_case(name, count, d_min, zones):
     shares = []
     caps = []
     out = []
-    for kind, size_um, mean_rho in zones:
+    for kind, size_um, mean_rho in nailing_areas:
         mean_rho = Fraction(mean_rho)
         if kind == "contour":
             measure = Fraction(size_um, 1000)  # mm
@@ -621,8 +621,8 @@ def density_case(name, count, d_min, zones):
         caps.append(cap)
         out.append({"kind": kind, "input_um_or_um2": size_um, "unit": unit, "measure": frac_str(measure),
                     "mean_rho": frac_str(mean_rho), "expected": frac_str(expected), "cap": cap})
-    case = {"name": name, "count": count, "d_min_um": d_min, "zones": out}
-    case.update(place_zones(count, shares, caps))
+    case = {"name": name, "count": count, "d_min_um": d_min, "nailing_areas": out}
+    case.update(place_nailing_areas(count, shares, caps))
     return case
 
 
@@ -636,7 +636,7 @@ def density_allocation_section():
                      [("contour", 16000, Fraction(1)), ("contour", 12000, Fraction(1, 2)),
                       ("interior", 12000000, Fraction(1))]),
     ]
-    return {"rule": "mean_rho is an input of each zone (the mean of the density field over the zone). Expected count "
+    return {"rule": "mean_rho is an input of each nailing area (the mean of the density field over the nailing area). Expected count "
                     "of a contour = mean_rho x length in mm / d_min (mm); of the interior = mean_rho x area in mm2 / "
                     "d_min^2 (R7, owner correction B); the shares are the expected counts, then the largest "
                     "remainder; a contour is capped at floor(length / d_min); the excess is dropped",
@@ -676,7 +676,7 @@ CONVENTIONS = {
                         "0 below 16) within Euclidean distance 2 px of the pixel of the sample point; the raster "
                         "covers the bounding box of the outline; a point maps to the cell that contains it, row 0 "
                         "at the top edge, clamped to the raster; pixels outside the raster are not counted",
-    "zones": "largest remainder, then the caps floor(length / d_min); the excess is dropped, not redistributed, "
+    "nailing_areas": "largest remainder, then the caps floor(length / d_min); the excess is dropped, not redistributed, "
              "so the count placed may be lower than requested (owner decision 7; R5 does not state the cap rule)",
     "density": "expected count = mean_rho x length in mm / d_min for a contour, mean_rho x area in mm2 / d_min^2 for "
                "the interior (R7, owner correction B; mean_rho is an input of each case); the shares are the expected "
@@ -717,8 +717,8 @@ def self_checks():
     assert sample_step_um(MAX_SAMPLES * 150 + 1, 1500, 1500) == 151
     for length in (10 ** 9, MAX_SAMPLES * 150 + 1):
         assert -(-length // sample_step_um(length, 1500, 1500)) <= MAX_SAMPLES, "the sample count is bounded"
-    # decision 7: a zone above its cap keeps the cap; the excess is dropped, the count placed is lower
-    dropped = place_zones(10, [1, 1], [3, None])
+    # decision 7: a nailing area above its cap keeps the cap; the excess is dropped, the count placed is lower
+    dropped = place_nailing_areas(10, [1, 1], [3, None])
     assert dropped["allocation"] == [3, 5] and dropped["excess_dropped"] == 2 and dropped["placed_lower_than_requested"]
     # the outline mass of a flat picture is uniform: the quantile positions are the arc-length positions
     square = POLYGONS["square_centred"]
@@ -733,7 +733,7 @@ def build():
     return {
         "generator": "tools/gen_placement_vectors.py (do not edit by hand: run the generator)",
         "description": "Reference vectors of the placement module (spec 005, research R4 to R7): PRNG, integer "
-                       "Gaussian and Sobel, Canny on 16 x 16, outline positions, zone allocation. Integer and exact "
+                       "Gaussian and Sobel, Canny on 16 x 16, outline positions, nailing area allocation. Integer and exact "
                        "rational arithmetic only.",
         "conventions": CONVENTIONS,
         "prng": prng_section(),
@@ -742,7 +742,7 @@ def build():
         "canny": canny_section(),
         "outline_arc": outline_arc_section(),
         "outline_quantile": outline_quantile_section(),
-        "zone_allocation": zone_allocation_section(),
+        "nailing_area_allocation": nailing_area_allocation_section(),
         "density_allocation": density_allocation_section(),
         "rounding": rounding_section(),
     }

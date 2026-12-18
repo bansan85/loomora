@@ -1,5 +1,5 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
-// of each zone shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the zone outline by tab, the keys of the Zone dropdown,
+// of each nailing area shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the nailing area outline by tab, the keys of the Nailing area dropdown,
 // and the threshold of the picture. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -21,8 +21,8 @@ internal static class NailsPageSelfTest
         CheckIconNails(failures);
         CheckStageOrientation(failures);
         CheckDefaultName(failures);
-        CheckZoneOutline(failures);
-        CheckZoneBoxKeys(failures);
+        CheckNailingAreaOutline(failures);
+        CheckNailingAreaBoxKeys(failures);
         CheckThreshold(failures);
     }
 
@@ -48,7 +48,7 @@ internal static class NailsPageSelfTest
             "a new composition must skip the name Composition 1 when it is taken");
         Expect(failures, NailsPage.DefaultCompositionName(new[] { "Composition 2" }) == "Composition 1",
             "a new composition must reuse the free name Composition 1");
-        Expect(failures, NailsPage.DefaultCompositionName(new[] { "Composition 1", "Composition 2", "Zone 1" }) == "Composition 3",
+        Expect(failures, NailsPage.DefaultCompositionName(new[] { "Composition 1", "Composition 2", "Nailing area 1" }) == "Composition 3",
             "a new composition must take the first free number after the taken ones");
     }
 
@@ -97,7 +97,7 @@ internal static class NailsPageSelfTest
 
     private static bool InsideShape(Point point) => Math.Sqrt(Math.Pow(point.X - 18, 2) + Math.Pow(point.Y - 18, 2)) <= 11;
 
-    // A shape thumbnail takes the zone defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
+    // A shape thumbnail takes the nailing area defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
     private static void CheckShapeBoxes(List<string> failures)
     {
         Expect(failures, NailsPage.ShapeBoxOf("circle") == (200, 200), "a circle must be drawn in a 200 mm square");
@@ -132,37 +132,37 @@ internal static class NailsPageSelfTest
     private static void CheckBackEnablement(List<string> failures)
     {
         Expect(failures, !NailsPage.CanGoBack(true, false, NailsPage.Tab.Source), "Back must be disabled on the Source step");
-        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Zone), "Back must be enabled on the Zone step");
+        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.NailingArea), "Back must be enabled on the Nailing area step");
         Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Generate), "Back must be enabled on the Generate step");
-        Expect(failures, !NailsPage.CanGoBack(true, true, NailsPage.Tab.Zone), "Back must be disabled while a run or a save is pending");
-        Expect(failures, !NailsPage.CanGoBack(false, false, NailsPage.Tab.Zone), "Back must be disabled when no composition is open");
+        Expect(failures, !NailsPage.CanGoBack(true, true, NailsPage.Tab.NailingArea), "Back must be disabled while a run or a save is pending");
+        Expect(failures, !NailsPage.CanGoBack(false, false, NailsPage.Tab.NailingArea), "Back must be disabled when no composition is open");
     }
 
-    // The zone outline is drawn from the Zone tab on: Zone, Fill, Options and Generate show it, Source and Picture do not.
-    private static void CheckZoneOutline(List<string> failures)
+    // The nailing area outline is drawn from the Nailing area tab on: Nailing area, Fill, Options and Generate show it, Source and Picture do not.
+    private static void CheckNailingAreaOutline(List<string> failures)
     {
-        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Zone), "the zone outline must be drawn on the Zone tab");
-        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Source), "the zone outline must not be drawn on Source");
-        Expect(failures, !NailsPage.ShowsZoneOutline(NailsPage.Tab.Picture), "the zone outline must not be drawn on the Picture tab");
-        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Fill), "the zone outline must be drawn on the Fill tab");
-        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Options), "the zone outline must be drawn on the Options tab");
-        Expect(failures, NailsPage.ShowsZoneOutline(NailsPage.Tab.Generate), "the zone outline must be drawn on the Generate tab");
+        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.NailingArea), "the nailing area outline must be drawn on the Nailing area tab");
+        Expect(failures, !NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Source), "the nailing area outline must not be drawn on Source");
+        Expect(failures, !NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Picture), "the nailing area outline must not be drawn on the Picture tab");
+        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Fill), "the nailing area outline must be drawn on the Fill tab");
+        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Options), "the nailing area outline must be drawn on the Options tab");
+        Expect(failures, NailsPage.ShowsNailingAreaOutline(NailsPage.Tab.Generate), "the nailing area outline must be drawn on the Generate tab");
     }
 
-    // The Zone dropdown lists New zone, then every stored zone of the support (no zone depends on the picture content, so none is
-    // left out), then the separator, then the eleven shapes. The separator is neither a zone nor a shape.
-    private static void CheckZoneBoxKeys(List<string> failures)
+    // The Nailing area dropdown lists New nailing area, then every stored nailing area of the support (no nailing area depends on the picture content, so none is
+    // left out), then the separator, then the eleven shapes. The separator is neither a nailing area nor a shape.
+    private static void CheckNailingAreaBoxKeys(List<string> failures)
     {
-        List<object> keys = NailsPage.ZoneBoxKeys(new[] { 7, 9 }).ToList();
-        Expect(failures, keys.Count == 1 + 2 + 1 + NailsSession.ZoneShapes.Length,
-               "the Zone dropdown must list New zone, the two zones, the separator and the eleven shapes");
-        Expect(failures, Equals(keys[0], NailsPage.NewZoneKey), "New zone must come first in the Zone dropdown");
-        Expect(failures, Equals(keys[1], 7) && Equals(keys[2], 9), "the stored zones must follow New zone in their order");
-        Expect(failures, Equals(keys[3], NailsPage.SeparatorKey), "the separator must come after the zones and before the shapes");
-        Expect(failures, keys.Skip(4).SequenceEqual(NailsSession.ZoneShapes),
+        List<object> keys = NailsPage.NailingAreaBoxKeys(new[] { 7, 9 }).ToList();
+        Expect(failures, keys.Count == 1 + 2 + 1 + NailsSession.NailingAreaShapes.Length,
+               "the Nailing area dropdown must list New nailing area, the two nailing areas, the separator and the eleven shapes");
+        Expect(failures, Equals(keys[0], NailsPage.NewNailingAreaKey), "New nailing area must come first in the Nailing area dropdown");
+        Expect(failures, Equals(keys[1], 7) && Equals(keys[2], 9), "the stored nailing areas must follow New nailing area in their order");
+        Expect(failures, Equals(keys[3], NailsPage.SeparatorKey), "the separator must come after the nailing areas and before the shapes");
+        Expect(failures, keys.Skip(4).SequenceEqual(NailsSession.NailingAreaShapes),
                "the shapes must follow the separator in the order of the picker");
-        List<object> noZone = NailsPage.ZoneBoxKeys(Array.Empty<int>()).ToList();
-        Expect(failures, Equals(noZone[1], NailsPage.SeparatorKey), "a support with no zone must show the separator right after New zone");
+        List<object> noNailingArea = NailsPage.NailingAreaBoxKeys(Array.Empty<int>()).ToList();
+        Expect(failures, Equals(noNailingArea[1], NailsPage.SeparatorKey), "a support with no nailing area must show the separator right after New nailing area");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

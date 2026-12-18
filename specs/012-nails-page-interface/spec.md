@@ -12,9 +12,9 @@
 
 ## Scope
 
-The Nails page keeps its list of zones and compositions. A new item opens a wizard of six tabs: Source, Picture, Zone, Fill, Options and Generate. The stage shows the support and the picture on every tab, and the nails on every tab after Source.
+The Nails page keeps its list of nailing areas and compositions. A new item opens a wizard of six tabs: Source, Picture, Nailing area, Fill, Options and Generate. The stage shows the support and the picture on every tab, and the nails on every tab after Source.
 
-**Included**: the six tabs and their order, the dropdowns with thumbnails (Support and Image on the Source tab, Zone on the Zone tab, Fill on the Fill tab), the zone shapes of the support picker in the Zone dropdown, the picture controls of the Picture tab (position, orientation, size, adjustments, reset), the sub-options of each fill, the Options and Generate tabs, the composition name with rename and delete, the UI test scenarios and the automation ids of the new page.
+**Included**: the six tabs and their order, the dropdowns with thumbnails (Support and Image on the Source tab, Nailing area on the Nailing area tab, Fill on the Fill tab), the nailing area shapes of the support picker in the Nailing area dropdown, the picture controls of the Picture tab (position, orientation, size, adjustments, reset), the sub-options of each fill, the Options and Generate tabs, the composition name with rename and delete, the UI test scenarios and the automation ids of the new page.
 
 **Not included**:
 
@@ -32,14 +32,14 @@ The Nails page keeps its list of zones and compositions. A new item opens a wiza
 |---|---|
 | `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml` and `NailsPage.*.cs` | Rebuilt for six tabs, dropdowns and picture controls. |
 | `tests/ui/scenarios/nails-wizard-steps.json`, `tests/ui/automation-ids.md`, `tools/gen_ui_scenarios.py` | Rewritten for the six tabs and the new ids. |
-| Zone geometry of the core (`core/src/placement/`) | Accepts a zone of each of the eleven shapes (FR-009). |
+| Nailing area geometry of the core (`core/src/placement/`) | Accepts a nailing area of each of the eleven shapes (FR-009). |
 | `.loomora` schema `compute.schema.json` and `tools/check_loomora.py` | No schema change (research R1, R7). |
 | Archived contracts of spec 011 (`contracts/nails-page.md`, sections 2, 3 and 6) | Superseded by this spec. The archived files stay as history. |
 | Requirements document §12 (interface and user flow) and §2.2 (functional parity) | §12: wording of the nail screens. §2.2: the parity sentence for the Nails page. |
-| `core/src/c_api_placement.cpp`, `core/src/placement/`, `core/include/loomora_placement.h` | The zone name rule becomes project-wide: a zone name used on another support is refused (FR-028). |
+| `core/src/c_api_placement.cpp`, `core/src/placement/`, `core/include/loomora_placement.h` | The nailing area name rule becomes project-wide: a nailing area name used on another support is refused (FR-028). |
 | `core/src/jobs/jobs.cpp`, `core/src/c_api_jobs.cpp`, `core/include/loomora_project.h` | New refusal `composition.duplicate_name` in the check of `loomora_jobs_validate` (FR-023). |
-| `core/tests/placement/test_c_api.cpp` | The per-frame zone name tests move to the project scope. |
-| `core/tests/format/field_matrix.json`, `tools/gen_field_matrix.py` | Regenerated when a line of the zone or composition name rule changes. |
+| `core/tests/placement/test_c_api.cpp` | The per-frame nailing area name tests move to the project scope. |
+| `core/tests/format/field_matrix.json`, `tools/gen_field_matrix.py` | Regenerated when a line of the nailing area or composition name rule changes. |
 | `tests/ui/scenarios/` | Wizard scenarios removed. Other scenario files and `tests/ui/matrix-values.json` updated. |
 | `docs/requirements-specification.md` §2.2 and §2.3 | §2.2: parity sentence for the Nails page. §2.3: the other UIs listed as postponed. §12: wording of the nail screens (Impact row above). |
 
@@ -48,17 +48,17 @@ The Nails page keeps its list of zones and compositions. A new item opens a wiza
 ### Session 2026-12-12
 
 - Q: Should each composition have a name that the person types before saving, and can the person rename or delete it from the editor? → A: Option A. A Name field on the Generate tab, required before Save. Rename and Delete buttons in the editor.
-- Q: Should the CSV coordinates shape be disabled on the Zone tab, with the same reason as on the support page, until reading a CSV file is available? → A: Option A. Shown disabled, with the same reason as on the support page: reading a CSV file is not available in this version.
+- Q: Should the CSV coordinates shape be disabled on the Nailing area tab, with the same reason as on the support page, until reading a CSV file is available? → A: Option A. Shown disabled, with the same reason as on the support page: reading a CSV file is not available in this version.
 - Q: When the person opens a saved composition, should the editor start on the Source tab with every tab reachable at once? → A: Option A. Opens on the Source tab, and every tab is reachable at once.
-- Plan decision, 2026-12-12: the name of a zone and the name of a composition are each unique in the project. The owner chose to align the zone rule on the composition rule (answer 5 above). The core rule for zones changes from per frame to per project (research R6).
+- Plan decision, 2026-12-12: the name of a nailing area and the name of a composition are each unique in the project. The owner chose to align the nailing area rule on the composition rule (answer 5 above). The core rule for nailing areas changes from per frame to per project (research R6).
 - Q: While the person drags the Brightness, Contrast, Gamma, Blur or Threshold slider, should the stage redraw the picture continuously, or only when the slider is released? → A: Option B. Every slider updates the picture on the stage continuously while it is dragged.
 - Q: Should Save refuse a composition whose name is already used by another composition of the project? → A: Option A. Save is refused with a message that the name is already used in the project.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Choose the support, the zone and the image from dropdowns (Priority: P1)
+### User Story 1 - Choose the support, the nailing area and the image from dropdowns (Priority: P1)
 
-A person opens the Source tab. Support and Image are dropdowns, and the zone is chosen in the Zone dropdown of the Zone tab. The Zone and Image dropdowns show a thumbnail for each entry, so the person recognises a shape or a picture without reading its name.
+A person opens the Source tab. Support and Image are dropdowns, and the nailing area is chosen in the Nailing area dropdown of the Nailing area tab. The Nailing area and Image dropdowns show a thumbnail for each entry, so the person recognises a shape or a picture without reading its name.
 
 **Why this priority**: every composition starts here. No other tab can be used before a support is chosen.
 
@@ -66,31 +66,31 @@ A person opens the Source tab. Support and Image are dropdowns, and the zone is 
 
 **Acceptance Scenarios**:
 
-1. **Given** Support A with two stored zones, **When** the person opens the Zone dropdown on the Zone tab, **Then** New zone is the first entry, followed by the two stored zones, a separator and the shapes. Each stored zone has a thumbnail of its shape and the number of compositions that use it.
-2. **Given** Support B with no stored zone, **When** the person picks Support B, **Then** the zone becomes New zone, and the Zone dropdown lists New zone, the separator and the shapes, with no stored zone.
+1. **Given** Support A with two stored nailing areas, **When** the person opens the Nailing area dropdown on the Nailing area tab, **Then** New nailing area is the first entry, followed by the two stored nailing areas, a separator and the shapes. Each stored nailing area has a thumbnail of its shape and the number of compositions that use it.
+2. **Given** Support B with no stored nailing area, **When** the person picks Support B, **Then** the nailing area becomes New nailing area, and the Nailing area dropdown lists New nailing area, the separator and the shapes, with no stored nailing area.
 3. **Given** two imported pictures, **When** the person opens the Image dropdown, **Then** No picture is the first entry, followed by both pictures. Each picture has a thumbnail, its name and its type.
 
 ---
 
-### User Story 2 - Draw a new zone with any shape of the support (Priority: P1)
+### User Story 2 - Draw a new nailing area with any shape of the support (Priority: P1)
 
-On the Zone tab, a new zone takes one of the eleven shapes of the support picker. The shape is picked in the Zone dropdown, as a thumbnail, and the size fields follow the shape.
+On the Nailing area tab, a new nailing area takes one of the eleven shapes of the support picker. The shape is picked in the Nailing area dropdown, as a thumbnail, and the size fields follow the shape.
 
-**Why this priority**: the zone is the area that receives the nails. A shape the support can have must also be available for the zone.
+**Why this priority**: the nailing area is the area that receives the nails. A shape the support can have must also be available for the nailing area.
 
 **Independent Test**: for each of the eleven shapes, pick it and check its thumbnail, its size fields and its outline on the stage.
 
 **Acceptance Scenarios**:
 
-1. **Given** a new zone, **When** the person opens the Zone dropdown, **Then** the eleven shapes appear after the separator, in the order of the support picker, as thumbnails, each with an accessible name.
-2. **Given** Circle is picked, **When** the Zone tab is shown, **Then** the only size field is the diameter.
-3. **Given** the Zone tab is open, **When** the person opens the Zone dropdown, **Then** CSV coordinates is shown disabled, with the reason that reading a CSV file is not available in this version.
+1. **Given** a new nailing area, **When** the person opens the Nailing area dropdown, **Then** the eleven shapes appear after the separator, in the order of the support picker, as thumbnails, each with an accessible name.
+2. **Given** Circle is picked, **When** the Nailing area tab is shown, **Then** the only size field is the diameter.
+3. **Given** the Nailing area tab is open, **When** the person opens the Nailing area dropdown, **Then** CSV coordinates is shown disabled, with the reason that reading a CSV file is not available in this version.
 
 ---
 
 ### User Story 3 - Place and adjust the picture (Priority: P1)
 
-On the Picture tab, the person places the picture under the zone and adjusts it. Each control changes the picture on the stage.
+On the Picture tab, the person places the picture under the nailing area and adjusts it. Each control changes the picture on the stage.
 
 **Why this priority**: the picture-dependent fills read the picture as edited, so the adjustments decide the nails.
 
@@ -131,22 +131,22 @@ The six tabs appear as a tab bar. A tab can be reached by its label once the per
 **Acceptance Scenarios**:
 
 1. **Given** a new composition on the Source tab, **When** the person looks at the tab bar, **Then** Picture is the next reachable tab and the later tabs are disabled.
-2. **Given** the Fill tab is open, **When** the person chooses Back, **Then** the Zone tab opens.
+2. **Given** the Fill tab is open, **When** the person chooses Back, **Then** the Nailing area tab opens.
 3. **Given** Generate nails has run, **When** the person changes any value, **Then** the report is cleared, and the stage stops showing the nails of the last run until the nails are generated again.
 
 ---
 
-### User Story 6 - A stored zone stays read only (Priority: P2)
+### User Story 6 - A stored nailing area stays read only (Priority: P2)
 
-When the person picks a stored zone, the Zone tab shows its name, the number of compositions that use it and a note that its size and offset are read only.
+When the person picks a stored nailing area, the Nailing area tab shows its name, the number of compositions that use it and a note that its size and offset are read only.
 
-**Why this priority**: a stored zone is shared by its compositions, so a change would move the nails of all of them.
+**Why this priority**: a stored nailing area is shared by its compositions, so a change would move the nails of all of them.
 
-**Independent Test**: pick Zone 1 on Support A and open the Zone tab.
+**Independent Test**: pick Nailing area 1 on Support A and open the Nailing area tab.
 
 **Acceptance Scenarios**:
 
-1. **Given** Zone 1 is stored on Support A and used by two compositions, **When** the person picks it and opens the Zone tab, **Then** no shape or size control is editable, and the note names Zone 1 and the two compositions.
+1. **Given** Nailing area 1 is stored on Support A and used by two compositions, **When** the person picks it and opens the Nailing area tab, **Then** no shape or size control is editable, and the note names Nailing area 1 and the two compositions.
 
 ---
 
@@ -168,12 +168,12 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 ### Edge Cases
 
-- Changing the support resets the zone to New zone (spec 011, contract section 5).
-- A stored zone of another support is not listed in the Zone dropdown.
-- A new zone whose name another zone of the project already uses is refused, as FR-028 requires.
+- Changing the support resets the nailing area to New nailing area (spec 011, contract section 5).
+- A stored nailing area of another support is not listed in the Nailing area dropdown.
+- A new nailing area whose name another nailing area of the project already uses is refused, as FR-028 requires.
 - Picture changed to No picture while the fill needs a picture: the fill becomes Outline and the notice says so.
-- CSV coordinates cannot be picked in this version, so no CSV zone is created.
-- Long names of supports, zones and pictures are shortened on screen. The full name stays in the accessible name.
+- CSV coordinates cannot be picked in this version, so no CSV nailing area is created.
+- Long names of supports, nailing areas and pictures are shortened on screen. The full name stays in the accessible name.
 - A window narrower than 960 px: the stage and the panel stack, as in spec 011. Every dropdown stays usable.
 
 ## Requirements *(mandatory)*
@@ -182,23 +182,23 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 **Tabs and stage**
 
-- **FR-001**: The Nails page has six tabs in this order: Source, Picture, Zone, Fill, Options and Generate. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once.
-- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), and the nails on every tab after Source. The zone outline is drawn from the Zone tab on, so Source and Picture show none.
+- **FR-001**: The Nails page has six tabs in this order: Source, Picture, Nailing area, Fill, Options and Generate. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once.
+- **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), and the nails on every tab after Source. The nailing area outline is drawn from the Nailing area tab on, so Source and Picture show none.
 
 **Source tab**
 
-- **FR-003**: The Source tab has two dropdowns: Support and Image. The Support dropdown lists the supports of the project. Each entry shows the number of zones stored on that support. The zone is chosen on the Zone tab (FR-004).
-- **FR-004**: The Zone dropdown is on the Zone tab. It lists New zone first, then the stored zones of the chosen support, a separator that cannot be chosen, and the eleven shapes (FR-007). Each stored zone has a thumbnail of its shape and shows the number of compositions that use it.
-- **FR-005**: Choosing a support resets the zone to New zone (spec 011, contract section 5).
+- **FR-003**: The Source tab has two dropdowns: Support and Image. The Support dropdown lists the supports of the project. Each entry shows the number of nailing areas stored on that support. The nailing area is chosen on the Nailing area tab (FR-004).
+- **FR-004**: The Nailing area dropdown is on the Nailing area tab. It lists New nailing area first, then the stored nailing areas of the chosen support, a separator that cannot be chosen, and the eleven shapes (FR-007). Each stored nailing area has a thumbnail of its shape and shows the number of compositions that use it.
+- **FR-005**: Choosing a support resets the nailing area to New nailing area (spec 011, contract section 5).
 - **FR-006**: The Image dropdown lists No picture first, then every imported picture. Each picture has a thumbnail, its name and its type (Photograph or Solid shapes). The type is set on the Images page and is not edited on the Nails page (spec 011, FR-004).
 
-**Zone tab**
+**Nailing area tab**
 
-- **FR-007**: A new zone takes one of eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. This is the shape list of the support picker. CSV coordinates is disabled in this version, with the same reason as on the support page. The shapes are the entries of the Zone dropdown (FR-004), as thumbnails, and each thumbnail has an accessible name. Choosing a shape while a stored zone is shown starts a new zone. This replaces the shape list of spec 011 (FR-005).
-- **FR-008**: The size fields follow the shape. Circle takes a diameter. Square takes a side. Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover and Crescent moon take a width and a height (bounding box). CSV coordinates takes no size field, because this version cannot read its file. The zone offset x and y in mm stays as in spec 011 (FR-005, ADR 0038).
-- **FR-009**: The core accepts a zone of each of the eleven shapes. The nails of a zone lie inside its outline.
-- **FR-010**: A stored zone is read only on the Zone tab. The tab shows its name and the number of compositions that use it.
-- **FR-028**: The name of a zone is unique in the project. A new zone whose name another zone of the project uses is refused on save, as for compositions (research R6).
+- **FR-007**: A new nailing area takes one of eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. This is the shape list of the support picker. CSV coordinates is disabled in this version, with the same reason as on the support page. The shapes are the entries of the Nailing area dropdown (FR-004), as thumbnails, and each thumbnail has an accessible name. Choosing a shape while a stored nailing area is shown starts a new nailing area. This replaces the shape list of spec 011 (FR-005).
+- **FR-008**: The size fields follow the shape. Circle takes a diameter. Square takes a side. Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover and Crescent moon take a width and a height (bounding box). CSV coordinates takes no size field, because this version cannot read its file. The nailing area offset x and y in mm stays as in spec 011 (FR-005, ADR 0038).
+- **FR-009**: The core accepts a nailing area of each of the eleven shapes. The nails of a nailing area lie inside its outline.
+- **FR-010**: A stored nailing area is read only on the Nailing area tab. The tab shows its name and the number of compositions that use it.
+- **FR-028**: The name of a nailing area is unique in the project. A new nailing area whose name another nailing area of the project uses is refused on save, as for compositions (research R6).
 
 **Picture tab**
 
@@ -219,7 +219,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 - **FR-021**: The Options tab holds the number of nails (5 to 100,000, default 500), the nail diameter and the minimum distance (spec 011, FR-012, unchanged).
 - **FR-022**: The Generate tab shows a Name field, the storage note of the fill, the Generate nails button and the report (spec 011, FR-013). The Generate tab shows no summary line. The Name field is required before Generate nails.
-- **FR-023**: The Nails page has no Save button. Generate nails first saves the composition held by the editor, storing a new zone before it, and then runs the fill. A missing name or a refused save stops the run, and the reason is shown. A name that another composition of the project already uses is refused with the message "The name is already used in the project." A change to any value after Generate nails clears the report and stops the stage from showing the nails of that run. A successful run that creates the first composition of the project opens the Compute path tab.
+- **FR-023**: The Nails page has no Save button. Generate nails first saves the composition held by the editor, storing a new nailing area before it, and then runs the fill. A missing name or a refused save stops the run, and the reason is shown. A name that another composition of the project already uses is refused with the message "The name is already used in the project." A change to any value after Generate nails clears the report and stops the stage from showing the nails of that run. A successful run that creates the first composition of the project opens the Compute path tab.
 - **FR-024**: The editor of a saved composition has a Rename button and a Delete button. Rename applies the name rule of FR-023 before the new name is kept. Rename changes the name shown in the list. Delete removes the composition from the list.
 
 **Platform and tests**
@@ -230,9 +230,9 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 ### Key Entities *(include if feature involves data)*
 
-- **Zone**, **layout** and **computed name** name the same item: this spec says zone, the core API says layout, and the core field is `computed_name`.
-- **Composition**: a name, one zone, at most one picture with its edits, and the settings of one fill. Its nails are computed for a picture-dependent fill (spec 011).
-- **Zone**: a shape from the eleven, its size, its offset and its minimum distance. A stored zone also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
+- **Nailing area**, **layout** and **computed name** name the same item: this spec says nailing area, the core API says layout, and the core field is `computed_name`.
+- **Composition**: a name, one nailing area, at most one picture with its edits, and the settings of one fill. Its nails are computed for a picture-dependent fill (spec 011).
+- **Nailing area**: a shape from the eleven, its size, its offset and its minimum distance. A stored nailing area also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
 - **Picture edit**: the Image x and y, the orientation, the rotation, the size and the adjustments of one composition.
 - **Image**: an imported file, with its name and its type, listed in the Image dropdown. The type is set on the Images page.
 - **Picture**: the image as placed and edited on one composition, on the Picture tab.
@@ -241,13 +241,13 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 ### Measurable Outcomes
 
-- **SC-001**: A person builds a composition with a new zone, a picture, a fill and generated nails by visiting each tab once, in order, without leaving the page.
-- **SC-002**: In 100% of the cases checked, the zone shape list matches the support picker list: the same eleven shapes in the same order.
+- **SC-001**: A person builds a composition with a new nailing area, a picture, a fill and generated nails by visiting each tab once, in order, without leaving the page.
+- **SC-002**: In 100% of the cases checked, the nailing area shape list matches the support picker list: the same eleven shapes in the same order.
 - **SC-003**: In 100% of the cases tested, each picture control (orientation, rotation, size and adjustments) changes the picture on the stage.
 - **SC-004**: In 100% of the cases tested, every disabled fill and picture control shows its reason.
 - **SC-005**: In 100% of the cases tested, every dropdown entry, radio button and tab has an accessible name.
 - **SC-006**: In 100% of the cases tested, a change of a value after Generate nails clears the report.
-- **SC-007**: In 100% of the cases tested, the nails generated for each of the eleven zone shapes lie inside the outline.
+- **SC-007**: In 100% of the cases tested, the nails generated for each of the eleven nailing area shapes lie inside the outline.
 - **SC-008**: In 100% of the cases tested, a composition with an empty name, or with a name another composition of the project already uses, cannot be saved by Generate nails, and a renamed composition shows its new name in the list.
 
 ## Assumptions
@@ -256,9 +256,9 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 - Thumbnails are drawn from the shape or the picture. They are not stored in the `.loomora` file.
 - Gamma and Threshold change the picture on the stage, as the other adjustments do.
 - Continuous redraw during a drag (FR-015) calls the core at each step of the drag. The response time target for that redraw is 100 ms per step (plan). It is measured in iteration 3 (T008 in tasks.md).
-- The support picker and the zone share one list of shapes in the core. A change to the support list also changes the zone list.
+- The support picker and the nailing area share one list of shapes in the core. A change to the support list also changes the nailing area list.
 - The rules of spec 011 (availability, storage, refusals, sharing and Compute path) stay as they are. Files saved before this change are not supported (see Not included).
 - Open point: whether Generate nails should also write the `.loomora` file is not decided. Today only the title-bar Save writes it.
-- Open point: a filter that would keep only the zones whose nails do not depend on the picture content is not implemented. The model has no flag for it, because only the fills depend on the picture. The Zone dropdown lists every stored zone of the support.
+- Open point: a filter that would keep only the nailing areas whose nails do not depend on the picture content is not implemented. The model has no flag for it, because only the fills depend on the picture. The Nailing area dropdown lists every stored nailing area of the support.
 - The Compute path page fills, when it opens, only the fields the project does not hold. These are the composition (when the project has exactly one), the first spool, the maximum string length in metres (the length of that spool) and the number of lines. The number of lines is the spool length in millimetres divided by the smaller side of the extent of the nails of the layout, rounded to the nearest integer and kept between 1 and the field maximum. It stays empty when there is no composition, no spool, no nail, or when that side is 0. A choice made later on the page fills nothing. The opacity field shows the opacity of the chosen spool, and 0.1 is the default of a new spool.
 - Open point: when the page opens with a composition and no spool, the line count stays empty and the maximum string length keeps its value. The computed defaults need a spool, so the static defaults (3000 lines, 300 m) do not apply in that case. Whether they should is not decided.

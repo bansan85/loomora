@@ -5,7 +5,7 @@ A manual validation guide for the owner. It runs the scenarios of spec.md on the
 ## Prerequisites
 
 - Windows 10 build 19041 or later, with the Modern UI built from this branch (Visual Studio, constitution IX).
-- A project with two supports. Support A holds two stored zones (Zone 1 is a rectangle used by two compositions, Zone 2 is a circle used by one composition). Support B holds none.
+- A project with two supports. Support A holds two stored nailing areas (Nailing area 1 is a rectangle used by two compositions, Nailing area 2 is a circle used by one composition). Support B holds none.
 - Two imported pictures: one photograph and one set of solid shapes. Their types are set on the Images page.
 
 ## Scenarios
@@ -13,14 +13,14 @@ A manual validation guide for the owner. It runs the scenarios of spec.md on the
 Run each one in order. The expected result comes from the user stories of spec.md.
 
 1. **Source dropdowns (User Story 1)**
-   - Pick Support A on the Source tab. On the Zone tab, open the Zone dropdown. Expect New zone first, then Zone 1 and Zone 2, each with a thumbnail, a separator, and the eleven shapes.
-   - Pick Support B on the Source tab. Expect the zone to become New zone, and the Zone dropdown to list New zone and the shapes, with no stored zone.
+   - Pick Support A on the Source tab. On the Nailing area tab, open the Nailing area dropdown. Expect New nailing area first, then Nailing area 1 and Nailing area 2, each with a thumbnail, a separator, and the eleven shapes.
+   - Pick Support B on the Source tab. Expect the nailing area to become New nailing area, and the Nailing area dropdown to list New nailing area and the shapes, with no stored nailing area.
    - Open the Image dropdown. Expect No picture first, then both pictures, each with a thumbnail, its name and its type.
 
-2. **Zone shapes (User Story 2)**
-   - On Support A with New zone, open the Zone dropdown on the Zone tab. Expect the eleven shapes after the separator, in the order of the support picker.
+2. **Nailing area shapes (User Story 2)**
+   - On Support A with New nailing area, open the Nailing area dropdown on the Nailing area tab. Expect the eleven shapes after the separator, in the order of the support picker.
    - Pick Circle. Expect one field, Diameter.
-   - Pick Zone 1 and then Circle. Expect a new zone of the circle shape, and Zone 1 is not chosen.
+   - Pick Nailing area 1 and then Circle. Expect a new nailing area of the circle shape, and Nailing area 1 is not chosen.
    - Check that CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version.
 
 3. **Picture edits (User Story 3)**
@@ -38,8 +38,8 @@ Run each one in order. The expected result comes from the user stories of spec.m
    - Use Next to reach Generate. Use Back to return to Options.
    - Generate nails, then change a value. Expect the report to clear, and the stage to stop showing the nails of the run.
 
-6. **Stored zone (User Story 6)**
-   - Pick Zone 1 on Support A and open the Zone tab. Expect no editable shape or size control, and a note that names Zone 1 and its two compositions.
+6. **Stored nailing area (User Story 6)**
+   - Pick Nailing area 1 on Support A and open the Nailing area tab. Expect no editable shape or size control, and a note that names Nailing area 1 and its two compositions.
 
 7. **Name, rename and delete (User Story 7)**
    - Clear the name, then press Generate nails. Expect no run and the message that the name is missing.

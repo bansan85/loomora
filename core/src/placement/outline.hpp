@@ -38,20 +38,22 @@ void selected_contours(const Params &params, const Geometry &geometry,
                        std::vector<const std::vector<Point> *> &contours,
                        std::vector<std::uint32_t> &kinds);
 
-// The outline placement (a MethodFn, data-model.md section 4). The selected contours are the outer contour
-// (targets.outer) and each exclusion polygon (targets.exclusions), in generation order: the outer contour
-// first, then the exclusion polygons by index. The nails are shared by length, and each contour gets at most
-// floor(L / d_min) nails (the count above is dropped). On each contour, the sharp corners come first: a vertex
-// where the contour turns by more than 30 degrees, tested as singular.cpp does, on the contour as it is placed
-// (after the composition offset and the zone clip, so a corner made by the clip counts). Each corner takes a
-// nail. When there are more corners than nails, the strongest corners keep the nails (strength -dot of the two
-// segments, ties to the first along the contour) and the contour gets no other nail. Otherwise the nails left
+// The outline placement (a MethodFn, data-model.md section 4). The selected contours are the outer
+// contour (targets.outer) and each exclusion polygon (targets.exclusions), in generation order: the
+// outer contour first, then the exclusion polygons by index. The nails are shared by length, and
+// each contour gets at most floor(L / d_min) nails (the count above is dropped). On each contour,
+// the sharp corners come first: a vertex where the contour turns by more than 30 degrees, tested as
+// singular.cpp does, on the contour as it is placed (after the composition offset and the nailing
+// area clip, so a corner made by the clip counts). Each corner takes a nail. When there are more
+// corners than nails, the strongest corners keep the nails (strength -dot of the two segments, ties
+// to the first along the contour) and the contour gets no other nail. Otherwise the nails left
 // after the corners are shared between the stretches from a corner to the next one, by length
-// (allocate_by_length), and each stretch takes its share at the half steps of place_on_contour, strictly inside
-// it. A contour without a corner is spaced as place_on_contour does. A corner refused by the minimum distance
-// is dropped. Each nail is kept only when the minimum distance holds against every nail accepted before it.
-// The nails of a contour are generated in position order along it. Reason: no_zone when no selected contour
-// has a length, min_distance when fewer nails than requested were placed, none otherwise.
+// (allocate_by_length), and each stretch takes its share at the half steps of place_on_contour,
+// strictly inside it. A contour without a corner is spaced as place_on_contour does. A corner
+// refused by the minimum distance is dropped. Each nail is kept only when the minimum distance
+// holds against every nail accepted before it. The nails of a contour are generated in position
+// order along it. Reason: no_nailing_area when no selected contour has a length, min_distance when
+// fewer nails than requested were placed, none otherwise.
 Reason place_outline(Context &ctx);
 
 // The sampling step of the edge weight, in micrometres (research R6): min(d_min, nail diameter) / 10 in whole

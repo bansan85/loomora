@@ -1,8 +1,9 @@
-// Nails along the singular points of a solid picture ("Along the singular points of the image", edge with
-// picture_type solid_shapes) inside a shape zone. The zone comes from params_json as the UI sends it: the shape
-// outline is written in its own convention, y downwards (shape.hpp), and the placement frame has y up
-// (geometry.hpp). The picture and the zone are the same heart, so the nails must lie on the heart's outline, all
-// around it, and nowhere on its mirror image.
+// Nails along the singular points of a solid picture ("Along the singular points of the image",
+// edge with picture_type solid_shapes) inside a shape nailing area. The nailing area comes from
+// params_json as the UI sends it: the shape outline is written in its own convention, y downwards
+// (shape.hpp), and the placement frame has y up (geometry.hpp). The picture and the nailing area
+// are the same heart, so the nails must lie on the heart's outline, all around it, and nowhere on
+// its mirror image.
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -112,7 +113,8 @@ Geometry geometry_of(const Raster &raster) {
     return g;
 }
 
-// The params of the singular-point placement with a heart zone of 16 by 14 mm, as the UI sends them.
+// The params of the singular-point placement with a heart nailing area of 16 by 14 mm, as the UI
+// sends them.
 std::string params_json(std::uint32_t count) {
     const std::string n = std::to_string(count);
     return "{\"frame\":1,\"layout\":1,\"placement\":\"edge\",\"computed_name\":\"Computed nails\",\"count\":" + n +
@@ -126,8 +128,9 @@ Params params_of(std::uint32_t count) {
     return placement::parse_params(text.c_str(), text.size());
 }
 
-// The same parameters with the zone given by `shape` (the JSON of a shape, as the layout's "shape" member).
-Params params_with_zone(std::uint32_t count, const std::string &shape) {
+// The same parameters with the nailing area given by `shape` (the JSON of a shape, as the layout's
+// "shape" member).
+Params params_with_nailing_area(std::uint32_t count, const std::string &shape) {
     std::string text = params_json(count);
     const std::string heart = "\"shape\":{\"shape\":\"heart\",\"width_mm\":16,\"height_mm\":14}";
     text.replace(text.find(heart), heart.size(), "\"shape\":" + shape);
@@ -138,30 +141,35 @@ double to_mm(std::int64_t um) { return static_cast<double>(um) / 1000.0; }
 
 } // namespace
 
-TEST_CASE("singular zone: the heart zone has the orientation of the picture (y up)", "[placement][singular][zone]") {
+TEST_CASE("singular nailing area: the heart nailing area has the orientation of the picture (y up)",
+          "[placement][singular][nailing-area]") {
     const std::vector<Point> picture = heart_yup(16, 14);
     const Params params = params_of(50);
-    REQUIRE(params.zone.size() >= 3);
+    REQUIRE(params.nailing_area.size() >= 3);
 
-    // Every vertex of the zone lies on the outline of the heart picture (the zone is the same heart, 192 samples).
+    // Every vertex of the nailing area lies on the outline of the heart picture (the nailing area
+    // is the same heart, 192 samples).
     double worst = 0.0;
-    for (std::size_t i = 0; i < params.zone.size(); ++i) {
-        const double d = distance_to_outline(params.zone[i].first, params.zone[i].second, picture);
+    for (std::size_t i = 0; i < params.nailing_area.size(); ++i) {
+        const double d = distance_to_outline(params.nailing_area[i].first,
+                                             params.nailing_area[i].second, picture);
         if (d > worst)
             worst = d;
     }
-    INFO("largest distance from a zone vertex to the heart picture: " << worst << " mm");
+    INFO("largest distance from a nailing area vertex to the heart picture: " << worst << " mm");
     CHECK(worst <= 0.15);
 }
 
-TEST_CASE("singular zone: the nails follow the heart picture all around its outline", "[placement][singular][zone]") {
+TEST_CASE("singular nailing area: the nails follow the heart picture all around its outline",
+          "[placement][singular][nailing-area]") {
     const std::vector<Point> picture = heart_yup(16, 14);
     const Params params = params_of(50);
     const Geometry geometry = geometry_of(raster_of(picture));
     const Result result = placement::place(params, geometry, NULL, NULL);
     REQUIRE_FALSE(result.cancelled);
-    // Most of the requested nails are placed: a nail on the pixel outline that lies less than half a pixel outside the
-    // zone is refused (layout_kind keeps a 1 micrometre tolerance on the outline), so one or two may be missing.
+    // Most of the requested nails are placed: a nail on the pixel outline that lies less than half
+    // a pixel outside the nailing area is refused (layout_kind keeps a 1 micrometre tolerance on
+    // the outline), so one or two may be missing.
     REQUIRE(result.nails.size() >= 45);
 
     // Each nail lies on the outline of the picture (within the pixel grid, a quarter of a pixel and more).
@@ -194,12 +202,14 @@ TEST_CASE("singular zone: the nails follow the heart picture all around its outl
     CHECK(worst_gap <= 1.5);
 }
 
-TEST_CASE("singular zone: a circle zone that cuts the picture keeps the nails inside it and along the outline inside it",
-          "[placement][singular][zone]") {
+TEST_CASE("singular nailing area: a circle nailing area that cuts the picture keeps the nails "
+          "inside it and along the outline inside it",
+          "[placement][singular][nailing-area]") {
     // A heart of 16 by 14 mm and a circle of 12 mm across: the lobes and the tip lie outside the circle.
     const std::vector<Point> picture = heart_yup(16, 14);
-    const Params circle = params_with_zone(40, "{\"shape\":\"circle\",\"width_mm\":12,\"height_mm\":12}");
-    REQUIRE(circle.zone.size() >= 3);
+    const Params circle =
+        params_with_nailing_area(40, "{\"shape\":\"circle\",\"width_mm\":12,\"height_mm\":12}");
+    REQUIRE(circle.nailing_area.size() >= 3);
     const Geometry geometry = geometry_of(raster_of(picture));
     const Result result = placement::place(circle, geometry, NULL, NULL);
     REQUIRE_FALSE(result.cancelled);

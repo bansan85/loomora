@@ -1,7 +1,8 @@
-// Zone name rule across the supports of a project (spec 012, FR-028, research R6): the computed name of a zone is
-// unique in the project, so a name used by a layout of another support is refused by loomora_placement_run,
-// loomora_placement_check and loomora_placement_validate, in both directions. A name used only in another project
-// file is allowed. Through the public C API only. Tagged [placement][zone_name].
+// Nailing area name rule across the supports of a project (spec 012, FR-028, research R6): the
+// computed name of a nailing area is unique in the project, so a name used by a layout of another
+// support is refused by loomora_placement_run, loomora_placement_check and
+// loomora_placement_validate, in both directions. A name used only in another project file is
+// allowed. Through the public C API only. Tagged [placement][nailing_area_name].
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -125,13 +126,14 @@ int32_t validate_named(const loomora_editor *e, const std::string &json, std::st
 
 } // namespace
 
-TEST_CASE("test_zone_name_taken_on_another_support_is_refused_both_ways", "[placement][zone_name]") {
-    Project p("Zone B");
+TEST_CASE("test_nailing_area_name_taken_on_another_support_is_refused_both_ways",
+          "[placement][nailing_area_name]") {
+    Project p("Nailing area B");
     std::string field;
     loomora_placement *handle = NULL;
 
     // A name of the layout of the second support, asked on the first one.
-    const std::string on_a = outline_params(p.frame_a, p.layout_a, "Zone B");
+    const std::string on_a = outline_params(p.frame_a, p.layout_a, "Nailing area B");
     CHECK(run_named(p.editor, on_a, field, &handle) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(field == "computed_name");
     CHECK(handle == NULL);
@@ -151,21 +153,26 @@ TEST_CASE("test_zone_name_taken_on_another_support_is_refused_both_ways", "[plac
     CHECK(field == "computed_name");
 }
 
-TEST_CASE("test_zone_name_of_another_project_file_is_accepted", "[placement][zone_name]") {
-    Project first("Zone B");
-    Project second("Zone X");
+TEST_CASE("test_nailing_area_name_of_another_project_file_is_accepted",
+          "[placement][nailing_area_name]") {
+    Project first("Nailing area B");
+    Project second("Nailing area X");
     std::string field;
     loomora_placement *handle = NULL;
 
-    // "Zone X" is used only in the second project file, and "Zone B" only in the first one.
-    const int32_t rc = run_named(first.editor, outline_params(first.frame_a, first.layout_a, "Zone X"), field, &handle);
+    // "Nailing area X" is used only in the second project file, and "Nailing area B" only in the
+    // first one.
+    const int32_t rc =
+        run_named(first.editor, outline_params(first.frame_a, first.layout_a, "Nailing area X"),
+                  field, &handle);
     HandleGuard guard(handle);
     CHECK(rc == 0);
     CHECK(handle != NULL);
 
     loomora_placement *other = NULL;
     const int32_t other_rc =
-        run_named(second.editor, outline_params(second.frame_a, second.layout_a, "Zone B"), field, &other);
+        run_named(second.editor, outline_params(second.frame_a, second.layout_a, "Nailing area B"),
+                  field, &other);
     HandleGuard other_guard(other);
     CHECK(other_rc == 0);
     CHECK(other != NULL);

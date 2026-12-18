@@ -1843,8 +1843,8 @@ def render(doc):
 #   derived      the application derives the value (from the picture, the shape, the content); expect_file compares it
 #   unreachable  no control types it (the reason is the detail); expect_file still checks that the saved file kept it
 #   blocked      left out until an owner decision (the reason is the detail)
-# The zone fields of the Nails page (spec 011, ADR 0044) replace the nail layouts page; the matrix does not type them yet.
-LAYOUT_BLOCKED = ("there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed "
+# The nailing area fields of the Nails page (spec 011, ADR 0044) replace the nail layouts page; the matrix does not type them yet.
+LAYOUT_BLOCKED = ("there is no Nail layouts page (spec 011, ADR 0044): the nailing area fields of the Nails page are not typed "
                   "by this matrix yet")
 UI_RULES = [
     ("manifest.title", "typed", "project.title-box"),
@@ -1864,7 +1864,7 @@ UI_RULES = [
     ("frame.outline.params", "typed", "shape.* number boxes (width, height, points, inner radius)"),
     ("frame.outline.polyline*", "derived", "resolved by the backend shape module from the outline"),
     ("frame.outline", "derived", "the outline members above"),
-    ("frame.exclusions*", "unreachable", "the zone controls take another support and a position, not the type and size of an exclusion"),
+    ("frame.exclusions*", "unreachable", "the nailing area controls take another support and a position, not the type and size of an exclusion"),
     ("frame.surface", "unreachable", "3D, planned: read-only"),
     ("frame.body", "unreachable", "3D, planned: read-only"),
     ("frame.mesh*", "unreachable", "3D, planned: read-only"),

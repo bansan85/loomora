@@ -41,7 +41,7 @@ using loomora::format::Report;
 
 // The issue of the refusal to remove `layout`, used by a composition of the text `compute` (compute.json). The message
 // names those compositions, in ascending id order.
-loomora::format::Issue zone_in_use_issue(const std::string &compute, uint32_t layout) {
+loomora::format::Issue nailing_area_in_use_issue(const std::string &compute, uint32_t layout) {
     using loomora::format::Issue;
     const std::map<uint32_t, std::string> users =
         loomora::jobs::compositions_using_layout(compute.data(), compute.size(), layout);
@@ -54,7 +54,7 @@ loomora::format::Issue zone_in_use_issue(const std::string &compute, uint32_t la
     const std::string by = named.empty() ? std::string("a composition of compute.json") : "compositions " + named;
     Issue issue;
     issue.severity = loomora::format::kError;
-    issue.code = "jobs.zone_in_use";
+    issue.code = "jobs.nailing_area_in_use";
     issue.entry = loomora::jobs::kEntryName;
     issue.item_kind = loomora::format::kItemLayout;
     issue.item_id = layout;
@@ -62,8 +62,9 @@ loomora::format::Issue zone_in_use_issue(const std::string &compute, uint32_t la
     return issue;
 }
 
-// Refuses the removal of `kind` `id` while a layout it removes is used by a composition of compute.json (spec 011,
-// FR-016, code jobs.zone_in_use): a composition never keeps a missing layout. The refusal does not depend on `confirm`.
+// Refuses the removal of `kind` `id` while a layout it removes is used by a composition of
+// compute.json (spec 011, FR-016, code jobs.nailing_area_in_use): a composition never keeps a
+// missing layout. The refusal does not depend on `confirm`.
 void require_layouts_unused(const loomora_editor *e, int32_t kind, uint32_t id) {
     const std::string text = e->editor.compute_text();
     const std::set<uint32_t> used = loomora::jobs::composition_layouts(text.data(), text.size());
@@ -80,7 +81,7 @@ void require_layouts_unused(const loomora_editor *e, int32_t kind, uint32_t id) 
     for (std::size_t i = 0; i < removed.size(); ++i) {
         if (used.count(removed[i]) == 0)
             continue;
-        throw FormatError(LOOMORA_ERR_INVALID_ITEM, zone_in_use_issue(text, removed[i]));
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, nailing_area_in_use_issue(text, removed[i]));
     }
 }
 

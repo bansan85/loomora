@@ -5,9 +5,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The Nails page (spec 012, contracts/nails-page.md). Two views: the list of the zones and the compositions, and the editor of
-         six tabs (Source, Picture, Zone, Fill, Options, Generate). The stage shows the support and the picture on every tab, and
-         the zone outline from the Zone tab on, and the nails of the zone on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
+    <!-- The Nails page (spec 012, contracts/nails-page.md). Two views: the list of the nailing areas and the compositions, and the editor of
+         six tabs (Source, Picture, Nailing area, Fill, Options, Generate). The stage shows the support and the picture on every tab, and
+         the nailing area outline from the Nailing area tab on, and the nails of the nailing area on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
          and the stage stays at the top while the panel scrolls. Narrow: the panel goes under it. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -21,10 +21,10 @@
                    AutomationProperties.AutomationId="nails.refusal-text" />
 
         <Grid Grid.Row="1">
-            <!-- The list: + opens the editor on a new composition. A row of compositions opens it for editing. A zone is deleted with its button. -->
+            <!-- The list: + opens the editor on a new composition. A row of compositions opens it for editing. A nailing area is deleted with its button. -->
             <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                    <TextBlock Text="A nail set is a zone with a fill. A zone that a fill stores is shared by every composition that uses it."
+                    <TextBlock Text="A nail set is a nailing area with a fill. A nailing area that a fill stores is shared by every composition that uses it."
                                Style="{StaticResource Lead}" TextWrapping="Wrap" />
                     <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
                             HorizontalAlignment="Left" Click="Add_Click"
@@ -45,22 +45,22 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                    <TextBlock Text="Zones" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="Nailing areas" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <ListView x:Name="ZoneList" SelectionMode="Single" MaxHeight="240"
+                    <ListView x:Name="NailingAreaList" SelectionMode="Single" MaxHeight="240"
                               ContainerContentChanging="NailsList_ContainerContentChanging"
-                              SelectionChanged="ZoneList_SelectionChanged"
-                              AutomationProperties.Name="Zones"
-                              AutomationProperties.AutomationId="nails.zone-list">
+                              SelectionChanged="NailingAreaList_SelectionChanged"
+                              AutomationProperties.Name="Nailing areas"
+                              AutomationProperties.AutomationId="nails.nailing-area-list">
                         <ListView.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                    <Button x:Name="DeleteZoneButton" Content="Delete zone" IsEnabled="False" Click="DeleteZone_Click"
-                            AutomationProperties.Name="Delete zone"
-                            AutomationProperties.AutomationId="nails.zone-delete-button" />
+                    <Button x:Name="DeleteNailingAreaButton" Content="Delete nailing area" IsEnabled="False" Click="DeleteNailingArea_Click"
+                            AutomationProperties.Name="Delete nailing area"
+                            AutomationProperties.AutomationId="nails.nailing-area-delete-button" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -79,7 +79,7 @@
                             AutomationProperties.AutomationId="nails.back-to-the-nails-button">
                         <SymbolIcon Symbol="Back" />
                     </Button>
-                    <TextBlock Text="A nail set is a zone with a fill. A zone that a fill stores is shared by every composition that uses it."
+                    <TextBlock Text="A nail set is a nailing area with a fill. A nailing area that a fill stores is shared by every composition that uses it."
                                Style="{StaticResource Lead}" TextWrapping="Wrap" />
 
                     <Grid ColumnSpacing="12">
@@ -95,9 +95,9 @@
                             <SelectorBarItem x:Name="TabPicture" Text="Picture" Tag="1"
                                              AutomationProperties.Name="Picture"
                                              AutomationProperties.AutomationId="nails.tab-picture" />
-                            <SelectorBarItem x:Name="TabZone" Text="Zone" Tag="2"
-                                             AutomationProperties.Name="Zone"
-                                             AutomationProperties.AutomationId="nails.tab-zone" />
+                            <SelectorBarItem x:Name="TabNailingArea" Text="Nailing area" Tag="2"
+                                             AutomationProperties.Name="Nailing area"
+                                             AutomationProperties.AutomationId="nails.tab-nailing-area" />
                             <SelectorBarItem x:Name="TabFill" Text="Fill" Tag="3"
                                              AutomationProperties.Name="Fill"
                                              AutomationProperties.AutomationId="nails.tab-fill" />
@@ -131,7 +131,7 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <!-- The stage: the support outline, the zone and its nails, the picture under the zone. At the top. -->
+                        <!-- The stage: the support outline, the nailing area and its nails, the picture under the nailing area. At the top. -->
                         <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
                             <local:JobStage x:Name="Stage" />
                         </Grid>
@@ -237,45 +237,45 @@
                                         AutomationProperties.AutomationId="nails.reset-edits-button" />
                             </StackPanel>
 
-                            <!-- Zone: the zone chosen in one dropdown (New zone, the stored zones, a separator and the shapes), the stored-zone note, and the sizes and the
-                                 offset of a new zone. -->
-                            <StackPanel x:Name="ZonePanel" Spacing="8" Visibility="Collapsed">
-                                <TextBlock Text="Zone" Style="{ThemeResource SubtitleTextBlockStyle}"
+                            <!-- Nailing area: the nailing area chosen in one dropdown (New nailing area, the stored nailing areas, a separator and the shapes), the stored nailing area note, and the sizes and the
+                                 offset of a new nailing area. -->
+                            <StackPanel x:Name="NailingAreaPanel" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="Nailing area" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="Zone" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <ComboBox x:Name="ZoneBox" HorizontalAlignment="Stretch"
-                                          SelectionChanged="ZoneBox_SelectionChanged"
-                                          AutomationProperties.Name="Zone"
-                                          AutomationProperties.AutomationId="nails.zone-combo" />
-                                <TextBlock x:Name="ZoneNote" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                           AutomationProperties.AutomationId="nails.zone-note-text" />
-                                <NumberBox x:Name="ZoneDiameterBox" Header="Diameter (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                <TextBlock Text="Nailing area" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <ComboBox x:Name="NailingAreaBox" HorizontalAlignment="Stretch"
+                                          SelectionChanged="NailingAreaBox_SelectionChanged"
+                                          AutomationProperties.Name="Nailing area"
+                                          AutomationProperties.AutomationId="nails.nailing-area-combo" />
+                                <TextBlock x:Name="NailingAreaNote" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="nails.nailing-area-note-text" />
+                                <NumberBox x:Name="NailingAreaDiameterBox" Header="Diameter (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
                                            ValueChanged="Number_ValueChanged"
-                                           AutomationProperties.Name="Zone diameter in millimetres"
-                                           AutomationProperties.AutomationId="nails.zone-diameter-number" />
-                                <NumberBox x:Name="ZoneSideBox" Header="Side (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                           AutomationProperties.Name="Nailing area diameter in millimetres"
+                                           AutomationProperties.AutomationId="nails.nailing-area-diameter-number" />
+                                <NumberBox x:Name="NailingAreaSideBox" Header="Side (mm)" Width="160" SmallChange="1" SpinButtonPlacementMode="Compact"
                                            ValueChanged="Number_ValueChanged"
-                                           AutomationProperties.Name="Zone side in millimetres"
-                                           AutomationProperties.AutomationId="nails.zone-side-number" />
+                                           AutomationProperties.Name="Nailing area side in millimetres"
+                                           AutomationProperties.AutomationId="nails.nailing-area-side-number" />
                                 <StackPanel x:Name="WidthHeightPanel" Orientation="Horizontal" Spacing="12">
                                     <NumberBox x:Name="WidthBox" Header="Width (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
                                                ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone width in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-width-number" />
+                                               AutomationProperties.Name="Nailing area width in millimetres"
+                                               AutomationProperties.AutomationId="nails.nailing-area-width-number" />
                                     <NumberBox x:Name="HeightBox" Header="Height (mm)" Width="140" SmallChange="1" SpinButtonPlacementMode="Compact"
                                                ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone height in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-height-number" />
+                                               AutomationProperties.Name="Nailing area height in millimetres"
+                                               AutomationProperties.AutomationId="nails.nailing-area-height-number" />
                                 </StackPanel>
                                 <StackPanel x:Name="OffsetPanel" Orientation="Horizontal" Spacing="12">
-                                    <NumberBox x:Name="OffsetXBox" Header="Zone x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                    <NumberBox x:Name="OffsetXBox" Header="Nailing area x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                                ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone x offset in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-offset-x-number" />
-                                    <NumberBox x:Name="OffsetYBox" Header="Zone y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                               AutomationProperties.Name="Nailing area x offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.nailing-area-offset-x-number" />
+                                    <NumberBox x:Name="OffsetYBox" Header="Nailing area y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                                ValueChanged="Number_ValueChanged"
-                                               AutomationProperties.Name="Zone y offset in millimetres"
-                                               AutomationProperties.AutomationId="nails.zone-offset-y-number" />
+                                               AutomationProperties.Name="Nailing area y offset in millimetres"
+                                               AutomationProperties.AutomationId="nails.nailing-area-offset-y-number" />
                                 </StackPanel>
                             </StackPanel>
 

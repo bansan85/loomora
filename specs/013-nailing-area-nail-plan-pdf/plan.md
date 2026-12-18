@@ -1,14 +1,14 @@
-# Implementation Plan: Zone nail plan as PDF
+# Implementation Plan: Nailing area nail plan as PDF
 
 **Branch**: `feat/zone-nail-plan-pdf` (created from `master`) | **Date**: 2026-12-14 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/013-zone-nail-plan-pdf/spec.md`
+**Input**: Feature specification from `specs/013-nailing-area-nail-plan-pdf/spec.md`
 
 ## Summary
 
-The Nails page exports the nail plan of the zone on screen as a PDF: the zone outline, each nail as a circle with its number, a centring crosshair and registration marks, drawn at actual size on A4 or A3 sheets. The Positioning template (spec 004) gets the same numbers and crosshair.
+The Nails page exports the nail plan of the nailing area on screen as a PDF: the nailing area outline, each nail as a circle with its number, a centring crosshair and registration marks, drawn at actual size on A4 or A3 sheets. The Positioning template (spec 004) gets the same numbers and crosshair.
 
-Technical approach: the PDF is built by the core, in the existing PDF template writer (`core/src/exports/`, spec 004 research D8). One new additive C function takes the nails, their labels and an optional zone outline, and returns the PDF through the sink the UI already uses. The core resolves the outline from the zone's shape parameters and converts it to the placement frame, so no geometry is computed in the UI (constitution II). The WinUI 3 UI adds the export command to the Nails page and reuses the partial-file save of `PrintExport.cs`.
+Technical approach: the PDF is built by the core, in the existing PDF template writer (`core/src/exports/`, spec 004 research D8). One new additive C function takes the nails, their labels and an optional nailing area outline, and returns the PDF through the sink the UI already uses. The core resolves the outline from the nailing area's shape parameters and converts it to the placement frame, so no geometry is computed in the UI (constitution II). The WinUI 3 UI adds the export command to the Nails page and reuses the partial-file save of `PrintExport.cs`.
 
 ## Technical Context
 
@@ -37,7 +37,7 @@ Technical approach: the PDF is built by the core, in the existing PDF template w
 | Principle | Status | How the plan meets it |
 |-----------|--------|-----------------------|
 | I. Single backend in C++11 | Pass | All new backend code is C++11, in the existing `core/src/exports/` and `core/src/c_api_export.cpp`. |
-| II. One boundary: the C API | Pass | One new function and one input struct, both in `loomora_export.h`. Outline resolution and the frame conversion stay in the core. The UI passes arrays and the zone draft. The session builds the shape with the same call as the placement request, and writes the bytes. |
+| II. One boundary: the C API | Pass | One new function and one input struct, both in `loomora_export.h`. Outline resolution and the frame conversion stay in the core. The UI passes arrays and the nailing area draft. The session builds the shape with the same call as the placement request, and writes the bytes. |
 | III. Fallbacks per case | Pass | No platform fallback. Direct printing (with its fallback) is out of scope. |
 | IV. Tests first | Pass | Test files are written before the code (see Phase 1 and quickstart). Nothing is run without an order from the owner. |
 | V. Sober evidence | Pass | No image is stored. No `verify.py full` run is needed for the export. The UI button is not a new graphical component. |
@@ -54,7 +54,7 @@ Gate result: no violation.
 ### Documentation (this feature)
 
 ```text
-specs/013-zone-nail-plan-pdf/
+specs/013-nailing-area-nail-plan-pdf/
 ├── spec.md                  # Feature specification
 ├── plan.md                  # This file
 ├── research.md              # Phase 0: decisions R1 to R8
@@ -76,7 +76,7 @@ core/
 │   ├── c_api_export.cpp            # + binding, and loomora_export_pdf_template delegates to it
 │   ├── exports/
 │   │   ├── pdf_writer.hpp/.cpp     # + Content::polygon (closed outline)
-│   │   └── pdf_template.hpp/.cpp   # + labels, outline box, zone name, numbers, crosshair
+│   │   └── pdf_template.hpp/.cpp   # + labels, outline box, nailing area name, numbers, crosshair
 │   ├── shape/                      # reused: loomora_shape_resolve (outline, y down)
 │   └── placement/params.cpp        # reused: the y-down to placement-frame conversion
 └── tests/
@@ -96,13 +96,13 @@ ui/modern/windows-winui3/
     └── NailsPage.Plan.cs           # new: the command handler (file choice, call, progress)
 
 tests/ui/
-├── scenarios/nails-zone-plan-pdf.json  # new scenario
+├── scenarios/nails-nailing-area-plan-pdf.json  # new scenario
 └── automation-ids.md                   # + the ids of the export on the Positioning page (positioning.export-plan-button, its status text, the paper combo)
 
 docs/requirements-specification.md  # §8.1 (nail plan), §12 (export command)
 ```
 
-**Structure Decision**: the feature adds to existing modules. The new files are the core test file `test_nail_template.cpp`, the shared test helper `nail_plan_read.hpp`, the UI page file `NailsPage.Plan.cs`, the UI scenario `nails-zone-plan-pdf.json` and the coverage report `test-coverage.md`. The UI page file follows the split used by the other Nails page files (`NailsPage.Fills.cs`, `NailsPage.Zone.cs`).
+**Structure Decision**: the feature adds to existing modules. The new files are the core test file `test_nail_template.cpp`, the shared test helper `nail_plan_read.hpp`, the UI page file `NailsPage.Plan.cs`, the UI scenario `nails-nailing-area-plan-pdf.json` and the coverage report `test-coverage.md`. The UI page file follows the split used by the other Nails page files (`NailsPage.Fills.cs`, `NailsPage.NailingArea.cs`).
 
 ## Phase 0: Research
 
@@ -116,9 +116,9 @@ Resolved in [research.md](research.md). No `NEEDS CLARIFICATION` marker remains.
 
 **Tests first** (constitution IV, to be written before any code):
 
-1. `test_nail_template.cpp`: numbers from labels and from ids. The 64-byte label limit is checked. A zone outline gives a box centred on its bounding box, and the crosshair sits at the centre. A plan of 10,001 sheets is refused, and a NULL input is refused. A cancelled sink gives `LOOMORA_ERR_CANCELLED`.
+1. `test_nail_template.cpp`: numbers from labels and from ids. The 64-byte label limit is checked. A nailing area outline gives a box centred on its bounding box, and the crosshair sits at the centre. A plan of 10,001 sheets is refused, and a NULL input is refused. A cancelled sink gives `LOOMORA_ERR_CANCELLED`.
 2. `test_pdf_writer.cpp` and `test_exports.cpp`: the numbers and the crosshair are in the content of every sheet. The output of two runs is identical.
-3. UI scenario `nails-zone-plan-pdf.json`: the command is disabled with each reason, the export writes a file, a cancelled export writes nothing.
+3. UI scenario `nails-nailing-area-plan-pdf.json`: the command is disabled with each reason, the export writes a file, a cancelled export writes nothing.
 
 ## Post-design Constitution Check
 

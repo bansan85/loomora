@@ -4,7 +4,7 @@
 The expected results are written by tools/gen_composition_placements.py: one CSV per case (the nails, as the
 product exports them) and the report of each run, both in tests/placement/composition/ (cases.json indexes them).
 Each case is computed again through the core (loomora.dll, C API) and compared with them. Checks that do not
-depend on the core's own output are made on top: the minimum distance between nails, the layout zone, the count,
+depend on the core's own output are made on top: the minimum distance between nails, the layout nailing area, the count,
 and spec 008 FR-011 (on solid shapes the edge detector and its thresholds do not change the result).
 
 Run:  python tools/test_composition_placements.py
@@ -27,7 +27,7 @@ PROJECT = os.path.join(FIXTURE_DIR, "heart.loomora")
 MANIFEST = os.path.join(FIXTURE_DIR, "cases.json")
 # The coordinates of the CSV are quantised to 0.001 mm: two rounded points may be 0.0015 mm closer than the rule.
 DISTANCE_TOLERANCE_MM = 0.003
-ZONE_TOLERANCE_MM = 0.002
+NAILING_AREA_TOLERANCE_MM = 0.002
 # The picture is placed on a canvas of 953 px for 200 mm: one pixel is 0.21 mm.
 PICTURE_TOLERANCE_MM = 0.25
 
@@ -91,12 +91,12 @@ class CompositionPlacementTest(unittest.TestCase):
                     for b in points[i + 1:]:
                         self.assertGreaterEqual(math.sqrt(sq_distance(a, b)), minimum - DISTANCE_TOLERANCE_MM)
 
-    def test_nails_stay_in_the_layout_zone(self):
-        radius = self.session.zone_radius_mm
+    def test_nails_stay_in_the_layout_nailing_area(self):
+        radius = self.session.nailing_area_radius_mm
         for case in self.manifest["cases"]:
             with self.subTest(case=case["name"]):
                 for n in self.result_of(case).nails:
-                    self.assertLessEqual(math.hypot(n.x, n.y), radius + ZONE_TOLERANCE_MM)
+                    self.assertLessEqual(math.hypot(n.x, n.y), radius + NAILING_AREA_TOLERANCE_MM)
 
     def test_nails_stay_inside_the_support(self):
         # No nail outside the support (the frame) nor outside the initial shape of the nail layout.
@@ -104,8 +104,8 @@ class CompositionPlacementTest(unittest.TestCase):
         for case in self.manifest["cases"]:
             with self.subTest(case=case["name"]):
                 for n in self.result_of(case).nails:
-                    self.assertLessEqual(abs(n.x), half_w + ZONE_TOLERANCE_MM)
-                    self.assertLessEqual(abs(n.y), half_h + ZONE_TOLERANCE_MM)
+                    self.assertLessEqual(abs(n.x), half_w + NAILING_AREA_TOLERANCE_MM)
+                    self.assertLessEqual(abs(n.y), half_h + NAILING_AREA_TOLERANCE_MM)
 
     def test_report_counts_match_the_nails(self):
         for case in self.manifest["cases"]:

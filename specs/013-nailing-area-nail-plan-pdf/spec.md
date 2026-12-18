@@ -1,4 +1,4 @@
-# Feature Specification: Zone nail plan as PDF
+# Feature Specification: Nailing area nail plan as PDF
 
 **Feature Branch**: `feat/zone-nail-plan-pdf`
 
@@ -6,9 +6,9 @@
 
 **Status**: Draft
 
-**Input**: User description: "I want to be able to print the nail plan of a zone as a PDF."
+**Input**: User description: "I want to be able to print the nail plan of a nailing area as a PDF."
 
-**Depends on**: the Nails page of the project (spec 011: compositions, zones and Generate nails), spec 004 (PDF nail template, research D8, FR-026, FR-034 and FR-037), and the requirements document (§8.1 PDF nail template, §2.1 black on white for PDF and printing).
+**Depends on**: the Nails page of the project (spec 011: compositions, nailing areas and Generate nails), spec 004 (PDF nail template, research D8, FR-026, FR-034 and FR-037), and the requirements document (§8.1 PDF nail template, §2.1 black on white for PDF and printing).
 
 ## Clarifications
 
@@ -20,7 +20,7 @@
 
 ## Scope
 
-The Nail positioning page exports the nail plan of the zone of the layout chosen on the page as a PDF file. The plan is drawn at actual size on A4 or A3 sheets. Each nail is drawn with its diameter and carries its number. The sheets also show the zone outline, a centring crosshair and registration marks, so a person can print them and lay them on the support to place the nails.
+The Nail positioning page exports the nail plan of the nailing area of the layout chosen on the page as a PDF file. The plan is drawn at actual size on A4 or A3 sheets. Each nail is drawn with its diameter and carries its number. The sheets also show the nailing area outline, a centring crosshair and registration marks, so a person can print them and lay them on the support to place the nails.
 
 **Included**: the export command on the Nail positioning page, the paper size choice, the numbered nail plan at actual size, the tiling of plans larger than one sheet, the caption of each sheet, the numbers and the centring crosshair on the sheets of the Positioning template, the refusal and reason rules, and the file save.
 
@@ -39,7 +39,7 @@ The Nail positioning page exports the nail plan of the zone of the layout chosen
 
 | Item | Impact |
 |---|---|
-| `core/src/exports/` (PDF writer and nail template) | Adds the nail numbers and the centring crosshair to every sheet of the nail template, which serves the nail plan and the Positioning template. Adds the zone name to the nail plan sheets only. |
+| `core/src/exports/` (PDF writer and nail template) | Adds the nail numbers and the centring crosshair to every sheet of the nail template, which serves the nail plan and the Positioning template. Adds the nailing area name to the nail plan sheets only. |
 | Positioning template (spec 004, FR-026) and its export tests in `core/tests/exports/` | Its sheets gain the numbers and the crosshair. The export tests that compare its sheets are updated, and the change is reported. |
 | Requirements §8.1 and §12 | §8.1: the nail plan export and its command on the Nail positioning page. §12: points to §8.1. |
 | `tests/ui/automation-ids.md` and the UI scenarios of the Nail positioning page | Gain the export command. The Nails page loses it. |
@@ -53,20 +53,20 @@ A person has generated the nails of a composition on the Nails page. On the Nail
 
 **Why this priority**: this is the whole request. Without it, the person cannot place the nails from a printed plan.
 
-**Independent Test**: generate the nails of a zone, export the plan, print it at 100 % without scaling, and measure a known distance on the sheets. The distance matches the zone size within 0.5 mm.
+**Independent Test**: generate the nails of a nailing area, export the plan, print it at 100 % without scaling, and measure a known distance on the sheets. The distance matches the nailing area size within 0.5 mm.
 
 **Acceptance Scenarios**:
 
 1. **Given** a layout with stored nails chosen on the Nail positioning page and the paper size A4, **When** the person exports the plan and saves the file, **Then** a PDF is written with one sheet per tile, and each nail is drawn with its diameter at its position and carries its number.
-2. **Given** a zone larger than one A4 sheet, **When** the plan is exported, **Then** the sheets follow FR-010 and FR-011: the overlap, the print margin, the registration marks and the caption of each sheet.
-3. **Given** the plan printed at 100 % without fit-to-page, **When** the person measures the zone outline, **Then** the measure matches the zone size within 0.5 mm.
+2. **Given** a nailing area larger than one A4 sheet, **When** the plan is exported, **Then** the sheets follow FR-010 and FR-011: the overlap, the print margin, the registration marks and the caption of each sheet.
+3. **Given** the plan printed at 100 % without fit-to-page, **When** the person measures the nailing area outline, **Then** the measure matches the nailing area size within 0.5 mm.
 4. **Given** the same generated nails exported twice, **When** the two files are compared, **Then** they are identical.
 
 ---
 
 ### User Story 2 - The command says why a plan cannot be made (Priority: P2)
 
-The person sees the export command for the zone at all times on the Nail positioning page. When a plan cannot be made, the command is disabled and the page gives the reason.
+The person sees the export command for the nailing area at all times on the Nail positioning page. When a plan cannot be made, the command is disabled and the page gives the reason.
 
 **Why this priority**: a plan from missing or outdated nails would print nails that the person did not check, so the rule must be visible.
 
@@ -115,10 +115,10 @@ A person prints the nail template of a result on the Positioning page. Each nail
 
 - What happens when a nail lies in an overlap band between two sheets? It is drawn on both sheets with the same number.
 - What happens when the plan needs more than 10,000 sheets? The export is refused before any file is written, with the message "The plan needs more than 10,000 sheets, so it cannot be written as one file."
-- What happens when the zone name or a label uses characters outside basic Latin letters, digits and punctuation? The sheets print those characters as "?". The rest of the text is printed as typed.
+- What happens when the nailing area name or a label uses characters outside basic Latin letters, digits and punctuation? The sheets print those characters as "?". The rest of the text is printed as typed.
 - What happens when two nails show the same number? Both are drawn with that number, and the export does not refuse the plan.
 - What happens with the largest nail count of the Options tab (100,000 nails)? The file is written without error.
-- What happens with a zone of each of the eleven shapes? The outline on the sheets is the shape of the zone, and every nail lies inside it.
+- What happens with a nailing area of each of the eleven shapes? The outline on the sheets is the shape of the nailing area, and every nail lies inside it.
 - What happens when a file already exists at the chosen location? The system save dialog asks before it replaces the file.
 
 ## Requirements *(mandatory)*
@@ -129,18 +129,18 @@ A person prints the nail template of a result on the Positioning page. Each nail
 - **FR-002**: The export command MUST be enabled when that layout has stored nails and the project can be exported (saved, with no unsaved changes, no operation running). It MUST NOT require a composition name.
 - **FR-003**: When the export command is disabled, the command MUST give its reason as its help text, with no reason text beside it: "The layout chosen above has no nail to draw on the plan." when the layout has no nails, or the reason of the project otherwise.
 - **FR-004**: Before the file is written, the person MUST choose the paper size, A4 or A3. A4 is the default.
-- **FR-005**: The plan MUST be drawn at actual size (1:1): one millimetre of the zone is one millimetre on the printed sheet.
+- **FR-005**: The plan MUST be drawn at actual size (1:1): one millimetre of the nailing area is one millimetre on the printed sheet.
 - **FR-006**: Each nail MUST be drawn as a circle at its position, with its stored diameter.
 - **FR-007**: Each nail MUST carry the number that the manual instructions show for it: its label when it has one, otherwise its identifier. The export MUST NOT renumber the nails.
 - **FR-008**: The numbers MUST read upright when a sheet is viewed in portrait orientation.
-- **FR-009**: The plan MUST show the outline of the zone and a centring crosshair at the centre of the zone's bounding box.
+- **FR-009**: The plan MUST show the outline of the nailing area and a centring crosshair at the centre of the nailing area's bounding box.
 - **FR-010**: A plan larger than one sheet MUST be split across sheets, with an overlap of 10 mm between neighbouring sheets and a print margin of 5 mm on all four edges.
-- **FR-011**: Each sheet MUST show registration marks at the four corners of its printable area, and a caption with the zone name, the tile number, the column and the row.
+- **FR-011**: Each sheet MUST show registration marks at the four corners of its printable area, and a caption with the nailing area name, the tile number, the column and the row.
 - **FR-012**: A nail in an overlap band MUST appear on each sheet that shows its area, with the same number.
 - **FR-013**: The file MUST open in common PDF readers and MUST print at actual size when the print dialog is set to 100 % or to no scaling.
 - **FR-014**: The plan MUST be black on white, whatever the display theme (requirements §2.1).
 - **FR-015**: The person MUST choose the file name and the location with the system save dialog. The export MUST NOT write a file before the location is chosen.
-- **FR-016**: The export MUST NOT change the project, the composition, the zone or the nails.
+- **FR-016**: The export MUST NOT change the project, the composition, the nailing area or the nails.
 - **FR-017**: A failed or cancelled export MUST NOT leave a partial file at the chosen location, and MUST NOT replace an existing file there.
 - **FR-018**: Every error of the export MUST be shown with the reason, what stayed unchanged and the next step, and MUST be announced to screen readers (spec 004, FR-037).
 - **FR-019**: Exporting the same plan twice MUST give identical files.
@@ -148,16 +148,16 @@ A person prints the nail template of a result on the Positioning page. Each nail
 
 ### Key Entities *(include if feature involves data)*
 
-- **Nail plan**: the result of the export. It holds the outline of the zone, the nails with their position, diameter and number, the paper size, the margin and the overlap. It is not stored in the project.
+- **Nail plan**: the result of the export. It holds the outline of the nailing area, the nails with their position, diameter and number, the paper size, the margin and the overlap. It is not stored in the project.
 - **Sheet**: one page of the file. It shows one tile of the plan, with its caption and registration marks.
-- **Nail template**: the tiled PDF of nails written by `loomora_export_nail_template`. The Positioning page prints it, and the nail plan of this spec is one use of it. The term "nail plan" names the zone export only.
+- **Nail template**: the tiled PDF of nails written by `loomora_export_nail_template`. The Positioning page prints it, and the nail plan of this spec is one use of it. The term "nail plan" names the nailing area export only.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
 - **SC-001**: A person exports the nail plan of a generated composition in at most three actions: choose the export command, choose the paper size, and confirm the save location.
-- **SC-002**: In 100 % of the zones tested, one of each of the eleven shapes, a distance of the zone printed at 100 % matches the zone size within 0.5 mm.
+- **SC-002**: In 100 % of the nailing areas tested, one of each of the eleven shapes, a distance of the nailing area printed at 100 % matches the nailing area size within 0.5 mm.
 - **SC-003**: In 100 % of the plans tested, the number printed next to each nail is the number that the manual instructions show for the same nail.
 - **SC-004**: The file opens without error in at least three PDF readers on at least three operating systems.
 - **SC-005**: A plan of 500 nails, the default count, is written in under 5 seconds on the Windows test machine.
@@ -167,7 +167,7 @@ A person prints the nail template of a result on the Positioning page. Each nail
 
 ## Assumptions
 
-- The plan is the zone of the composition on screen, drawn with the nails of its last successful Generate nails. When several compositions share a stored zone and its nails, each of them gives the same plan.
+- The plan is the nailing area of the composition on screen, drawn with the nails of its last successful Generate nails. When several compositions share a stored nailing area and its nails, each of them gives the same plan.
 - A nail shows its label as its number when it has one, otherwise its identifier, as the format defines it (requirements §9, `nails.json`). The format checks the length of a label, up to 64 bytes, but not its uniqueness, so two nails can show the same number.
 - The defaults are: A4, actual size, a print margin of 5 mm on each edge and an overlap of 10 mm between neighbouring sheets.
 - The sheets use the standard PDF font, which covers basic Latin letters, digits and punctuation. Other characters print as "?".

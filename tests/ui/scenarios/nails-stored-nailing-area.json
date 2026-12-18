@@ -1,0 +1,31 @@
+{
+  "name": "nails-stored-nailing-area",
+  "description": "US6 of spec 012, FR-010: a stored nailing area is read only on the Nailing area tab, and its note names the nailing area and the compositions that use it. Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora, as in nails-tabs",
+    "quickstart 6 and FR-010: Nailing area 1 of Square 50 is picked on the Nailing area tab, and its entry reads \"Nailing area 1, used by 2 compositions\" (nails-source-dropdowns)",
+    "quickstart 6 and FR-010: on the Nailing area tab, the width and the height (nails.nailing-area-width-number, nails.nailing-area-height-number) and the offset (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) of the stored nailing area are disabled. No size control is editable. A shape chosen in the Nailing area dropdown starts a new nailing area",
+    "quickstart 6: the note (nails.nailing-area-note-text) names Nailing area 1 and its two compositions. Its full text is \"Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only.\"",
+    "expect_file same-bytes: no value is saved, so the project keeps its bytes"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"invoke": "nails.add-button", "timeout_ms": 10000},
+    {"set": "nails.support-combo", "value": "Square 50"},
+    {"go": "nails.tab-picture"},
+    {"go": "nails.tab-nailing-area"},
+    {"set": "nails.nailing-area-combo", "value": "Nailing area 1, used by 2 compositions"},
+    {"expect": "nails.nailing-area-combo", "value": "Nailing area 1, used by 2 compositions"},
+    {"expect": "nails.nailing-area-note-text", "contains": "Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only.", "timeout_ms": 10000},
+    {"expect_disabled": "nails.nailing-area-width-number"},
+    {"expect_disabled": "nails.nailing-area-height-number"},
+    {"expect_disabled": "nails.nailing-area-offset-x-number"},
+    {"expect_disabled": "nails.nailing-area-offset-y-number"},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

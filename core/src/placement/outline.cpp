@@ -445,7 +445,7 @@ Reason place_outline(Context &ctx) {
             any = true;
     }
     if (!any)
-        return kNoZone;
+        return kNoNailingArea;
 
     const std::vector<std::uint32_t> shares = allocate_by_length(params.count, lengths);
 

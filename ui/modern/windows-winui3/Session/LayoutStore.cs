@@ -101,19 +101,19 @@ internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
 
 // The parameters of a layout in compute.json ("layouts"), in mm. Stored is false when the project has no entry for it
 // (the defaults are shown).
-// MaxNails is the number of nails the layout allows (0: no maximum) and ZoneJson the shape parameters of the zone the
-// nails must lie in (null: no zone), both optional members of the entry.
+// MaxNails is the number of nails the layout allows (0: no maximum) and NailingAreaJson the shape parameters of the nailing area the
+// nails must lie in (null: no nailing area), both optional members of the entry.
 internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm, bool Stored, int MaxNails = 0,
-                                    string? ZoneJson = null);
+                                    string? NailingAreaJson = null);
 
 // What the page asks to save: Existing is null for a layout that is not in the project yet.
 // MotifJson is the object of the layout member `motif` (spec 010, contracts/motif-layout.md section 1: the pattern token and the
 // one parameter object of that pattern), stored with the nails. Null keeps the motif the layout holds. ClearsMotif removes it
 // (the nails were placed by a method that has no motif) and is ignored when MotifJson is set.
 // WritesNails false keeps the nails of the layout: the nails of the edit are ignored and nothing is staged for them. Only a
-// zone-only fill writes nails (ADR 0044).
+// nailing-area-only fill writes nails (ADR 0044).
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
-                                  double NailDiameterMm, int MaxNails = 0, string? ZoneJson = null, string? MotifJson = null,
+                                  double NailDiameterMm, int MaxNails = 0, string? NailingAreaJson = null, string? MotifJson = null,
                                   bool ClearsMotif = false, bool WritesNails = true);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
@@ -253,7 +253,7 @@ internal sealed class LayoutStore
         double diameter = DefaultNailDiameterMm;
         bool stored = false;
         int maxNails = 0;
-        string? zone = null;
+        string? nailingArea = null;
         if (bytes != null)
         {
             try
@@ -278,7 +278,7 @@ internal sealed class LayoutStore
                     if (entry.TryGetProperty("max_nails", out JsonElement mx) && mx.TryGetInt32(out int max))
                         maxNails = max;
                     if (entry.TryGetProperty("shape", out JsonElement sh) && sh.ValueKind == JsonValueKind.Object)
-                        zone = sh.GetRawText();
+                        nailingArea = sh.GetRawText();
                 }
             }
             catch (JsonException)
@@ -286,7 +286,7 @@ internal sealed class LayoutStore
                 // an unreadable entry shows the defaults
             }
         }
-        return new LayoutParams(min, diameter, stored, maxNails, zone);
+        return new LayoutParams(min, diameter, stored, maxNails, nailingArea);
     }
 
     // The nails of a layout as a private copy to edit, or null when they cannot be read. A layout this session
@@ -328,11 +328,11 @@ internal sealed class LayoutStore
         using NailSet? none = edit.WritesNails ? null : NailSet.Empty();
         if (none != null)
             edit = edit with { Nails = none };
-        // The nails against the zone and the maximum of the layout, by the backend, before anything is staged. The maximum is
+        // The nails against the nailing area and the maximum of the layout, by the backend, before anything is staged. The maximum is
         // the number a computation places and what the table may grow to: lowering it below the nails a layout already holds
         // is allowed (the next computation replaces them), adding nails beyond it is not.
         bool grows = edit.Existing == null || edit.Nails.Count > edit.Existing.NailCount;
-        string? outside = ImportBackend.CheckLimits(edit.Nails, edit.ZoneJson, grows ? edit.MaxNails : 0);
+        string? outside = ImportBackend.CheckLimits(edit.Nails, edit.NailingAreaJson, grows ? edit.MaxNails : 0);
         if (outside != null)
             return SessionResult.Fail(Native.ErrInvalidItem, outside, Untouched);
         if (edit.MotifJson != null && !IsObject(edit.MotifJson))
@@ -392,7 +392,7 @@ internal sealed class LayoutStore
         // 1. The parameters: checked first, nothing is staged yet.
         LayoutParams current = ParamsOf(existing.Id);
         bool paramsChanged = edit.MinDistanceMm != current.MinDistanceMm || edit.NailDiameterMm != current.NailDiameterMm ||
-                             edit.MaxNails != current.MaxNails || !SameZone(edit.ZoneJson, current.ZoneJson);
+                             edit.MaxNails != current.MaxNails || !SameNailingArea(edit.NailingAreaJson, current.NailingAreaJson);
         byte[]? normalisedJobs = null;
         if (paramsChanged)
         {
@@ -454,7 +454,7 @@ internal sealed class LayoutStore
         SessionResult? failure = null;
         string afterRename = nameChanged ? WithName(existing.Json, edit.Name) : existing.Json;
         string withMotif = WithMotif(afterRename, edit);
-        if (!SameZone(afterRename, withMotif)) // SameZone compares any two JSON texts
+        if (!SameNailingArea(afterRename, withMotif)) // SameNailingArea compares any two JSON texts
         {
             SessionResult motifSaved = await DependentsDialog.EditAsync(root, session,
                 (handle, confirm) => Native.EditorReplaceItem(handle, Native.KindLayout, existing.Id, withMotif, confirm),
@@ -588,16 +588,16 @@ internal sealed class LayoutStore
             entry["max_nails"] = edit.MaxNails;
         else
             entry.Remove("max_nails");
-        if (edit.ZoneJson != null && JsonNode.Parse(edit.ZoneJson) is JsonObject zone)
-            entry["shape"] = zone;
+        if (edit.NailingAreaJson != null && JsonNode.Parse(edit.NailingAreaJson) is JsonObject nailingArea)
+            entry["shape"] = nailingArea;
         else
             entry.Remove("shape");
         layouts[key] = entry;
         return root.ToJsonString();
     }
 
-    // Whether two zones are the same JSON value (null: no zone), whatever the spacing of their text.
-    private static bool SameZone(string? a, string? b)
+    // Whether two nailing areas are the same JSON value (null: no nailing area), whatever the spacing of their text.
+    private static bool SameNailingArea(string? a, string? b)
     {
         if (a == null || b == null)
             return a == b;
@@ -742,13 +742,13 @@ internal static unsafe partial class LayoutBackend
 
 internal static unsafe class ImportBackend
 {
-    // The first refusal of the backend for these nails against the zone and the maximum of a layout, or null when they
+    // The first refusal of the backend for these nails against the nailing area and the maximum of a layout, or null when they
     // keep to them (loomora_nails_check_limits).
-    internal static string? CheckLimits(NailSet nails, string? zoneJson, int maxNails)
+    internal static string? CheckLimits(NailSet nails, string? nailingAreaJson, int maxNails)
     {
-        if (zoneJson == null && maxNails <= 0)
+        if (nailingAreaJson == null && maxNails <= 0)
             return null;
-        int rc = Native.NailsCheckLimits(nails.Pointer, (nuint)nails.Count, zoneJson, (uint)Math.Max(0, maxNails), out nint report);
+        int rc = Native.NailsCheckLimits(nails.Pointer, (nuint)nails.Count, nailingAreaJson, (uint)Math.Max(0, maxNails), out nint report);
         List<SessionIssue> issues = ProjectBackend.TakeReport(report);
         if (rc == 0)
             return null;

@@ -76,9 +76,9 @@
                  colours come from DrawingStyle (the code behind), the support keeps the accent colour of the theme. -->
             <Path x:Name="SupportPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
-            <Path x:Name="ZonePath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nail layout shape">
+            <Path x:Name="NailingAreaPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nail layout shape">
                 <Path.RenderTransform>
-                    <TranslateTransform x:Name="ZoneMove" />
+                    <TranslateTransform x:Name="NailingAreaMove" />
                 </Path.RenderTransform>
             </Path>
             <Path x:Name="NailsPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">

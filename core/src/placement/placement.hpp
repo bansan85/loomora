@@ -1,9 +1,10 @@
 // Placement of the nails (spec 005, T024; research R9 to R11; data-model.md sections 3 and 4): the
-// dispatch by placement, the progress and the cancel of a run, the nails of a run in the module's own
-// units (integer micrometres), the report, and the records of loomora_nail at the output boundary. The
-// four methods (outline, edge, density, mesh) are plugged in through method_of() in placement.cpp: a
-// method is a function that places nails through a Context. Until a method is implemented, its
-// placement gives no nails and the reason no_zone. Internal header, never installed.
+// dispatch by placement, the progress and the cancel of a run, the nails of a run in the module's
+// own units (integer micrometres), the report, and the records of loomora_nail at the output
+// boundary. The four methods (outline, edge, density, mesh) are plugged in through method_of() in
+// placement.cpp: a method is a function that places nails through a Context. Until a method is
+// implemented, its placement gives no nails and the reason no_nailing_area. Internal header, never
+// installed.
 #ifndef LOOMORA_PLACEMENT_PLACEMENT_HPP
 #define LOOMORA_PLACEMENT_PLACEMENT_HPP
 
@@ -26,7 +27,16 @@ namespace placement {
 constexpr std::uint64_t kProgressInterval = 1000;
 
 // Why fewer nails than requested were placed (data-model.md section 4). kNone: nothing was missing.
-enum Reason { kNone = 0, kNoRoom, kMinDistance, kNoEdge, kNoDetail, kNoZone, kOutsideZone, kNoSingular };
+enum Reason {
+    kNone = 0,
+    kNoRoom,
+    kMinDistance,
+    kNoEdge,
+    kNoDetail,
+    kNoNailingArea,
+    kOutsideNailingArea,
+    kNoSingular
+};
 
 // Kind of a nail, as loomora_nail.kind (data-model.md section 4).
 enum NailKind { kKindBoundary = 1, kKindExclusionBoundary = 2, kKindInterior = 3 };
@@ -148,7 +158,8 @@ struct Report {
     Reason reason;
     bool has_spacing;        // mesh only
     std::int64_t spacing_um; // effective spacing, micrometres, when has_spacing
-    Targets zones;           // the zones of the placement (zones_of, research R6; no stored targets member)
+    Targets nailing_areas; // the nailing areas of the placement (nailing_areas_of, research R6; no
+                           // stored targets member)
     std::uint32_t placed_outer;
     std::uint32_t placed_exclusions;
     std::uint32_t placed_interior;
@@ -174,9 +185,9 @@ MethodFn method_of(Placement placement);
 // the result has an empty raster, and the caller keeps the picture of the geometry it gives.
 Geometry geometry_at_offset(const Geometry &geometry, const Params &params);
 
-// Runs `method` for the parameters and the geometry, with the progress callback (research R10). A NULL
-// method places no nails and gives the reason no_zone. The run ends with one call of the progress
-// callback (Progress::finish), so a cancel is seen there too.
+// Runs `method` for the parameters and the geometry, with the progress callback (research R10). A
+// NULL method places no nails and gives the reason no_nailing_area. The run ends with one call of
+// the progress callback (Progress::finish), so a cancel is seen there too.
 Result run_method(const Params &params, const Geometry &geometry, MethodFn method,
                   loomora_progress_fn progress, void *user);
 
@@ -191,8 +202,8 @@ std::vector<loomora_nail> to_records(const Result &result, double diameter_mm);
 // The name of a reason, as the report writes it.
 const char *reason_name(Reason reason);
 
-// The report of data-model.md section 4 as compact JSON. effective_spacing_mm is written for the mesh
-// only, and placed_per_zone lists the zones selected.
+// The report of data-model.md section 4 as compact JSON. effective_spacing_mm is written for the
+// mesh only, and placed_per_nailing_area lists the nailing areas selected.
 std::string report_json(const Report &report);
 
 } // namespace placement

@@ -1,5 +1,5 @@
-// The Zone tab of the Nails page (spec 012, User Stories 2 and 6, FR-007 to FR-010): the shape of a new zone from the eleven shapes of
-// the support picker, the sizes that the shape takes, the offset, and the read-only note of a stored zone. The thumbnails of the
+// The Nailing area tab of the Nails page (spec 012, User Stories 2 and 6, FR-007 to FR-010): the shape of a new nailing area from the eleven shapes of
+// the support picker, the sizes that the shape takes, the offset, and the read-only note of a stored nailing area. The thumbnails of the
 // dropdowns are drawn here: a shape from the polyline of the shape module, a picture from its thumbnail.
 using System;
 using System.Collections.Generic;
@@ -23,11 +23,11 @@ public sealed partial class NailsPage
     private const string ShapeSquare = "square";
     private const string ShapeCsv = "free";
     private const string CsvReason = "Reading a CSV file is not available in this version.";
-    private const double DefaultZoneSizeMm = 200;
-    private const double DefaultZoneHeightMm = 150;
+    private const double DefaultNailingAreaSizeMm = 200;
+    private const double DefaultNailingAreaHeightMm = 150;
     private const double ThumbnailSize = 40;
 
-    // The eleven shapes of a zone, in the order of the support picker (SC-002), with their names.
+    // The eleven shapes of a nailing area, in the order of the support picker (SC-002), with their names.
     private static readonly (string Token, string Label)[] ShapeEntries =
     {
         ("circle", "Circle"),
@@ -43,49 +43,49 @@ public sealed partial class NailsPage
         (ShapeCsv, "CSV coordinates"),
     };
 
-    // The zone the editor makes: its shape, and the sizes of the boxes that the shape takes (a circle and a square take one size).
-    private ZoneDraft ZoneDraftOf(FrameInfo support)
+    // The nailing area the editor makes: its shape, and the sizes of the boxes that the shape takes (a circle and a square take one size).
+    private NailingAreaDraft NailingAreaDraftOf(FrameInfo support)
     {
         (double width, double height) = _shape switch
         {
-            ShapeCircle => (ZoneDiameterBox.Value, ZoneDiameterBox.Value),
-            ShapeSquare => (ZoneSideBox.Value, ZoneSideBox.Value),
+            ShapeCircle => (NailingAreaDiameterBox.Value, NailingAreaDiameterBox.Value),
+            ShapeSquare => (NailingAreaSideBox.Value, NailingAreaSideBox.Value),
             _ => (WidthBox.Value, HeightBox.Value),
         };
-        return new ZoneDraft(null, (int)support.Id, _zoneName, _shape, width, height,
+        return new NailingAreaDraft(null, (int)support.Id, _nailingAreaName, _shape, width, height,
             OffsetXBox.Value, OffsetYBox.Value, MinDistanceBox.Value);
     }
 
-    // The defaults of a new zone: a 200 mm size, a 150 mm height and no offset.
-    private void ResetZoneDefaults()
+    // The defaults of a new nailing area: a 200 mm size, a 150 mm height and no offset.
+    private void ResetNailingAreaDefaults()
     {
         Quietly(() =>
         {
-            ZoneDiameterBox.Value = DefaultZoneSizeMm;
-            ZoneSideBox.Value = DefaultZoneSizeMm;
-            WidthBox.Value = DefaultZoneSizeMm;
-            HeightBox.Value = DefaultZoneHeightMm;
+            NailingAreaDiameterBox.Value = DefaultNailingAreaSizeMm;
+            NailingAreaSideBox.Value = DefaultNailingAreaSizeMm;
+            WidthBox.Value = DefaultNailingAreaSizeMm;
+            HeightBox.Value = DefaultNailingAreaHeightMm;
             OffsetXBox.Value = 0;
             OffsetYBox.Value = 0;
         });
     }
 
-    // The Zone tab and the zone of the editor. A stored zone is read only: its shape and its sizes are shown, and nothing is
-    // editable. A new zone takes the values of its boxes.
-    private void ShowZoneBoxes()
+    // The Nailing area tab and the nailing area of the editor. A stored nailing area is read only: its shape and its sizes are shown, and nothing is
+    // editable. A new nailing area takes the values of its boxes.
+    private void ShowNailingAreaBoxes()
     {
-        ZoneSummary? stored = StoredZone;
-        ShapeSpec? spec = stored == null ? null : Nails.ShapeOfZone(stored.Id);
+        NailingAreaSummary? stored = StoredNailingArea;
+        ShapeSpec? spec = stored == null ? null : Nails.ShapeOfNailingArea(stored.Id);
         if (stored != null && spec != null && NailsSession.TokenOfShape(spec.Shape) is string token)
             _shape = token;
         bool isNew = stored == null;
-        // A stored zone shows its note, and none of the boxes that edit it: its shape, sizes and offset are read only.
+        // A stored nailing area shows its note, and none of the boxes that edit it: its shape, sizes and offset are read only.
         OffsetPanel.Visibility = VisibleIf(isNew);
-        ZoneNote.Visibility = VisibleIf(!isNew);
+        NailingAreaNote.Visibility = VisibleIf(!isNew);
         Quietly(() =>
         {
-            SelectEntry(ZoneBox, _zoneId is int zoneId ? (object)zoneId : _shape);
-            ZoneNote.Text = stored == null ? string.Empty : StoredZoneNote(stored);
+            SelectEntry(NailingAreaBox, _nailingAreaId is int nailingAreaId ? (object)nailingAreaId : _shape);
+            NailingAreaNote.Text = stored == null ? string.Empty : StoredNailingAreaNote(stored);
             if (stored != null && spec != null)
                 SetSizeBoxes(spec);
             if (stored != null)
@@ -98,11 +98,11 @@ public sealed partial class NailsPage
         ShowSizeBoxes();
     }
 
-    // Sets the size boxes of a stored zone from its shape. A circle and a square have one size, the other shapes a width and a height.
+    // Sets the size boxes of a stored nailing area from its shape. A circle and a square have one size, the other shapes a width and a height.
     private void SetSizeBoxes(ShapeSpec spec)
     {
-        ZoneDiameterBox.Value = spec.WidthMm;
-        ZoneSideBox.Value = spec.WidthMm;
+        NailingAreaDiameterBox.Value = spec.WidthMm;
+        NailingAreaSideBox.Value = spec.WidthMm;
         WidthBox.Value = spec.WidthMm;
         HeightBox.Value = spec.HeightMm;
     }
@@ -110,22 +110,22 @@ public sealed partial class NailsPage
     // Shows the size boxes that the chosen shape takes, and no other: a circle a diameter, a square a side, the others a width and a height.
     private void ShowSizeBoxes()
     {
-        bool isNew = StoredZone == null;
+        bool isNew = StoredNailingArea == null;
         Quietly(() =>
         {
-            ZoneDiameterBox.Visibility = VisibleIf(isNew && _shape == ShapeCircle);
-            ZoneSideBox.Visibility = VisibleIf(isNew && _shape == ShapeSquare);
+            NailingAreaDiameterBox.Visibility = VisibleIf(isNew && _shape == ShapeCircle);
+            NailingAreaSideBox.Visibility = VisibleIf(isNew && _shape == ShapeSquare);
             WidthHeightPanel.Visibility = VisibleIf(isNew && _shape is not (ShapeCircle or ShapeSquare or ShapeCsv));
         });
     }
 
-    // The note of a stored zone: its name, the compositions that use it, and that it is read only.
-    private string StoredZoneNote(ZoneSummary zone)
+    // The note of a stored nailing area: its name, the compositions that use it, and that it is read only.
+    private string StoredNailingAreaNote(NailingAreaSummary nailingArea)
     {
-        List<string> users = _compositions.Where(composition => composition.LayoutId == zone.Id).Select(composition => composition.Name)
+        List<string> users = _compositions.Where(composition => composition.LayoutId == nailingArea.Id).Select(composition => composition.Name)
             .ToList();
         string named = users.Count == 0 ? string.Empty : ": " + JoinNames(users);
-        return $"{zone.Name} is a stored zone, used by {Plural(zone.UseCount, "composition")}{named}. Its shape and size are read only.";
+        return $"{nailingArea.Name} is a stored nailing area, used by {Plural(nailingArea.UseCount, "composition")}{named}. Its shape and size are read only.";
     }
 
     // "A", "A and B", "A, B and C".
@@ -136,7 +136,7 @@ public sealed partial class NailsPage
         _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1],
     };
 
-    // The entry of a shape in the Zone dropdown: a thumbnail, its name, and CSV coordinates disabled with its reason. The thumbnail
+    // The entry of a shape in the Nailing area dropdown: a thumbnail, its name, and CSV coordinates disabled with its reason. The thumbnail
     // shows the picture chosen in the Source step.
     private static ComboBoxItem ShapeEntryOf(string token, Task<BitmapImage?>? picture)
     {
@@ -145,22 +145,22 @@ public sealed partial class NailsPage
             token == ShapeCsv ? CsvReason : null);
     }
 
-    // The box a shape is drawn in, in mm: a circle and a square take one side, the other shapes the width and the height of a new zone.
+    // The box a shape is drawn in, in mm: a circle and a square take one side, the other shapes the width and the height of a new nailing area.
     internal static (double Width, double Height) ShapeBoxOf(string token) => token is ShapeCircle or ShapeSquare
-        ? (DefaultZoneSizeMm, DefaultZoneSizeMm)
-        : (DefaultZoneSizeMm, DefaultZoneHeightMm);
+        ? (DefaultNailingAreaSizeMm, DefaultNailingAreaSizeMm)
+        : (DefaultNailingAreaSizeMm, DefaultNailingAreaHeightMm);
 
-    // A change of a number box of the zone, the nails or the options. The empty boxes change nothing until they hold a number.
+    // A change of a number box of the nailing area, the nails or the options. The empty boxes change nothing until they hold a number.
     private void Number_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (!_loading)
             Changed();
     }
 
-    // A drag or a keyboard nudge of the stage moves a new zone: the offset goes to its boxes. A stored zone is read only.
+    // A drag or a keyboard nudge of the stage moves a new nailing area: the offset goes to its boxes. A stored nailing area is read only.
     private void Stage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset)
     {
-        if (_zoneId != null)
+        if (_nailingAreaId != null)
             return;
         Quietly(() =>
         {
@@ -172,7 +172,7 @@ public sealed partial class NailsPage
 
     // ---- thumbnails ----
 
-    // A thumbnail of a zone shape: the outline of the shape module in its box (ShapeBoxOf), filled with the picture when one is given.
+    // A thumbnail of a nailing area shape: the outline of the shape module in its box (ShapeBoxOf), filled with the picture when one is given.
     private static UIElement ShapeThumbnail(string token, Task<BitmapImage?>? picture)
     {
         if (token == ShapeCsv)
@@ -185,15 +185,15 @@ public sealed partial class NailsPage
         return OutlineThumbnail(PointsOf(SupportStore.Resolve(spec, null, out _)), picture);
     }
 
-    // The thumbnail of a stored zone: the outline of its shape.
-    private UIElement ZoneThumbnail(int zoneId)
+    // The thumbnail of a stored nailing area: the outline of its shape.
+    private UIElement NailingAreaThumbnail(int nailingAreaId)
     {
-        ShapeSpec? spec = Nails.ShapeOfZone(zoneId);
+        ShapeSpec? spec = Nails.ShapeOfNailingArea(nailingAreaId);
         return spec == null ? TextThumbnail("?") : OutlineThumbnail(PointsOf(SupportStore.Resolve(spec, null, out _)));
     }
 
-    // The thumbnail of New zone: a dashed-looking frame with a plus sign.
-    private static UIElement NewZoneThumbnail() => TextThumbnail("+");
+    // The thumbnail of New nailing area: a dashed-looking frame with a plus sign.
+    private static UIElement NewNailingAreaThumbnail() => TextThumbnail("+");
 
     // The thumbnail of a picture: its thumbnail PNG, decoded before the Image takes it. A picture without a thumbnail, or one the
     // decoder refuses, leaves the frame empty.

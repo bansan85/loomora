@@ -382,11 +382,11 @@ internal static class JobsEntry
             json["method"] = PlacementMotif;
         json["min_distance_mm"] = layout.MinDistanceMm;
         json["nail_diameter_mm"] = layout.NailDiameterMm;
-        // The limits of the layout: the backend refuses a count above the maximum and drops the nails outside the zone.
+        // The limits of the layout: the backend refuses a count above the maximum and drops the nails outside the nailing area.
         if (layout.MaxNails > 0)
             json["max_nails"] = layout.MaxNails;
-        if (layout.ZoneJson != null && JsonNode.Parse(layout.ZoneJson) is JsonObject zone)
-            json["shape"] = zone;
+        if (layout.NailingAreaJson != null && JsonNode.Parse(layout.NailingAreaJson) is JsonObject nailingArea)
+            json["shape"] = nailingArea;
         return json.ToJsonString();
     }
 

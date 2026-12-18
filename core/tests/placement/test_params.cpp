@@ -132,7 +132,8 @@ TEST_CASE("params: a valid placement is read into its fields", "[placement][para
     CHECK(p.has_image);
     CHECK(p.image == 3);
     CHECK(p.placement == kDensity);
-    // The zones are those of the placement (FR-012), whatever the targets member says: density takes all three.
+    // The nailing areas are those of the placement (FR-012), whatever the targets member says:
+    // density takes all three.
     CHECK(p.targets.outer);
     CHECK(p.targets.exclusions);
     CHECK(p.targets.interior);
@@ -192,7 +193,7 @@ TEST_CASE("params: image is required for edge, density and a mesh with contours,
     contours["picture_type"] = "\"solid_shapes\"";
     contours.erase("image");
     refused(text_of(contours), "image");
-    // Without contours the mesh is the zone-only grid, which needs no picture.
+    // Without contours the mesh is the nailing-area-only grid, which needs no picture.
     Members grid = valid("mesh");
     grid.erase("image");
     accepted(text_of(grid));
@@ -343,29 +344,30 @@ TEST_CASE("params: computed_name is 1 to 256 bytes of UTF-8 and required", "[pla
     refused(text_of(m), "computed_name");
 }
 
-TEST_CASE("params: the zones follow the placement (FR-012)", "[placement][params]") {
+TEST_CASE("params: the nailing areas follow the placement (FR-012)", "[placement][params]") {
     namespace pl = loomora::placement;
     // outline: outer and exclusions; edge, density and mesh: outer, exclusions and interior.
-    pl::Targets z = pl::zones_of(pl::kOutline);
+    pl::Targets z = pl::nailing_areas_of(pl::kOutline);
     CHECK(z.outer);
     CHECK(z.exclusions);
     CHECK_FALSE(z.interior);
-    z = pl::zones_of(pl::kEdge);
+    z = pl::nailing_areas_of(pl::kEdge);
     CHECK(z.outer);
     CHECK(z.exclusions);
     CHECK(z.interior);
-    z = pl::zones_of(pl::kDensity);
+    z = pl::nailing_areas_of(pl::kDensity);
     CHECK(z.outer);
     CHECK(z.exclusions);
     CHECK(z.interior);
-    z = pl::zones_of(pl::kMesh);
+    z = pl::nailing_areas_of(pl::kMesh);
     CHECK(z.outer);
     CHECK(z.exclusions);
     CHECK(z.interior);
 }
 
 TEST_CASE("params: a targets member is ignored, whatever its value, and never refused", "[placement][params]") {
-    // A file that still holds targets opens: the member is not read, and the zones are those of the placement.
+    // A file that still holds targets opens: the member is not read, and the nailing areas are
+    // those of the placement.
     Members density = valid("density");
     density["targets"] = targets(false, false, false);
     const Params a = accepted(text_of(density));
@@ -527,23 +529,26 @@ TEST_CASE("params: text that is not a JSON object is refused with its field", "[
     refused("[]", "params_json");
 }
 
-TEST_CASE("params: the layout's maximum and zone are optional", "[placement][params]") {
+TEST_CASE("params: the layout's maximum and nailing area are optional", "[placement][params]") {
     Members m = valid("outline");
     Params p = accepted(text_of(m));
     CHECK(p.max_nails == 0);
-    CHECK(p.zone.empty());
+    CHECK(p.nailing_area.empty());
 
     m["max_nails"] = "200";
     m["shape"] = "{\"shape\":\"rectangle\",\"width_mm\":100,\"height_mm\":50}";
     p = accepted(text_of(m));
     CHECK(p.max_nails == 200);
-    REQUIRE(p.zone.size() >= 4);
-    // The zone is in the frame of the nails, y up: the top-left corner of the rectangle is at (-50, +25).
-    CHECK(p.zone[0].first == Approx(-50.0));
-    CHECK(p.zone[0].second == Approx(25.0));
+    REQUIRE(p.nailing_area.size() >= 4);
+    // The nailing area is in the frame of the nails, y up: the top-left corner of the rectangle is
+    // at (-50, +25).
+    CHECK(p.nailing_area[0].first == Approx(-50.0));
+    CHECK(p.nailing_area[0].second == Approx(25.0));
 }
 
-TEST_CASE("params: count above the layout's maximum, and a bad maximum or zone, are refused", "[placement][params]") {
+TEST_CASE(
+    "params: count above the layout's maximum, and a bad maximum or nailing area, are refused",
+    "[placement][params]") {
     Members m = valid("outline");
     m["max_nails"] = "199";
     refused(text_of(m), "count");

@@ -2,32 +2,32 @@
 
 Phase 1 output. The entities come from spec.md (Key Entities). The file members come from spec 002 (`compute.schema.json`, `frame.schema.json`) and from ADR 0044. This feature adds no stored member, except the composition name rule of R6 (research.md).
 
-## Zone
+## Nailing area
 
-A zone is the area that receives the nails of a fill. It belongs to one support. Its outline comes from the shape module.
+A nailing area is the area that receives the nails of a fill. It belongs to one support. Its outline comes from the shape module.
 
 | Field | Source in the file | UI control | Rule |
 |---|---|---|---|
-| shape | `shape` token in the shape params (research R1) | Zone dropdown (Zone tab), eleven thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, crescent, free |
+| shape | `shape` token in the shape params (research R1) | Nailing area dropdown (Nailing area tab), eleven thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, crescent, free |
 | size | the shape params (`width_mm`, `height_mm`, or the diameter or side of the square and the circle) | Diameter, Side, or Width and Height, by shape | Core ranges (`kMinSizeMm` to `kMaxSizeMm` in `core/src/shape/shape.hpp`) |
-| offset x, y | zone offset (spec 011, ADR 0038) | Zone x (mm), Zone y (mm) | Core range (`kMaxOffsetMm`) |
+| offset x, y | nailing area offset (spec 011, ADR 0038) | Nailing area x (mm), Nailing area y (mm) | Core range (`kMaxOffsetMm`) |
 | minimum distance | fill settings (spec 011, FR-012) | Options tab | Core range of the placement |
-| name | the computed name of the zone (`computed_name`) | not shown | Unique in the project (research R6) |
-| nails | the zone, for a zone-only fill (outline, grid) | not shown | Stored only for zone-only fills (spec 011, FR-008) |
+| name | the computed name of the nailing area (`computed_name`) | not shown | Unique in the project (research R6) |
+| nails | the nailing area, for a nailing-area-only fill (outline, grid) | not shown | Stored only for nailing-area-only fills (spec 011, FR-008) |
 
-**Stored zone**: a zone already saved on the support. The Zone tab reads it and does not edit it (spec FR-010). The shared count is computed from the compositions that refer to the zone, and it is not stored.
+**Stored nailing area**: a nailing area already saved on the support. The Nailing area tab reads it and does not edit it (spec FR-010). The shared count is computed from the compositions that refer to the nailing area, and it is not stored.
 
-**New zone**: the zone drawn by the current composition. It is saved with the composition when the composition is saved.
+**New nailing area**: the nailing area drawn by the current composition. It is saved with the composition when the composition is saved.
 
 ## Composition
 
-A composition is one nail set: a name, a zone, at most one picture with its edits, and the settings of one fill.
+A composition is one nail set: a name, a nailing area, at most one picture with its edits, and the settings of one fill.
 
 | Field | Source in the file (`compute.schema.json`, `compositions`) | UI control | Rule |
 |---|---|---|---|
 | name | `name` | Name field on Generate (spec FR-022) | Required before Generate nails (FR-023). At most 256 characters. Unique in the project (R6). |
 | frame | `frame` | Support dropdown | The support of the project |
-| layout | `layout` | Zone dropdown | The new zone, or a stored zone of the support |
+| layout | `layout` | Nailing area dropdown | The new nailing area, or a stored nailing area of the support |
 | image | `image` | Image dropdown | None (no member), or an imported picture |
 | rotation | `geometry.rotation` | Rotation slider | -180 to 180 degrees (FR-011) |
 | flip horizontal, vertical | `geometry.flip_horizontal`, `geometry.flip_vertical` | Mirror toggles | Boolean |
@@ -48,7 +48,7 @@ A composition is one nail set: a name, a zone, at most one picture with its edit
 - **Edited**: any value changed. The report of the last Generate nails is cleared, and the stage stops showing its nails (FR-023).
 - **Generated**: Generate nails succeeded. Its run saved the composition first, which needs a name that is not empty and unique (FR-023).
 - **Saved**: the composition is in the project. Rename and Delete are available in the editor (FR-024).
-- **Deleted**: removed from the list. The zone is kept (spec 011, FR-016 covers the zone rule).
+- **Deleted**: removed from the list. The nailing area is kept (spec 011, FR-016 covers the nailing area rule).
 
 ## Image
 

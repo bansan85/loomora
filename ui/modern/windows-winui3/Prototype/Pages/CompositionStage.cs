@@ -1,6 +1,6 @@
 // The loading of a composition onto a stage (JobStage in LayoutMode): the support outline, the shape and the nails of the
-// zone at its offset, and the picture with its geometry and adjustments. The Compute path page shows its
-// read-only preview with these helpers, and the Nails page reads the zones and their nails from them. The conversions
+// nailing area at its offset, and the picture with its geometry and adjustments. The Compute path page shows its
+// read-only preview with these helpers, and the Nails page reads the nailing areas and their nails from them. The conversions
 // between the stage's fractions and the stored geometry are here too.
 using System;
 using System.Collections.Generic;
@@ -22,18 +22,18 @@ internal static class CompositionStage
                                          ImageItem? image, CompositionParams? stored, Func<bool> current)
     {
         stage.SetLayoutShapes(frame == null ? NoOutline : StageOutlineOf(frame), Array.Empty<LayoutNailMm>());
-        stage.SetLayoutZone(null);
+        stage.SetLayoutNailingArea(null);
         if (frame == null || layout == null)
             return;
         List<LayoutNailMm>? nails = await ReadNailsAsync(session, layout.Id);
         if (!current())
             return;
-        SupportOutlineMm zone = await ReadZoneAsync(session, frame, layout.Id);
+        SupportOutlineMm nailingArea = await ReadNailingAreaAsync(session, frame, layout.Id);
         if (!current())
             return;
         stage.SetLayoutShapes(StageOutlineOf(frame), nails ?? new List<LayoutNailMm>());
-        stage.SetLayoutZone(zone);
-        // The offset belongs to the zone (ADR 0038): the zone is drawn at it, whether or not a composition is given.
+        stage.SetLayoutNailingArea(nailingArea);
+        // The offset belongs to the nailing area (ADR 0038): the nailing area is drawn at it, whether or not a composition is given.
         stage.LayoutOffsetMm = (layout.Offset.X, layout.Offset.Y);
         if (stored == null)
             return;
@@ -120,15 +120,15 @@ internal static class CompositionStage
         }
     }
 
-    // The zone of a layout (the area its nails may lie in), in mm from the centre of the support as the stage draws it. A layout
-    // that keeps no zone, or one whose zone cannot be resolved, has the outline of its support as its shape.
-    internal static async Task<SupportOutlineMm> ReadZoneAsync(ProjectSession session, FrameInfo frame, uint layout)
+    // The nailing area of a layout (the area its nails may lie in), in mm from the centre of the support as the stage draws it. A layout
+    // that keeps no nailing area, or one whose nailing area cannot be resolved, has the outline of its support as its shape.
+    internal static async Task<SupportOutlineMm> ReadNailingAreaAsync(ProjectSession session, FrameInfo frame, uint layout)
     {
         LayoutParams parameters = await new LayoutStore(session).ParamsOfAsync(layout);
         double[]? polyline = null;
-        ShapeSpec? spec = parameters.ZoneJson == null ? null : SupportStore.ShapeFromParamsJson(parameters.ZoneJson, out polyline);
-        double[]? zone = spec == null ? null : SupportStore.Resolve(spec, polyline, out _);
-        return zone == null ? StageOutlineOf(frame) : StagePointsOf(zone);
+        ShapeSpec? spec = parameters.NailingAreaJson == null ? null : SupportStore.ShapeFromParamsJson(parameters.NailingAreaJson, out polyline);
+        double[]? nailingArea = spec == null ? null : SupportStore.Resolve(spec, polyline, out _);
+        return nailingArea == null ? StageOutlineOf(frame) : StagePointsOf(nailingArea);
     }
 
     // The nails of a layout, read off the UI thread (LayoutStore): X to the right and Y up in mm, the frame of the placement.
