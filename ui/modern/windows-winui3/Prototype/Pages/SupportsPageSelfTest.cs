@@ -1,7 +1,7 @@
 // The checks of the Supports editor that need no UI: the width of the options column is the one of App.xaml
 // (SupportOptionsWidth), two fields of a pair share a row from that width and not below it, and the outline of a support
-// is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour). Called by Settings.SelfTest.
-// Each failing check is added to the list as a sentence.
+// is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
+// (DrawingStyle.SupportThickness). Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System.Collections.Generic;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -12,6 +12,14 @@ internal static class SupportsPageSelfTest
     {
         CheckOptionsWidth(failures);
         CheckOutlineColour(failures);
+        CheckOutlineThickness(failures);
+    }
+
+    // The one support outline (DrawingStyle) is 2 px wide. The drawings of a support take that constant: NailPicture and JobStage
+    // read it in their code. A check without UI cannot read the stroke of a control, so it checks the constant itself.
+    private static void CheckOutlineThickness(List<string> failures)
+    {
+        Expect(failures, DrawingStyle.SupportThickness == 2, "the support outline must be 2 px thick (DrawingStyle.SupportThickness)");
     }
 
     // The accent is passed in, so the checks hold whatever the theme accent of the user is. On white the accent reads and is the

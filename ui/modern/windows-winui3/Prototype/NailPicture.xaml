@@ -9,8 +9,8 @@
          centres on the current nail. -->
     <Border Width="240" Height="240" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
         <Canvas x:Name="Stage" Width="240" Height="240">
-            <Polygon x:Name="OutlineShape" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="1.5"
-                     Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <!-- The outline of the support: its stroke and thickness are set in the code behind (DrawingStyle). -->
+            <Polygon x:Name="OutlineShape" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
             <Path x:Name="NailDots" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
             <Path x:Name="ThreadLine" Stroke="#C42B1C" StrokeThickness="1.5" />
             <Path x:Name="ArcPath" Stroke="#C42B1C" StrokeThickness="1.5" />

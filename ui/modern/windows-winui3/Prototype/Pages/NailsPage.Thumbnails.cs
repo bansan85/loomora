@@ -74,7 +74,7 @@ public sealed partial class NailsPage
         SolidColorBrush fill = Swatch.Of(support.Background);
         var polygon = new Polygon
         {
-            Stroke = SupportStore.OutlineBrush(fill.Color),
+            Stroke = DrawingStyle.SupportOutlineBrush(fill.Color),
             StrokeThickness = DrawingStyle.SupportThickness,
             Fill = fill,
         };
