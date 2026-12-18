@@ -6,13 +6,12 @@
 
 ## Summary
 
-The Nails page of the WinUI 3 UI moves from the five-step wizard of spec 011 to six tabs: Source, Zone, Picture, Fill, Options and Generate. Source, Zone and Fill use dropdowns with thumbnails. The Picture tab takes the picture controls of the old Composition page, with the circular crop and the centring back. Storage, availability and refusal rules stay in the core.
+The Nails page of the WinUI 3 UI moves from the five-step wizard of spec 011 to six tabs: Source, Zone, Picture, Fill, Options and Generate. Source, Zone and Fill use dropdowns with thumbnails. The Picture tab takes the picture controls of the old Composition page. Storage, availability and refusal rules stay in the core.
 
-Three additions reach the core. None changes the C API version, and no new function is added:
+Two additions reach the core. None changes the C API version, and no new function is added:
 
-1. the circular fit of a picture is applied by the placement (research R4).
-2. a composition name and a zone name must each be unique in the project. The composition check is the refusal `composition.duplicate_name` of `loomora_jobs_validate`, the check the UI runs before it stores compute.json (research R6). The zone check is the existing `computed_name` refusal, widened to the project.
-3. the adjustments run on a preview copy during a drag (research R5). This needs no core change, only the preview size.
+1. a composition name and a zone name must each be unique in the project. The composition check is the refusal `composition.duplicate_name` of `loomora_jobs_validate`, the check the UI runs before it stores compute.json (research R6). The zone check is the existing `computed_name` refusal, widened to the project.
+2. the adjustments run on a preview copy during a drag (research R5). This needs no core change, only the preview size.
 
 ## Technical Context
 
@@ -40,8 +39,8 @@ Three additions reach the core. None changes the C API version, and no new funct
 
 | Principle | Status | Note |
 |---|---|---|
-| I. Single backend in C++11 | Pass | The core changes (fit input, name rule) are written in C++11 with the target property. |
-| II. One boundary: the C API | Pass with a design rule | The circular mask and the name rule are core logic (research R4, R6). The UI sends the picture as edited, the fit value and the name. It computes no mask. |
+| I. Single backend in C++11 | Pass | The core changes (name rules) are written in C++11 with the target property. |
+| II. One boundary: the C API | Pass | The name rules are core logic (research R6). The UI sends the picture as edited and the name. |
 | III. Fallbacks per case | Pass | No fallback is needed (research R8). `validation/fallbacks.json` is unchanged. |
 | IV. Tests first | Pass | Test tasks come first in `tasks.md`. No test is run in this phase. |
 | V. Sober evidence | Pass | No evidence is stored by this plan. |
@@ -78,15 +77,13 @@ specs/012-nails-page-interface/
 ```text
 core/
 ├── include/
-│   ├── loomora_placement.h     # additive input key: fit (circular, rectangular)
 │   └── loomora_project.h       # loomora_jobs_validate: refusal composition.duplicate_name
 ├── src/
-│   ├── placement/              # outside-disc pixels count as no picture when fit is circular
-│   ├── c_api_placement.cpp     # reads the fit key
+│   ├── c_api_placement.cpp     # zone name rule, project-wide
 │   ├── c_api_jobs.cpp          # loomora_jobs_validate: reads the composition name
 │   └── jobs/jobs.cpp           # project-wide composition name check (loomora_jobs_validate)
 └── tests/
-    ├── placement/              # circular fit, rectangular fit, absent key, zone name project-wide (tests first)
+    ├── placement/              # zone name project-wide (tests first)
     ├── format/                 # composition name refused by loomora_jobs_validate (tests first)
     ├── shape/                  # round trip of the eleven zone shape tokens
     └── bench_nails_preview.cpp # 512 px preview benchmark (run in iteration 3)
@@ -96,13 +93,13 @@ ui/modern/windows-winui3/
 │   ├── NailsPage.xaml          # six tabs, SelectorBar, ComboBox dropdowns, picture controls
 │   ├── NailsPage.Source.cs     # Source tab: support, zone, image
 │   ├── NailsPage.Zone.cs       # Zone tab: shape, size, offset
-│   ├── NailsPage.Picture.cs    # Picture tab: position, orientation, crop, centring, adjustments
+│   ├── NailsPage.Picture.cs    # Picture tab: position, orientation, adjustments
 │   ├── NailsPage.Fills.cs      # Fill tab and its sub-options (existing file)
 │   ├── NailsPage.Stage.cs      # stage, preview copy during a drag
 │   └── NailsPage.xaml.cs       # tabs, state, Generate, Save, Rename, Delete
 └── Session/
     ├── NailsSession.cs         # composition state, dirty flag, reached tabs
-    └── PlacementRun.cs         # passes the fit and the name to the core
+    └── PlacementRun.cs         # passes the name to the core
 
 tests/ui/
 ├── automation-ids.md           # ids of section 2 of the contract
@@ -116,11 +113,10 @@ tools/
 
 ## Phase 0: Research
 
-See [research.md](research.md). Decisions R1 to R8 are final. R9 lists three checks. Task T001 runs them, with the check of R6 and the location of `loomora_jobs_validate`, before any code is written:
+See [research.md](research.md). Decisions R1 to R8 are final. R9 lists two checks. Task T001 runs them, with the check of R6 and the location of `loomora_jobs_validate`, before any code is written:
 
-1. the place in `c_api_placement.cpp` where the fit enters the placement.
-2. the disabled look of `SelectorBarItem` in WinUI 2.6.5.
-3. the meaning of `geometry.zoom` in the schema, which the Size control uses.
+1. the disabled look of `SelectorBarItem` in WinUI 2.6.5.
+2. the meaning of `geometry.zoom` in the schema, which the Size control uses.
 
 ## Phase 1: Design and contracts
 
@@ -130,11 +126,10 @@ See [research.md](research.md). Decisions R1 to R8 are final. R9 lists three che
 
 ## Owner decisions (2026-12-12)
 
-1. **Disc edge in contours** (research R4): accepted. A mesh with contours on a circular crop may place nails along the disc edge.
-2. **Name scope** (research R6): aligned. Zone names and composition names are each unique in the project. The zone rule changes in `c_api_placement.cpp`, and its test is updated in the same change.
-3. **Composition check** (2026-12-12): located in `loomora_jobs_validate`, which the UI already calls before it stores compute.json. No new C function.
-4. **Constitution VI** amended to 1.1.0 (2026-12-12): the docs branch merge follows the CLAUDE.md agreement.
-5. **Preview benchmark** (2026-12-12): measured in iteration 3 by `loomora_bench_nails_preview`.
+1. **Name scope** (research R6): aligned. Zone names and composition names are each unique in the project. The zone rule changes in `c_api_placement.cpp`, and its test is updated in the same change.
+2. **Composition check** (2026-12-12): located in `loomora_jobs_validate`, which the UI already calls before it stores compute.json. No new C function.
+3. **Constitution VI** amended to 1.1.0 (2026-12-12): the docs branch merge follows the CLAUDE.md agreement.
+4. **Preview benchmark** (2026-12-12): measured in iteration 3 by `loomora_bench_nails_preview`.
 
 ## Complexity Tracking
 

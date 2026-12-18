@@ -204,7 +204,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 - **FR-011**: The Picture tab holds these controls, in this order: Image x and Image y (mm, from the centre of the crop frame), Orientation (rotate left, rotate right, mirror horizontal, mirror vertical), Rotation (-180 to 180 degrees), Size (10 to 300 percent, default 100), Adjustments and Reset all edits.
 - **FR-012**: Rotate left and rotate right turn the picture by 90 degrees. Mirror horizontal and mirror vertical are toggles.
-- FR-013 and FR-014 are removed (2026-12-18): the picture has no crop to the support and no centring.
+- FR-013 and FR-014 are not used: the picture has no crop to the support and no centring.
 - **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 10, default 0), Threshold (0 to 255, off until the slider is moved) and two checkboxes, Grayscale and Invert. Each adjustment changes the picture on the stage continuously while its slider is dragged.
 - **FR-016**: Reset all edits restores Image x, Image y, orientation, rotation, size and the adjustments to their defaults.
 - **FR-017**: Every picture control is disabled while No picture is chosen.
@@ -233,7 +233,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 - **Zone**, **layout** and **computed name** name the same item: this spec says zone, the core API says layout, and the core field is `computed_name`.
 - **Composition**: a name, one zone, at most one picture with its edits, and the settings of one fill. Its nails are computed for a picture-dependent fill (spec 011).
 - **Zone**: a shape from the eleven, its size, its offset and its minimum distance. A stored zone also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
-- **Picture edit**: the Image x and y, the orientation, the rotation, the size, the crop and the adjustments of one composition.
+- **Picture edit**: the Image x and y, the orientation, the rotation, the size and the adjustments of one composition.
 - **Image**: an imported file, with its name and its type, listed in the Image dropdown. The type is set on the Images page.
 - **Picture**: the image as placed and edited on one composition, on the Picture tab.
 

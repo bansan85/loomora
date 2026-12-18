@@ -22,7 +22,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-010 | Stored zone read only, name and use count | UI: `nails-stored-zone` |
 | FR-011 | Picture controls in the order given | UI: `nails-picture-edits` (presence). The order is an **owner** check |
 | FR-012 | Rotate left and right by 90 degrees, mirror toggles | UI: `nails-picture-edits` |
-| FR-013, FR-014 | Removed (2026-12-18): no crop to the support, no centring | none |
+| FR-013, FR-014 | Not used: no crop to the support, no centring | none |
 | FR-015 | Adjustments, and each slider redraws the stage while dragged | UI: `nails-picture-edits` (sliders). The continuous redraw is an **owner** check, and its timing is the benchmark of T008 (not run in this task). **gap** for the drag itself |
 | FR-016 | Reset all edits restores the defaults | UI: `nails-picture-edits` |
 | FR-017 | Picture controls disabled while No picture is chosen | UI: `nails-picture-edits` |
