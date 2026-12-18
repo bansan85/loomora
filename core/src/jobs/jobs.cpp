@@ -333,7 +333,7 @@ void check_adjustments(const Value &adj, const std::string &path) {
     if ((v = find(adj, "gamma")) != nullptr)
         number_in(*v, join(path, "gamma"), 0.1, 3);
     if ((v = find(adj, "blur")) != nullptr)
-        number_in(*v, join(path, "blur"), 0, 10);
+        number_in(*v, join(path, "blur"), 0, 100);
     if ((v = find(adj, "threshold")) != nullptr)
         integer_in(*v, join(path, "threshold"), 0, 255);
     if ((v = find(adj, "grayscale")) != nullptr)
@@ -509,7 +509,7 @@ void check_composition_adjustments(const Value &a, const std::string &path) {
     number_in(*find(a, "brightness"), join(path, "brightness"), -100, 100);
     number_in(*find(a, "contrast"), join(path, "contrast"), -100, 100);
     number_in(*find(a, "gamma"), join(path, "gamma"), 0.1, 3);
-    number_in(*find(a, "blur"), join(path, "blur"), 0, 10);
+    number_in(*find(a, "blur"), join(path, "blur"), 0, 100);
     if (const Value *threshold = find(a, "threshold"))
         integer_in(*threshold, join(path, "threshold"), 0, 255);
     boolean_at(*find(a, "grayscale"), join(path, "grayscale"));

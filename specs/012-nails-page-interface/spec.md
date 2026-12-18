@@ -205,7 +205,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 - **FR-011**: The Picture tab holds these controls, in this order: Image x and Image y (mm, from the centre of the crop frame), Orientation (rotate left, rotate right, mirror horizontal, mirror vertical), Rotation (-180 to 180 degrees), Size (10 to 300 percent, default 100), Adjustments and Reset all edits.
 - **FR-012**: Rotate left and rotate right turn the picture by 90 degrees. Mirror horizontal and mirror vertical are toggles.
 - FR-013 and FR-014 are not used: the picture has no crop to the support and no centring.
-- **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 10, default 0), Threshold (0 to 255, off until the slider is moved) and two checkboxes, Grayscale and Invert. Each adjustment changes the picture on the stage continuously while its slider is dragged.
+- **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 100, default 0), Threshold (0 to 255, off until its check is on, the slider then sets the value) and two checkboxes, Grayscale and Invert. Each adjustment changes the picture on the stage continuously while its slider is dragged.
 - **FR-016**: Reset all edits restores Image x, Image y, orientation, rotation, size and the adjustments to their defaults.
 - **FR-017**: Every picture control is disabled while No picture is chosen.
 

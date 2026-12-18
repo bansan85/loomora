@@ -64,29 +64,32 @@ internal static class ImageEditPipeline
     // The target pixels of a picture under an edit: the geometry, then the adjustments. The mirror, the rotation and the
     // crop to the support go through loomora_image_crop_rotate;
     // without a support the whole rotated picture is kept. The colour adjustments then go through loomora_image_adjust.
-    // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition
-    // (spec 007, D5).
-    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture, ImageEdit edit, SupportRow? support)
+    // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition (spec 007, D5).
+    // A cache, when given, keeps the blur of the target (AdjustTargetAsync).
+    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture, ImageEdit edit, SupportRow? support,
+                                                         BlurCache? cache = null)
     {
         uint flags = FlipFlags(edit);
-        RgbaImage geometry;
+        PixelCrop crop;
         if (support == null)
         {
-            geometry = await ImageOperations.CropRotateAsync(picture, flags, edit.Rotation, 0, 0, 0, 0);
+            crop = new PixelCrop(flags, edit.Rotation, 0, 0, 0, 0);
         }
         else
         {
             (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, flags, edit.Rotation);
             (int x, int y, int w, int h) = SupportCrop(width, height, support);
-            geometry = await ImageOperations.CropRotateAsync(picture, flags, edit.Rotation, x, y, w, h);
+            crop = new PixelCrop(flags, edit.Rotation, x, y, w, h);
         }
-        return await ImageOperations.AdjustAsync(geometry, edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
-            (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
+        return await AdjustTargetAsync(picture, crop,
+            new Levels(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur, (int)Math.Round(edit.Threshold ?? 128),
+                AdjustFlags(edit)), cache);
     }
 
     // The picture as the job preview shows it: the target of BuildTargetAsync.
-    public static Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support) =>
-        BuildTargetAsync(source, edit, support);
+    public static Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support,
+                                               BlurCache? cache = null) =>
+        BuildTargetAsync(source, edit, support, cache);
 
     // The target of a composition (spec 007, T039): the mirror, the rotation and the crop come from the composition, not from
     // a support, then the adjustments of the composition. The crop is the composition's frame as fractions of the picture
@@ -94,7 +97,8 @@ internal static class ImageEditPipeline
     // that frame, so they are not needed. Compute nails and Compute path use this builder for the picture of a composition.
     public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture,
                                                          Loomora.WinUI.Session.CompositionGeometry geometry,
-                                                         Loomora.WinUI.Session.CompositionAdjustments adjustments)
+                                                         Loomora.WinUI.Session.CompositionAdjustments adjustments,
+                                                         BlurCache? cache = null)
     {
         uint flags = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
                      | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
@@ -107,12 +111,12 @@ internal static class ImageEditPipeline
         int y = ToInt(crop.Top * height);
         int w = Math.Max(1, ToInt(crop.Width * width));
         int h = Math.Max(1, ToInt(crop.Height * height));
-        RgbaImage geometryTarget = await ImageOperations.CropRotateAsync(picture, flags, geometry.Rotation, x, y, w, h);
         uint adjust = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
                       | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
                       | (adjustments.Invert ? ImageOperations.Invert : 0u);
-        return await ImageOperations.AdjustAsync(geometryTarget, adjustments.Brightness, adjustments.Contrast,
-            adjustments.Gamma, adjustments.Blur, adjustments.Threshold ?? 128, adjust);
+        return await AdjustTargetAsync(picture, new PixelCrop(flags, geometry.Rotation, x, y, w, h),
+            new Levels(adjustments.Brightness, adjustments.Contrast, adjustments.Gamma, adjustments.Blur,
+                adjustments.Threshold ?? 128, adjust), cache);
     }
 
     // The raster of a composition's nail placement as 8-bit luminance (spec 005, research R3; spec 007, T045). The picture is
@@ -194,6 +198,35 @@ internal static class ImageEditPipeline
         (edit.Grayscale ? ImageOperations.Grayscale : 0u)
         | (edit.Threshold != null ? ImageOperations.Threshold : 0u)
         | (edit.Invert ? ImageOperations.Invert : 0u);
+
+    // The colour adjustments of a target, as loomora_image_adjust takes them.
+    private sealed record Levels(double Brightness, double Contrast, double Gamma, double Blur, int Threshold, uint Flags);
+
+    // The target of a crop under its adjustments. Without a cache, or with the blur off, the crop and the adjustments are one call
+    // each. With a cache, a kept blur whose key matches is reused, and the adjustments then run with no blur. Otherwise the blur
+    // runs alone (neutral levels and no flag leave the blurred bytes as they are), is kept, and the adjustments follow. The backend
+    // blurs before the levels, so the result equals the one of a single call. A blur started before a Clear is not kept (BlurCache).
+    private static async Task<RgbaImage> AdjustTargetAsync(RgbaImage picture, PixelCrop crop, Levels levels, BlurCache? cache)
+    {
+        if (cache == null || !BlurCache.IsBlurOn(levels.Blur))
+            return await LevelsAsync(await CropAsync(picture, crop), levels);
+        var key = new BlurKey(picture, crop, levels.Blur);
+        RgbaImage? blurred = cache.Find(key);
+        if (blurred == null)
+        {
+            int generation = cache.Generation;
+            blurred = await LevelsAsync(await CropAsync(picture, crop), new Levels(0, 0, 1, levels.Blur, 0, 0));
+            cache.Keep(key, blurred, generation);
+        }
+        return await LevelsAsync(blurred, levels with { Blur = 0 });
+    }
+
+    private static Task<RgbaImage> LevelsAsync(RgbaImage source, Levels levels) =>
+        ImageOperations.AdjustAsync(source, levels.Brightness, levels.Contrast, levels.Gamma, levels.Blur, levels.Threshold,
+            levels.Flags);
+
+    private static Task<RgbaImage> CropAsync(RgbaImage picture, PixelCrop crop) =>
+        ImageOperations.CropRotateAsync(picture, crop.Flags, crop.Rotation, crop.X, crop.Y, crop.Width, crop.Height);
 
     // The JSON of the image's compute.json entry after the change: the adjustments of this image, the other members kept.
     private static string MergeAdjustments(string text, uint id, ImageEdit edit)

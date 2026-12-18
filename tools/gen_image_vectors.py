@@ -168,28 +168,51 @@ def level_table(brightness, contrast, gamma):
     return table
 
 
-def blur_pass(px, w, h, sigma, horizontal):
-    radius = int(math.ceil(3.0 * sigma))
-    weights = [math.exp(-float(k * k) / (2.0 * sigma * sigma)) for k in range(-radius, radius + 1)]
-    total = 0.0
-    for wt in weights:
-        total += wt
-    weights = [wt / total for wt in weights]
-    out = []
-    for y in range(h):
-        for x in range(w):
-            acc = [0.0, 0.0, 0.0]
-            for k in range(-radius, radius + 1):
-                if horizontal:
-                    sx, sy = min(w - 1, max(0, x + k)), y
-                else:
-                    sx, sy = x, min(h - 1, max(0, y + k))
-                p = px[sy * w + sx]
-                for c in range(3):
-                    acc[c] += weights[k + radius] * p[c]
-            a = px[y * w + x][3]
-            out.append((clamp255(rnd(acc[0])), clamp255(rnd(acc[1])), clamp255(rnd(acc[2])), a))
+def box_radii(sigma):
+    """The radii of the three box blurs of the blur, which approximate a Gaussian of sigma: the box widths are
+    wl (odd) or wl + 2, the first m of them wl, with the widths chosen so that the variances add up to sigma^2."""
+    n = 3
+    wl = int(math.floor(math.sqrt(12.0 * sigma * sigma / n + 1.0)))
+    if wl % 2 == 0:
+        wl -= 1
+    wu = wl + 2
+    m = int(math.floor((12.0 * sigma * sigma - n * wl * wl - 4.0 * n * wl - 3.0 * n) / (-4.0 * wl - 4.0) + 0.5))
+    m = min(n, max(0, m))
+    return [((wl if i < m else wu) - 1) // 2 for i in range(n)]
+
+
+def box_pass(px, w, h, radius, horizontal):
+    """One box blur of width 2 * radius + 1 along the rows or the columns: the mean of the window rounded half up,
+    edge pixels repeated, alpha copied. Integer arithmetic only."""
+    d = 2 * radius + 1
+    out = [None] * (w * h)
+    lines = h if horizontal else w
+    length = w if horizontal else h
+
+    def at(line, k):
+        return line * w + k if horizontal else k * w + line
+
+    for line in range(lines):
+        sums = [0, 0, 0]
+        for j in range(-radius, radius + 1):
+            p = px[at(line, min(length - 1, max(0, j)))]
+            for c in range(3):
+                sums[c] += p[c]
+        for k in range(length):
+            i = at(line, k)
+            out[i] = tuple((s + radius) // d for s in sums) + (px[i][3],)
+            add = px[at(line, min(length - 1, k + radius + 1))]
+            sub = px[at(line, max(0, k - radius))]
+            for c in range(3):
+                sums[c] += add[c] - sub[c]
     return out
+
+
+def blur_pass(px, w, h, sigma):
+    """The blur of a picture: three passes, each a horizontal then a vertical box blur (the radii of box_radii)."""
+    for radius in box_radii(sigma):
+        px = box_pass(box_pass(px, w, h, radius, True), w, h, radius, False)
+    return px
 
 
 def luma(r, g, b):
@@ -199,7 +222,7 @@ def luma(r, g, b):
 def adjust(pic, brightness=0.0, contrast=0.0, gamma=1.0, blur=0.0, threshold=128, flags=0):
     w, h, px = pic
     if blur >= 0.01:
-        px = blur_pass(blur_pass(px, w, h, blur, True), w, h, blur, False)
+        px = blur_pass(px, w, h, blur)
     table = level_table(brightness, contrast, gamma)
     levels = brightness != 0.0 or contrast != 0.0 or gamma != 1.0
     out = []
@@ -340,9 +363,10 @@ def build():
     adj("contrast -100", a, contrast=-100.0)
     adj("gamma 2", a, tolerance=1, gamma=2.0)
     adj("gamma 0.5", a, tolerance=1, gamma=0.5)
-    adj("blur 1", noise, tolerance=1, blur=1.0)
-    adj("blur 2.5", noise, tolerance=1, blur=2.5)
-    adj("blur on 4x3 (edges clamp)", a, tolerance=1, blur=1.5)
+    adj("blur 1", noise, blur=1.0)
+    adj("blur 2.5", noise, blur=2.5)
+    adj("blur on 4x3 (edges clamp)", a, blur=1.5)
+    adj("blur 100 (radius past the picture)", noise, blur=100.0)
     adj("grayscale", a, flags=ADJ_GRAYSCALE)
     adj("threshold 128", a, flags=ADJ_THRESHOLD, threshold=128)
     adj("threshold 200", noise, flags=ADJ_THRESHOLD, threshold=200)

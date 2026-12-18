@@ -32,8 +32,9 @@ extern "C" {
 /* Adjusts the colours of a picture: width * height pixels at `rgba`, result into `out` (the same
    size: width * height * 4 bytes, which is the return value). The steps run in this order, each on
    the result of the previous one; a neutral value skips its step; alpha is never changed.
-     1. blur, 0 to 10 (below 0.01 = off): a separable Gaussian blur of the red, green and blue channels,
-        sigma = blur pixels, kernel radius ceil(3 * sigma), edge pixels repeated. Needs `scratch`:
+     1. blur, 0 to 100 (below 0.01 = off): three passes, each a horizontal then a vertical box blur of the
+        red, green and blue channels, approximating a Gaussian of sigma = blur pixels. Each mean is rounded
+        half up, edge pixels repeated. Needs `scratch`:
         width * height * 4 bytes (otherwise LOOMORA_ERR_CAPACITY when the result is written; unused,
         and may be NULL with scratch_cap 0, when blur is off and in a length query).
      2. LOOMORA_IMAGE_ADJ_GRAYSCALE: red = green = blue = (2126 r + 7152 g + 722 b + 5000) / 10000
@@ -46,8 +47,8 @@ extern "C" {
      4. LOOMORA_IMAGE_ADJ_THRESHOLD, threshold 0 to 255: red = green = blue = 255 when the luma of the
         pixel (as in step 2) is at least `threshold`, else 0.
      5. LOOMORA_IMAGE_ADJ_INVERT: each of red, green, blue becomes 255 minus its value.
-   The floating-point steps (blur, brightness, contrast, gamma) agree between platforms to one level
-   of a channel. */
+   The blur is exact integer arithmetic once its radii are known; the floating-point steps (the radii of the
+   blur, brightness, contrast, gamma) agree between platforms to one level of a channel. */
 LOOMORA_API int64_t loomora_image_adjust(const uint8_t *rgba, int32_t width, int32_t height,
                                          double brightness, double contrast, double gamma,
                                          double blur, int32_t threshold, uint32_t flags,

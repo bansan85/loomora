@@ -21,7 +21,7 @@ using Windows.UI.Core;
 namespace Loomora.WinUI.Prototype;
 
 // The adjustments of the picture on the Composition tab, with the keys and ranges of images.<id>.adjustments (ADR 0025): brightness
-// and contrast -100 to 100, gamma 0.1 to 3, blur 0 to 10, threshold 0 to 255 (null while its step is off), grayscale and invert.
+// and contrast -100 to 100, gamma 0.1 to 3, blur 0 to 100, threshold 0 to 255 (null while its step is off), grayscale and invert.
 public sealed record StageAdjustments(double Brightness, double Contrast, double Gamma, double Blur, int? Threshold,
     bool Grayscale, bool Invert);
 
@@ -48,6 +48,12 @@ public sealed partial class JobStage : UserControl
 
     // The preview: one run at a time, and the last request wins (LatestRunner).
     private readonly LatestRunner _preview;
+
+    // The blurred picture of the preview, kept while the levels change (BlurCache). Read and written on the UI thread only.
+    private readonly BlurCache _blur = new BlurCache();
+
+    // The blurred source picture of the Composition preview, kept while the levels change (BlurCache).
+    private readonly BlurCache _blurSource = new BlurCache();
 
     // True once the job is finished: a click on the drawing of the Compute path then raises PathOpened, and the cursor is a hand there.
     public bool CanOpenPath { get; set; }
@@ -144,6 +150,7 @@ public sealed partial class JobStage : UserControl
         InitializeComponent();
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
         _preview = new LatestRunner(ShowPreviewAsync);
+        Unloaded += (sender, e) => ClearBlurs();
         _view.Changed += (sender, e) => Render();
         ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageMiddle(), StageView.StepFactor);
         ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageMiddle(), 1 / StageView.StepFactor);
@@ -216,10 +223,18 @@ public sealed partial class JobStage : UserControl
         _picture = null;
         _canvas = null;
         _input = null;
+        ClearBlurs();
         PreviewImage.Source = null;
         TargetImage.Source = null;
         PreviewIcon.Visibility = Visibility.Collapsed;
         Render();
+    }
+
+    // Drops the kept blurs of the target and of the source.
+    private void ClearBlurs()
+    {
+        _blur.Clear();
+        _blurSource.Clear();
     }
 
     // The longest side of the preview copy, in px (the Nails page uses 512, spec 012, Q15). Other pages keep the default.
@@ -385,6 +400,7 @@ public sealed partial class JobStage : UserControl
         {
             _picture = null;
             _canvas = null;
+            ClearBlurs();
         }
         _edit = StartEdit(start);
         LoadControls(_edit);
@@ -502,7 +518,7 @@ public sealed partial class JobStage : UserControl
 
     // The composition's target of the picture under an edit (Composition tab): the geometry as the page stores it (StoredOf),
     // and the adjustments of the edit, through ImageEditPipeline.BuildTargetAsync. Null when the page gives no conversion.
-    private async Task<RgbaImage?> CompositionTargetAsync(RgbaImage picture, ImageEdit edit)
+    private async Task<RgbaImage?> CompositionTargetAsync(RgbaImage picture, ImageEdit edit, BlurCache? cache)
     {
         Func<CompositionGeometry, (int Width, int Height), Loomora.WinUI.Session.CompositionGeometry>? storedOf = StoredOf;
         if (storedOf == null)
@@ -510,7 +526,8 @@ public sealed partial class JobStage : UserControl
         CompositionGeometry geometry = GeometryOf(edit);
         (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, 0, geometry.Rotation);
         _canvas = (picture, geometry.Rotation, width, height);
-        return await ImageEditPipeline.BuildTargetAsync(picture, storedOf(geometry, (width, height)), CompositionAdjustmentsOf(edit));
+        return await ImageEditPipeline.BuildTargetAsync(picture, storedOf(geometry, (width, height)), CompositionAdjustmentsOf(edit),
+            cache);
     }
 
     // The adjustments of an edit, as the Adjustments value gives them.
@@ -594,18 +611,20 @@ public sealed partial class JobStage : UserControl
     // Shows the picture processed with the current settings. On the Composition tab two pictures are shown: the source
     // picture, the whole picture with the same settings and no crop (under the frame and outside it), and the composition's
     // target (CompositionTargetAsync), the picture that Compute nails and Compute path use, drawn in the crop frame. In the
-    // Compute path it is the job preview (ImageEditPipeline.PreviewAsync). All run on a worker thread.
+    // Compute path it is the job preview (ImageEditPipeline.PreviewAsync). The blurs of the target and of the source are kept
+    // (BlurCache) while the page is loaded. All run on a worker thread.
     private async Task ShowPreviewAsync(LatestRunner run)
     {
         if (_picture == null)
             return;
         RgbaImage picture = _picture.Image;
         ImageEdit edit = _edit;
+        BlurCache? cache = IsLoaded ? _blur : null;
         try
         {
             RgbaImage? processed = _layoutMode
-                ? await CompositionTargetAsync(picture, edit)
-                : await ImageEditPipeline.PreviewAsync(picture, edit, _support);
+                ? await CompositionTargetAsync(picture, edit, cache)
+                : await ImageEditPipeline.PreviewAsync(picture, edit, _support, cache);
             // The measured size of the picture places its outline and its handles (OutlineBounds).
             if (_layoutMode)
                 Render();
@@ -616,8 +635,9 @@ public sealed partial class JobStage : UserControl
             byte[] png = await Pictures.MakeThumbnailPngAsync(processed, PreviewMaxSide);
             if (_layoutMode)
             {
-                // The source picture: the whole picture with the same settings, without the crop.
-                RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, edit, null);
+                // The source picture: the whole picture with the same settings, without the crop. Its blur is kept in its own
+                // entry (_blurSource), so a levels change re-blurs neither picture.
+                RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, edit, null, IsLoaded ? _blurSource : null);
                 byte[] sourcePng = await Pictures.MakeThumbnailPngAsync(source, PreviewMaxSide);
                 if (run.Superseded)
                     return;
@@ -1475,6 +1495,7 @@ public sealed partial class JobStage : UserControl
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
+        ClearBlurs();
         ImageEdit before = _edit;
         _edit = StartEdit(ImageEdit.None);
         LoadControls(_edit);

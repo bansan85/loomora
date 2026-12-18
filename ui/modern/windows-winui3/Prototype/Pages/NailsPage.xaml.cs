@@ -86,7 +86,7 @@ public sealed partial class NailsPage : Page, IAddTab
     private string _densityMethod = DensityBlue;
     private string _motifPattern = MotifHatching;
 
-    // The threshold of the picture: null while its step is off (the slider turns it on when it is moved).
+    // The threshold of the picture: null while its check is off.
     private int? _threshold;
 
     // True when Generate nails has succeeded for the values shown. Any value change but the name clears it.

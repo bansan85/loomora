@@ -218,11 +218,13 @@
                                         Value="1" ValueChanged="Adjustment_ValueChanged"
                                         AutomationProperties.Name="Gamma"
                                         AutomationProperties.AutomationId="nails.gamma-slider" />
-                                <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="10" StepFrequency="0.1"
+                                <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
                                         Value="0" ValueChanged="Adjustment_ValueChanged"
                                         AutomationProperties.Name="Blur"
                                         AutomationProperties.AutomationId="nails.blur-slider" />
-                                <Slider x:Name="ThresholdSlider" Header="Threshold" Minimum="0" Maximum="255" StepFrequency="1"
+                                <CheckBox x:Name="ThresholdCheck" Content="Threshold" Click="Threshold_Click"
+                                          AutomationProperties.AutomationId="nails.threshold-check" />
+                                <Slider x:Name="ThresholdSlider" Minimum="0" Maximum="255" StepFrequency="1"
                                         Value="128" ValueChanged="Threshold_ValueChanged"
                                         AutomationProperties.Name="Threshold"
                                         AutomationProperties.AutomationId="nails.threshold-slider" />

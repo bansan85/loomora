@@ -6,7 +6,7 @@
     "exclusive minimum": "the smallest value used is 0.001",
     "unbounded": "numbers without upper bound: lengths up to 100000 mm, thread length up to 1000000000 mm, pictures up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
     "text": "free text: maxLength of the schema, 1024 when it sets none",
-    "jobs": "compute.json (ADR 0029): its ranges and closed token lists are defined in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, line_count 100000)",
+    "jobs": "compute.json (ADR 0029): its ranges and closed token lists are defined in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 100, line_count 100000)",
     "compare": "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored",
     "refusals": "compute.json documents the schemas must refuse: each one names the field the refusal reports",
     "exempt": {
@@ -3404,7 +3404,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 20296,
-          "sha256": "15f958909e12f934a0764c1d1dc50f45e886f861c8decd5c4b254b978fc65927",
+          "sha256": "5e81582931fb3b81530b04a9cd7237c2213899b45927dd8311f191f3d1195211",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3441,8 +3441,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1549,
-          "sha256": "b15dabff0b56dcf83641c506ee16fc89a89615a98cd6f8d95f08b8c2b0df6878",
+          "size": 1550,
+          "sha256": "00e166258a92a23eefe6fb988cfb60679a5d8824d7c21e8787cdc8531152c3d4",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -3453,7 +3453,7 @@
                   "brightness": 100,
                   "contrast": 100,
                   "gamma": 3,
-                  "blur": 10,
+                  "blur": 100,
                   "threshold": 255,
                   "grayscale": true,
                   "invert": true,

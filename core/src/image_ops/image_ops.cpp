@@ -69,36 +69,50 @@ std::uint8_t to_level(double v) {
 
 int luma(int r, int g, int b) { return (2126 * r + 7152 * g + 722 * b + 5000) / 10000; }
 
-// One pass of the separable blur, from `src` to `dst` (the same size, not overlapping): horizontal or vertical,
-// edge pixels repeated, red, green and blue filtered, alpha copied.
-void blur_pass(const std::uint8_t *src, std::uint8_t *dst, std::int32_t w, std::int32_t h, const double *weights,
-               int radius, bool horizontal) {
-    for (std::int32_t y = 0; y < h; ++y) {
-        for (std::int32_t x = 0; x < w; ++x) {
-            double acc[3] = {0.0, 0.0, 0.0};
-            for (int k = -radius; k <= radius; ++k) {
-                std::int32_t sx = x;
-                std::int32_t sy = y;
-                if (horizontal) {
-                    sx = x + k;
-                    sx = sx < 0 ? 0 : sx > w - 1 ? w - 1 : sx;
-                } else {
-                    sy = y + k;
-                    sy = sy < 0 ? 0 : sy > h - 1 ? h - 1 : sy;
-                }
-                const std::uint8_t *p =
-                    src + (static_cast<std::size_t>(sy) * static_cast<std::size_t>(w) + static_cast<std::size_t>(sx)) * 4u;
-                const double wt = weights[k + radius];
-                acc[0] += wt * p[0];
-                acc[1] += wt * p[1];
-                acc[2] += wt * p[2];
-            }
-            const std::size_t at =
-                (static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 4u;
-            dst[at] = to_level(acc[0]);
-            dst[at + 1] = to_level(acc[1]);
-            dst[at + 2] = to_level(acc[2]);
-            dst[at + 3] = src[at + 3];
+// The radii of the three box blurs of a blur of `sigma` pixels, which approximate a Gaussian of that sigma. The box
+// widths are wl (odd) or wl + 2, the first m of them wl, so that the variances of the boxes add up to about sigma^2.
+void box_radii(double sigma, int radii[3]) {
+    const int n = 3;
+    int wl = static_cast<int>(std::floor(std::sqrt(12.0 * sigma * sigma / n + 1.0)));
+    if (wl % 2 == 0)
+        --wl;
+    const int wu = wl + 2;
+    const double ideal_m = (12.0 * sigma * sigma - n * wl * wl - 4.0 * n * wl - 3.0 * n) / (-4.0 * wl - 4.0);
+    int m = static_cast<int>(std::floor(ideal_m + 0.5));
+    m = m < 0 ? 0 : m > n ? n : m;
+    for (int i = 0; i < n; ++i)
+        radii[i] = ((i < m ? wl : wu) - 1) / 2;
+}
+
+std::int32_t clamp_index(std::int32_t i, std::int32_t length) { return i < 0 ? 0 : i > length - 1 ? length - 1 : i; }
+
+// One box blur along the rows (horizontal) or the columns, from `src` to `dst` (the same size, not overlapping). Each
+// of red, green and blue is the mean of its window of 2 * radius + 1 pixels, rounded half up, edge pixels repeated.
+// Alpha is copied. The sums are integers, so the result does not depend on the platform.
+void box_pass(const std::uint8_t *src, std::uint8_t *dst, std::int32_t w, std::int32_t h, int radius, bool horizontal) {
+    const std::int32_t lines = horizontal ? h : w;
+    const std::int32_t length = horizontal ? w : h;
+    const std::size_t step = horizontal ? 1u : static_cast<std::size_t>(w); // in pixels, between two positions of a line
+    const std::int32_t d = 2 * radius + 1;
+    for (std::int32_t line = 0; line < lines; ++line) {
+        const std::size_t base = horizontal ? static_cast<std::size_t>(line) * static_cast<std::size_t>(w)
+                                            : static_cast<std::size_t>(line);
+        std::int32_t sum[3] = {0, 0, 0};
+        for (std::int32_t j = -radius; j <= radius; ++j) {
+            const std::uint8_t *p = src + (base + step * static_cast<std::size_t>(clamp_index(j, length))) * 4u;
+            for (int c = 0; c < 3; ++c)
+                sum[c] += p[c];
+        }
+        for (std::int32_t k = 0; k < length; ++k) {
+            const std::size_t at = base + step * static_cast<std::size_t>(k);
+            for (int c = 0; c < 3; ++c)
+                dst[at * 4u + static_cast<std::size_t>(c)] = static_cast<std::uint8_t>((sum[c] + radius) / d);
+            dst[at * 4u + 3u] = src[at * 4u + 3u];
+            const std::uint8_t *entering =
+                src + (base + step * static_cast<std::size_t>(clamp_index(k + radius + 1, length))) * 4u;
+            const std::uint8_t *leaving = src + (base + step * static_cast<std::size_t>(clamp_index(k - radius, length))) * 4u;
+            for (int c = 0; c < 3; ++c)
+                sum[c] += entering[c] - leaving[c];
         }
     }
 }
@@ -110,7 +124,7 @@ std::int64_t adjust(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
                     std::uint8_t *out, std::size_t cap, std::uint8_t *scratch, std::size_t scratch_cap) {
     const std::uint32_t known = LOOMORA_IMAGE_ADJ_GRAYSCALE | LOOMORA_IMAGE_ADJ_THRESHOLD | LOOMORA_IMAGE_ADJ_INVERT;
     if (rgba == nullptr || !size_ok(width, height) || (flags & ~known) != 0 || !within(brightness, -100.0, 100.0) ||
-        !within(contrast, -100.0, 100.0) || !within(gamma, 0.1, 3.0) || !within(blur, 0.0, 10.0) || threshold < 0 ||
+        !within(contrast, -100.0, 100.0) || !within(gamma, 0.1, 3.0) || !within(blur, 0.0, 100.0) || threshold < 0 ||
         threshold > 255)
         return LOOMORA_ERR_INVALID;
     const std::int64_t need = static_cast<std::int64_t>(bytes_of(width, height));
@@ -125,18 +139,14 @@ std::int64_t adjust(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
 
     const std::uint8_t *src = rgba;
     if (blurred) {
-        const int radius = static_cast<int>(std::ceil(3.0 * blur)); // at most 30
-        double weights[61];
-        double total = 0.0;
-        for (int k = -radius; k <= radius; ++k) {
-            weights[k + radius] = std::exp(-static_cast<double>(k * k) / (2.0 * blur * blur));
-            total += weights[k + radius];
+        // Three passes, each a horizontal then a vertical box blur: rgba to scratch, scratch to out, and so on.
+        int radii[3];
+        box_radii(blur, radii);
+        for (int pass = 0; pass < 3; ++pass) {
+            box_pass(src, scratch, width, height, radii[pass], true);
+            box_pass(scratch, out, width, height, radii[pass], false);
+            src = out;
         }
-        for (int k = 0; k <= 2 * radius; ++k)
-            weights[k] = weights[k] / total;
-        blur_pass(rgba, scratch, width, height, weights, radius, true);
-        blur_pass(scratch, out, width, height, weights, radius, false);
-        src = out;
     }
 
     const bool levels = brightness != 0.0 || contrast != 0.0 || gamma != 1.0;

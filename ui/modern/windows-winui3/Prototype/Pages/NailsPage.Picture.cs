@@ -22,7 +22,7 @@ public sealed partial class NailsPage
     private Control[] PictureControls() => new Control[]
     {
         ImageXBox, ImageYBox, RotateLeftButton, RotateRightButton, MirrorHorizontalToggle, MirrorVerticalToggle, RotationSlider,
-        SizeSlider, BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdSlider,
+        SizeSlider, BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdCheck, ThresholdSlider,
         GrayscaleCheck, InvertCheck, ResetEditsButton,
     };
 
@@ -36,6 +36,7 @@ public sealed partial class NailsPage
             control.IsEnabled = hasPicture;
             AutomationProperties.SetHelpText(control, hasPicture ? string.Empty : NoPictureReason);
         }
+        ThresholdSlider.IsEnabled = hasPicture && _threshold != null;
         Quietly(() =>
         {
             CompositionGeometry? geometry = hasPicture ? Stage.Geometry : null;
@@ -52,6 +53,7 @@ public sealed partial class NailsPage
             ContrastSlider.Value = adjustments?.Contrast ?? 0;
             GammaSlider.Value = adjustments?.Gamma ?? 1;
             BlurSlider.Value = adjustments?.Blur ?? 0;
+            ThresholdCheck.IsChecked = _threshold != null;
             ThresholdSlider.Value = _threshold ?? DefaultThreshold;
             GrayscaleCheck.IsChecked = adjustments?.Grayscale ?? false;
             InvertCheck.IsChecked = adjustments?.Invert ?? false;
@@ -133,11 +135,29 @@ public sealed partial class NailsPage
         Changed();
     }
 
+    // The threshold while its check is on: the slider value rounded to a whole number, null (off) otherwise.
+    internal static int? ThresholdOf(bool enabled, double slider) => enabled ? (int)Math.Round(slider) : null;
+
+    // The check turns the threshold on at the value of the slider, or off. The slider is enabled while the threshold is on.
+    private void Threshold_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        _threshold = ThresholdOf(ThresholdCheck.IsChecked == true, ThresholdSlider.Value);
+        ThresholdSlider.IsEnabled = ChosenImage != null && _threshold != null;
+        ApplyAdjustments();
+        Changed();
+    }
+
+    // Moving the slider sets the threshold only while its check is on. An unchecked slider keeps its value for the next check.
     private void Threshold_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_loading)
             return;
-        _threshold = (int)Math.Round(e.NewValue);
+        int? threshold = ThresholdOf(ThresholdCheck.IsChecked == true, e.NewValue);
+        if (threshold == null)
+            return;
+        _threshold = threshold;
         ApplyAdjustments();
         Changed();
     }
@@ -150,7 +170,7 @@ public sealed partial class NailsPage
         Changed();
     }
 
-    // The adjustments of the controls, drawn on the stage at each change. The threshold is off until its slider is moved.
+    // The adjustments of the controls, drawn on the stage at each change. The threshold is off until its check is on.
     private void ApplyAdjustments() => Stage.Adjustments = new StageAdjustments(
         BrightnessSlider.Value, ContrastSlider.Value, GammaSlider.Value, BlurSlider.Value, _threshold,
         GrayscaleCheck.IsChecked == true, InvertCheck.IsChecked == true);
