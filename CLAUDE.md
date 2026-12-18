@@ -3,7 +3,7 @@
 ## Commit conventions
 
 - Commit messages are written in **English**.
-- Conventional Commits prefix (`feat:`, `fix:`, `chore:`, ...), title of at most 50 characters, imperative mood.
+- Conventional Commits prefix (`feat:`, `fix:`, `perf:`, `chore:`, ...), title of at most 50 characters, imperative mood.
 
 ## Git workflow
 
@@ -35,6 +35,7 @@
 - Legacy UIs are written in **C++11**.
 - Modern UIs may use up to **C++17** (for example gtkmm 4 needs it). Pick the lowest standard the toolkit accepts when it does not need more.
 - Linux UIs are written in C++ (Xlib for Legacy, gtkmm for Modern) and built with CMake. Meson and Makefiles are not used.
+- C and C++ files are formatted with `clang-format` (`.clang-format` at the root), on the lines a change touches only. Older code predates the formatter, so a whole-file reformat is a separate change.
 
 ## Where binaries are built
 
