@@ -842,7 +842,7 @@ void put_object(Value &obj, const char *name, Value &o, Allocator &a) {
     obj.AddMember(key, o, a);
 }
 
-// A targets member of a fill is dropped here: the zones follow the placement and
+// A targets member of a fill is dropped here: the nailing areas follow the placement and
 // nothing stores them (FR-013).
 void drop_targets(Value &compositions) {
     for (Value::MemberIterator it = compositions.MemberBegin(); it != compositions.MemberEnd(); ++it) {
@@ -933,13 +933,14 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
             object_at(it->value, path);
             number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000, true);
             number_in(required(it->value, "nail_diameter_mm", path), join(path, "nail_diameter_mm"), 0, 100, true);
-            // The zone and the number of nails the layout allows (optional; the same shape parameters as a frame).
+            // The nailing area and the number of nails the layout allows (optional; the same shape
+            // parameters as a frame).
             if (const Value *max_nails = find(it->value, "max_nails"))
                 integer_in(*max_nails, join(path, "max_nails"), 1, 100000);
-            if (const Value *zone = find(it->value, "shape")) {
-                const std::string zone_path = join(path, "shape");
-                object_at(*zone, zone_path);
-                shape::resolve_zone(*zone, zone_path);
+            if (const Value *nailing_area = find(it->value, "shape")) {
+                const std::string nailing_area_path = join(path, "shape");
+                object_at(*nailing_area, nailing_area_path);
+                shape::resolve_nailing_area(*nailing_area, nailing_area_path);
             }
         }
     }

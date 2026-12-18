@@ -555,22 +555,22 @@ bool cell_of(double v, double size, long long &cell) {
 
 } // namespace
 
-void check_layout_limits(const std::vector<Nail> &nails, const Frame *zone, std::uint32_t max_nails,
-                         format::Report &report) {
+void check_layout_limits(const std::vector<Nail> &nails, const Frame *nailing_area,
+                         std::uint32_t max_nails, format::Report &report) {
     if (max_nails != 0 && nails.size() > max_nails)
         report.add(kError, "nails.too_many", std::string(),
                    "the layout has " + show(static_cast<std::uint64_t>(nails.size())) + " nails, and at most " +
                        show(static_cast<std::uint64_t>(max_nails)) + " are allowed",
                    kItemNone, 0);
-    if (zone == nullptr)
+    if (nailing_area == nullptr)
         return;
     Lister errors(report, kError, "nails.too_many_errors", kMaxErrors, "errors");
     for (std::size_t i = 0; i < nails.size() && !errors.full(); ++i) {
         const Nail &n = nails[i];
-        if (finite(n.x) && finite(n.y) && !zone->contains(n.x, n.y))
-            errors.add("nails.outside_zone", n.id,
-                       "the nail " + show(static_cast<std::uint64_t>(n.id)) + " at (" + show(n.x) + ", " + show(n.y) +
-                           ") is outside the zone of the layout");
+        if (finite(n.x) && finite(n.y) && !nailing_area->contains(n.x, n.y))
+            errors.add("nails.outside_nailing_area", n.id,
+                       "the nail " + show(static_cast<std::uint64_t>(n.id)) + " at (" + show(n.x) +
+                           ", " + show(n.y) + ") is outside the nailing area of the layout");
     }
 }
 

@@ -25,9 +25,9 @@ namespace placement {
 
 namespace {
 
-// Appends one entry of placed_per_zone, when its zone is selected.
-void append_zone(std::string &json, bool &first, bool selected, const char *name,
-                 std::uint32_t count) {
+// Appends one entry of placed_per_nailing_area, when its nailing area is selected.
+void append_nailing_area(std::string &json, bool &first, bool selected, const char *name,
+                         std::uint32_t count) {
     if (!selected)
         return;
     if (!first)
@@ -59,7 +59,7 @@ std::string format_mm(std::int64_t um) {
     return text + digits;
 }
 
-// The interior zone of the density placement: the support minus the exclusion zones.
+// The interior nailing area of the density placement: the support minus the exclusion zones.
 bool in_interior(const Geometry &geometry, double x_mm, double y_mm) {
     if (!point_in_polygon(x_mm, y_mm, geometry.outline))
         return false;
@@ -70,7 +70,8 @@ bool in_interior(const Geometry &geometry, double x_mm, double y_mm) {
     return true;
 }
 
-// Area of the interior zone in mm2: the support minus the exclusion polygons, 0 when they cover it.
+// Area of the interior nailing area in mm2: the support minus the exclusion polygons, 0 when they
+// cover it.
 double interior_area_mm2(const Geometry &geometry) {
     double area = closed_polygon_area(geometry.outline);
     for (std::size_t i = 0; i < geometry.exclusions.size(); ++i)
@@ -78,9 +79,9 @@ double interior_area_mm2(const Geometry &geometry) {
     return area > 0.0 ? area : 0.0;
 }
 
-// Mean of rho over the cells of the working grid whose centre lies in the interior zone (0 when none does). The
-// support is the geometry at the composition offset: the cells are laid over its frame, so their centres are
-// shifted by the centre of that frame.
+// Mean of rho over the cells of the working grid whose centre lies in the interior nailing area (0
+// when none does). The support is the geometry at the composition offset: the cells are laid over
+// its frame, so their centres are shifted by the centre of that frame.
 double interior_mean_rho(const DensityField &field, const Geometry &support) {
     double sum = 0.0;
     std::uint64_t cells = 0;
@@ -98,11 +99,12 @@ double interior_mean_rho(const DensityField &field, const Geometry &support) {
     return cells > 0 ? sum / static_cast<double>(cells) : 0.0;
 }
 
-// The density placement (T051; research R7): the selected contours take their nails at the quantiles of rho,
-// the count is shared between them and the interior by expected count, and the interior nails are placed by the
-// chosen method on the support minus the exclusion zones. Reason: no_zone when no zone can take nails, no_detail
-// for a picture with no variation (a flat picture), no_room when the interior has no room or a zone is out of
-// mass, min_distance otherwise (a contour cap or a refused site).
+// The density placement (T051; research R7): the selected contours take their nails at the
+// quantiles of rho, the count is shared between them and the interior by expected count, and the
+// interior nails are placed by the chosen method on the support minus the exclusion zones. Reason:
+// no_nailing_area when no nailing area can take nails, no_detail for a picture with no variation (a
+// flat picture), no_room when the interior has no room or a nailing area is out of mass,
+// min_distance otherwise (a contour cap or a refused site).
 Reason place_density(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
@@ -122,7 +124,7 @@ Reason place_density(Context &ctx) {
     }
     const bool interior = params.targets.interior;
     if (!any_length && !interior)
-        return kNoZone;
+        return kNoNailingArea;
 
     const DensityField field = density_field(geometry.raster, params.density_percent);
     const FrameBox frame = {support.width_mm, support.height_mm, support.centre_x_mm, support.centre_y_mm};
@@ -132,10 +134,11 @@ Reason place_density(Context &ctx) {
     const double area = interior ? interior_area_mm2(support) : 0.0;
     const double mean = area > 0.0 ? interior_mean_rho(field, support) : 0.0;
 
-    // The contour nails are checked against the distance only; the interior nails also against the support and
-    // the zones. A contour nail takes the kind of its zone, which begin_zone announces.
+    // The contour nails are checked against the distance only; the interior nails also against the
+    // support and the nailing areas. A contour nail takes the kind of its nailing area, which
+    // begin_nailing_area announces.
     bool interior_phase = false;
-    std::uint32_t zone_kind = static_cast<std::uint32_t>(kKindBoundary);
+    std::uint32_t nailing_area_kind = static_cast<std::uint32_t>(kKindBoundary);
     DensityHooks hooks;
     hooks.accepts = [&ctx, &support, &interior_phase](const PointUm &p) {
         if (!ctx.accepts(p.x, p.y))
@@ -143,12 +146,15 @@ Reason place_density(Context &ctx) {
         return !interior_phase || in_interior(support, static_cast<double>(p.x) / 1000.0,
                                              static_cast<double>(p.y) / 1000.0);
     };
-    hooks.add = [&ctx, &interior_phase, &zone_kind](const PointUm &p) {
-        const std::uint32_t kind = interior_phase ? static_cast<std::uint32_t>(kKindInterior) : zone_kind;
+    hooks.add = [&ctx, &interior_phase, &nailing_area_kind](const PointUm &p) {
+        const std::uint32_t kind =
+            interior_phase ? static_cast<std::uint32_t>(kKindInterior) : nailing_area_kind;
         ctx.add_nail(kind, p.x, p.y);
     };
     hooks.attempt = [&ctx]() { return ctx.attempt(); };
-    hooks.begin_zone = [&zone_kind, &kinds](std::size_t zone) { zone_kind = kinds[zone]; };
+    hooks.begin_nailing_area = [&nailing_area_kind, &kinds](std::size_t nailing_area) {
+        nailing_area_kind = kinds[nailing_area];
+    };
 
     const ContourPlacement contour = contour_density_placement(field, frame, d_min_um, params.count, contours,
                                                                area, mean, hooks);
@@ -379,19 +385,22 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
     return positions;
 }
 
-// The parts of a closed polygon inside the zone of the layout (Clipper2 intersection in micrometres), each part as a
-// polygon in millimetres; none when they do not meet. The nails of the outline fill are spread on these parts, so the
-// outline outside the zone takes no nail and the zone's own boundary takes the nails where the outline leaves it.
-std::vector<std::vector<Point> > zone_parts(const std::vector<Point> &polygon,
-                                            const std::vector<std::pair<double, double> > &zone) {
+// The parts of a closed polygon inside the nailing area of the layout (Clipper2 intersection in
+// micrometres), each part as a polygon in millimetres; none when they do not meet. The nails of the
+// outline fill are spread on these parts, so the outline outside the nailing area takes no nail and
+// the nailing area's own boundary takes the nails where the outline leaves it.
+std::vector<std::vector<Point>>
+nailing_area_parts(const std::vector<Point> &polygon,
+                   const std::vector<std::pair<double, double>> &nailing_area) {
     Clipper2Lib::Path64 subject;
     for (std::size_t i = 0; i < polygon.size(); ++i)
         subject.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(polygon[i].x * 1000.0)),
                                                static_cast<std::int64_t>(::llround(polygon[i].y * 1000.0))));
     Clipper2Lib::Path64 clip;
-    for (std::size_t i = 0; i < zone.size(); ++i)
-        clip.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(zone[i].first * 1000.0)),
-                                            static_cast<std::int64_t>(::llround(zone[i].second * 1000.0))));
+    for (std::size_t i = 0; i < nailing_area.size(); ++i)
+        clip.push_back(Clipper2Lib::Point64(
+            static_cast<std::int64_t>(::llround(nailing_area[i].first * 1000.0)),
+            static_cast<std::int64_t>(::llround(nailing_area[i].second * 1000.0))));
     const Clipper2Lib::Paths64 parts =
         Clipper2Lib::Intersect(Clipper2Lib::Paths64{subject}, Clipper2Lib::Paths64{clip}, Clipper2Lib::FillRule::NonZero);
     std::vector<std::vector<Point> > out;
@@ -410,21 +419,24 @@ std::vector<std::vector<Point> > zone_parts(const std::vector<Point> &polygon,
     return out;
 }
 
-// The singular points of the picture (spec 008, US1 and US2; research R2 to R4, R9, R10), chosen by the picture type
-// of params (picture_type, FR-002): a Solid shapes picture gives the sharp corners and the curvature extrema of its
-// outline (research R2); a Photograph gives the corners of its edge map (research R3), and its fill outline is the
-// picture at edge.black_white_threshold (Otsu when absent, research R10). The candidates kept inside the layout are
-// selected by strength with the minimum distance. The nails still missing are spread along the outline of the shape by
-// equal arc length (FR-007a), on the same minimum distance. Reason: no_singular when the picture has no singular point
-// and no shape outline (a uniform picture), outside_zone when a candidate lies outside the layout, min_distance when a
-// candidate or a fill nail is refused by the minimum distance, no_room otherwise.
+// The singular points of the picture (spec 008, US1 and US2; research R2 to R4, R9, R10), chosen by
+// the picture type of params (picture_type, FR-002): a Solid shapes picture gives the sharp corners
+// and the curvature extrema of its outline (research R2); a Photograph gives the corners of its
+// edge map (research R3), and its fill outline is the picture at edge.black_white_threshold (Otsu
+// when absent, research R10). The candidates kept inside the layout are selected by strength with
+// the minimum distance. The nails still missing are spread along the outline of the shape by equal
+// arc length (FR-007a), on the same minimum distance. Reason: no_singular when the picture has no
+// singular point and no shape outline (a uniform picture), outside_nailing_area when a candidate
+// lies outside the layout, min_distance when a candidate or a fill nail is refused by the minimum
+// distance, no_room otherwise.
 Reason place_singular(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
     if (!is_valid_raster(geometry.raster))
         return kNoSingular;
-    // The outline (clipped to the zone of the layout), the exclusions and the frame at the composition offset, as the
-    // other placements take them (research D7, geometry_at_offset); the picture is the one of the geometry given.
+    // The outline (clipped to the nailing area of the layout), the exclusions and the frame at the
+    // composition offset, as the other placements take them (research D7, geometry_at_offset); the
+    // picture is the one of the geometry given.
     const Geometry support = geometry_at_offset(geometry, params);
     const bool photograph = params.picture_type == kPhotograph;
     const std::uint32_t fill_threshold = params.has_black_white_threshold
@@ -489,10 +501,11 @@ Reason place_singular(Context &ctx) {
         const std::vector<Point> polygon = outline_polygon(fills[i], frame);
         if (polygon.size() < 3)
             continue;
-        // The fill follows the outline inside the zone of the layout: the outline outside it takes no nail (FR-007a).
+        // The fill follows the outline inside the nailing area of the layout: the outline outside
+        // it takes no nail (FR-007a).
         std::vector<std::vector<Point> > parts;
-        if (params.zone.size() >= 3)
-            parts = zone_parts(polygon, params.zone);
+        if (params.nailing_area.size() >= 3)
+            parts = nailing_area_parts(polygon, params.nailing_area);
         else
             parts.push_back(polygon);
         for (std::size_t k = 0; k < parts.size(); ++k) {
@@ -537,26 +550,29 @@ Reason place_singular(Context &ctx) {
     if (ctx.nails().size() >= params.count)
         return kNone;
     if (dropped_outside)
-        return kOutsideZone;
+        return kOutsideNailingArea;
     if (refused_spacing)
         return kMinDistance;
     return kNoRoom;
 }
 
-// A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates are unchanged.
-// The outline of the support clipped to the zone of the layout (Clipper2 intersection, in micrometres): the nails are placed
-// inside the zone from the start, so the nails a method counts are the nails it keeps. A zone that cuts the outline into
+// A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates
+// are unchanged. The outline of the support clipped to the nailing area of the layout (Clipper2
+// intersection, in micrometres): the nails are placed inside the nailing area from the start, so
+// the nails a method counts are the nails it keeps. A nailing area that cuts the outline into
 // several parts keeps the largest one; an empty result when they do not meet.
-std::vector<Point> clipped_to_zone(const std::vector<Point> &outline,
-                                   const std::vector<std::pair<double, double> > &zone) {
+std::vector<Point>
+clipped_to_nailing_area(const std::vector<Point> &outline,
+                        const std::vector<std::pair<double, double>> &nailing_area) {
     Clipper2Lib::Path64 subject;
     for (std::size_t i = 0; i < outline.size(); ++i)
         subject.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(outline[i].x * 1000.0)),
                                                static_cast<std::int64_t>(::llround(outline[i].y * 1000.0))));
     Clipper2Lib::Path64 clip;
-    for (std::size_t i = 0; i < zone.size(); ++i)
-        clip.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(zone[i].first * 1000.0)),
-                                            static_cast<std::int64_t>(::llround(zone[i].second * 1000.0))));
+    for (std::size_t i = 0; i < nailing_area.size(); ++i)
+        clip.push_back(Clipper2Lib::Point64(
+            static_cast<std::int64_t>(::llround(nailing_area[i].first * 1000.0)),
+            static_cast<std::int64_t>(::llround(nailing_area[i].second * 1000.0))));
     const Clipper2Lib::Paths64 parts =
         Clipper2Lib::Intersect(Clipper2Lib::Paths64{subject}, Clipper2Lib::Paths64{clip}, Clipper2Lib::FillRule::NonZero);
     std::vector<Point> best;
@@ -606,9 +622,10 @@ Geometry geometry_at_offset(const Geometry &geometry, const Params &params) {
     moved.centre_x_mm = 0.0 - params.offset_x_mm;
     moved.centre_y_mm = 0.0 - params.offset_y_mm;
     moved.outline = moved_polygon(geometry.outline, params);
-    // The nails stay in the zone of the layout, as the layout's zone is kept in the nails' own coordinates.
-    if (params.zone.size() >= 3)
-        moved.outline = clipped_to_zone(moved.outline, params.zone);
+    // The nails stay in the nailing area of the layout, as the layout's nailing area is kept in the
+    // nails' own coordinates.
+    if (params.nailing_area.size() >= 3)
+        moved.outline = clipped_to_nailing_area(moved.outline, params.nailing_area);
     for (std::size_t i = 0; i < geometry.exclusions.size(); ++i)
         moved.exclusions.push_back(moved_polygon(geometry.exclusions[i], params));
     return moved;
@@ -679,7 +696,7 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
                   loomora_progress_fn progress, void *user) {
     Progress tracker(progress, user, params.count);
     Context ctx(params, geometry, tracker);
-    const Reason reason = method != NULL ? method(ctx) : kNoZone;
+    const Reason reason = method != NULL ? method(ctx) : kNoNailingArea;
 
     Result result = Result();
     result.cancelled = !tracker.finish();
@@ -687,28 +704,30 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
         return result; // no nails and no report: a cancelled run leaves no result
 
     result.nails = ctx.nails();
-    // The zone of the layout: a nail outside it is dropped, and says so when nothing else explains the shortfall.
-    bool dropped_outside_zone = false;
-    if (!params.zone.empty()) {
-        const nails_io::Frame zone = nails_io::Frame::from_polygon(params.zone);
+    // The nailing area of the layout: a nail outside it is dropped, and says so when nothing else
+    // explains the shortfall.
+    bool dropped_outside_nailing_area = false;
+    if (!params.nailing_area.empty()) {
+        const nails_io::Frame nailing_area = nails_io::Frame::from_polygon(params.nailing_area);
         std::vector<PlacedNail> kept;
         kept.reserve(result.nails.size());
         for (std::size_t i = 0; i < result.nails.size(); ++i) {
             const PlacedNail &nail = result.nails[i];
-            if (zone.contains(static_cast<double>(nail.x_um) / 1000.0, static_cast<double>(nail.y_um) / 1000.0))
+            if (nailing_area.contains(static_cast<double>(nail.x_um) / 1000.0,
+                                      static_cast<double>(nail.y_um) / 1000.0))
                 kept.push_back(nail);
             else
-                dropped_outside_zone = true;
+                dropped_outside_nailing_area = true;
         }
         result.nails.swap(kept);
     }
     Report &report = result.report;
     report.requested = params.count;
     report.placed = static_cast<std::uint32_t>(result.nails.size());
-    report.reason = dropped_outside_zone && reason == kNone ? kOutsideZone : reason;
+    report.reason = dropped_outside_nailing_area && reason == kNone ? kOutsideNailingArea : reason;
     report.has_spacing = params.placement == kMesh;
     report.spacing_um = ctx.spacing_um();
-    report.zones = params.targets;
+    report.nailing_areas = params.targets;
     report.placed_outer = 0;
     report.placed_exclusions = 0;
     report.placed_interior = 0;
@@ -764,10 +783,10 @@ const char *reason_name(Reason reason) {
         return "no_edge";
     case kNoDetail:
         return "no_detail";
-    case kNoZone:
-        return "no_zone";
-    case kOutsideZone:
-        return "outside_zone";
+    case kNoNailingArea:
+        return "no_nailing_area";
+    case kOutsideNailingArea:
+        return "outside_nailing_area";
     case kNoSingular:
         return "no_singular";
     }
@@ -784,11 +803,13 @@ std::string report_json(const Report &report) {
         json += ",\"effective_spacing_mm\":" + format_mm(report.spacing_um);
     if (report.has_constraint_sides)
         json += ",\"dropped_constraint_sides\":" + loomora::internal::decimal(report.dropped_constraint_sides);
-    json += ",\"placed_per_zone\":{";
+    json += ",\"placed_per_nailing_area\":{";
     bool first = true;
-    append_zone(json, first, report.zones.outer, "outer", report.placed_outer);
-    append_zone(json, first, report.zones.exclusions, "exclusions", report.placed_exclusions);
-    append_zone(json, first, report.zones.interior, "interior", report.placed_interior);
+    append_nailing_area(json, first, report.nailing_areas.outer, "outer", report.placed_outer);
+    append_nailing_area(json, first, report.nailing_areas.exclusions, "exclusions",
+                        report.placed_exclusions);
+    append_nailing_area(json, first, report.nailing_areas.interior, "interior",
+                        report.placed_interior);
     json += "}}";
     return json;
 }

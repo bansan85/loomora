@@ -165,16 +165,17 @@ bool contours_on(const Params &params) {
 
 bool needs_picture(const Params &params) {
     if (params.placement == kMesh)
-        return contours_on(params); // without contours the mesh is the zone-only grid
+        return contours_on(params); // without contours the mesh is the nailing-area-only grid
     return params.placement != kOutline;
 }
 
-Targets zones_of(Placement placement) {
-    Targets zones;
-    zones.outer = true;
-    zones.exclusions = true;
-    zones.interior = placement != kOutline; // the outline placement stays on the contours (FR-012)
-    return zones;
+Targets nailing_areas_of(Placement placement) {
+    Targets nailing_areas;
+    nailing_areas.outer = true;
+    nailing_areas.exclusions = true;
+    nailing_areas.interior =
+        placement != kOutline; // the outline placement stays on the contours (FR-012)
+    return nailing_areas;
 }
 
 Params parse_params(const char *json, std::size_t len) {
@@ -204,8 +205,9 @@ Params parse_params(const char *json, std::size_t len) {
     static const char *const kPlacements[] = {"outline", "edge", "density", "mesh", nullptr};
     p.placement = static_cast<Placement>(token_in(required(doc, "", "placement"), "placement", kPlacements));
 
-    // The zones follow the placement (FR-012). A targets member of the file is neither read nor refused (FR-013).
-    p.targets = zones_of(p.placement);
+    // The nailing areas follow the placement (FR-012). A targets member of the file is neither read
+    // nor refused (FR-013).
+    p.targets = nailing_areas_of(p.placement);
 
     // The picture type (spec 008, FR-002): solid_shapes or photograph. It is checked for every placement when present,
     // and required for edge, the placement of the singular points (the picture of edge is required as well).
@@ -267,8 +269,8 @@ Params parse_params(const char *json, std::size_t len) {
         }
     }
 
-    // A picture is required by edge, density and a mesh with contours, and optional for the outline and the zone-only
-    // grid (data-model.md section 1, spec 011 FR-007).
+    // A picture is required by edge, density and a mesh with contours, and optional for the outline
+    // and the nailing-area-only grid (data-model.md section 1, spec 011 FR-007).
     if (needs_picture(p) && !p.has_image)
         refuse("params.missing", "image", "is required for edge, density and mesh");
 
@@ -282,8 +284,8 @@ Params parse_params(const char *json, std::size_t len) {
     p.min_distance_mm = number_in(required(doc, "", "min_distance_mm"), "min_distance_mm", 0.0, 1000.0, true);
     p.nail_diameter_mm = number_in(required(doc, "", "nail_diameter_mm"), "nail_diameter_mm", 0.0, 100.0, true);
 
-    // The limits the layout keeps in compute.json (optional): the number of nails it allows and the zone they must lie
-    // in. The count cannot exceed the maximum.
+    // The limits the layout keeps in compute.json (optional): the number of nails it allows and the
+    // nailing area they must lie in. The count cannot exceed the maximum.
     p.max_nails = 0;
     if (const Value *max_nails = optional(doc, "max_nails")) {
         p.max_nails = static_cast<std::uint32_t>(integer_in(*max_nails, "max_nails", 1, 100000));
@@ -292,11 +294,12 @@ Params parse_params(const char *json, std::size_t len) {
                    "must be at most " + loomora::internal::decimal(p.max_nails) +
                        ", the number of nails the layout allows");
     }
-    if (const Value *zone = optional(doc, "shape")) {
-        object_at(*zone, "shape");
-        const std::vector<shape::Point> outline = shape::resolve_zone_frame(*zone, "shape");
+    if (const Value *nailing_area = optional(doc, "shape")) {
+        object_at(*nailing_area, "shape");
+        const std::vector<shape::Point> outline =
+            shape::resolve_nailing_area_frame(*nailing_area, "shape");
         for (std::size_t i = 0; i < outline.size(); ++i)
-            p.zone.push_back(std::make_pair(outline[i].x, outline[i].y));
+            p.nailing_area.push_back(std::make_pair(outline[i].x, outline[i].y));
     }
 
     // The offset of the layout on its support (research D7): [0, 0] when the member is absent.

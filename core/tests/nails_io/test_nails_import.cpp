@@ -776,33 +776,34 @@ TEST_CASE("nails_io.validate_argument_checks", "[nails_io]") {
 
 // ---- loomora_nails_check_limits -------------------------------------------------------------
 
-TEST_CASE("nails_io.check_limits: the zone and the maximum", "[nails_io]") {
-    const char *const zone = "{\"shape\":\"rectangle\",\"width_mm\":100,\"height_mm\":100}";
+TEST_CASE("nails_io.check_limits: the nailing area and the maximum", "[nails_io]") {
+    const char *const nailing_area = "{\"shape\":\"rectangle\",\"width_mm\":100,\"height_mm\":100}";
     std::vector<loomora_nail> nails;
     nails.push_back(make_nail(1, 0, 0));
     nails.push_back(make_nail(2, 49.999, -49.999));
     nails.push_back(make_nail(3, 50.005, 0)); // within 0.01 mm of the outline
 
     loomora_report *report = nullptr;
-    CHECK(loomora_nails_check_limits(&nails[0], nails.size(), zone, 3, &report) == 0);
+    CHECK(loomora_nails_check_limits(&nails[0], nails.size(), nailing_area, 3, &report) == 0);
     CHECK(issues_of(report).empty());
     loomora_report_free(report);
 
-    // No zone and no maximum: nothing to check.
+    // No nailing area and no maximum: nothing to check.
     CHECK(loomora_nails_check_limits(&nails[0], nails.size(), nullptr, 0, nullptr) == 0);
     CHECK(loomora_nails_check_limits(&nails[0], nails.size(), "", 0, nullptr) == 0);
 
-    // A nail outside the zone, with its id.
+    // A nail outside the nailing area, with its id.
     nails.push_back(make_nail(4, 60, 0));
     report = nullptr;
-    CHECK(loomora_nails_check_limits(&nails[0], nails.size(), zone, 0, &report) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_nails_check_limits(&nails[0], nails.size(), nailing_area, 0, &report) ==
+          LOOMORA_ERR_INVALID_ITEM);
     std::vector<Issue> issues = issues_of(report);
     loomora_report_free(report);
     REQUIRE(issues.size() == 1);
-    CHECK(issues[0].code == "nails.outside_zone");
+    CHECK(issues[0].code == "nails.outside_nailing_area");
     CHECK(issues[0].line == 4);
 
-    // More nails than allowed: one error, whatever the zone.
+    // More nails than allowed: one error, whatever the nailing area.
     nails.pop_back();
     report = nullptr;
     CHECK(loomora_nails_check_limits(&nails[0], nails.size(), nullptr, 2, &report) == LOOMORA_ERR_INVALID_ITEM);
@@ -811,7 +812,7 @@ TEST_CASE("nails_io.check_limits: the zone and the maximum", "[nails_io]") {
     REQUIRE(issues.size() == 1);
     CHECK(issues[0].code == "nails.too_many");
 
-    // A zone that is not a shape is refused with its field.
+    // A nailing area that is not a shape is refused with its field.
     report = nullptr;
     CHECK(loomora_nails_check_limits(&nails[0], nails.size(), "{\"shape\":\"circle\"}", 0, &report) ==
           LOOMORA_ERR_INVALID_ITEM);
@@ -820,5 +821,5 @@ TEST_CASE("nails_io.check_limits: the zone and the maximum", "[nails_io]") {
     REQUIRE(issues.size() == 1);
     CHECK(issues[0].message.compare(0, 9, "width_mm:") == 0);
 
-    CHECK(loomora_nails_check_limits(nullptr, 1, zone, 0, nullptr) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_nails_check_limits(nullptr, 1, nailing_area, 0, nullptr) == LOOMORA_ERR_INVALID);
 }

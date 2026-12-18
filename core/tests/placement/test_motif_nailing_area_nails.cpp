@@ -1,6 +1,7 @@
-// The motif request refuses a zone with no nail inside its shape (spec 011, US4, Q8). The zone is a 2 mm by 20 mm
-// sliver. Hatching lines cross it, and each chord is 2 mm long, so a minimum distance above 2 mm drops every
-// nail. Each case runs loomora_placement_run with the method motif and reads the answer of the handle.
+// The motif request refuses a nailing area with no nail inside its shape (spec 011, US4, Q8). The
+// nailing area is a 2 mm by 20 mm sliver. Hatching lines cross it, and each chord is 2 mm long, so
+// a minimum distance above 2 mm drops every nail. Each case runs loomora_placement_run with the
+// method motif and reads the answer of the handle.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -80,9 +81,10 @@ void run_sliver(const std::string &params, Answer &answer) {
 
 } // namespace
 
-TEST_CASE("test_motif_zone_with_no_nail_inside_is_refused", "[placement][motif]") {
-    // Four lines cross the sliver at 5 mm steps, each chord is 2 mm, and the minimum distance is 3 mm: every
-    // nail is dropped. The answer names the zone reason of spec 011, not no_string_fits.
+TEST_CASE("test_motif_nailing_area_with_no_nail_inside_is_refused", "[placement][motif]") {
+    // Four lines cross the sliver at 5 mm steps, each chord is 2 mm, and the minimum distance is 3
+    // mm: every nail is dropped. The answer names the nailing area reason of spec 011, not
+    // no_string_fits.
     Answer answer;
     run_sliver(hatching_request("5", "3"), answer);
     CHECK(answer.nails == 0);
@@ -91,7 +93,7 @@ TEST_CASE("test_motif_zone_with_no_nail_inside_is_refused", "[placement][motif]"
     CHECK(text_of(answer.doc, "reason") == "no nail of the layout lies in the shape");
 }
 
-TEST_CASE("test_motif_zone_with_nail_inside_is_accepted", "[placement][motif]") {
+TEST_CASE("test_motif_nailing_area_with_nail_inside_is_accepted", "[placement][motif]") {
     // The same sliver with a minimum distance of 1.5 mm: the 2 mm chords keep their nails.
     Answer answer;
     run_sliver(hatching_request("5", "1.5"), answer);
@@ -99,8 +101,9 @@ TEST_CASE("test_motif_zone_with_nail_inside_is_accepted", "[placement][motif]") 
     CHECK(answer.nails > 0);
 }
 
-TEST_CASE("test_motif_zone_with_no_line_keeps_no_string_fits", "[placement][motif]") {
-    // A 50 mm step leaves no line across the sliver. That is the V4 refusal of spec 010, not the zone reason.
+TEST_CASE("test_motif_nailing_area_with_no_line_keeps_no_string_fits", "[placement][motif]") {
+    // A 50 mm step leaves no line across the sliver. That is the V4 refusal of spec 010, not the
+    // nailing area reason.
     Answer answer;
     run_sliver(hatching_request("50", "1.5"), answer);
     CHECK(answer.nails == 0);

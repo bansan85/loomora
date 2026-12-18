@@ -1,7 +1,8 @@
-// The eleven zone shape tokens (spec 012, FR-009, research R1): each token of the "shape" member is kept in the outline
-// parameters of a frame through a save and a reopen of the project, and each one resolves to an outline through
-// loomora_shape_resolve. The shape params are written by loomora_shape_frame_json and read back from the item JSON of
-// the saved file. Through the public C API only. Tagged [shape][zone].
+// The eleven nailing area shape tokens (spec 012, FR-009, research R1): each token of the "shape"
+// member is kept in the outline parameters of a frame through a save and a reopen of the project,
+// and each one resolves to an outline through loomora_shape_resolve. The shape params are written
+// by loomora_shape_frame_json and read back from the item JSON of the saved file. Through the
+// public C API only. Tagged [shape][nailing-area].
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -75,7 +76,7 @@ std::string text_of(const rapidjson::Value &value) {
 
 } // namespace
 
-TEST_CASE("test_zone_shape_tokens_survive_a_save_and_a_reopen", "[shape][zone]") {
+TEST_CASE("test_nailing_area_shape_tokens_survive_a_save_and_a_reopen", "[shape][nailing-area]") {
     loomora_editor *e = NULL;
     REQUIRE(basic_project::create(&e) == 0);
     std::vector<uint32_t> ids;
@@ -111,7 +112,7 @@ TEST_CASE("test_zone_shape_tokens_survive_a_save_and_a_reopen", "[shape][zone]")
     loomora_project_close(p);
 }
 
-TEST_CASE("test_zone_shape_tokens_each_resolve_to_an_outline", "[shape][zone]") {
+TEST_CASE("test_nailing_area_shape_tokens_each_resolve_to_an_outline", "[shape][nailing-area]") {
     for (std::size_t k = 0; k < 11; ++k) {
         INFO("token " << kTokens[k]);
         const std::vector<double> xy = resolve(params_of(kTokens[k]));

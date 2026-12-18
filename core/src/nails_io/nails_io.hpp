@@ -77,10 +77,11 @@ void import_nails(Format format, const char *data, std::size_t len, const Frame 
 // an issue is the id of the nail.
 void validate_nails(const std::vector<Nail> &nails, const Frame *frame, double min_distance, format::Report &report);
 
-// The limits a layout keeps in compute.json (loomora_nails_check_limits): every nail outside `zone` (null: no zone) is a
-// nails.outside_zone error, and a count above `max_nails` (0: no maximum) is one nails.too_many error.
-void check_layout_limits(const std::vector<Nail> &nails, const Frame *zone, std::uint32_t max_nails,
-                         format::Report &report);
+// The limits a layout keeps in compute.json (loomora_nails_check_limits): every nail outside
+// `nailing_area` (null: no nailing area) is a nails.outside_nailing_area error, and a count above
+// `max_nails` (0: no maximum) is one nails.too_many error.
+void check_layout_limits(const std::vector<Nail> &nails, const Frame *nailing_area,
+                         std::uint32_t max_nails, format::Report &report);
 
 // ---- shared by the parsers (not part of the C API) ----------------------------------------------
 

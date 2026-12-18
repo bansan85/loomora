@@ -1,6 +1,7 @@
-// The nail template of the nail plan (spec 013, T002): loomora_export_nail_template through the public C API. The
-// numbers (the label of a nail, or its identifier), the outline of a zone, the crosshair, the registration marks,
-// the tiling, the cancel and the refusals. The sheets are read with nail_plan_read (operators, texts and paths).
+// The nail template of the nail plan (spec 013, T002): loomora_export_nail_template through the
+// public C API. The numbers (the label of a nail, or its identifier), the outline of a nailing
+// area, the crosshair, the registration marks, the tiling, the cancel and the refusals. The sheets
+// are read with nail_plan_read (operators, texts and paths).
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -115,26 +116,27 @@ loomora_nail nail(uint32_t id, double x, double y, double diameter) {
     return n;
 }
 
-// Runs the nail template. `labels` is empty (no labels) or holds one entry per nail, NULL for a nail without a
-// label. `shape` and `zone_name` may be NULL. The bytes are appended to `out`. Returns the code of the call.
+// Runs the nail template. `labels` is empty (no labels) or holds one entry per nail, NULL for a
+// nail without a label. `shape` and `nailing_area_name` may be NULL. The bytes are appended to
+// `out`. Returns the code of the call.
 int32_t run(const loomora_pdf_template_options &opt, const std::vector<loomora_nail> &nails,
-            const std::vector<const char *> &labels, const char *shape, const char *zone_name, Collected &out,
-            loomora_progress_fn progress = nullptr) {
+            const std::vector<const char *> &labels, const char *shape,
+            const char *nailing_area_name, Collected &out, loomora_progress_fn progress = nullptr) {
     loomora_nail_template_input input = loomora_nail_template_input(); // zeroed first
     input.nails = nails.empty() ? nullptr : nails.data();
     input.labels = labels.empty() ? nullptr : labels.data();
     input.nail_count = nails.size();
     input.shape_json = shape;
-    input.zone_name = zone_name;
+    input.nailing_area_name = nailing_area_name;
     return loomora_export_nail_template(&opt, &input, collect_sink, &out, progress);
 }
 
 // The bytes of a template that must succeed.
 std::string render(const loomora_pdf_template_options &opt, const std::vector<loomora_nail> &nails,
                    const std::vector<const char *> &labels = std::vector<const char *>(),
-                   const char *shape = nullptr, const char *zone_name = nullptr) {
+                   const char *shape = nullptr, const char *nailing_area_name = nullptr) {
     Collected out;
-    REQUIRE(run(opt, nails, labels, shape, zone_name, out) == 0);
+    REQUIRE(run(opt, nails, labels, shape, nailing_area_name, out) == 0);
     return out.bytes;
 }
 
@@ -425,8 +427,9 @@ TEST_CASE("exports.nail_template_crosshair_on_sheets_holding_origin", "[exports]
     REQUIRE(crosshairs(s.paths[1]).empty());
 }
 
-TEST_CASE("exports.nail_template_zone_name_is_first_caption_line", "[exports]") {
-    // The zone name is the first caption line. A character outside printable ASCII prints as '?' (two bytes here).
+TEST_CASE("exports.nail_template_nailing_area_name_is_first_caption_line", "[exports]") {
+    // The nailing area name is the first caption line. A character outside printable ASCII prints
+    // as '?' (two bytes here).
     const loomora_pdf_template_options opt = options(100.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0);
     const std::string plain = "Plan A";
     const std::string accented = "Z\xC3\xA9";
@@ -552,7 +555,8 @@ TEST_CASE("exports.nail_template_writes_100000_nails", "[exports]") {
 }
 
 TEST_CASE("exports.nail_template_outline_is_actual_size", "[exports]") {
-    // FR-005 and SC-002: a 200 x 150 mm zone at 100 % spans 200 x 150 mm on the sheet, within 0.01 mm.
+    // FR-005 and SC-002: a 200 x 150 mm nailing area at 100 % spans 200 x 150 mm on the sheet,
+    // within 0.01 mm.
     const char *shape = "{\"shape\":\"ellipse\",\"width_mm\":200,\"height_mm\":150}";
     const std::string pdf = render(options(200.0, 150.0, LOOMORA_PAGE_A4, 10.0, 5.0), {}, {}, shape);
     check_box(layout_of(read_sheets(pdf)), 200.0, 150.0);
@@ -568,7 +572,8 @@ struct ShapeCase {
 // The nails on a 3 mm grid inside the outline are drawn at their places in the frame of the outline, and the outline
 // is centred on the origin with the size of the case.
 void check_shape(const ShapeCase &c) {
-    // The outline of the resolver is y down, its frame is y up (resolve_zone_frame negates y).
+    // The outline of the resolver is y down, its frame is y up (resolve_nailing_area_frame negates
+    // y).
     std::vector<double> xy(2 * kResolveCap);
     std::size_t count = 0;
     REQUIRE(loomora_shape_resolve(c.json, &xy[0], kResolveCap, &count) == 0);
@@ -782,8 +787,9 @@ double caption_bound_pt(const std::string &text) {
     return bytes * kCaptionSizePt;
 }
 
-// The lines of the zone name: the 7 pt texts before the first line of the caption, which starts "Loomora template".
-std::vector<Text> zone_name_lines(const std::vector<Operator> &ops) {
+// The lines of the nailing area name: the 7 pt texts before the first line of the caption, which
+// starts "Loomora template".
+std::vector<Text> nailing_area_name_lines(const std::vector<Operator> &ops) {
     std::vector<Text> lines;
     const std::vector<Text> captions = texts_of_size(ops, kCaptionSizePt);
     for (std::size_t i = 0; i < captions.size(); ++i) {
@@ -794,13 +800,13 @@ std::vector<Text> zone_name_lines(const std::vector<Operator> &ops) {
     return lines;
 }
 
-// Writes a sheet whose zone name is `name`, then checks its name lines: joined with `separator` they give the name,
-// and none of them passes the right edge of the printable area.
-void check_zone_name(const std::string &name, const std::string &separator) {
+// Writes a sheet whose nailing area name is `name`, then checks its name lines: joined with
+// `separator` they give the name, and none of them passes the right edge of the printable area.
+void check_nailing_area_name(const std::string &name, const std::string &separator) {
     const loomora_pdf_template_options opt = options(100.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0);
     const Sheets s = read_sheets(render(opt, {}, {}, nullptr, name.c_str()));
     REQUIRE(s.ops.size() == 1);
-    const std::vector<Text> lines = zone_name_lines(s.ops[0]);
+    const std::vector<Text> lines = nailing_area_name_lines(s.ops[0]);
     REQUIRE(lines.size() < texts_of_size(s.ops[0], kCaptionSizePt).size());
     std::string joined;
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -814,10 +820,12 @@ void check_zone_name(const std::string &name, const std::string &separator) {
 
 } // namespace
 
-TEST_CASE("exports.nail_template_long_zone_name_stays_on_page", "[exports]") {
+TEST_CASE("exports.nail_template_long_nailing_area_name_stays_on_page", "[exports]") {
     // A word of 200 bytes does not fit a line of 71 bytes (A4, 5 mm margin, 10 mm overlap): it is broken where the
     // line is full, and its pieces, joined without a separator, give the word. A W is one of the widest letters.
-    check_zone_name(std::string(200, 'W'), "");
+    check_nailing_area_name(std::string(200, 'W'), "");
     // A name with spaces wraps at the spaces, and its lines joined with one space give the name.
-    check_zone_name("Zone A north east, the long outline that wraps across several caption lines of the sheet", " ");
+    check_nailing_area_name("Nailing area A north east, the long outline that wraps across several "
+                            "caption lines of the sheet",
+                            " ");
 }

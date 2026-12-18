@@ -1304,7 +1304,7 @@ TEST_CASE("jobs_validate: layouts min_distance_mm is greater than 0 and at most 
     d.refuse(d.with(from, "\"min_distance_mm\":1000.5"), "min_distance_mm");
 }
 
-TEST_CASE("jobs_validate: a layout keeps an optional zone and number of nails", "[jobs]") {
+TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of nails", "[jobs]") {
     Doc d;
     const std::string head = "{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2";
     d.accept(head + "}}}");
@@ -1779,8 +1779,8 @@ TEST_CASE("compositions: a job on an incomplete composition is kept with a warni
 TEST_CASE("jobs_validate: mesh.contours is an optional boolean of the mesh object (ADR 0036)", "[jobs][contours]") {
     Doc d;
     const std::string mesh = kMesh;
-    // Absent is accepted (an older file, read as yes on a solid shape by the placement), and false is accepted on the
-    // photograph of the valid document (a grid, zone only).
+    // Absent is accepted (an older file, read as yes on a solid shape by the placement), and false
+    // is accepted on the photograph of the valid document (a grid, nailing area only).
     d.accept(d.placed("mesh", mesh));
     d.accept(d.placed("mesh", replaced(mesh, "}", ",\"contours\":false}")));
     // true is the grid following the contours, a fill of solid shapes only (ADR 0044): refused on the photograph,
@@ -1922,7 +1922,7 @@ TEST_CASE("fill: every placement the picture type allows is accepted in its comp
     d.accept(d.valid());
     d.accept(d.placed("outline", ""));
     d.accept(d.placed("density", kDensity));
-    d.accept(d.placed("mesh", kMesh)); // the grid, zone only, is allowed on a photograph
+    d.accept(d.placed("mesh", kMesh)); // the grid, nailing area only, is allowed on a photograph
 }
 
 TEST_CASE("fill: a nails member is refused on every fill (jobs.nails_not_allowed)", "[jobs][nails]") {
@@ -1930,7 +1930,8 @@ TEST_CASE("fill: a nails member is refused on every fill (jobs.nails_not_allowed
     const std::string nails = "\"nails\":[],\"count\":200";
     refuse_code(d, replaced(d.valid(), "\"count\":200", nails), "jobs.nails_not_allowed");
     refuse_code(d, replaced(d.placed("density", kDensity), "\"count\":200", nails), "jobs.nails_not_allowed");
-    // A zone-only fill holds no nails member either: its nails are stored in the layout (ADR 0044, Q14).
+    // A nailing-area-only fill holds no nails member either: its nails are stored in the layout
+    // (ADR 0044, Q14).
     refuse_code(d, replaced(d.placed("outline", ""), "\"count\":200", nails), "jobs.nails_not_allowed");
     refuse_code(d, replaced(d.placed("mesh", kMesh), "\"count\":200", nails), "jobs.nails_not_allowed");
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
@@ -2001,7 +2002,9 @@ TEST_CASE("fill: a job on an incomplete composition is not checked against the p
     CHECK(v.mentions("jobs.composition_incomplete"));
 }
 
-TEST_CASE("compute.json: a layout used by a composition cannot be removed (jobs.zone_in_use)", "[jobs][composition]") {
+TEST_CASE(
+    "compute.json: a layout used by a composition cannot be removed (jobs.nailing_area_in_use)",
+    "[jobs][composition]") {
     Doc d;
     // Composition 1 uses layout_a1 of frame_a: the layout and the frame that holds it are refused, with or without the
     // confirmation of their results.

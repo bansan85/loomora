@@ -1,6 +1,7 @@
-// Refusals of the values that the Nails page shows (spec 011, US4). Each case checks the code and the reason
-// text of one refusal: a count of 4, a minimum distance of 0, a zone with no nail inside its shape, and a motif
-// step outside 1 to 100 mm (spec 010). Written before the run, not run yet.
+// Refusals of the values that the Nails page shows (spec 011, US4). Each case checks the code and
+// the reason text of one refusal: a count of 4, a minimum distance of 0, a nailing area with no
+// nail inside its shape, and a motif step outside 1 to 100 mm (spec 010). Written before the run,
+// not run yet.
 #include <catch2/catch.hpp>
 
 #include <string>
@@ -66,7 +67,8 @@ TEST_CASE("test_nails_refuses_zero_minimum_distance", "[placement][nails]") {
     CHECK(refusal.message.find("min_distance_mm: must be greater than 0") == 0);
 }
 
-TEST_CASE("test_nails_zone_without_nail_has_no_nail_in_shape_reason", "[placement][nails]") {
+TEST_CASE("test_nails_nailing_area_without_nail_has_no_nail_in_shape_reason",
+          "[placement][nails]") {
     CHECK(std::string(placement::refusal_token(placement::RefusalCode::kNoNailInShape)) == "no_nail_in_shape");
     // The vector run gives this reason without its final period (core/src/path/job.cpp, checked end to end by
     // test_vector_run.cpp). The table text keeps the period of spec 010.

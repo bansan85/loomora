@@ -1,27 +1,35 @@
-// Nails at the singular points of the picture (spec 008, US1 to US4; research R2 to R10): the placement
-// "Along the singular points of the image" (kEdge) run through place(), the selection, the binarisation and the
-// Otsu default of singular.hpp, the default threshold of loomora_placement.h, and the adjusted luminance of
-// loomora_image.h. The fixtures are built in code (no image file). The picture type is not inferred from the
-// luminance raster: each fixture sets picture_type in its params (FR-002, stored with the picture). The Solid
-// fixtures use solid_shapes with the pure values 0 and 255; the Photograph fixtures use photograph with grey levels
-// (40, 100, 128, 200), and so does every grey picture, uniform ones included.
+// Nails at the singular points of the picture (spec 008, US1 to US4; research R2 to R10): the
+// placement "Along the singular points of the image" (kEdge) run through place(), the selection,
+// the binarisation and the Otsu default of singular.hpp, the default threshold of
+// loomora_placement.h, and the adjusted luminance of loomora_image.h. The fixtures are built in
+// code (no image file). The picture type is not inferred from the luminance raster: each fixture
+// sets picture_type in its params (FR-002, stored with the picture). The Solid fixtures use
+// solid_shapes with the pure values 0 and 255; the Photograph fixtures use photograph with grey
+// levels (40, 100, 128, 200), and so does every grey picture, uniform ones included.
 //
-// Internal interface assumed by these tests (declared by the implementation, tasks T008 to T010, T014, T017c):
+// Internal interface assumed by these tests (declared by the implementation, tasks T008 to T010,
+// T014, T017c):
 //   core/src/placement/singular.hpp:
-//     struct SingularPoint { std::int64_t x_um; std::int64_t y_um; std::int64_t strength; std::uint32_t source; };
-//     std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates,
-//                                                std::int64_t min_distance_um, std::uint32_t count);
-//         sorts by strength (largest first), ties by y_um then x_um; keeps a candidate when its squared
-//         distance to every kept point is at least the squared minimum distance; stops at count.
+//     struct SingularPoint { std::int64_t x_um; std::int64_t y_um; std::int64_t strength;
+//     std::uint32_t source; }; std::vector<SingularPoint>
+//     select_singular(std::vector<SingularPoint> candidates,
+//                                                std::int64_t min_distance_um, std::uint32_t
+//                                                count);
+//         sorts by strength (largest first), ties by y_um then x_um; keeps a candidate when its
+//         squared distance to every kept point is at least the squared minimum distance; stops at
+//         count.
 //     std::uint32_t otsu_threshold(const std::vector<std::uint8_t> &luma);
-//     std::vector<std::uint8_t> binarize(const std::vector<std::uint8_t> &luma, std::uint32_t threshold);
+//     std::vector<std::uint8_t> binarize(const std::vector<std::uint8_t> &luma, std::uint32_t
+//     threshold);
 //         255 where luma >= threshold, 0 elsewhere (the convention of LOOMORA_IMAGE_ADJ_THRESHOLD).
 //   core/src/placement/params.hpp:
-//     Params gains: bool has_black_white_threshold; std::uint32_t black_white_threshold; (edge only)
-//     Targets zones_of(Placement placement);
+//     Params gains: bool has_black_white_threshold; std::uint32_t black_white_threshold; (edge
+//     only) Targets nailing_areas_of(Placement placement);
 //   core/src/placement/placement.hpp:
-//     Reason gains kNoSingular (reason no_singular); Report gains placed_singular and placed_outline (FR-009).
-//   core/include/loomora_placement.h: uint32_t loomora_placement_default_threshold(const uint8_t *rgba,
+//     Reason gains kNoSingular (reason no_singular); Report gains placed_singular and
+//     placed_outline (FR-009).
+//   core/include/loomora_placement.h: uint32_t loomora_placement_default_threshold(const uint8_t
+//   *rgba,
 //     int32_t width, int32_t height) (T017d).
 #include <catch2/catch.hpp>
 
@@ -195,9 +203,9 @@ Geometry geometry_of(const Raster &raster, double layout_mm) {
     return g;
 }
 
-// Parameters of the singular-point placement: all three zones (the zones of kEdge), the picture type given by the
-// caller (picture_type of params_json), the Sobel detector, which the Solid shapes do not use, and the Otsu threshold
-// of the fill outline (no threshold member).
+// Parameters of the singular-point placement: all three nailing areas (the nailing areas of kEdge),
+// the picture type given by the caller (picture_type of params_json), the Sobel detector, which the
+// Solid shapes do not use, and the Otsu threshold of the fill outline (no threshold member).
 Params singular_params(std::uint32_t count, placement::PictureType picture_type, double min_distance_mm = 1.0) {
     Params p = Params();
     p.frame = 1;
@@ -727,14 +735,15 @@ TEST_CASE("singular: no nail lies inside an exclusion zone that holds singular p
     CHECK(has_nail_at(result, 7.0, 7.0, kCornerTol));
 }
 
-TEST_CASE("singular: singular points outside the layout are not moved and give outside_zone (US3.2)",
+TEST_CASE("singular: singular points outside the layout are not moved and give "
+          "outside_nailing_area (US3.2)",
           "[placement][singular]") {
     // The layout is a square of half side 6 mm: the black square of 8 to 10 mm lies outside it entirely.
     const Raster outside = raster_of(box(8, 8, 10, 10), kSolidSide, 0, 255);
     const Result none = run(singular_params(4, placement::kSolidShapes), geometry_of(outside, 6.0));
     CHECK(none.nails.empty());
     CHECK(none.report.placed == 0u);
-    CHECK(none.report.reason == placement::kOutsideZone);
+    CHECK(none.report.reason == placement::kOutsideNailingArea);
 
     // A square whose corner (2, 2) lies inside the layout: that corner keeps its place, nothing is moved onto
     // the contour, and every nail is inside the layout.

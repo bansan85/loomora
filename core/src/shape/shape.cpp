@@ -520,12 +520,12 @@ std::vector<Point> resolve(const Spec &spec, const std::string &prefix) {
     return p;
 }
 
-std::vector<Point> resolve_zone(const Value &object, const std::string &prefix) {
+std::vector<Point> resolve_nailing_area(const Value &object, const std::string &prefix) {
     return resolve(parse_spec(object, prefix), prefix);
 }
 
-std::vector<Point> resolve_zone_frame(const Value &object, const std::string &prefix) {
-    std::vector<Point> p = resolve_zone(object, prefix);
+std::vector<Point> resolve_nailing_area_frame(const Value &object, const std::string &prefix) {
+    std::vector<Point> p = resolve_nailing_area(object, prefix);
     for (std::size_t i = 0; i < p.size(); ++i)
         p[i].y = 0.0 - p[i].y; // + 0.0 of the subtraction: no negative zero (as the offsets of the placement)
     return p;

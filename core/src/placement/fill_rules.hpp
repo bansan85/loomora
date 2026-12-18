@@ -14,8 +14,9 @@ enum class PictureKind {
     kNone         // no picture
 };
 
-// The fill of a compute_nails object (spec 011, fixed names A). The grid is the mesh without contours, so kGrid is
-// zone only. kMeshContours is the mesh with contours, the grid following the contours.
+// The fill of a compute_nails object (spec 011, fixed names A). The grid is the mesh without
+// contours, so kGrid is nailing area only. kMeshContours is the mesh with contours, the grid
+// following the contours.
 enum class FillKind {
     kOutline,
     kGrid,

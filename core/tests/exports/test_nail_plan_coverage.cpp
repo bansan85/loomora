@@ -1,8 +1,9 @@
-// Nail plan coverage (spec 013, T011 step 1): the nails that loomora_placement_run places in a zone lie inside the
-// outline that loomora_export_nail_template writes for the same zone. The plan writes the zone in the frame of the
-// nails: the polyline of loomora_shape_resolve with y negated, as the core resolves it for both calls. A nail on the
+// Nail plan coverage (spec 013, T011 step 1): the nails that loomora_placement_run places in a
+// nailing area lie inside the outline that loomora_export_nail_template writes for the same nailing
+// area. The plan writes the nailing area in the frame of the nails: the polyline of
+// loomora_shape_resolve with y negated, as the core resolves it for both calls. A nail on the
 // contour counts as inside when it lies within kBoundaryToleranceMm of the boundary, the rule of
-// test_zone_nails_inside_outline.cpp. Public C API only. Tagged [exports].
+// test_nailing_area_nails_inside_outline.cpp. Public C API only. Tagged [exports].
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -20,8 +21,8 @@ namespace {
 
 const double kBoundaryToleranceMm = 0.05;
 const double kCaptionSizePt = 7.0; // the caption of the template, 7 pt (pdf_template.cpp)
-// The frame of basic_project: a 500 mm square centred on the origin. It is the outline of the placement, and each
-// zone of the tests lies inside it.
+// The frame of basic_project: a 500 mm square centred on the origin. It is the outline of the
+// placement, and each nailing area of the tests lies inside it.
 const double kFrameMm = 500.0;
 
 struct Pt {
@@ -30,22 +31,22 @@ struct Pt {
 };
 
 // A regular shape: a regular pentagon of 200 mm.
-std::string regular_zone() {
+std::string regular_nailing_area() {
     return "{\"shape\":\"regular_polygon\",\"sides\":5,\"width_mm\":200,\"height_mm\":200}";
 }
 
 // A free shape: an L of 60 by 80 mm, drawn at its own size (no width_mm and no height_mm).
-std::string free_zone() {
+std::string free_nailing_area() {
     return "{\"shape\":\"free\",\"polyline\":[[0,0],[60,0],[60,20],[20,20],[20,80],[0,80]]}";
 }
 
-// The outline of the zone in the frame of the nails: the polyline of loomora_shape_resolve with y negated, because
-// the placement frame has y up. The last point is not repeated.
-std::vector<Pt> plan_outline(const std::string &zone) {
+// The outline of the nailing area in the frame of the nails: the polyline of loomora_shape_resolve
+// with y negated, because the placement frame has y up. The last point is not repeated.
+std::vector<Pt> plan_outline(const std::string &nailing_area) {
     size_t count = 0;
-    REQUIRE(loomora_shape_resolve(zone.c_str(), NULL, 0, &count) == LOOMORA_ERR_CAPACITY);
+    REQUIRE(loomora_shape_resolve(nailing_area.c_str(), NULL, 0, &count) == LOOMORA_ERR_CAPACITY);
     std::vector<double> xy(2 * count, 0.0);
-    REQUIRE(loomora_shape_resolve(zone.c_str(), &xy[0], count, &count) == 0);
+    REQUIRE(loomora_shape_resolve(nailing_area.c_str(), &xy[0], count, &count) == 0);
     std::vector<Pt> outline(count);
     for (std::size_t i = 0; i < count; ++i) {
         outline[i].x = xy[2 * i];
@@ -91,14 +92,16 @@ bool inside_or_on_outline(const std::vector<Pt> &poly, double px, double py) {
     return false;
 }
 
-// The parameters of an outline placement of 100 nails on the frame and the layout, with the zone as the "shape"
-// member: the placement resolves it as the zone of the layout.
-std::string placement_json(uint32_t frame, uint32_t layout, const std::string &zone) {
+// The parameters of an outline placement of 100 nails on the frame and the layout, with the nailing
+// area as the "shape" member: the placement resolves it as the nailing area of the layout.
+std::string placement_json(uint32_t frame, uint32_t layout, const std::string &nailing_area) {
     return "{\"frame\":" + basic_project::num(frame) + ",\"layout\":" + basic_project::num(layout) +
-           ",\"placement\":\"outline\",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false},"
-           "\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Zone\",\"min_distance_mm\":2,"
+           ",\"placement\":\"outline\",\"targets\":{\"outer\":true,\"exclusions\":false,"
+           "\"interior\":false},"
+           "\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Nailing "
+           "area\",\"min_distance_mm\":2,"
            "\"nail_diameter_mm\":2,\"shape\":" +
-           zone + "}";
+           nailing_area + "}";
 }
 
 // Closes the editor when the scope ends, also when a REQUIRE fails.
@@ -135,9 +138,9 @@ int32_t collect_sheets(void *user, const uint8_t *data, size_t len) {
     return 0;
 }
 
-// Places the nails of `zone` on the frame, writes their plan with the same zone, and checks each placed nail
-// against the outline of the zone.
-void check_plan_nails_inside(const std::string &zone) {
+// Places the nails of `nailing_area` on the frame, writes their plan with the same nailing area,
+// and checks each placed nail against the outline of the nailing area.
+void check_plan_nails_inside(const std::string &nailing_area) {
     loomora_editor *editor = NULL;
     REQUIRE(basic_project::create(&editor) == 0);
     EditorGuard editor_guard(editor);
@@ -147,7 +150,7 @@ void check_plan_nails_inside(const std::string &zone) {
 
     const double half = kFrameMm / 2.0;
     const loomora_point support[4] = {{-half, -half}, {half, -half}, {half, half}, {-half, half}};
-    const std::string json = placement_json(frame, layout, zone);
+    const std::string json = placement_json(frame, layout, nailing_area);
     loomora_placement_input in = loomora_placement_input(); // zeroed first
     in.params_json = json.c_str();
     in.width_mm = kFrameMm;
@@ -168,8 +171,8 @@ void check_plan_nails_inside(const std::string &zone) {
     std::vector<loomora_nail> nails(static_cast<std::size_t>(count));
     REQUIRE(loomora_placement_read(handle, &nails[0], nails.size()) == count);
 
-    // The plan of the same nails in the same zone. The options are those the Nails page passes (A4, margin 5 mm,
-    // overlap 10 mm, scale 100). With a shape the box size is not read.
+    // The plan of the same nails in the same nailing area. The options are those the Nails page
+    // passes (A4, margin 5 mm, overlap 10 mm, scale 100). With a shape the box size is not read.
     loomora_pdf_template_options options = loomora_pdf_template_options(); // zeroed first
     options.width_mm = kFrameMm;
     options.height_mm = kFrameMm;
@@ -180,12 +183,12 @@ void check_plan_nails_inside(const std::string &zone) {
     loomora_nail_template_input plan = loomora_nail_template_input(); // zeroed first
     plan.nails = &nails[0];
     plan.nail_count = nails.size();
-    plan.shape_json = zone.c_str();
+    plan.shape_json = nailing_area.c_str();
     Sheets sheets;
     REQUIRE(loomora_export_nail_template(&options, &plan, collect_sheets, &sheets, NULL) == 0);
     REQUIRE(sheets.bytes.compare(0, 8, "%PDF-1.4") == 0);
 
-    const std::vector<Pt> outline = plan_outline(zone);
+    const std::vector<Pt> outline = plan_outline(nailing_area);
     REQUIRE(outline.size() >= 3);
     for (std::size_t i = 0; i < nails.size(); ++i) {
         INFO("nail " << nails[i].id << " at " << nails[i].x << ", " << nails[i].y);
@@ -201,8 +204,9 @@ std::size_t occurrences(const std::string &text, const std::string &needle) {
     return n;
 }
 
-// The bytes of the nail plan of a box of width_mm by height_mm on `page`, with one nail at the origin and no zone.
-// The margin and the overlap are those the Nails page passes (5 mm and 10 mm), the scale is 100.
+// The bytes of the nail plan of a box of width_mm by height_mm on `page`, with one nail at the
+// origin and no nailing area. The margin and the overlap are those the Nails page passes (5 mm and
+// 10 mm), the scale is 100.
 std::string plan_bytes(int32_t page, double width_mm, double height_mm) {
     loomora_pdf_template_options options = loomora_pdf_template_options(); // zeroed first
     options.width_mm = width_mm;
@@ -267,9 +271,9 @@ TEST_CASE("exports.nail_plan_caption_names_tile_row_and_column", "[exports]") {
 }
 
 TEST_CASE("exports.nail_plan_nails_inside_outline.regular_shape", "[exports]") {
-    check_plan_nails_inside(regular_zone());
+    check_plan_nails_inside(regular_nailing_area());
 }
 
 TEST_CASE("exports.nail_plan_nails_inside_outline.free_shape", "[exports]") {
-    check_plan_nails_inside(free_zone());
+    check_plan_nails_inside(free_nailing_area());
 }

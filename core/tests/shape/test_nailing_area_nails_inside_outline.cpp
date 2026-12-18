@@ -1,9 +1,10 @@
-// Nails inside the zone (spec 012, SC-007, research R1): for each of the eleven zone shapes, a run of the outline
-// placement with the zone as the "shape" member of params_json places every nail inside the outline of the zone. The
-// zone outline is the one of loomora_shape_resolve with y negated, because the placement frame has y up (the core
-// does the same in resolve_zone_frame). The placement puts its nails on the contour, so a nail counts as inside when it
-// lies in the outline or within 0.05 mm of its boundary. Through loomora_placement_run and the public C API only.
-// Tagged [shape][zone][nails].
+// Nails inside the nailing area (spec 012, SC-007, research R1): for each of the eleven nailing
+// area shapes, a run of the outline placement with the nailing area as the "shape" member of
+// params_json places every nail inside the outline of the nailing area. The nailing area outline is
+// the one of loomora_shape_resolve with y negated, because the placement frame has y up (the core
+// does the same in resolve_nailing_area_frame). The placement puts its nails on the contour, so a
+// nail counts as inside when it lies in the outline or within 0.05 mm of its boundary. Through
+// loomora_placement_run and the public C API only. Tagged [shape][nailing-area][nails].
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -27,15 +28,16 @@ struct Pt {
     double y;
 };
 
-// The parameters of a zone shape of the default 200 mm size. A free silhouette takes its own polyline.
+// The parameters of a nailing area shape of the default 200 mm size. A free silhouette takes its
+// own polyline.
 std::string shape_params(const std::string &token) {
     if (token == "free")
         return "{\"shape\":\"free\",\"polyline\":[[0,0],[60,0],[60,20],[20,20],[20,80],[0,80]]}";
     return "{\"shape\":\"" + token + "\",\"width_mm\":200,\"height_mm\":200}";
 }
 
-// The outline of the zone in the placement frame: the resolved polyline with y negated.
-std::vector<Pt> zone_outline(const std::string &params) {
+// The outline of the nailing area in the placement frame: the resolved polyline with y negated.
+std::vector<Pt> nailing_area_outline(const std::string &params) {
     size_t count = 0;
     REQUIRE(loomora_shape_resolve(params.c_str(), NULL, 0, &count) == LOOMORA_ERR_CAPACITY);
     std::vector<double> xy(2 * count, 0.0);
@@ -86,12 +88,16 @@ bool inside_or_on_outline(const std::vector<Pt> &poly, double px, double py) {
     return false;
 }
 
-// Parameters of an outline placement of 100 nails on `frame` and `layout`, zoned by the shape object `zone`.
-std::string placement_params(uint32_t frame, uint32_t layout, const std::string &zone) {
+// Parameters of an outline placement of 100 nails on `frame` and `layout`, with the nailing area
+// `nailing_area` given as shape object.
+std::string placement_params(uint32_t frame, uint32_t layout, const std::string &nailing_area) {
     return "{\"frame\":" + basic_project::num(frame) + ",\"layout\":" + basic_project::num(layout) +
-           ",\"placement\":\"outline\",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false},"
-           "\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Zone\",\"min_distance_mm\":2,"
-           "\"nail_diameter_mm\":2,\"shape\":" + zone + "}";
+           ",\"placement\":\"outline\",\"targets\":{\"outer\":true,\"exclusions\":false,"
+           "\"interior\":false},"
+           "\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Nailing "
+           "area\",\"min_distance_mm\":2,"
+           "\"nail_diameter_mm\":2,\"shape\":" +
+           nailing_area + "}";
 }
 
 struct Fixture {
@@ -124,14 +130,16 @@ class HandleGuard {
 
 } // namespace
 
-TEST_CASE("test_zone_nails_stay_inside_each_of_the_eleven_shapes", "[shape][zone][nails]") {
+TEST_CASE("test_nailing_area_nails_stay_inside_each_of_the_eleven_shapes",
+          "[shape][nailing-area][nails]") {
     Fixture f;
-    // The support of basic_project is a 500 mm square, centred on the origin, larger than every zone.
+    // The support of basic_project is a 500 mm square, centred on the origin, larger than every
+    // nailing area.
     const loomora_point support[4] = {{-250.0, -250.0}, {250.0, -250.0}, {250.0, 250.0}, {-250.0, 250.0}};
     for (std::size_t k = 0; k < 11; ++k) {
-        INFO("zone " << kTokens[k]);
-        const std::string zone = shape_params(kTokens[k]);
-        const std::string json = placement_params(f.frame, f.layout, zone);
+        INFO("nailing area " << kTokens[k]);
+        const std::string nailing_area = shape_params(kTokens[k]);
+        const std::string json = placement_params(f.frame, f.layout, nailing_area);
         loomora_placement_input in = loomora_placement_input();
         in.params_json = json.c_str();
         in.width_mm = 500.0;
@@ -147,7 +155,7 @@ TEST_CASE("test_zone_nails_stay_inside_each_of_the_eleven_shapes", "[shape][zone
         REQUIRE(rc == 0);
         HandleGuard guard(handle);
 
-        const std::vector<Pt> outline = zone_outline(zone);
+        const std::vector<Pt> outline = nailing_area_outline(nailing_area);
         const int64_t n = loomora_placement_count(handle);
         REQUIRE(n > 0);
         std::vector<loomora_nail> nails(static_cast<std::size_t>(n));

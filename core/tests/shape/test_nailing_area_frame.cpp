@@ -1,6 +1,7 @@
-// The zone of a layout in the frame of the nails (shape.hpp, resolve_zone_frame): the outline of resolve_zone with
-// its y negated. The outline is written y downwards, the frame of the placement and of the nails has y up; a zone
-// taken without the change lies mirrored over the picture (the nails follow the mirror image).
+// The nailing area of a layout in the frame of the nails (shape.hpp, resolve_nailing_area_frame):
+// the outline of resolve_nailing_area with its y negated. The outline is written y downwards, the
+// frame of the placement and of the nails has y up; a nailing area taken without the change lies
+// mirrored over the picture (the nails follow the mirror image).
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -14,13 +15,13 @@
 
 namespace shape = loomora::shape;
 
-TEST_CASE("shape.zone_frame_is_the_outline_with_y_up", "[shape][zone]") {
+TEST_CASE("shape.nailing_area_frame_is_the_outline_with_y_up", "[shape][nailing-area]") {
     // A heart is not symmetric about the horizontal axis: its tip is the lowest point on the screen (largest y).
     const char *json = "{\"shape\":\"heart\",\"width_mm\":200,\"height_mm\":160}";
     rapidjson::Document doc;
     shape::parse_text(json, std::strlen(json), doc);
-    const std::vector<shape::Point> down = shape::resolve_zone(doc, std::string());
-    const std::vector<shape::Point> up = shape::resolve_zone_frame(doc, std::string());
+    const std::vector<shape::Point> down = shape::resolve_nailing_area(doc, std::string());
+    const std::vector<shape::Point> up = shape::resolve_nailing_area_frame(doc, std::string());
     REQUIRE(down.size() >= 3);
     REQUIRE(up.size() == down.size());
 
@@ -31,8 +32,8 @@ TEST_CASE("shape.zone_frame_is_the_outline_with_y_up", "[shape][zone]") {
         if (down[i].y > down[tip].y)
             tip = i;
     }
-    // The tip is the lowest point of the outline in the shape (largest y) and the lowest point of the zone, which
-    // is the one with the smallest y, in the frame.
+    // The tip is the lowest point of the outline in the shape (largest y) and the lowest point of
+    // the nailing area, which is the one with the smallest y, in the frame.
     CHECK(down[tip].y > 0.0);
     CHECK(up[tip].y < 0.0);
     std::size_t lowest = 0;

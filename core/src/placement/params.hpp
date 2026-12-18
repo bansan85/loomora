@@ -25,7 +25,8 @@ enum MeshMethod { kAdaptiveGrid = 0, kDelaunayTriangulation = 1 };
 // UI as picture_type. It decides the detection; nothing infers it from the raster.
 enum PictureType { kSolidShapes = 0, kPhotograph = 1 };
 
-// The target zones of a placement (spec 008, FR-012). Filled by zones_of, never read from the file.
+// The target nailing areas of a placement (spec 008, FR-012). Filled by nailing_areas_of, never
+// read from the file.
 struct Targets {
     bool outer;
     bool exclusions;
@@ -63,21 +64,23 @@ struct Params {
     double min_distance_mm;                      // greater than 0, at most 1000
     double nail_diameter_mm;                     // greater than 0, at most 100
     std::uint32_t max_nails;                     // the layout's maximum (1 to 100000), 0 when it has none
-    std::vector<std::pair<double, double> > zone; // the layout's zone (closed polygon, x y), empty when it has none
+    std::vector<std::pair<double, double>>
+        nailing_area; // the layout's nailing area (closed polygon, x y), empty when it has none
     double offset_x_mm;                           // composition_offset_mm[0], any finite value, 0 when absent
     double offset_y_mm;                           // composition_offset_mm[1], any finite value, 0 when absent
 };
 
-// The zones of a placement (FR-012): outline takes the outer and exclusion contours; edge, density and mesh
-// take the outer, exclusion and interior zones. Params.targets is filled from it.
-Targets zones_of(Placement placement);
+// The nailing areas of a placement (FR-012): outline takes the outer and exclusion contours; edge,
+// density and mesh take the outer, exclusion and interior nailing areas. Params.targets is filled
+// from it.
+Targets nailing_areas_of(Placement placement);
 
 // True when the mesh takes the contours of the solid shape (ADR 0036): for a solid shape picture, unless mesh.contours is
 // given false; never for a photograph, or when the picture type is not in params_json. Only the mesh placement reads it.
 bool contours_on(const Params &params);
 
-// True when the placement needs a picture: edge, density, and a mesh with contours (contours_on). The outline and the
-// mesh without contours (the zone-only grid) run without one.
+// True when the placement needs a picture: edge, density, and a mesh with contours (contours_on).
+// The outline and the mesh without contours (the nailing-area-only grid) run without one.
 bool needs_picture(const Params &params);
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.

@@ -16,7 +16,8 @@ using loomora::placement::closed_arc_length;
 using loomora::placement::point_in_polygon;
 using loomora::placement::round_to_um;
 
-TEST_CASE("the outline of the support is clipped to the zone of the layout", "[placement][geometry]") {
+TEST_CASE("the outline of the support is clipped to the nailing area of the layout",
+          "[placement][geometry]") {
     loomora::placement::Geometry g;
     g.width_mm = 200.0;
     g.height_mm = 200.0;
@@ -24,7 +25,7 @@ TEST_CASE("the outline of the support is clipped to the zone of the layout", "[p
     g.centre_y_mm = 0.0;
     g.outline = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
     loomora::placement::Params p = loomora::placement::Params();
-    p.zone = {{-50.0, -50.0}, {50.0, -50.0}, {50.0, 50.0}, {-50.0, 50.0}};
+    p.nailing_area = {{-50.0, -50.0}, {50.0, -50.0}, {50.0, 50.0}, {-50.0, 50.0}};
     const loomora::placement::Geometry moved = loomora::placement::geometry_at_offset(g, p);
     REQUIRE(moved.outline.size() == 4);
     for (std::size_t i = 0; i < moved.outline.size(); ++i) {

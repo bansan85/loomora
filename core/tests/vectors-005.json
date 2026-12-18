@@ -1,6 +1,6 @@
 {
   "generator": "tools/gen_placement_vectors.py (do not edit by hand: run the generator)",
-  "description": "Reference vectors of the placement module (spec 005, research R4 to R7): PRNG, integer Gaussian and Sobel, Canny on 16 x 16, outline positions, zone allocation. Integer and exact rational arithmetic only.",
+  "description": "Reference vectors of the placement module (spec 005, research R4 to R7): PRNG, integer Gaussian and Sobel, Canny on 16 x 16, outline positions, nailing area allocation. Integer and exact rational arithmetic only.",
   "conventions": {
     "units": "positions in micrometres (0.001 mm), integers; frame of spec 002: origin at the centre of the bounding box, X right, Y up",
     "prng": "SplitMix64 (gamma 0x9E3779B97F4A7C15) gives the four words of the xoshiro256** state",
@@ -9,7 +9,7 @@
     "canny": "non-maximum suppression on m > 0; sector horizontal if 2|gy| < |gx|, vertical if 2|gx| < |gy|, else diagonal by the sign of gx*gy; a pixel is kept when m >= the neighbour at -d and m > the neighbour at +d; a neighbour outside the picture is 0; hysteresis: candidates m >= low, strong m >= high, 8-connected growth from the strong pixels; output 255 for an edge, 0 otherwise",
     "outline_arc": "nail k at arc length (k + 1/2) L / n; a vertex belongs to the edge it starts",
     "outline_quantile": "sampling step min(d_min, nail diameter) // 10 um, raised when the sample count would exceed 1000000; sample j at arc length j step, mass rho_j = (51 + 2 w_j) / 510 on [j step, (j + 1) step); w_j = max of the floored Sobel strength of the blurred picture, 0 below 16) within Euclidean distance 2 px of the pixel of the sample point; the raster covers the bounding box of the outline; a point maps to the cell that contains it, row 0 at the top edge, clamped to the raster; pixels outside the raster are not counted",
-    "zones": "largest remainder, then the caps floor(length / d_min); the excess is dropped, not redistributed, so the count placed may be lower than requested (owner decision 7; R5 does not state the cap rule)",
+    "nailing_areas": "largest remainder, then the caps floor(length / d_min); the excess is dropped, not redistributed, so the count placed may be lower than requested (owner decision 7; R5 does not state the cap rule)",
     "density": "expected count = mean_rho x length in mm / d_min for a contour, mean_rho x area in mm2 / d_min^2 for the interior (R7, owner correction B; mean_rho is an input of each case); the shares are the expected counts; then the same largest remainder, caps and drop"
   },
   "prng": {
@@ -889,14 +889,14 @@
       }
     ]
   },
-  "zone_allocation": {
-    "rule": "allocation = largest remainder of count * share / sum(share), ties by zone index; then each contour is capped at floor(length / d_min); the excess is dropped, not redistributed, so the count placed may be lower than the count requested",
+  "nailing_area_allocation": {
+    "rule": "allocation = largest remainder of count * share / sum(share), ties by nailing area index; then each contour is capped at floor(length / d_min); the excess is dropped, not redistributed, so the count placed may be lower than the count requested",
     "cases": [
       {
         "name": "outer_and_two_exclusions",
         "count": 10,
         "d_min_um": null,
-        "zones": [
+        "nailing_areas": [
           {
             "share": 16000,
             "length_um": 16000,
@@ -923,7 +923,7 @@
         "name": "outer_and_two_exclusions_capped",
         "count": 10,
         "d_min_um": 3000,
-        "zones": [
+        "nailing_areas": [
           {
             "share": 16000,
             "length_um": 16000,
@@ -950,7 +950,7 @@
         "name": "equal_lengths_ties_by_index",
         "count": 5,
         "d_min_um": null,
-        "zones": [
+        "nailing_areas": [
           {
             "share": 1000,
             "length_um": 1000,
@@ -977,7 +977,7 @@
         "name": "cap_binds_excess_dropped",
         "count": 10,
         "d_min_um": 2000,
-        "zones": [
+        "nailing_areas": [
           {
             "share": 3000,
             "length_um": 3000,
@@ -996,10 +996,10 @@
         "placed_lower_than_requested": true
       },
       {
-        "name": "zero_length_zone",
+        "name": "zero_length_nailing_area",
         "count": 6,
         "d_min_um": 2000,
-        "zones": [
+        "nailing_areas": [
           {
             "share": 0,
             "length_um": 0,
@@ -1023,10 +1023,10 @@
         "placed_lower_than_requested": true
       },
       {
-        "name": "no_zone_selected",
+        "name": "no_nailing_area_selected",
         "count": 5,
         "d_min_um": null,
-        "zones": [
+        "nailing_areas": [
           {
             "share": 0,
             "length_um": 0,
@@ -1043,18 +1043,18 @@
         "excess_dropped": 0,
         "placed": 0,
         "placed_lower_than_requested": true,
-        "no_zone": true
+        "no_nailing_area": true
       }
     ]
   },
   "density_allocation": {
-    "rule": "mean_rho is an input of each zone (the mean of the density field over the zone). Expected count of a contour = mean_rho x length in mm / d_min (mm); of the interior = mean_rho x area in mm2 / d_min^2 (R7, owner correction B); the shares are the expected counts, then the largest remainder; a contour is capped at floor(length / d_min); the excess is dropped",
+    "rule": "mean_rho is an input of each nailing area (the mean of the density field over the nailing area). Expected count of a contour = mean_rho x length in mm / d_min (mm); of the interior = mean_rho x area in mm2 / d_min^2 (R7, owner correction B); the shares are the expected counts, then the largest remainder; a contour is capped at floor(length / d_min); the excess is dropped",
     "cases": [
       {
         "name": "contour_and_interior_mm",
         "count": 12,
         "d_min_um": 2000,
-        "zones": [
+        "nailing_areas": [
           {
             "kind": "contour",
             "input_um_or_um2": 16000,
@@ -1084,7 +1084,7 @@
         "name": "two_contours_and_interior_mm",
         "count": 12,
         "d_min_um": 2000,
-        "zones": [
+        "nailing_areas": [
           {
             "kind": "contour",
             "input_um_or_um2": 16000,

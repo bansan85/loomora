@@ -1,11 +1,11 @@
 // Four sections of the reference vectors (spec 005; written by tools/gen_placement_vectors.py to
-// core/tests/vectors-005.json) that no other test reads: outline_arc, zone_allocation,
+// core/tests/vectors-005.json) that no other test reads: outline_arc, nailing_area_allocation,
 // density_allocation and rounding. Each value is compared exactly with the core function that
 // produces it. Two kinds of value are not returned by any core function, so they are not compared
 // directly: the "expected" counts of the density section (only the shares they give are returned,
-// by contour_density_placement), and the caps of the zone section (the cap is applied inside the
-// placement; its effect on the count placed is checked). The inputs are rebuilt as the core takes
-// them: the contours as polygons, the densities as a field.
+// by contour_density_placement), and the caps of the nailing area section (the cap is applied
+// inside the placement; its effect on the count placed is checked). The inputs are rebuilt as the
+// core takes them: the contours as polygons, the densities as a field.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -33,7 +33,7 @@ using loomora::placement::DensityField;
 using loomora::placement::DensityHooks;
 using loomora::placement::FrameBox;
 using loomora::placement::Geometry;
-using loomora::placement::kNoZone;
+using loomora::placement::kNoNailingArea;
 using loomora::placement::kOutline;
 using loomora::placement::Params;
 using loomora::placement::place_on_contour;
@@ -145,11 +145,11 @@ TEST_CASE("outline_arc: the nails and the perimeters of the vector cases",
     }
 }
 
-TEST_CASE("zone_allocation: the shares, the caps and the placed counts of the vector cases",
+TEST_CASE("nailing_area_allocation: the shares, the caps and the placed counts of the vector cases",
           "[placement][vectors-005]") {
     rapidjson::Document doc;
     load_vectors(doc);
-    const rapidjson::Value &cases = doc["zone_allocation"]["cases"];
+    const rapidjson::Value &cases = doc["nailing_area_allocation"]["cases"];
     REQUIRE(cases.Size() == 6);
     for (rapidjson::SizeType c = 0; c < cases.Size(); ++c) {
         const rapidjson::Value &one = cases[c];
@@ -158,14 +158,14 @@ TEST_CASE("zone_allocation: the shares, the caps and the placed counts of the ve
         // No minimum distance (null): the density placement takes 1 micrometre, whose cap never
         // binds.
         const std::int64_t d_um = one["d_min_um"].IsNull() ? 1 : int_of(one["d_min_um"]);
-        const rapidjson::Value &zones = one["zones"];
-        REQUIRE(zones.IsArray());
+        const rapidjson::Value &nailing_areas = one["nailing_areas"];
+        REQUIRE(nailing_areas.IsArray());
 
         std::vector<std::int64_t> shares;
         std::vector<std::vector<Point>> contours;
-        for (rapidjson::SizeType z = 0; z < zones.Size(); ++z) {
-            const std::int64_t share = int_of(zones[z]["share"]);
-            const std::int64_t length = int_of(zones[z]["length_um"]);
+        for (rapidjson::SizeType z = 0; z < nailing_areas.Size(); ++z) {
+            const std::int64_t share = int_of(nailing_areas[z]["share"]);
+            const std::int64_t length = int_of(nailing_areas[z]["length_um"]);
             // The contour weight of the density placement is its length (rho 1 everywhere): the
             // vectors give the share equal to the length in every case, which this check states.
             REQUIRE(share == length);
@@ -175,14 +175,14 @@ TEST_CASE("zone_allocation: the shares, the caps and the placed counts of the ve
 
         const rapidjson::Value &before = one["allocation_before_cap"];
         const rapidjson::Value &after = one["allocation"];
-        REQUIRE(before.Size() == zones.Size());
-        REQUIRE(after.Size() == zones.Size());
+        REQUIRE(before.Size() == nailing_areas.Size());
+        REQUIRE(after.Size() == nailing_areas.Size());
 
         // Before the cap: the largest remainder of the count over the shares (outline.hpp).
         const std::vector<std::uint32_t> share_before = allocate_by_length(count, shares);
 
-        // After the cap: the contour zones of a uniform density (rho 1 in one cell covering all of
-        // them), with the same largest remainder and the cap floor(length / d_min) of
+        // After the cap: the contour nailing areas of a uniform density (rho 1 in one cell covering
+        // all of them), with the same largest remainder and the cap floor(length / d_min) of
         // contour_density_placement.
         DensityField field;
         field.width = 1;
@@ -195,13 +195,13 @@ TEST_CASE("zone_allocation: the shares, the caps and the placed counts of the ve
         std::vector<PointUm> kept;
         const ContourPlacement placement = contour_density_placement(
             field, frame, d_um, count, contours, 0.0, 0.0, accept_all(kept));
-        REQUIRE(placement.contours.size() == zones.Size());
+        REQUIRE(placement.contours.size() == nailing_areas.Size());
 
         std::int64_t before_total = 0;
         std::int64_t after_total = 0;
         std::int64_t placed_total = 0;
-        for (rapidjson::SizeType z = 0; z < zones.Size(); ++z) {
-            INFO("zone " << z);
+        for (rapidjson::SizeType z = 0; z < nailing_areas.Size(); ++z) {
+            INFO("nailing area " << z);
             REQUIRE(static_cast<std::int64_t>(share_before[z]) == int_of(before[z]));
             REQUIRE(static_cast<std::int64_t>(placement.contours[z].share) == int_of(before[z]));
             REQUIRE(static_cast<std::int64_t>(placement.contours[z].placed) == int_of(after[z]));
@@ -214,10 +214,11 @@ TEST_CASE("zone_allocation: the shares, the caps and the placed counts of the ve
         REQUIRE(one["placed_lower_than_requested"].GetBool() ==
                 (placed_total < static_cast<std::int64_t>(count)));
 
-        // A case with no zone selected. The zones of the outline placement are fixed by its type (FR-012: the
-        // outer contour and the exclusions), so no zone is selected only when none of them has a length: an
-        // empty outline and no exclusion give reason no_zone.
-        if (one.HasMember("no_zone") && one["no_zone"].GetBool()) {
+        // A case with no nailing area selected. The nailing areas of the outline placement are
+        // fixed by its type (FR-012: the outer contour and the exclusions), so no nailing area is
+        // selected only when none of them has a length: an empty outline and no exclusion give
+        // reason no_nailing_area.
+        if (one.HasMember("no_nailing_area") && one["no_nailing_area"].GetBool()) {
             Params params = Params();
             params.placement = kOutline;
             params.count = count;
@@ -232,7 +233,7 @@ TEST_CASE("zone_allocation: the shares, the caps and the placed counts of the ve
             geometry.outline.clear();
             const Result none = run_method(params, geometry, place_outline, NULL, NULL);
             REQUIRE_FALSE(none.cancelled);
-            REQUIRE(none.report.reason == kNoZone);
+            REQUIRE(none.report.reason == kNoNailingArea);
             REQUIRE(none.report.placed == 0u);
         }
     }
@@ -249,17 +250,17 @@ TEST_CASE("density_allocation: the shares, the caps and the placed counts of the
         INFO("case " << one["name"].GetString());
         const std::uint32_t count = static_cast<std::uint32_t>(int_of(one["count"]));
         const std::int64_t d_um = int_of(one["d_min_um"]);
-        const rapidjson::Value &zones = one["zones"];
-        REQUIRE(zones.IsArray());
-        REQUIRE(zones.Size() >= 2);
+        const rapidjson::Value &nailing_areas = one["nailing_areas"];
+        REQUIRE(nailing_areas.IsArray());
+        REQUIRE(nailing_areas.Size() >= 2);
 
-        // The contour zones come first, the interior zone last.
+        // The contour nailing areas come first, the interior nailing area last.
         std::size_t contour_count = 0;
-        for (rapidjson::SizeType z = 0; z < zones.Size(); ++z) {
-            if (std::string(zones[z]["kind"].GetString()) == "contour")
+        for (rapidjson::SizeType z = 0; z < nailing_areas.Size(); ++z) {
+            if (std::string(nailing_areas[z]["kind"].GetString()) == "contour")
                 ++contour_count;
         }
-        REQUIRE(contour_count + 1 == zones.Size());
+        REQUIRE(contour_count + 1 == nailing_areas.Size());
 
         // Each contour is a square in its own column (10 mm wide) of a one-row field, so that the
         // mean of rho along it is the mean_rho of the vector; the interior mean is passed as it is.
@@ -267,23 +268,23 @@ TEST_CASE("density_allocation: the shares, the caps and the placed counts of the
         std::vector<double> column_rho;
         double interior_area_mm2 = 0.0;
         double interior_mean_rho = 0.0;
-        for (rapidjson::SizeType z = 0; z < zones.Size(); ++z) {
-            const rapidjson::Value &zone = zones[z];
-            const std::string kind = zone["kind"].GetString();
-            const double mean = ratio_of(zone["mean_rho"]);
+        for (rapidjson::SizeType z = 0; z < nailing_areas.Size(); ++z) {
+            const rapidjson::Value &nailing_area = nailing_areas[z];
+            const std::string kind = nailing_area["kind"].GetString();
+            const double mean = ratio_of(nailing_area["mean_rho"]);
             if (kind == "contour") {
-                REQUIRE(std::string(zone["unit"].GetString()) == "mm");
+                REQUIRE(std::string(nailing_area["unit"].GetString()) == "mm");
                 const double length_mm =
-                    static_cast<double>(int_of(zone["input_um_or_um2"])) / 1000.0;
+                    static_cast<double>(int_of(nailing_area["input_um_or_um2"])) / 1000.0;
                 const double cx =
                     -5.0 * static_cast<double>(contour_count) + 10.0 * static_cast<double>(z) + 5.0;
                 contours.push_back(square_mm(cx, 0.0, length_mm / 4.0));
                 column_rho.push_back(mean);
             } else {
-                REQUIRE(z + 1 == zones.Size());
-                REQUIRE(std::string(zone["unit"].GetString()) == "mm2");
+                REQUIRE(z + 1 == nailing_areas.Size());
+                REQUIRE(std::string(nailing_area["unit"].GetString()) == "mm2");
                 interior_area_mm2 =
-                    static_cast<double>(int_of(zone["input_um_or_um2"])) / 1000000.0;
+                    static_cast<double>(int_of(nailing_area["input_um_or_um2"])) / 1000000.0;
                 interior_mean_rho = mean;
             }
         }
@@ -303,24 +304,26 @@ TEST_CASE("density_allocation: the shares, the caps and the placed counts of the
 
         const rapidjson::Value &before = one["allocation_before_cap"];
         const rapidjson::Value &after = one["allocation"];
-        REQUIRE(before.Size() == zones.Size());
-        REQUIRE(after.Size() == zones.Size());
+        REQUIRE(before.Size() == nailing_areas.Size());
+        REQUIRE(after.Size() == nailing_areas.Size());
         std::int64_t before_total = 0;
         std::int64_t after_total = 0;
         std::int64_t placed_total = 0;
         for (std::size_t i = 0; i < contour_count; ++i) {
             INFO("contour " << i);
-            const rapidjson::SizeType zone_index = static_cast<rapidjson::SizeType>(i);
-            REQUIRE(static_cast<std::int64_t>(placement.contours[i].share) == int_of(before[zone_index]));
-            REQUIRE(static_cast<std::int64_t>(placement.contours[i].placed) == int_of(after[zone_index]));
+            const rapidjson::SizeType nailing_area_index = static_cast<rapidjson::SizeType>(i);
+            REQUIRE(static_cast<std::int64_t>(placement.contours[i].share) ==
+                    int_of(before[nailing_area_index]));
+            REQUIRE(static_cast<std::int64_t>(placement.contours[i].placed) ==
+                    int_of(after[nailing_area_index]));
             placed_total += static_cast<std::int64_t>(placement.contours[i].placed);
         }
-        // The interior zone takes its share as it is: no cap and no nail placed here.
+        // The interior nailing area takes its share as it is: no cap and no nail placed here.
         const rapidjson::SizeType interior = static_cast<rapidjson::SizeType>(contour_count);
         REQUIRE(static_cast<std::int64_t>(placement.interior_share) == int_of(before[interior]));
         REQUIRE(static_cast<std::int64_t>(placement.interior_share) == int_of(after[interior]));
         placed_total += static_cast<std::int64_t>(placement.interior_share);
-        for (rapidjson::SizeType z = 0; z < zones.Size(); ++z) {
+        for (rapidjson::SizeType z = 0; z < nailing_areas.Size(); ++z) {
             before_total += int_of(before[z]);
             after_total += int_of(after[z]);
         }

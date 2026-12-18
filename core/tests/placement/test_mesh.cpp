@@ -284,8 +284,11 @@ TEST_CASE("the target size is s over the root of rho, capped at 4 s and floored 
     REQUIRE(target_size_um(-0.5, s) == 40000.0); // floored
 }
 
-TEST_CASE("a mesh inside a zone keeps to the zone and grows its spacing to fit the count", "[placement][mesh]") {
-    // A flat white picture over a 500 mm square support; the layout's zone is a circle of 100 mm radius.
+TEST_CASE(
+    "a mesh inside a nailing area keeps to the nailing area and grows its spacing to fit the count",
+    "[placement][mesh]") {
+    // A flat white picture over a 500 mm square support; the layout's nailing area is a circle of
+    // 100 mm radius.
     Geometry g = frame(500.0, 500.0, 0.0);
     g.raster.width = 8;
     g.raster.height = 8;
@@ -299,11 +302,12 @@ TEST_CASE("a mesh inside a zone keeps to the zone and grows its spacing to fit t
     const std::size_t sides = 64;
     for (std::size_t i = 0; i < sides; ++i) {
         const double angle = 2.0 * 3.14159265358979323846 * static_cast<double>(i) / static_cast<double>(sides);
-        p.zone.push_back(std::make_pair(100.0 * std::cos(angle), 100.0 * std::sin(angle)));
+        p.nailing_area.push_back(std::make_pair(100.0 * std::cos(angle), 100.0 * std::sin(angle)));
     }
     const loomora::placement::Result result = loomora::placement::place(p, g, nullptr, nullptr);
     REQUIRE_FALSE(result.cancelled);
-    // The count is the cap: the nails are those of the zone, about the requested number, and the spacing grew.
+    // The count is the cap: the nails are those of the nailing area, about the requested number,
+    // and the spacing grew.
     CHECK(result.nails.size() >= 30);
     CHECK(result.nails.size() <= 50);
     CHECK(result.report.spacing_um > 2000);
@@ -490,12 +494,12 @@ TEST_CASE("contour mode refuses a picture with no solid shape in the layout, in 
               }) == expected);
         CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), uniform_picture(), 10000); }) ==
               expected);
-        // A zone that holds no part of the shape is refused as well.
+        // A nailing area that holds no part of the shape is refused as well.
         loomora::placement::Params far = solid_mesh_params(method, true);
-        far.zone.push_back(std::make_pair(30.0, 30.0));
-        far.zone.push_back(std::make_pair(40.0, 30.0));
-        far.zone.push_back(std::make_pair(40.0, 40.0));
-        far.zone.push_back(std::make_pair(30.0, 40.0));
+        far.nailing_area.push_back(std::make_pair(30.0, 30.0));
+        far.nailing_area.push_back(std::make_pair(40.0, 30.0));
+        far.nailing_area.push_back(std::make_pair(40.0, 40.0));
+        far.nailing_area.push_back(std::make_pair(30.0, 40.0));
         CHECK(refusal_of([&]() { loomora::placement::mesh_placement(far, solid_square(), 10000, 1000, []() { return true; }); }) == expected);
         CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(far, solid_square(), 10000); }) == expected);
         // Without the contours the same picture is not refused: the mesh covers the layout, as before.

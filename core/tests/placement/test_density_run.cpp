@@ -1,6 +1,6 @@
-// The density placement through place() (spec 005, T051; research R7): the contour part and the interior part
-// wired into placement.cpp, the zones, the minimum distance, the reasons, and the determinism of a seed. Tagged
-// [density-run].
+// The density placement through place() (spec 005, T051; research R7): the contour part and the
+// interior part wired into placement.cpp, the nailing areas, the minimum distance, the reasons, and
+// the determinism of a seed. Tagged [density-run].
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -187,14 +187,14 @@ TEST_CASE("each density method keeps the minimum distance", "[density-run][place
     }
 }
 
-TEST_CASE("no selected zone gives reason no_zone", "[density-run][placement]") {
+TEST_CASE("no selected nailing area gives reason no_nailing_area", "[density-run][placement]") {
     Params p = density_params();
     p.targets.outer = false;
     p.targets.exclusions = false;
     p.targets.interior = false;
     const placement::Result r = placement::place(p, flat_geometry(128), NULL, NULL);
     REQUIRE(r.nails.empty());
-    REQUIRE(r.report.reason == placement::kNoZone);
+    REQUIRE(r.report.reason == placement::kNoNailingArea);
 }
 
 TEST_CASE("an interior covered by its exclusion zones gives reason no_room", "[density-run][placement]") {

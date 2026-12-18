@@ -430,7 +430,8 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     // The floored Sobel strength of the picture is the edge strength of the adaptive grid (decision D3). The
     // density field at 100 % is the darkness of the picture (research R8), for the sizes of the Delaunay mode.
     const bool adaptive = params.mesh_method == kAdaptiveGrid;
-    // Without a picture (the zone-only grid) the picture is one white pixel: no edge and a uniform field.
+    // Without a picture (the nailing-area-only grid) the picture is one white pixel: no edge and a
+    // uniform field.
     const Raster picture = blank_if_empty(geometry.raster);
     EdgeStrength edges;
     edges.width = picture.width;

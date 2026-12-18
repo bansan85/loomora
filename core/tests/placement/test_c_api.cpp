@@ -94,8 +94,8 @@ std::string edge_method(const std::string &detector, const std::string &low, con
            high + "}";
 }
 
-// A valid block for `placement`: 100 nails, a 2 mm minimum distance, the picture of the layout when the
-// placement needs one. The zones are those the rules accept for the placement.
+// A valid block for `placement`: 100 nails, a 2 mm minimum distance, the picture of the layout when
+// the placement needs one. The nailing areas are those the rules accept for the placement.
 Spec spec_for(const Fixture &f, const std::string &placement) {
     Spec s;
     s.placement = placement;
@@ -314,7 +314,8 @@ TEST_CASE("placement run: each placement with its picture gives a handle", "[pla
 }
 
 TEST_CASE("placement run: a picture-dependent fill writes no layout to the editor", "[placement][c_api]") {
-    // FR-009: the nails of a picture-dependent fill belong to its composition, so a run stores nothing in a zone.
+    // FR-009: the nails of a picture-dependent fill belong to its composition, so a run stores
+    // nothing in a nailing area.
     Fixture f;
     const char *placements[] = {"edge", "density", "mesh"};
     for (size_t i = 0; i < 3; ++i) {
@@ -328,8 +329,10 @@ TEST_CASE("placement run: a picture-dependent fill writes no layout to the edito
     }
 }
 
-TEST_CASE("nails import: an imported file is stored as a zone with fixed nails", "[placement][c_api][nails]") {
-    // FR-017: the nails of an imported file become the nails of a new zone, which holds them as zone-only nails.
+TEST_CASE("nails import: an imported file is stored as a nailing area with fixed nails",
+          "[placement][c_api][nails]") {
+    // FR-017: the nails of an imported file become the nails of a new nailing area, which holds
+    // them as nailing-area-only nails.
     Fixture f;
     const std::string csv = "id,label,x,y,diameter,kind\n0,East,100,0,2,boundary\n1,West,-100,0,2,boundary\n";
     loomora_nail_list *list = NULL;
@@ -362,7 +365,8 @@ TEST_CASE("nails import: an imported file is stored as a zone with fixed nails",
 
 TEST_CASE("placement run: edge and density without a picture are refused with field image",
           "[placement][c_api]") {
-    // A mesh without contours is the zone-only grid and needs no picture (test_grid_without_picture.cpp).
+    // A mesh without contours is the nailing-area-only grid and needs no picture
+    // (test_grid_without_picture.cpp).
     Fixture f;
     const char *placements[] = {"edge", "density"};
     for (size_t i = 0; i < 2; ++i) {
@@ -520,7 +524,8 @@ TEST_CASE("placement run: a name used by a layout of another frame of the projec
     Spec s = spec_for(f, "outline");
     s.frame = other;
     s.layout = chosen; // the layout of the second frame that the run replaces
-    s.name = "Circle 200"; // the layout of the first frame: the zone names are unique in the project (FR-028)
+    s.name = "Circle 200"; // the layout of the first frame: the nailing area names are unique in
+                           // the project (FR-028)
     Probe probe = {0, 0, 0};
     const Outcome o = run_call(f.editor, call_of(s), &probe);
     REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
@@ -760,7 +765,8 @@ TEST_CASE("placement run: the outline gives count, read and reason none, and the
 
 namespace {
 
-// The params of the outline call with extra members of the layout (its zone and its maximum) added at the end.
+// The params of the outline call with extra members of the layout (its nailing area and its
+// maximum) added at the end.
 Call call_with_limits(const Fixture &f, const std::string &extra) {
     Call c = call_of(spec_for(f, "outline"));
     const size_t end = c.json.rfind('}');
@@ -771,10 +777,10 @@ Call call_with_limits(const Fixture &f, const std::string &extra) {
 
 } // namespace
 
-TEST_CASE("placement run: the zone of the layout keeps the outline nails inside it",
+TEST_CASE("placement run: the nailing area of the layout keeps the outline nails inside it",
           "[placement][c_api]") {
     Fixture f;
-    // A zone that holds the whole 200 mm square: nothing is dropped.
+    // A nailing area that holds the whole 200 mm square: nothing is dropped.
     Outcome o = run_call(f.editor,
                          call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":300,\"height_mm\":300}"),
                          NULL);
@@ -783,8 +789,9 @@ TEST_CASE("placement run: the zone of the layout keeps the outline nails inside 
     expect_report(o.handle, 100);
     loomora_placement_free(o.handle);
 
-    // A zone that holds the left and right sides over 100 mm of height: the outline is clipped to the zone before the
-    // placement, so the 100 nails lie inside it and none is dropped (the placements keep to the zone of the layout).
+    // A nailing area that holds the left and right sides over 100 mm of height: the outline is
+    // clipped to the nailing area before the placement, so the 100 nails lie inside it and none is
+    // dropped (the placements keep to the nailing area of the layout).
     o = run_call(f.editor,
                  call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}"),
                  NULL);
@@ -851,7 +858,7 @@ TEST_CASE("placement read: count, read and report of a handle with nails", "[pla
     expect_report(h, kLineNails);
     rapidjson::Document doc;
     doc.Parse(report_text(h).c_str());
-    REQUIRE(doc["placed_per_zone"]["outer"].GetUint() == kLineNails);
+    REQUIRE(doc["placed_per_nailing_area"]["outer"].GetUint() == kLineNails);
 
     loomora_placement_free(h);
 }
@@ -941,7 +948,8 @@ TEST_CASE("check: has_picture 0 with edge or density is refused with image", "[p
         REQUIRE(field == "image");
     }
     REQUIRE(check_call(f.editor, render(spec_for(f, "outline")), 0, field, message) == 0);
-    // A mesh without contours is the zone-only grid and needs no picture (test_grid_without_picture.cpp).
+    // A mesh without contours is the nailing-area-only grid and needs no picture
+    // (test_grid_without_picture.cpp).
     REQUIRE(check_call(f.editor, render(spec_for(f, "mesh")), 0, field, message) == 0);
 }
 

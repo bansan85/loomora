@@ -36,8 +36,8 @@ struct TemplateNail {
     std::string number; // printed beside the circle at actual size. The caller checks its length and encoding
 };
 
-// The zone of a nail plan, in the frame of the nails: its outline and its name.
-struct TemplateZone {
+// The nailing area of a nail plan, in the frame of the nails: its outline and its name.
+struct TemplateNailingArea {
     // A closed polygon, mm at 100 %, its last point joining the first: at least 3 finite points, as the shape
     // resolver gives them. Empty: the box of the options, centred on the origin.
     std::vector<std::pair<double, double> > outline;
@@ -47,18 +47,20 @@ struct TemplateZone {
 // Called after each page with the pages written and the pages in all; returns false to stop the export.
 typedef std::function<bool(std::uint64_t done, std::uint64_t total)> TemplateProgress;
 
-// Writes the whole PDF 1.4 document through `sink`, with the box of the options as the outline and no zone name.
-// Throws format::FormatError: LOOMORA_ERR_INVALID for options out of range or a template of more than 10,000
-// pages, LOOMORA_ERR_INVALID_ITEM for a nail whose values are not finite or whose diameter is negative,
-// LOOMORA_ERR_CANCELLED when the sink or the progress callback stops the export. The bytes already handed to the
-// sink are not taken back.
+// Writes the whole PDF 1.4 document through `sink`, with the box of the options as the outline and
+// no nailing area name. Throws format::FormatError: LOOMORA_ERR_INVALID for options out of range or
+// a template of more than 10,000 pages, LOOMORA_ERR_INVALID_ITEM for a nail whose values are not
+// finite or whose diameter is negative, LOOMORA_ERR_CANCELLED when the sink or the progress
+// callback stops the export. The bytes already handed to the sink are not taken back.
 void write_pdf_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails, ByteSink &sink,
                         const TemplateProgress &progress);
 
-// Writes the nail plan: the same document with the outline of `zone` in place of the box, and its name as the
-// first caption line. The origin is the centre of the outline's box. Throws as write_pdf_template.
+// Writes the nail plan: the same document with the outline of `nailing_area` in place of the box,
+// and its name as the first caption line. The origin is the centre of the outline's box. Throws as
+// write_pdf_template.
 void write_nail_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails,
-                         const TemplateZone &zone, ByteSink &sink, const TemplateProgress &progress);
+                         const TemplateNailingArea &nailing_area, ByteSink &sink,
+                         const TemplateProgress &progress);
 
 } // namespace exports
 } // namespace loomora

@@ -236,7 +236,7 @@ TEST_CASE("outline placement: the layout, its nails and the parameters survive a
     REQUIRE(nails["frame"].GetUint() == frame);
     REQUIRE(nails["layout"].GetUint() == layout);
     REQUIRE(std::string(nails["placement"].GetString()) == "outline");
-    // No target zones are stored (ADR 0036, FR-013): the page writes no targets member.
+    // No target nailing areas are stored (ADR 0036, FR-013): the page writes no targets member.
     REQUIRE_FALSE(nails.HasMember("targets"));
     REQUIRE(nails["count"].GetUint() == kCount);
     REQUIRE(std::string(nails["seed"].GetString()) == kSeed);

@@ -850,11 +850,10 @@ ContourSamples sample_contour(const std::vector<Point> &polygon, const DensityFi
     return samples;
 }
 
-// Shares count between zones in proportion to their weights (research R5, largest remainder): zone i gets
-// the whole part of count * w_i / W, and the leftover nails go to the largest remainders, ties to the
-// lower index.
-// The weights and the remainders are doubles; the shares are integers. When W is not positive, no zone gets a
-// nail.
+// Shares count between nailing areas in proportion to their weights (research R5, largest
+// remainder): nailing area i gets the whole part of count * w_i / W, and the leftover nails go to
+// the largest remainders, ties to the lower index. The weights and the remainders are doubles; the
+// shares are integers. When W is not positive, no nailing area gets a nail.
 std::vector<std::uint32_t> allocate_by_weight(std::uint32_t count, const std::vector<double> &weights) {
     const std::size_t m = weights.size();
     std::vector<std::uint32_t> share(m, 0u);
@@ -892,15 +891,16 @@ std::vector<std::uint32_t> allocate_by_weight(std::uint32_t count, const std::ve
 // nail k sits at the mass (2k + 1) / (2n) of the total. The sample holding that mass is the last one whose
 // starting mass is at most the target, and the nail sits inside it after (target - cumulative) / rho
 // micrometres. Each nail is kept when hooks.accepts takes it, in order. Needs n >= 1 and a positive total.
-void place_contour_nails(const std::vector<Point> &polygon, const ContourSamples &samples, std::uint32_t n,
-                         const DensityHooks &hooks, ContourZoneResult &zone) {
+void place_contour_nails(const std::vector<Point> &polygon, const ContourSamples &samples,
+                         std::uint32_t n, const DensityHooks &hooks,
+                         ContourNailingAreaResult &nailing_area) {
     const double total = samples.cumulative.back();
     const ContourPath path = contour_path_of(polygon);
     ContourWalk walk(path);
     bool dropped = false;
     for (std::uint32_t k = 0; k < n; ++k) {
         if (!hooks.attempt()) {
-            zone.end = DensityEnd::kCancelled;
+            nailing_area.end = DensityEnd::kCancelled;
             return;
         }
         const double target =
@@ -928,12 +928,12 @@ void place_contour_nails(const std::vector<Point> &polygon, const ContourSamples
         nail.y = round_to_um(at.y);
         if (hooks.accepts(nail)) {
             hooks.add(nail);
-            zone.nails.push_back(nail);
+            nailing_area.nails.push_back(nail);
         } else {
             dropped = true;
         }
     }
-    zone.end = dropped ? DensityEnd::kMinDistance : DensityEnd::kCount;
+    nailing_area.end = dropped ? DensityEnd::kMinDistance : DensityEnd::kCount;
 }
 
 // The value, or zero when it is not positive (a NaN gives zero too).
@@ -955,18 +955,18 @@ ContourPlacement contour_density_placement(const DensityField &field, const Fram
                                            const DensityHooks &hooks) {
     const std::int64_t d = d_min_um < 1 ? 1 : d_min_um;
     const double d_mm = static_cast<double>(d) / 1000.0;
-    const std::size_t zones = contours.size();
+    const std::size_t nailing_areas = contours.size();
     const bool usable = field.width > 0 && field.height > 0 &&
                         field.rho.size() == static_cast<std::size_t>(field.width) * field.height &&
                         frame.width_mm > 0.0 && frame.height_mm > 0.0;
 
     // Expected counts (the weights of the shares) and caps: the contours in index order, then the interior.
-    std::vector<ContourSamples> samples(zones);
-    std::vector<std::int64_t> caps(zones, 0);
-    std::vector<double> weights(zones + 1, 0.0);
+    std::vector<ContourSamples> samples(nailing_areas);
+    std::vector<std::int64_t> caps(nailing_areas, 0);
+    std::vector<double> weights(nailing_areas + 1, 0.0);
     if (usable) {
         const Lattice lattice(field, frame);
-        for (std::size_t i = 0; i < zones; ++i) {
+        for (std::size_t i = 0; i < nailing_areas; ++i) {
             samples[i] = sample_contour(contours[i], field, lattice, d);
             const std::int64_t length = samples[i].length_um;
             if (length <= 0)
@@ -979,36 +979,38 @@ ContourPlacement contour_density_placement(const DensityField &field, const Fram
         }
     }
     // E = mean_rho * A / d_min^2, with A in mm^2 and d_min in mm.
-    weights[zones] = positive_or_zero(interior_mean_rho * interior_area_mm2 / (d_mm * d_mm));
+    weights[nailing_areas] =
+        positive_or_zero(interior_mean_rho * interior_area_mm2 / (d_mm * d_mm));
 
     const std::vector<std::uint32_t> shares = allocate_by_weight(count, weights);
     ContourPlacement placement;
-    placement.contours.resize(zones);
-    placement.interior_share = shares[zones];
+    placement.contours.resize(nailing_areas);
+    placement.interior_share = shares[nailing_areas];
     bool cancelled = false;
-    for (std::size_t i = 0; i < zones; ++i) {
-        ContourZoneResult &zone = placement.contours[i];
-        zone.share = shares[i];
-        zone.placed = 0;
-        zone.end = DensityEnd::kCount;
+    for (std::size_t i = 0; i < nailing_areas; ++i) {
+        ContourNailingAreaResult &nailing_area = placement.contours[i];
+        nailing_area.share = shares[i];
+        nailing_area.placed = 0;
+        nailing_area.end = DensityEnd::kCount;
         if (cancelled) {
-            zone.end = DensityEnd::kCancelled;
+            nailing_area.end = DensityEnd::kCancelled;
             continue;
         }
-        if (hooks.begin_zone)
-            hooks.begin_zone(i);
-        // The cap floor(L / d_min): the count above it is dropped, not given to another zone.
-        const std::uint32_t wanted = static_cast<std::int64_t>(zone.share) <= caps[i]
-                                         ? zone.share
+        if (hooks.begin_nailing_area)
+            hooks.begin_nailing_area(i);
+        // The cap floor(L / d_min): the count above it is dropped, not given to another nailing
+        // area.
+        const std::uint32_t wanted = static_cast<std::int64_t>(nailing_area.share) <= caps[i]
+                                         ? nailing_area.share
                                          : static_cast<std::uint32_t>(caps[i]);
         if (wanted > 0) {
             if (samples[i].cumulative.back() > 0.0)
-                place_contour_nails(contours[i], samples[i], wanted, hooks, zone);
+                place_contour_nails(contours[i], samples[i], wanted, hooks, nailing_area);
             else
-                zone.end = DensityEnd::kNoRoom;
+                nailing_area.end = DensityEnd::kNoRoom;
         }
-        cancelled = zone.end == DensityEnd::kCancelled;
-        zone.placed = static_cast<std::uint32_t>(zone.nails.size());
+        cancelled = nailing_area.end == DensityEnd::kCancelled;
+        nailing_area.placed = static_cast<std::uint32_t>(nailing_area.nails.size());
     }
     return placement;
 }

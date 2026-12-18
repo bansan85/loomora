@@ -24,9 +24,9 @@ namespace {
 
 using loomora::exports::ByteSink;
 using loomora::exports::TemplateNail;
+using loomora::exports::TemplateNailingArea;
 using loomora::exports::TemplateOptions;
 using loomora::exports::TemplateProgress;
-using loomora::exports::TemplateZone;
 
 // Hands the bytes of the document to the caller's sink; a non-zero return stops the write.
 class CallbackSink : public ByteSink {
@@ -99,23 +99,26 @@ std::vector<TemplateNail> template_nails(const loomora_nail *nails, const char *
     return list;
 }
 
-// The zone of a nail plan: its name, and the outline of shape_json resolved as loomora_shape_resolve resolves it, in
-// the frame of the nails. Without a shape the outline is empty: the box of the options.
-TemplateZone zone_of(const loomora_nail_template_input &input, const loomora_pdf_template_options &options) {
-    TemplateZone zone;
-    if (input.zone_name != nullptr)
-        zone.name = input.zone_name;
+// The nailing area of a nail plan: its name, and the outline of shape_json resolved as
+// loomora_shape_resolve resolves it, in the frame of the nails. Without a shape the outline is
+// empty: the box of the options.
+TemplateNailingArea nailing_area_of(const loomora_nail_template_input &input,
+                                    const loomora_pdf_template_options &options) {
+    TemplateNailingArea nailing_area;
+    if (input.nailing_area_name != nullptr)
+        nailing_area.name = input.nailing_area_name;
     if (input.shape_json == nullptr)
-        return zone;
+        return nailing_area;
     if (options.scale_percent != 100)
         throw loomora::format::FormatError(LOOMORA_ERR_INVALID,
                                            "scale_percent must be 100 with a shape: the outline keeps its size");
     rapidjson::Document doc;
     loomora::shape::parse_text(input.shape_json, std::strlen(input.shape_json), doc);
-    const std::vector<loomora::shape::Point> outline = loomora::shape::resolve_zone_frame(doc, std::string());
+    const std::vector<loomora::shape::Point> outline =
+        loomora::shape::resolve_nailing_area_frame(doc, std::string());
     for (std::size_t i = 0; i < outline.size(); ++i)
-        zone.outline.push_back(std::make_pair(outline[i].x, outline[i].y));
-    return zone;
+        nailing_area.outline.push_back(std::make_pair(outline[i].x, outline[i].y));
+    return nailing_area;
 }
 
 } // namespace
@@ -143,10 +146,11 @@ int32_t loomora_export_nail_template(const loomora_pdf_template_options *options
                          (input->nails == nullptr && input->nail_count != 0)))
         return LOOMORA_ERR_INVALID;
     try {
-        const TemplateZone zone = zone_of(*input, *options);
+        const TemplateNailingArea nailing_area = nailing_area_of(*input, *options);
         const std::vector<TemplateNail> list = template_nails(input->nails, input->labels, input->nail_count);
         CallbackSink out(sink, user);
-        loomora::exports::write_nail_template(template_options(*options), list, zone, out, progress_of(cb, user));
+        loomora::exports::write_nail_template(template_options(*options), list, nailing_area, out,
+                                              progress_of(cb, user));
         return 0;
     } catch (...) {
         return loomora::format::code_of_current_exception();
