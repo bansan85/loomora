@@ -497,17 +497,6 @@ internal static class JobsEntry
             EnsureLayoutParameters(root, path);
         });
 
-    // The containment of a layout of `frame` on its support, shifted by the offset stored with the layout
-    // (loomora_composition_fit_check, spec 007 D6): the backend's answer, nothing is stored. The editor is
-    // created first when needed; the answer names the refused member (offset, frame or layout) with its message.
-    public static async Task<CompositionFitAnswer> CheckFitAsync(ProjectSession session, uint frame, uint layout)
-    {
-        SessionResult ensured = await session.EnsureEditorAsync();
-        if (!ensured.Succeeded)
-            return new CompositionFitAnswer(false, string.Empty, ensured.Reason);
-        return CompositionFitBackend.Check(session.EditorHandle, frame, layout);
-    }
-
     // The containment of a layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`
     // (CompositionFitBackend.CheckAt). Synchronous, as the stage asks it on each move: it is refused while another operation
     // runs, since a save reads the editor on a worker thread. The editor must exist (EnsureEditorAsync).
@@ -525,17 +514,6 @@ internal static class JobsEntry
 
     public static string? InJobReasonFor(ProjectSession session, uint id) =>
         ComputePathComposition(session) == id ? InJobReason : null;
-
-    // The results that name a composition (FR-031): a result computed from it carries the snapshot of the composition, its
-    // "composition" member with the id (core/src/path/job.cpp). Read from the editor's items, so the staged results count too.
-    public static IReadOnlyList<ResultRecord> ResultsOfComposition(ProjectSession session, uint id)
-    {
-        var named = new List<ResultRecord>();
-        foreach (ResultRecord result in ResultItems.Read(session))
-            if (result.Raw["composition"] is JsonObject snapshot && Id(snapshot, "id") == id)
-                named.Add(result);
-        return named;
-    }
 
     // Renames a composition (FR-020): compositions.<id>.name takes `name`. The backend refuses an empty name and a
     // name another composition already has; its message passes through as the problem.
@@ -653,7 +631,7 @@ internal static class JobsEntry
         path["error_threshold_pct"] = p.ErrorThresholdPct;
         path["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
         path["line_count"] = p.LineCount;
-        path.Remove("transparency"); // Drops the former transparency member of compute_path.
+        path.Remove("transparency"); // transparency is not a compute_path member: the opacity of a job is the spool's.
         path["resolution"] = p.Resolution;
         path["engine"] = p.Engine;
         path["strategy"] = p.Strategy;

@@ -18,7 +18,6 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
-using Microsoft.UI.Xaml;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -65,8 +64,8 @@ internal static class ImageEditPipeline
     // The target pixels of a picture under an edit: the geometry, then the adjustments. The mirror, the rotation and the
     // crop to the support go through loomora_image_crop_rotate;
     // without a support the whole rotated picture is kept. The colour adjustments then go through loomora_image_adjust.
-    // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition (spec 007, D5);
-    // the import target (TargetAsync) does not use it.
+    // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition
+    // (spec 007, D5).
     public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture, ImageEdit edit, SupportRow? support)
     {
         uint flags = FlipFlags(edit);
@@ -116,16 +115,6 @@ internal static class ImageEditPipeline
             adjustments.Gamma, adjustments.Blur, adjustments.Threshold ?? 128, adjust);
     }
 
-    // The processed target of an import: the mirror, the rotation and the crop frame, as the stage shows them. The
-    // adjustments are not in it: they belong to a job.
-    public static async Task<RgbaImage> TargetAsync(RgbaImage source, ImageEdit edit)
-    {
-        uint flags = FlipFlags(edit);
-        (int width, int height) = await ImageOperations.CanvasSizeAsync(source, flags, edit.Rotation);
-        (int x, int y, int w, int h) = FrameCrop(edit, width, height);
-        return await ImageOperations.CropRotateAsync(source, flags, edit.Rotation, x, y, w, h);
-    }
-
     // The raster of a composition's nail placement as 8-bit luminance (spec 005, research R3; spec 007, T045). The picture is
     // the composition's target, built by the shared builder (BuildTargetAsync with the composition's geometry and adjustments,
     // the source of the image as its start: the same pixels the Composition tab shows), then its luminance: loomora_image_adjust
@@ -162,33 +151,6 @@ internal static class ImageEditPipeline
         }
     }
 
-    // Stores the processed target of an image (loomora_editor_replace_image, through the dependents dialog of the
-    // session): the target and its thumbnail as PNG, the source kept as it is, and the image's JSON with the new sizes.
-    public static async Task<SessionResult> StoreTargetAsync(XamlRoot root, ProjectSession session, uint id,
-                                                             RgbaImage target)
-    {
-        SessionResult ensured = await session.EnsureEditorAsync();
-        if (!ensured.Succeeded)
-            return ensured;
-        JsonObject? item = ImageItem(session.EditorHandle, id);
-        if (item == null)
-            return SessionResult.Fail(Native.ErrNotFound, "This image is not in the project.", Unchanged);
-        string name = Text(item, "name", "This picture");
-        byte[] png = await Pictures.EncodePngAsync(target);
-        byte[] thumb = await Pictures.MakeThumbnailPngAsync(target);
-        string json = ImageJson(item, target);
-        // The thumbnail is kept inside the edit, before the session tells the pages that the project changed.
-        return await DependentsDialog.EditAsync(root, session,
-            (editor, confirm) =>
-            {
-                int code = ReplaceImage(editor, id, json, png, thumb, confirm);
-                if (code == 0)
-                    session.StageImageThumbnail(id, thumb);
-                return code;
-            },
-            Native.KindImage, id, DependentsChange.Change, "Change \"" + name + "\"");
-    }
-
     // Stores the adjustments of a job for an image: images.<id>.adjustments of compute.json. The text is checked
     // by the backend first (loomora_jobs_validate refuses a value out of range and names its field); nothing is clamped.
     public static async Task<SessionResult> StoreAdjustmentsAsync(ProjectSession session, uint id, ImageEdit edit)
@@ -202,19 +164,6 @@ internal static class ImageEditPipeline
             return SessionResult.Fail(Native.ErrInvalidItem,
                 string.IsNullOrEmpty(check.Message) ? "The adjustments are refused." : check.Message, Unchanged);
         return await session.SetComputeAsync(check.Normalised);
-    }
-
-    // The crop frame of an import, in canvas px. The canvas is shown fitted in the box, times the zoom, its centre at
-    // the pan; the frame is at (FrameLeft, FrameTop) from the centre of the box, in stage px.
-    internal static (int X, int Y, int Width, int Height) FrameCrop(ImageEdit edit, int canvasWidth, int canvasHeight)
-    {
-        double fit = Math.Min(BoxWidth / canvasWidth, BoxHeight / canvasHeight);
-        double scale = fit * edit.Zoom / 100.0;
-        double x = canvasWidth / 2.0 + (edit.FrameLeft - edit.PanX) / scale;
-        double y = canvasHeight / 2.0 + (edit.FrameTop - edit.PanY) / scale;
-        int width = Math.Max(1, ToInt(edit.FrameWidth / scale));
-        int height = Math.Max(1, ToInt(edit.FrameHeight / scale));
-        return (ToInt(x), ToInt(y), width, height);
     }
 
     // The crop of a job: the largest rectangle of the support's proportions, centred on the canvas. (0, 0, 0, 0) (the whole
@@ -289,30 +238,6 @@ internal static class ImageEditPipeline
         return bytes == null ? EmptyJobs : Encoding.UTF8.GetString(bytes);
     }
 
-    private static unsafe int ReplaceImage(nint editor, uint id, string json, byte[] png, byte[] thumb, int confirm)
-    {
-        fixed (byte* target = png)
-        fixed (byte* thumbnail = thumb)
-        {
-            return Native.EditorReplaceImage(editor, id, json, null, 0, target, (nuint)png.Length, thumbnail,
-                (nuint)thumb.Length, confirm);
-        }
-    }
-
-    // The JSON part of the image that replace_image takes: its name, colour mode and shape, and the sizes of the target.
-    private static string ImageJson(JsonObject item, RgbaImage target)
-    {
-        JsonObject json = new JsonObject();
-        foreach (string key in new[] { "name", "color_mode", "shape" })
-        {
-            if (item[key] is JsonNode value)
-                json[key] = value.DeepClone();
-        }
-        json["width_px"] = JsonValue.Create(target.Width);
-        json["height_px"] = JsonValue.Create(target.Height);
-        return json.ToJsonString();
-    }
-
     // The JSON object of an image of the editor (its id, name, colour mode, shape and source entry), or null.
     private static JsonObject? ImageItem(nint editor, uint id)
     {
@@ -333,25 +258,6 @@ internal static class ImageEditPipeline
         fixed (byte* buffer = bytes)
         {
             if (Native.EditorItemsJson(editor, Native.KindImage, buffer, (nuint)bytes.Length) != needed)
-                return null;
-        }
-        return bytes;
-    }
-
-    // The bytes of an entry of the saved file, or null when there is no file or no such entry.
-    private static unsafe byte[]? ReadEntry(nint reader, string entry)
-    {
-        if (reader == 0)
-            return null;
-        long size = Native.ProjectEntrySize(reader, entry);
-        if (size < 0)
-            return null;
-        byte[] bytes = new byte[size];
-        if (size == 0)
-            return bytes;
-        fixed (byte* buffer = bytes)
-        {
-            if (Native.ProjectReadEntry(reader, entry, 0, buffer, (nuint)bytes.Length) != size)
                 return null;
         }
         return bytes;
