@@ -276,11 +276,11 @@
                     <NumberBox x:Name="PetalWidthBox" Value="NaN" PlaceholderText="Not set"
                                SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
                                ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petal width (%)"
-                               AutomationProperties.HelpText="Empty: the petals keep their former shape, with no set width."
+                               AutomationProperties.HelpText="Empty: the petals keep their default shape, with no set width."
                                AutomationProperties.AutomationId="shape.petal-width-number" />
                 </Border>
                 <Button x:Name="ClearPetalWidthButton" Click="ClearPetalWidth_Click" VerticalAlignment="Center"
-                        ToolTipService.ToolTip="Clear the petal width: the petals keep their former shape"
+                        ToolTipService.ToolTip="Clear the petal width: the petals keep their default shape"
                         AutomationProperties.Name="Clear petal width"
                         AutomationProperties.AutomationId="shape.petal-width-clear-button">
                     <SymbolIcon Symbol="Cancel" />

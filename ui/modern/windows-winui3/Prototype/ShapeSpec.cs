@@ -15,7 +15,7 @@ internal sealed record ShapeDetails(
     double OffsetPercent = 50,    // crescent: offset of the inner circle, % of the outer radius
     double CornerPercent = 0,     // rectangle, square: corner radius, % of the shorter side (0 to 50)
     double Exponent = 1,          // drop: m of x = sin t·sin^m(t/2), y = -cos t (0.5 to 50)
-    double? PetalWidthPercent = null); // clover: width of a petal at half its length, % of the radius (1 to 100); null: the former petal shape
+    double? PetalWidthPercent = null); // clover: width of a petal at half its length, % of the radius (1 to 100); null: the default petal shape
 
 internal sealed record ShapeSpec(string Shape, double WidthMm, double HeightMm, ShapeDetails Details)
 {
