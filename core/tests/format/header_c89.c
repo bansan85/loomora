@@ -118,8 +118,8 @@ int loomora_header_c89_check(void) {
         return 15;
     /* The image operations: declared, callable, and the null pointer refused. */
     pixel[0] = pixel[1] = pixel[2] = pixel[3] = 255;
-    if (LOOMORA_IMAGE_ADJ_GRAYSCALE != 1 || LOOMORA_IMAGE_ADJ_THRESHOLD != 2 || LOOMORA_IMAGE_ADJ_INVERT != 4 ||
-        LOOMORA_IMAGE_FLIP_H != 1 || LOOMORA_IMAGE_FLIP_V != 2 || LOOMORA_IMAGE_MASK_CIRCLE != 4)
+    if (LOOMORA_IMAGE_ADJ_GRAYSCALE != 1 || LOOMORA_IMAGE_ADJ_THRESHOLD != 2 ||
+        LOOMORA_IMAGE_ADJ_INVERT != 4 || LOOMORA_IMAGE_FLIP_H != 1 || LOOMORA_IMAGE_FLIP_V != 2)
         return 16;
     if (loomora_image_adjust(pixel, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != 4)
         return 17;

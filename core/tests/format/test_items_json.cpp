@@ -118,7 +118,7 @@ TEST_CASE("items_json: an editor opened from a file returns its kept items", "[f
     }
     loomora_editor *e = nullptr;
     REQUIRE(loomora_editor_open_path(path.c_str(), nullptr, nullptr, &e, nullptr) == 0);
-    // one spool replaced (confirmed: its results go; staged JSON, no longer the old bytes), the others kept
+    // one spool replaced (confirmed: its results go; staged JSON that replaces the old bytes), the others kept
     {
         loomora_project *p = nullptr;
         REQUIRE(loomora_project_open_path(path.c_str(), nullptr, nullptr, &p, nullptr) == 0);

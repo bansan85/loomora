@@ -15,7 +15,7 @@
      "petals"           clover: integer 3 to 20, the number of petals (default 3). The petals are circle arcs that pass
                         the centre between two petals
      "petal_width_percent" clover: width of a petal at half its length, 1 to 100 % of the outer radius. Without it the
-                        petals keep the former construction (a width of tan(pi / (4 n)) %, for n petals)
+                        petals have the default width (100 tan(pi / (4 n)) %, for n petals)
      "crescent_percent" crescent: radius of the cut-out circle, 10 to 100 % of the outer radius (default 80)
      "offset_percent"   crescent: offset of the cut-out circle, 0 to 100 % (default 50); the two circles must
                         cross: crescent_percent + offset_percent must be above 100
@@ -30,8 +30,8 @@
                         with the members above and "x_mm", "y_mm" (default 0): the centre of the exclusion
                         from the centre of the outline, x to the right and y downwards
 
-   A clover saved with the former "form" member: "through_centre" or no "form" is a clover. Any other value is refused,
-   "central_disk" included: the clover with a central disc is removed.
+   The "form" member of a clover: "through_centre" or no "form" is a clover. Any other value is refused,
+   "central_disk" included.
 
    A shape reads only its own members: the others are ignored. The outline is drawn in its own units and
    stretched to the bounding box (width_mm x height_mm), a regular shape (circle, square, regular_polygon,

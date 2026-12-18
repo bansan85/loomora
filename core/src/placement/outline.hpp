@@ -3,8 +3,7 @@
 // between them (the rule of place_outline), and they are shared between the selected contours (the outer
 // contour, then each exclusion polygon) in proportion to their length. The positions are integer micrometres
 // (ADR 0034). The method is place_outline, plugged into method_of() in
-// placement.cpp. The edge weights and quantiles below are the helpers of the former equal-mass edge method
-// (spec 005, T055 and T056), kept for their tests; the method itself is removed (spec 008, T042).
+// placement.cpp. The edge weights and quantiles below are used by the tests only.
 // Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_OUTLINE_HPP
 #define LOOMORA_PLACEMENT_OUTLINE_HPP

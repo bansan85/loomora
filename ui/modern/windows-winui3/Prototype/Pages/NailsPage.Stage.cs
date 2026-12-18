@@ -72,7 +72,6 @@ public sealed partial class NailsPage
     // Loads the chosen picture on the stage, or removes it. The adjustments of the controls are applied to it.
     private void ShowPicture()
     {
-        Stage.CircularCrop = _crop == CropCircular;
         if (ChosenImage is ImageItem image)
         {
             Stage.Start(null, ImageEdit.None, new ImageEditInput(null, Session, image.Id));

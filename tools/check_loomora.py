@@ -2085,8 +2085,7 @@ def selftest():
     edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
     mesh = {"method": "adaptive_grid", "grid_spacing_mm": 5}
     geometry = {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
-                "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
-                "fit": "rectangular", "centring": "subject"}
+                "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1}}
     adjustments = {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True, "invert": False,
                    "invert_mode": "auto"}
     image_adjustments = dict(adjustments, threshold=128, mode="gray")

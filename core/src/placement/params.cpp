@@ -177,13 +177,6 @@ Targets zones_of(Placement placement) {
     return zones;
 }
 
-Fit read_fit(const Value &doc) {
-    // The crop of the picture (spec 012, FR-013): optional, rectangular when absent. Any other value is refused.
-    static const char *const kFits[] = {"rectangular", "circular", nullptr};
-    const Value *fit = optional(doc, "fit");
-    return fit == nullptr ? kRectangular : static_cast<Fit>(token_in(*fit, "fit", kFits));
-}
-
 Params parse_params(const char *json, std::size_t len) {
     if (json == nullptr)
         throw FormatError(LOOMORA_ERR_INVALID, "params_json is NULL");
@@ -223,8 +216,6 @@ Params parse_params(const char *json, std::size_t len) {
     } else if (p.placement == kEdge) {
         refuse("params.missing", "picture_type", "is required for edge");
     }
-
-    p.fit = read_fit(doc);
 
     if (p.placement == kEdge) {
         const Value &edge_obj = required(doc, "", "edge");

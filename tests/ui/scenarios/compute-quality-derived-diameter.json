@@ -1,6 +1,6 @@
 {
   "name": "compute-quality-derived-diameter",
-  "description": "Quality and engine of the Compute path page: the string diameter is not typed any more. The page has no string diameter input (compute.string-diameter-number is absent), and a read-only line, compute.string-diameter-text, gives the diameter of each chosen spool, which is the diameter the computation uses, as \"name: diameter mm\".",
+  "description": "Quality and engine of the Compute path page: the string diameter is not typed. The page has no string diameter input (compute.string-diameter-number is absent), and a read-only line, compute.string-diameter-text, gives the diameter of each chosen spool, which is the diameter the computation uses, as \"name: diameter mm\".",
   "assumptions": [
     "tests/ui/fixtures/path/path-unsaved.loomora holds one spool, Cotton thread, of 0.3 mm (the typical spool of tools/gen_field_matrix.py), and a compute.json that holds the picture type only (no composition, no compute_path). It is written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes), the same fixture as compute-path-unsaved.",
     "the project has no compute_path, so the page starts with every spool chosen (JobsEntry.Default holds Spools null, and ComputePage.ShowParameters runs when the project is loaded): the line shows the diameter of Cotton thread without any step on the spool list",

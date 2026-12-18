@@ -21,8 +21,8 @@ internal static class DrawingStyle
 
     // The outline of the picture of a composition, which is dragged to resize it: a solid line, with its handles. It is the Okabe-Ito
     // orange: on the blue-orange axis, which stays distinct for the common colour blindnesses, so it cannot be taken for the support
-    // outline whatever the accent colour of the theme is (blue by default, but also teal or green, which the former bluish green
-    // came too close to). It reads on the light and on the dark stage, and it is a lighter, yellower orange than the vermillion of
+    // outline whatever the accent colour of the theme is (blue by default, but also teal or green, which a bluish green
+    // is too close to). It reads on the light and on the dark stage, and it is a lighter, yellower orange than the vermillion of
     // the layout shape, which is dashed. Every tab that draws the picture outline takes this one colour.
     internal static readonly Color PictureColor = Color.FromArgb(255, 0xE6, 0x9F, 0x00);
     internal const double PictureThickness = 2;

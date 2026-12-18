@@ -1,7 +1,8 @@
-// The pixel operations of the image pages (spec 004, T055): adjustments, flip / rotate / crop / mask,
-// thumbnail scaling and type detection, on caller-owned RGBA8 buffers (straight alpha, row by row, top to
-// bottom). The definitions are those of core/include/loomora_image.h, which the C API (c_api_image.cpp)
-// forwards to. Only detect allocates (its colour table, see there); nothing throws.
+// The pixel operations of the image pages (spec 004, T055): adjustments, flip / rotate / crop,
+// thumbnail scaling and type detection, on caller-owned RGBA8 buffers (straight alpha, row by row,
+// top to bottom). The definitions are those of core/include/loomora_image.h, which the C API
+// (c_api_image.cpp) forwards to. Only detect allocates (its colour table, see there); nothing
+// throws.
 #ifndef LOOMORA_IMAGE_OPS_IMAGE_OPS_HPP
 #define LOOMORA_IMAGE_OPS_IMAGE_OPS_HPP
 

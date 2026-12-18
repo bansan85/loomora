@@ -24,9 +24,6 @@ enum MeshMethod { kAdaptiveGrid = 0, kDelaunayTriangulation = 1 };
 // The picture type of the singular-point placement (spec 008, FR-002): the type stored with the picture, sent by the
 // UI as picture_type. It decides the detection; nothing infers it from the raster.
 enum PictureType { kSolidShapes = 0, kPhotograph = 1 };
-// The crop of the picture (spec 012, FR-013): kCircular makes the pixels outside the ellipse inscribed in the picture
-// count as no picture. The values follow the order of the tokens "rectangular" and "circular" in params.cpp.
-enum Fit { kRectangular = 0, kCircular = 1 };
 
 // The target zones of a placement (spec 008, FR-012). Filled by zones_of, never read from the file.
 struct Targets {
@@ -44,7 +41,6 @@ struct Params {
     Placement placement;
     Targets targets;
     std::string computed_name; // 1 to 256 bytes of UTF-8
-    Fit fit;                   // kRectangular when params_json has no "fit" (spec 012, FR-013)
 
     bool has_picture_type;                       // true when picture_type is in params_json
     PictureType picture_type;                    // edge required, mesh required with contours: solid_shapes or photograph (spec 008, FR-002)
@@ -83,10 +79,6 @@ bool contours_on(const Params &params);
 // True when the placement needs a picture: edge, density, and a mesh with contours (contours_on). The outline and the
 // mesh without contours (the zone-only grid) run without one.
 bool needs_picture(const Params &params);
-
-// The crop of a parsed params document (FR-013): kRectangular when the member "fit" is absent, else its token.
-// Throws the refusal of the field fit for any other value. parse_params and the motif request both read it.
-Fit read_fit(const format::json::Value &doc);
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
 // Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and

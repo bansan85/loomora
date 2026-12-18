@@ -5,7 +5,7 @@
 // The loomora_jobs_validate cases (T016: the frozen schema of ADR 0025, ranges, closed token lists, edge /
 // density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API, then the cases of
 // ADR 0028 (targets, the pattern and algorithm objects, seed, compare_strategies, the item ids, spools and
-// result_name of compute_path, and the defaults an old file is read with), then the cases of ADR 0033 (count and
+// result_name of compute_path, and the defaults for the members a file lacks), then the cases of ADR 0033 (count and
 // seed of a fill, the threshold rule for both detectors, the minimum distance).
 // Then the cases of spec 007 (compositions in compute.json, T006 and T035), then the cases of spec 010 (the pairing
 // member of compute_path, and a layout motif seen by a vector request, T009), at the end of the file.
@@ -375,7 +375,7 @@ std::string utf8_e(std::size_t n) {
 const char kEdge[] = ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
 const char kDensity[] = ",\"density\":{\"method\":\"blue_noise\",\"percent\":40}";
 const char kMesh[] = ",\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":10}";
-// A targets member of a file written before spec 008: it is no longer written and is ignored when read.
+// A targets member is dropped when read and never written.
 const char kTargets[] = ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
 const char kSeedCompare[] = ",\"seed\":42,\"compare_strategies\":false";
 // The count and seed of a fill (ADR 0033, point 1; spec 011, section H): both required.
@@ -386,14 +386,15 @@ const char kMotifObject[] = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{
 // The composition of the valid document (spec 007, ADR 0035), over the picture `image` of build_small. A picture of
 // build_small is 8 x 8 px and a crop is at least 16 px of it, so the crop is 2.5 times the picture (20 px).
 std::string valid_composition(const std::string &frame, const std::string &layout, const std::string &image) {
-    return "{\"name\":\"Portrait\",\"frame\":" + frame + ",\"layout\":" + layout + ",\"image\":" + image +
+    return "{\"name\":\"Portrait\",\"frame\":" + frame + ",\"layout\":" + layout +
+           ",\"image\":" + image +
            ",\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
            "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5},"
-           "\"fit\":\"circular\",\"centring\":\"subject\"},"
+           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}},"
            "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
            "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"},"
-           "\"fill\":{\"placement\":\"edge\"" + std::string(kCountSeed) + kEdge + "}}";
+           "\"fill\":{\"placement\":\"edge\"" +
+           std::string(kCountSeed) + kEdge + "}}";
 }
 
 // A complete valid document over the items of build_small: every member of the schema. Its composition 1 holds the
@@ -544,8 +545,8 @@ TEST_CASE("jobs_validate: compute_path string_diameter_mm is optional, and check
 }
 
 TEST_CASE("jobs_validate: compute_path contrast is optional, and checked when present", "[jobs]") {
-    // The Compute path page no longer writes the contrast, and the computation does not use it (ADR 0039): a file
-    // without the member is accepted, and a file that still holds it keeps the range from -100 to 100.
+    // The Compute path page does not write the contrast, and the computation does not use it (ADR 0039): a file
+    // without the member is accepted, and a file that holds it is checked against the range from -100 to 100.
     Doc d;
     d.accept(d.with("\"contrast\":0,", ""));
     d.accept(d.with("\"contrast\":0", "\"contrast\":-100"));
@@ -864,7 +865,7 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     CHECK(v.json.find("\"compute_path\"") != std::string::npos);
 }
 
-TEST_CASE("jobs_validate: compute_path start_nail, and nail_count of an old file", "[jobs]") {
+TEST_CASE("jobs_validate: compute_path start_nail, and a nail_count member", "[jobs]") {
     Doc d;
     // start_nail: null and an integer from 0 to 4294967295 are accepted and never pruned, even when no nail
     // or layout of the project has that id (it is checked when a computation starts, not here).
@@ -881,7 +882,7 @@ TEST_CASE("jobs_validate: compute_path start_nail, and nail_count of an old file
     const char *const bad[] = {"-1", "4294967296", "1.5", "\"3\"", "true", "[1]", "1e2"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         d.refuse(d.with("\"start_nail\":null", std::string("\"start_nail\":") + bad[i]), "compute_path.start_nail");
-    // An old file holds nail_count: it is read and ignored (kept as an unknown member, never checked), and
+    // A file that holds nail_count: it is read and ignored (kept as an unknown member, never checked), and
     // it is not required.
     const std::string old = d.with("\"line_count\":3000", "\"nail_count\":200,\"line_count\":3000");
     const Validated v = validate(d.e, old);
@@ -939,7 +940,7 @@ const char kMetaheuristic[] = "\"metaheuristic\":{\"variant\":\"genetic_algorith
 
 TEST_CASE("jobs_validate: a targets member opens, is ignored and is not written back (FR-013)", "[jobs]") {
     Doc d;
-    // A file written before spec 008 holds targets: the document opens whatever the value, and the member is dropped.
+    // A file that holds targets opens whatever the value, and the member is dropped.
     const Validated v = validate(d.e, d.with(kCountSeed, std::string(kCountSeed) + kTargets));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
@@ -1330,10 +1331,10 @@ TEST_CASE("jobs_validate: a layout keeps an optional zone and number of nails", 
 
 namespace {
 
-const char kCompGeometry[] = "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
-                             "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-                             "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8},"
-                             "\"fit\":\"circular\",\"centring\":\"subject\"}";
+const char kCompGeometry[] =
+    "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
+    "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+    "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}}";
 const char kCompAdjustments[] = "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
                                 "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
 
@@ -1671,26 +1672,19 @@ TEST_CASE("compositions: rotation is finite and normalised to [0, 360) when save
     }
 }
 
-TEST_CASE("compositions: fit and centring are closed lists", "[jobs][composition]") {
+TEST_CASE("compositions: the members fit and centring are refused by name",
+          "[jobs][composition]") {
+    // A file that holds the fit or the centring member is refused.
     CompDoc d;
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    d.accept(replaced(base, "\"fit\":\"circular\"", "\"fit\":\"rectangular\""));
-    d.accept(replaced(base, "\"centring\":\"subject\"", "\"centring\":\"frame\""));
-    d.accept(replaced(base, "\"centring\":\"subject\"", "\"centring\":\"manual\""));
-    const char *const fits[] = {"square", "Circular", "round", ""};
-    for (std::size_t i = 0; i < sizeof fits / sizeof fits[0]; ++i) {
-        INFO("fit '" << fits[i] << "'");
-        d.refuse_at(replaced(base, "\"fit\":\"circular\"", std::string("\"fit\":\"") + fits[i] + "\""),
-                    "compositions.1.geometry.fit");
-    }
-    d.refuse_at(replaced(base, "\"fit\":\"circular\"", "\"fit\":null"), "compositions.1.geometry.fit");
-    const char *const centrings[] = {"center", "Subject", "none", ""};
-    for (std::size_t i = 0; i < sizeof centrings / sizeof centrings[0]; ++i) {
-        INFO("centring '" << centrings[i] << "'");
-        d.refuse_at(replaced(base, "\"centring\":\"subject\"", std::string("\"centring\":\"") + centrings[i] + "\""),
-                    "compositions.1.geometry.centring");
-    }
-    d.refuse_at(replaced(base, "\"centring\":\"subject\"", "\"centring\":1"), "compositions.1.geometry.centring");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"fit\":\"rectangular\","),
+                "compositions.1.geometry.fit");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"fit\":\"circular\","),
+                "compositions.1.geometry.fit");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"centring\":\"subject\","),
+                "compositions.1.geometry.centring");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"centring\":\"frame\","),
+                "compositions.1.geometry.centring");
 }
 
 TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][composition]") {

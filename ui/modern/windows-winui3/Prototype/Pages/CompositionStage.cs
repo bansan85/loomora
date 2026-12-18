@@ -71,8 +71,7 @@ internal static class CompositionStage
     }
 
     // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
-    // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail). The other members stay as they
-    // are, the centring too. No caller sets it, so a new picture keeps the default and a reopened composition its own.
+    // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail).
     internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas,
                                                                        (double Width, double Height) box)
     {
@@ -84,7 +83,7 @@ internal static class CompositionStage
         return new Loomora.WinUI.Session.CompositionGeometry(
             stage.Rotation, stage.FlipHorizontal, stage.FlipVertical, stage.ZoomPercent,
             new CompositionPoint(stage.PanX * kx, stage.PanY * ky),
-            new CompositionCrop(left, top, width, height), stage.Fit, stage.Centring);
+            new CompositionCrop(left, top, width, height));
     }
 
     // The inverse of ToStored: the stored geometry as the stage's fractions, to load a reopened composition.
@@ -96,8 +95,7 @@ internal static class CompositionStage
             stored.Rotation, stored.FlipHorizontal, stored.FlipVertical, stored.Zoom,
             stored.Pan.X / kx, stored.Pan.Y / ky,
             0.5 + (stored.Crop.Left - 0.5) / kx, 0.5 + (stored.Crop.Top - 0.5) / ky,
-            stored.Crop.Width / kx, stored.Crop.Height / ky,
-            stored.Fit, stored.Centring);
+            stored.Crop.Width / kx, stored.Crop.Height / ky);
     }
 
     // The canvas of a picture after its rotation: the size the geometry of a composition is stored against. Throws

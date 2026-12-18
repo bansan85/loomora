@@ -185,46 +185,27 @@
                 <Slider x:Name="ZoomSlider" Header="Zoom (%)" StepFrequency="5"
                         ValueChanged="Zoom_ValueChanged" AutomationProperties.Name="Zoom" />
 
-                <!-- The fit to the support and the adjustments of this computation. -->
-                <StackPanel x:Name="FitPanel" Spacing="24">
-                    <RadioButtons x:Name="FitRadios" Header="Crop to the support" SelectedIndex="1"
-                                  SelectionChanged="Fit_SelectionChanged"
-                                  AutomationProperties.Name="Crop to the support"
-                                  AutomationProperties.HelpText="Circular keeps a disc, and rectangular keeps the rectangle around the support.">
-                        <RadioButtons.Items>
-                            <x:String>Circular</x:String>
-                            <x:String>Rectangular</x:String>
-                        </RadioButtons.Items>
-                    </RadioButtons>
-
-                    <ComboBox x:Name="CentringBox" Header="Centring" MinWidth="240" HorizontalAlignment="Stretch"
-                              SelectionChanged="Centring_SelectionChanged" AutomationProperties.Name="Centring">
-                        <ComboBoxItem Content="Centre on the subject" />
-                        <ComboBoxItem Content="Centre on the frame" />
-                        <ComboBoxItem Content="Manual" />
-                    </ComboBox>
-
-                    <Expander Header="Adjustments" HorizontalAlignment="Stretch" AutomationProperties.Name="Adjustments">
-                        <StackPanel Spacing="20">
-                            <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" Value="0"
-                                    ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Brightness" />
-                            <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" Value="0"
-                                    ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Contrast" />
-                            <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" Value="1"
-                                    ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Gamma" />
-                            <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="10" Value="0"
-                                    ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Blur" />
-                            <Slider x:Name="ThresholdSlider" Header="Threshold" Minimum="0" Maximum="255" Value="128"
-                                    ValueChanged="Threshold_ValueChanged" AutomationProperties.Name="Threshold" />
-                            <StackPanel Spacing="8">
-                                <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click"
-                                          AutomationProperties.Name="Grayscale" />
-                                <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click"
-                                          AutomationProperties.Name="Invert" />
-                            </StackPanel>
+                <!-- The adjustments of this computation. -->
+                <Expander Header="Adjustments" HorizontalAlignment="Stretch" AutomationProperties.Name="Adjustments">
+                    <StackPanel Spacing="20">
+                        <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" Value="0"
+                                ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Brightness" />
+                        <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" Value="0"
+                                ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Contrast" />
+                        <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" Value="1"
+                                ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Gamma" />
+                        <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="10" Value="0"
+                                ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Blur" />
+                        <Slider x:Name="ThresholdSlider" Header="Threshold" Minimum="0" Maximum="255" Value="128"
+                                ValueChanged="Threshold_ValueChanged" AutomationProperties.Name="Threshold" />
+                        <StackPanel Spacing="8">
+                            <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click"
+                                      AutomationProperties.Name="Grayscale" />
+                            <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click"
+                                      AutomationProperties.Name="Invert" />
                         </StackPanel>
-                    </Expander>
-                </StackPanel>
+                    </StackPanel>
+                </Expander>
 
                 <Button Content="Reset all edits" HorizontalAlignment="Left" Click="Reset_Click"
                         AutomationProperties.Name="Reset all edits" />

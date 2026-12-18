@@ -427,8 +427,9 @@ Reason place_singular(Context &ctx) {
     // other placements take them (research D7, geometry_at_offset); the picture is the one of the geometry given.
     const Geometry support = geometry_at_offset(geometry, params);
     const bool photograph = params.picture_type == kPhotograph;
-    const std::uint32_t fill_threshold =
-        params.has_black_white_threshold ? params.black_white_threshold : otsu_threshold(picture_luma(geometry.raster));
+    const std::uint32_t fill_threshold = params.has_black_white_threshold
+                                             ? params.black_white_threshold
+                                             : otsu_threshold(geometry.raster.luma);
     const std::vector<Outline> outlines = photograph ? trace_threshold_outlines(geometry.raster, fill_threshold)
                                                      : trace_solid_outlines(geometry.raster);
 

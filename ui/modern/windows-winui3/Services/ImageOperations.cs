@@ -11,10 +11,9 @@ namespace Loomora.WinUI.Services;
 
 internal static class ImageOperations
 {
-    // The flags of crop_rotate (LOOMORA_IMAGE_FLIP_H, LOOMORA_IMAGE_FLIP_V, LOOMORA_IMAGE_MASK_CIRCLE).
+    // The flags of crop_rotate (LOOMORA_IMAGE_FLIP_H, LOOMORA_IMAGE_FLIP_V).
     public const uint FlipHorizontal = 1;
     public const uint FlipVertical = 2;
-    public const uint MaskCircle = 4;
 
     // The flags of adjust (LOOMORA_IMAGE_ADJ_GRAYSCALE, LOOMORA_IMAGE_ADJ_THRESHOLD, LOOMORA_IMAGE_ADJ_INVERT).
     public const uint Grayscale = 1;
@@ -31,8 +30,8 @@ internal static class ImageOperations
         return Task.Run(() => Canvas(source, flags, rotation));
     }
 
-    // The mirror, the rotation and the crop rectangle (crop 0 x 0 selects the whole canvas), with the circle mask
-    // when the flag is set. The crop may reach beyond the canvas: the pixels there are transparent.
+    // The mirror, the rotation and the crop rectangle (crop 0 x 0 selects the whole canvas). The crop may reach beyond
+    // the canvas: the pixels there are transparent.
     public static Task<RgbaImage> CropRotateAsync(RgbaImage source, uint flags, double rotation, int cropX, int cropY,
                                                   int cropWidth, int cropHeight)
     {

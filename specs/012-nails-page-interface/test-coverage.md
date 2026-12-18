@@ -22,10 +22,9 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-010 | Stored zone read only, name and use count | UI: `nails-stored-zone` |
 | FR-011 | Picture controls in the order given | UI: `nails-picture-edits` (presence). The order is an **owner** check |
 | FR-012 | Rotate left and right by 90 degrees, mirror toggles | UI: `nails-picture-edits` |
-| FR-013 | Crop Circular or Rectangular, default Rectangular | UI: `nails-picture-edits`. Core: `core/tests/placement/test_circular_fit.cpp` (5 tests), `core/tests/placement/test_circular_fit_methods.cpp` (3 tests), `core/tests/placement/test_motif_fit.cpp` (3 tests), `core/tests/placement/test_raster_mask.cpp` (the mask plane) |
-| FR-014 | Centring: three values, default subject | UI: `nails-picture-edits` |
+| FR-013, FR-014 | Not used: no crop to the support, no centring | none |
 | FR-015 | Adjustments, and each slider redraws the stage while dragged | UI: `nails-picture-edits` (sliders). The continuous redraw is an **owner** check, and its timing is the benchmark of T008 (not run in this task). **gap** for the drag itself |
-| FR-016 | Reset all edits keeps crop and centring | UI: `nails-picture-edits` |
+| FR-016 | Reset all edits restores the defaults | UI: `nails-picture-edits` |
 | FR-017 | Picture controls disabled while No picture is chosen | UI: `nails-picture-edits` |
 | FR-018 | Fill dropdown of six fills, disabled fills show the reason | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp`, `core/tests/placement/test_c_api_fill.cpp` (reason "needs solid shapes"). Thumbnails are letter tiles (deviation Q16, recorded in the report) |
 | FR-019 | Fill falls back to Outline with the notice | UI: `nails-fill-dropdown` (notice "Fill set to Outline. Motif needs solid shapes."). Core: `core/tests/placement/test_fill_rules.cpp` |
@@ -52,7 +51,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | US3-1 | No picture disables every picture control | UI: `nails-picture-edits` |
 | US3-2 | Rotate left turns the picture 90 degrees and reads -90 | UI: `nails-picture-edits` (value). The turn on the stage is an **owner** check |
 | US3-3 | Brightness 50 makes the picture on the stage brighter | UI: `nails-picture-edits` (value). The stage is an **owner** check |
-| US3-4 | Reset all edits restores the defaults and keeps crop and centring | UI: `nails-picture-edits` |
+| US3-4 | Reset all edits restores the defaults | UI: `nails-picture-edits` |
 | US4-1 | Photograph: Motif and Grid following the contours disabled, reason "Needs solid shapes" | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp` |
 | US4-2 | Motif with solid shapes, then a photograph: fill becomes Outline and the notice reads "Motif needs solid shapes." | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp` |
 | US5-1 | Picture is the next reachable tab, the later tabs are disabled | UI: `nails-tabs` |
@@ -78,16 +77,13 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 
 ## Tests of this task
 
-Core tests added in `core/tests/placement/` (registered by glob, no edit of `core/tests/CMakeLists.txt`):
-`test_raster_mask.cpp` (10 tests, the no-picture plane of Q10), `test_circular_fit_methods.cpp` (3 tests, density, edge and solid shape points under the circular fit), `test_motif_fit.cpp` (3 tests, the motif request reads `fit`, Q11).
-
 UI scenarios added through `tools/gen_ui_scenarios.py` (`NAILS_SCENARIOS`): `nails-build-new-zone` (SC-001) and `nails-saved-and-names` (FR-001, SC-005).
 
 The four Q7 scenarios were rewritten by hand to the ids of the contract (`contracts/nails-page.md`, section 2). They use the full dropdown texts (zone entries carry the use count, picture entries carry the type).
 
 ## Owner checks (quickstart)
 
-Stage content and its redraw during a drag (FR-002, FR-011 order, FR-015, SC-003), the disc of the circular crop on the stage (Q14), the storage note (FR-022), the design (FR-025), the thumbnails of the fill dropdown (Q16, deviation accepted), the long names shortened on screen, and the window narrower than 960 px.
+Stage content and its redraw during a drag (FR-002, FR-011 order, FR-015, SC-003), the storage note (FR-022), the design (FR-025), the thumbnails of the fill dropdown (Q16, deviation accepted), the long names shortened on screen, and the window narrower than 960 px.
 
 ## Gaps
 

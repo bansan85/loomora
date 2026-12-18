@@ -20,15 +20,14 @@ Run each one in order. The expected result comes from the user stories of spec.m
 2. **Zone shapes (User Story 2)**
    - On Support A with New zone, open the Zone dropdown on the Zone tab. Expect the eleven shapes after the separator, in the order of the support picker.
    - Pick Circle. Expect one field, Diameter.
-   - Pick Zone 1 and then Circle. Expect a new zone of the circle shape, and Zone 1 no longer chosen.
+   - Pick Zone 1 and then Circle. Expect a new zone of the circle shape, and Zone 1 is not chosen.
    - Check that CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version.
 
 3. **Picture edits (User Story 3)**
    - With No picture, open the Picture tab. Expect every picture control disabled.
    - Pick a picture. Click Rotate left. Expect the stage picture to turn and the rotation to read -90 degrees.
    - Move Brightness. Expect the stage picture to change while the slider moves.
-   - Choose Circular in Crop to the support. Expect the picture on the stage to be cut to the disc.
-   - Choose Reset all edits. Expect the position, orientation, size and adjustments to return to their defaults, and the crop and centring to keep their values.
+   - Choose Reset all edits. Expect the position, orientation, size and adjustments to return to their defaults.
 
 4. **Fill dropdown (User Story 4)**
    - With a photograph, open the Fill dropdown. Expect Motif and Grid following the contours disabled, with the reason "Needs solid shapes".
@@ -49,4 +48,4 @@ Run each one in order. The expected result comes from the user stories of spec.m
 
 ## Expected results when the checks are run
 
-When the owner orders the automated checks, each scenario above has a matching UI scenario in `tests/ui/scenarios/`, and the core tests cover the eleven shapes, the circular fit and the composition name rule (plan.md, Structure Decision).
+When the owner orders the automated checks, each scenario above has a matching UI scenario in `tests/ui/scenarios/`, and the core tests cover the eleven shapes and the composition name rule (plan.md, Structure Decision).

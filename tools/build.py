@@ -380,7 +380,7 @@ def build_linux_modern():
     # Always under $HOME (never /tmp): the user must be able to find the build in WSL.
     build_root = Path(os.environ.get("LOOMORA_BUILD_DIR") or (Path.home() / "loomora-build"))
     build_dir = build_root / "linux-modern"
-    if (build_dir / "meson-private").is_dir():  # the build directory of the former Meson build
+    if (build_dir / "meson-private").is_dir():  # a Meson build directory is deleted first
         shutil.rmtree(str(build_dir))
     common.run(["cmake", "-S", common.ROOT, "-B", build_dir, "-G", "Ninja",
                 "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
@@ -2092,7 +2092,7 @@ def check_ios_legacy_plist(plist):
 def run_ios_legacy(args):
     require_apple_host("ios legacy")
     # The project is the Xcode 5.1.1 one: it keeps its iOS 5.0 floor (and the three 32/64-bit
-    # slices); Xcode 26 builds it with the two overrides below. A project that no longer says 5.0
+    # slices); Xcode 26 builds it with the two overrides below. A project that does not say 5.0
     # would make the override meaningless.
     check_apple_deployment_target(IOS_LEGACY_DIR, "IPHONEOS_DEPLOYMENT_TARGET", IOS_LEGACY_PROJECT_TARGET)
     check_ios_legacy_plist(IOS_LEGACY_DIR / "Info.plist")

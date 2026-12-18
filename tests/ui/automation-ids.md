@@ -55,7 +55,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 
 ## Title bar (`project.`)
 
-Source: `ui/modern/windows-winui3/Prototype/ShellTitleBar.xaml`. The title bar is part of the shell, so these controls are reachable from every page and the `go` step that used to open the Project page is no longer needed. The window drags by the parts of the bar that hold no control. The controls keep the `project.` ids they had on the Project page, which no longer exists.
+Source: `ui/modern/windows-winui3/Prototype/ShellTitleBar.xaml`. The title bar is part of the shell, so these controls are reachable from every page. The window drags by the parts of the bar that hold no control. The product has no Project page: the controls keep their `project.` ids.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -142,11 +142,11 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (collapsed when there is none) |
 | Button "OK" | `images.edit-save-button` | Button | OK |
 
-The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is replaced by the Back button.
+The editor has no Cancel button. Its Back button is listed above.
 
 ## Job stage (`imgedit.`)
 
-Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Nails and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
+Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Nails and Compute pages; the ids keep the `imgedit.` prefix, and the Images page edits in the page itself, see above).
 
 On the Nails page and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`, as the support editor); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Picture tab).
 
@@ -279,9 +279,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | Button (Picture) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
 | ToggleButton (Picture) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
 | Slider (Picture) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
-| RadioButtons (Picture) | `nails.crop-radio` | RadioButtons | Crop to the support: Circular, Rectangular (default) |
-| RadioButton entries (Picture) | `nails.crop-circular-radio`, `nails.crop-rectangular-radio` | RadioButton | Circular, Rectangular (default) |
-| ComboBox (Picture) | `nails.centring-combo` | ComboBox | Centring: Centre on the subject (default), Centre on the frame, Manual |
 | Slider (Picture) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
 | CheckBox (Picture) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
 | Button (Picture) | `nails.reset-edits-button` | Button | Reset all edits |
@@ -500,14 +497,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/TransferPage.xaml`.
 | ListView `BluetoothList` | `transfer.bluetooth-list` | List | Bluetooth devices |
 | Button `SendButton` | `transfer.send-selected-results-button` | Button | Send selected results |
 | ProgressBar "Bluetooth transfer progress" | `transfer.bluetooth-transfer-progress` | ProgressBar | Bluetooth transfer progress |
-| Expander "Export options" (moved from the Project page) | `transfer.export-options-section` | Group | Export options |
+| Expander "Export options" (on the Transfer page) | `transfer.export-options-section` | Group | Export options |
 | RadioButtons "Save as profile" (moved) | `transfer.export-profile-group` | Group | Save as profile |
 | RadioButton "Full profile" (moved) | `transfer.full-profile-radio` | RadioButton | Full profile |
 | RadioButton "Light profile" (moved) | `transfer.light-profile-radio` | RadioButton | Light profile |
 | RadioButtons "Results to save" (moved) | `transfer.results-to-save-group` | Group | Results to save |
 | RadioButton "All results" (moved) | `transfer.all-results-radio` | RadioButton | All results |
 | RadioButton "Selected results" (moved) | `transfer.selected-results-radio` | RadioButton | Selected results |
-| ListView (moved, "Results of the project") | `transfer.results-list` | List | Results of the project (one row per result, as on the Project page before the move) |
+| ListView (on the Transfer page, "Results of the project") | `transfer.results-list` | List | Results of the project (one row per result) |
 | Button in each row (moved) | `transfer.result<N>-actions-button`, N the result id | Button | Rename or delete <name> |
 | CheckBox (one per result, built by the page) | `transfer.result<N>-check`, N the result id | CheckBox | Include Result <N> (shown with Selected results) |
 | TextBlock (moved) | `transfer.no-results-text` | Text | The project has no result to export. |
@@ -516,7 +513,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/TransferPage.xaml`.
 | TextBlock (new) | `transfer.export-report-text` | Text | the report of the last export: where it went and with what (announced politely) |
 | ItemsControl (new) | `transfer.export-warnings-list` | List | Export warnings (added; shown only with a warning) |
 
-The Results and Export options moved here from the Project page. The Transfer item is not available in this version, so these controls cannot be reached yet.
+The Results and Export options are on the Transfer page. The Transfer item is not available in this version, so these controls cannot be reached yet.
 Overlap, not merged: the "Export profile" group (`transfer.profile-group`) and the "Results to send" list (`transfer.result-list`) are the controls of this page that already existed; the moved "Save as profile" group and "Results of the project" list are next to them.
 
 ## Settings (`settings.`)
@@ -562,7 +559,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
 | NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (3 to 20) |
-| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; empty when not set: the petals keep their former shape) |
+| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; empty when not set: the petals keep their default shape) |
 | Button `ClearPetalWidthButton` (×, beside the field) | `shape.petal-width-clear-button` | Button | Clear petal width (empties the field; enabled while the field holds a value) |
 | NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |

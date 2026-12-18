@@ -56,23 +56,22 @@ LOOMORA_API int64_t loomora_image_adjust(const uint8_t *rgba, int32_t width, int
                                          size_t scratch_cap);
 
 /* Flags of loomora_image_crop_rotate. */
-#define LOOMORA_IMAGE_FLIP_H 1      /* mirror left to right */
-#define LOOMORA_IMAGE_FLIP_V 2      /* mirror top to bottom */
-#define LOOMORA_IMAGE_MASK_CIRCLE 4 /* keep the ellipse inscribed in the crop, the rest transparent */
+#define LOOMORA_IMAGE_FLIP_H 1 /* mirror left to right */
+#define LOOMORA_IMAGE_FLIP_V 2 /* mirror top to bottom */
 
-/* Flips, rotates, crops and masks a picture, in this order. The picture is first mirrored (flags),
+/* Flips, rotates and crops a picture, in this order. The picture is first mirrored (flags),
    then rotated by `rotation` degrees clockwise about its centre, on the smallest canvas that holds
    the rotated picture: width x height for 0 and 180 degrees, height x width for 90 and 270, and
-   ceil(width |cos| + height |sin|) x ceil(width |sin| + height |cos|) otherwise; any finite angle is
-   accepted (reduced to 0 up to, not including, 360), and the corners the picture does not cover are transparent
-   (0, 0, 0, 0). The crop rectangle (crop_x, crop_y, crop_width, crop_height), in pixels of that
-   canvas from its top-left corner, is then cut out; it may reach beyond the canvas (transparent
-   there). crop_width = crop_height = 0 selects the whole canvas (crop_x and crop_y are ignored); one
-   of them 0 or a negative one is LOOMORA_ERR_INVALID. With LOOMORA_IMAGE_MASK_CIRCLE the pixels whose
-   centre is outside the ellipse inscribed in the crop rectangle become (0, 0, 0, 0). The sampling is
-   nearest-neighbour at pixel centres, so the quarter turns and the flips copy pixels exactly; the
-   picture is never rescaled. The size of the result is written to *out_width and *out_height (each
-   may be NULL) on success and on a length query; the return value is out_width * out_height * 4. */
+   ceil(width |cos| + height |sin|) x ceil(width |sin| + height |cos|) otherwise; any finite angle
+   is accepted (reduced to 0 up to, not including, 360), and the corners the picture does not cover
+   are transparent (0, 0, 0, 0). The crop rectangle (crop_x, crop_y, crop_width, crop_height), in
+   pixels of that canvas from its top-left corner, is then cut out; it may reach beyond the canvas
+   (transparent there). crop_width = crop_height = 0 selects the whole canvas (crop_x and crop_y are
+   ignored); one of them 0 or a negative one is LOOMORA_ERR_INVALID, and so is any flag other than
+   the two mirrors. The sampling is nearest-neighbour at pixel centres, so the quarter turns and the
+   flips copy pixels exactly; the picture is never rescaled. The size of the result is written to
+   *out_width and *out_height (each may be NULL) on success and on a length query; the return value
+   is out_width * out_height * 4. */
 LOOMORA_API int64_t loomora_image_crop_rotate(const uint8_t *rgba, int32_t width, int32_t height,
                                               uint32_t flags, double rotation, int32_t crop_x,
                                               int32_t crop_y, int32_t crop_width,

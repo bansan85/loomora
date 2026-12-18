@@ -33,6 +33,8 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 ## R4: The circular crop is applied in the core
 
+**Status**: withdrawn. The crop to the support is not in the product.
+
 **Decision**: when the fit of a composition is Circular, the core treats the picture outside the ellipse inscribed in the crop as no picture. The UI sends the picture as edited, with the fit value. The UI computes no mask.
 
 **Rationale**:
@@ -49,7 +51,7 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 ## R5: Continuous redraw uses a preview copy
 
-**Decision** (answer 4 of the clarification, option B): every slider updates the stage during the drag. The adjustments run on a preview copy of the picture whose longer side is at most 512 pixels. The full-size result is computed only for Generate nails and Save. The copy is made by `loomora_image_thumbnail` with a max side of 512 (contract §3.4).
+**Decision** (answer 4 of the clarification, option B): every slider updates the stage during the drag. The adjustments run on a preview copy of the picture whose longer side is at most 512 pixels. The full-size result is computed only for Generate nails and Save. The copy is made by `loomora_image_thumbnail` with a max side of 512 (contract §3.3).
 
 **Performance goal**: a slider step redraws the stage in at most 100 ms on the preview size. The goal comes from the need for about ten redraws per second to feel continuous. The measurement runs in iteration 3 (T008 in tasks.md), as the owner ordered it.
 
@@ -65,7 +67,7 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 **Owner decision (2026-12-12)**: the zone rule is aligned on the composition rule. A zone name is unique in the project. The check at line 176 drops the frame condition, and the refusal keeps the code of the layout rule. Tests written first assert the project scope, and task T002 changes the existing test of the per-frame rule before any code, and reports the change.
 
-**Impact**: a zone name used on one support can no longer be used on another support of the project. Files that already hold the same zone name on two supports are not covered by this plan. Whether the read path checks names today is checked by task T001 (`research-checks.md`).
+**Impact**: a zone name used on one support is refused on another support of the project. Files that already hold the same zone name on two supports are not covered by this plan. Whether the read path checks names today is checked by task T001 (`research-checks.md`).
 
 ## R7: Fields of the design without a use in the UI keep their default
 
@@ -78,6 +80,5 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 ## R9: Items checked before implementation
 
 These checks are part of the first tasks, not open questions:
-1. Read `c_api_placement.cpp` for the place where the fit enters the placement, and add the additive input key there.
-2. Read the `SelectorBarItem` disabled state in the WinUI 2.6.5 generic styles, to confirm the disabled tab look.
-3. Confirm the schema name `geometry.zoom` is the Size control (percent) before mapping (see data-model.md).
+1. Read the `SelectorBarItem` disabled state in the WinUI 2.6.5 generic styles, to confirm the disabled tab look.
+2. Confirm the schema name `geometry.zoom` is the Size control (percent) before mapping (see data-model.md).

@@ -41,7 +41,7 @@ internal sealed record ZoneDraft(int? Id, int FrameId, string Name, string Shape
 // from the image, not from this draft. DensityMethod follows the names of ComputeNailsParams. MotifPattern and MotifStepMm
 // are read for a motif fill only. Seed is 16 lowercase hexadecimal digits, drawn once by the page when the composition is created.
 // Name is null when the caller keeps the default name. Geometry and Adjustments are the picture of the composition (null when
-// the composition has no picture). Geometry.Fit carries the crop ("circular" or "rectangular").
+// the composition has no picture).
 internal sealed record CompositionDraft(int? Id, int FrameId, int LayoutId, int? ImageId, string Fill, string DensityMethod,
                                         string MotifPattern, double GridSpacingMm, double MotifStepMm, int Count,
                                         double DiameterMm, double MinDistanceMm, double Brightness, string Seed,
@@ -449,20 +449,19 @@ internal sealed class NailsSession
         ComputeNailsParams parameters = ParametersOf(draft);
         CompositionPoint offset = OffsetOfZone(draft.LayoutId);
         string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, layout, dependent), offset);
-        json = WithFitAndShape(json, draft.Geometry?.Fit ?? "rectangular", layout.ZoneJson);
+        json = WithShape(json, layout.ZoneJson);
         PlacementPicture? picture = dependent
             ? await Prototype.ImageEditPipeline.LuminanceAsync(session, CompositionFor(draft, string.Empty))
             : null;
         return GeometryOf(frame, json, picture);
     }
 
-    // Adds the crop fit ("circular" or "rectangular") and the zone as its shape parameters to the placement input. The zone is
-    // sent as its shape, never as a resolved polyline: the placement resolves it, in its own frame.
-    private static string WithFitAndShape(string json, string fit, string? zoneJson)
+    // Adds the zone as its shape parameter to the placement input. The zone is sent as its shape, never as a resolved
+    // polyline: the placement resolves it, in its own frame.
+    private static string WithShape(string json, string? zoneJson)
     {
         if (JsonNode.Parse(json) is not JsonObject root)
             throw new InvalidOperationException("The placement parameters are not a JSON object.");
-        root["fit"] = fit;
         if (zoneJson != null)
             root["shape"] = JsonNode.Parse(zoneJson);
         return root.ToJsonString();
@@ -476,7 +475,7 @@ internal sealed class NailsSession
     }
 
     // The box and the outline of the run: the support. The zone reaches the core as the shape member of the input (see
-    // WithFitAndShape), so the run needs no polygon of the zone here.
+    // WithShape), so the run needs no polygon of the zone here.
     private static PlacementRequest GeometryOf(FrameInfo frame, string json, PlacementPicture? picture)
     {
         (double width, double height) = PlacementGeometry.BoxOf(frame);
@@ -497,7 +496,7 @@ internal sealed class NailsSession
             (uint)draft.LayoutId,
             (uint)(draft.ImageId ?? 0),
             draft.Geometry ?? existing?.Geometry ?? new CompositionGeometry(0, false, false, 100, new CompositionPoint(0, 0),
-                                                                            new CompositionCrop(0, 0, 1, 1), "rectangular", "subject"),
+                                                                            new CompositionCrop(0, 0, 1, 1)),
             adjustments with { Brightness = draft.Brightness });
     }
 

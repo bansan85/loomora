@@ -528,22 +528,22 @@ TEST_CASE("shape.drop_exponent_fifty_is_accepted_and_resolves", "[shape]") {
     CHECK(moments_of(o.xy).area > 0);
 }
 
-TEST_CASE("shape.clover_without_petal_width_keeps_the_former_construction", "[shape]") {
-    // the former petal angle pi / (2 n) is a petal width at half its length of tan(pi / (4 n)) of the radius
+TEST_CASE("shape.clover_without_petal_width_uses_the_default_width", "[shape]") {
+    // without a width the petal angle is pi / (2 n), a width at half its length of tan(pi / (4 n)) of the radius
     const double pi = 3.14159265358979323846;
     for (int petals : {3, 5, 20}) {
         INFO("petals " << petals);
         const double width = 100 * std::tan(pi / (4 * petals));
         char width_text[32];
         std::snprintf(width_text, sizeof width_text, "%.17g", width);
-        const Outline former = resolve(params("clover", "\"petals\":" + std::to_string(petals)));
+        const Outline default_outline = resolve(params("clover", "\"petals\":" + std::to_string(petals)));
         const Outline given = resolve(params("clover", "\"petals\":" + std::to_string(petals) +
                                                      ",\"petal_width_percent\":" + std::string(width_text)));
-        REQUIRE(former.rc == 0);
+        REQUIRE(default_outline.rc == 0);
         REQUIRE(given.rc == 0);
-        REQUIRE(former.count == given.count);
-        for (size_t i = 0; i < 2 * former.count; ++i)
-            CHECK(std::fabs(former.xy[i] - given.xy[i]) <= 1e-3);
+        REQUIRE(default_outline.count == given.count);
+        for (size_t i = 0; i < 2 * default_outline.count; ++i)
+            CHECK(std::fabs(default_outline.xy[i] - given.xy[i]) <= 1e-3);
     }
 }
 TEST_CASE("shape.clover_petal_width_changes_the_outline", "[shape]") {

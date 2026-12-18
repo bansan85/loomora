@@ -244,8 +244,8 @@ def log_text(log):
 # ---- private X display -------------------------------------------------------------------------
 
 # Seconds Xvfb may take to report its display number. xkbcomp compiles the keymap first: seconds on a
-# fast host, but on a ubuntu-24.04-arm runner it exceeded the former 20 s limit: the parent gave up,
-# closed the pipe, and Xvfb died with "Cannot write display number to fd". A server that dies
+# fast host, but on a ubuntu-24.04-arm runner it can take longer than 20 s. A shorter limit makes the parent give up,
+# close the pipe, and Xvfb die with "Cannot write display number to fd". A server that dies
 # reports an end of file at once, so a long limit costs nothing when Xvfb fails.
 XVFB_START_TIMEOUT = 180
 

@@ -134,8 +134,6 @@ const char *const kDensityMethods[] = {"blue_noise", "voronoi_halftoning", "pois
 const char *const kMeshMethods[] = {"adaptive_grid", "delaunay_triangulation", nullptr};
 const char *const kPolygonShapes[] = {"squares", "diamonds", "honeycomb", nullptr};
 const char *const kVariants[] = {"genetic_algorithm", "simulated_annealing", nullptr};
-const char *const kFits[] = {"rectangular", "circular", nullptr};
-const char *const kCentrings[] = {"subject", "frame", "manual", nullptr};
 
 const std::int64_t kMaxId = 4294967295LL;
 const char *const kCompositionIncomplete = "jobs.composition_incomplete";
@@ -351,11 +349,11 @@ void check_adjustments(const Value &adj, const std::string &path) {
 }
 
 // Checks compute_path (ADR 0025 as amended by ADR 0026 and ADR 0028). `mode` is the drawing mode (photo or vector) and
-// `algorithm` the computation algorithm. `nail_count` and `transparency` are no longer stored: an old file that holds
-// them keeps them as unknown members, which are never read (the opacity of a job is the spool's). `start_nail` is a
+// `algorithm` the computation algorithm. `nail_count` and `transparency` are not stored: a file that holds
+// them keeps them as unknown members, never read (the opacity of a job is the spool's). `start_nail` is a
 // nail id or null; it names a nail of the layout chosen on the
 // page, so it is not checked here against the project and never pruned (the computation checks it when it starts).
-// The members of ADR 0028 are checked when present; the ones an old file lacks are supplied by complete_compute_path.
+// The members of ADR 0028 are checked when present; the ones a file lacks are supplied by complete_compute_path.
 // The composition (ADR 0035) is an id here; validate prunes it when no composition has that id.
 void check_compute_path(const Value &p, const std::string &path) {
     object_at(p, path);
@@ -485,8 +483,8 @@ void check_crop_in_picture(const Value &c, const std::string &path, const Pictur
 // geometry: a closed object, every member required. The rotation is finite here and normalised when the document is
 // returned (normalise_rotations).
 void check_geometry(const Value &g, const std::string &path) {
-    static const char *const names[] = {"rotation", "flip_horizontal", "flip_vertical", "zoom",
-                                        "pan",      "crop",          "fit",           "centring", nullptr};
+    static const char *const names[] = {
+        "rotation", "flip_horizontal", "flip_vertical", "zoom", "pan", "crop", nullptr};
     object_at(g, path);
     closed_members(g, path, names);
     finite_at(*find(g, "rotation"), join(path, "rotation"));
@@ -495,8 +493,6 @@ void check_geometry(const Value &g, const std::string &path) {
     number_in(*find(g, "zoom"), join(path, "zoom"), 5, 2000);
     check_xy(*find(g, "pan"), join(path, "pan"));
     check_crop(*find(g, "crop"), join(path, "crop"));
-    token_in(*find(g, "fit"), join(path, "fit"), kFits);
-    token_in(*find(g, "centring"), join(path, "centring"), kCentrings);
 }
 
 // adjustments: a closed object with the keys and ranges of images.<id>.adjustments (ADR 0025). The threshold is present
@@ -846,7 +842,7 @@ void put_object(Value &obj, const char *name, Value &o, Allocator &a) {
     obj.AddMember(key, o, a);
 }
 
-// A targets member of a fill, written by a file before spec 008, is dropped here: the zones follow the placement and
+// A targets member of a fill is dropped here: the zones follow the placement and
 // nothing stores them (FR-013).
 void drop_targets(Value &compositions) {
     for (Value::MemberIterator it = compositions.MemberBegin(); it != compositions.MemberEnd(); ++it) {

@@ -55,7 +55,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         _gate.Add(ExponentBox, ExponentFrame, ShapeFieldRules.Exponent.Problem);
     }
 
-    // An empty petal width is not a problem: the petals then keep their former shape.
+    // An empty petal width is not a problem: the petals then keep their default shape.
     private static string? PetalWidthProblem(double value) =>
         double.IsNaN(value) ? null : ShapeFieldRules.PetalWidthPercent.Problem(value);
 
@@ -294,7 +294,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
             Exponent: Number(ExponentBox, d.Exponent));
     }
 
-    // The petal width as the field holds it, or null when the field is empty (the petals keep their former shape).
+    // The petal width as the field holds it, or null when the field is empty (the petals keep their default shape).
     private static double? PetalWidth(NumberBox? box) => box == null || double.IsNaN(box.Value) ? null : box.Value;
 
     // The clear button empties the petal width field.

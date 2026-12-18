@@ -114,8 +114,8 @@ int integer_at(const Value &obj, const char *name, const std::string &prefix, in
     return static_cast<int>(d);
 }
 
-// The former "form" member of a clover: "through_centre" or no member is the clover. The central disc form is removed,
-// so "central_disk" and any other value are refused.
+// The "form" member of a clover: "through_centre" or no member is the clover. Any other value is refused,
+// "central_disk" included.
 void check_form(const Value &obj, const std::string &prefix) {
     const Value *v = find(obj, "form");
     if (v == nullptr)
@@ -281,8 +281,7 @@ double petal(double x, double cot_alpha) {
 }
 
 // The cot(alpha) of the petals. A width given: the petal arc passes the centre, the tip (1, 0) and the point (1/2, h) of
-// the half width h at half the length, so cot(alpha) = (1/4 - h^2) / h. Without a width: alpha = pi / (2 n), the
-// former construction, kept for the frames that do not give one.
+// the half width h at half the length, so cot(alpha) = (1/4 - h^2) / h. Without a width: alpha = pi / (2 n).
 double petal_cot(const Spec &s) {
     if (s.petal_width_given) {
         const double h = s.petal_width_percent / 200;

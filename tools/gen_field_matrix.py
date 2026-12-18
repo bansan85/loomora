@@ -1844,7 +1844,7 @@ def render(doc):
 #   unreachable  no control types it (the reason is the detail); expect_file still checks that the saved file kept it
 #   blocked      left out until an owner decision (the reason is the detail)
 # The zone fields of the Nails page (spec 011, ADR 0044) replace the nail layouts page; the matrix does not type them yet.
-LAYOUT_BLOCKED = ("the Nail layouts page is removed (spec 011, ADR 0044): the zone fields of the Nails page are not typed "
+LAYOUT_BLOCKED = ("there is no Nail layouts page (spec 011, ADR 0044): the zone fields of the Nails page are not typed "
                   "by this matrix yet")
 UI_RULES = [
     ("manifest.title", "typed", "project.title-box"),

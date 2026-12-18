@@ -51,7 +51,7 @@ struct Spec {
     int points;         // star: 4 to 50
     double inner_percent;     // star: 1 to 99
     int petals;         // clover: 3 to 20
-    bool petal_width_given;   // clover: petal_width_percent was given (else the former construction)
+    bool petal_width_given;   // clover: petal_width_percent was given (else the default width)
     double petal_width_percent; // clover: width of a petal at half its length, 1 to 100 (% of the radius)
     double crescent_percent;  // crescent: 10 to 100
     double offset_percent;    // crescent: 0 to 100

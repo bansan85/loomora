@@ -14,7 +14,7 @@
 
 The Nails page keeps its list of zones and compositions. A new item opens a wizard of six tabs: Source, Picture, Zone, Fill, Options and Generate. The stage shows the support and the picture on every tab, and the nails on every tab after Source.
 
-**Included**: the six tabs and their order, the dropdowns with thumbnails (Support and Image on the Source tab, Zone on the Zone tab, Fill on the Fill tab), the zone shapes of the support picker in the Zone dropdown, the picture controls of the Picture tab (position, orientation, size, crop, centring, adjustments, reset), the sub-options of each fill, the Options and Generate tabs, the composition name with rename and delete, the UI test scenarios and the automation ids of the new page.
+**Included**: the six tabs and their order, the dropdowns with thumbnails (Support and Image on the Source tab, Zone on the Zone tab, Fill on the Fill tab), the zone shapes of the support picker in the Zone dropdown, the picture controls of the Picture tab (position, orientation, size, adjustments, reset), the sub-options of each fill, the Options and Generate tabs, the composition name with rename and delete, the UI test scenarios and the automation ids of the new page.
 
 **Not included**:
 
@@ -36,7 +36,7 @@ The Nails page keeps its list of zones and compositions. A new item opens a wiza
 | `.loomora` schema `compute.schema.json` and `tools/check_loomora.py` | No schema change (research R1, R7). |
 | Archived contracts of spec 011 (`contracts/nails-page.md`, sections 2, 3 and 6) | Superseded by this spec. The archived files stay as history. |
 | Requirements document §12 (interface and user flow) and §2.2 (functional parity) | §12: wording of the nail screens. §2.2: the parity sentence for the Nails page. |
-| `core/src/c_api_placement.cpp`, `core/src/placement/`, `core/include/loomora_placement.h` | Additive `fit` key. The zone name rule becomes project-wide: a zone name used on another support is refused (FR-028). |
+| `core/src/c_api_placement.cpp`, `core/src/placement/`, `core/include/loomora_placement.h` | The zone name rule becomes project-wide: a zone name used on another support is refused (FR-028). |
 | `core/src/jobs/jobs.cpp`, `core/src/c_api_jobs.cpp`, `core/include/loomora_project.h` | New refusal `composition.duplicate_name` in the check of `loomora_jobs_validate` (FR-023). |
 | `core/tests/placement/test_c_api.cpp` | The per-frame zone name tests move to the project scope. |
 | `core/tests/format/field_matrix.json`, `tools/gen_field_matrix.py` | Regenerated when a line of the zone or composition name rule changes. |
@@ -50,7 +50,6 @@ The Nails page keeps its list of zones and compositions. A new item opens a wiza
 - Q: Should each composition have a name that the person types before saving, and can the person rename or delete it from the editor? → A: Option A. A Name field on the Generate tab, required before Save. Rename and Delete buttons in the editor.
 - Q: Should the CSV coordinates shape be disabled on the Zone tab, with the same reason as on the support page, until reading a CSV file is available? → A: Option A. Shown disabled, with the same reason as on the support page: reading a CSV file is not available in this version.
 - Q: When the person opens a saved composition, should the editor start on the Source tab with every tab reachable at once? → A: Option A. Opens on the Source tab, and every tab is reachable at once.
-- Plan decision, 2026-12-12: a circular crop may place nails along the edge of the disc, and the owner accepts it (research R4).
 - Plan decision, 2026-12-12: the name of a zone and the name of a composition are each unique in the project. The owner chose to align the zone rule on the composition rule (answer 5 above). The core rule for zones changes from per frame to per project (research R6).
 - Q: While the person drags the Brightness, Contrast, Gamma, Blur or Threshold slider, should the stage redraw the picture continuously, or only when the slider is released? → A: Option B. Every slider updates the picture on the stage continuously while it is dragged.
 - Q: Should Save refuse a composition whose name is already used by another composition of the project? → A: Option A. Save is refused with a message that the name is already used in the project.
@@ -102,7 +101,7 @@ On the Picture tab, the person places the picture under the zone and adjusts it.
 1. **Given** No picture, **When** the person opens the Picture tab, **Then** every picture control is disabled.
 2. **Given** a picture at rotation 0, **When** the person clicks Rotate left, **Then** the picture turns 90 degrees to the left on the stage and the rotation reads -90 degrees.
 3. **Given** a picture at brightness 0, **When** the person moves Brightness to 50, **Then** the picture on the stage becomes brighter.
-4. **Given** a picture with edits and a crop set to Circular, **When** the person chooses Reset all edits, **Then** Image x, Image y, orientation, rotation, size and the adjustments return to their defaults, and the crop and the centring keep their values.
+4. **Given** a picture with edits, **When** the person chooses Reset all edits, **Then** Image x, Image y, orientation, rotation, size and the adjustments return to their defaults.
 
 ---
 
@@ -171,7 +170,6 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 - Changing the support resets the zone to New zone (spec 011, contract section 5).
 - A stored zone of another support is not listed in the Zone dropdown.
-- Circular crop hides the parts of the picture outside the disc. It is not a refusal. A mesh with contours may place nails along the edge of the disc. This is accepted (plan decision, research R4).
 - A new zone whose name another zone of the project already uses is refused, as FR-028 requires.
 - Picture changed to No picture while the fill needs a picture: the fill becomes Outline and the notice says so.
 - CSV coordinates cannot be picked in this version, so no CSV zone is created.
@@ -204,12 +202,11 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 **Picture tab**
 
-- **FR-011**: The Picture tab holds these controls, in this order: Image x and Image y (mm, from the centre of the crop frame), Orientation (rotate left, rotate right, mirror horizontal, mirror vertical), Rotation (-180 to 180 degrees), Size (10 to 300 percent, default 100), Crop to the support, Centring, Adjustments and Reset all edits.
+- **FR-011**: The Picture tab holds these controls, in this order: Image x and Image y (mm, from the centre of the crop frame), Orientation (rotate left, rotate right, mirror horizontal, mirror vertical), Rotation (-180 to 180 degrees), Size (10 to 300 percent, default 100), Adjustments and Reset all edits.
 - **FR-012**: Rotate left and rotate right turn the picture by 90 degrees. Mirror horizontal and mirror vertical are toggles.
-- **FR-013**: Crop to the support has two values. Circular keeps a disc inscribed in the support. Rectangular keeps the rectangle around the support. The default is Rectangular.
-- **FR-014**: Centring has three values: Centre on the subject (default), Centre on the frame and Manual. It sets how the crop frame is placed on the picture.
+- FR-013 and FR-014 are not used: the picture has no crop to the support and no centring.
 - **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 100, default 0), Threshold (0 to 255, off until its check is on, the slider then sets the value) and two checkboxes, Grayscale and Invert. Each adjustment changes the picture on the stage continuously while its slider is dragged.
-- **FR-016**: Reset all edits restores Image x, Image y, orientation, rotation, size and the adjustments to their defaults. It keeps the crop and the centring.
+- **FR-016**: Reset all edits restores Image x, Image y, orientation, rotation, size and the adjustments to their defaults.
 - **FR-017**: Every picture control is disabled while No picture is chosen.
 
 **Fill tab**
@@ -236,7 +233,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 - **Zone**, **layout** and **computed name** name the same item: this spec says zone, the core API says layout, and the core field is `computed_name`.
 - **Composition**: a name, one zone, at most one picture with its edits, and the settings of one fill. Its nails are computed for a picture-dependent fill (spec 011).
 - **Zone**: a shape from the eleven, its size, its offset and its minimum distance. A stored zone also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
-- **Picture edit**: the Image x and y, the orientation, the rotation, the size, the crop, the centring and the adjustments of one composition.
+- **Picture edit**: the Image x and y, the orientation, the rotation, the size and the adjustments of one composition.
 - **Image**: an imported file, with its name and its type, listed in the Image dropdown. The type is set on the Images page.
 - **Picture**: the image as placed and edited on one composition, on the Picture tab.
 
@@ -246,7 +243,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 - **SC-001**: A person builds a composition with a new zone, a picture, a fill and generated nails by visiting each tab once, in order, without leaving the page.
 - **SC-002**: In 100% of the cases checked, the zone shape list matches the support picker list: the same eleven shapes in the same order.
-- **SC-003**: In 100% of the cases tested, each picture control (orientation, rotation, size, crop, centring and adjustments) changes the picture on the stage.
+- **SC-003**: In 100% of the cases tested, each picture control (orientation, rotation, size and adjustments) changes the picture on the stage.
 - **SC-004**: In 100% of the cases tested, every disabled fill and picture control shows its reason.
 - **SC-005**: In 100% of the cases tested, every dropdown entry, radio button and tab has an accessible name.
 - **SC-006**: In 100% of the cases tested, a change of a value after Generate nails clears the report.
@@ -257,10 +254,8 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 
 - The approved design is the owner's Claude Design prototype of the Nails page. The owner keeps it outside the repository.
 - Thumbnails are drawn from the shape or the picture. They are not stored in the `.loomora` file.
-- Centring sets how the crop frame is placed on the picture. Image x and y stay editable in every centring mode.
 - Gamma and Threshold change the picture on the stage, as the other adjustments do.
 - Continuous redraw during a drag (FR-015) calls the core at each step of the drag. The response time target for that redraw is 100 ms per step (plan). It is measured in iteration 3 (T008 in tasks.md).
-- The crop and the centring return to the Picture tab. The Composition tab had dropped them, and the owner asked for them again. The core supports the Circular crop for Nails through the `fit` key (research R4).
 - The support picker and the zone share one list of shapes in the core. A change to the support list also changes the zone list.
 - The rules of spec 011 (availability, storage, refusals, sharing and Compute path) stay as they are. Files saved before this change are not supported (see Not included).
 - Open point: whether Generate nails should also write the `.loomora` file is not decided. Today only the title-bar Save writes it.

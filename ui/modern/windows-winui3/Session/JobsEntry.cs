@@ -63,11 +63,9 @@ internal sealed record CompositionPoint(double X, double Y);
 // after rotation.
 internal sealed record CompositionCrop(double Left, double Top, double Width, double Height);
 
-// The geometry of a composition. Fit is "rectangular" or "circular"; Centring is "subject", "frame" or "manual"
-// (the closed lists of the backend, ADR 0025 and spec 007 D3).
+// The geometry of a composition: the turn, the mirrors, the zoom, the pan and the crop (ADR 0025 and spec 007 D3).
 internal sealed record CompositionGeometry(
-    double Rotation, bool FlipHorizontal, bool FlipVertical, double Zoom, CompositionPoint Pan, CompositionCrop Crop,
-    string Fit, string Centring);
+    double Rotation, bool FlipHorizontal, bool FlipVertical, double Zoom, CompositionPoint Pan, CompositionCrop Crop);
 
 // The adjustments of a composition, with the keys and ranges of images.<id>.adjustments (ADR 0025). Threshold is null
 // while its step is off. InvertMode is "auto" or "manual".
@@ -499,17 +497,6 @@ internal static class JobsEntry
             EnsureLayoutParameters(root, path);
         });
 
-    // The containment of a layout of `frame` on its support, shifted by the offset stored with the layout
-    // (loomora_composition_fit_check, spec 007 D6): the backend's answer, nothing is stored. The editor is
-    // created first when needed; the answer names the refused member (offset, frame or layout) with its message.
-    public static async Task<CompositionFitAnswer> CheckFitAsync(ProjectSession session, uint frame, uint layout)
-    {
-        SessionResult ensured = await session.EnsureEditorAsync();
-        if (!ensured.Succeeded)
-            return new CompositionFitAnswer(false, string.Empty, ensured.Reason);
-        return CompositionFitBackend.Check(session.EditorHandle, frame, layout);
-    }
-
     // The containment of a layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`
     // (CompositionFitBackend.CheckAt). Synchronous, as the stage asks it on each move: it is refused while another operation
     // runs, since a save reads the editor on a worker thread. The editor must exist (EnsureEditorAsync).
@@ -527,17 +514,6 @@ internal static class JobsEntry
 
     public static string? InJobReasonFor(ProjectSession session, uint id) =>
         ComputePathComposition(session) == id ? InJobReason : null;
-
-    // The results that name a composition (FR-031): a result computed from it carries the snapshot of the composition, its
-    // "composition" member with the id (core/src/path/job.cpp). Read from the editor's items, so the staged results count too.
-    public static IReadOnlyList<ResultRecord> ResultsOfComposition(ProjectSession session, uint id)
-    {
-        var named = new List<ResultRecord>();
-        foreach (ResultRecord result in ResultItems.Read(session))
-            if (result.Raw["composition"] is JsonObject snapshot && Id(snapshot, "id") == id)
-                named.Add(result);
-        return named;
-    }
 
     // Renames a composition (FR-020): compositions.<id>.name takes `name`. The backend refuses an empty name and a
     // name another composition already has; its message passes through as the problem.
@@ -655,7 +631,7 @@ internal static class JobsEntry
         path["error_threshold_pct"] = p.ErrorThresholdPct;
         path["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
         path["line_count"] = p.LineCount;
-        path.Remove("transparency"); // Drops the former transparency member of compute_path.
+        path.Remove("transparency"); // transparency is not a compute_path member: the opacity of a job is the spool's.
         path["resolution"] = p.Resolution;
         path["engine"] = p.Engine;
         path["strategy"] = p.Strategy;
@@ -746,8 +722,7 @@ internal static class JobsEntry
     private static CompositionGeometry ReadGeometry(JsonObject geometry) => new CompositionGeometry(
         Number(geometry, "rotation") ?? 0, Flag(geometry, "flip_horizontal") ?? false,
         Flag(geometry, "flip_vertical") ?? false, Number(geometry, "zoom") ?? 100, ReadPoint(Child(geometry, "pan")),
-        ReadCrop(Child(geometry, "crop")), Token(geometry, "fit") ?? "rectangular",
-        Token(geometry, "centring") ?? "subject");
+        ReadCrop(Child(geometry, "crop")));
 
     private static CompositionAdjustments ReadAdjustments(JsonObject adjustments) => new CompositionAdjustments(
         Number(adjustments, "brightness") ?? 0, Number(adjustments, "contrast") ?? 0, Number(adjustments, "gamma") ?? 1,
@@ -779,8 +754,6 @@ internal static class JobsEntry
                 ["width"] = g.Crop.Width,
                 ["height"] = g.Crop.Height,
             },
-            ["fit"] = g.Fit,
-            ["centring"] = g.Centring,
         };
         CompositionAdjustments a = c.Adjustments;
         var adjustments = new JsonObject

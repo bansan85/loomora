@@ -58,21 +58,19 @@ the vectors exactly. Rules implemented:
 
 Conventions chosen here where the research leaves the value open (also written in the JSON "conventions"):
   - the support is dark when the background luma is below 128 (informative only: the layer model does not invert
-    the target any more);
+    the target);
   - the arc at the start nail is zero;
   - the raster must be an integer multiple (1 or 2) of the canvas, and the bounding box an integer number of
     pixels (the vectors only; the rule itself allows the ceiling).
 
-Field renames of this generator (ADR 0039: the Q16 darkness model became the integer layer model; the owner
-regenerates the vector file). Each renamed or changed field is listed here:
-  alpha_q16              -> transparency_q32     the transparency a in Q32, clamped to [0.001, 0.999] (was Q16)
-  target_sum_q16         -> target_layers_sum_q8 the sum over the mask of the target layer counts, Q8
-  initial_error_q32      kept name; now the Q32 percent of the error with no layer placed (was the Q32 sum of
-                         squared residuals)
-  final_error_q32        kept name; now the Q32 percent of the final error (was the Q32 sum of squared residuals)
-  error_q32_after_line   kept name; now the Q32 percent after each line (was the Q32 sums of squared residuals)
-  final_error_percent    removed: the float percent of the former model; final_error_q32 holds the Q32 percent
-The other fields keep their names and their meaning. The request contrast is kept as data, not applied.
+Fields of the vector file (ADR 0039: the integer layer model; the owner regenerates the vector file):
+  transparency_q32       the transparency a in Q32, clamped to [0.001, 0.999]
+  target_layers_sum_q8   the sum over the mask of the target layer counts, Q8
+  initial_error_q32      the Q32 percent of the error with no layer placed
+  final_error_q32        the Q32 percent of the final error
+  error_q32_after_line   the Q32 percent after each line
+  final_error_percent    not written: final_error_q32 holds the Q32 percent
+The request contrast is kept as data, not applied.
 """
 
 import argparse

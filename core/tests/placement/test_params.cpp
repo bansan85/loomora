@@ -393,6 +393,18 @@ TEST_CASE("params: a targets member is ignored, whatever its value, and never re
     CHECK(c.targets.interior);
 }
 
+TEST_CASE("params: a fit member is ignored, whatever its value, and never refused",
+          "[placement][params]") {
+    // params_json holding a fit member opens, and the member is not read.
+    Members density_members = valid("density");
+    density_members["fit"] = "\"circular\"";
+    accepted(text_of(density_members));
+    density_members["fit"] = "\"square\"";
+    accepted(text_of(density_members));
+    density_members["fit"] = "null";
+    accepted(text_of(density_members));
+}
+
 namespace {
 
 // An edge object with the Canny thresholds and the black-and-white threshold given as JSON text.

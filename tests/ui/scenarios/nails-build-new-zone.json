@@ -6,7 +6,7 @@
     "Circle 200 has no stored zone, so the Zone dropdown of the Zone tab lists New zone, the separator and the shapes, and shows the new zone as Rectangle, its default shape (FR-005, FR-004)",
     "FR-007 and FR-008: the new zone takes the shape Circle, and the diameter is its only size field (nails.zone-diameter-number)",
     "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate nails runs on the Generate tab",
-    "Generate nails saves the composition before it runs (the Save button is removed): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)"
+    "Generate nails saves the composition before it runs (there is no Save button): the name (nails.name-box) is set before Generate nails, and the composition is listed once the page is left (nails.composition-list)"
   ],
   "files": [
     "nails/nails-project.loomora"
