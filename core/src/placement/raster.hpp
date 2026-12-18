@@ -7,7 +7,6 @@
 #ifndef LOOMORA_PLACEMENT_RASTER_HPP
 #define LOOMORA_PLACEMENT_RASTER_HPP
 
-#include <cstddef>
 #include <cstdint>
 #include <vector>
 
