@@ -192,6 +192,28 @@ TEST_CASE("image_ops.blur", "[image_ops]") {
     CHECK(run_adjust_vectors(prefixes) == 3);
 }
 
+TEST_CASE("image_ops.blur_maximum_flat", "[image_ops]") {
+    // A blur of 100 (radius 300) keeps a flat picture as it is.
+    const Pic in = solid(5, 4, 200, 100, 50, 255);
+    const Pic got = run_adjust(in, 0, 0, 1, 100, 128, 0);
+    CHECK(got.px == in.px);
+}
+
+TEST_CASE("image_ops.blur_maximum_narrow", "[image_ops]") {
+    // The radius (300) exceeds the picture: edge pixels repeat, so a flat picture stays flat.
+    const Pic in = solid(3, 2, 200, 100, 50, 255);
+    const Pic got = run_adjust(in, 0, 0, 1, 100, 128, 0);
+    CHECK(got.px == in.px);
+}
+
+TEST_CASE("image_ops.blur_above_maximum_refused", "[image_ops]") {
+    const Pic in = solid(5, 4, 200, 100, 50, 255);
+    Bytes out(in.px.size(), 0x5A);
+    Bytes scratch(in.px.size(), 0x55);
+    CHECK(loomora_image_adjust(&in.px[0], in.width, in.height, 0, 0, 1, 100.5, 128, 0, &out[0], out.size(),
+                               &scratch[0], scratch.size()) == LOOMORA_ERR_INVALID);
+}
+
 TEST_CASE("image_ops.grayscale", "[image_ops]") {
     const char *const prefixes[] = {"grayscale", nullptr};
     CHECK(run_adjust_vectors(prefixes) == 1);
@@ -431,7 +453,7 @@ TEST_CASE("image_ops.buffer_convention", "[image_ops]") {
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 0.05, 0, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 3.5, 0, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, -1, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
-    CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 10.5, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 100.5, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 0, 256, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 0, -1, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 0, 128, 8, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);

@@ -234,7 +234,7 @@
                                         Value="1" ValueChanged="Adjustment_ValueChanged"
                                         AutomationProperties.Name="Gamma"
                                         AutomationProperties.AutomationId="nails.gamma-slider" />
-                                <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="10" StepFrequency="0.1"
+                                <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
                                         Value="0" ValueChanged="Adjustment_ValueChanged"
                                         AutomationProperties.Name="Blur"
                                         AutomationProperties.AutomationId="nails.blur-slider" />

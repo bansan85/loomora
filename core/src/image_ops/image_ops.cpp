@@ -16,6 +16,7 @@ const std::int32_t kMaxSide = 32768;
 const std::int64_t kMaxPixels = 268435456; // 2^28 pixels, a 1 GiB RGBA8 buffer
 const std::int32_t kMaxThumbnailSide = 4096;
 const double kMinBlur = 0.01; // below it the blur is off
+const int kMaxBlurRadius = 300; // ceil(3 * 100), the largest blur accepted
 const double kPi = 3.14159265358979323846;
 const std::size_t kColourSlots = static_cast<std::size_t>(1) << 24; // one counter per 24-bit RGB colour
 const std::size_t kSolidColours = 8; // solid shapes use at most this many colours (the most frequent)
@@ -110,7 +111,7 @@ std::int64_t adjust(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
                     std::uint8_t *out, std::size_t cap, std::uint8_t *scratch, std::size_t scratch_cap) {
     const std::uint32_t known = LOOMORA_IMAGE_ADJ_GRAYSCALE | LOOMORA_IMAGE_ADJ_THRESHOLD | LOOMORA_IMAGE_ADJ_INVERT;
     if (rgba == nullptr || !size_ok(width, height) || (flags & ~known) != 0 || !within(brightness, -100.0, 100.0) ||
-        !within(contrast, -100.0, 100.0) || !within(gamma, 0.1, 3.0) || !within(blur, 0.0, 10.0) || threshold < 0 ||
+        !within(contrast, -100.0, 100.0) || !within(gamma, 0.1, 3.0) || !within(blur, 0.0, 100.0) || threshold < 0 ||
         threshold > 255)
         return LOOMORA_ERR_INVALID;
     const std::int64_t need = static_cast<std::int64_t>(bytes_of(width, height));
@@ -125,8 +126,8 @@ std::int64_t adjust(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
 
     const std::uint8_t *src = rgba;
     if (blurred) {
-        const int radius = static_cast<int>(std::ceil(3.0 * blur)); // at most 30
-        double weights[61];
+        const int radius = static_cast<int>(std::ceil(3.0 * blur)); // at most kMaxBlurRadius
+        double weights[2 * kMaxBlurRadius + 1];
         double total = 0.0;
         for (int k = -radius; k <= radius; ++k) {
             weights[k + radius] = std::exp(-static_cast<double>(k * k) / (2.0 * blur * blur));

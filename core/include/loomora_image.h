@@ -32,7 +32,7 @@ extern "C" {
 /* Adjusts the colours of a picture: width * height pixels at `rgba`, result into `out` (the same
    size: width * height * 4 bytes, which is the return value). The steps run in this order, each on
    the result of the previous one; a neutral value skips its step; alpha is never changed.
-     1. blur, 0 to 10 (below 0.01 = off): a separable Gaussian blur of the red, green and blue channels,
+     1. blur, 0 to 100 (below 0.01 = off): a separable Gaussian blur of the red, green and blue channels,
         sigma = blur pixels, kernel radius ceil(3 * sigma), edge pixels repeated. Needs `scratch`:
         width * height * 4 bytes (otherwise LOOMORA_ERR_CAPACITY when the result is written; unused,
         and may be NULL with scratch_cap 0, when blur is off and in a length query).
