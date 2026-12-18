@@ -38,9 +38,17 @@ public sealed partial class JobStage : UserControl
     private ImageEditInput? _input;
     private DecodedPicture? _picture;
 
-    // The canvas of the picture under its rotation, as CompositionTargetAsync measures it: the size of the picture after the
-    // rotation, before any crop, the same size the page's conversion measures. Kept with its picture and rotation (DisplayedSizeOf).
+    // The canvas of the picture under its rotation, as CompositionTargetAsync measures it on the preview copy: the size of the
+    // picture after the rotation, before any crop. Its ratio is the picture's, so the fitted size is the picture's. Kept with
+    // its copy and rotation (DisplayedSizeOf).
     private (RgbaImage Source, double Rotation, int Width, int Height)? _canvas;
+
+    // The copy the previews run on: the picture in _picture scaled down to MaxSide px on its longer side (spec 012, research R5),
+    // with the blur scale of that copy (1 when the picture is within MaxSide). Kept for the picture in _picture only: it is
+    // dropped when the picture changes, so a slider step blurs the copy and not the full picture. Read and written on the UI
+    // thread only.
+    private PreviewCopy? _previewCopy;
+    private sealed record PreviewCopy(int MaxSide, RgbaImage Image, double Scale);
 
     // True while a new whole picture waits for its picture to be decoded (FrameWholePictureAsync). StartEdit sets it, a stored
     // geometry given by the page (Geometry) cancels it.
@@ -221,6 +229,7 @@ public sealed partial class JobStage : UserControl
     public void ClearPicture()
     {
         _picture = null;
+        _previewCopy = null;
         _canvas = null;
         _input = null;
         ClearBlurs();
@@ -399,6 +408,7 @@ public sealed partial class JobStage : UserControl
         if (input != null)
         {
             _picture = null;
+            _previewCopy = null;
             _canvas = null;
             ClearBlurs();
         }
@@ -576,6 +586,7 @@ public sealed partial class JobStage : UserControl
             return;
         }
         _picture = picture;
+        _previewCopy = null;
         if (_wholePending)
             await FrameWholePictureAsync(picture);
         RefreshPreview();
@@ -608,23 +619,27 @@ public sealed partial class JobStage : UserControl
         await _preview.RequestAsync();
     }
 
-    // Shows the picture processed with the current settings. On the Composition tab two pictures are shown: the source
-    // picture, the whole picture with the same settings and no crop (under the frame and outside it), and the composition's
-    // target (CompositionTargetAsync), the picture that Compute nails and Compute path use, drawn in the crop frame. In the
-    // Compute path it is the job preview (ImageEditPipeline.PreviewAsync). The blurs of the target and of the source are kept
-    // (BlurCache) while the page is loaded. All run on a worker thread.
+    // Shows the picture processed with the current settings. The previews run on the preview copy of the picture
+    // (PreviewCopyOfAsync), with the blur scaled to the copy (ImageEditPipeline.WithPreviewBlur): a slider step blurs at most
+    // PreviewMaxSide px. On the Composition tab two pictures are shown: the source picture, the whole picture with the same
+    // settings and no crop (under the frame and outside it), and the composition's target (CompositionTargetAsync), the
+    // picture that Compute nails and Compute path use, drawn in the crop frame. In the Compute path it is the job preview
+    // (ImageEditPipeline.PreviewAsync). The blurs of the target and of the source are kept (BlurCache) while the page is
+    // loaded. All run on a worker thread.
     private async Task ShowPreviewAsync(LatestRunner run)
     {
-        if (_picture == null)
+        if (_picture is not { } decoded)
             return;
-        RgbaImage picture = _picture.Image;
         ImageEdit edit = _edit;
         BlurCache? cache = IsLoaded ? _blur : null;
         try
         {
+            PreviewCopy copy = await PreviewCopyOfAsync(decoded);
+            RgbaImage picture = copy.Image;
+            ImageEdit previewEdit = ImageEditPipeline.WithPreviewBlur(edit, copy.Scale);
             RgbaImage? processed = _layoutMode
-                ? await CompositionTargetAsync(picture, edit, cache)
-                : await ImageEditPipeline.PreviewAsync(picture, edit, _support, cache);
+                ? await CompositionTargetAsync(picture, previewEdit, cache)
+                : await ImageEditPipeline.PreviewAsync(picture, previewEdit, _support, cache);
             // The measured size of the picture places its outline and its handles (OutlineBounds).
             if (_layoutMode)
                 Render();
@@ -637,7 +652,8 @@ public sealed partial class JobStage : UserControl
             {
                 // The source picture: the whole picture with the same settings, without the crop. Its blur is kept in its own
                 // entry (_blurSource), so a levels change re-blurs neither picture.
-                RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, edit, null, IsLoaded ? _blurSource : null);
+                RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, previewEdit, null,
+                    IsLoaded ? _blurSource : null);
                 byte[] sourcePng = await Pictures.MakeThumbnailPngAsync(source, PreviewMaxSide);
                 if (run.Superseded)
                     return;
@@ -657,6 +673,22 @@ public sealed partial class JobStage : UserControl
         {
             ShowMessage(e.Message);
         }
+    }
+
+    // The preview copy of a decoded picture for the current PreviewMaxSide. Made once and kept in _previewCopy, so the next step
+    // gets the same copy object (the key of BlurCache). A copy whose picture left the stage while it was made is not kept.
+    private async Task<PreviewCopy> PreviewCopyOfAsync(DecodedPicture decoded)
+    {
+        int maxSide = _previewMaxSide;
+        if (_previewCopy is { } kept && kept.MaxSide == maxSide)
+            return kept;
+        RgbaImage full = decoded.Image;
+        RgbaImage image = await Pictures.MakeThumbnailAsync(full, maxSide);
+        double scale = ImageEditPipeline.PreviewBlurScale(full.Width, full.Height, image.Width, image.Height);
+        PreviewCopy copy = new PreviewCopy(maxSide, image, scale);
+        if (ReferenceEquals(decoded, _picture))
+            _previewCopy = copy;
+        return copy;
     }
 
     private static async Task<BitmapImage> ToBitmapAsync(byte[] png)
@@ -1322,12 +1354,11 @@ public sealed partial class JobStage : UserControl
         ? (_supportMm.Width * _mmScale, _supportMm.Height * _mmScale)
         : (ImageEditPipeline.BoxWidth, ImageEditPipeline.BoxHeight);
 
-    // The displayed size of the picture under the rotation of an edit, from the canvas measured for this picture and this rotation.
-    // Null while that canvas is not known: no picture decoded yet, or a rotation not previewed yet.
+    // The displayed size of the picture under the rotation of an edit, from the canvas measured on the preview copy of this picture
+    // and this rotation. Null while that canvas is not known: no copy made yet, or a rotation not previewed yet.
     private (double Width, double Height)? DisplayedSizeOf(ImageEdit edit)
     {
-        DecodedPicture? picture = _picture;
-        if (_canvas is not { } canvas || picture == null || !ReferenceEquals(canvas.Source, picture.Image)
+        if (_canvas is not { } canvas || _previewCopy is not { } copy || !ReferenceEquals(canvas.Source, copy.Image)
             || canvas.Rotation != GeometryOf(edit).Rotation || canvas.Width <= 0 || canvas.Height <= 0)
             return null;
         return FittedSize(canvas.Width, canvas.Height, PictureBox);

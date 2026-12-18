@@ -199,6 +199,7 @@ internal sealed class Settings
             StageFrameSelfTest.Run(failures);
             LatestRunnerSelfTest.Run(failures);
             BlurCacheSelfTest.Run(failures);
+            PreviewCopySelfTest.Run(failures);
             PathStringsSelfTest.Run(failures);
             NailsPageSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
