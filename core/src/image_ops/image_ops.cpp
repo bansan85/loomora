@@ -19,6 +19,7 @@ const double kMinBlur = 0.01; // below it the blur is off
 const double kPi = 3.14159265358979323846;
 const std::size_t kColourSlots = static_cast<std::size_t>(1) << 24; // one counter per 24-bit RGB colour
 const std::size_t kSolidColours = 8; // solid shapes use at most this many colours (the most frequent)
+const std::size_t kStripColumns = 64; // columns blurred together by box_columns (one stack buffer)
 
 bool size_ok(std::int32_t w, std::int32_t h) {
     return w >= 1 && h >= 1 && w <= kMaxSide && h <= kMaxSide && static_cast<std::int64_t>(w) * h <= kMaxPixels;
@@ -86,34 +87,104 @@ void box_radii(double sigma, int radii[3]) {
 
 std::int32_t clamp_index(std::int32_t i, std::int32_t length) { return i < 0 ? 0 : i > length - 1 ? length - 1 : i; }
 
-// One box blur along the rows (horizontal) or the columns, from `src` to `dst` (the same size, not overlapping). Each
-// of red, green and blue is the mean of its window of 2 * radius + 1 pixels, rounded half up, edge pixels repeated.
-// Alpha is copied. The sums are integers, so the result does not depend on the platform.
-void box_pass(const std::uint8_t *src, std::uint8_t *dst, std::int32_t w, std::int32_t h, int radius, bool horizontal) {
-    const std::int32_t lines = horizontal ? h : w;
-    const std::int32_t length = horizontal ? w : h;
-    const std::size_t step = horizontal ? 1u : static_cast<std::size_t>(w); // in pixels, between two positions of a line
-    const std::int32_t d = 2 * radius + 1;
-    for (std::int32_t line = 0; line < lines; ++line) {
-        const std::size_t base = horizontal ? static_cast<std::size_t>(line) * static_cast<std::size_t>(w)
-                                            : static_cast<std::size_t>(line);
+// The quotient n / d for a window of d pixels, computed as n * ceil(2^32 / d) >> 32. It equals the
+// integer division while n * d < 2^32: a window sum plus its radius is below 2^16, and d is at most
+// 201 (the largest blur is 100).
+class Divisor {
+  public:
+    explicit Divisor(std::int32_t d) {
+        const std::uint64_t divisor = static_cast<std::uint64_t>(d);
+        magic_ = ((static_cast<std::uint64_t>(1) << 32) + divisor - 1) / divisor;
+    }
+
+    std::uint32_t of(std::int32_t n) const {
+        return static_cast<std::uint32_t>((static_cast<std::uint64_t>(n) * magic_) >> 32);
+    }
+
+  private:
+    std::uint64_t magic_;
+};
+
+// One box blur along each row, from `src` to `dst` (the same size, not overlapping). Each of red,
+// green and blue is the mean of its window of 2 * radius + 1 pixels, rounded half up, edge pixels
+// repeated. Alpha is copied. The sums are integers, so the result does not depend on the platform.
+void box_rows(const std::uint8_t *src, std::uint8_t *dst, std::int32_t w, std::int32_t h,
+              std::int32_t radius) {
+    const Divisor divide(2 * radius + 1);
+    for (std::int32_t row = 0; row < h; ++row) {
+        const std::size_t base = static_cast<std::size_t>(row) * static_cast<std::size_t>(w);
         std::int32_t sum[3] = {0, 0, 0};
         for (std::int32_t j = -radius; j <= radius; ++j) {
-            const std::uint8_t *p = src + (base + step * static_cast<std::size_t>(clamp_index(j, length))) * 4u;
+            const std::uint8_t *p = src + (base + static_cast<std::size_t>(clamp_index(j, w))) * 4u;
             for (int c = 0; c < 3; ++c)
                 sum[c] += p[c];
         }
-        for (std::int32_t k = 0; k < length; ++k) {
-            const std::size_t at = base + step * static_cast<std::size_t>(k);
+        for (std::int32_t k = 0; k < w; ++k) {
+            const std::size_t at = base + static_cast<std::size_t>(k);
             for (int c = 0; c < 3; ++c)
-                dst[at * 4u + static_cast<std::size_t>(c)] = static_cast<std::uint8_t>((sum[c] + radius) / d);
+                dst[at * 4u + static_cast<std::size_t>(c)] =
+                    static_cast<std::uint8_t>(divide.of(sum[c] + radius));
             dst[at * 4u + 3u] = src[at * 4u + 3u];
             const std::uint8_t *entering =
-                src + (base + step * static_cast<std::size_t>(clamp_index(k + radius + 1, length))) * 4u;
-            const std::uint8_t *leaving = src + (base + step * static_cast<std::size_t>(clamp_index(k - radius, length))) * 4u;
+                src + (base + static_cast<std::size_t>(clamp_index(k + radius + 1, w))) * 4u;
+            const std::uint8_t *leaving =
+                src + (base + static_cast<std::size_t>(clamp_index(k - radius, w))) * 4u;
             for (int c = 0; c < 3; ++c)
                 sum[c] += entering[c] - leaving[c];
         }
+    }
+}
+
+// One box blur along each column, with the same window and rounding as box_rows. A strip of
+// kStripColumns columns is blurred at a time. Its column sums advance together, row by row, so the
+// memory is read in order and the sums fit on the stack (a column walk would jump a whole row
+// between two pixels).
+void box_columns(const std::uint8_t *src, std::uint8_t *dst, std::int32_t w, std::int32_t h,
+                 std::int32_t radius) {
+    const Divisor divide(2 * radius + 1);
+    const std::size_t n = static_cast<std::size_t>(w);
+    const std::size_t row_bytes = n * 4u;
+    for (std::size_t x0 = 0; x0 < n; x0 += kStripColumns) {
+        const std::size_t columns = (n - x0 < kStripColumns ? n - x0 : kStripColumns);
+        const std::size_t lanes =
+            columns * 4u; // bytes of one row of the strip, alpha included (summed, not read)
+        const std::size_t strip = x0 * 4u;
+        std::int32_t sums[kStripColumns * 4u] = {};
+        for (std::int32_t j = -radius; j <= radius; ++j) {
+            const std::uint8_t *row =
+                src + static_cast<std::size_t>(clamp_index(j, h)) * row_bytes + strip;
+            for (std::size_t q = 0; q < lanes; ++q)
+                sums[q] += row[q];
+        }
+        for (std::int32_t k = 0; k < h; ++k) {
+            const std::size_t at = static_cast<std::size_t>(k) * row_bytes + strip;
+            for (std::size_t i = 0; i < columns; ++i) {
+                for (std::size_t c = 0; c < 3; ++c)
+                    dst[at + 4 * i + c] =
+                        static_cast<std::uint8_t>(divide.of(sums[4 * i + c] + radius));
+                dst[at + 4 * i + 3] = src[at + 4 * i + 3];
+            }
+            const std::size_t entering =
+                static_cast<std::size_t>(clamp_index(k + radius + 1, h)) * row_bytes + strip;
+            const std::size_t leaving =
+                static_cast<std::size_t>(clamp_index(k - radius, h)) * row_bytes + strip;
+            for (std::size_t q = 0; q < lanes; ++q)
+                sums[q] += src[entering + q] - src[leaving + q];
+        }
+    }
+}
+
+// The blur of `sigma` pixels: three passes, each a horizontal then a vertical box blur. rgba goes
+// to scratch, scratch to out, and so on, so out holds the result. Allocates nothing.
+void box_blur(const std::uint8_t *rgba, std::int32_t width, std::int32_t height, double sigma,
+              std::uint8_t *scratch, std::uint8_t *out) {
+    int radii[3];
+    box_radii(sigma, radii);
+    const std::uint8_t *src = rgba;
+    for (int pass = 0; pass < 3; ++pass) {
+        box_rows(src, scratch, width, height, radii[pass]);
+        box_columns(scratch, out, width, height, radii[pass]);
+        src = out;
     }
 }
 
@@ -139,14 +210,8 @@ std::int64_t adjust(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
 
     const std::uint8_t *src = rgba;
     if (blurred) {
-        // Three passes, each a horizontal then a vertical box blur: rgba to scratch, scratch to out, and so on.
-        int radii[3];
-        box_radii(blur, radii);
-        for (int pass = 0; pass < 3; ++pass) {
-            box_pass(src, scratch, width, height, radii[pass], true);
-            box_pass(scratch, out, width, height, radii[pass], false);
-            src = out;
-        }
+        box_blur(rgba, width, height, blur, scratch, out);
+        src = out;
     }
 
     const bool levels = brightness != 0.0 || contrast != 0.0 || gamma != 1.0;
