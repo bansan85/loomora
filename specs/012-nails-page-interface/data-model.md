@@ -38,7 +38,7 @@ A composition is one nail set: a name, a zone, at most one picture with its edit
 | brightness | `adjustments.brightness` | Brightness slider | -100 to 100, default 0 |
 | contrast | `adjustments.contrast` | Contrast slider | -100 to 100, default 0 |
 | gamma | `adjustments.gamma` | Gamma slider | 0.1 to 3, default 1 |
-| blur | `adjustments.blur` | Blur slider | 0 to 10, default 0 |
+| blur | `adjustments.blur` | Blur slider | 0 to 100, default 0 |
 | threshold | `adjustments.threshold` | Threshold slider | 0 to 255, off until the slider is moved |
 | grayscale, invert | `adjustments.grayscale`, `adjustments.invert` | Checkboxes | Boolean |
 | invert mode | `adjustments.invert_mode` | none | Keeps the default (R7) |

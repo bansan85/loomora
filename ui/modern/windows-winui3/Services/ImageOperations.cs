@@ -21,6 +21,9 @@ internal static class ImageOperations
     public const uint Threshold = 2;
     public const uint Invert = 4;
 
+    // The smallest blur the backend applies. A lower blur is off.
+    public const double MinimumBlur = 0.01;
+
     // The size of the picture after the mirror and the rotation, before any crop.
     public static Task<(int Width, int Height)> CanvasSizeAsync(RgbaImage source, uint flags, double rotation)
     {
@@ -82,7 +85,7 @@ internal static class ImageOperations
                                            double blur, int threshold, uint flags)
     {
         // The blur needs a scratch buffer of the picture's size; the backend does not read it when the blur is off.
-        byte[]? scratch = blur >= 0.01 ? new byte[source.Pixels.Length] : null;
+        byte[]? scratch = blur >= MinimumBlur ? new byte[source.Pixels.Length] : null;
         byte[] output = new byte[source.Pixels.Length];
         long size;
         fixed (byte* rgba = source.Pixels)

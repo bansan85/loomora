@@ -208,7 +208,7 @@ The Generate tab has a Name field. The name is required before Generate nails, w
 - **FR-012**: Rotate left and rotate right turn the picture by 90 degrees. Mirror horizontal and mirror vertical are toggles.
 - **FR-013**: Crop to the support has two values. Circular keeps a disc inscribed in the support. Rectangular keeps the rectangle around the support. The default is Rectangular.
 - **FR-014**: Centring has three values: Centre on the subject (default), Centre on the frame and Manual. It sets how the crop frame is placed on the picture.
-- **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 10, default 0), Threshold (0 to 255, off until the slider is moved) and two checkboxes, Grayscale and Invert. Each adjustment changes the picture on the stage continuously while its slider is dragged.
+- **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 100, default 0), Threshold (0 to 255, off until its check is on, the slider then sets the value) and two checkboxes, Grayscale and Invert. Each adjustment changes the picture on the stage continuously while its slider is dragged.
 - **FR-016**: Reset all edits restores Image x, Image y, orientation, rotation, size and the adjustments to their defaults. It keeps the crop and the centring.
 - **FR-017**: Every picture control is disabled while No picture is chosen.
 

@@ -189,7 +189,48 @@ TEST_CASE("image_ops.gamma", "[image_ops]") {
 
 TEST_CASE("image_ops.blur", "[image_ops]") {
     const char *const prefixes[] = {"blur", nullptr};
-    CHECK(run_adjust_vectors(prefixes) == 3);
+    CHECK(run_adjust_vectors(prefixes) == 4);
+}
+
+TEST_CASE("image_ops.blur_impulse_spreads_to_its_box", "[image_ops]") {
+    // Blur 1 has the box radii 0, 0 and 1: one 3 x 3 box over the impulse, each pixel of it (255 + 1) / 3 = 85 after the
+    // horizontal pass, then (85 + 1) / 3 = 28 after the vertical pass. Everything else stays 0.
+    Pic in;
+    in.width = 5;
+    in.height = 5;
+    in.px.assign(5 * 5 * 4, 0);
+    for (std::size_t i = 0; i < in.px.size(); i += 4)
+        in.px[i + 3] = 255;
+    in.px[(2 * 5 + 2) * 4] = 255;
+    const Pic got = run_adjust(in, 0, 0, 1, 1.0, 128, 0);
+    for (int y = 0; y < 5; ++y) {
+        for (int x = 0; x < 5; ++x) {
+            const bool box = x >= 1 && x <= 3 && y >= 1 && y <= 3;
+            CHECK(got.px[(y * 5 + x) * 4] == (box ? 28 : 0));
+        }
+    }
+}
+
+TEST_CASE("image_ops.blur_maximum_flat", "[image_ops]") {
+    // A blur of 100 (box radii near 100) keeps a flat picture as it is.
+    const Pic in = solid(5, 4, 200, 100, 50, 255);
+    const Pic got = run_adjust(in, 0, 0, 1, 100, 128, 0);
+    CHECK(got.px == in.px);
+}
+
+TEST_CASE("image_ops.blur_maximum_narrow", "[image_ops]") {
+    // The box radii exceed the picture: edge pixels repeat, so a flat picture stays flat.
+    const Pic in = solid(3, 2, 200, 100, 50, 255);
+    const Pic got = run_adjust(in, 0, 0, 1, 100, 128, 0);
+    CHECK(got.px == in.px);
+}
+
+TEST_CASE("image_ops.blur_above_maximum_refused", "[image_ops]") {
+    const Pic in = solid(5, 4, 200, 100, 50, 255);
+    Bytes out(in.px.size(), 0x5A);
+    Bytes scratch(in.px.size(), 0x55);
+    CHECK(loomora_image_adjust(&in.px[0], in.width, in.height, 0, 0, 1, 100.5, 128, 0, &out[0], out.size(),
+                               &scratch[0], scratch.size()) == LOOMORA_ERR_INVALID);
 }
 
 TEST_CASE("image_ops.grayscale", "[image_ops]") {
@@ -431,7 +472,7 @@ TEST_CASE("image_ops.buffer_convention", "[image_ops]") {
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 0.05, 0, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 3.5, 0, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, -1, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
-    CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 10.5, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 100.5, 128, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 0, 256, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 0, -1, 0, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_adjust(p, 4, 3, 0, 0, 1, 0, 128, 8, o, 64, nullptr, 0) == LOOMORA_ERR_INVALID);

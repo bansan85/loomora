@@ -35,7 +35,7 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Picture | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.4) |
 | Picture | Crop to the support (Circular, Rectangular) | `nails.crop-radio`, `nails.crop-circular-radio`, `nails.crop-rectangular-radio` | the fit is sent to the placement (research R4) |
 | Picture | Centring ComboBox | `nails.centring-combo` | the centring is sent to the placement |
-| Picture | Brightness, Contrast, Gamma, Blur, Threshold sliders | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
+| Picture | Brightness, Contrast, Gamma, Blur sliders, Threshold check and slider | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-check`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
 | Picture | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
 | Picture | Reset all edits | `nails.reset-edits-button` | none |
 | Fill | Fill ComboBox, six fills, each with its icon | `nails.fill-combo` | availability and reasons by `loomora_placement_check` |

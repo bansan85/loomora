@@ -177,7 +177,7 @@ LAYOUT_OFFSETS = {"typical": (12.5, -7.25), "min": (-BIG_MM, -BIG_MM), "max": (B
 
 # Compute parameters of `compute.json` (ADR 0029, which replaces `x-loomora/jobs.json`; spec 004 data-model.md; ADR 0025, ADR 0026 and ADR 0028). The member
 # names are those of the data model; the ranges and the closed token lists are those of ADR 0025 and ADR 0026 (practical
-# maxima: gamma 3, blur 10, line_count 100000). A token is a closed enumeration: a value outside its list is refused by
+# maxima: gamma 3, blur 100, line_count 100000). A token is a closed enumeration: a value outside its list is refused by
 # the backend, so the matrix holds the values of the lists only. The members of an adjustments object are all optional
 # (ADR 0025: an absent member takes its default). An object named like a token (or like the placement) is required for
 # that value and refused for every other one (_present_for). A rule between two members is an allOf of if/then, which
@@ -227,7 +227,7 @@ JOBS_SCHEMA = {
                                "brightness": {"type": "number", "minimum": -100, "maximum": 100},
                                "contrast": {"type": "number", "minimum": -100, "maximum": 100},
                                "gamma": {"type": "number", "minimum": 0.1, "maximum": 3},
-                               "blur": {"type": "number", "minimum": 0, "maximum": 10},
+                               "blur": {"type": "number", "minimum": 0, "maximum": 100},
                                "threshold": {"type": "integer", "minimum": 0, "maximum": 255},
                                "grayscale": {"type": "boolean"},
                                "invert": {"type": "boolean"},
@@ -1382,7 +1382,7 @@ def jobs_doc(case):
         return _jobs(layouts, images, nails, path)
     if case == "max":
         layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))
-        big = _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255, grayscale=True, invert=True,
+        big = _adj(brightness=100, contrast=100, gamma=3, blur=100, threshold=255, grayscale=True, invert=True,
                    invert_mode="manual", type="photograph", mode="color")
         images = _od((str(U32), _od(("adjustments", big))))
         nails = _nails("mesh", longest(256),
@@ -1800,7 +1800,7 @@ def build_document(schema_dir):
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
         ("jobs", "compute.json (ADR 0029): its ranges and closed token lists are defined "
-                 "in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, "
+                 "in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 100, "
                  "line_count 100000)"),
         ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
         ("refusals", "compute.json documents the schemas must refuse: each one names the field the refusal reports"),

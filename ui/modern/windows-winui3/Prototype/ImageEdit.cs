@@ -23,7 +23,7 @@ internal sealed record ImageEdit(
     double Contrast = 0,
     double Gamma = 1,
     double Blur = 0,
-    // Null while the threshold step is off; the slider starts at 128 and turns the step on when it is moved.
+    // Null while the threshold is off; the check turns it on at the value of the slider.
     double? Threshold = null,
     bool Grayscale = false,
     bool Invert = false)

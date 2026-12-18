@@ -674,7 +674,7 @@ TEST_CASE("jobs_validate: a number out of its range is refused and never repaire
         {"\"brightness\":", "10", "adjustments.brightness", {"-100", "100", "0"}, {"-100.5", "101", "1000", "-101"}},
         {"\"contrast\":", "-5", "adjustments.contrast", {"-100", "100", "7.5"}, {"-100.01", "100.5", "255", "-200"}},
         {"\"gamma\":", "1.5", "adjustments.gamma", {"0.1", "3", "1"}, {"0.09", "0", "3.01", "10"}},
-        {"\"blur\":", "2", "adjustments.blur", {"0", "10", "0.5"}, {"-0.1", "10.5", "11", "100"}},
+        {"\"blur\":", "2", "adjustments.blur", {"0", "100", "0.5"}, {"-0.1", "100.5", "101", "1000"}},
         {"\"threshold\":", "128", "adjustments.threshold", {"0", "255", "1"}, {"-1", "256", "12.5", "300"}},
         {"\"string_diameter_mm\":", "0.5", "compute_path.string_diameter_mm", {"0.01", "100", "1"},
          {"0", "-1", "100.1", "500"}},
@@ -1709,7 +1709,7 @@ TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][compo
         {"\"brightness\":", "10", "adjustments.brightness", {"-100", "100", "0"}, {"-100.5", "101", "1000", "-101"}},
         {"\"contrast\":", "0", "adjustments.contrast", {"-100", "100", "7.5"}, {"-100.01", "100.5", "255", "-200"}},
         {"\"gamma\":", "1", "adjustments.gamma", {"0.1", "3", "1"}, {"0.09", "0", "3.01", "10"}},
-        {"\"blur\":", "0", "adjustments.blur", {"0", "10", "0.5"}, {"-0.1", "10.5", "11", "100"}},
+        {"\"blur\":", "0", "adjustments.blur", {"0", "100", "0.5"}, {"-0.1", "100.5", "101", "1000"}},
     };
     for (std::size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
         const std::string from = std::string(rows[r].key) + rows[r].current;
