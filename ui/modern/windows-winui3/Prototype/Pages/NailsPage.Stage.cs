@@ -28,24 +28,20 @@ public sealed partial class NailsPage
             return;
         }
         SupportOutlineMm outline = CompositionStage.StageOutlineOf(support);
-        // The Source tab shows the support and the picture only. The nails are drawn from the tabs after it, the nailing area outline from the
-        // Nailing area tab on. The nailing area is read or computed only on those tabs.
-        SupportOutlineMm? nailingArea = null;
+        // The nailing area is drawn on every tab: read when stored, computed when new. The nails are drawn from the tabs after Source only.
+        SupportOutlineMm? nailingArea;
         List<LayoutNailMm> nails = new List<LayoutNailMm>();
-        if (_tab != Tab.Source)
+        if (_nailingAreaId is int stored)
         {
-            if (_nailingAreaId is int stored)
-            {
-                if (ShowsNailingAreaOutline(_tab))
-                    nailingArea = await CompositionStage.ReadNailingAreaAsync(Session, support, (uint)stored);
+            nailingArea = await CompositionStage.ReadNailingAreaAsync(Session, support, (uint)stored);
+            if (_tab != Tab.Source)
                 nails = IsDependentFill(_fill)
                     ? new List<LayoutNailMm>()
                     : (await CompositionStage.ReadNailsAsync(Session, (uint)stored)) ?? new List<LayoutNailMm>();
-            }
-            else if (ShowsNailingAreaOutline(_tab))
-            {
-                nailingArea = NewNailingAreaShape(support);
-            }
+        }
+        else
+        {
+            nailingArea = NewNailingAreaShape(support);
         }
         if (ticket != _stageTicket)
             return;

@@ -39,9 +39,9 @@ internal enum FirstRunObject
 }
 
 // The first-run flow. A new project opens the Supports page on its add action. The first support opens the Images tab, the
-// first picture the Spools tab and the first spool the Nails tab, each on its add action. The first composition opens the
-// Compute path tab. That tab has no add action (it is not an IAddTab), so ShellWindow.ShowAddSectionAsync only shows it. An
-// object that is not the first of its kind opens nothing.
+// first picture the Spools tab and the first spool the Nails page, on its Source tab, each on its add action. The first
+// composition opens the Compute path tab. That tab has no add action (it is not an IAddTab), so ShellWindow.ShowAddSectionAsync
+// only shows it. An object that is not the first of its kind opens nothing.
 internal static class FirstRunFlow
 {
     // The section a new project opens.

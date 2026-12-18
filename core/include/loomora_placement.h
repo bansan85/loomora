@@ -68,7 +68,7 @@ LOOMORA_API int32_t loomora_placement_check(const loomora_editor *e, const char 
    (either may be NULL when its cap is 0). It refuses exactly when loomora_placement_run refuses before
    its computation, with the same field and message. LOOMORA_ERR_INVALID for a NULL e, in, params_json
    or outline, for the NULL exclusion arrays that the run refuses the same way, and for a params_json
-   that is not UTF-8. It is the check that enables Generate nails; loomora_placement_check stays the
+   that is not UTF-8. It is the check that enables Generate; loomora_placement_check stays the
    cheap check of the parameters and the name. */
 LOOMORA_API int32_t loomora_placement_validate(const loomora_editor *e, const loomora_placement_input *in,
                                                char *field, size_t field_cap, char *message,

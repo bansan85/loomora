@@ -39,7 +39,7 @@ internal static unsafe class PlacementBackend
     }
 
     // Checks the whole input of the run of `request` before any computation (loomora_placement_validate): the rules of
-    // Check, then the outline, the exclusions and the raster, as the run refuses them. Generate nails is enabled on Passed.
+    // Check, then the outline, the exclusions and the raster, as the run refuses them. Generate is enabled on Passed.
     internal static PlacementAnswer Validate(nint editor, PlacementRequest request)
     {
         var field = new byte[FieldCapacity];

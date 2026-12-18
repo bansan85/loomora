@@ -1,6 +1,6 @@
-// The Fill and Options tabs of the Nails page (spec 012, User Story 4, FR-018 to FR-021), and the Generate tab (FR-022 to FR-024): the
-// fill dropdown with its availability and reasons, the sub-options of the chosen fill, the run (which saves the composition first),
-// the rename and the delete.
+// The fill and the options of the Nailing area tab of the Nails page (spec 012, User Story 4, FR-018 to FR-021), and the run of Generate
+// (FR-022 to FR-024): the fill dropdown with its availability and reasons, the sub-options of the chosen fill, the run (which saves the
+// composition first), the rename and the delete.
 // The availability, the refusals and the storage come from NailsSession, and the names from the core. The page only shows them.
 using System;
 using System.Collections.Generic;
@@ -99,7 +99,7 @@ public sealed partial class NailsPage
 
     private static string StorageBadge(bool dependent) => dependent ? "Recomputed on use" : "Stored in the nailing area";
 
-    // The storage note of the Generate tab, for the chosen fill.
+    // The storage note of the Nailing area tab, for the chosen fill.
     private static string StorageNote(string fill) => IsDependentFill(fill) ? RecomputedNote : StoredNote;
 
     // The availability of a fill for the chosen picture kind, from the session (the native fill table).
@@ -320,7 +320,7 @@ public sealed partial class NailsPage
         }
         ReloadItems();
         _compositionId = _compositions.FirstOrDefault(composition => composition.Name == NameBox.Text)?.Id;
-        _reached = (int)Tab.Generate;
+        _reached = (int)Tab.NailingArea;
         ShowLists();
         ShowRefusal("Composition saved.");
         return true;
@@ -434,7 +434,7 @@ public sealed partial class NailsPage
     }
 
     // Saves the nailing area when it is new the first time a run or a save needs it, then reads its id back by its name. Once stored, the nailing area
-    // is read only on the Nailing area tab. Returns false when the nailing area is refused, with the reason shown.
+    // is read only. Returns false when the nailing area is refused, with the reason shown.
     private async Task<bool> StoreNailingAreaAsync(FrameInfo support)
     {
         if (_nailingAreaId != null)
