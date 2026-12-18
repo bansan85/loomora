@@ -221,6 +221,20 @@ TEST_CASE("test_motif_method_ok_answer", "[placement][motif]") {
     }
 }
 
+TEST_CASE("test_motif_method_ignores_the_removed_fit_member", "[placement][motif]") {
+    // The crop of the picture was removed: a fit member is not read, so the run is the same with it
+    // and without it.
+    Editor editor;
+    const std::vector<uint8_t> dark(kPictureSide * kPictureSide, 0);
+    const std::string members = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
+    Answer plain;
+    run_ok(editor, request(kHatching0, members), plain, &dark);
+    Answer with_fit;
+    run_ok(editor, request(kHatching0, members + ",\"fit\":\"circular\""), with_fit, &dark);
+    CHECK(text_of(with_fit.doc, "status") == "ok");
+    CHECK(with_fit.nails == plain.nails);
+}
+
 TEST_CASE("test_motif_method_refusals_are_answers", "[placement][motif]") {
     // data-model.md section 3: a refused motif is an answer with the code and the reason, and no nail. The order of the
     // checks is the picture, the parameters, V1, V2, V4, then V3.

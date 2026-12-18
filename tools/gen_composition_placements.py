@@ -16,7 +16,7 @@ The request is built the way the UI builds it, so that the results are the ones 
   - the parameters: JobsEntry.PlacementJson and PlacementBackend.WithOffset, plus picture_type when a picture is read.
 Density is not in the matrix: it is greyed for solid shapes (the fill check of the Nails page, photograph only).
 
-Only what the matrix needs is written: a composition rotated, flipped, with a fit or an exclusion polygon raises
+Only what the matrix needs is written: a composition rotated, flipped, or with an exclusion polygon raises
 NotImplementedError rather than giving a result that the UI would not give.
 
 Usage:
@@ -47,7 +47,7 @@ DEFAULT_DLL = os.path.join(ROOT, "build", "host-msvc", "core", "Release", "loomo
 
 # The values of the C API used here (core/include/*.h).
 EXPORT_CSV = 1                    # LOOMORA_NAILS_EXPORT_CSV (nails_io::kExportCsv)
-IMAGE_FLIP_H, IMAGE_FLIP_V, IMAGE_MASK_CIRCLE = 1, 2, 4
+IMAGE_FLIP_H, IMAGE_FLIP_V = 1, 2
 ADJ_GRAYSCALE, ADJ_THRESHOLD, ADJ_INVERT = 1, 2, 4
 PICTURE_MAX_SIDE = 4096           # the placement takes a picture up to this side (ImageEditPipeline.PlacementMaxSide)
 COORD_LIMIT = 1_000_000_000       # ImageEditPipeline.ToInt clamps its rounding to this bound
@@ -199,13 +199,12 @@ def json_of(entries, name):
 
 
 def build_target(core, rgba, width, height, geometry, adjustments):
-    """ImageEditPipeline.BuildTargetAsync: flip, rotation, crop, mask, then the adjustments."""
-    if geometry["rotation"] != 0 or geometry["fit"] not in ("rectangular", "circular"):
-        raise NotImplementedError("only a rectangular or circular fit with no rotation is handled")
+    """ImageEditPipeline.BuildTargetAsync: flip, rotation, crop, then the adjustments."""
+    if geometry["rotation"] != 0:
+        raise NotImplementedError("only a picture with no rotation is handled")
     if geometry["flip_horizontal"] or geometry["flip_vertical"]:
         raise NotImplementedError("the flips are not handled")
     flags = (IMAGE_FLIP_H if geometry["flip_horizontal"] else 0) | (IMAGE_FLIP_V if geometry["flip_vertical"] else 0)
-    mask = IMAGE_MASK_CIRCLE if geometry["fit"] == "circular" else 0
     crop = geometry["crop"]
     # The frame is taken as it is stored: it may reach beyond the picture, and the uncovered part is transparent in
     # the target (spec 007, data-model geometry.crop; loomora_image_crop_rotate). ImageEditPipeline.BuildTargetAsync
@@ -214,7 +213,7 @@ def build_target(core, rgba, width, height, geometry, adjustments):
     y = to_int(crop["top"] * height)
     w = max(1, to_int(crop["width"] * width))
     h = max(1, to_int(crop["height"] * height))
-    cropped, cw, ch = core.crop_rotate(rgba, width, height, flags | mask, 0, x, y, w, h)
+    cropped, cw, ch = core.crop_rotate(rgba, width, height, flags, 0, x, y, w, h)
     adjust = (ADJ_GRAYSCALE if adjustments["grayscale"] else 0) | (ADJ_INVERT if adjustments["invert"] else 0)
     threshold = adjustments.get("threshold")
     if threshold is not None:

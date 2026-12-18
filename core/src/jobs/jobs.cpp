@@ -134,8 +134,6 @@ const char *const kDensityMethods[] = {"blue_noise", "voronoi_halftoning", "pois
 const char *const kMeshMethods[] = {"adaptive_grid", "delaunay_triangulation", nullptr};
 const char *const kPolygonShapes[] = {"squares", "diamonds", "honeycomb", nullptr};
 const char *const kVariants[] = {"genetic_algorithm", "simulated_annealing", nullptr};
-const char *const kFits[] = {"rectangular", "circular", nullptr};
-const char *const kCentrings[] = {"subject", "frame", "manual", nullptr};
 
 const std::int64_t kMaxId = 4294967295LL;
 const char *const kCompositionIncomplete = "jobs.composition_incomplete";
@@ -485,8 +483,8 @@ void check_crop_in_picture(const Value &c, const std::string &path, const Pictur
 // geometry: a closed object, every member required. The rotation is finite here and normalised when the document is
 // returned (normalise_rotations).
 void check_geometry(const Value &g, const std::string &path) {
-    static const char *const names[] = {"rotation", "flip_horizontal", "flip_vertical", "zoom",
-                                        "pan",      "crop",          "fit",           "centring", nullptr};
+    static const char *const names[] = {
+        "rotation", "flip_horizontal", "flip_vertical", "zoom", "pan", "crop", nullptr};
     object_at(g, path);
     closed_members(g, path, names);
     finite_at(*find(g, "rotation"), join(path, "rotation"));
@@ -495,8 +493,6 @@ void check_geometry(const Value &g, const std::string &path) {
     number_in(*find(g, "zoom"), join(path, "zoom"), 5, 2000);
     check_xy(*find(g, "pan"), join(path, "pan"));
     check_crop(*find(g, "crop"), join(path, "crop"));
-    token_in(*find(g, "fit"), join(path, "fit"), kFits);
-    token_in(*find(g, "centring"), join(path, "centring"), kCentrings);
 }
 
 // adjustments: a closed object with the keys and ranges of images.<id>.adjustments (ADR 0025). The threshold is present

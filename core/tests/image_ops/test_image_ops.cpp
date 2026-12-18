@@ -1,9 +1,10 @@
-// The image operations of the functional UI (spec 004, T049): loomora_image_adjust (brightness, contrast, gamma,
-// blur, grayscale, threshold, inversion), _crop_rotate (rectangular and circular crop, rotation, flips),
+// The image operations of the functional UI (spec 004, T049): loomora_image_adjust (brightness,
+// contrast, gamma, blur, grayscale, threshold, inversion), _crop_rotate (crop, rotation, flips),
 // _thumbnail and _detect, on RGBA8 buffers through the public C API. The expected pixels come from
 // tools/gen_image_vectors.py (image_vectors.hpp), an independent model of the definitions of
-// core/include/loomora_image.h. The picture with EXIF orientation 6 of T049 belongs to the decoding of the UI
-// (T058): the backend receives decoded, upright buffers and never reads metadata, so it is not tested here.
+// core/include/loomora_image.h. The picture with EXIF orientation 6 of T049 belongs to the decoding
+// of the UI (T058): the backend receives decoded, upright buffers and never reads metadata, so it
+// is not tested here.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -218,9 +219,18 @@ TEST_CASE("image_ops.crop_rectangular", "[image_ops]") {
     CHECK(run_crop_vectors(prefixes) == 4);
 }
 
-TEST_CASE("image_ops.crop_circular", "[image_ops]") {
-    const char *const prefixes[] = {"circular mask", nullptr};
-    CHECK(run_crop_vectors(prefixes) == 3);
+TEST_CASE("image_ops.crop_rotate refuses the removed circle mask flag", "[image_ops]") {
+    // The circle mask was removed. Its value 4 is no known flag now, so the call is refused and
+    // writes nothing.
+    const Pic a = picture("a 4x3");
+    Bytes out(48, 0x5A);
+    int ow = 0;
+    int oh = 0;
+    CHECK(loomora_image_crop_rotate(&a.px[0], 4, 3, 4, 0, 0, 0, 0, 0, &ow, &oh, nullptr, 0) ==
+          LOOMORA_ERR_INVALID);
+    CHECK(loomora_image_crop_rotate(&a.px[0], 4, 3, 4, 0, 0, 0, 0, 0, &ow, &oh, &out[0],
+                                    out.size()) == LOOMORA_ERR_INVALID);
+    CHECK(out == Bytes(48, 0x5A));
 }
 
 TEST_CASE("image_ops.rotate", "[image_ops]") {
@@ -382,8 +392,8 @@ TEST_CASE("image_ops.deterministic", "[image_ops]") {
     CHECK(out == a1.px);
     CHECK(input == noise.px); // the input is never written
 
-    const Pic c1 = run_crop(noise, LOOMORA_IMAGE_MASK_CIRCLE | LOOMORA_IMAGE_FLIP_H, 37.5, -2, 3, 20, 14);
-    const Pic c2 = run_crop(noise, LOOMORA_IMAGE_MASK_CIRCLE | LOOMORA_IMAGE_FLIP_H, 37.5, -2, 3, 20, 14);
+    const Pic c1 = run_crop(noise, LOOMORA_IMAGE_FLIP_H, 37.5, -2, 3, 20, 14);
+    const Pic c2 = run_crop(noise, LOOMORA_IMAGE_FLIP_H, 37.5, -2, 3, 20, 14);
     CHECK(c1.px == c2.px);
 
     const Pic t1 = run_thumbnail(noise, 5);

@@ -552,9 +552,11 @@ std::string composition_object(const path_reference::Ids &ids, int brightness) {
     return "{\"name\":\"" + name + "\",\"frame\":" + path_reference::uint_text(ids.frame) +
            ",\"layout\":" + path_reference::uint_text(ids.layout) +
            ",\"image\":" + path_reference::uint_text(ids.image) +
-           ",\"geometry\":{\"rotation\":0.0,\"flip_horizontal\":false,\"flip_vertical\":false,\"zoom\":100.0,"
-           "\"pan\":{\"x\":0.0,\"y\":0.0},\"crop\":{\"left\":0.0,\"top\":0.0,\"width\":1.0,\"height\":1.0},"
-           "\"fit\":\"rectangular\",\"centring\":\"frame\"},\"adjustments\":{\"brightness\":" +
+           ",\"geometry\":{\"rotation\":0.0,\"flip_horizontal\":false,\"flip_vertical\":false,"
+           "\"zoom\":100.0,"
+           "\"pan\":{\"x\":0.0,\"y\":0.0},\"crop\":{\"left\":0.0,\"top\":0.0,\"width\":1.0,"
+           "\"height\":1.0}},"
+           "\"adjustments\":{\"brightness\":" +
            std::to_string(brightness) +
            ",\"contrast\":0,\"gamma\":1.0,\"blur\":0,\"grayscale\":false,\"invert\":false,"
            "\"invert_mode\":\"auto\"}}";

@@ -30,8 +30,7 @@ SKIP_REASON = "the docs submodule (the JSON schemas) is not checked out"
 
 SEED = "a3f19c07e5b2d468"
 GEOMETRY = {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
-            "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
-            "fit": "rectangular", "centring": "subject"}
+            "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1}}
 EDGE = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
 DENSITY = {"method": "blue_noise", "percent": 20}
 MESH = {"method": "adaptive_grid", "grid_spacing_mm": 5}

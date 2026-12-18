@@ -191,7 +191,7 @@ std::int64_t crop_rotate(const std::uint8_t *rgba, std::int32_t width, std::int3
                          double rotation, std::int32_t crop_x, std::int32_t crop_y, std::int32_t crop_width,
                          std::int32_t crop_height, std::int32_t *out_width, std::int32_t *out_height,
                          std::uint8_t *out, std::size_t cap) {
-    const std::uint32_t known = LOOMORA_IMAGE_FLIP_H | LOOMORA_IMAGE_FLIP_V | LOOMORA_IMAGE_MASK_CIRCLE;
+    const std::uint32_t known = LOOMORA_IMAGE_FLIP_H | LOOMORA_IMAGE_FLIP_V;
     if (rgba == nullptr || !size_ok(width, height) || (flags & ~known) != 0 || !std::isfinite(rotation))
         return LOOMORA_ERR_INVALID;
     const bool whole = crop_width == 0 && crop_height == 0;
@@ -263,24 +263,13 @@ std::int64_t crop_rotate(const std::uint8_t *rgba, std::int32_t width, std::int3
 
     const bool mirror_h = (flags & LOOMORA_IMAGE_FLIP_H) != 0;
     const bool mirror_v = (flags & LOOMORA_IMAGE_FLIP_V) != 0;
-    const bool circle = (flags & LOOMORA_IMAGE_MASK_CIRCLE) != 0;
     const double half_cw = static_cast<double>(canvas_w) / 2.0;
     const double half_ch = static_cast<double>(canvas_h) / 2.0;
     const double half_w = static_cast<double>(width) / 2.0;
     const double half_h = static_cast<double>(height) / 2.0;
-    const std::int64_t ow64 = ow;
-    const std::int64_t oh64 = oh;
     std::uint8_t *dst = out;
     for (std::int32_t j = 0; j < oh; ++j) {
         for (std::int32_t i = 0; i < ow; ++i, dst += 4) {
-            if (circle) {
-                const std::int64_t u = 2 * static_cast<std::int64_t>(i) + 1 - ow64;
-                const std::int64_t v = 2 * static_cast<std::int64_t>(j) + 1 - oh64;
-                if (u * u * oh64 * oh64 + v * v * ow64 * ow64 > ow64 * ow64 * oh64 * oh64) {
-                    dst[0] = dst[1] = dst[2] = dst[3] = 0;
-                    continue;
-                }
-            }
             const double dx = (static_cast<double>(x0) + static_cast<double>(i) + 0.5) - half_cw;
             const double dy = (static_cast<double>(y0) + static_cast<double>(j) + 0.5) - half_ch;
             double sx = (dx * cos_t + dy * sin_t) + half_w;

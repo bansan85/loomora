@@ -29,17 +29,13 @@ DensityField density_field(const Raster &picture, double density_percent) {
     std::uint8_t lowest = 255;
     std::uint8_t highest = 0;
     for (std::size_t i = 0; i < grid.luma.size(); ++i) {
-        // rho = (1 - s) + s * d: exactly 1 at 0 %, the darkness d at 100 %. A cell of no picture has rho 0, so no
-        // nail is placed on it (spec 012, FR-013).
-        const bool picture = has_picture(grid, i);
-        const double rho = picture ? (1.0 - s) + s * darkness(grid.luma[i]) : 0.0;
+        // rho = (1 - s) + s * d: exactly 1 at 0 %, the darkness d at 100 %.
+        const double rho = (1.0 - s) + s * darkness(grid.luma[i]);
         field.rho[i] = rho;
         if (rho != 0.0)
             any_non_zero = true;
-        if (picture) {
-            lowest = std::min(lowest, grid.luma[i]);
-            highest = std::max(highest, grid.luma[i]);
-        }
+        lowest = std::min(lowest, grid.luma[i]);
+        highest = std::max(highest, grid.luma[i]);
     }
 
     // No-detail rule (R7): the field has no variation, its minimum equals its maximum (a flat picture, at any
@@ -47,11 +43,10 @@ DensityField density_field(const Raster &picture, double density_percent) {
     // and the nails are spread evenly.
     field.no_detail = lowest == highest;
 
-    // All-zero rule (R7): zero everywhere (a white picture at 100 %) gives rho 1 on every picture cell.
+    // All-zero rule (R7): zero everywhere (a white picture at 100 %) gives rho 1 on every cell.
     if (!any_non_zero)
         for (std::size_t i = 0; i < field.rho.size(); ++i)
-            if (has_picture(grid, i))
-                field.rho[i] = 1.0;
+            field.rho[i] = 1.0;
     return field;
 }
 

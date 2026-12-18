@@ -327,45 +327,6 @@ static const Picture kPictures[] = {
     {"expected crop crop beyond the picture", 4, 3,
      "00000000000000000000000000000000000000001405c8ff3960fdc85ebb325a00000000a8719cc8cdccd15af22706ff"
     },
-    {"expected crop circular mask, whole picture", 16, 16,
-     "0000000000000000000000000000000000000000a2df4dffa04c17fffa13f9ff1961d1ffd4f9b9ff51bdd5ff00000000"
-     "00000000000000000000000000000000000000000000000000000000e06e5bff336408ff99c2a4ff98bee1ffc9b112ff"
-     "9a8b76ff24048fffc4894eff861f53ff8c065dff0000000000000000000000000000000000000000ef622fffa20b23ff"
-     "332cfdfffc2b29ffad6d00ff4cba95ff6dacdeff27481cff1f2e92ff48bb80ff4094d1ff04c6b4ff0000000000000000"
-     "000000003611b3ff0685c7ffe9e2ddffd119afff5626aeff91b60fffa8eeafffb93adaffdc7c25ff437ae9ffd2e1e6ff"
-     "9632dbffdba956ff396825ff00000000000000006fbfd0ffdf1d60ffac4306ff467181fff57ac9ffb5b567ffc2cf4eff"
-     "696afaffff1b30ffd1fa5dfffa41e2ff28053cff051180ff23599eff000000004c2226ffdb5c5aff7a9861ff9e3fdbff"
-     "8b3992ffe6b1d0ff494820ff3f9c1fff263191ff0d5c81ff29fbb7ff544c90ff4ef275ff70e969ff1d354dffe0e92eff"
-     "4abc93ffda8074ff9822f5ff34a65aff5935c4fff613d7ff3f0c13ff83588dff5743afff433a1eff6e8a7fff3535ceff"
-     "219ec8ffc8d804ff7a786bfffb58e1ffb92416ff878505ffbba904ffa50b3eff28eab8ffb2aab3ff475ddaffb5c4c7ff"
-     "261625ff9e6ccbff7f73ffffb2ea38ff7b6f35ff7a4906ff4a5ef1ff3d605dff23afe3ffbf83b0ff23d938ffe4be06ff"
-     "339eceff663ffaffd359cdffb95fbaff7ddf84ffdc6c0efffd4540ffa11f2cfff4887effb464e6ff5ee698ff6be071ff"
-     "d073e9ff2154dbffd11ff8ffa7d0eeff715629ff205bffff14dc06ff346c12ff04931dff78732bff4b4b0bff9543c7ff"
-     "e6cf22ff6212d7ff47cdd9ff0c7aa8ffcb44d9ff0790acff86a96fff6312f2ff9dd5a8ffae46d9fff9845dff8aeb3cff"
-     "24e601ffb07a28ff8993e8ffe587e5ff69e964ff32fdcfff568eecff628f50ff00000000919006ffc46385ff4d15d1ff"
-     "2ea3edff9b0a5cff36ae6bffe29e65ff064e01ff823ac9ff97eb20ffa5dd24ff573b45ff908c82ff9c67ccff00000000"
-     "000000009a6e90ffcbfae2ff592b07ff5e0359ff356f1eff3a768aff20057bff9300aeffaa2c94ff17ddbeffabf6e1ff"
-     "48ea84ffa9ea67ffeb5530ff0000000000000000000000009cdcf2ff3d63d1ff26fa0cff890072ff37bad3ffe8612aff"
-     "75f059ffa589cdff6ab989ff8b4238ff96dba4ff6bffb1ff00000000000000000000000000000000000000006d8f2dff"
-     "3f4ee9ff63036fff1d171dffa1b3e0ff14d514ffb0497affb08b0bff9af206ff58b3e5ff000000000000000000000000"
-     "00000000000000000000000000000000000000005284e9ff9de904ff6fbdc9ff9822aeffc8275fffcc1f8cff00000000"
-     "00000000000000000000000000000000"
-    },
-    {"expected crop circular mask on a rectangular crop", 12, 8,
-     "000000000000000000000000f57ac9ffb5b567ffc2cf4eff696afaffff1b30ffd1fa5dff000000000000000000000000"
-     "000000009e3fdbff8b3992ffe6b1d0ff494820ff3f9c1fff263191ff0d5c81ff29fbb7ff544c90ff4ef275ff00000000"
-     "9822f5ff34a65aff5935c4fff613d7ff3f0c13ff83588dff5743afff433a1eff6e8a7fff3535ceff219ec8ffc8d804ff"
-     "bba904ffa50b3eff28eab8ffb2aab3ff475ddaffb5c4c7ff261625ff9e6ccbff7f73ffffb2ea38ff7b6f35ff7a4906ff"
-     "23d938ffe4be06ff339eceff663ffaffd359cdffb95fbaff7ddf84ffdc6c0efffd4540ffa11f2cfff4887effb464e6ff"
-     "d11ff8ffa7d0eeff715629ff205bffff14dc06ff346c12ff04931dff78732bff4b4b0bff9543c7ffe6cf22ff6212d7ff"
-     "000000006312f2ff9dd5a8ffae46d9fff9845dff8aeb3cff24e601ffb07a28ff8993e8ffe587e5ff69e964ff00000000"
-     "0000000000000000000000009b0a5cff36ae6bffe29e65ff064e01ff823ac9ff97eb20ff000000000000000000000000"
-    },
-    {"expected crop circular mask on a 5x5 crop", 5, 5,
-     "00000000d119afff5626aeff91b60fff00000000ac4306ff467181fff57ac9ffb5b567ffc2cf4eff9e3fdbff8b3992ff"
-     "e6b1d0ff494820ff3f9c1fff34a65aff5935c4fff613d7ff3f0c13ff83588dff0000000028eab8ffb2aab3ff475ddaff"
-     "00000000"
-    },
     {"expected crop rotate 30", 9, 9,
      "000000000000000000000000000000ff0000000000000000000000000000000000000000000000000000000000000000"
      "000000ff330019ff000000000000000000000000000000000000000000000000006633ff333333ff66334cff660033ff"
@@ -380,7 +341,7 @@ static const Picture kPictures[] = {
      "00cc66ff00994cff339966ff666666ff993366ff99004cff00ff7fff33cc7fff66997fff999999ff99667fffcc337fff"
      "33ff99ff66ffb2ff99ccb2ff999999ffcc99b2ffff66b2ff0000000099ffccff99ffccffccccccffff99ccffff99ccff"
     },
-    {"expected crop rotate -30 with flip and circular mask", 9, 9,
+    {"expected crop rotate -30 with flip vertical", 9, 9,
      "0000000000000000000000000000000000000000ffffffff000000000000000000000000000000000000000000000000"
      "00000000ccffe5ffffffffff000000000000000000000000000000000000000066ffb2ff99ffccffccccccffccccccff"
      "ff99ccff000000000000000000ff7fff00ff7fff33cc7fff66cc99ff999999ffcc99b2ffff66b2ff0000000000000000"
@@ -985,12 +946,9 @@ static const CropCase kCropCases[] = {
     {"rectangular crop", "a 4x3", 0, 0.0, 1, 1, 2, 2, "expected crop rectangular crop"},
     {"rectangular crop of the rotated picture", "a 4x3", 0, 90.0, 1, 0, 2, 3, "expected crop rectangular crop of the rotated picture"},
     {"crop beyond the picture", "a 4x3", 0, 0.0, -1, -1, 4, 3, "expected crop crop beyond the picture"},
-    {"circular mask, whole picture", "noise 16x16", 4, 0.0, 0, 0, 0, 0, "expected crop circular mask, whole picture"},
-    {"circular mask on a rectangular crop", "noise 16x16", 4, 0.0, 2, 4, 12, 8, "expected crop circular mask on a rectangular crop"},
-    {"circular mask on a 5x5 crop", "noise 16x16", 4, 0.0, 3, 3, 5, 5, "expected crop circular mask on a 5x5 crop"},
     {"rotate 30", "gradient 6x6", 0, 30.0, 0, 0, 0, 0, "expected crop rotate 30"},
     {"rotate 45 and crop", "gradient 6x6", 0, 45.0, 1, 1, 6, 6, "expected crop rotate 45 and crop"},
-    {"rotate -30 with flip and circular mask", "gradient 6x6", 6, -30.0, 0, 0, 0, 0, "expected crop rotate -30 with flip and circular mask"},
+    {"rotate -30 with flip vertical", "gradient 6x6", 2, -30.0, 0, 0, 0, 0, "expected crop rotate -30 with flip vertical"},
 };
 
 static const ThumbnailCase kThumbnailCases[] = {

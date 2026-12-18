@@ -1,12 +1,15 @@
-// Benchmark of the preview of a slider step on the Nails page (spec 012, research R5, contract section 3.4). It is not
-// a test: the optional target loomora_bench_nails_preview builds it (core/tests/CMakeLists.txt, EXCLUDE_FROM_ALL), and
-// ctest does not run it. Time it in Release only. Usage: loomora_bench_nails_preview (no argument).
+// Benchmark of the preview of a slider step on the Nails page (spec 012, research R5, contract
+// section 3.4). It is not a test: the optional target loomora_bench_nails_preview builds it
+// (core/tests/CMakeLists.txt, EXCLUDE_FROM_ALL), and ctest does not run it. Time it in Release
+// only. Usage: loomora_bench_nails_preview (no argument).
 //
-// The preview copy of a 4096 by 4096 px RGBA picture is made by loomora_image_thumbnail with a maximum side of 512 px.
-// Then loomora_image_adjust and loomora_image_crop_rotate run on that copy, as a slider step does. Each of the three
-// steps is timed around its C API call only, with the steady clock, over 20 runs. The median of each step is printed.
-//   adjust:       brightness 10, contrast 20, gamma 1.2, blur 2 px, threshold 128, grayscale and threshold on.
-//   crop_rotate:  rotation 30 degrees, mask circle on, the whole rotated canvas (crop 0, 0, 0, 0).
+// The preview copy of a 4096 by 4096 px RGBA picture is made by loomora_image_thumbnail with a
+// maximum side of 512 px. Then loomora_image_adjust and loomora_image_crop_rotate run on that copy,
+// as a slider step does. Each of the three steps is timed around its C API call only, with the
+// steady clock, over 20 runs. The median of each step is printed.
+//   adjust:       brightness 10, contrast 20, gamma 1.2, blur 2 px, threshold 128, grayscale and
+//   threshold on. crop_rotate:  rotation 30 degrees, no flip, the whole rotated canvas (crop 0, 0,
+//   0, 0).
 // The picture is a fixed pattern, so the runs are the same on every machine.
 #include <algorithm>
 #include <chrono>
@@ -77,8 +80,8 @@ bool time_crop_rotate(const std::vector<uint8_t> &adjusted, std::vector<uint8_t>
     int32_t width = 0;
     int32_t height = 0;
     const Clock::time_point start = Clock::now();
-    const int64_t n = loomora_image_crop_rotate(&adjusted[0], kPreviewSide, kPreviewSide, LOOMORA_IMAGE_MASK_CIRCLE,
-                                                30.0, 0, 0, 0, 0, &width, &height, &out[0], out.size());
+    const int64_t n = loomora_image_crop_rotate(&adjusted[0], kPreviewSide, kPreviewSide, 0, 30.0,
+                                                0, 0, 0, 0, &width, &height, &out[0], out.size());
     const Clock::time_point end = Clock::now();
     ms = std::chrono::duration<double, std::milli>(end - start).count();
     return n == static_cast<int64_t>(width) * height * 4;
@@ -122,9 +125,9 @@ int main() {
     // The output of the crop and rotation is sized by a length query on the adjusted copy (rotation 30 degrees).
     int32_t rotated_width = 0;
     int32_t rotated_height = 0;
-    const int64_t rotated_bytes = loomora_image_crop_rotate(
-        &adjusted[0], kPreviewSide, kPreviewSide, LOOMORA_IMAGE_MASK_CIRCLE, 30.0, 0, 0, 0, 0, &rotated_width,
-        &rotated_height, NULL, 0);
+    const int64_t rotated_bytes =
+        loomora_image_crop_rotate(&adjusted[0], kPreviewSide, kPreviewSide, 0, 30.0, 0, 0, 0, 0,
+                                  &rotated_width, &rotated_height, NULL, 0);
     if (rotated_bytes <= 0) {
         std::fprintf(stderr, "cannot size the rotated preview\n");
         return 2;

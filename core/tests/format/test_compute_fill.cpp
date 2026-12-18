@@ -26,8 +26,7 @@ namespace {
 const char kGeometry[] =
     "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
     "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-    "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5},"
-    "\"fit\":\"circular\",\"centring\":\"subject\"}";
+    "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}}";
 const char kAdjustments[] =
     "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
     "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";

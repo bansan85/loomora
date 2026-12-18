@@ -52,7 +52,7 @@ extern "C" int loomora_header_cpp98_check(void) {
     if (loomora_shape_frame_json(0, 0, 0) != LOOMORA_ERR_INVALID)
         return 7;
     // The image operations: declared, callable, and the null pointer refused.
-    if (LOOMORA_IMAGE_ADJ_INVERT != 4 || LOOMORA_IMAGE_MASK_CIRCLE != 4)
+    if (LOOMORA_IMAGE_ADJ_INVERT != 4 || LOOMORA_IMAGE_FLIP_H != 1)
         return 8;
     if (loomora_image_adjust(pixel, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != 4)
         return 9;

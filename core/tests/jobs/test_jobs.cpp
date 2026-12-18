@@ -386,14 +386,15 @@ const char kMotifObject[] = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{
 // The composition of the valid document (spec 007, ADR 0035), over the picture `image` of build_small. A picture of
 // build_small is 8 x 8 px and a crop is at least 16 px of it, so the crop is 2.5 times the picture (20 px).
 std::string valid_composition(const std::string &frame, const std::string &layout, const std::string &image) {
-    return "{\"name\":\"Portrait\",\"frame\":" + frame + ",\"layout\":" + layout + ",\"image\":" + image +
+    return "{\"name\":\"Portrait\",\"frame\":" + frame + ",\"layout\":" + layout +
+           ",\"image\":" + image +
            ",\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
            "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5},"
-           "\"fit\":\"circular\",\"centring\":\"subject\"},"
+           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}},"
            "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
            "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"},"
-           "\"fill\":{\"placement\":\"edge\"" + std::string(kCountSeed) + kEdge + "}}";
+           "\"fill\":{\"placement\":\"edge\"" +
+           std::string(kCountSeed) + kEdge + "}}";
 }
 
 // A complete valid document over the items of build_small: every member of the schema. Its composition 1 holds the
@@ -1330,10 +1331,10 @@ TEST_CASE("jobs_validate: a layout keeps an optional zone and number of nails", 
 
 namespace {
 
-const char kCompGeometry[] = "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
-                             "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-                             "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8},"
-                             "\"fit\":\"circular\",\"centring\":\"subject\"}";
+const char kCompGeometry[] =
+    "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
+    "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+    "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}}";
 const char kCompAdjustments[] = "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
                                 "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
 
@@ -1671,26 +1672,20 @@ TEST_CASE("compositions: rotation is finite and normalised to [0, 360) when save
     }
 }
 
-TEST_CASE("compositions: fit and centring are closed lists", "[jobs][composition]") {
+TEST_CASE("compositions: the removed members fit and centring are refused by name",
+          "[jobs][composition]") {
+    // The crop to the support and the centring were removed: a file that still holds them is
+    // refused.
     CompDoc d;
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    d.accept(replaced(base, "\"fit\":\"circular\"", "\"fit\":\"rectangular\""));
-    d.accept(replaced(base, "\"centring\":\"subject\"", "\"centring\":\"frame\""));
-    d.accept(replaced(base, "\"centring\":\"subject\"", "\"centring\":\"manual\""));
-    const char *const fits[] = {"square", "Circular", "round", ""};
-    for (std::size_t i = 0; i < sizeof fits / sizeof fits[0]; ++i) {
-        INFO("fit '" << fits[i] << "'");
-        d.refuse_at(replaced(base, "\"fit\":\"circular\"", std::string("\"fit\":\"") + fits[i] + "\""),
-                    "compositions.1.geometry.fit");
-    }
-    d.refuse_at(replaced(base, "\"fit\":\"circular\"", "\"fit\":null"), "compositions.1.geometry.fit");
-    const char *const centrings[] = {"center", "Subject", "none", ""};
-    for (std::size_t i = 0; i < sizeof centrings / sizeof centrings[0]; ++i) {
-        INFO("centring '" << centrings[i] << "'");
-        d.refuse_at(replaced(base, "\"centring\":\"subject\"", std::string("\"centring\":\"") + centrings[i] + "\""),
-                    "compositions.1.geometry.centring");
-    }
-    d.refuse_at(replaced(base, "\"centring\":\"subject\"", "\"centring\":1"), "compositions.1.geometry.centring");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"fit\":\"rectangular\","),
+                "compositions.1.geometry.fit");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"fit\":\"circular\","),
+                "compositions.1.geometry.fit");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"centring\":\"subject\","),
+                "compositions.1.geometry.centring");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"centring\":\"frame\","),
+                "compositions.1.geometry.centring");
 }
 
 TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][composition]") {

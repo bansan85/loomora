@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.join(HERE, "..", "core", "tests", "image_ops", "image_vectors.hpp")
 
 ADJ_GRAYSCALE, ADJ_THRESHOLD, ADJ_INVERT = 1, 2, 4
-FLIP_H, FLIP_V, MASK_CIRCLE = 1, 2, 4
+FLIP_H, FLIP_V = 1, 2
 TYPE_SOLID, TYPE_PHOTO = 1, 2
 MODE_GRAY, MODE_COLOR = 1, 2
 
@@ -241,11 +241,6 @@ def crop_rotate(pic, flags=0, rotation=0.0, crop=None):
     out = []
     for j in range(oh):
         for i in range(ow):
-            if flags & MASK_CIRCLE:
-                u, v = 2 * i + 1 - ow, 2 * j + 1 - oh
-                if u * u * oh * oh + v * v * ow * ow > ow * ow * oh * oh:
-                    out.append((0, 0, 0, 0))
-                    continue
             dx = (cx + i + 0.5) - cw / 2.0
             dy = (cy + j + 0.5) - ch / 2.0
             sx = (dx * cos_t + dy * sin_t) + w / 2.0
@@ -379,12 +374,9 @@ def build():
     crp("rectangular crop", a, crop=(1, 1, 2, 2))
     crp("rectangular crop of the rotated picture", a, rotation=90.0, crop=(1, 0, 2, 3))
     crp("crop beyond the picture", a, crop=(-1, -1, 4, 3))
-    crp("circular mask, whole picture", noise, flags=MASK_CIRCLE)
-    crp("circular mask on a rectangular crop", noise, flags=MASK_CIRCLE, crop=(2, 4, 12, 8))
-    crp("circular mask on a 5x5 crop", noise, flags=MASK_CIRCLE, crop=(3, 3, 5, 5))
     crp("rotate 30", grad6, rotation=30.0)
     crp("rotate 45 and crop", grad6, rotation=45.0, crop=(1, 1, 6, 6))
-    crp("rotate -30 with flip and circular mask", grad6, flags=FLIP_V | MASK_CIRCLE, rotation=-30.0)
+    crp("rotate -30 with flip vertical", grad6, flags=FLIP_V, rotation=-30.0)
 
     thumb_cases = []  # name, input, max_side, expected
 
