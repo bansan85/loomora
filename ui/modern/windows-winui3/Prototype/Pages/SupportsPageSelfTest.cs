@@ -1,8 +1,11 @@
 // The checks of the Supports editor that need no UI: the width of the options column is the one of App.xaml
 // (SupportOptionsWidth), two fields of a pair share a row from that width and not below it, and the outline of a support
 // is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
-// (DrawingStyle.SupportThickness). Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+// (DrawingStyle.SupportThickness). The preview of a support fits its outline in the 48 px list thumbnail
+// (SupportsPage.PreviewPoints). Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -11,6 +14,7 @@ internal static class SupportsPageSelfTest
     internal static void Run(List<string> failures)
     {
         CheckOptionsWidth(failures);
+        CheckPreview(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
     }
@@ -44,6 +48,24 @@ internal static class SupportsPageSelfTest
         Expect(failures, SupportsPage.SideBySideAt(440), "two fields share a row at 440 px");
         Expect(failures, !SupportsPage.SideBySideAt(439.5), "two fields are stacked below 440 px");
     }
+
+    // The preview fits the outline in the 48 px list thumbnail, centred. An outline with fewer than 3 points has no preview.
+    private static void CheckPreview(List<string> failures)
+    {
+        Expect(failures, SupportsPage.PreviewPoints(null) is null, "the preview of a support without outline must be null");
+        Expect(failures, SupportsPage.PreviewPoints(new double[] { 0, 0, 10, 10 }) is null,
+            "the preview of an outline with fewer than 3 points must be null");
+        Microsoft.UI.Xaml.Media.PointCollection? rectangle = SupportsPage.PreviewPoints(new double[] { -100, -50, 100, -50, 100, 50, -100, 50 });
+        Expect(failures, rectangle is not null && rectangle.Count == 4, "a 200 x 100 mm rectangle must give 4 preview points");
+        if (rectangle is null || rectangle.Count != 4)
+            return;
+        Expect(failures, Near(rectangle.Min(p => p.X), 0) && Near(rectangle.Max(p => p.X), 48),
+            "the preview of a 200 x 100 mm rectangle must span x 0 to 48 px");
+        Expect(failures, Near(rectangle.Min(p => p.Y), 12) && Near(rectangle.Max(p => p.Y), 36),
+            "the preview of a 200 x 100 mm rectangle must span y 12 to 36 px");
+    }
+
+    private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;
 
     private static void Expect(List<string> failures, bool condition, string what)
     {
