@@ -147,7 +147,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     }
 
     // ShellWindow.ThemeChanged is static, so the page listens to it only while it is loaded. A change of theme rebuilds the rows,
-    // whose outlines read the accent when they are bound, and redraws the open editor, whose stage keeps the brush it was given.
+    // whose outlines read the accent when they are bound, and redraws the open editor, whose preview keeps the brush it was given.
     private void SupportsPage_Loaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged += ShellWindow_ThemeChanged;
 
     private void SupportsPage_Unloaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged -= ShellWindow_ThemeChanged;
@@ -623,7 +623,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     }
 
     // Opens the colour picker. The colour the person confirms becomes the colour of the support (the swatch, the hex text and
-    // the stage follow it). The picker gives "#RRGGBB", which is stored in lower case.
+    // the preview follow it). The picker gives "#RRGGBB", which is stored in lower case.
     private async void Colour_Click(object sender, RoutedEventArgs e)
     {
         string? hex = await ColourDialog.PickAsync(XamlRoot, _background);
