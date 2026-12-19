@@ -43,6 +43,8 @@
                  to it at most. The code reads the same value (SupportsPage.OptionsWidth). -->
             <x:Double x:Key="SupportOptionsWidth">440</x:Double>
             <x:Double x:Key="ListThumbnailSize">48</x:Double>
+            <!-- The preview box of a support: twice the list thumbnail. -->
+            <x:Double x:Key="SupportPreviewSize">96</x:Double>
             <Thickness x:Key="ListRowPadding">0,6</Thickness>
             <Style x:Key="ListRow" TargetType="Grid">
                 <Setter Property="Padding" Value="{StaticResource ListRowPadding}" />

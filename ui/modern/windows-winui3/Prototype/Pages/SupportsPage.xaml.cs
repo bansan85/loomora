@@ -23,11 +23,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     // SupportOptionsWidth of App.xaml, the one value of both. Narrower, the fields of a pair stack.
     internal static double OptionsWidth => (double)Application.Current.Resources["SupportOptionsWidth"];
 
-    // The side of the preview box (px): the size of the list thumbnail (ListThumbnailSize of App.xaml).
-    internal static double ThumbnailSize => (double)Application.Current.Resources["ListThumbnailSize"];
+    // The side of the preview box (px): SupportPreviewSize of App.xaml, twice the list thumbnail.
+    internal static double PreviewSize => (double)Application.Current.Resources["SupportPreviewSize"];
 
-    // The points of the preview: the outline fitted in the thumbnail box, as the list draws it. Null when there is no outline.
-    internal static PointCollection? PreviewPoints(double[]? outline) => outline == null ? null : SupportPoints.Fit(outline, ThumbnailSize);
+    // The points of the preview: the outline fitted in the preview box. Null when there is no outline.
+    internal static PointCollection? PreviewPoints(double[]? outline) => outline == null ? null : SupportPoints.Fit(outline, PreviewSize);
 
     // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
     private const double TileMinWidth = 144;
@@ -385,11 +385,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     // Its size changes with the window, and the two-field rows follow it.
     private void OptionsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyFieldLayout(e.NewSize.Width);
 
-    // Whether the two fields of a pair share a row at this width of the options column (px).
+    // Whether the labels stand beside their fields and the pairs share a row, at this options column width (px).
     internal static bool SideBySideAt(double optionsWidth) => optionsWidth >= OptionsWidth;
 
-    // The labels stay above their fields. The two fields of a pair (the X and Y of a zone, the width and the height of the shape)
-    // share a row when the options column is wide enough, and are one under the other when it is not.
+    // At a wide column, each label stands to the left of its field on the same row, and the X and Y of a zone share a row.
+    // Narrower, the labels are above their fields and the X and Y are one under the other. The panel follows in SetSizesSideBySide.
     private void ApplyFieldLayout(double optionsWidth)
     {
         bool sideBySide = SideBySideAt(optionsWidth);
@@ -397,6 +397,10 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
         Grid.SetColumn(ZoneYRow, sideBySide ? 1 : 0);
         ZoneFields.RowSpacing = sideBySide ? 0 : 16;
         ZoneFields.ColumnSpacing = sideBySide ? 16 : 0;
+        ZoneXBox.Width = FieldPairs.PairBoxWidth(sideBySide);
+        ZoneYBox.Width = FieldPairs.PairBoxWidth(sideBySide);
+        foreach (Grid row in new[] { NameRow, ColourRow, ZoneSupportRow, ZoneXRow, ZoneYRow })
+            FieldPairs.Place(row, sideBySide);
         SupportShape.SetSizesSideBySide(sideBySide);
     }
 
@@ -676,7 +680,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
                      "The outline is unchanged.", "CSV coordinates keep the outline stored in the project file.");
     }
 
-    // Draws the outline as the list thumbnail does, from the outline the shape module resolves. A value the module refuses is
+    // Draws the outline in the preview box, from the outline the shape module resolves. A value the module refuses is
     // shown by its field and reason, with nothing drawn.
     private void RedrawPreview(ShapeSpec spec)
     {

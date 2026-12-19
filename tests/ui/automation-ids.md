@@ -169,7 +169,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
-| Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview: the outline at the size of the list thumbnail (48 px), drawn as the list draws it. No zone is drawn. |
+| Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview: the outline in a box of 96 px, centred, twice the list thumbnail. No zone is drawn. |
 | Polygon (in the preview) | `supports.support-outline` | Image | Support outline, solid line |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for CSV coordinates: the outline comes from a CSV file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project (a click on a row does nothing: Edit and Remove are in the menu of the row) |
@@ -547,7 +547,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), the label of the box (a text above it, on its left when narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), the label of the box (a text on its left when the options column is wide, above the box when it is narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |

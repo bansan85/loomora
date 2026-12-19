@@ -14,7 +14,7 @@
             <Setter Property="StrokeThickness" Value="1.25" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <!-- The label of a field. It is above the field. -->
+        <!-- The label of a field: beside the field, or above it in a narrow column (FieldPairs.Place). -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -111,12 +111,12 @@
                    Text="Coordinates come from a CSV file (x, y in mm)." TextWrapping="Wrap"
                    AutomationProperties.AutomationId="shape.free-shape-hint-text" />
 
-        <!-- The size fields: the width, the diameter or the side in the first column. The height is beside the width, or under it
-             in the second row (SetSizesSideBySide). Only one field of the first column shows. -->
+        <!-- The size fields: the width and the height, beside each other in two halves or one under the other (SetSizesSideBySide).
+             The diameter or the side takes both columns. -->
         <Grid x:Name="SizePanel" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -157,7 +157,7 @@
                 </Border>
             </Grid>
             <!-- The one size of a single-size shape: the width and the height are both this value. -->
-            <Grid x:Name="DiameterRow" RowSpacing="4">
+            <Grid x:Name="DiameterRow" Grid.ColumnSpan="2" RowSpacing="4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -174,7 +174,7 @@
                                AutomationProperties.AutomationId="shape.diameter-number" />
                 </Border>
             </Grid>
-            <Grid x:Name="SideRow" RowSpacing="4">
+            <Grid x:Name="SideRow" Grid.ColumnSpan="2" RowSpacing="4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -330,7 +330,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Corner radius (% of the shorter side)" Style="{StaticResource FieldLabel}" />
+            <TextBlock Text="Corner radius (%)" Style="{StaticResource FieldLabel}" />
             <Border x:Name="CornerFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                 <NumberBox x:Name="CornerBox" Value="0"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
