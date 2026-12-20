@@ -3,6 +3,7 @@
 // is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
 // (DrawingStyle.SupportThickness). Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System.Collections.Generic;
+using System.IO;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -13,6 +14,14 @@ internal static class SupportsPageSelfTest
         CheckOptionsWidth(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
+        CheckIntroImageShipped(failures);
+    }
+
+    // The introduction of the list shows its picture from Assets, next to the executable. The build copies it from docs/ui/tabs.
+    private static void CheckIntroImageShipped(List<string> failures)
+    {
+        Expect(failures, File.Exists(SupportsPage.IntroImagePath),
+            "the introduction picture is not next to the executable (Assets/" + SupportsPage.IntroImageName + ")");
     }
 
     // The one support outline (DrawingStyle) is 2 px wide. The drawings of a support take that constant: NailPicture and JobStage

@@ -77,6 +77,12 @@
        Microsoft.WindowsAppSDK metapackage: that one adds the AI, ML, Search and Widgets components,
        whose native libraries (onnxruntime.dll, DirectML.dll, 44 MB) would ship with this app for
        nothing (measured: published folder 81.9 MB with the metapackage, 37.7 MB without). -->
+  <!-- The picture of the Supports introduction: one source, docs/ui/tabs, copied next to the executable. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\..\..\docs\ui\tabs\supports-exploded.svg" Link="Assets\supports-exploded.svg"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.6.5" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.6.5" />

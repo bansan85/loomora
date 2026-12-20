@@ -72,8 +72,26 @@
              + opens the shape picker of a new 2D support. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <TextBlock Text="The nails sit on a support."
-                           Style="{StaticResource Lead}" />
+                <!-- What a support is for: a short text beside its picture. The picture keeps a light stage in both themes,
+                     so that the black heart and thread stay readable on a dark background. -->
+                <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="260" VerticalAlignment="Top">
+                        <Image x:Name="IntroImage" Stretch="Uniform"
+                               AutomationProperties.Name="A support: a square board, with nails placed in a heart shape and thread between them."
+                               AutomationProperties.AutomationId="supports.intro-image" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="The nails sit on a support." Style="{StaticResource SubtitleTextBlockStyle}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="A support is the board your nails go into. Give it a shape, a size and a colour. Then place the nails on it, on the Nails page."
+                                   Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="Press + to add your first support." Style="{StaticResource Hint}" />
+                    </StackPanel>
+                </Grid>
 
                 <!-- + opens the shape picker of a new 2D support. 3D supports are planned and not offered in this version (§2.3). -->
                 <Button x:Name="AddSupportButton" Content="+" ToolTipService.ToolTip="Add support"
