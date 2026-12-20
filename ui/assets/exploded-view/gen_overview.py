@@ -9,8 +9,8 @@ camera turns 30 degrees around the vertical axis and sits at a grazing
 20 degree elevation.
 
 The highlighted layer is bold and coloured, the other layers are thin and
-very light grey. A leader line with the layer name points to the highlighted
-layer.
+very light grey. A numbered circle beside the drawing gives the number of
+the highlighted layer. The number is drawn with strokes: WinUI 3 ignores SVG text.
 """
 
 from __future__ import annotations
@@ -35,16 +35,17 @@ LAYER_GAP_SCALE: Final = 0.5 * 1.15 * 1.15  # kept share of the upper gaps: half
 AZIMUTH: Final = math.radians(30)     # camera turned around the vertical axis
 ELEVATION: Final = math.radians(20)   # grazing elevation
 ACCENT: Final = "#0078D4"             # colour of the highlighted layer
-BLACK: Final = "#000000"              # colour of the leader line and its name
+BLACK: Final = "#000000"              # colour of the caption: circle and number
 MUTED_GREY: Final = "#B3B3B3"         # colour of the layers that are not highlighted
 MUTED_WIDTH: Final = 0.5              # line width of the layers that are not highlighted
 PIN_HEAD_RADIUS: Final = 2.5          # pin head radius when the nails are not highlighted
 HIGHLIGHT_PIN_HEAD_RADIUS: Final = 3.5  # pin head radius when the nails are highlighted
 CAPTION_GAP: Final = 24.0             # space between the drawing and the caption
 CAPTION_ROOM: Final = 130.0           # width kept on the right for the caption
-CAPTION_LINE_WIDTH: Final = 2.0       # width of the leader line
-CAPTION_DOT_RADIUS: Final = 3.5       # radius of the dot on the highlighted layer
-CAPTION_FONT_SIZE: Final = 18.0       # font size of the caption
+BADGE_LINE_WIDTH: Final = 2.0         # outline width of the numbered circle
+BADGE_RADIUS: Final = 34.0            # radius of the numbered circle
+BADGE_DIGIT_HEIGHT: Final = 39.0      # height of the digits in the circle
+BADGE_DIGIT_STROKE: Final = 5.0       # stroke width of the digits
 
 OUT_DIR: Final = Path(__file__).resolve().parent
 
@@ -69,6 +70,12 @@ LAYER_NAMES: Final = {
     Layer.HEART: "Image",
     Layer.NAILS: "Nails",
     Layer.THREADS: "Threads",
+}
+LAYER_NUMBERS: Final = {
+    Layer.SUPPORT: 1,
+    Layer.HEART: 2,
+    Layer.NAILS: 3,
+    Layer.THREADS: 4,
 }
 HIGHLIGHT_WIDTH: Final = {
     Layer.SUPPORT: 4.0,
@@ -316,13 +323,49 @@ def threads_svg(
   </g>'''
 
 
-def caption_svg(view: View, anchor: tuple[float, float, float], name: str, label_x: float) -> str:
-    """Leader line from the anchor point to the layer name, on top of the drawing."""
-    ax, ay = project_xy(view, *anchor)
-    return f'''  <g id="caption" stroke="{BLACK}" stroke-width="{f2(CAPTION_LINE_WIDTH)}" fill="{BLACK}">
-    <line x1="{f2(ax)}" y1="{f2(ay)}" x2="{f2(label_x - 4)}" y2="{f2(ay)}"/>
-    <circle cx="{f2(ax)}" cy="{f2(ay)}" r="{f2(CAPTION_DOT_RADIUS)}" stroke="none"/>
-    <text x="{f2(label_x)}" y="{f2(ay + 0.35 * CAPTION_FONT_SIZE)}" font-family="Arial, sans-serif" font-size="{f2(CAPTION_FONT_SIZE)}" stroke="none">{name}</text>
+def arc_points(cx: float, cy: float, r: float, a0: float, a1: float, n: int) -> list[Point]:
+    """Return the n + 1 points of a circle arc, from angle a0 to angle a1 in degrees."""
+    points: list[Point] = []
+    for k in range(n + 1):
+        angle = math.radians(a0 + (a1 - a0) * k / n)
+        points.append((cx + r * math.cos(angle), cy + r * math.sin(angle)))
+    return points
+
+
+# Strokes of the digits 1 to 4 in a unit box, y up, digit centred at x 0.3
+DIGIT_STROKES: Final[dict[int, list[list[Point]]]] = {
+    1: [[(0.12, 0.80), (0.36, 1.00), (0.36, 0.00)]],
+    2: [arc_points(0.30, 0.72, 0.28, 160, -30, 12) + [(0.02, 0.00), (0.58, 0.00)]],
+    3: [arc_points(0.28, 0.75, 0.25, 150, -90, 12) + arc_points(0.28, 0.25, 0.25, 90, -150, 14)],
+    4: [[(0.42, 0.00), (0.42, 1.00), (0.02, 0.30), (0.58, 0.30)]],
+}
+
+
+def digit_svg(number: int, cx: float, cy: float) -> str:
+    """Group of strokes that draws the digit, centred on the point cx, cy."""
+    paths: list[str] = []
+    for stroke in DIGIT_STROKES[number]:
+        points = " L ".join(
+            f"{f2(cx + (u - 0.3) * BADGE_DIGIT_HEIGHT)},{f2(cy - (v - 0.5) * BADGE_DIGIT_HEIGHT)}"
+            for u, v in stroke
+        )
+        paths.append(f'      <path d="M {points}"/>')
+    body = "\n".join(paths)
+    return f'''    <g id="number-{number}" fill="none" stroke="{BLACK}" stroke-width="{f2(BADGE_DIGIT_STROKE)}" stroke-linecap="round" stroke-linejoin="round">
+{body}
+    </g>'''
+
+
+def caption_svg(view: View, anchor: tuple[float, float, float], number: int, badge_x: float) -> str:
+    """Numbered circle at the height of the anchor point.
+
+    Only the screen height of the anchor is used.
+    """
+    _, anchor_y = project_xy(view, *anchor)
+    centre_x = badge_x + BADGE_RADIUS
+    return f'''  <g id="caption" stroke="{BLACK}" fill="none">
+    <circle cx="{f2(centre_x)}" cy="{f2(anchor_y)}" r="{f2(BADGE_RADIUS)}" stroke-width="{f2(BADGE_LINE_WIDTH)}"/>
+{digit_svg(number, centre_x, anchor_y)}
   </g>'''
 
 
@@ -353,7 +396,7 @@ def build_svg(highlight: Layer) -> str:
     def pt(x: float, y: float, z: float) -> str:
         return point_attr(view, x, y, z)
 
-    # The leader points at the point of the highlighted layer furthest right on screen
+    # The circle sits at the height of the point of the highlighted layer furthest right on screen
     tops = {
         Layer.SUPPORT: [(x, y, BOARD_THICKNESS) for x, y in board],
         Layer.HEART: [(x, y, z_heart + HEART_THICKNESS) for x, y in poly],
@@ -361,18 +404,20 @@ def build_svg(highlight: Layer) -> str:
         Layer.THREADS: [(x, y, z_threads) for x, y in thread_points],
     }
     anchor = max(tops[highlight], key=lambda p: screen_x(p[0], p[1]))
+    name = LAYER_NAMES[highlight].lower()
+    number = LAYER_NUMBERS[highlight]
 
     layers = "\n".join([
         support_svg(pt, highlight),
         heart_svg(pt, poly, z_heart, highlight),
         nails_svg(view, nails, z_nails, highlight),
         threads_svg(view, nails, strings, z_threads, highlight),
-        caption_svg(view, anchor, LAYER_NAMES[highlight], caption_x),
+        caption_svg(view, anchor, number, caption_x),
     ])
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="{f2(width)}" height="{f2(height)}" viewBox="0 0 {f2(width)} {f2(height)}" role="img" aria-labelledby="title desc">
   <title id="title">Support in exploded 3D view</title>
-  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails and the thread path. The {LAYER_NAMES[highlight].lower()} layer is highlighted.</desc>
+  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails and the thread path. The {name} layer, number {number}, is highlighted.</desc>
 {layers}
 </svg>
 '''

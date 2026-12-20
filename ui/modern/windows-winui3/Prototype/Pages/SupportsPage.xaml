@@ -76,7 +76,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="260" VerticalAlignment="Top">
+                    <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
                         <Image x:Name="IntroImage" Stretch="Uniform"
                                AutomationProperties.Name="A support: a square board, with nails placed in a heart shape and thread between them."
                                AutomationProperties.AutomationId="supports.intro-image" />
