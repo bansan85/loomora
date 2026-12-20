@@ -87,6 +87,29 @@ class GenOverviewTest(unittest.TestCase):
                 tag = re.match(r"<g\s[^>]*>", group_of(svg, "spool")).group(0)
                 self.assertEqual(attr_of(tag, "stroke"), expected)
 
+    def test_thread_to_spool_is_never_highlighted(self) -> None:
+        for layer in go.Layer:
+            with self.subTest(layer=layer):
+                threads = group_of(go.build_svg(layer), "level-3-threads")
+                curve_tag = next(tag for tag in re.findall(r"<path [^>]*/>", threads) if " C " in tag)
+                self.assertEqual(attr_of(curve_tag, "stroke"), go.MUTED_GREY)
+
+    def test_heart_threads_are_highlighted_in_the_threads_file(self) -> None:
+        for layer, expected in ((go.Layer.THREADS, go.ACCENT), (go.Layer.SPOOL, go.MUTED_GREY)):
+            with self.subTest(layer=layer):
+                threads = group_of(go.build_svg(layer), "level-3-threads")
+                # The straight lines inherit the stroke of their group unless they set their own.
+                line_tag = re.search(r"<line [^>]*/>", threads).group(0)
+                own_stroke = re.search(r'\sstroke="([^"]*)"', line_tag)
+                group_stroke = attr_of(re.match(r"<g\s[^>]*>", threads).group(0), "stroke")
+                self.assertEqual(own_stroke.group(1) if own_stroke else group_stroke, expected)
+
+    def test_spool_is_20_percent_smaller(self) -> None:
+        self.assertAlmostEqual(go.SPOOL_SCALE, 0.8 * 4.0)
+
+    def test_spool_is_30_percent_further_from_the_heart(self) -> None:
+        self.assertAlmostEqual(go.SPOOL_X - go.BOARD_SIDE / 2, 1.3 * 230.0, places=6)
+
     def test_thread_is_an_s_curve_ending_on_the_spool(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):

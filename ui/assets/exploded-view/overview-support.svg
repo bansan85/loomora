@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="630.09" height="434.09" viewBox="0 0 630.09 434.09" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="683.45" height="434.09" viewBox="0 0 683.45 434.09" role="img" aria-labelledby="title desc">
   <title id="title">Support in exploded 3D view</title>
   <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails, the thread path and the spool. The support layer is highlighted.</desc>
   <g id="level-0-support">
@@ -674,14 +674,14 @@
     <line x1="244.97" y1="35.71" x2="183.76" y2="98.19"/>
     <line x1="264.58" y1="44.15" x2="199.43" y2="32.19"/>
     <line x1="268.84" y1="49.4" x2="269.18" y2="54.85"/>
-    <path d="M 372.48,70.91 C 393.28,70.91 393.28,116.18 414.09,116.18" fill="none"/>
+    <path d="M 372.48,70.91 C 425.36,70.91 425.36,127.98 478.25,127.98" fill="none" stroke="#B3B3B3" stroke-width="0.5"/>
   </g>
   <g id="spool" stroke="#B3B3B3" fill="#B3B3B3">
-    <rect x="404.09" y="88.18" width="8" height="56" stroke="none"/>
-    <rect x="460.09" y="88.18" width="8" height="56" stroke="none"/>
-    <rect x="414.09" y="102.18" width="44" height="28" fill="none" stroke-width="2"/>
-    <line x1="426.09" y1="102.18" x2="426.09" y2="130.18" stroke-width="2"/>
-    <line x1="438.09" y1="102.18" x2="438.09" y2="130.18" stroke-width="2"/>
-    <line x1="450.09" y1="102.18" x2="450.09" y2="130.18" stroke-width="2"/>
+    <rect x="470.25" y="105.58" width="6.4" height="44.8" stroke="none"/>
+    <rect x="515.05" y="105.58" width="6.4" height="44.8" stroke="none"/>
+    <rect x="478.25" y="116.78" width="35.2" height="22.4" fill="none" stroke-width="1.6"/>
+    <line x1="487.85" y1="116.78" x2="487.85" y2="139.18" stroke-width="1.6"/>
+    <line x1="497.45" y1="116.78" x2="497.45" y2="139.18" stroke-width="1.6"/>
+    <line x1="507.05" y1="116.78" x2="507.05" y2="139.18" stroke-width="1.6"/>
   </g>
 </svg>

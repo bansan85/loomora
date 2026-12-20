@@ -10,7 +10,8 @@ spool. The camera turns 30 degrees around the vertical axis and sits at a
 grazing 20 degree elevation.
 
 The highlighted layer is bold and coloured, the other layers are thin and
-very light grey. The spool is light grey unless it is the highlighted layer.
+very light grey. The thread from the spool to the heart is never highlighted.
+The spool is light grey unless it is the highlighted layer.
 With --numbers, each file also gets a numbered circle beside the drawing that
 gives the number of the highlighted layer. The number is drawn with strokes:
 WinUI 3 ignores SVG text.
@@ -50,10 +51,10 @@ BADGE_LINE_WIDTH: Final = 2.0         # outline width of the numbered circle
 BADGE_RADIUS: Final = 34.0            # radius of the numbered circle
 BADGE_DIGIT_HEIGHT: Final = 39.0      # height of the digits in the circle
 BADGE_DIGIT_STROKE: Final = 5.0       # stroke width of the digits
-SPOOL_X: Final = BOARD_SIDE + 80.0   # board x of the spool centre, beside the board
+SPOOL_X: Final = 449.0               # board x of the spool centre: 1.3 times the former 230 from the board centre
 SPOOL_Y: Final = BOARD_SIDE / 2      # board y of the spool centre
-SPOOL_SCALE: Final = 4.0             # SVG units per unit of the 16 unit spool icon
-SPOOL_STROKE: Final = 2.0            # stroke width of the spool outline and wound lines
+SPOOL_SCALE: Final = 3.2             # SVG units per unit of the 16 unit spool icon
+SPOOL_STROKE: Final = 1.6            # stroke width of the spool outline and wound lines
 
 OUT_DIR: Final = Path(__file__).resolve().parent
 
@@ -338,7 +339,8 @@ def s_thread_svg(view: View, nails: list[Point], z_threads: float) -> str:
     cx, cy = spool_centre(view, z_threads)
     x1, y1 = cx - 5.5 * SPOOL_SCALE, cy
     xm = (x0 + x1) / 2
-    return f'    <path d="M {f2(x0)},{f2(y0)} C {f2(xm)},{f2(y0)} {f2(xm)},{f2(y1)} {f2(x1)},{f2(y1)}" fill="none"/>'
+    # The thread to the spool is never highlighted.
+    return f'    <path d="M {f2(x0)},{f2(y0)} C {f2(xm)},{f2(y0)} {f2(xm)},{f2(y1)} {f2(x1)},{f2(y1)}" fill="none" stroke="{MUTED_GREY}" stroke-width="{f2(MUTED_WIDTH)}"/>'
 
 
 def threads_svg(
