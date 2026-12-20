@@ -1,7 +1,6 @@
 // The checks of the navigation rules that need no UI: which tab is not available and why, when an open editor can be
 // left, the colour of the Spools icon on each theme, and the first-run flow. Called by Settings.SelfTest; each failing
 // check is added to the list as a sentence.
-using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
 
@@ -18,7 +17,7 @@ internal static class NavigationSelfTest
     }
 
     // The first-run flow: a new project opens the Supports page, and the first object of each kind opens the next section. An object
-    // that is not the first of its kind changes nothing. Each section of the flow is a page with an add action (IAddTab).
+    // that is not the first of its kind changes nothing.
     private static void CheckFirstRunFlow(List<string> failures)
     {
         Expect(failures, FirstRunFlow.StartSection == "supports", "a new project opens the Supports page");
@@ -38,12 +37,6 @@ internal static class NavigationSelfTest
                "a spool that is not the first one changes nothing");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Composition, 1) == null,
                "a composition that is not the first one changes nothing");
-        foreach (string tag in new[] { FirstRunFlow.StartSection, "images", "spools", "nails" })
-        {
-            Type? page = Navigation.PageTypeOf(tag);
-            Expect(failures, page != null && typeof(IAddTab).IsAssignableFrom(page),
-                   "the section " + tag + " has an add action");
-        }
     }
 
     // The Spools icon is mid-grey on the light theme and white on the dark theme, with no other colour (ShellWindow.SpoolSvg).

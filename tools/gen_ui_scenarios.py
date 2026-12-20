@@ -2506,22 +2506,26 @@ def gen_positioning():
 
 
 # ---- the new project and the first-run flow (ProjectCommands.NewAsync, Prototype/Navigation.cs FirstRunFlow) -----------
-# The Supports page opens on its shape picker after New project. The first support opens the Images tab on its add action,
-# the first picture the Spools tab, and the first spool the Nails tab (Nails on the Source tab).
+# The Supports page opens on its list after New project. The first support opens the Images tab on its list, the first
+# picture the Spools tab on its list, and the first spool the Nails page on its list. The flow starts no add action: the
+# scenarios press the + buttons themselves.
 FIRST_RUN_SCENARIOS = (
     (
         "new-project-opens-supports-page",
-        "New project on the Home page opens the Supports page on its Add action: the shape picker of a new support is shown "
-        "at once. Its Rectangle tile opens the editor of a new support, which loads its zone fields. The position fields of a "
-        "zone are framed with the shared FieldFrame style: a page whose resources cannot be found stops the application when it "
-        "opens, so the Supports page, its picker and its editor must load without error.",
+        "New project on the Home page opens the Supports page on its list, and no add action starts: the shape picker of a new "
+        "support is not shown, and the Add support button is enabled. That button opens the shape picker. The Rectangle tile opens "
+        "the editor of a new support, which loads its zone fields. The position fields of a zone are framed with the shared "
+        "FieldFrame style: a page whose resources cannot be found stops the application when it opens, so the Supports page, "
+        "its picker and its editor must load without error.",
         [
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
-            "the Supports page is shown: its section title (shell.page-title) reads Supports, and the shape picker "
-            "(supports.shape-picker) is shown at once, with no list before it (FirstRunFlow.StartSection starts the Add action "
-            "of the page)",
-            "the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm "
-            "by 200 mm, and Add zone shows the zone editor with its position fields at 0. The Exclusion zones section is collapsed by default, so it is expanded by its header (supports.exclusion-zones-section) first",
+            "the Supports page is shown: its section title (shell.page-title) reads Supports, the shape picker "
+            "(supports.shape-picker) is not shown, and supports.add-support-button is enabled (FirstRunFlow.StartSection opens the "
+            "list and does not start the Add action)",
+            "supports.add-support-button opens the shape picker, and the Rectangle tile of the picker (supports.shape-rectangle) "
+            "opens the editor of a new support on a Rectangle of 200 mm by 200 mm, and Add zone shows the zone editor with its "
+            "position fields at 0. The Exclusion zones section is collapsed by default, so it is expanded by its header "
+            "(supports.exclusion-zones-section) first",
             "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker "
             "(supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again",
         ],
@@ -2529,6 +2533,9 @@ FIRST_RUN_SCENARIOS = (
         [
             {"invoke": "home.new-project-button"},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_absent": "supports.shape-picker", "timeout_ms": 1000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+            {"invoke": "supports.add-support-button"},
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
@@ -2544,14 +2551,14 @@ FIRST_RUN_SCENARIOS = (
     ),
     (
         "new-project-title-focus",
-        "New project on the Home page opens the Supports page on its Add action and gives the focus to the project title box, "
-        "with its whole text selected, so that the person names the project at once. The title box holds the default name "
-        "Project title. The shape picker does not take the focus.",
+        "New project on the Home page opens the Supports page on its list, without starting the Add action, and gives the focus to "
+        "the project title box, with its whole text selected, so that the person names the project at once. The title box holds "
+        "the default name Project title. The shape picker is not shown and does not take the focus.",
         [
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
-            "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
-            "the Supports page is shown: its section title (shell.page-title) reads Supports, and its shape picker "
-            "(supports.shape-picker) is shown",
+            "the title box is the TextBox project.title-box of the title bar. Its text is the default name, all of it selected",
+            "the Supports page is shown: its section title (shell.page-title) reads Supports, and the shape picker "
+            "(supports.shape-picker) is not shown",
             "expect_focus checks that the focused element is the control with this id, and with \"selected\": \"all\" that the whole "
             "text of a TextBox is selected",
         ],
@@ -2559,27 +2566,29 @@ FIRST_RUN_SCENARIOS = (
         [
             {"invoke": "home.new-project-button"},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
-            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect_absent": "supports.shape-picker", "timeout_ms": 1000},
             {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
             {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000},
         ],
     ),
     (
         "new-project-title-focus-titlebar",
-        "New project in the title bar opens the Supports page on its Add action, as the Home page button does (it runs the same "
-        "command), and gives the focus to the project title, with its whole text selected, so that the person names the project "
-        "at once. The button runs the same command as Ctrl+N (ShellWindow accelerator), so this scenario covers both.",
+        "New project in the title bar opens the Supports page on its list, as the Home page button does (it runs the same "
+        "command), without starting the Add action, and gives the focus to the project title, with its whole text selected, so "
+        "that the person names the project at once. The button runs the same command as Ctrl+N (ShellWindow accelerator), so this "
+        "scenario covers both.",
         [
             "no fixture: the project is created by New project in the title bar and nothing is saved, so no prompt is asked",
-            "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
-            "the Supports page is shown on its shape picker (supports.shape-picker), from the Home page",
-            "Ctrl+N itself is not sent by this runner (no key step, SendInput is not used); its accelerator calls ProjectCommands.NewAsync, the command of the button",
+            "the title box is the TextBox project.title-box of the title bar. Its text is the default name, all of it selected",
+            "the Supports page is shown on its list (shell.page-title reads Supports), from the Home page, and the shape picker "
+            "(supports.shape-picker) is not shown",
+            "Ctrl+N itself is not sent by this runner (no key step, SendInput is not used). Its accelerator calls ProjectCommands.NewAsync, the command of the button",
         ],
         [],
         [
             {"invoke": "project.new-project-button"},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
-            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect_absent": "supports.shape-picker", "timeout_ms": 1000},
             {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
             {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000},
         ],
@@ -2587,27 +2596,30 @@ FIRST_RUN_SCENARIOS = (
     (
         "support-add-saves",
         "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running. The first support of "
-        "the project opens the Images tab on its Add action, whose file picker is cancelled here, and the Supports page is still "
-        "there when it is shown again. The first row of the list must not end the application: its thumbnail Clip is "
-        "a RectangleGeometry of its own, never shared. The project is not saved.",
+        "the project opens the Images tab on its list, with no file picker, and the Supports page is still there when it is shown "
+        "again. The first row of the list must not end the application: its thumbnail Clip is a RectangleGeometry of its own, "
+        "never shared. The project is not saved.",
         [
             "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the "
-            "shape picker is shown at once",
-            "the Clover tile (supports.shape-clover) opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
-            "the support is the first of the project, so OK opens the Images tab on its Add action (FirstRunFlow): its file picker is "
-            "answered with pick null, so nothing is imported and the Images tab stays",
+            "Supports page is shown on its list, with supports.add-support-button enabled",
+            "the Add support button (supports.add-support-button) opens the shape picker, and the Clover tile (supports.shape-clover) "
+            "opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
+            "the support is the first of the project, so OK opens the Images tab on its list (FirstRunFlow). No file picker opens: "
+            "a picker that opens with no pick step armed fails the scenario (PickerHook), so the scenario has no pick step",
             "after the Images tab, the Supports tab is shown again (shell.nav-supports): the application stayed alive, and the page holds its Add support button, enabled",
         ],
         [],
         [
             {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
             {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
             {"invoke": "supports.shape-clover", "timeout_ms": 10000},
             {"expect": "supports.save-support-button", "timeout_ms": 10000},
-            {"pick": None},
             {"invoke": "supports.save-support-button", "timeout_ms": 10000},
             {"wait": 3000},
             {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
             {"go": "shell.nav-supports"},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
             {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
@@ -2615,34 +2627,42 @@ FIRST_RUN_SCENARIOS = (
     ),
     (
         "first-run-flow",
-        "The first-run flow of a new project, step by step. New project opens the Supports page on its Add action. OK on the "
-        "first support opens the Images tab on its Add action, whose file picker answers the picture. OK on the first picture "
-        "opens the Spools tab on its Add action. OK on the first spool opens the Nails tab on its Add action, with the only "
-        "support and the only picture chosen, on the Source tab. Nothing is saved.",
+        "The first-run flow of a new project, step by step. New project opens the Supports page on its list. OK on the first "
+        "support opens the Images tab on its list. The + of the Images tab imports the picture, and the first picture opens the "
+        "Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the Nails page on its "
+        "list, with no composition and no Source tab. The flow starts no add action itself, and nothing is saved.",
         [
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
             "pictures/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
-            "picker of the Images tab (pick), and the picture is imported under the name exif-orientation-6",
+            "picker that the + of the Images tab opens (pick)",
             "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
-            "the Nails page opens on its Source tab: the only support is chosen in nails.support-combo "
-            "and the only picture in nails.image-combo. The Picture controls are not shown there, so the scenario does not check them",
+            "the Spools tab is shown on its list: spools.name-box is absent (the picture opens no spool editor) and the list is empty",
+            "the Nails page opens on its list: nails.composition-list is empty (no composition is created), nails.add-button is enabled, and the Source tab is not opened, so nails.support-combo is absent",
         ],
         ["pictures/exif-orientation-6.jpg"],
         [
             {"invoke": "home.new-project-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_absent": "supports.shape-picker", "timeout_ms": 1000},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"pick": "pictures/exif-orientation-6.jpg"},
             {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
+            {"pick": "pictures/exif-orientation-6.jpg"},
+            {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"expect_absent": "spools.name-box", "timeout_ms": 1000},
+            {"expect_list": "spools.spool-list", "rows": [], "timeout_ms": 10000},
+            {"invoke": "spools.add-spool-button", "timeout_ms": 10000},
             {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
             {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
-            {"expect_absent": "nails.image-x-number"},
-            {"expect": "nails.support-combo", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"expect": "nails.image-combo", "value": "exif-orientation-6", "timeout_ms": 10000},
+            {"expect_list": "nails.composition-list", "rows": [], "timeout_ms": 10000},
+            {"expect_enabled": "nails.add-button", "timeout_ms": 10000},
+            {"expect_absent": "nails.support-combo", "timeout_ms": 1000},
         ],
     ),
     (

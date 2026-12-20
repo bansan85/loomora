@@ -1,17 +1,17 @@
 {
   "name": "new-project-title-focus-titlebar",
-  "description": "New project in the title bar opens the Supports page on its Add action, as the Home page button does (it runs the same command), and gives the focus to the project title, with its whole text selected, so that the person names the project at once. The button runs the same command as Ctrl+N (ShellWindow accelerator), so this scenario covers both.",
+  "description": "New project in the title bar opens the Supports page on its list, as the Home page button does (it runs the same command), without starting the Add action, and gives the focus to the project title, with its whole text selected, so that the person names the project at once. The button runs the same command as Ctrl+N (ShellWindow accelerator), so this scenario covers both.",
   "assumptions": [
     "no fixture: the project is created by New project in the title bar and nothing is saved, so no prompt is asked",
-    "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
-    "the Supports page is shown on its shape picker (supports.shape-picker), from the Home page",
-    "Ctrl+N itself is not sent by this runner (no key step, SendInput is not used); its accelerator calls ProjectCommands.NewAsync, the command of the button"
+    "the title box is the TextBox project.title-box of the title bar. Its text is the default name, all of it selected",
+    "the Supports page is shown on its list (shell.page-title reads Supports), from the Home page, and the shape picker (supports.shape-picker) is not shown",
+    "Ctrl+N itself is not sent by this runner (no key step, SendInput is not used). Its accelerator calls ProjectCommands.NewAsync, the command of the button"
   ],
   "files": [],
   "steps": [
     {"invoke": "project.new-project-button"},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
-    {"expect": "supports.shape-picker", "timeout_ms": 10000},
+    {"expect_absent": "supports.shape-picker", "timeout_ms": 1000},
     {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
     {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000}
   ]
