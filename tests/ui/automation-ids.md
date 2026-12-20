@@ -171,7 +171,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
 | Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview: the outline in a box of 96 px, centred, twice the list thumbnail. No zone is drawn. |
-| Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and thread between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
+| Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and string between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
 | TextBlock `ZoomText` (in the stage) | `supports.stage-zoom-text` | Text | The zoom of the view: `80 %` when a support opens (`100 %` fits the whole support), reset when another support is opened |
 | Button `ZoomOutButton` (in the stage) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
@@ -307,7 +307,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Image `ComputeIntroImage` (introduction of the page) | `compute.intro-image` | Image | The exploded view of the thread layer (`ui/assets/exploded-view/overview-threads.svg`) |
+| Image `ComputeIntroImage` (introduction of the page) | `compute.intro-image` | Image | The exploded view of the string layer (`ui/assets/exploded-view/overview-strings.svg`) |
 | TextBlock `StatusText` | `compute.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
 | ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its picture, support and nail layout are those of the composition) |
