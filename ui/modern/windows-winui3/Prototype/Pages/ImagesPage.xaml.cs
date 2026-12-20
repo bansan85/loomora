@@ -59,7 +59,7 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
     public override int GetHashCode() => HashCode.Combine(Id, Name, Summary);
 }
 
-public sealed partial class ImagesPage : Page, IEditorTab, IAddTab
+public sealed partial class ImagesPage : Page, IEditorTab
 {
     // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each picture.
     private const string JobsEntry = "compute.json";
@@ -206,10 +206,10 @@ public sealed partial class ImagesPage : Page, IEditorTab, IAddTab
 
     // ---- import ----
 
-    private async void ImportImage_Click(object sender, RoutedEventArgs e) => await StartAddAsync();
+    private async void ImportImage_Click(object sender, RoutedEventArgs e) => await AddPictureAsync();
 
-    // The + button and the first-run flow (IAddTab): picks a picture and adds it. The first picture opens the Spools tab.
-    public async Task StartAddAsync()
+    // The + button: picks a picture and adds it. The first picture opens the Spools tab.
+    private async Task AddPictureAsync()
     {
         if (Blocked() != null)
             return;
@@ -227,7 +227,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, IAddTab
             Refresh(added);
         }
         if (added != null && ShellWindow.Current is { } shell)
-            await shell.ContinueFirstRunAsync(FirstRunObject.Image, countBefore);
+            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
     }
 
     // The handle of the shell window, which owns the file picker.

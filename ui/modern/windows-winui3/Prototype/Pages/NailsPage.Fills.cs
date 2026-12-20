@@ -303,7 +303,7 @@ public sealed partial class NailsPage
             SetBusy(false);
         }
         if (creating && succeeded && ShellWindow.Current is { } shell)
-            await shell.ContinueFirstRunAsync(FirstRunObject.Composition, countBefore);
+            shell.ContinueFirstRun(FirstRunObject.Composition, countBefore);
     }
 
     // Saves the nailing area when it is new, then the composition, and lists it. The editor stays on the saved composition. Returns false

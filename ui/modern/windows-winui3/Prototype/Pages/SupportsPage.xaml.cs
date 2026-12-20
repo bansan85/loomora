@@ -18,7 +18,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 // The supports page: the frames of the open project (ProjectSession), edited through the shape module. The page
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
-public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
+public sealed partial class SupportsPage : Page, IEditorTab
 {
     // The width of the options column (px) from which two fields of a pair share a row, and the widest the column grows to:
     // SupportOptionsWidth of App.xaml, the one value of both. Narrower, the fields of a pair stack.
@@ -264,13 +264,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     // The + button (Add support) opens the picker of the shape of a new 2D support.
     private void AddSupport_Click(object sender, RoutedEventArgs e) => ShowPicker();
 
-    // The first-run flow starts the same action (IAddTab).
-    public Task StartAddAsync()
-    {
-        ShowPicker();
-        return Task.CompletedTask;
-    }
-
     // A tile of the picker: an editor of a new support on its shape.
     private void ShapeTile_Click(object sender, RoutedEventArgs e)
     {
@@ -441,7 +434,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
         }
         // The first support of the project opens the Images tab (FirstRunFlow).
         if (saved && adding && ShellWindow.Current is { } shell)
-            await shell.ContinueFirstRunAsync(FirstRunObject.Support, countBefore);
+            shell.ContinueFirstRun(FirstRunObject.Support, countBefore);
     }
 
     // Returns the identifier of the support the editor shows after the call (the added one for a new support), or null when the
