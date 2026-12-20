@@ -10,7 +10,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 
 | Row | Requirement | Proof |
 |---|---|---|
-| FR-001 | Three tabs in order, Next and Back, saved composition opens on Source. First spool validated opens the page on Source | UI: `nails-tabs`, `nails-saved-and-names` (new), `a11y-names` (tab order). The first-spool opening has no scenario: **gap** |
+| FR-001 | Three tabs in order, Next and Back, saved composition opens on Source. First spool validated opens the page on its list, with no composition started | UI: `nails-tabs`, `nails-saved-and-names` (new), `a11y-names` (tab order). The first-spool opening has no scenario: **gap** |
 | FR-002 | Stage visible on every tab, nailing area outline on every tab | UI: `nails-tabs` (stage zoom text on each tab). The stage content and the outline are an **owner** check (quickstart) |
 | FR-003 | Support dropdown with the nailing area count of each support | UI: `nails-source-dropdowns` |
 | FR-004 | Nailing area dropdown on the Nailing area tab: New nailing area first, stored nailing areas with shape and use count, separator, shapes | UI: `nails-source-dropdowns`, `nails-stored-nailing-area`. Thumbnail drawing is an **owner** check |
