@@ -1,16 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Loomora Modern UI for Windows: WinUI 3 (Windows App SDK) in C#, unpackaged and
-    framework-dependent. The same sources are built for two .NET targets:
+    framework-dependent. The same sources are built for three .NET targets:
       net8.0-windows10.0.19041.0   for Windows 10 1809 machines (fallback, see
                                    docs/implementation/validation/fallbacks.json)
       net10.0-windows10.0.19041.0  for Windows 11
+      net11.0-windows10.0.19041.0  built with the .NET 11 SDK (global.json pins it)
     and for x64 and ARM64. The backend is the C++11 loomora.dll (C API of loomora.h), called through
     LibraryImport in Native.cs; there is no C++/CLI and no C++/WinRT. tools/build.py windows modern
     publishes every combination.
   -->
   <PropertyGroup>
-    <TargetFrameworks>net8.0-windows10.0.19041.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetFrameworks>net8.0-windows10.0.19041.0;net10.0-windows10.0.19041.0;net11.0-windows10.0.19041.0</TargetFrameworks>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>

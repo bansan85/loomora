@@ -4,23 +4,25 @@
 Usage:
   python tools/test_build_options.py
 
---arch, --net and --target choose the architecture, the .NET target (net8 or net10) and whether the C++
+--arch, --net and --target choose the architecture, the .NET target (net8, net10 or net11) and whether the C++
 test executables of the backend are built (--target app leaves them out). The options that do not go with
-the target asked for are refused. Nothing is built: the tests only read the options.
+the target asked for are refused. Nothing is built: the tests only read the options and the project files.
 Standard library only (Python 3.8+).
 """
 import contextlib
 import io
+import json
+import re
 import unittest
 
 import build
 
 
 class WinuiSelectionTest(unittest.TestCase):
-    def test_default_selects_both_architectures_and_targets_with_tests(self):
+    def test_default_selects_every_architecture_and_target_with_tests(self):
         archs, targets, tests = build.winui_selection("all", "all", "all")
         self.assertEqual([a[0] for a in archs], ["x64", "arm64"])
-        self.assertEqual([t[0] for t in targets], ["net8", "net10"])
+        self.assertEqual([t[0] for t in targets], ["net8", "net10", "net11"])
         self.assertTrue(tests)
 
     def test_x64_and_net10_only(self):
@@ -28,6 +30,20 @@ class WinuiSelectionTest(unittest.TestCase):
         self.assertEqual([a[0] for a in archs], ["x64"])
         self.assertEqual([t[0] for t in targets], ["net10"])
         self.assertTrue(tests)
+
+    def test_net11_only(self):
+        _archs, targets, _tests = build.winui_selection("all", "net11", "app")
+        self.assertEqual([t[0] for t in targets], ["net11"])
+
+    def test_every_target_is_a_target_framework_of_the_project(self):
+        text = build.WINUI_PROJECT.read_text(encoding="utf-8")
+        listed = re.search(r"<TargetFrameworks>([^<]*)</TargetFrameworks>", text).group(1).split(";")
+        for _name, framework in build.WINUI_TARGETS:
+            self.assertIn(framework, listed)
+
+    def test_the_pinned_sdk_builds_net11(self):
+        pinned = json.loads((build.WINUI_DIR / "global.json").read_text(encoding="utf-8"))["sdk"]["version"]
+        self.assertEqual(int(pinned.split(".")[0]), 11)
 
     def test_target_app_leaves_the_tests_out(self):
         _archs, _targets, tests = build.winui_selection("all", "all", "app")

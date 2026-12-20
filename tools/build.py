@@ -4,7 +4,7 @@
 Usage:
   python tools/build.py <platform> <variant> [--wsl-distro NAME] [--arch x86_64|i686|all]
                         [--ios-sdk iphoneos|iphonesimulator|all]
-                        [--arch x64|arm64|all] [--net net8|net10|all] [--target all|app]  (windows modern)
+                        [--arch x64|arm64|all] [--net net8|net10|net11|all] [--target all|app]  (windows modern)
 
   platform  windows | macos | ios | android | linux | web
   variant   legacy | modern
@@ -64,7 +64,7 @@ Implemented targets:
 
   windows modern CMake (loomora.dll, Visual Studio 2026) then dotnet publish of ui/modern/windows-winui3, one
                  zip per architecture and .NET target in out/windows-modern/. --arch x64|arm64|all,
-                 --net net8|net10|all and --target all|app choose a part of it (all: both; app: the backend
+                 --net net8|net10|net11|all and --target all|app choose a part of it (all: every target; app: the backend
                  and the UI, without the backend's C++ test executables). A part is built and zipped, but
                  no deliverable record is written. --ui-test-double takes none of them (x64, net10, tests).
 
@@ -1298,8 +1298,10 @@ def android_modern_records(apk, clang_version, versions, facts, java_home):
 
 WINUI_DIR = common.ROOT / "ui" / "modern" / "windows-winui3"
 WINUI_PROJECT = WINUI_DIR / "Loomora.WinUI.csproj"
-# short name -> target framework: the same sources, two .NET targets (net8 only for Windows 10 1809).
-WINUI_TARGETS = (("net8", "net8.0-windows10.0.19041.0"), ("net10", "net10.0-windows10.0.19041.0"))
+# short name -> target framework: the same sources, three .NET targets (net8 only for Windows 10 1809, net11 needs
+# the .NET 11 SDK, which global.json pins).
+WINUI_TARGETS = (("net8", "net8.0-windows10.0.19041.0"), ("net10", "net10.0-windows10.0.19041.0"),
+                 ("net11", "net11.0-windows10.0.19041.0"))
 # architecture -> (runtime identifier, CMake preset of loomora.dll, MSVC host/target folder)
 WINUI_ARCHS = (("x64", "win-x64", "host-msvc", "Hostx64/x64"),
                ("arm64", "win-arm64", "host-msvc-arm64", "Hostx64/arm64"))
@@ -1324,10 +1326,10 @@ windows modern needs, on the Windows host (no WSL):
   Visual Studio 2026 (Community is enough) with the C++ desktop workload and, for ARM64, the
   component "MSVC Build Tools for ARM64/ARM64EC (Latest)"; cmake on PATH (generator
   "Visual Studio 18 2026", CMake 4.2 or later)
-  the .NET SDK named by ui/modern/windows-winui3/global.json (10.0.404 or a later 10.0 patch);
-  the packs of the two target frameworks and the Windows App SDK package come from NuGet
+  the .NET SDK named by ui/modern/windows-winui3/global.json (11.0.101 or a later 11.0 patch);
+  the packs of the target frameworks and the Windows App SDK package come from NuGet
   (network access, or a filled NuGet cache)
-  to RUN the result: the .NET Desktop Runtime of the target (8 or 10, x64 or ARM64) and the
+  to RUN the result: the .NET Desktop Runtime of the target (8, 10 or 11, x64 or ARM64) and the
   Windows App Runtime 2.6 (Microsoft.WindowsAppRuntime.2, same architecture); see
   docs/implementation/validation/procedures/windows.md"""
 
@@ -2431,8 +2433,8 @@ def build_parser():
                         "build/windows-modern-testdouble/ for the UI battery (the lossy double, the fallback "
                         "switches); it is not zipped or recorded and is never a deliverable")
     parser.add_argument("--net", choices=WINUI_NET_NAMES + ("all",), default="all",
-                        help="windows modern only: the .NET target to build, net8 (Windows 10) or net10 "
-                        "(Windows 11) (default all)")
+                        help="windows modern only: the .NET target to build, net8 (Windows 10), net10 "
+                        "(Windows 11) or net11 (default all)")
     parser.add_argument("--target", choices=("all", "app"), default="all",
                         help="windows modern only: all also builds the C++ test executables of the backend "
                         "(default); app builds the backend and the UI only")
