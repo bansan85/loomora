@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="603.81" height="434.09" viewBox="0 0 603.81 434.09" role="img" aria-labelledby="title desc">
   <title id="title">Support in exploded 3D view</title>
-  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails and the thread path. The image layer is highlighted.</desc>
+  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails and the thread path. The image layer, number 2, is highlighted.</desc>
   <g id="level-0-support">
     <polygon points="32,350.79 291.81,402.09 291.81,390.81 32,339.51" fill="#B3B3B3"/>
     <polygon points="291.81,402.09 441.81,313.23 441.81,301.95 291.81,390.81" fill="#B3B3B3"/>
@@ -675,9 +675,9 @@
     <line x1="264.58" y1="44.15" x2="199.43" y2="32.19"/>
     <line x1="268.84" y1="49.4" x2="269.18" y2="54.85"/>
   </g>
-  <g id="caption" stroke="#000000" stroke-width="2" fill="#000000">
-    <line x1="372.84" y1="246.68" x2="461.81" y2="246.68"/>
+  <g id="caption" stroke="#000000" fill="#000000">
     <circle cx="372.84" cy="246.68" r="3.5" stroke="none"/>
-    <text x="465.81" y="252.98" font-family="Arial, sans-serif" font-size="18" stroke="none">Image</text>
+    <circle cx="499.81" cy="246.68" r="34" fill="none" stroke="#000000" stroke-width="2"/>
+    <text x="499.81" y="265.58" text-anchor="middle" font-family="Arial, sans-serif" font-size="54" stroke="none">2</text>
   </g>
 </svg>
