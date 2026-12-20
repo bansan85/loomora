@@ -1,12 +1,12 @@
-// The editor of a picture of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
-// the editor, in the page itself (as the Supports page does): the name, the picture, its type. The person renames the
-// image, changes the type, or replaces the picture with another file (Replace image: the new picture is decoded and
+// The editor of an image of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
+// the editor, in the page itself (as the Supports page does): the name, the image, its type. The person renames the
+// image, changes the type, or replaces the image with another file (Replace image: the new image is decoded and
 // detected at once; its detected type fills the type field, and its detected mode is stored with it). OK stores what
 // changed and goes back to the list: the replacement goes through loomora_editor_replace_image, a new name or colour
 // mode through loomora_editor_replace_item, both through the dependents dialog (a new name never asks; results that use
-// the picture are removed after the person confirms a new colour mode or picture); the type goes to compute.json
+// the image are removed after the person confirms a new colour mode or image); the type goes to compute.json
 // (ADR 0025), and the mode only with a replacement. Back changes nothing. Leaving the tab stores the same changes, and the
-// editor then shows the picture again.
+// editor then shows the image again.
 using System;
 using System.Linq;
 using System.Text;
@@ -27,12 +27,12 @@ public sealed partial class ImagesPage
     // The limit of the core for the name of an item (kMaxNameBytes, core/src/format/model/common.hpp), in UTF-8 bytes.
     private const int MaxNameBytes = 256;
 
-    // The picture chosen with Replace image: the decoded picture, its file name, and the mode detected for it.
-    private sealed record ChosenPicture(DecodedPicture Picture, string FileName, int Mode);
+    // The image chosen with Replace image: the decoded image, its file name, and the mode detected for it.
+    private sealed record ChosenImage(DecodedImage Image, string FileName, int Mode);
 
-    // What the person chose in the editor: the name (trimmed, never empty), the type, and the picture that replaces
-    // the current one (null when the picture stays).
-    private sealed record EditChoice(string Name, int Type, ChosenPicture? Replacement);
+    // What the person chose in the editor: the name (trimmed, never empty), the type, and the image that replaces
+    // the current one (null when the image stays).
+    private sealed record EditChoice(string Name, int Type, ChosenImage? Replacement);
 
     // The image the editor shows: what the project held for it when the editor was opened (the name and size, the type
     // and the mode), and the project it belongs to.
@@ -41,9 +41,9 @@ public sealed partial class ImagesPage
     // The image being edited; null while the list is shown.
     private EditedImage? _edited;
 
-    // The picture chosen with Replace image (null when the picture stays), the reason the last one was refused, and
+    // The image chosen with Replace image (null when the image stays), the reason the last one was refused, and
     // whether the picker is open.
-    private ChosenPicture? _replacement;
+    private ChosenImage? _replacement;
     private string? _replaceProblem;
     private bool _choosing;
 
@@ -68,7 +68,7 @@ public sealed partial class ImagesPage
         EditTypeBox.Items.Add(TypeItem("Photograph", photographIcon, TypePhotograph));
     }
 
-    // A picture type of the list: its icon before its text. The automation name is the text, so a test finds the
+    // An image type of the list: its icon before its text. The automation name is the text, so a test finds the
     // item by it; the tag is the type.
     private static ComboBoxItem TypeItem(string text, DataTemplate icon, int type)
     {
@@ -92,7 +92,7 @@ public sealed partial class ImagesPage
 
     // ---- the two views ----
 
-    // Opens the editor on a picture of the list. Nothing opens while editing is blocked.
+    // Opens the editor on an image of the list. Nothing opens while editing is blocked.
     private void OpenEditor(ImageItem image)
     {
         if (Blocked() != null)
@@ -100,8 +100,8 @@ public sealed partial class ImagesPage
         ShowEditorOf(image.Id, "Edit of \"" + image.Name + "\"");
     }
 
-    // Fills the editor with the picture `id` as the project holds it now, and shows the editor. False, with the reason shown,
-    // when the picture or the compute parameters of the project cannot be read: the editor is then unchanged.
+    // Fills the editor with the image `id` as the project holds it now, and shows the editor. False, with the reason shown,
+    // when the image or the compute parameters of the project cannot be read: the editor is then unchanged.
     private bool ShowEditorOf(uint id, string operation)
     {
         if (!ReadImageFacts().TryGetValue(id, out ImageFacts? facts))
@@ -156,13 +156,13 @@ public sealed partial class ImagesPage
 
     // The problem shown (the name's first, then the replacement's), and the state of the controls: they follow the
     // reason editing is blocked (read-only project, another operation). OK stays disabled while the name is refused or
-    // a picture is being chosen.
+    // an image is being chosen.
     private void ApplyEditorState()
     {
         string? reason = Blocked();
         string? nameProblem = NameProblem(EditNameBox.Text);
         SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? string.Empty);
-        SetTextOrCollapse(EditImageText, _replacement == null ? string.Empty : "New picture: " + _replacement.FileName);
+        SetTextOrCollapse(EditImageText, _replacement == null ? string.Empty : "New image: " + _replacement.FileName);
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
         EditReplaceButton.IsEnabled = reason == null && !_choosing;
@@ -183,7 +183,7 @@ public sealed partial class ImagesPage
             ApplyEditorState();
     }
 
-    // ---- replacing the picture ----
+    // ---- replacing the image ----
 
     private async void EditReplace_Click(object sender, RoutedEventArgs e)
     {
@@ -194,24 +194,24 @@ public sealed partial class ImagesPage
         ApplyEditorState();
         try
         {
-            string? path = await Pickers.PickOpenFileAsync(WindowHandle(), PictureExtensions());
+            string? path = await Pickers.PickOpenFileAsync(WindowHandle(), ImageExtensions());
             if (path == null || !ReferenceEquals(_edited, edited))
                 return;
             string file = System.IO.Path.GetFileName(path);
             try
             {
-                DecodedPicture picture = await Pictures.DecodeFileAsync(path);
-                (int Type, int Mode) detected = await Pictures.DetectAsync(picture.Image);
+                DecodedImage image = await Images.DecodeFileAsync(path);
+                (int Type, int Mode) detected = await Images.DetectAsync(image.Image);
                 if (!ReferenceEquals(_edited, edited))
                     return;
-                _replacement = new ChosenPicture(picture, file, detected.Mode);
+                _replacement = new ChosenImage(image, file, detected.Mode);
                 EditTypeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
                 _replaceProblem = null;
             }
-            catch (PictureException ex)
+            catch (ImageException ex)
             {
                 if (ReferenceEquals(_edited, edited))
-                    _replaceProblem = ex.Message + " The image keeps its current picture.";
+                    _replaceProblem = ex.Message + " The image keeps its current file.";
             }
         }
         finally
@@ -250,11 +250,11 @@ public sealed partial class ImagesPage
 
     private static int TagOf(ComboBox box) => (int)((ComboBoxItem)box.SelectedItem).Tag;
 
-    // True when the choice differs from what the project holds for the picture: its name, its type, or a replaced picture.
+    // True when the choice differs from what the project holds for the image: its name, its type, or a replaced image.
     private static bool HasChanges(EditedImage edited, EditChoice choice) =>
         choice.Replacement != null || choice.Type != edited.Current.Type || choice.Name != edited.Facts.Name;
 
-    // Stores what the person changed. True when the editor can close (done, nothing to change, or the picture is
+    // Stores what the person changed. True when the editor can close (done, nothing to change, or the image is
     // changed and only its compute.json entry failed, which is reported); false when nothing was changed, so that the
     // person can correct the choice and save again.
     private async Task<bool> SaveEditAsync(EditedImage edited, EditChoice choice)
@@ -275,11 +275,11 @@ public sealed partial class ImagesPage
             SessionResult changed;
             try
             {
-                changed = await ChangePictureAsync(target, choice, colorMode, "Change \"" + facts.Name + "\"");
+                changed = await ChangeImageAsync(target, choice, colorMode, "Change \"" + facts.Name + "\"");
             }
-            catch (PictureException ex)
+            catch (ImageException ex)
             {
-                Notice.Error(operation, ex.Message, NothingChanged, "Choose another picture.");
+                Notice.Error(operation, ex.Message, NothingChanged, "Choose another image.");
                 return false;
             }
             if (changed.Cancelled)
@@ -296,9 +296,9 @@ public sealed partial class ImagesPage
 
     // ---- the editor as a tab (IEditorTab, Navigation.cs) ----
 
-    // The tab is left with the editor open: what was changed is stored first, and the editor then shows the picture as the
+    // The tab is left with the editor open: what was changed is stored first, and the editor then shows the image as the
     // project holds it. True when the tab can be left: nothing to store, or stored. False keeps the editor and its input, and the
-    // reason is shown. Import adds a picture without an editor, so this page has no element to add.
+    // reason is shown. Import adds an image without an editor, so this page has no element to add.
     public bool EditorOpen => _edited != null;
 
     public async Task<bool> TryLeaveEditorAsync()
@@ -321,15 +321,15 @@ public sealed partial class ImagesPage
         return true;
     }
 
-    // Shows the editor of the picture `id` as the project holds it now: its name may have changed.
+    // Shows the editor of the image `id` as the project holds it now: its name may have changed.
     private void ReopenEditor(uint id)
     {
         if (!ShowEditorOf(id, "Edit of the image"))
             ShowList();
     }
 
-    // The type and the mode the project keeps for the picture. When compute.json has none (a project made elsewhere),
-    // they come from the colour mode of the picture: black and white is a solid-shapes picture.
+    // The type and the mode the project keeps for the image. When compute.json has none (a project made elsewhere),
+    // they come from the colour mode of the image: black and white is a solid-shapes image.
     private static (int Type, int Mode) CurrentChoice(JsonObject jobs, ImageFacts facts)
     {
         string? type = Token(jobs, facts.Id, "type");
@@ -341,43 +341,43 @@ public sealed partial class ImagesPage
         return (typeValue, modeValue);
     }
 
-    // Replaces the picture (the one chosen, else the current one with its new colour mode) through the dependents
-    // dialog. Throws PictureException when the replacement cannot be encoded.
-    private async Task<SessionResult> ChangePictureAsync(ImageFacts facts, EditChoice choice, string colorMode,
+    // Replaces the image (the one chosen, else the current one with its new colour mode) through the dependents
+    // dialog. Throws ImageException when the replacement cannot be encoded.
+    private async Task<SessionResult> ChangeImageAsync(ImageFacts facts, EditChoice choice, string colorMode,
                                                          string description)
     {
         uint id = facts.Id;
-        DecodedPicture? picture = choice.Replacement?.Picture;
-        if (picture == null)
+        DecodedImage? image = choice.Replacement?.Image;
+        if (image == null)
         {
             if (facts.Width <= 0 || facts.Height <= 0)
-                return SessionResult.Fail(Native.ErrInvalidItem, "The size of this picture cannot be read.", NothingChanged);
+                return SessionResult.Fail(Native.ErrInvalidItem, "The size of this image cannot be read.", NothingChanged);
             string itemJson = ImageJson(facts.Name, colorMode, (int)facts.Width, (int)facts.Height);
             return await DependentsDialog.EditAsync(XamlRoot, Session,
                 (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindImage, id, itemJson, confirm),
                 Native.KindImage, id, DependentsChange.Change, description);
         }
 
-        byte[] target = await Pictures.EncodePngAsync(picture.Image);
-        byte[] thumbnail = await Pictures.MakeThumbnailPngAsync(picture.Image);
-        string json = ImageJson(facts.Name, colorMode, picture.Image.Width, picture.Image.Height);
+        byte[] target = await Images.EncodePngAsync(image.Image);
+        byte[] thumbnail = await Images.MakeThumbnailPngAsync(image.Image);
+        string json = ImageJson(facts.Name, colorMode, image.Image.Width, image.Image.Height);
         // The thumbnail and the source are kept inside the edit, before the session tells the pages that it changed.
         return await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) =>
             {
-                int code = ReplaceImage(editor, id, json, picture.Source, target, thumbnail, confirm);
+                int code = ReplaceImage(editor, id, json, image.Source, target, thumbnail, confirm);
                 if (code == 0)
                 {
                     Session.StageImageThumbnail(id, thumbnail);
-                    Session.StageImageSource(id, picture.Source);
+                    Session.StageImageSource(id, image.Source);
                 }
                 return code;
             },
             Native.KindImage, id, DependentsChange.Change, description);
     }
 
-    // Keeps the type in compute.json, read again now: the picture change above has pruned nothing, but the entry is the
-    // one the project holds after it. The mode is written only for a replaced picture (its detected mode); otherwise the
+    // Keeps the type in compute.json, read again now: the image change above has pruned nothing, but the entry is the
+    // one the project holds after it. The mode is written only for a replaced image (its detected mode); otherwise the
     // mode the project holds stays as it is.
     private async Task StoreChoiceAsync(ImageFacts facts, EditChoice choice, string operation)
     {
@@ -385,7 +385,7 @@ public sealed partial class ImagesPage
         if (jobs == null)
         {
             Notice.Error(operation, problem ?? "The compute parameters cannot be read.",
-                "The picture is changed, but its compute parameters are not.", "Fix the project file, then edit again.");
+                "The image is changed, but its compute parameters are not.", "Fix the project file, then edit again.");
             return;
         }
         string type = TypeToken(choice.Type);
@@ -397,7 +397,7 @@ public sealed partial class ImagesPage
             SessionResult stored = await StoreJobsAsync(next);
             if (!stored.Succeeded)
             {
-                Notice.Error(operation, stored.Reason, "The picture is changed, but its compute parameters are not.",
+                Notice.Error(operation, stored.Reason, "The image is changed, but its compute parameters are not.",
                     "Try again.");
                 return;
             }

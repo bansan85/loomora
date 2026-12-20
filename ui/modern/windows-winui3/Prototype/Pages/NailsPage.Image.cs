@@ -1,6 +1,6 @@
-// The Picture tab of the Nails page (spec 012, User Story 3, FR-011 to FR-017): the position, the orientation, the rotation, the size
-// and the adjustments of the picture. Each control changes the picture on the stage. The picture controls
-// are off while No picture is chosen, each with its reason as help text. The geometry and the adjustments are read back from the
+// The Image tab of the Nails page (spec 012, User Story 3, FR-011 to FR-017): the position, the orientation, the rotation, the size
+// and the adjustments of the image. Each control changes the image on the stage. The image controls
+// are off while No image is chosen, each with its reason as help text. The geometry and the adjustments are read back from the
 // stage when the composition is saved (NailsPage.Fills.cs).
 using System;
 using Loomora.WinUI.Session;
@@ -13,35 +13,35 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
-    private const string NoPictureReason = "No picture is chosen.";
+    private const string NoImageReason = "No image is chosen.";
     private const double DefaultSizePercent = 100;
     private const int DefaultThreshold = 128;
     private const double QuarterTurn = 90;
 
-    // The picture controls of the tab, in their order.
-    private Control[] PictureControls() => new Control[]
+    // The image controls of the tab, in their order.
+    private Control[] ImageControls() => new Control[]
     {
         ImageXBox, ImageYBox, RotateLeftButton, RotateRightButton, MirrorHorizontalToggle, MirrorVerticalToggle, RotationSlider,
         SizeSlider, BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdCheck, ThresholdSlider,
         GrayscaleCheck, InvertCheck, ResetEditsButton,
     };
 
-    // The controls of the picture follow the chosen image: off with their reason while No picture is chosen, and set from the
-    // picture on the stage otherwise.
-    private void ShowPictureControls()
+    // The controls of the image follow the chosen image: off with their reason while No image is chosen, and set from the
+    // image on the stage otherwise.
+    private void ShowImageControls()
     {
-        bool hasPicture = ChosenImage != null;
-        foreach (Control control in PictureControls())
+        bool hasImage = ChosenImage != null;
+        foreach (Control control in ImageControls())
         {
-            control.IsEnabled = hasPicture;
-            AutomationProperties.SetHelpText(control, hasPicture ? string.Empty : NoPictureReason);
+            control.IsEnabled = hasImage;
+            AutomationProperties.SetHelpText(control, hasImage ? string.Empty : NoImageReason);
         }
-        ThresholdSlider.IsEnabled = hasPicture && _threshold != null;
+        ThresholdSlider.IsEnabled = hasImage && _threshold != null;
         Quietly(() =>
         {
-            CompositionGeometry? geometry = hasPicture ? Stage.Geometry : null;
-            StageAdjustments? adjustments = hasPicture ? Stage.Adjustments : null;
-            (double x, double y) = hasPicture ? Stage.PictureOffsetMm : (0.0, 0.0);
+            CompositionGeometry? geometry = hasImage ? Stage.Geometry : null;
+            StageAdjustments? adjustments = hasImage ? Stage.Adjustments : null;
+            (double x, double y) = hasImage ? Stage.ImageOffsetMm : (0.0, 0.0);
             // Three decimals, as the page writes a millimetre (Mm): the stage's float error must not show in the box.
             ImageXBox.Value = Math.Round(x, 3);
             ImageYBox.Value = Math.Round(y, 3);
@@ -67,12 +67,12 @@ public sealed partial class NailsPage
         return turned > 180 ? turned - 360 : turned;
     }
 
-    // The picture's position in millimetres from the centre of the crop frame.
-    private void Picture_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    // The image's position in millimetres from the centre of the crop frame.
+    private void Image_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (_loading || double.IsNaN(ImageXBox.Value) || double.IsNaN(ImageYBox.Value))
             return;
-        Stage.PictureOffsetMm = (ImageXBox.Value, ImageYBox.Value);
+        Stage.ImageOffsetMm = (ImageXBox.Value, ImageYBox.Value);
         Changed();
     }
 
@@ -98,7 +98,7 @@ public sealed partial class NailsPage
         Changed();
     }
 
-    // Turns the picture to `degrees` on the stage, and shows the value on the slider.
+    // Turns the image to `degrees` on the stage, and shows the value on the slider.
     private void SetRotation(double degrees)
     {
         if (Stage.Geometry is not CompositionGeometry geometry)
@@ -107,7 +107,7 @@ public sealed partial class NailsPage
         Quietly(() => RotationSlider.Value = NormalizedDegrees(degrees));
     }
 
-    // The size of the picture: the stage scales it around the centre of the crop frame (the crop and the zoom of one edit).
+    // The size of the image: the stage scales it around the centre of the crop frame (the crop and the zoom of one edit).
     private void Size_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_loading)
@@ -181,7 +181,7 @@ public sealed partial class NailsPage
         if (Stage.Geometry is CompositionGeometry geometry)
         {
             Stage.Geometry = geometry with { Rotation = 0, FlipHorizontal = false, FlipVertical = false, ZoomPercent = DefaultSizePercent };
-            Stage.PictureOffsetMm = (0, 0);
+            Stage.ImageOffsetMm = (0, 0);
         }
         _threshold = null;
         Quietly(() =>
@@ -194,7 +194,7 @@ public sealed partial class NailsPage
             InvertCheck.IsChecked = false;
         });
         ApplyAdjustments();
-        ShowPictureControls();
+        ShowImageControls();
         Changed();
     }
 
@@ -203,7 +203,7 @@ public sealed partial class NailsPage
     {
         if (_loading)
             return;
-        ShowPictureControls();
+        ShowImageControls();
         Changed();
     }
 }

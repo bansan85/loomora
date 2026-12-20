@@ -6,7 +6,7 @@ using Windows.Foundation;
 namespace Loomora.WinUI.Prototype;
 
 // The eight handles of a rectangular outline on a stage (a corner or the middle of an edge): where a press grabs one, the squares
-// that draw them, and the resize cursor over each. Shared by the stages that scale an outline by hand (the picture of the
+// that draw them, and the resize cursor over each. Shared by the stages that scale an outline by hand (the image of the
 // Composition tab in JobStage). A bounds value is (Left, Top, Right, Bottom) in the
 // stage's pixels, y down. Pure functions: nothing here keeps state. Thread affinity: the UI thread.
 internal static class OutlineHandles

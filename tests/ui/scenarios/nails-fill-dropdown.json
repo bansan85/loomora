@@ -1,10 +1,10 @@
 {
   "name": "nails-fill-dropdown",
-  "description": "US4 of spec 012, FR-018 to FR-020: the Fill dropdown and its sub-options, and the fall back to Outline with its notice when a picture change makes the chosen fill unavailable. Nothing is saved: the file keeps its bytes.",
+  "description": "US4 of spec 012, FR-018 to FR-020: the Fill dropdown and its sub-options, and the fall back to Outline with its notice when an image change makes the chosen fill unavailable. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "quickstart 4 and FR-018: the six fills are Outline, Grid, Edge, Density, Motif and Grid following the contours, each with a thumbnail and its name. With a photograph, Motif and Grid following the contours are disabled, each with the reason \"Needs solid shapes\" as its help text. The runner does not read the entries of a combo box, so the owner checks the disabled entries and their reasons",
-    "FR-019 and quickstart 4: with solid shapes, Motif is chosen. When the picture becomes Portrait (Photograph), the fill becomes Outline and the notice reads \"Fill set to Outline. Motif needs solid shapes.\" (nails.refusal-text, shown beside the Image dropdown)",
+    "FR-019 and quickstart 4: with solid shapes, Motif is chosen. When the image becomes Portrait (Photograph), the fill becomes Outline and the notice reads \"Fill set to Outline. Motif needs solid shapes.\" (nails.refusal-text, shown beside the Image dropdown)",
     "FR-020: Density shows its method (nails.density-radio: Blue noise, Voronoi halftoning, Poisson disk sampling). Motif shows its pattern (nails.motif-radio: Hatching, Triangulation) and its step (nails.motif-step-number). Grid following the contours shows the grid spacing (nails.grid-spacing-number)",
     "expect_file same-bytes: no value is saved, so the project keeps its bytes"
   ],
@@ -18,7 +18,7 @@
     {"invoke": "nails.add-button", "timeout_ms": 10000},
     {"set": "nails.support-combo", "value": "Square 50"},
     {"set": "nails.image-combo", "value": "Portrait, Photograph"},
-    {"expect_absent": "nails.picture-type-text"},
+    {"expect_absent": "nails.image-type-text"},
     {"invoke": "nails.next-button"},
     {"invoke": "nails.next-button"},
     {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},

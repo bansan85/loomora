@@ -26,14 +26,14 @@ internal static unsafe class PlacementBackend
     }
 
     // Checks the parameters (the JSON of JobsEntry.PlacementJson) against the editor, without any computation.
-    internal static PlacementAnswer Check(nint editor, string paramsJson, bool hasPicture)
+    internal static PlacementAnswer Check(nint editor, string paramsJson, bool hasImage)
     {
         var field = new byte[FieldCapacity];
         var message = new byte[MessageCapacity];
         int code;
         fixed (byte* fieldPointer = field)
         fixed (byte* messagePointer = message)
-            code = Native.PlacementCheck(editor, paramsJson, hasPicture ? 1 : 0,
+            code = Native.PlacementCheck(editor, paramsJson, hasImage ? 1 : 0,
                                          fieldPointer, (nuint)field.Length, messagePointer, (nuint)message.Length);
         return Answer(code, field, message);
     }

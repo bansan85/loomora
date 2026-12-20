@@ -24,7 +24,7 @@ internal static class NavigationSelfTest
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 0) == "images",
                "the first support opens the Images tab");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 0) == "spools",
-               "the first picture opens the Spools tab");
+               "the first image opens the Spools tab");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 0) == "nails",
                "the first spool opens the Nails page");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Composition, 0) == "compute",
@@ -32,7 +32,7 @@ internal static class NavigationSelfTest
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 1) == null,
                "a support that is not the first one changes nothing");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 3) == null,
-               "a picture that is not the first one changes nothing");
+               "an image that is not the first one changes nothing");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 12) == null,
                "a spool that is not the first one changes nothing");
         Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Composition, 1) == null,

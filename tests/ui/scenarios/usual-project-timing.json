@@ -1,6 +1,6 @@
 {
   "name": "usual-project-timing",
-  "description": "The generated usual project (python tools/gen_large_project.py --kind usual: 200 nails, 3,000 steps, 3 pictures) is opened and saved; the runner times the open and the save (the export waits for the Transfer page) and fails the check above 3 s (SC-004). The measured times are in the result lines.",
+  "description": "The generated usual project (python tools/gen_large_project.py --kind usual: 200 nails, 3,000 steps, 3 images) is opened and saved; the runner times the open and the save (the export waits for the Transfer page) and fails the check above 3 s (SC-004). The measured times are in the result lines.",
   "assumptions": [
     "the file is a fixture: python tools/gen_ui_scenarios.py --fixtures writes tests/ui/fixtures/usual/usual-project.loomora (about 1 MB); it is not committed",
     "a timer runs from the step that starts the action to the step that sees its end (the title read back for the open, the Save button turning disabled once the save is done, the Export report for the export, which waits for the Transfer page): the time includes the polling of those steps (50 ms at most) and not the picker, which a pick step answers at once",
@@ -19,7 +19,7 @@
     {"timer_stop": "open", "max_ms": 3000},
     {"expect_absent": "project.errors-list"},
     {"go": "shell.nav-images"},
-    {"expect_list": "images.image-list", "rows": [["Picture 1", "640 × 480 px"], ["Picture 2", "640 × 480 px"], ["Picture 3", "640 × 480 px"]]},
+    {"expect_list": "images.image-list", "rows": [["Image 1", "640 × 480 px"], ["Image 2", "640 × 480 px"], ["Image 3", "640 × 480 px"]]},
     {"timer": "first-edit"},
     {"set": "project.title-box", "value": "Usual project saved"},
     {"expect_enabled": "project.save-button", "timeout_ms": 30000},

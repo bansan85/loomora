@@ -1,5 +1,5 @@
 // The strings of a computed path on the stage (the Compute path preview): the segments the core computes, one per string, in the
-// order of its steps. JobStage.xaml.cs draws the support, the nails and the picture; this part adds the strings above the nails.
+// order of its steps. JobStage.xaml.cs draws the support, the nails and the image; this part adds the strings above the nails.
 // The strings are in the same frame as the nails: mm from the centre of the support, with the layout offset already in them (the
 // core's job works on the moved nails), so the offset is not applied again. The strings take the colour of the job's spool, drawn
 // with the spool's opacity, and the layer shows
@@ -32,7 +32,7 @@ internal sealed record PathView(
 
 public sealed partial class JobStage
 {
-    // The colour of the strings when the spool is unknown: the fixed string colour of NailPicture.xaml.
+    // The colour of the strings when the spool is unknown: the fixed string colour of NailImage.xaml.
     private const string FallbackStringHex = "#C42B1C";
     private static readonly Color FallbackStringColor = Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
     private const double StringThickness = 1.5;
@@ -45,7 +45,7 @@ public sealed partial class JobStage
     private PathView? _path;
 
     // True on the Compute path with a path shown (SetPath): the normal view is the result, the support fill with the strings over it,
-    // and the picture is not drawn. Without a path (the Composition tab, the nails preview) it is drawn.
+    // and the image is not drawn. Without a path (the Composition tab, the nails preview) it is drawn.
     private bool ResultShown => _layoutMode && _path != null;
 
     // The number of lines the strings show, from the first one (the layer); null shows all of them.

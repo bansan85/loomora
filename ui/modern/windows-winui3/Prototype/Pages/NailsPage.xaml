@@ -6,7 +6,7 @@
     xmlns:local="using:Loomora.WinUI.Prototype">
 
     <!-- The Nails page (spec 012, contracts/nails-page.md). Two views: the list of the nailing areas and the compositions, and the editor of
-         three tabs (Source, Picture, Nailing area). The stage shows the support, the picture and the nailing area on every tab, and the
+         three tabs (Source, Image, Nailing area). The stage shows the support, the image and the nailing area on every tab, and the
          nails of the nailing area on the tabs after Source. Wide (the page is 960 px or more): the panel of the tab is beside the stage,
          and the stage stays at the top while the panel scrolls. Narrow: the panel goes under it. -->
     <Grid>
@@ -24,7 +24,7 @@
             <!-- The list: + opens the editor on a new composition. A row of compositions opens it for editing. A nailing area is deleted with its button. -->
             <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                    <!-- What the nails are for: a short text beside the picture of the layer. The picture keeps a light stage in both themes. -->
+                    <!-- What the nails are for: a short text beside the image of the layer. The image keeps a light stage in both themes. -->
                     <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -37,7 +37,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The nails stand on the plate." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="A composition places the nails on a support, in a nailing area, from a picture. Compute path then links them with string." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="A composition places the nails on a support, in a nailing area, from an image. Compute path then links them with string." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Text="Press + to create your first composition." Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Grid>
@@ -104,9 +104,9 @@
                             <SelectorBarItem x:Name="TabSource" Text="Source" Tag="0"
                                              AutomationProperties.Name="Source"
                                              AutomationProperties.AutomationId="nails.tab-source" />
-                            <SelectorBarItem x:Name="TabPicture" Text="Picture" Tag="1"
-                                             AutomationProperties.Name="Picture"
-                                             AutomationProperties.AutomationId="nails.tab-picture" />
+                            <SelectorBarItem x:Name="TabImage" Text="Image" Tag="1"
+                                             AutomationProperties.Name="Image"
+                                             AutomationProperties.AutomationId="nails.tab-image" />
                             <SelectorBarItem x:Name="TabNailingArea" Text="Nailing area" Tag="2"
                                              AutomationProperties.Name="Nailing area"
                                              AutomationProperties.AutomationId="nails.tab-nailing-area" />
@@ -134,7 +134,7 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <!-- The stage: the support outline, the nailing area and its nails, the picture under the nailing area. At the top. -->
+                        <!-- The stage: the support outline, the nailing area and its nails, the image under the nailing area. At the top. -->
                         <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
                             <local:JobStage x:Name="Stage" />
                         </Grid>
@@ -164,21 +164,21 @@
                                          AutomationProperties.AutomationId="nails.name-box" />
                             </StackPanel>
 
-                            <!-- Picture: the position and the size in one section, the orientation and the adjustments in another. Both are collapsed at first. -->
-                            <StackPanel x:Name="PicturePanel" Spacing="8" Visibility="Collapsed">
-                                <TextBlock Text="Picture" Style="{ThemeResource SubtitleTextBlockStyle}"
+                            <!-- Image: the position and the size in one section, the orientation and the adjustments in another. Both are collapsed at first. -->
+                            <StackPanel x:Name="ImagePanel" Spacing="8" Visibility="Collapsed">
+                                <TextBlock Text="Image" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
                                 <Expander Header="Position and size" HorizontalAlignment="Stretch" IsExpanded="False"
                                           AutomationProperties.Name="Position and size"
-                                          AutomationProperties.AutomationId="nails.picture-position-section">
+                                          AutomationProperties.AutomationId="nails.image-position-section">
                                     <StackPanel Spacing="8">
                                         <StackPanel Orientation="Horizontal" Spacing="12">
                                             <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.5" SpinButtonPlacementMode="Compact"
-                                                       ValueChanged="Picture_ValueChanged"
+                                                       ValueChanged="Image_ValueChanged"
                                                        AutomationProperties.Name="Image x in millimetres"
                                                        AutomationProperties.AutomationId="nails.image-x-number" />
                                             <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.5" SpinButtonPlacementMode="Compact"
-                                                       ValueChanged="Picture_ValueChanged"
+                                                       ValueChanged="Image_ValueChanged"
                                                        AutomationProperties.Name="Image y in millimetres"
                                                        AutomationProperties.AutomationId="nails.image-y-number" />
                                         </StackPanel>
@@ -190,7 +190,7 @@
                                 </Expander>
                                 <Expander Header="Orientation and adjustments" HorizontalAlignment="Stretch" IsExpanded="False"
                                           AutomationProperties.Name="Orientation and adjustments"
-                                          AutomationProperties.AutomationId="nails.picture-adjustments-section">
+                                          AutomationProperties.AutomationId="nails.image-adjustments-section">
                                     <StackPanel Spacing="8">
                                         <TextBlock Text="Orientation" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                         <Grid ColumnSpacing="8" RowSpacing="8">

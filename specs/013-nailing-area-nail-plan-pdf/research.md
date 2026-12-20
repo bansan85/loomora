@@ -26,7 +26,7 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Alternatives considered**: always the identifier (rejected: the plan would not match labelled instructions). A new numbering 1 to N in stored order (rejected by the owner, spec 013 Clarifications).
 
-**Decided by the owner**: the nails that a picture-dependent fill computes are numbered with the identifiers of their run. The string playback uses the same numbers.
+**Decided by the owner**: the nails that an image-dependent fill computes are numbered with the identifiers of their run. The string playback uses the same numbers.
 
 ## R4: API shape and compatibility
 
@@ -60,6 +60,6 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Decision**: the export reads the state that the Nails page already holds after a successful Generate nails. `NailsPage.Fills.cs` (`GenerateAsync`) keeps the run nails in `_runNails`, with their identifiers and positions, and sets `_generated`. The export command reads `_runNails`, and it needs no name and no save.
 
-**Rationale**: spec 013, FR-002. A picture-dependent fill keeps its nails in memory only (spec 011), so the page is the holder of its nails before Save. A nailing-area-only fill stores its nails in the nailing area, and the page reads the labels of the stored layout for them (`loomora_layout_nail_label`).
+**Rationale**: spec 013, FR-002. An image-dependent fill keeps its nails in memory only (spec 011), so the page is the holder of its nails before Save. A nailing-area-only fill stores its nails in the nailing area, and the page reads the labels of the stored layout for them (`loomora_layout_nail_label`).
 
 **Alternatives considered**: a new core call that recomputes the nails for the export (rejected: a second run could differ from the nails on screen, and the composition would run twice).

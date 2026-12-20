@@ -1,5 +1,5 @@
 // The project as the editor holds it now, for the reads that only a reader serves. The path computation reads compute.json,
-// the nails of the layouts and the pictures of the images through a reader, and the reader shows the file as it was last
+// the nails of the layouts and the images of the project through a reader, and the reader shows the file as it was last
 // opened or saved. While the project has changes that are not saved (IsDirty), a copy of the editor is therefore saved into
 // memory (loomora_editor_save_stream) and opened from there (loomora_project_open_memory) for the call. Nothing is written
 // to a file. The copy is kept while the project does not change, and it is freed when no call uses it any more.

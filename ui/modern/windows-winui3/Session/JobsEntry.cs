@@ -56,10 +56,10 @@ internal sealed record ComputePathParams(
 }
 
 // A point: the offset of a layout in millimetres (LayoutInfo.Offset, origin at the centre of the support), or the pan
-// of a composition as fractions of the picture (data-model.md, compute-json.md).
+// of a composition as fractions of the image (data-model.md, compute-json.md).
 internal sealed record CompositionPoint(double X, double Y);
 
-// The crop of a composition: left and top from 0 to 1, width and height above 0, as fractions of the picture
+// The crop of a composition: left and top from 0 to 1, width and height above 0, as fractions of the image
 // after rotation.
 internal sealed record CompositionCrop(double Left, double Top, double Width, double Height);
 
@@ -84,8 +84,8 @@ internal sealed record CompositionParams(
 }
 
 // The parameters of one nails placement: the fill of a composition (compositions.<id>.fill, spec 011 section H) and the
-// support, layout and picture it runs on. Frame, Layout and Image come from the composition, and ComputedName names the
-// computed nails of a run. Image is null when the project has no picture. BlackWhiteThreshold is null when the fill holds
+// support, layout and image it runs on. Frame, Layout and Image come from the composition, and ComputedName names the
+// computed nails of a run. Image is null when the project has no image. BlackWhiteThreshold is null when the fill holds
 // none (the page then computes the automatic threshold). Motif is the object of a motif fill (spec 010), null for the
 // other placements. Seed is 16 lowercase hexadecimal digits (ADR 0033), null while the run has none.
 internal sealed record ComputeNailsParams(
@@ -281,8 +281,8 @@ internal static class JobsEntry
         return (result, problem);
     }
 
-    // Whether a fill reads the picture, so that its nails are computed when needed and not stored (ADR 0044, point 3).
-    internal static bool ReadsPicture(ComputeNailsParams fill) =>
+    // Whether a fill reads the image, so that its nails are computed when needed and not stored (ADR 0044, point 3).
+    internal static bool ReadsImage(ComputeNailsParams fill) =>
         fill.Placement is PlacementEdge or PlacementDensity or PlacementMotif || (fill.Placement == PlacementMesh && fill.Contours);
 
     // The nails of the `nails` member: each nail in the layout form of nails.json (id, x, y, diameter, kind), as the codec reads it.
@@ -367,15 +367,15 @@ internal static class JobsEntry
     internal static string NewSeed() => Convert.ToHexString(RandomBytes.Get16(), 0, 8).ToLowerInvariant();
 
     // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the
-    // layout and the computed name, the image left out when there is no picture, and the minimum distance and the nail
+    // layout and the computed name, the image left out when there is no image, and the minimum distance and the nail
     // diameter of the chosen layout (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif").
-    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasPicture)
+    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage)
     {
         JsonObject json = FillObject(parameters);
         json["frame"] = parameters.Frame;
         json["layout"] = parameters.Layout;
         SetOrRemove(json, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
-        if (!hasPicture)
+        if (!hasImage)
             json.Remove("image");
         json["computed_name"] = parameters.ComputedName;
         if (parameters.Placement == PlacementMotif)
@@ -392,7 +392,7 @@ internal static class JobsEntry
 
     // ---- images ----
 
-    // The picture type saved for an image (images.<id>.adjustments.type: "solid_shapes" or "photograph"), or null.
+    // The image type saved for an image (images.<id>.adjustments.type: "solid_shapes" or "photograph"), or null.
     public static string? ImageType(ProjectSession session, uint image)
     {
         if (ReadRoot(session)?["images"] is JsonObject images &&

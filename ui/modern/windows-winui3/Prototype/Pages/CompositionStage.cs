@@ -1,5 +1,5 @@
 // The loading of a composition onto a stage (JobStage in LayoutMode): the support outline, the shape and the nails of the
-// nailing area at its offset, and the picture with its geometry and adjustments. The Compute path page shows its
+// nailing area at its offset, and the image with its geometry and adjustments. The Compute path page shows its
 // read-only preview with these helpers, and the Nails page reads the nailing areas and their nails from them. The conversions
 // between the stage's fractions and the stored geometry are here too.
 using System;
@@ -39,27 +39,27 @@ internal static class CompositionStage
             return;
         if (image == null)
         {
-            stage.ClearPicture();
+            stage.ClearImage();
             return;
         }
-        // The canvas is read before the picture starts: the stage then takes the stored geometry in the same step as the picture,
-        // so it never shows the whole picture (at zoom 100 %) while the geometry is on its way.
+        // The canvas is read before the image starts: the stage then takes the stored geometry in the same step as the image,
+        // so it never shows the whole image (at zoom 100 %) while the geometry is on its way.
         (int Width, int Height)? canvas = await CanvasOrNullAsync(session, image.Id, stored.Geometry.Rotation);
         if (!current())
             return;
         stage.Start(null, ImageEdit.None, new ImageEditInput(null, session, image.Id));
         stage.Adjustments = ToStageAdjustments(stored.Adjustments);
         if (canvas != null)
-            stage.Geometry = ToStage(stored.Geometry, canvas.Value, stage.PictureBox);
+            stage.Geometry = ToStage(stored.Geometry, canvas.Value, stage.ImageBoxSize);
     }
 
     // The stored adjustments as the stage's adjustments.
     internal static StageAdjustments ToStageAdjustments(CompositionAdjustments stored) => new StageAdjustments(
         stored.Brightness, stored.Contrast, stored.Gamma, stored.Blur, stored.Threshold, stored.Grayscale, stored.Invert);
 
-    // The factors between the stage's fractions and the fractions of the picture after its rotation, for a picture of
-    // width x height pixels after the rotation. The stage measures the picture in its box (the stage's PictureBox), where the
-    // picture is fitted: when its proportions differ from the box, the fitted size is smaller than the box along one side.
+    // The factors between the stage's fractions and the fractions of the image after its rotation, for an image of
+    // width x height pixels after the rotation. The stage measures the image in its box (the stage's ImageBoxSize), where the
+    // image is fitted: when its proportions differ from the box, the fitted size is smaller than the box along one side.
     // The factor is the box over the fitted size.
     private static (double X, double Y) ScaleOf(int width, int height, (double Width, double Height) box)
     {
@@ -70,8 +70,8 @@ internal static class CompositionStage
         return (box.Width / fitWidth, box.Height / fitHeight);
     }
 
-    // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
-    // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail).
+    // The stage's geometry as the composition stores it: the crop and the pan as fractions of the image after the rotation.
+    // The crop may extend beyond the image (its uncovered part is transparent and gives no nail).
     internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas,
                                                                        (double Width, double Height) box)
     {
@@ -98,23 +98,23 @@ internal static class CompositionStage
             stored.Crop.Width / kx, stored.Crop.Height / ky);
     }
 
-    // The canvas of a picture after its rotation: the size the geometry of a composition is stored against. Throws
-    // PictureException when the picture cannot be read.
+    // The canvas of an image after its rotation: the size the geometry of a composition is stored against. Throws
+    // ImageException when the image cannot be read.
     internal static async Task<(int Width, int Height)?> CanvasOfAsync(ProjectSession session, uint image, double rotation)
     {
-        DecodedPicture picture = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, image));
-        return await ImageOperations.CanvasSizeAsync(picture.Image, 0, rotation);
+        DecodedImage decoded = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, image));
+        return await ImageOperations.CanvasSizeAsync(decoded.Image, 0, rotation);
     }
 
-    // The canvas of a picture, or null when the picture cannot be read: the stage's own load of the same picture reports the
-    // failure on the stage (JobStage.LoadPicture), so the caller only starts the picture without the geometry.
+    // The canvas of an image, or null when the image cannot be read: the stage's own load of the same image reports the
+    // failure on the stage (JobStage.LoadImage), so the caller only starts the image without the geometry.
     private static async Task<(int Width, int Height)?> CanvasOrNullAsync(ProjectSession session, uint image, double rotation)
     {
         try
         {
             return await CanvasOfAsync(session, image, rotation);
         }
-        catch (PictureException)
+        catch (ImageException)
         {
             return null;
         }

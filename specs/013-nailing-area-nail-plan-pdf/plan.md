@@ -106,7 +106,7 @@ docs/requirements-specification.md  # §8.1 (nail plan), §12 (export command)
 
 ## Phase 0: Research
 
-Resolved in [research.md](research.md). No `NEEDS CLARIFICATION` marker remains. The open decision on picture-dependent nails is recorded as a risk, with the default that the plan follows.
+Resolved in [research.md](research.md). No `NEEDS CLARIFICATION` marker remains. The open decision on image-dependent nails is recorded as a risk, with the default that the plan follows.
 
 ## Phase 1: Design
 

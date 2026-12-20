@@ -23,7 +23,7 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
-            <!-- What the string is for: a short text beside the picture of the layer. The picture keeps a light stage in both themes. -->
+            <!-- What the string is for: a short text beside the image of the layer. The image keeps a light stage in both themes. -->
             <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -41,7 +41,7 @@
                 </StackPanel>
             </Grid>
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="A job generates the string path from a composition of the project (its picture, its support and its nail layout) and the spools, then Start computation runs it and Save computation keeps the result in the project."
+                <TextBlock Text="A job generates the string path from a composition of the project (its image, its support and its nail layout) and the spools, then Start computation runs it and Save computation keeps the result in the project."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -73,12 +73,12 @@
                                  AutomationProperties.HelpText="The name the saved result will get."
                                  AutomationProperties.AutomationId="compute.result-name-box" />
 
-                        <!-- The job takes its picture, support and nail layout from one composition (FR-027, FR-028). -->
+                        <!-- The job takes its image, support and nail layout from one composition (FR-027, FR-028). -->
                         <ComboBox x:Name="CompositionBox" Header="Composition" MinWidth="240" HorizontalAlignment="Stretch"
                                   DisplayMemberPath="Name" PlaceholderText="Choose a composition first."
                                   SelectionChanged="CompositionBox_SelectionChanged"
                                   AutomationProperties.Name="Composition of the job"
-                                  AutomationProperties.HelpText="The picture, the support and the nail layout of the job are those of this composition."
+                                  AutomationProperties.HelpText="The image, the support and the nail layout of the job are those of this composition."
                                   AutomationProperties.AutomationId="compute.composition-combo" />
                         <TextBlock x:Name="CompositionSummaryText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite"
@@ -101,7 +101,7 @@
                                        ValueChanged="Opacity_ValueChanged"
                                        ToolTipService.ToolTip="1 = 100 % opaque, 0 = 100 % transparent"
                                        AutomationProperties.Name="Opacity"
-                                       AutomationProperties.HelpText="How much of the picture one string covers, from 0.001 to 1. It is saved in the first spool chosen."
+                                       AutomationProperties.HelpText="How much of the image one string covers, from 0.001 to 1. It is saved in the first spool chosen."
                                        AutomationProperties.AutomationId="compute.opacity-number" />
                             </Border>
                         </StackPanel>
@@ -184,7 +184,7 @@
 
                     <!-- One preview, or the two orders side by side when they are compared (the comparison panels are still placeholders).
                          The single preview is the stage of the Composition tab, read-only (as on the Compute nails page): the support, the
-                         shape and the nails of the nail layout, the rulers and the picture of the composition, and the path once computed. -->
+                         shape and the nails of the nail layout, the rulers and the image of the composition, and the path once computed. -->
                     <Border x:Name="SinglePreview" Style="{StaticResource Card}" AutomationProperties.Name="Preview">
                         <proto:JobStage x:Name="PathStage" Width="560" Height="560" HorizontalAlignment="Left"
                                         ViewIdPrefix="compute"
@@ -223,7 +223,7 @@
                                  AutomationProperties.Name="Computation progress"
                                  AutomationProperties.AutomationId="compute.compute-progress" />
 
-                    <!-- Residual contrast gauge: how far the picture is from the target. -->
+                    <!-- Residual contrast gauge: how far the image is from the target. -->
                     <StackPanel Spacing="6">
                         <ProgressBar x:Name="ResidualGauge" Minimum="0" Maximum="100" Value="0"
                                      AutomationProperties.Name="Residual contrast gauge"
@@ -360,7 +360,7 @@
                                     </Border>
                                     <StackPanel VerticalAlignment="Center" Spacing="2">
                                         <TextBlock Text="Least squares" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                        <TextBlock Text="Solves the whole picture at once, for smooth tones."
+                                        <TextBlock Text="Solves the whole image at once, for smooth tones."
                                                    Style="{StaticResource Hint}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </StackPanel>
@@ -433,7 +433,7 @@
                                AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the composition, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the resolution and the engine."
+                               Text="Saved in the project: the image type, the composition, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"

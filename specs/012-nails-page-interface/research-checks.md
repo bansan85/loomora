@@ -36,7 +36,7 @@ In the default themes the disabled text has an alpha of about 36 percent. The di
 
 ## 3. Meaning of `geometry.zoom` (R9.3)
 
-**Answer.** Yes. `geometry.zoom` is the picture size in percent, where 100 is the picture at its box size. The schema gives no unit: `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json`, lines 186 to 190 (a number, minimum 5, maximum 2000). The unit is set by the UI and checked by the core:
+**Answer.** Yes. `geometry.zoom` is the image size in percent, where 100 is the image at its box size. The schema gives no unit: `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json`, lines 186 to 190 (a number, minimum 5, maximum 2000). The unit is set by the UI and checked by the core:
 
 - `ui/modern/windows-winui3/Prototype/CompositionGeometry.cs`, line 6: `ZoomPercent: 5 to 2000`.
 - `ui/modern/windows-winui3/Prototype/JobStage.xaml.cs`, lines 316 to 317 and 490 to 493: the shown size is the box size times `zoom / 100`.
@@ -46,7 +46,7 @@ In the default themes the disabled text has an alpha of about 36 percent. The di
 
 The Size range of the Nails page (10 to 300) lies inside the schema range (5 to 2000), so the schema needs no change.
 
-**Caveat for the Size control.** Zoom does not change the picture that the placement receives. `ImageEditPipeline.cs`, lines 70 to 71 and 97 to 99, say that the zoom and the pan are already inside the crop frame. `tools/gen_composition_placements.py` stores `zoom_percent` at line 281 and never reads it again. The effect of zoom reaches the placement through the crop, which `GeometryOf` (`JobStage.xaml.cs`, lines 486 to 493) computes from the shown size. The Nails page must therefore write `zoom` and `crop` from the same edit, or the two members disagree.
+**Caveat for the Size control.** Zoom does not change the image that the placement receives. `ImageEditPipeline.cs`, lines 70 to 71 and 97 to 99, say that the zoom and the pan are already inside the crop frame. `tools/gen_composition_placements.py` stores `zoom_percent` at line 281 and never reads it again. The effect of zoom reaches the placement through the crop, which `GeometryOf` (`JobStage.xaml.cs`, lines 486 to 493) computes from the shown size. The Nails page must therefore write `zoom` and `crop` from the same edit, or the two members disagree.
 
 ## 4. Nailing area names on the read path (R6)
 

@@ -1,4 +1,4 @@
-// The Size slider of the Composition tab (spec 007, FR-013, contracts/ui-composition.md): the size of the picture, from 5 % to
+// The Size slider of the Composition tab (spec 007, FR-013, contracts/ui-composition.md): the size of the image, from 5 % to
 // 2000 %, on a logarithmic scale. The handle holds log10 of the size, so an equal move of the handle is an equal ratio, and 100 %
 // is at the middle of the slider. The thumb tooltip and the automation value (what assistive technology reads) give the size in
 // percent.

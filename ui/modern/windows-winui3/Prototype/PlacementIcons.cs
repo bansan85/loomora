@@ -1,5 +1,5 @@
 // Miniatures of the placements of the nails, in a 36 × 36 square: 0 outline, 1 edge, 2 density, 3 grid, 4 motif, 5 grid following
-// the contours. The square is the support (the frame of the icon), the black circle is the shape of the picture and is the same in
+// the contours. The square is the support (the frame of the icon), the black circle is the shape of the image and is the same in
 // every icon, and the dots are the nails at the place of their placement (y down).
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,7 @@ internal static class PlacementIcons
     private const double Top = 1;
     private const double Side = 34;
 
-    // The shape of the picture: a black circle at the centre of the support.
+    // The shape of the image: a black circle at the centre of the support.
     private static readonly Point Centre = new Point(18, 18);
     private const double ShapeRadius = 11;
 
@@ -99,7 +99,7 @@ internal static class PlacementIcons
         return nails;
     }
 
-    // Denser where the picture is darker: seven nails inside the black shape, three on the white support.
+    // Denser where the image is darker: seven nails inside the black shape, three on the white support.
     private static List<Point> Density()
     {
         var nails = new List<Point> { Centre };

@@ -87,7 +87,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     public SupportsPage()
     {
         InitializeComponent();
-        // The picture of the introduction of the list (ExplodedView).
+        // The image of the introduction of the list (ExplodedView).
         IntroImage.Source = ExplodedView.Source(ExplodedView.SupportFile);
         Notice.WireAll(this);
         // Reading a CSV file is not available in this version (Session/Unavailable.cs): the button is shown disabled.

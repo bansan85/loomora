@@ -17,7 +17,7 @@
     {"go": "shell.nav-nails"},
     {"invoke": "nails.add-button", "timeout_ms": 10000},
     {"set": "nails.support-combo", "value": "Square 50"},
-    {"go": "nails.tab-picture"},
+    {"go": "nails.tab-image"},
     {"go": "nails.tab-nailing-area"},
     {"set": "nails.nailing-area-combo", "value": "Nailing area 1, used by 2 compositions"},
     {"expect": "nails.nailing-area-combo", "value": "Nailing area 1, used by 2 compositions"},

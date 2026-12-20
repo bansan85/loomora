@@ -18,8 +18,8 @@ Usage:
                                                          project and its variants, written by
                                                          tools/gen_field_matrix.py --build: the source of
                                                          export-profiles) and, with --refgen, refgen/
-                                                         (the outputs of the host program loomora_refgen) and pictures/ (a small JPEG with
-                         EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
+                                                         (the outputs of the host program loomora_refgen) and images/ (a small JPEG with
+                         EXIF orientation 6, generated here: see image_jpeg), and workshop/ (long-result.loomora,
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (nails-project.loomora, see nails_project_bytes; refgen/basic.loomora gets the
@@ -35,8 +35,8 @@ Usage:
                                                          image.height_px of the saved project FILE with the
                                                          expected images (the expect_file check "image-fields")
   python tools/gen_ui_scenarios.py --check-no-settings FILE  check that no application setting is written into the saved project
-  python tools/gen_ui_scenarios.py --check-upright FILE  check the picture that the Images part of roundtrip-matrix
-                                                         imported (pictures/exif-orientation-6.jpg) in a saved
+  python tools/gen_ui_scenarios.py --check-upright FILE  check the image that the Images part of roundtrip-matrix
+                                                         imported (images/exif-orientation-6.jpg) in a saved
                                                          project FILE: stored upright, no metadata anywhere
                                                          (the expect_file check "image-upright")
 
@@ -51,7 +51,7 @@ The expected content of a corpus file is read back from the file itself with the
 (manifest, JSON entries), independently of the backend; the one of a refgen reference is the table
 REFGEN below, which `--refgen-dir` checks against the real files.
 
-The picture of the Images part (T051) is a 32 x 16 px grayscale JPEG, white on its left half and black on its
+The image of the Images part (T051) is a 32 x 16 px grayscale JPEG, white on its left half and black on its
 right half, whose EXIF orientation is 6 (rotate 90 degrees clockwise to display): shown upright it is 16 px wide
 and 32 px high, white on top and black below. It also carries a camera make, a software name and a GPS latitude,
 the metadata that must never reach a project file (FR-010). The JPEG is written here with the standard library
@@ -103,19 +103,19 @@ DENY_WRITE_FOLDERS = ("errors/readonly-folder",)
 # The fixtures of matrix/ (export-profiles.json): the files of tools/gen_field_matrix.py --build.
 MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
 
-# The fixtures of pictures/ (roundtrip-matrix.json, Images part): written by picture_jpeg().
-PICTURE_FIXTURES = ("pictures/exif-orientation-6.jpg",)
-# The WebP picture of the fallbacks scenario (fallbacks.json): the bytes WEBP_1X1 of tools/gen_field_matrix.py, as they are.
-WEBP_FIXTURES = ("pictures/webp-1x1.webp",)
-# One more copy of that picture per name variant of the matrix: the application names an image after its file
-# (tests/ui/matrix-values.json, images.pictures).
+# The fixtures of images/ (roundtrip-matrix.json, Images part): written by image_jpeg().
+IMAGE_FIXTURES = ("images/exif-orientation-6.jpg",)
+# The WebP image of the fallbacks scenario (fallbacks.json): the bytes WEBP_1X1 of tools/gen_field_matrix.py, as they are.
+WEBP_FIXTURES = ("images/webp-1x1.webp",)
+# One more copy of that image per name variant of the matrix: the application names an image after its file
+# (tests/ui/matrix-values.json, images.images).
 VALUES_FILE = os.path.join(ROOT, "tests", "ui", "matrix-values.json")
 
 
-def picture_fixture_names():
+def image_fixture_names():
     with open(VALUES_FILE, encoding="utf-8") as f:
         values = json.load(f)
-    return PICTURE_FIXTURES + tuple(p["file"] for p in values["images"]["pictures"])
+    return IMAGE_FIXTURES + tuple(p["file"] for p in values["images"]["images"])
 
 # The fixtures of workshop/ (workshop-progress.json): written by long_result_bytes(), checked by check_workshop().
 WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
@@ -136,18 +136,18 @@ NAILS_CIRCLE_NAILS = 6
 NAILS_CIRCLE_RADIUS_MM = 12
 NAILS_MIN_DISTANCE_MM = 5               # the layout settings of compute.json, the same for both nailing areas
 NAILS_NAIL_DIAMETER_MM = 2
-NAILS_PICTURE = "Portrait"              # image 1: a photograph
+NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
-NAILS_PICTURE_PX = 32                   # both pictures are grey squares of this size
-NAILS_PICTURE_TYPES = {1: "photograph", 2: "solid_shapes"}
+NAILS_IMAGE_PX = 32                   # both images are grey squares of this size
+NAILS_IMAGE_TYPES = {1: "photograph", 2: "solid_shapes"}
 # The compositions of compute.json, as (name, frame, layout, image).
 NAILS_COMPOSITIONS = (("Portrait rectangle", 1, 1, 1), ("Shapes rectangle", 1, 1, 2), ("Portrait circle", 1, 2, 1))
 # The accessible names of the dropdown entries that the scenarios choose (contracts/nails-page.md, section 4).
 NAILS_NEW_NAILING_AREA = "New nailing area"
 NAILS_NAILING_AREA_1_ENTRY = "Nailing area 1, used by 2 compositions"
 NAILS_NAILING_AREA_2_ENTRY = "Nailing area 2, used by 1 composition"
-NAILS_NO_PICTURE = "No picture"
-NAILS_PICTURE_ENTRY = "Portrait, Photograph"
+NAILS_NO_IMAGE = "No image"
+NAILS_IMAGE_ENTRY = "Portrait, Photograph"
 NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
 # The shape a new nailing area takes by default: the Nailing area dropdown shows it while the nailing area is new (NailsPage.ShowNailingAreaBoxes).
 NAILS_NEW_NAILING_AREA_SHAPE = "Rectangle"
@@ -157,13 +157,13 @@ CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for
 
 # The composition of refgen/basic.loomora, used by the scenarios that open that reference.
 # loomora_refgen writes no composition, so add_basic_composition adds compute.json with it: complete,
-# on the support 1 (Square 50), the layout 1 (Circle 200) and the picture 1 (Portrait) of the project.
+# on the support 1 (Square 50), the layout 1 (Circle 200) and the image 1 (Portrait) of the project.
 BASIC_COMPOSITION = "Test"
 REFGEN_BASIC = "refgen/basic.loomora"
-# The picture type of the Portrait, saved with the composition (images.1.adjustments.type, as the application saves it at
+# The image type of the Portrait, saved with the composition (images.1.adjustments.type, as the application saves it at
 # import): a photograph, which the Images page shows before the size (ImagesPage.Summary, TypeText).
-BASIC_PICTURE_TYPE = "photograph"
-BASIC_PICTURE_TEXT = "Photograph"
+BASIC_IMAGE_TYPE = "photograph"
+BASIC_IMAGE_TEXT = "Photograph"
 
 
 # The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
@@ -172,7 +172,7 @@ BASIC_PICTURE_TEXT = "Photograph"
 PATH_FIXTURES = ("path-reference.loomora",)
 
 # The fixture of compute-path-unsaved.json (Compute path page): written by path_unsaved_bytes() into path/, checked by
-# check_path_unsaved(). Its compute.json holds the picture type only (ADR 0025), no composition and no compute_path: the path must read what the editor holds.
+# check_path_unsaved(). Its compute.json holds the image type only (ADR 0025), no composition and no compute_path: the path must read what the editor holds.
 PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
 
@@ -198,8 +198,8 @@ PATH_LAYOUT = "Ring"                   # the layout the scenario selects: RING_N
 RING_NAILS = 16
 RING_RADIUS_MM = 150                   # inside the support (radius 200 mm)
 RING_NAIL_DIAMETER_MM = 2
-PATH_PICTURE = "Photo"                 # the picture the scenario selects: square, like the support
-PATH_PICTURE_PX = 32
+PATH_IMAGE = "Photo"                 # the image the scenario selects: square, like the support
+PATH_IMAGE_PX = 32
 
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
@@ -222,7 +222,7 @@ _MULTI_LAYOUTS = ["Circle 200", "Heart 190", "Ring 100", "Ring 50", "Top ring"]
 _MULTI_IMAGES = ["Portrait", "Landscape", "Color", "Square"]
 _MULTI_RESULTS = [("Heart", False), ("Circle", False), ("Ring", False), ("Cube", True), ("Circle again", False)]
 # The side in pixels of the Portrait of the references that have one (core/tests/refgen.cpp, kPortraitSide): a
-# composition crops at least 16 px of its picture. The other pictures of the references keep 8 x 8 px.
+# composition crops at least 16 px of its image. The other images of the references keep 8 x 8 px.
 REFGEN_SIZE = 64
 _PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
@@ -367,13 +367,13 @@ def check_refgen_dir(path):
     return len(refgen_names())
 
 
-# ---- the picture with an EXIF orientation (T051) -------------------------------------------------
+# ---- the image with an EXIF orientation (T051) -------------------------------------------------
 STORED_W, STORED_H = 32, 16           # the pixels as the file stores them
-UPRIGHT_W, UPRIGHT_H = 16, 32         # the picture once the orientation 6 is applied
-WHITE, BLACK = 240, 16                # left half and right half of the stored picture
+UPRIGHT_W, UPRIGHT_H = 16, 32         # the image once the orientation 6 is applied
+WHITE, BLACK = 240, 16                # left half and right half of the stored image
 METADATA_MARKERS = (b"LoomoraCam", b"TestCamFW", b"Exif\x00\x00")   # none may reach a project file
 
-# Standard luminance DC table of ITU T.81 (K.3.3.1); the AC table of the picture holds only the end of block
+# Standard luminance DC table of ITU T.81 (K.3.3.1); the AC table of the image holds only the end of block
 # and the zero run symbols, because every block is flat (no AC coefficient).
 _DC_BITS = [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]
 _DC_VALS = list(range(12))
@@ -429,7 +429,7 @@ def _segment(marker, payload):
     return b"\xff" + bytes(bytearray([marker])) + struct.pack(">H", len(payload) + 2) + payload
 
 
-def picture_jpeg():
+def image_jpeg():
     """A baseline grayscale JPEG, STORED_W x STORED_H px, white left half and black right half, with an EXIF
     segment of orientation 6, a camera make, a software name and a GPS latitude. Every 8 x 8 block is flat, so
     it holds a DC coefficient only (quantizer 8: the coefficient is the pixel value minus 128)."""
@@ -518,7 +518,7 @@ def jpeg_orientation(data):
 
 
 def decode_flat_blocks(data):
-    """The pixel value of each 8 x 8 block of a picture_jpeg() file (rows of blocks), decoded from its
+    """The pixel value of each 8 x 8 block of a image_jpeg() file (rows of blocks), decoded from its
     entropy-coded data with the tables the file declares: the check that the JPEG is what it says."""
     segments = jpeg_segments(data)
     scan = [p for m, p in segments if m == "scan"][0]
@@ -562,24 +562,24 @@ def decode_flat_blocks(data):
     return blocks
 
 
-def check_picture():
-    """The generated picture is the one the Images part imports: structure, EXIF, decoded blocks."""
-    data = picture_jpeg()
+def check_image():
+    """The generated image is the one the Images part imports: structure, EXIF, decoded blocks."""
+    data = image_jpeg()
     if jpeg_size(data) != (STORED_W, STORED_H):
-        raise Fail("the picture is %dx%d px, not %dx%d" % (jpeg_size(data) + (STORED_W, STORED_H)))
+        raise Fail("the image is %dx%d px, not %dx%d" % (jpeg_size(data) + (STORED_W, STORED_H)))
     if jpeg_orientation(data) != 6:
-        raise Fail("the picture has the EXIF orientation %r, not 6" % (jpeg_orientation(data),))
+        raise Fail("the image has the EXIF orientation %r, not 6" % (jpeg_orientation(data),))
     for marker in METADATA_MARKERS:
         if marker not in data:
-            raise Fail("the picture does not carry the metadata %r" % (marker,))
+            raise Fail("the image does not carry the metadata %r" % (marker,))
     blocks = decode_flat_blocks(data)
     want = [[WHITE if c * 8 < STORED_W // 2 else BLACK for c in range(STORED_W // 8)] for _ in range(STORED_H // 8)]
     if blocks != want:
-        raise Fail("the blocks of the picture decode to %r, not %r" % (blocks, want))
+        raise Fail("the blocks of the image decode to %r, not %r" % (blocks, want))
     return len(data)
 
 
-# ---- the independent checker of the stored picture (expect_file check "image-upright") -----------
+# ---- the independent checker of the stored image (expect_file check "image-upright") -----------
 def png_pixels(data):
     """(width, height, luma(x, y)) of an 8-bit non-interlaced PNG, standard library only."""
     if data[:8] != b"\x89PNG\r\n\x1a\n":
@@ -641,7 +641,7 @@ def band(luma, width, y0, y1):
 
 
 def upright_problems(part, name, data):
-    """What is wrong with one stored picture (a list of texts, empty when it is upright and clean)."""
+    """What is wrong with one stored image (a list of texts, empty when it is upright and clean)."""
     problems = []
     for marker in METADATA_MARKERS:
         if marker in data:
@@ -671,7 +671,7 @@ def upright_problems(part, name, data):
 
 
 def check_upright_bytes(data, label="the project"):
-    """check_upright on the bytes of a project file. Returns the number of pictures checked."""
+    """check_upright on the bytes of a project file. Returns the number of images checked."""
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except (zipfile.BadZipfile, OSError) as e:
@@ -730,7 +730,7 @@ def image_field_problems(data, expected, label="the project"):
 
 
 def check_image_fields(path, expected):
-    """The Images part of roundtrip-matrix imported one picture per name of the matrix: every saved image.json
+    """The Images part of roundtrip-matrix imported one image per name of the matrix: every saved image.json
     holds the name and the size in pixels the matrix expects (expect_file check "image-fields"). Returns the
     number of images checked."""
     with open(path, "rb") as f:
@@ -775,7 +775,7 @@ def check_image_fields_checker():
 
 
 def check_upright(path):
-    """The Images part of roundtrip-matrix imported pictures/exif-orientation-6.jpg into a project: every image
+    """The Images part of roundtrip-matrix imported images/exif-orientation-6.jpg into a project: every image
     of the saved file is stored upright (image.json size, target, thumbnail and a PNG source decoded; a JPEG
     source by its size and a missing orientation), and no entry of the file holds metadata."""
     with open(path, "rb") as f:
@@ -867,7 +867,7 @@ def png_file(width, height, rows):
 
 
 def check_checker():
-    """The checker of the stored picture accepts an upright project and refuses a sideways one, an upside-down
+    """The checker of the stored image accepts an upright project and refuses a sideways one, an upside-down
     one and one that holds metadata (so that a regression of the application cannot go unseen)."""
     def project(rows, width, height, extra=None, source=None):
         out = io.BytesIO()
@@ -891,9 +891,9 @@ def check_checker():
     check_upright_bytes(project(upright(UPRIGHT_W, UPRIGHT_H), UPRIGHT_W, UPRIGHT_H), "the upright project")
     sideways = [[WHITE if x < STORED_W // 2 else BLACK for x in range(STORED_W)] for _ in range(STORED_H)]
     cases = [
-        ("a sideways picture", project(sideways, STORED_W, STORED_H)),
-        ("an upside-down picture", project(upright(UPRIGHT_W, UPRIGHT_H, True), UPRIGHT_W, UPRIGHT_H)),
-        ("a stored EXIF segment", project(upright(UPRIGHT_W, UPRIGHT_H), UPRIGHT_W, UPRIGHT_H, source=picture_jpeg())),
+        ("a sideways image", project(sideways, STORED_W, STORED_H)),
+        ("an upside-down image", project(upright(UPRIGHT_W, UPRIGHT_H, True), UPRIGHT_W, UPRIGHT_H)),
+        ("a stored EXIF segment", project(upright(UPRIGHT_W, UPRIGHT_H), UPRIGHT_W, UPRIGHT_H, source=image_jpeg())),
         ("a camera make in another entry", project(upright(UPRIGHT_W, UPRIGHT_H), UPRIGHT_W, UPRIGHT_H,
                                                     extra=b"LoomoraCam")),
     ]
@@ -942,7 +942,7 @@ def sequence_steps(seq, levels):
 
 def long_result_bytes():
     """workshop/long-result.loomora, the project of the workshop-progress scenario: the typical 2D frame, its
-    layout, picture and spool of tools/gen_field_matrix.py (the rest of the matrix is left out) and one result
+    layout, image and spool of tools/gen_field_matrix.py (the rest of the matrix is left out) and one result
     named LONG_RESULT of LONG_STEPS steps: a start, segments that weave the nails of the layout in an irregular
     order (identifier 4294967295 left out, the reader's largest) and an end, all on the typical
     spool. Written by gen_field_matrix.write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
@@ -1018,7 +1018,7 @@ def check_workshop(data):
 # ---- compositions of compute.json (nails and path projects) -----------------------------------------------------
 def composition(name, frame, layout, image):
     """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, at the
-    centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
+    centre of the support, the image passed as `image`, as it is (no rotation, no crop, the whole image)."""
     return OrderedDict([("name", name), ("frame", frame), ("layout", layout),
                         ("offset", OrderedDict([("x", 0.0), ("y", 0.0)])), ("image", image),
                         ("geometry", OrderedDict([("rotation", 0.0), ("flip_horizontal", False), ("flip_vertical", False),
@@ -1031,7 +1031,7 @@ def composition(name, frame, layout, image):
 
 def add_basic_composition(data):
     """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the composition BASIC_COMPOSITION on the
-    support 1, the layout 1 and the picture 1 of the project, the whole picture. loomora_refgen writes
+    support 1, the layout 1 and the image 1 of the project, the whole image. loomora_refgen writes
     no composition (its host program is not changed for it), so the entry is added to the archive here, and the manifest
     lists it with its size and SHA-256, as the entries of gen_field_matrix.assemble do. Returns the new bytes."""
     import gen_field_matrix as gfm
@@ -1039,12 +1039,12 @@ def add_basic_composition(data):
     files = OrderedDict((info.filename, src.read(info.filename)) for info in src.infolist())
     if "compute.json" in files:
         raise Fail("%s already holds a compute.json" % REFGEN_BASIC)
-    # The picture type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
+    # The image type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
     # point placement requires it (spec 008, FR-002; params.cpp).
     jobs = OrderedDict([("version", 1), ("next_composition_id", 2),
                         ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
-                            [("type", BASIC_PICTURE_TYPE)]))]))]))])
+                            [("type", BASIC_IMAGE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
     man = json.loads(files["manifest.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
     man["entries"]["compute.json"] = OrderedDict([("size", len(compute)), ("sha256", gfm.sha256(compute))])
@@ -1058,7 +1058,7 @@ def add_basic_composition(data):
 def check_basic_composition(data):
     """refgen/basic.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest's entries (size
     and SHA-256 of each), and the composition BASIC_COMPOSITION of compute.json with its complete geometry. It is complete
-    when its support, its layout and its picture are in the project (frames/1, frames/1/layouts/1, images/1)."""
+    when its support, its layout and its image are in the project (frames/1, frames/1/layouts/1, images/1)."""
     label = REFGEN_BASIC
     basic = REFGEN["basic"]
     frame_name, layout_name, image_name = basic["frames"][0][0], basic["layouts"][0], basic["images"][0]
@@ -1082,10 +1082,10 @@ def check_basic_composition(data):
                 raise Fail("%s: %s is missing, so the composition would be incomplete" % (label, part))
         if j("frames/1/frame.json")["name"] != frame_name or j("frames/1/layouts/1/layout.json")["name"] != layout_name:
             raise Fail("%s: the support or the layout is not %r and %r" % (label, frame_name, layout_name))
-        picture = j("images/1/image.json")
-        if picture["name"] != image_name or picture["width_px"] != REFGEN_SIZE or picture["height_px"] != REFGEN_SIZE:
-            raise Fail("%s: the picture is %r of %r x %r px, expected %r of %d x %d px" % (
-                label, picture["name"], picture["width_px"], picture["height_px"], image_name, REFGEN_SIZE, REFGEN_SIZE))
+        image = j("images/1/image.json")
+        if image["name"] != image_name or image["width_px"] != REFGEN_SIZE or image["height_px"] != REFGEN_SIZE:
+            raise Fail("%s: the image is %r of %r x %r px, expected %r of %d x %d px" % (
+                label, image["name"], image["width_px"], image["height_px"], image_name, REFGEN_SIZE, REFGEN_SIZE))
         jobs = j("compute.json")
         if jobs.get("version") != 1 or jobs.get("next_composition_id") != 2:
             raise Fail("%s: compute.json has the version %r and next_composition_id %r" % (label, jobs.get("version"),
@@ -1110,10 +1110,10 @@ def nails_circle_points():
              NAILS_CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / NAILS_CIRCLE_NAILS)) for k in range(NAILS_CIRCLE_NAILS)]
 
 
-def nails_picture(k, name):
-    """Picture k of the nails project: a grey square PNG of NAILS_PICTURE_PX px, with its image.json, source and thumbnail."""
+def nails_image(k, name):
+    """Image k of the nails project: a grey square PNG of NAILS_IMAGE_PX px, with its image.json, source and thumbnail."""
     import gen_field_matrix as gfm
-    side = NAILS_PICTURE_PX
+    side = NAILS_IMAGE_PX
     png = gfm.png_bytes(side, side, 1)
     gen = {"format": "png", "width": side, "height": side, "channels": 1}
     return dict(case="nails", id=k, source=("png", png, gen), target=None, thumb=(png, gen),
@@ -1138,12 +1138,12 @@ def nails_project_bytes():
     """nails/nails-project.loomora, the project of the nails-* scenarios (quickstart, prerequisites): the support
     NAILS_SUPPORT_A (frame 1, a square of NAILS_SUPPORT_MM mm) with the stored nailing areas NAILS_NAILING_AREA_RECT (layout 1, 4 nails)
     and NAILS_NAILING_AREA_CIRCLE (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no
-    nailing area, the pictures NAILS_PICTURE (a photograph) and NAILS_SOLID (solid shapes), and the compositions of
+    nailing area, the images NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes), and the compositions of
     NAILS_COMPOSITIONS in compute.json. No spool and no result. Built with the entries of the field matrix
     (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
-    model.images = [nails_picture(1, NAILS_PICTURE), nails_picture(2, NAILS_SOLID)]
+    model.images = [nails_image(1, NAILS_IMAGE), nails_image(2, NAILS_SOLID)]
     rect_layout = nails_layout(1, 1, NAILS_NAILING_AREA_RECT, NAILS_RECT_NAILS_MM)
     circle_layout = nails_layout(1, 2, NAILS_NAILING_AREA_CIRCLE, nails_circle_points())
     model.frames = [
@@ -1167,7 +1167,7 @@ def nails_project_bytes():
                                        for k, (name, frame, layout, image) in enumerate(NAILS_COMPOSITIONS, 1))
     jobs["next_composition_id"] = len(NAILS_COMPOSITIONS) + 1   # greater than every key of compositions (data-model.md, rule 2)
     jobs["images"] = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
-                                 for k, t in sorted(NAILS_PICTURE_TYPES.items()))
+                                 for k, t in sorted(NAILS_IMAGE_TYPES.items()))
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = NAILS_TITLE
     buf = io.BytesIO()
@@ -1177,7 +1177,7 @@ def nails_project_bytes():
 
 def check_nails_project(data):
     """nails/nails-project.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the counts
-    of the manifest, the two supports (no nailing area on the second), the two pictures, the nails of the two nailing areas (their points,
+    of the manifest, the two supports (no nailing area on the second), the two images, the nails of the two nailing areas (their points,
     at least the minimum distance apart), the layout settings and the compositions of compute.json. Returns the number of
     nails of the two nailing areas."""
     label = NAILS_FIXTURES[0]
@@ -1220,12 +1220,12 @@ def check_nails_project(data):
         want_compositions = {str(k): tuple(row) for k, row in enumerate(NAILS_COMPOSITIONS, 1)}
         if found != want_compositions or jobs["next_composition_id"] != len(NAILS_COMPOSITIONS) + 1:
             raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
-        pictures = [j("images/%d/image.json" % k) for k in (1, 2)]
-        if ([p["name"] for p in pictures] != [NAILS_PICTURE, NAILS_SOLID]
-                or any(p["width_px"] != NAILS_PICTURE_PX or p["height_px"] != NAILS_PICTURE_PX for p in pictures)):
-            raise Fail("%s: the pictures are %r" % (label, [p["name"] for p in pictures]))
-        if jobs["images"] != {str(k): {"adjustments": {"type": t}} for k, t in NAILS_PICTURE_TYPES.items()}:
-            raise Fail("%s: the picture types are %r" % (label, jobs["images"]))
+        images = [j("images/%d/image.json" % k) for k in (1, 2)]
+        if ([p["name"] for p in images] != [NAILS_IMAGE, NAILS_SOLID]
+                or any(p["width_px"] != NAILS_IMAGE_PX or p["height_px"] != NAILS_IMAGE_PX for p in images)):
+            raise Fail("%s: the images are %r" % (label, [p["name"] for p in images]))
+        if jobs["images"] != {str(k): {"adjustments": {"type": t}} for k, t in NAILS_IMAGE_TYPES.items()}:
+            raise Fail("%s: the image types are %r" % (label, jobs["images"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(expected[1]) + len(expected[2])
@@ -1237,7 +1237,7 @@ def check_nails_project(data):
 GPU_MAX_PIXELS = 2048 * 1024 * 1024 // 4
 # A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, the
 # string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the composition
-# that compute.json holds (None: its compute.json holds the picture type only, no composition).
+# that compute.json holds (None: its compute.json holds the image type only, no composition).
 PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm composition")
 PathSpec.__new__.__defaults__ = (None,)
 PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a composition
@@ -1249,28 +1249,28 @@ ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.
 
 def path_project_bytes(spec):
     """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
-    nails on a circle of spec.ring_mm, numbered from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px:
+    nails on a circle of spec.ring_mm, numbered from 1, one image PATH_IMAGE (a square grey PNG of PATH_IMAGE_PX px:
     its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
-    diameter spec.string_mm when it is set). Without spec.composition the compute.json holds the picture type only (ADR 0025).
-    With it, a compute.json holds that composition (support 1, layout 1, picture 1), the settings of the
-    layout and the picture type, as add_basic_composition does. Built with the entries of
+    diameter spec.string_mm when it is set). Without spec.composition the compute.json holds the image type only (ADR 0025).
+    With it, a compute.json holds that composition (support 1, layout 1, image 1), the settings of the
+    layout and the image type, as add_basic_composition does. Built with the entries of
     the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
     bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
-    side = PATH_PICTURE_PX
-    picture_png = gfm.png_bytes(side, side, 1)
-    picture_gen = {"format": "png", "width": side, "height": side, "channels": 1}
-    picture = OrderedDict([("id", 1), ("name", PATH_PICTURE), ("color_mode", "gray"), ("shape", "square"),
+    side = PATH_IMAGE_PX
+    image_png = gfm.png_bytes(side, side, 1)
+    image_gen = {"format": "png", "width": side, "height": side, "channels": 1}
+    image = OrderedDict([("id", 1), ("name", PATH_IMAGE), ("color_mode", "gray"), ("shape", "square"),
                            ("width_px", side), ("height_px", side),
                            ("source", OrderedDict([("entry", "images/1/source.png"), ("format", "png"),
-                                                   ("size", len(picture_png))])),
+                                                   ("size", len(image_png))])),
                            ("target", OrderedDict([("entry", "images/1/target.png"), ("format", "png"),
-                                                   ("size", len(picture_png))])),
+                                                   ("size", len(image_png))])),
                            ("thumbnail", OrderedDict([("entry", "images/1/thumb.png"), ("format", "png"),
-                                                      ("size", len(picture_png))]))])
-    model.images = [dict(case="path", id=1, source=("png", picture_png, picture_gen),
-                         target=(picture_png, picture_gen), thumb=(picture_png, picture_gen), doc=picture)]
+                                                      ("size", len(image_png))]))])
+    model.images = [dict(case="path", id=1, source=("png", image_png, image_gen),
+                         target=(image_png, image_gen), thumb=(image_png, image_gen), doc=image)]
     nails = [OrderedDict([("id", k),
                           ("x", gfm.num(spec.ring_mm * math.cos(2 * math.pi * k / RING_NAILS))),
                           ("y", gfm.num(spec.ring_mm * math.sin(2 * math.pi * k / RING_NAILS))),
@@ -1300,22 +1300,22 @@ def path_project_bytes(spec):
 
 def path_compute(spec):
     """The compute.json document of a path project of spec: the composition on the support 1, the layout 1 and the
-    picture 1, the settings of the layout and the type of the picture. Without spec.composition only the type of the picture."""
+    image 1, the settings of the layout and the type of the image. Without spec.composition only the type of the image."""
     if spec.composition is None:
         return OrderedDict([("version", 1), ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
-            [("type", BASIC_PICTURE_TYPE)]))]))]))])
+            [("type", BASIC_IMAGE_TYPE)]))]))]))])
     return OrderedDict([("version", 1), ("next_composition_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
                         ("compositions", OrderedDict([("1", composition(spec.composition, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
-                            [("type", BASIC_PICTURE_TYPE)]))]))]))])
+                            [("type", BASIC_IMAGE_TYPE)]))]))]))])
 
 
 def check_path_project(data, label, spec):
     """A project of path_project_bytes read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
     counts, and the size and SHA-256 of every entry it lists), the compute.json of path_compute, the support of spec, the layout and its nails
-    on the circle of spec.ring_mm, the picture (square, with a square PNG target: the support's aspect ratio) and the one
+    on the circle of spec.ring_mm, the image (square, with a square PNG target: the support's aspect ratio) and the one
     spool. Returns the number of nails."""
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -1350,16 +1350,16 @@ def check_path_project(data, label, spec):
         pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/1/nails.json")["nails"]]
         if len(pts) != RING_NAILS or any(abs(math.hypot(x, y) - spec.ring_mm) > 0.01 for x, y in pts):
             raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, RING_NAILS, spec.ring_mm))
-        picture = j("images/1/image.json")
-        if picture["name"] != PATH_PICTURE or picture["width_px"] != PATH_PICTURE_PX or picture["height_px"] != PATH_PICTURE_PX:
-            raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], PATH_PICTURE, PATH_PICTURE_PX))
+        image = j("images/1/image.json")
+        if image["name"] != PATH_IMAGE or image["width_px"] != PATH_IMAGE_PX or image["height_px"] != PATH_IMAGE_PX:
+            raise Fail("%s: the image is %r, expected %r of %d px" % (label, image["name"], PATH_IMAGE, PATH_IMAGE_PX))
         for part in ("images/1/source.png", "images/1/target.png", "images/1/thumb.png"):
             if part not in names:
                 raise Fail("%s: %s is missing" % (label, part))
         target = z.read("images/1/target.png")
         width, height = struct.unpack(">II", target[16:24])
-        if target[:8] != b"\x89PNG\r\n\x1a\n" or target[12:16] != b"IHDR" or width != height or width != PATH_PICTURE_PX:
-            raise Fail("%s: the target of the picture is not a square PNG of %d px" % (label, PATH_PICTURE_PX))
+        if target[:8] != b"\x89PNG\r\n\x1a\n" or target[12:16] != b"IHDR" or width != height or width != PATH_IMAGE_PX:
+            raise Fail("%s: the target of the image is not a square PNG of %d px" % (label, PATH_IMAGE_PX))
         if len(j("spools.json")["spools"]) != 1:
             raise Fail("%s: the project does not hold one spool" % label)
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
@@ -1398,13 +1398,13 @@ def check_engine_refused(data):
 
 
 # ---- the solid vector project (compute-path-vector) ---------------------------------------------
-# A square support of 100 mm with a solid shapes picture of 64 x 64 px, black in its centred square of 50 mm (32 px) and
+# A square support of 100 mm with a solid shapes image of 64 x 64 px, black in its centred square of 50 mm (32 px) and
 # white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the composition VECTOR_COMPOSITION and one
 # spool of 0.2 mm. Written by vector_project_bytes(), checked by check_vector_project().
 VECTOR_TITLE = "Solid vector"
 VECTOR_SUPPORT = "Square 100"
 VECTOR_SIDE_MM = 100
-VECTOR_PICTURE = "Solid"
+VECTOR_IMAGE = "Solid"
 VECTOR_PX = 64
 VECTOR_BLACK_PX = VECTOR_PX // 2       # 32 px, the 50 mm square of the 100 mm support
 VECTOR_LAYOUT = "Vector layout"
@@ -1413,7 +1413,7 @@ VECTOR_NAIL_MM = 2
 VECTOR_MIN_DISTANCE_MM = 2
 VECTOR_STRING_MM = 0.2
 VECTOR_COMPOSITION = "Test"
-VECTOR_PICTURE_TYPE = "solid_shapes"
+VECTOR_IMAGE_TYPE = "solid_shapes"
 
 
 def vector_png(side, black):
@@ -1435,13 +1435,13 @@ def vector_png(side, black):
 
 def vector_compute():
     """The compute.json of the solid vector project: the layout settings, the composition on the support 1, the layout 1
-    and the picture 1, and the picture type solid shapes."""
+    and the image 1, and the image type solid shapes."""
     return OrderedDict([("version", 1), ("next_composition_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
                         ("compositions", OrderedDict([("1", composition(VECTOR_COMPOSITION, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
-                            [("type", VECTOR_PICTURE_TYPE)]))]))]))])
+                            [("type", VECTOR_IMAGE_TYPE)]))]))]))])
 
 
 def vector_project_bytes():
@@ -1451,11 +1451,11 @@ def vector_project_bytes():
     model = gfm.Model()
     png = vector_png(VECTOR_PX, VECTOR_BLACK_PX)
     gen = {"format": "png", "width": VECTOR_PX, "height": VECTOR_PX, "channels": 1}
-    picture = OrderedDict([("id", 1), ("name", VECTOR_PICTURE), ("color_mode", "gray"), ("shape", "square"),
+    image = OrderedDict([("id", 1), ("name", VECTOR_IMAGE), ("color_mode", "gray"), ("shape", "square"),
                            ("width_px", VECTOR_PX), ("height_px", VECTOR_PX)] +
                           [(part, OrderedDict([("entry", "images/1/%s.png" % file), ("format", "png"), ("size", len(png))]))
                            for part, file in (("source", "source"), ("target", "target"), ("thumbnail", "thumb"))])
-    model.images = [dict(case="vector", id=1, source=("png", png, gen), target=(png, gen), thumb=(png, gen), doc=picture)]
+    model.images = [dict(case="vector", id=1, source=("png", png, gen), target=(png, gen), thumb=(png, gen), doc=image)]
     nails = [OrderedDict([("id", k), ("x", gfm.num(x)), ("y", gfm.num(y)),
                           ("diameter", VECTOR_NAIL_MM), ("kind", "interior")])
              for k, (x, y) in enumerate(VECTOR_NAILS_MM, 1)]
@@ -1482,7 +1482,7 @@ def vector_project_bytes():
 def check_vector_project(data):
     """path/solid-vector.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
     counts, size and SHA-256 of every entry), the 2D square support with no exclusion zone, the layout and its nails
-    (inside the support, at least the minimum distance apart), the picture (VECTOR_PX px, its target holds the black centre
+    (inside the support, at least the minimum distance apart), the image (VECTOR_PX px, its target holds the black centre
     square and white around it), one spool of VECTOR_STRING_MM and the composition of compute.json. Returns the number of nails."""
     label = VECTOR_FIXTURES[0]
     try:
@@ -1518,14 +1518,14 @@ def check_vector_project(data):
             for b in range(a + 1, len(pts)):
                 if math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < VECTOR_MIN_DISTANCE_MM:
                     raise Fail("%s: two nails are closer than %d mm" % (label, VECTOR_MIN_DISTANCE_MM))
-        picture = j("images/1/image.json")
-        if picture["name"] != VECTOR_PICTURE or picture["width_px"] != VECTOR_PX or picture["height_px"] != VECTOR_PX:
-            raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], VECTOR_PICTURE, VECTOR_PX))
+        image = j("images/1/image.json")
+        if image["name"] != VECTOR_IMAGE or image["width_px"] != VECTOR_PX or image["height_px"] != VECTOR_PX:
+            raise Fail("%s: the image is %r, expected %r of %d px" % (label, image["name"], VECTOR_IMAGE, VECTOR_PX))
         for part in ("images/1/source.png", "images/1/target.png", "images/1/thumb.png"):
             if part not in names:
                 raise Fail("%s: %s is missing" % (label, part))
         if not vector_centre_black(z.read("images/1/target.png"), VECTOR_PX, VECTOR_BLACK_PX):
-            raise Fail("%s: the target of the picture is not black in its centred square of %d px" % (label, VECTOR_BLACK_PX))
+            raise Fail("%s: the target of the image is not black in its centred square of %d px" % (label, VECTOR_BLACK_PX))
         if len(j("spools.json")["spools"]) != 1 or j("spools.json")["spools"][0]["diameter_mm"] != VECTOR_STRING_MM:
             raise Fail("%s: the project does not hold one spool of %g mm" % (label, VECTOR_STRING_MM))
         if j("compute.json") != json.loads(json.dumps(vector_compute())):
@@ -1538,7 +1538,7 @@ def check_vector_project(data):
 def vector_centre_black(png, side, black):
     """True when the grey PNG written by vector_png is black (0) in its centred square of black px and white (255) around it."""
     if png[:8] != b"\x89PNG\r\n\x1a\n" or png[24:25] != b"\x08" or png[25:26] != b"\x00":
-        raise Fail("the target of the picture is not an 8-bit grey PNG")
+        raise Fail("the target of the image is not an 8-bit grey PNG")
     length = struct.unpack(">I", png[33:37])[0]
     raw = zlib.decompress(png[41:41 + length])
     lo, hi = (side - black) // 2, (side + black) // 2
@@ -1662,8 +1662,8 @@ def gen_open_valid(cases):
         path = "refgen/%s.loomora" % name
         files.append(path)
         exp = REFGEN[name]
-        if name == "basic":  # the composed file (add_basic_composition) holds the picture type of its Portrait
-            exp = dict(exp, image_details=[BASIC_PICTURE_TEXT + ", " + d for d in exp["image_details"]])
+        if name == "basic":  # the composed file (add_basic_composition) holds the image type of its Portrait
+            exp = dict(exp, image_details=[BASIC_IMAGE_TEXT + ", " + d for d in exp["image_details"]])
         steps += expected_pages(path, exp, clean=name == "basic", close_report=not exp["editable"])
         count += 1
     for c in cases:
@@ -1944,12 +1944,12 @@ NAILS_SHAPE_FIELDS = (("Circle", ("nails.nailing-area-diameter-number",)),
                       ("Crescent moon", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")))
 NAILS_SIZE_FIELDS = ("nails.nailing-area-diameter-number", "nails.nailing-area-side-number", "nails.nailing-area-width-number",
                      "nails.nailing-area-height-number")
-NAILS_PICTURE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails.rotate-left-button",
+NAILS_IMAGE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails.rotate-left-button",
                           "nails.rotate-right-button", "nails.mirror-horizontal-toggle", "nails.mirror-vertical-toggle",
                           "nails.rotation-slider", "nails.size-slider", "nails.brightness-slider", "nails.contrast-slider",
                           "nails.gamma-slider", "nails.blur-slider", "nails.threshold-check", "nails.threshold-slider",
                           "nails.grayscale-check", "nails.invert-check", "nails.reset-edits-button")
-NAILS_PICTURE_SECTIONS = ("nails.picture-position-section", "nails.picture-adjustments-section")
+NAILS_IMAGE_SECTIONS = ("nails.image-position-section", "nails.image-adjustments-section")
 NAILS_NOTE_STORED_NAILING_AREA = ("Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
                           "Its shape and size are read only.")
 NAILS_MESSAGE_USED = "The name is already used in the project."
@@ -1968,9 +1968,9 @@ def nails_back(count):
     return [{"invoke": "nails.back-button"} for _ in range(count)]
 
 
-def nails_open_picture_sections():
-    """Opens the two collapsed expanders of the Picture tab: their controls are not in the tree until they are opened."""
-    return [{"invoke": section} for section in NAILS_PICTURE_SECTIONS]
+def nails_open_image_sections():
+    """Opens the two collapsed expanders of the Image tab: their controls are not in the tree until they are opened."""
+    return [{"invoke": section} for section in NAILS_IMAGE_SECTIONS]
 
 
 # The nail plan is exported from the Nail positioning page, from the nails stored in a layout: the field matrix project has a
@@ -1982,12 +1982,12 @@ NAILS_PLAN_LAYOUT = "Layout typical"
 NAILS_SCENARIOS = (
     (
         "nails-tabs",
-        "US5 of spec 012, FR-001 and FR-002: the three tabs in their order (Source, Picture, Nailing area), Next and Back move one tab, a tab is reached "
+        "US5 of spec 012, FR-001 and FR-002: the three tabs in their order (Source, Image, Nailing area), Next and Back move one tab, a tab is reached "
         "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the nailing area outline is drawn on every tab. "
         "Nothing is saved: the file keeps its bytes.",
         [
-            "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored nailing areas Nailing area 1 (rectangle of 4 nails, used by 2 compositions) and Nailing area 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no nailing area, the pictures Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
-            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-picture and nails.tab-nailing-area, in this order. A new composition opens on Source, with Picture enabled and Nailing area disabled",
+            "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored nailing areas Nailing area 1 (rectangle of 4 nails, used by 2 compositions) and Nailing area 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no nailing area, the images Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
+            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-image and nails.tab-nailing-area, in this order. A new composition opens on Source, with Image enabled and Nailing area disabled",
             "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
             "FR-002: the stage is shown on every tab. The nailing area outline is drawn on every tab, Source included, and the nails of the nailing area on the tabs after Source. The nailing area dropdown (nails.nailing-area-combo) is on the Nailing area tab, not on Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
             "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options boxes of the Nailing area tab)",
@@ -1997,11 +1997,11 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"expect_enabled": "nails.tab-source", "timeout_ms": 10000},
-            {"expect_enabled": "nails.tab-picture"},
+            {"expect_enabled": "nails.tab-image"},
             {"expect_disabled": "nails.tab-nailing-area"},
             {"expect_absent": "nails.nailing-area-combo"},
             {"expect_absent": "nails.stage-zoom-text"},
-            {"expect_absent": "nails.picture-type-text"},
+            {"expect_absent": "nails.image-type-text"},
             {"expect_disabled": "nails.back-button"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"invoke": "nails.next-button"},
@@ -2028,14 +2028,14 @@ NAILS_SCENARIOS = (
     (
         "nails-source-dropdowns",
         "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, the Nailing area dropdown of the Nailing area tab, the nailing areas of each support "
-        "with their number of compositions, the reset of the nailing area when the support changes, and the picture entries. "
+        "with their number of compositions, the reset of the nailing area when the support changes, and the image entries. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of nailing areas stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
             "quickstart 1 and FR-004: the Nailing area dropdown of Square 50 lists New nailing area first, then Nailing area 1 and Nailing area 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Nailing area 1, used by 2 compositions\" and \"Nailing area 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
             "FR-005 and quickstart 1: choosing Support B resets the nailing area to a new nailing area shown as Rectangle, and the Nailing area dropdown lists New nailing area, the separator and the shapes, with no stored nailing area (its entries are checked by the owner)",
-            "FR-006 and quickstart 1: the Image dropdown lists No picture first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
+            "FR-006 and quickstart 1: the Image dropdown lists No image first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
         [NAILS_PATH],
@@ -2043,7 +2043,7 @@ NAILS_SCENARIOS = (
             {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-image"},
             {"go": "nails.tab-nailing-area"},
             {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
             {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
@@ -2054,23 +2054,23 @@ NAILS_SCENARIOS = (
             {"go": "nails.tab-source"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-image"},
             {"go": "nails.tab-nailing-area"},
             {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
             {"go": "nails.tab-source"},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-image"},
             {"go": "nails.tab-nailing-area"},
             {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
             {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
             {"go": "nails.tab-source"},
-            {"expect": "nails.image-combo", "value": NAILS_NO_PICTURE},
-            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
+            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
             {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-            {"set": "nails.image-combo", "value": NAILS_NO_PICTURE},
-            {"expect": "nails.image-combo", "value": NAILS_NO_PICTURE},
+            {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
+            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -2103,28 +2103,28 @@ NAILS_SCENARIOS = (
         ],
     ),
     (
-        "nails-picture-edits",
-        "US3 of spec 012, FR-011 to FR-017: the Picture controls disabled while No picture is chosen, the orientation, rotation, size "
-        "and adjustment controls, and Reset all edits. The picture on the stage follows each control, which the "
+        "nails-image-edits",
+        "US3 of spec 012, FR-011 to FR-017: the Image controls disabled while No image is chosen, the orientation, rotation, size "
+        "and adjustment controls, and Reset all edits. The image on the stage follows each control, which the "
         "owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 3 and FR-017: with No picture, every picture control of the Picture tab is disabled (the controls listed by the scenario)",
-            "the two expanders of the Picture tab (Position and size, Orientation and adjustments) are collapsed by default, so the scenario invokes each one once, before its first check (a collapsed expander hides its controls from the runner)",
-            "FR-012 and quickstart 3: Rotate left turns the picture 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
+            "quickstart 3 and FR-017: with No image, every image control of the Image tab is disabled (the controls listed by the scenario)",
+            "the two expanders of the Image tab (Position and size, Orientation and adjustments) are collapsed by default, so the scenario invokes each one once, before its first check (a collapsed expander hides its controls from the runner)",
+            "FR-012 and quickstart 3: Rotate left turns the image 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
             "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
             "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 100, default 0\" and Threshold \"0 to 255\", off until its check (nails.threshold-check) is on, the slider then sets the value. Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
-            "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the picture on the stage (owner check)",
+            "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the image on the stage (owner check)",
             "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"set": "nails.image-combo", "value": NAILS_NO_PICTURE},
-        ] + nails_next(1) + nails_open_picture_sections() + [{"expect_disabled": field} for field in NAILS_PICTURE_CONTROLS] + nails_back(1) + [
-            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
+        ] + nails_next(1) + nails_open_image_sections() + [{"expect_disabled": field} for field in NAILS_IMAGE_CONTROLS] + nails_back(1) + [
+            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
+            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
         ] + nails_next(1) + [
             {"expect_enabled": "nails.rotate-left-button", "timeout_ms": 10000},
             {"invoke": "nails.rotate-left-button"},
@@ -2176,19 +2176,19 @@ NAILS_SCENARIOS = (
     (
         "nails-fill-dropdown",
         "US4 of spec 012, FR-018 to FR-020: the Fill dropdown and its sub-options, and the fall back to Outline with its notice "
-        "when a picture change makes the chosen fill unavailable. Nothing is saved: the file keeps its bytes.",
+        "when an image change makes the chosen fill unavailable. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "quickstart 4 and FR-018: the six fills are Outline, Grid, Edge, Density, Motif and Grid following the contours, each with a thumbnail and its name. With a photograph, Motif and Grid following the contours are disabled, each with the reason \"Needs solid shapes\" as its help text. The runner does not read the entries of a combo box, so the owner checks the disabled entries and their reasons",
-            "FR-019 and quickstart 4: with solid shapes, Motif is chosen. When the picture becomes Portrait (Photograph), the fill becomes Outline and the notice reads \"Fill set to Outline. Motif needs solid shapes.\" (nails.refusal-text, shown beside the Image dropdown)",
+            "FR-019 and quickstart 4: with solid shapes, Motif is chosen. When the image becomes Portrait (Photograph), the fill becomes Outline and the notice reads \"Fill set to Outline. Motif needs solid shapes.\" (nails.refusal-text, shown beside the Image dropdown)",
             "FR-020: Density shows its method (nails.density-radio: Blue noise, Voronoi halftoning, Poisson disk sampling). Motif shows its pattern (nails.motif-radio: Hatching, Triangulation) and its step (nails.motif-step-number). Grid following the contours shows the grid spacing (nails.grid-spacing-number)",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
-            {"expect_absent": "nails.picture-type-text"},
+            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
+            {"expect_absent": "nails.image-type-text"},
         ] + nails_next(2) + [
             {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},
             {"set": "nails.fill-combo", "value": "Outline"},
@@ -2211,7 +2211,7 @@ NAILS_SCENARIOS = (
             {"set": "nails.motif-step-number", "value": 5},
             {"expect": "nails.motif-step-number", "value": 5},
         ] + nails_back(2) + [
-            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
             {"expect": "nails.refusal-text", "contains": "Fill set to Outline. Motif needs solid shapes.", "timeout_ms": 10000},
         ] + nails_next(2) + [
             {"expect": "nails.fill-combo", "value": "Outline"},
@@ -2232,7 +2232,7 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-image"},
             {"go": "nails.tab-nailing-area"},
             {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
             {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
@@ -2258,17 +2258,17 @@ NAILS_SCENARIOS = (
             "FR-024: a saved composition is opened from the list (nails.composition-list), and its editor has Rename (nails.rename-button) and Delete (nails.delete-button). A rename to the name of another composition is refused with the same message. After a rename, the list shows the new name",
             "FR-023: a change of a value after Generate (the number of nails, nails.count-number) keeps Generate enabled, the Save button being removed",
             "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
-            "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-picture and nails.tab-nailing-area)",
+            "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-image and nails.tab-nailing-area)",
             "Nailing area 2 (circle, used by 1 composition) is the nailing area of the new composition, so Generate uses a stored nailing area and no new nailing area is created",
         ],
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-picture"},
+            {"go": "nails.tab-image"},
             {"go": "nails.tab-nailing-area"},
             {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
             {"go": "nails.tab-source"},
-            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
             {"set": "nails.name-box", "value": ""},
             {"go": "nails.tab-nailing-area"},
             {"set": "nails.fill-combo", "value": "Outline"},
@@ -2310,7 +2310,7 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-build-new-nailing-area",
-        "SC-001 of spec 012: a composition with a new nailing area, a picture, a fill and generated nails is built by visiting each "
+        "SC-001 of spec 012: a composition with a new nailing area, an image, a fill and generated nails is built by visiting each "
         "tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
@@ -2322,7 +2322,7 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"set": "nails.image-combo", "value": NAILS_PICTURE_ENTRY},
+            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
             {"set": "nails.name-box", "value": "Circle fresh"},
         ] + nails_next(2) + [
             {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
@@ -2347,7 +2347,7 @@ NAILS_SCENARIOS = (
             "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
             "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in "
             "tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
-            "the two expanders of the Picture tab are opened before its check, so that their controls are named too (as in a11y-names)",
+            "the two expanders of the Image tab are opened before its check, so that their controls are named too (as in a11y-names)",
             "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved",
         ],
         [NAILS_PATH],
@@ -2356,13 +2356,13 @@ NAILS_SCENARIOS = (
             {"set": "nails.composition-list", "value": "Portrait rectangle", "timeout_ms": 10000},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
             {"expect_enabled": "nails.tab-nailing-area"},
-            {"expect_enabled": "nails.tab-picture"},
+            {"expect_enabled": "nails.tab-image"},
             {"expect_named": "window"},
             {"go": "nails.tab-nailing-area"},
             {"expect_named": "window"},
-            {"go": "nails.tab-picture"},
-            {"invoke": "nails.picture-position-section"},
-            {"invoke": "nails.picture-adjustments-section"},
+            {"go": "nails.tab-image"},
+            {"invoke": "nails.image-position-section"},
+            {"invoke": "nails.image-adjustments-section"},
             {"expect_named": "window"},
             {"go": "nails.tab-source"},
             {"expect_named": "window"},
@@ -2507,7 +2507,7 @@ def gen_positioning():
 
 # ---- the new project and the first-run flow (ProjectCommands.NewAsync, Prototype/Navigation.cs FirstRunFlow) -----------
 # The Supports page opens on its list after New project. The first support opens the Images tab on its list, the first
-# picture the Spools tab on its list, and the first spool the Nails page on its list. The flow starts no add action: the
+# image the Spools tab on its list, and the first spool the Nails page on its list. The flow starts no add action: the
 # scenarios press the + buttons themselves.
 FIRST_RUN_SCENARIOS = (
     (
@@ -2623,18 +2623,18 @@ FIRST_RUN_SCENARIOS = (
     (
         "first-run-flow",
         "The first-run flow of a new project, step by step. New project opens the Supports page on its list. OK on the first "
-        "support opens the Images tab on its list. The + of the Images tab imports the picture, and the first picture opens the "
+        "support opens the Images tab on its list. The + of the Images tab imports the image, and the first image opens the "
         "Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the Nails page on its "
         "list, with no composition and no Source tab. The flow starts no add action itself, and nothing is saved.",
         [
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
-            "pictures/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
+            "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker that the + of the Images tab opens (pick)",
             "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
-            "the Spools tab is shown on its list: spools.name-box is absent (the picture opens no spool editor) and the list is empty",
+            "the Spools tab is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty",
             "the Nails page opens on its list: nails.composition-list is empty (no composition is created), nails.add-button is enabled, and the Source tab is not opened, so nails.support-combo is absent",
         ],
-        ["pictures/exif-orientation-6.jpg"],
+        ["images/exif-orientation-6.jpg"],
         [
             {"invoke": "home.new-project-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
@@ -2646,7 +2646,7 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "supports.save-support-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
-            {"pick": "pictures/exif-orientation-6.jpg"},
+            {"pick": "images/exif-orientation-6.jpg"},
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
             {"expect_absent": "spools.name-box", "timeout_ms": 1000},
@@ -2716,7 +2716,7 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced or committed."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
+    known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(image_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
              | set(NAILS_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
              | set(WARNED_SPOOLS_FIXTURES) | set(ENGINE_FIXTURES) | set(VECTOR_FIXTURES) | {COMMITTED_FIXTURE})
@@ -2729,7 +2729,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES, WARNED_SPOOLS_FIXTURES, ENGINE_FIXTURES and COMMITTED_FIXTURE do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, IMAGE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES, WARNED_SPOOLS_FIXTURES, ENGINE_FIXTURES and COMMITTED_FIXTURE do not produce"
                            % (fname, path))
     return checked
 
@@ -2763,8 +2763,8 @@ def do_check():
     print("ok %d fixture names listed by the committed scenarios exist" % check_fixture_names(corpus_cases()))
     print("ok %s is the committed copy of tests/placement/composition/heart.loomora, identical (%d bytes)"
           % (COMMITTED_FIXTURE, check_committed_fixture()))
-    print("ok the EXIF picture is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
-          % (check_picture(), STORED_W, STORED_H))
+    print("ok the EXIF image is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
+          % (check_image(), STORED_W, STORED_H))
     print("ok the upright checker accepts 1 project and refuses %d kinds of bad one" % (check_checker() - 1))
     print("ok the settings checker accepts 1 project and refuses %d kinds of bad one" % (check_no_settings_checker() - 1))
     print("ok the image fields checker accepts 1 project and refuses %d kinds of bad one" % (check_image_fields_checker() - 1))
@@ -2772,11 +2772,11 @@ def do_check():
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
     print("ok %s holds the supports %s and %s, %d nails in the two nailing areas and the compositions of compute.json (zip, manifest, nails read back)"
           % (NAILS_FIXTURES[0], NAILS_SUPPORT_A, NAILS_SUPPORT_B, check_nails_project(nails_project_bytes())))
-    print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
-          % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
+    print("ok %s holds the support %s, the layout %s of %d nails, the image %s and one spool, and no compute.json"
+          % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_IMAGE))
     print("ok %s holds %d spools, above the %d items per kind of the format: valid, with the one warning warn.count"
           % (WARNED_SPOOLS_FIXTURES[0], check_warned_spools(warned_spools_bytes()), WARN_ITEMS_PER_KIND))
-    print("ok %s holds the support %s, the layout %s of %d nails, a black and white picture and one %g mm spool"
+    print("ok %s holds the support %s, the layout %s of %d nails, a black and white image and one %g mm spool"
           % (VECTOR_FIXTURES[0], VECTOR_SUPPORT, VECTOR_LAYOUT, check_vector_project(vector_project_bytes()), VECTOR_STRING_MM))
     side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
     print("ok %s holds the support %s, the composition %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
@@ -2815,18 +2815,18 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
             raise Fail("gen_field_matrix.py --build does not write %s" % rel)
     print("wrote %d field matrix projects into %s" % (len(written), os.path.join(outdir, "matrix")))
     print("wrote %d corpus files and %d error fixtures into %s" % (len(wanted), len(ERROR_FIXTURES), outdir))
-    for rel in picture_fixture_names():
+    for rel in image_fixture_names():
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
-            f.write(picture_jpeg())
-    print("wrote %d pictures into %s" % (len(picture_fixture_names()), os.path.join(outdir, "pictures")))
+            f.write(image_jpeg())
+    print("wrote %d images into %s" % (len(image_fixture_names()), os.path.join(outdir, "images")))
     for rel in WEBP_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(gfm.WEBP_1X1)
-    print("wrote %d WebP pictures into %s" % (len(WEBP_FIXTURES), os.path.join(outdir, "pictures")))
+    print("wrote %d WebP images into %s" % (len(WEBP_FIXTURES), os.path.join(outdir, "images")))
     for rel in WORKSHOP_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -2895,7 +2895,7 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
             f.write(data)
         with open(basic_path, "rb") as f:
             check_basic_composition(f.read())     # read back from the file
-        print("added the composition %s to %s (complete: support, layout and picture of the project)"
+        print("added the composition %s to %s (complete: support, layout and image of the project)"
               % (BASIC_COMPOSITION, REFGEN_BASIC))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
@@ -2926,7 +2926,7 @@ def main(argv=None):
                         help="with --fixtures: the host program loomora_path_fixture, run to write path-reference.loomora into DIR")
     parser.add_argument("--refgen-dir", metavar="DIR", help="check the expected content of the references against the outputs in DIR")
     parser.add_argument("--check-upright", metavar="FILE",
-                        help="check that every picture of the saved project FILE is stored upright and that no entry holds metadata")
+                        help="check that every image of the saved project FILE is stored upright and that no entry holds metadata")
     parser.add_argument("--check-image-fields", metavar="FILE",
                         help="check that the saved project FILE holds the image.name, image.width_px and image.height_px of --images")
     parser.add_argument("--check-no-settings", metavar="FILE",
@@ -2952,7 +2952,7 @@ def main(argv=None):
             print("ok %s: %d entries hold no application setting" % (args.check_no_settings,
                                                                       check_no_settings(args.check_no_settings)))
         elif args.check_upright:
-            print("ok %s: %d picture(s) stored upright, no metadata" % (args.check_upright, check_upright(args.check_upright)))
+            print("ok %s: %d image(s) stored upright, no metadata" % (args.check_upright, check_upright(args.check_upright)))
         elif args.refgen_dir:
             print("ok %d refgen references match the table of this tool" % check_refgen_dir(args.refgen_dir))
         elif args.fixtures is not None:

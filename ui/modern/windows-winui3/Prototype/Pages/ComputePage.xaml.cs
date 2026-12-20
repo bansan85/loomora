@@ -1,5 +1,5 @@
 // The Compute path page (spec 004, T087, spec 007 iteration 6), bound to the project. The job takes one composition of the
-// project (its picture, support and nail layout, FR-027 and FR-028); the spools are the project's own items (the session's).
+// project (its image, support and nail layout, FR-027 and FR-028); the spools are the project's own items (the session's).
 // The parameters that have a member in compute.json (compute_path,
 // ADR 0025, 0026 and 0028: mode, algorithm, fill pattern and its parameters, number of lines, maximum string length,
 // error threshold, start nail, resolution, engine, seed,
@@ -53,11 +53,11 @@ public sealed partial class ComputePage : Page
     private static readonly string[] PolygonShapes = { "squares", "diamonds", "honeycomb" };
     private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
-    // The picture type of an image (images.<id>.adjustments.type) that is a solid-shapes picture.
+    // The image type of an image (images.<id>.adjustments.type) that is a solid-shapes image.
     private const string SolidShapesType = "solid_shapes";
 
-    // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes picture is computed in the
-    // vector mode with its fill pattern. Set to false to compute such a picture as a photograph again.
+    // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes image is computed in the
+    // vector mode with its fill pattern. Set to false to compute such an image as a photograph again.
     private const bool VectorDelivered = true;
 
     private static ProjectSession Session => ProjectState.Session;
@@ -81,7 +81,7 @@ public sealed partial class ComputePage : Page
     private IReadOnlyList<ImageItem> _images = Array.Empty<ImageItem>();
     private IReadOnlyList<CompositionParams> _compositions = Array.Empty<CompositionParams>();
 
-    // The one-line summary of the composition is read from its picture (asynchronously): a refresh that is overtaken is dropped.
+    // The one-line summary of the composition is read from its image (asynchronously): a refresh that is overtaken is dropped.
     private int _summaryTicket;
 
     // Refreshes the preview bitmap every 500 ms during a run (spec 006 T059); a refresh asked while one is running runs after it.
@@ -111,7 +111,7 @@ public sealed partial class ComputePage : Page
     public ComputePage()
     {
         InitializeComponent();
-        // The picture of the introduction of the page (ExplodedView).
+        // The image of the introduction of the page (ExplodedView).
         ComputeIntroImage.Source = ExplodedView.Source(ExplodedView.StringsFile);
         RegisterFields();
         _previewTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
@@ -128,7 +128,7 @@ public sealed partial class ComputePage : Page
         // The preview is the stage of the Composition tab, read-only (as the Compute nails page sets it).
         PathStage.LayoutMode = true;
         PathStage.ReadOnly = true;
-        PathStage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, PathStage.PictureBox);
+        PathStage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, PathStage.ImageBoxSize);
         PathStage.PathOpened += PathStage_PathOpened;
         Loaded += (sender, e) =>
         {
@@ -157,7 +157,7 @@ public sealed partial class ComputePage : Page
 
         DisablePlanned();
         UpdateGpuItem();
-        UpdatePictureType();
+        UpdateImageType();
         UpdateFillPattern();
         UpdateAlgorithm();
         UpdateEngine();
@@ -211,12 +211,12 @@ public sealed partial class ComputePage : Page
     // The composition the job uses (FR-028); null when none is chosen.
     private CompositionParams? SelectedComposition => CompositionBox.SelectedItem as CompositionParams;
 
-    // The picture type of the job is the type of the composition's picture (images.<id>.adjustments.type, JobsEntry.ImageType).
-    // The page has no control for it. A solid-shapes picture is the vector mode (VectorDelivered).
-    private bool SolidPicture => SelectedComposition is CompositionParams composition
+    // The image type of the job is the type of the composition's image (images.<id>.adjustments.type, JobsEntry.ImageType).
+    // The page has no control for it. A solid-shapes image is the vector mode (VectorDelivered).
+    private bool SolidImage => SelectedComposition is CompositionParams composition
         && JobsEntry.ImageType(Session, composition.Image) == SolidShapesType;
 
-    private bool VectorMode => VectorDelivered && SolidPicture;
+    private bool VectorMode => VectorDelivered && SolidImage;
 
     // The support and the nail layout of a composition, as the lists of the project give them (null when not in them).
     private FrameInfo? FrameOf(CompositionParams composition) => _frames.FirstOrDefault(frame => frame.Id == composition.Frame);
@@ -294,7 +294,7 @@ public sealed partial class ComputePage : Page
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
             UpdateCompare();
-            UpdatePictureType();
+            UpdateImageType();
             UpdateFillPattern();
             UpdateAlgorithm();
             UpdateEngine();
@@ -310,8 +310,8 @@ public sealed partial class ComputePage : Page
         _ = UpdatePreviewAsync();
     }
 
-    // Shows the parameters the project holds (the defaults for a member it does not hold). The picture type is not one of
-    // them: it is the one of the composition's picture (VectorMode).
+    // Shows the parameters the project holds (the defaults for a member it does not hold). The image type is not one of
+    // them: it is the one of the composition's image (VectorMode).
     private void ShowParameters(ComputePathParams p, bool stored)
     {
         // The saved values are shown as they are, the ones this version does not deliver included (FR-018): they are not
@@ -357,7 +357,7 @@ public sealed partial class ComputePage : Page
                 ApplyEditing(control, help);
             }
         }
-        ShowPicturePanels();
+        ShowImagePanels();
 
         var lines = new List<string>();
         if (blocked != null)
@@ -380,8 +380,8 @@ public sealed partial class ComputePage : Page
     // ---- the job: composition, spools ----
 
     // The handlers below also run while the page is parsed, before the named fields are set: they wait for it.
-    // The composition of the job (FR-027, FR-028): its picture, support and nail layout are the job's. The start nail is the
-    // first nail of its layout (FR-004). The picture type of the job is the one of this picture (VectorMode): nothing is set here.
+    // The composition of the job (FR-027, FR-028): its image, support and nail layout are the job's. The start nail is the
+    // first nail of its layout (FR-004). The image type of the job is the one of this image (VectorMode): nothing is set here.
     private async void CompositionBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || CompositionBox == null)
@@ -393,7 +393,7 @@ public sealed partial class ComputePage : Page
         _ = UpdatePreviewAsync();
     }
 
-    // Saves the composition of the job in compute_path.composition, which also copies its support, layout and picture into the
+    // Saves the composition of the job in compute_path.composition, which also copies its support, layout and image into the
     // job (JobsEntry.SetComputePathCompositionAsync). Then the parameters of the page are saved: the composition must be saved
     // first, or the parameters would carry the support and layout of the previous choice.
     private async Task SaveCompositionChoiceAsync()
@@ -407,7 +407,7 @@ public sealed partial class ComputePage : Page
             Notice.Error("Choose the composition", reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
                          "Try again.");
         }
-        UpdatePictureType();
+        UpdateImageType();
     }
 
     // The start nail is the first nail of the layout as the project stands, or empty when the layout has no nail. It is empty
@@ -420,7 +420,7 @@ public sealed partial class ComputePage : Page
     {
         int ticket = ++_firstNailTicket;
         bool runNails = composition != null && JobsEntry.CompositionFill(Session, composition) is ComputeNailsParams fill &&
-                        JobsEntry.ReadsPicture(fill);
+                        JobsEntry.ReadsImage(fill);
         uint? layout = runNails ? null : composition?.Layout;
         uint? first = layout is uint id ? await PathComputationSession.FirstNailAsync(Session, id) : null;
         if (ticket != _firstNailTicket)
@@ -470,7 +470,7 @@ public sealed partial class ComputePage : Page
 
     // The one-line summary of the composition, in the wording of the edit summary (contracts/ui-composition.md): "Test: Circle
     // 200 mm, layout Ring 200, rotated 90°, crop 200 × 120 px." Without a composition the summary is the empty state. The crop
-    // size comes from the picture, so the text is built off the page's thread and shown only when it is still the current one.
+    // size comes from the image, so the text is built off the page's thread and shown only when it is still the current one.
     private async Task UpdateSummaryAsync()
     {
         int ticket = ++_summaryTicket;
@@ -498,20 +498,20 @@ public sealed partial class ComputePage : Page
         return composition.Name + ": " + string.Join(", ", parts) + ".";
     }
 
-    // The size in pixels of the crop of a composition: its fraction of the picture after the rotation, as the backend's canvas
-    // gives it (ImageOperations.CanvasSizeAsync). Null when the picture cannot be read.
+    // The size in pixels of the crop of a composition: its fraction of the image after the rotation, as the backend's canvas
+    // gives it (ImageOperations.CanvasSizeAsync). Null when the image cannot be read.
     private static async Task<string?> CropSizeAsync(CompositionParams composition)
     {
         try
         {
-            DecodedPicture picture = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, composition.Image));
-            (int width, int height) = await ImageOperations.CanvasSizeAsync(picture.Image, 0, composition.Geometry.Rotation);
+            DecodedImage image = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, composition.Image));
+            (int width, int height) = await ImageOperations.CanvasSizeAsync(image.Image, 0, composition.Geometry.Rotation);
             CompositionCrop crop = composition.Geometry.Crop;
             int cropWidth = (int)Math.Round(crop.Width * width);
             int cropHeight = (int)Math.Round(crop.Height * height);
             return cropWidth.ToString(CultureInfo.InvariantCulture) + " × " + cropHeight.ToString(CultureInfo.InvariantCulture);
         }
-        catch (PictureException)
+        catch (ImageException)
         {
             return null;
         }
@@ -605,16 +605,16 @@ public sealed partial class ComputePage : Page
         _ = Save();
     }
 
-    // The picture type of the job follows the composition's picture: the panels and the parameters follow it.
-    private void UpdatePictureType()
+    // The image type of the job follows the composition's image: the panels and the parameters follow it.
+    private void UpdateImageType()
     {
-        ShowPicturePanels();
+        ShowImagePanels();
         UpdateJob();
         _ = Save();
     }
 
     // Solid shapes show the fill patterns; photographs show the algorithms.
-    private void ShowPicturePanels()
+    private void ShowImagePanels()
     {
         if (FillPanel == null || PhotoPanel == null || AlgorithmParamsPanel == null)
             return;
@@ -893,7 +893,7 @@ public sealed partial class ComputePage : Page
             (int)Math.Round(LinesBox.Value),
             Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
             Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
-            // The support, the layout and the picture are those of the composition (saved in the job with it).
+            // The support, the layout and the image are those of the composition (saved in the job with it).
             SelectedComposition?.Frame, SelectedComposition?.Layout, SelectedComposition?.Image, spools, resultName,
             new HatchingParams(HatchAngleBox.Value, HatchStepBox.Value),
             new PolygonalParams(
@@ -1114,7 +1114,7 @@ public sealed partial class ComputePage : Page
             1 => "Line limit reached",
             2 => "String limit reached",
             3 => "Error threshold reached",
-            4 => "No line improves the picture",
+            4 => "No line improves the image",
             5 => "Stopped by you",
             _ => string.Empty,
         };
@@ -1130,7 +1130,7 @@ public sealed partial class ComputePage : Page
         }
         else
         {
-            // Once at the end of a run; when the job is dropped the picture goes too.
+            // Once at the end of a run; when the job is dropped the image goes too.
             _previewTimer.Stop();
             _ = RefreshPreviewAsync();
         }
@@ -1140,7 +1140,7 @@ public sealed partial class ComputePage : Page
     }
 
     // The preview is the stage of the composition chosen, read-only (CompositionStage.ShowAsync, as the Compute nails page shows
-    // it): the support, the shape and the nails of its layout, the rulers and the picture. Then the path of the job is drawn over
+    // it): the support, the shape and the nails of its layout, the rulers and the image. Then the path of the job is drawn over
     // it (RefreshPreviewAsync). A call overtaken by a later one is dropped.
     private async Task UpdatePreviewAsync()
     {
@@ -1290,7 +1290,7 @@ public sealed partial class ComputePage : Page
         List<string> spools = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Name).ToList();
 
         SourceText.Text = composition == null ? "No composition chosen"
-            : "Picture: " + (_images.FirstOrDefault(image => image.Id == composition.Image)?.Name ?? "Picture " + composition.Image);
+            : "Image: " + (_images.FirstOrDefault(image => image.Id == composition.Image)?.Name ?? "Image " + composition.Image);
 
         string? reason = !Session.HasProject ? NoProjectReason
             : composition == null ? ChooseComposition
@@ -1304,7 +1304,7 @@ public sealed partial class ComputePage : Page
         SaveResultButton.IsEnabled = saveReason == null;
         AutomationProperties.SetHelpText(SaveResultButton, saveReason ?? "Saves the computation as a result of the project.");
 
-        string type = VectorMode ? "solid shapes" : SolidPicture ? "solid shapes, computed as a photograph" : "photograph";
+        string type = VectorMode ? "solid shapes" : SolidImage ? "solid shapes, computed as a photograph" : "photograph";
         JobText.Text = reason == null
             ? "Job: " + (composition?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
               + " with " + (layout?.Name ?? string.Empty) + ", and " + string.Join(", ", spools) + "."

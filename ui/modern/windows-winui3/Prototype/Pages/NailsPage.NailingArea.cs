@@ -1,7 +1,7 @@
 // The Nailing area tab of the Nails page (spec 012, User Stories 2 and 6, FR-007 to FR-010): the shape of a new nailing area from the eleven shapes of
 // the support picker, the sizes that the shape takes, the offset, and the read-only note of a stored nailing area. The fill, the options
 // and the run of the same tab are in NailsPage.Fills.cs. The thumbnails of the dropdowns are drawn here: a shape from the polyline of
-// the shape module, a picture from its thumbnail.
+// the shape module, an image from its thumbnail.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -138,11 +138,11 @@ public sealed partial class NailsPage
     };
 
     // The entry of a shape in the Nailing area dropdown: a thumbnail, its name, and CSV coordinates disabled with its reason. The thumbnail
-    // shows the picture chosen in the Source step.
-    private static ComboBoxItem ShapeEntryOf(string token, Task<BitmapImage?>? picture)
+    // shows the image chosen in the Source step.
+    private static ComboBoxItem ShapeEntryOf(string token, Task<BitmapImage?>? image)
     {
         string label = ShapeEntries.First(entry => entry.Token == token).Label;
-        return EntryOf(token, label, ShapeThumbnail(token, picture), "nails.shape-" + token.Replace('_', '-'),
+        return EntryOf(token, label, ShapeThumbnail(token, image), "nails.shape-" + token.Replace('_', '-'),
             token == ShapeCsv ? CsvReason : null);
     }
 
@@ -173,8 +173,8 @@ public sealed partial class NailsPage
 
     // ---- thumbnails ----
 
-    // A thumbnail of a nailing area shape: the outline of the shape module in its box (ShapeBoxOf), filled with the picture when one is given.
-    private static UIElement ShapeThumbnail(string token, Task<BitmapImage?>? picture)
+    // A thumbnail of a nailing area shape: the outline of the shape module in its box (ShapeBoxOf), filled with the image when one is given.
+    private static UIElement ShapeThumbnail(string token, Task<BitmapImage?>? image)
     {
         if (token == ShapeCsv)
             return TextThumbnail("CSV");
@@ -183,7 +183,7 @@ public sealed partial class NailsPage
             return TextThumbnail(token);
         (double width, double height) = ShapeBoxOf(token);
         var spec = new ShapeSpec(name, width, height, new ShapeDetails());
-        return OutlineThumbnail(PointsOf(SupportStore.Resolve(spec, null, out _)), picture);
+        return OutlineThumbnail(PointsOf(SupportStore.Resolve(spec, null, out _)), image);
     }
 
     // The thumbnail of a stored nailing area: the outline of its shape.
@@ -196,17 +196,17 @@ public sealed partial class NailsPage
     // The thumbnail of New nailing area: a dashed-looking frame with a plus sign.
     private static UIElement NewNailingAreaThumbnail() => TextThumbnail("+");
 
-    // The thumbnail of a picture: its thumbnail PNG, decoded before the Image takes it. A picture without a thumbnail, or one the
+    // The thumbnail of an image: its thumbnail PNG, decoded before the Image takes it. An image without a thumbnail, or one the
     // decoder refuses, leaves the frame empty.
     private static UIElement ImageThumbnail(ImageItem image)
     {
-        var picture = new Image { Width = ThumbnailSize, Height = ThumbnailSize, Stretch = Stretch.UniformToFill };
+        var thumbnail = new Image { Width = ThumbnailSize, Height = ThumbnailSize, Stretch = Stretch.UniformToFill };
         if (image.ThumbnailPng is byte[] png)
-            _ = WhenDecodedAsync(DecodeThumbnailAsync(png), source => picture.Source = source);
-        return picture;
+            _ = WhenDecodedAsync(DecodeThumbnailAsync(png), source => thumbnail.Source = source);
+        return thumbnail;
     }
 
-    // The thumbnail of No picture: an empty frame.
+    // The thumbnail of No image: an empty frame.
     private static UIElement PlaceholderThumbnail() => TextThumbnail(string.Empty);
 
     // A square frame with a text in it.
@@ -224,9 +224,9 @@ public sealed partial class NailsPage
         },
     };
 
-    // An outline in a square of ThumbnailSize pixels, with its proportions and centred. Its fill is light gray, or the picture when one
-    // is given. The picture is the fill of the outline, so it is clipped to the outline (UIElement.Clip takes a rectangle only).
-    internal static UIElement OutlineThumbnail(IReadOnlyList<(double X, double Y)> points, Task<BitmapImage?>? picture = null)
+    // An outline in a square of ThumbnailSize pixels, with its proportions and centred. Its fill is light gray, or the image when one
+    // is given. The image is the fill of the outline, so it is clipped to the outline (UIElement.Clip takes a rectangle only).
+    internal static UIElement OutlineThumbnail(IReadOnlyList<(double X, double Y)> points, Task<BitmapImage?>? image = null)
     {
         var canvas = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
         if (points.Count < 3)
@@ -237,11 +237,11 @@ public sealed partial class NailsPage
             StrokeThickness = 1.5,
             Fill = new SolidColorBrush(Microsoft.UI.Colors.LightGray),
         };
-        if (picture != null)
+        if (image != null)
         {
             var brush = new ImageBrush { Stretch = Stretch.UniformToFill };
             polygon.Fill = brush;
-            _ = WhenDecodedAsync(picture, source => brush.ImageSource = source);
+            _ = WhenDecodedAsync(image, source => brush.ImageSource = source);
         }
         foreach (Windows.Foundation.Point point in FitPoints(points, ThumbnailSize, ThumbnailMargin))
             polygon.Points.Add(point);

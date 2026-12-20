@@ -1,4 +1,4 @@
-# Implementation Plan: Nails page interface (three tabs, dropdowns, picture edits)
+# Implementation Plan: Nails page interface (three tabs, dropdowns, image edits)
 
 **Branch**: `feat/nails-page-interface` | **Date**: 2026-12-12 | **Spec**: [spec.md](spec.md)
 
@@ -6,7 +6,7 @@
 
 ## Summary
 
-The Nails page of the WinUI 3 UI moves from the five-step wizard of spec 011 to three tabs: Source, Picture and Nailing area. Support, Image, the nailing area and Fill use dropdowns with thumbnails. The Picture tab takes the picture controls of the old Composition page, in two groups collapsed by default. The Nailing area tab takes the Fill, Options and Generate parts of the page. Storage, availability and refusal rules stay in the core.
+The Nails page of the WinUI 3 UI moves from the five-step wizard of spec 011 to three tabs: Source, Image and Nailing area. Support, Image, the nailing area and Fill use dropdowns with thumbnails. The Image tab takes the image controls of the old Composition page, in two groups collapsed by default. The Nailing area tab takes the Fill, Options and Generate parts of the page. Storage, availability and refusal rules stay in the core.
 
 Two additions reach the core. None changes the C API version, and no new function is added:
 
@@ -29,7 +29,7 @@ Two additions reach the core. None changes the C API version, and no new functio
 
 **Performance Goals**: a slider step redraws the stage in at most 100 ms on a preview of at most 512 pixels on the longer side (research R5). The full-size run of Generate keeps the budget of spec 005. The benchmark `loomora_bench_nails_preview` (tasks T002 and T008) measures the core part of this goal in iteration 3.
 
-**Constraints**: the UI holds no logic (constitution II). The C API changes are additive, and the ABI version stays the same. The backend stays in C++11. A picture for the placement is at most 4096 pixels on a side (`core/include/loomora_placement.h`).
+**Constraints**: the UI holds no logic (constitution II). The C API changes are additive, and the ABI version stays the same. The backend stays in C++11. An image for the placement is at most 4096 pixels on a side (`core/include/loomora_placement.h`).
 
 **Scale/Scope**: a project holds several supports, nailing areas and compositions. A nailing area or a composition holds up to 100,000 nails (spec 011). Eleven nailing area shapes.
 
@@ -40,7 +40,7 @@ Two additions reach the core. None changes the C API version, and no new functio
 | Principle | Status | Note |
 |---|---|---|
 | I. Single backend in C++11 | Pass | The core changes (name rules) are written in C++11 with the target property. |
-| II. One boundary: the C API | Pass | The name rules are core logic (research R6). The UI sends the picture as edited and the name. |
+| II. One boundary: the C API | Pass | The name rules are core logic (research R6). The UI sends the image as edited and the name. |
 | III. Fallbacks per case | Pass | No fallback is needed (research R8). `validation/fallbacks.json` is unchanged. |
 | IV. Tests first | Pass | Test tasks come first in `tasks.md`. No test is run in this phase. |
 | V. Sober evidence | Pass | No evidence is stored by this plan. |
@@ -90,10 +90,10 @@ core/
 
 ui/modern/windows-winui3/
 ├── Prototype/Pages/
-│   ├── NailsPage.xaml          # three tabs, SelectorBar, ComboBox dropdowns, picture controls
+│   ├── NailsPage.xaml          # three tabs, SelectorBar, ComboBox dropdowns, image controls
 │   ├── NailsPage.Source.cs     # Source tab: support, image, composition name
 │   ├── NailsPage.NailingArea.cs       # Nailing area tab: shape, size, offset, Options, Generate
-│   ├── NailsPage.Picture.cs    # Picture tab: position and size group, orientation and adjustments group
+│   ├── NailsPage.Image.cs    # Image tab: position and size group, orientation and adjustments group
 │   ├── NailsPage.Fills.cs      # Fill dropdown and its sub-options, on the Nailing area tab (existing file)
 │   ├── NailsPage.Stage.cs      # stage, nailing area outline, preview copy during a drag
 │   └── NailsPage.xaml.cs       # tabs, state, Generate, Rename, Delete

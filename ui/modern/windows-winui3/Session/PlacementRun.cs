@@ -14,14 +14,14 @@ namespace Loomora.WinUI.Session;
 
 // What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the fill of the composition with the minimum
 // distance and the nail diameter of the chosen nailing area), the box of the support in mm, its outline and its exclusion
-// polygons, as x, y pairs, and the picture of the run (null for the outline placement, which reads none).
+// polygons, as x, y pairs, and the image of the run (null for the outline placement, which reads none).
 internal sealed record PlacementRequest(string ParamsJson, double WidthMm, double HeightMm, double[] Outline,
-                                        IReadOnlyList<double[]> Exclusions, PlacementPicture? Picture = null);
+                                        IReadOnlyList<double[]> Exclusions, PlacementImage? Image = null);
 
-// The picture of a run: the adjusted picture as 8-bit luminance, row 0 at the top, Width * Height bytes, each side at most
-// 4096 (loomora_placement_input.gray). Type is the picture type saved with the picture (images.<id>.adjustments.type), null
-// when it cannot be read: the run then gives no picture_type member.
-internal sealed record PlacementPicture(byte[] Luminance, int Width, int Height, string? Type = null);
+// The image of a run: the adjusted image as 8-bit luminance, row 0 at the top, Width * Height bytes, each side at most
+// 4096 (loomora_placement_input.gray). Type is the image type saved with the image (images.<id>.adjustments.type), null
+// when it cannot be read: the run then gives no image_type member.
+internal sealed record PlacementImage(byte[] Luminance, int Width, int Height, string? Type = null);
 
 // The report of a run (data-model.md, section 4): the nails requested, the nails placed and the first cause of a
 // shortfall (`none` when every nail was placed).
@@ -49,8 +49,8 @@ internal sealed record PlacementReport(long Requested, long Placed, string Reaso
     {
         "no_room" => "there is no room left at the minimum distance",
         "min_distance" => "some nails would have been closer than the minimum distance",
-        "no_edge" => "the picture has no edge in the chosen nailing areas",
-        "no_detail" => "the picture has no detail, the nails are spread evenly",
+        "no_edge" => "the image has no edge in the chosen nailing areas",
+        "no_detail" => "the image has no detail, the nails are spread evenly",
         "no_nailing_area" => "the chosen nailing areas are empty",
         "outside_nailing_area" => "some nails would have been outside the nailing area of the layout",
         _ => "the computation stopped before every nail was placed",
@@ -151,7 +151,7 @@ internal static unsafe class PlacementRunBackend
         fixed (Native.LoomoraPoint* outlinePointer = data.Outline)
         fixed (Native.LoomoraPoint* exclusionPointer = data.Exclusions)
         fixed (nuint* countPointer = data.Counts)
-        fixed (byte* grayPointer = data.Picture?.Luminance)
+        fixed (byte* grayPointer = data.Image?.Luminance)
         {
             Native.LoomoraPlacementInput input = Describe(data, paramsPointer, outlinePointer, exclusionPointer,
                                                           countPointer, grayPointer);
@@ -192,7 +192,7 @@ internal static unsafe class PlacementRunBackend
         fixed (Native.LoomoraPoint* outlinePointer = data.Outline)
         fixed (Native.LoomoraPoint* exclusionPointer = data.Exclusions)
         fixed (nuint* countPointer = data.Counts)
-        fixed (byte* grayPointer = data.Picture?.Luminance)
+        fixed (byte* grayPointer = data.Image?.Luminance)
         fixed (byte* fieldPointer = field)
         fixed (byte* messagePointer = message)
         {
@@ -216,26 +216,26 @@ internal static unsafe class PlacementRunBackend
             zones.AddRange(Points(request.Exclusions[i]));
         }
         return new Marshalled(Encoding.UTF8.GetBytes(ParamsOf(request) + "\0"), Points(request.Outline), zones.ToArray(),
-                              counts, request.WidthMm, request.HeightMm, request.Picture);
+                              counts, request.WidthMm, request.HeightMm, request.Image);
     }
 
-    // The parameters text of a run: the request's text, with the member picture_type added when the run reads a picture
+    // The parameters text of a run: the request's text, with the member image_type added when the run reads an image
     // whose type is known. It is a run-time value only: the fill stored in the project never holds it. An
-    // outline-only run, or a picture with no known type, gets the text as it is.
+    // outline-only run, or an image with no known type, gets the text as it is.
     private static string ParamsOf(PlacementRequest request)
     {
-        if (request.Picture?.Type is not string type)
+        if (request.Image?.Type is not string type)
             return request.ParamsJson;
         JsonObject json = JsonNode.Parse(request.ParamsJson) as JsonObject ?? new JsonObject();
-        json["picture_type"] = type;
+        json["image_type"] = type;
         return json.ToJsonString();
     }
 
     // The managed arrays behind a native input; the caller pins them for the call only.
     private sealed record Marshalled(byte[] Parameters, Native.LoomoraPoint[] Outline, Native.LoomoraPoint[] Exclusions,
-                                     nuint[] Counts, double WidthMm, double HeightMm, PlacementPicture? Picture);
+                                     nuint[] Counts, double WidthMm, double HeightMm, PlacementImage? Image);
 
-    // The native input over the pinned arrays. Gray and its sides are those of the picture of the request; with no picture
+    // The native input over the pinned arrays. Gray and its sides are those of the image of the request; with no image
     // (the outline placement) Gray is NULL and the sides are 0.
     private static Native.LoomoraPlacementInput Describe(Marshalled data, byte* parameters, Native.LoomoraPoint* outline,
                                                          Native.LoomoraPoint* exclusions, nuint* counts, byte* gray)
@@ -251,8 +251,8 @@ internal static unsafe class PlacementRunBackend
             ExclusionCounts = counts,
             ExclusionTotal = (nuint)data.Counts.Length,
             Gray = gray,
-            GrayWidth = data.Picture == null ? 0u : (uint)data.Picture.Width,
-            GrayHeight = data.Picture == null ? 0u : (uint)data.Picture.Height,
+            GrayWidth = data.Image == null ? 0u : (uint)data.Image.Width,
+            GrayHeight = data.Image == null ? 0u : (uint)data.Image.Height,
         };
     }
 

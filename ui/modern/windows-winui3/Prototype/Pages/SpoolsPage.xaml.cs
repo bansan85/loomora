@@ -115,7 +115,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab
     public SpoolsPage()
     {
         InitializeComponent();
-        // The picture of the introduction of the list (ExplodedView).
+        // The image of the introduction of the list (ExplodedView).
         SpoolsIntroImage.Source = ExplodedView.Source(ExplodedView.SpoolFile);
         RegisterFields();
         Notice.WireAll(this);

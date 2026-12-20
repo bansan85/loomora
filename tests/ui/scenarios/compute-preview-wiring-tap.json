@@ -1,12 +1,12 @@
 {
   "name": "compute-preview-wiring-tap",
-  "description": "Compute path preview, wiring: a tap opens the path viewer only on the picture area. A tap at the corner of the stage, outside the picture, does nothing; a tap at the centre of the stage, on the picture, opens the viewer, and the viewer closes with its close button.",
+  "description": "Compute path preview, wiring: a tap opens the path viewer only on the image area. A tap at the corner of the stage, outside the image, does nothing; a tap at the centre of the stage, on the image, opens the viewer, and the viewer closes with its close button.",
   "assumptions": [
-    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json, as in compute-path-viewer.json: the canvas is 2500 by 2500 px and the centre of the stage is the centre of the picture at the base view.",
-    "the corner of the stage is outside the picture at the base view: the picture is the size of the support at the centre of the stage, and the stage is larger than the support.",
+    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json, as in compute-path-viewer.json: the canvas is 2500 by 2500 px and the centre of the stage is the centre of the image at the base view.",
+    "the corner of the stage is outside the image at the base view: the image is the size of the support at the centre of the stage, and the stage is larger than the support.",
     "the viewer is compute.path-viewer (see compute-path-viewer.json); it is hidden before the first tap and after the close button.",
     "the corner tap uses the \"at\" field of the tap step (fractions of the stage's width and height, UiTest/ScenarioRunner.cs TapAsync); without it the tap is at the centre.",
-    "the picture is not drawn in the normal view (compute-preview-result-view.json), but its area is still the tap target: the taps of this file are the same with the picture hidden, as the area is the one of the picture (JobStage.PictureStageBounds)."
+    "the image is not drawn in the normal view (compute-preview-result-view.json), but its area is still the tap target: the taps of this file are the same with the image hidden, as the area is the one of the image (JobStage.ImageStageBounds)."
   ],
   "files": [
     "path-reference.loomora"

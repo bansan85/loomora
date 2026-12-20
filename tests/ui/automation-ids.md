@@ -10,7 +10,7 @@ The automation ids (`AutomationProperties.AutomationId`) are the contract of the
 | `-list`, `-section`, `-notice`, `-progress` | List, expander, info bar, progress bar |
 | `-link` | Hyperlink button |
 | `-text`, `-heading` | Read-only text a test reads back, a section heading |
-| `-canvas`, `-icon`, `-picture`, `-panel` | Drawing, icon, nail picture, hosted user control |
+| `-canvas`, `-icon`, `-image`, `-panel` | Drawing, icon, nail image, hosted user control |
 
 The pages cached by the navigation frame are not in the visual tree while hidden, so a test only finds the ids of the page it is on, plus the `shell.` ids.
 
@@ -137,9 +137,9 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 |---------|----|------|-----------------|
 | Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; OK is disabled while it is empty or longer than 256 UTF-8 bytes) |
-| TextBlock (the new picture) | `images.edit-image-text` | Text | `New picture: <file name>` once a replacement is chosen; collapsed while the picture stays |
+| TextBlock (the new image) | `images.edit-image-text` | Text | `New image: <file name>` once a replacement is chosen; collapsed while the image stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
-| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows its icon, a drawing of the type) |
+| ComboBox (type) | `images.edit-type-combo` | ComboBox | Image type (its items are named Solid shapes and Photograph; each shows its icon, a drawing of the type) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (collapsed when there is none) |
 | Button "OK" | `images.edit-save-button` | Button | OK |
 
@@ -147,15 +147,15 @@ The editor has no Cancel button. Its Back button is listed above.
 
 ## Job stage (`imgedit.`)
 
-Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Nails and Compute pages; the ids keep the `imgedit.` prefix, and the Images page edits in the page itself, see above).
+Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the image stage and its rail, hosted by the Nails and Compute pages; the ids keep the `imgedit.` prefix, and the Images page edits in the page itself, see above).
 
-On the Nails page and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Picture tab).
+On the Nails page and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`); the wheel does not change the size of the image, which is set with its handles, the Size slider, or the + and - keys (Image tab).
 
-The outline of the picture on the Nails page and its eight handles are drawn in `DrawingStyle.PictureColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
+The outline of the image on the Nails page and its eight handles are drawn in `DrawingStyle.ImageColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
+| Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the image processed by the backend, inside the "Image preview" border |
 | Buttons of the strip `ViewTools` on the layout stage (Nails page, Compute preview) | `nails.zoom-in-button`, `nails.zoom-out-button`, `nails.reset-view-button`, and `compute.*` for the Compute preview | Button | Zoom in, zoom out, reset the view. The zoom text is not shown on this stage (`ShowZoomText` is off) |
 | Button `ZoomOutButton` (strip `ViewTools`) | `nails.zoom-out-button`, `compute.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (strip `ViewTools`) | `nails.zoom-in-button`, `compute.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
@@ -256,36 +256,36 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 
 ## Nails (`nails.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.*.cs`. The contract is `specs/012-nails-page-interface/contracts/nails-page.md` (spec 012, which replaces the five-step wizard of spec 011). The page keeps its lists of compositions and nailing areas, and its `+` button opens the editor on a new composition. The editor has three tabs, Source, Picture and Nailing area. The stage draws the nailing area outline on every tab, and the nails on the tabs after Source. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the editor, on the Source tab, with every tab enabled. The entries of the combo boxes and the radio buttons of a group are chosen by their accessible name, through the id of their control (see the note at the top of this file).
+Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.*.cs`. The contract is `specs/012-nails-page-interface/contracts/nails-page.md` (spec 012, which replaces the five-step wizard of spec 011). The page keeps its lists of compositions and nailing areas, and its `+` button opens the editor on a new composition. The editor has three tabs, Source, Image and Nailing area. The stage draws the nailing area outline on every tab, and the nails on the tabs after Source. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the editor, on the Source tab, with every tab enabled. The entries of the combo boxes and the radio buttons of a group are chosen by their accessible name, through the id of their control (see the note at the top of this file).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `NailsIntroImage` (introduction of the list) | `nails.intro-image` | Image | The exploded view of the nails layer (`ui/assets/exploded-view/overview-nails.svg`) |
 | Button `+` of the list | `nails.add-button` | Button | Add composition (opens the editor on a new composition) |
-| ListView of the compositions | `nails.composition-list` | List | Compositions (name, support, nailing area, picture, fill, storage) |
+| ListView of the compositions | `nails.composition-list` | List | Compositions (name, support, nailing area, image, fill, storage) |
 | ListView of the nailing areas | `nails.nailing-area-list` | List | Nailing areas (name, support, offset, number of compositions that use the nailing area) |
 | Button "Delete nailing area" (under the list of nailing areas) | `nails.nailing-area-delete-button` | Button | Delete nailing area (refused while a composition uses the nailing area) |
-| SelectorBar, three items in this order | `nails.tab-source`, `nails.tab-picture`, `nails.tab-nailing-area` | SelectorBarItem | Source, Picture, Nailing area. Enabled once the tab is reached (all of them on a saved composition) |
+| SelectorBar, three items in this order | `nails.tab-source`, `nails.tab-image`, `nails.tab-nailing-area` | SelectorBarItem | Source, Image, Nailing area. Enabled once the tab is reached (all of them on a saved composition) |
 | Button "Back to the nails" (above the tabs) | `nails.back-to-the-nails-button` | Button | Returns to the list of the compositions and nailing areas, from any tab |
 | Button "Back" (right of the tabs) | `nails.back-button` | Button | Back: the tab before. Off on Source |
 | Button "Next" | `nails.next-button` | Button | Next: the tab after. Off on Nailing area |
 | ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
 | ComboBox (Nailing area) | `nails.nailing-area-combo` | ComboBox | Nailing area: New nailing area first, then the stored nailing areas of the support (each with its thumbnail and its use, used by N compositions), a separator (disabled, not a choice), then the shapes of a new nailing area with their thumbnails (CSV coordinates disabled). A new nailing area shows its shape |
-| ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No picture first, then each picture of the project, with its thumbnail and its name |
-| ComboBoxItem entries (Source) | `nails.image-none` for No picture, `nails.image-<id>` for each picture, `<id>` its id in the project | ComboBoxItem | The picture's name (its type is in the accessible name), or No picture |
+| ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No image first, then each image of the project, with its thumbnail and its name |
+| ComboBoxItem entries (Source) | `nails.image-none` for No image, `nails.image-<id>` for each image, `<id>` its id in the project | ComboBoxItem | The image's name (its type is in the accessible name), or No image |
 | ComboBoxItem entries (Nailing area) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the Nailing area dropdown above |
 | NumberBox (Nailing area) | `nails.nailing-area-diameter-number`, `nails.nailing-area-side-number`, `nails.nailing-area-width-number`, `nails.nailing-area-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
 | NumberBox (Nailing area) | `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
 | TextBlock (Nailing area) | `nails.nailing-area-note-text` | Text | Note on the nailing area: no text for a new nailing area (the note is hidden), or "Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored nailing area (the names are those of the nailing area and its compositions) |
-| Expander "Position and size" | `nails.picture-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls) |
-| Expander "Orientation and adjustments" | `nails.picture-adjustments-section` | Group | Orientation and adjustments (collapsed by default: invoke it to show the controls) |
-| NumberBox (Picture) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
-| Button (Picture) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
-| ToggleButton (Picture) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
-| Slider (Picture) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
-| Slider (Picture) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
-| CheckBox (Picture) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
-| Button (Picture) | `nails.reset-edits-button` | Button | Reset all edits |
+| Expander "Position and size" | `nails.image-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls) |
+| Expander "Orientation and adjustments" | `nails.image-adjustments-section` | Group | Orientation and adjustments (collapsed by default: invoke it to show the controls) |
+| NumberBox (Image) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
+| Button (Image) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
+| ToggleButton (Image) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
+| Slider (Image) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
+| Slider (Image) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
+| CheckBox (Image) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
+| Button (Image) | `nails.reset-edits-button` | Button | Reset all edits |
 | ComboBox (Nailing area, Fill) | `nails.fill-combo` | ComboBox | Fill: Outline, Grid, Edge, Density, Motif, Grid following the contours, each with its thumbnail and its name. A disabled fill gives its reason as help text |
 | ComboBoxItem entries (Nailing area, Fill) | `nails.fill-outline`, `nails.fill-grid`, `nails.fill-edge`, `nails.fill-density`, `nails.fill-motif`, `nails.fill-mesh` (Grid following the contours) | ComboBoxItem | The fill's name. A disabled fill gives its reason as help text |
 | RadioButtons (Nailing area, Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
@@ -309,7 +309,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | Image `ComputeIntroImage` (introduction of the page) | `compute.intro-image` | Image | The exploded view of the string layer (`ui/assets/exploded-view/overview-strings.svg`) |
 | TextBlock `StatusText` | `compute.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
-| ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its picture, support and nail layout are those of the composition) |
+| ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its image, support and nail layout are those of the composition) |
 | TextBlock `CompositionSummaryText` | `compute.composition-summary` | Text | the text itself: the name, the support, the layout and the crop of the chosen composition (collapsed without one) |
 | ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
 | NumberBox `OpacityBox` | `compute.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
@@ -353,7 +353,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
 | NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `compute.problem-text` | Text | The problem message, read from its text (no accessible name) |
-| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the image type, the image, the support, the nail layout, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
 | TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
@@ -382,9 +382,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | TextBlock `NextNailText` | `workshop.next-nail-text` | Text | text shown |
 | TextBlock `StepLineText` | `workshop.step-line-text` | Text | the line of the current step, from `loomora_workshop_describe` in the winding convention of Settings (announced politely) |
 | TextBlock `SpoolHintText` | `workshop.spool-hint-text` | Text | the spool and the stored rotation of the current step |
-| NailPicture `WholePicture` | `workshop.whole-picture` | Image | Whole support with the current nail |
+| NailImage `WholeImage` | `workshop.whole-image` | Image | Whole support with the current nail |
 | TextBlock `ZoomCaption` | `workshop.zoom-caption-text` | Text | text shown |
-| NailPicture `ZoomPicture` | `workshop.zoom-picture` | Image | Zoom on the current nail |
+| NailImage `ZoomImage` | `workshop.zoom-image` | Image | Zoom on the current nail |
 | ProgressBar `StepProgress` | `workshop.step-progress` | ProgressBar | Workshop progress |
 | TextBlock `StepText` | `workshop.step-text` | Text | text shown |
 | ProgressBar `LengthProgress` | `workshop.length-progress` | ProgressBar | Length of string consumed |

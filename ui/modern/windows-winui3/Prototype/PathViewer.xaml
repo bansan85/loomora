@@ -52,9 +52,9 @@
                 <ScrollViewer x:Name="Scroller" Grid.Row="1" ZoomMode="Disabled"
                               HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
                               PointerMoved="Scroller_PointerMoved">
-                    <Image x:Name="Picture" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           ImageOpened="Picture_ImageOpened" ImageFailed="Picture_ImageFailed"
-                           SizeChanged="Picture_SizeChanged"
+                    <Image x:Name="ImageView" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           ImageOpened="ImageView_ImageOpened" ImageFailed="ImageView_ImageFailed"
+                           SizeChanged="ImageView_SizeChanged"
                            AutomationProperties.AutomationId="compute.path-viewer-image" />
                 </ScrollViewer>
             </Grid>

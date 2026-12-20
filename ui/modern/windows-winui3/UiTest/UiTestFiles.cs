@@ -9,7 +9,7 @@
 // the optional "ignore" array of the step adds one --ignore <kind.field> per field the application sets
 // on its own; the optional "results" array of result identifiers adds --results <id,id,...>, the
 // results the kind results is restricted to), "image-upright" (python tools/gen_ui_scenarios.py
-// --check-upright <file>: every picture of the project is stored upright and no entry holds metadata),
+// --check-upright <file>: every image of the project is stored upright and no entry holds metadata),
 // "image-fields" (python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json>: the
 // image.name, image.width_px and image.height_px of every image of the project are the ones of the
 // "images" array of the step, in the order of the import, and each field that differs is named in the
@@ -659,7 +659,7 @@ internal sealed class UiTestFiles
                                     "status " + status + ": " + Summarize(output));
     }
 
-    // The independent checker of the pictures of a saved project (tools/gen_ui_scenarios.py --check-upright).
+    // The independent checker of the images of a saved project (tools/gen_ui_scenarios.py --check-upright).
     private CheckResult ImageUpright(string path, string full, int timeoutMs)
     {
         var arguments = new List<string> { Path.Combine("tools", "gen_ui_scenarios.py"), "--check-upright", full };
@@ -674,7 +674,7 @@ internal sealed class UiTestFiles
             return CheckResult.Expected(path, "python to run the independent checker", e.Message);
         }
         if (status == 0)
-            return CheckResult.Pass(path + " holds upright pictures and no metadata");
+            return CheckResult.Pass(path + " holds upright images and no metadata");
         return CheckResult.Expected(path, "exit status 0 of gen_ui_scenarios.py --check-upright",
                                     "status " + status + ": " + Summarize(output));
     }

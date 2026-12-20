@@ -6,7 +6,7 @@ Measured on 2026-12-12 on commit 4c7ae2d8 of master. The branch `feat/nails-page
 
 A slider step redraws the stage in at most 100 ms on a preview of at most 512 pixels on the longer side (plan.md, Performance Goals, and research.md R5).
 
-The benchmark measures the core part of a slider step: `loomora_image_adjust` and `loomora_image_crop_rotate` on the 512 pixel copy. The thumbnail step makes that copy once per picture, so it is not part of a slider step. It is reported for information.
+The benchmark measures the core part of a slider step: `loomora_image_adjust` and `loomora_image_crop_rotate` on the 512 pixel copy. The thumbnail step makes that copy once per image, so it is not part of a slider step. It is reported for information.
 
 **Result: goal met.** The two steps of a slider step take 22.844 ms together at the median, about 23 % of the 100 ms budget.
 
@@ -29,7 +29,7 @@ The build had no compiler warning.
 
 ## Input
 
-A fixed 4096 by 4096 pixel RGBA picture. The preview copy has a longest side of 512 pixels.
+A fixed 4096 by 4096 pixel RGBA image. The preview copy has a longest side of 512 pixels.
 
 - Adjust: brightness 10, contrast 20, gamma 1.2, blur 2 pixels, threshold 128, grayscale and threshold on.
 - Crop and rotate: rotation 30 degrees, circle mask, whole rotated canvas (crop 0, 0, 0, 0).
@@ -40,7 +40,7 @@ Median of 20 timed runs per step. Each step is timed around its C API call only.
 
 | Step | Median (ms) |
 |------|-------------|
-| `loomora_image_thumbnail`, 4096 to 512 pixels (once per picture) | 23.812 |
+| `loomora_image_thumbnail`, 4096 to 512 pixels (once per image) | 23.812 |
 | `loomora_image_adjust` on the 512 pixel copy (slider step) | 19.475 |
 | `loomora_image_crop_rotate` on the 512 pixel copy (slider step) | 3.369 |
 

@@ -68,7 +68,7 @@
 
                 <!-- The list of spools. A click on a row opens its editor, and its "..." menu has Edit and Delete. Add spool opens an empty editor. -->
                 <StackPanel x:Name="ListPanel" Spacing="24">
-                    <!-- What a spool is for: a short text beside its picture. The picture keeps a light stage in both themes. -->
+                    <!-- What a spool is for: a short text beside its image. The image keeps a light stage in both themes. -->
                     <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />

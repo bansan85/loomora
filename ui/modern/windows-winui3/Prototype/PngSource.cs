@@ -1,6 +1,6 @@
-// The picture of a PNG held in memory, for an Image of a list row. The BitmapImage is returned at once and decodes
+// The image of a PNG held in memory, for an Image of a list row. The BitmapImage is returned at once and decodes
 // the bytes in the background; it must be created on the UI thread (a binding does). A PNG that cannot be decoded
-// leaves the picture empty: the row keeps its placeholder behind it.
+// leaves the image empty: the row keeps its placeholder behind it.
 using System;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
@@ -29,7 +29,7 @@ internal static class PngSource
         }
         catch (Exception)
         {
-            // not a picture: left empty
+            // not an image: left empty
         }
     }
 }

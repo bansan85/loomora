@@ -21,14 +21,14 @@ A nailing area is the area that receives the nails of a fill. It belongs to one 
 
 ## Composition
 
-A composition is one nail set: a name, a nailing area, at most one picture with its edits, and the settings of one fill.
+A composition is one nail set: a name, a nailing area, at most one image with its edits, and the settings of one fill.
 
 | Field | Source in the file (`compute.schema.json`, `compositions`) | UI control | Rule |
 |---|---|---|---|
 | name | `name` | Name field on Source (spec FR-022) | Required before Generate (FR-023). At most 256 characters. Unique in the project (R6). |
 | frame | `frame` | Support dropdown | The support of the project |
 | layout | `layout` | Nailing area dropdown | The new nailing area, or a stored nailing area of the support |
-| image | `image` | Image dropdown | None (no member), or an imported picture |
+| image | `image` | Image dropdown | None (no member), or an imported image |
 | rotation | `geometry.rotation` | Rotation slider | -180 to 180 degrees (FR-011) |
 | flip horizontal, vertical | `geometry.flip_horizontal`, `geometry.flip_vertical` | Mirror toggles | Boolean |
 | size | `geometry.zoom` (to confirm, research R9) | Size slider | 10 to 300 percent, default 100 |
@@ -52,12 +52,12 @@ A composition is one nail set: a name, a nailing area, at most one picture with 
 
 ## Image
 
-An imported picture. The UI reads its name and its type from the Images page. The Nails page does not edit it (spec FR-006).
+An imported image. The UI reads its name and its type from the Images page. The Nails page does not edit it (spec FR-006).
 
 | Field | Use on this page |
 |---|---|
 | name | Image dropdown label |
-| type (`photograph` or `solid_shapes`) | Sub line of the dropdown, and the fills that the picture allows (spec 011, FR-007) |
+| type (`photograph` or `solid_shapes`) | Sub line of the dropdown, and the fills that the image allows (spec 011, FR-007) |
 | thumbnail | Dropdown thumbnail (research R3) |
 
 ## Fill settings
@@ -73,5 +73,5 @@ Each fill adds only its own parameters. Other parameters keep their stored value
 ## Validation summary
 
 - A composition is saved only when its name is not empty and not used by another composition of the project (FR-023, R6).
-- A fill that the picture does not allow is refused by the core with `jobs.fill_not_allowed` (spec 011, contract `nails-format.md`, section 2). The UI disables that fill before the core is asked.
+- A fill that the image does not allow is refused by the core with `jobs.fill_not_allowed` (spec 011, contract `nails-format.md`, section 2). The UI disables that fill before the core is asked.
 - Each numeric control shows the range that the core gives. The UI does not hold its own range rule except for the slider ranges of the design.

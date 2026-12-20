@@ -69,7 +69,7 @@
              + opens the shape picker of a new 2D support. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <!-- What a support is for: a short text beside its picture. The picture keeps a light stage in both themes,
+                <!-- What a support is for: a short text beside its image. The image keeps a light stage in both themes,
                      so that the black heart and string stay readable on a dark background. -->
                 <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
                     <Grid.ColumnDefinitions>
