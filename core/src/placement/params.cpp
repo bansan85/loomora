@@ -158,12 +158,12 @@ std::uint64_t seed_in(const Value &v, const std::string &path) {
 } // namespace
 
 bool contours_on(const Params &params) {
-    if (!params.has_picture_type || params.picture_type != kSolidShapes)
+    if (!params.has_image_type || params.image_type != kSolidShapes)
         return false;
     return !params.has_contours || params.contours; // absent on a solid shape means yes (ADR 0036)
 }
 
-bool needs_picture(const Params &params) {
+bool needs_image(const Params &params) {
     if (params.placement == kMesh)
         return contours_on(params); // without contours the mesh is the nailing-area-only grid
     return params.placement != kOutline;
@@ -209,14 +209,15 @@ Params parse_params(const char *json, std::size_t len) {
     // nor refused (FR-013).
     p.targets = nailing_areas_of(p.placement);
 
-    // The picture type (spec 008, FR-002): solid_shapes or photograph. It is checked for every placement when present,
-    // and required for edge, the placement of the singular points (the picture of edge is required as well).
-    static const char *const kPictureTypes[] = {"solid_shapes", "photograph", nullptr};
-    if (const Value *picture_type = optional(doc, "picture_type")) {
-        p.has_picture_type = true;
-        p.picture_type = static_cast<PictureType>(token_in(*picture_type, "picture_type", kPictureTypes));
+    // The image type (spec 008, FR-002): solid_shapes or photograph. It is checked for every
+    // placement when present, and required for edge, the placement of the singular points (the
+    // image of edge is required as well).
+    static const char *const kImageTypes[] = {"solid_shapes", "photograph", nullptr};
+    if (const Value *image_type = optional(doc, "image_type")) {
+        p.has_image_type = true;
+        p.image_type = static_cast<ImageType>(token_in(*image_type, "image_type", kImageTypes));
     } else if (p.placement == kEdge) {
-        refuse("params.missing", "picture_type", "is required for edge");
+        refuse("params.missing", "image_type", "is required for edge");
     }
 
     if (p.placement == kEdge) {
@@ -260,18 +261,19 @@ Params parse_params(const char *json, std::size_t len) {
             p.has_contours = true;
             p.contours = contours->GetBool();
         }
-        // Yes needs the picture type to tell a solid shape from a photograph: a photograph is refused (owner decision).
+        // Yes needs the image type to tell a solid shape from a photograph: a photograph is refused
+        // (owner decision).
         if (p.has_contours && p.contours) {
-            if (!p.has_picture_type)
-                refuse("params.missing", "picture_type", "is required for mesh.contours");
-            if (p.picture_type != kSolidShapes)
-                refuse("params.value", "mesh.contours", "solid shape picture required");
+            if (!p.has_image_type)
+                refuse("params.missing", "image_type", "is required for mesh.contours");
+            if (p.image_type != kSolidShapes)
+                refuse("params.value", "mesh.contours", "solid shape image required");
         }
     }
 
-    // A picture is required by edge, density and a mesh with contours, and optional for the outline
+    // An image is required by edge, density and a mesh with contours, and optional for the outline
     // and the nailing-area-only grid (data-model.md section 1, spec 011 FR-007).
-    if (needs_picture(p) && !p.has_image)
+    if (needs_image(p) && !p.has_image)
         refuse("params.missing", "image", "is required for edge, density and mesh");
 
     p.count = static_cast<std::uint32_t>(

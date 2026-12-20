@@ -23,21 +23,21 @@ namespace placement {
 // floored: a white cell keeps rho = 0 and is never drawn by the sampling of the methods.
 constexpr double kDensityFloor = 0.02;
 
-// The density field on the working grid of a picture.
+// The density field on the working grid of an image.
 struct DensityField {
     std::uint32_t width;     // columns of the working grid
     std::uint32_t height;    // rows of the working grid
     std::vector<double> rho; // width times height values, row-major, row 0 at the top
-    // True when the field has no variation (its minimum equals its maximum: a flat picture, at any density).
-    // The report gives no_detail. rho keeps its values, except in the all-zero case (a white picture at
-    // 100 %): rho is then set to 1 everywhere.
+    // True when the field has no variation (its minimum equals its maximum: a flat image, at any
+    // density). The report gives no_detail. rho keeps its values, except in the all-zero case (a
+    // white image at 100 %): rho is then set to 1 everywhere.
     bool no_detail;
 };
 
-// The density field of a valid picture (is_valid_raster) at density_percent, from 0 to 100. The
-// picture is reduced to its working grid by working_grid (the box rule of R7). At 0 % rho is 1 for
+// The density field of a valid image (is_valid_raster) at density_percent, from 0 to 100. The
+// image is reduced to its working grid by working_grid (the box rule of R7). At 0 % rho is 1 for
 // every cell; at 100 % rho is the darkness of the cell.
-DensityField density_field(const Raster &picture, double density_percent);
+DensityField density_field(const Raster &image, double density_percent);
 
 // The value of rho used for a radius: rho, floored at kDensityFloor.
 double density_for_radius(double rho);
@@ -160,7 +160,7 @@ struct ContourPlacement {
 // area. Each nail is kept when hooks.accepts takes it, in generation order (one attempt per nail
 // left after the cap). The ratios are computed from integer micrometres (a ratio of two lengths is
 // a number of spacings); the masses, the means and the shares are doubles, with + - * / only.
-//   field: rho on the working grid of the picture.
+//   field: rho on the working grid of the image.
 //   frame: the frame box the grid covers, in millimetres.
 //   d_min_um: the minimum distance between two nails of the run, in micrometres (at least 1).
 //   count: the nails requested for the whole density placement, contours and interior together.

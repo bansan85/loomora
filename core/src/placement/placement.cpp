@@ -102,14 +102,14 @@ double interior_mean_rho(const DensityField &field, const Geometry &support) {
 // The density placement (T051; research R7): the selected contours take their nails at the
 // quantiles of rho, the count is shared between them and the interior by expected count, and the
 // interior nails are placed by the chosen method on the support minus the exclusion zones. Reason:
-// no_nailing_area when no nailing area can take nails, no_detail for a picture with no variation (a
-// flat picture), no_room when the interior has no room or a nailing area is out of mass,
+// no_nailing_area when no nailing area can take nails, no_detail for an image with no variation (a
+// flat image), no_room when the interior has no room or a nailing area is out of mass,
 // min_distance otherwise (a contour cap or a refused site).
 Reason place_density(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
-    // The outline, the exclusions and the frame of the picture at the composition offset (research D7); the picture
-    // itself is the one of the context.
+    // The outline, the exclusions and the frame of the image at the composition offset (research
+    // D7); the image itself is the one of the context.
     const Geometry support = geometry_at_offset(geometry, params);
 
     std::vector<const std::vector<Point> *> selected;
@@ -185,8 +185,8 @@ Reason place_density(Context &ctx) {
         interior_end = result.end;
     }
 
-    // A picture with no variation (a flat picture, or a white one at 100 %): rho is uniform and the nails are
-    // spread evenly (research R7).
+    // An image with no variation (a flat image, or a white one at 100 %): rho is uniform and the
+    // nails are spread evenly (research R7).
     if (field.no_detail)
         return kNoDetail;
     if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
@@ -419,14 +419,14 @@ nailing_area_parts(const std::vector<Point> &polygon,
     return out;
 }
 
-// The singular points of the picture (spec 008, US1 and US2; research R2 to R4, R9, R10), chosen by
-// the picture type of params (picture_type, FR-002): a Solid shapes picture gives the sharp corners
+// The singular points of the image (spec 008, US1 and US2; research R2 to R4, R9, R10), chosen by
+// the image type of params (image_type, FR-002): a Solid shapes image gives the sharp corners
 // and the curvature extrema of its outline (research R2); a Photograph gives the corners of its
-// edge map (research R3), and its fill outline is the picture at edge.black_white_threshold (Otsu
+// edge map (research R3), and its fill outline is the image at edge.black_white_threshold (Otsu
 // when absent, research R10). The candidates kept inside the layout are selected by strength with
 // the minimum distance. The nails still missing are spread along the outline of the shape by equal
-// arc length (FR-007a), on the same minimum distance. Reason: no_singular when the picture has no
-// singular point and no shape outline (a uniform picture), outside_nailing_area when a candidate
+// arc length (FR-007a), on the same minimum distance. Reason: no_singular when the image has no
+// singular point and no shape outline (a uniform image), outside_nailing_area when a candidate
 // lies outside the layout, min_distance when a candidate or a fill nail is refused by the minimum
 // distance, no_room otherwise.
 Reason place_singular(Context &ctx) {
@@ -436,9 +436,9 @@ Reason place_singular(Context &ctx) {
         return kNoSingular;
     // The outline (clipped to the nailing area of the layout), the exclusions and the frame at the
     // composition offset, as the other placements take them (research D7, geometry_at_offset); the
-    // picture is the one of the geometry given.
+    // image is the one of the geometry given.
     const Geometry support = geometry_at_offset(geometry, params);
-    const bool photograph = params.picture_type == kPhotograph;
+    const bool photograph = params.image_type == kPhotograph;
     const std::uint32_t fill_threshold = params.has_black_white_threshold
                                              ? params.black_white_threshold
                                              : otsu_threshold(geometry.raster.luma);
@@ -459,8 +459,9 @@ Reason place_singular(Context &ctx) {
     if (min_um < 1)
         min_um = 1;
 
-    // The candidates of the picture type (FR-002): the edge map of the chosen detector for a Photograph (the thresholds
-    // are used by Canny only), the outlines of the flat shapes otherwise.
+    // The candidates of the image type (FR-002): the edge map of the chosen detector for a
+    // Photograph (the thresholds are used by Canny only), the outlines of the flat shapes
+    // otherwise.
     const std::vector<SingularPoint> candidates =
         photograph ? photograph_singular_candidates(
                          geometry.raster, edge_map(geometry.raster, params.detector, params.low_threshold,
@@ -490,9 +491,10 @@ Reason place_singular(Context &ctx) {
     }
     const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
 
-    // The outline fill (FR-007a, research R9): the missing nails are shared between the closed loops of the fill (an open
-    // chain on the picture border is closed along the border) by length, and each loop spreads its share between the nails
-    // already placed (fill_positions). A pass that leaves nails missing is followed by another, which fills the gaps.
+    // The outline fill (FR-007a, research R9): the missing nails are shared between the closed
+    // loops of the fill (an open chain on the image border is closed along the border) by length,
+    // and each loop spreads its share between the nails already placed (fill_positions). A pass
+    // that leaves nails missing is followed by another, which fills the gaps.
     std::uint32_t outline_count = 0;
     const std::vector<Outline> fills = closed_fill_outlines(outlines, frame.columns, frame.rows);
     std::vector<std::vector<Point> > contours;
@@ -683,7 +685,7 @@ MethodFn method_of(Placement placement) {
     case kOutline:
         return place_outline; // T036 (Phase 3): outline placement, outline.cpp
     case kEdge:
-        return place_singular; // spec 008: singular points of the picture, place_singular above
+        return place_singular; // spec 008: singular points of the image, place_singular above
     case kDensity:
         return place_density; // T051 (Phase 4): density placement, place_density above
     case kMesh:

@@ -313,7 +313,7 @@ const char *refusal_text(RefusalCode code) {
     case RefusalCode::kGpuEngine:
         return "vector runs on the CPU only.";
     case RefusalCode::kNotSolidShapes:
-        return "the picture is not solid shapes.";
+        return "the image is not solid shapes.";
     case RefusalCode::kNoSolidShape:
         return "no solid shape lies in the layout.";
     case RefusalCode::kNoNailInShape:
@@ -559,7 +559,7 @@ const double kMaxMotifNails = 4.0 * static_cast<double>(kMaxCount);
 
 // Contact with the outline: a point within this many micrometres of a side counts as on it (R-13).
 const double kOutlineToleranceUm = 1.0;
-// The margin added to the spacing around the box of a picture with several outer rings, for the
+// The margin added to the spacing around the box of an image with several outer rings, for the
 // layout box of the triangulation, so that no ring comes within a micrometre of it.
 const double kTriangulationMarginUm = 1000.0;
 
@@ -618,11 +618,11 @@ bool cycle_ok(const std::vector<Point> &cycle) {
     return true;
 }
 
-// The rings of a picture in micrometres: every outer ring first, in their order, then every hole in
+// The rings of an image in micrometres: every outer ring first, in their order, then every hole in
 // its order. `outer_count` is the number of outer rings, so cycles[0 .. outer_count - 1] are the
 // outer rings and the others are the holes.
-struct Picture {
-    Picture() : outer_count(0) {}
+struct Image {
+    Image() : outer_count(0) {}
     std::vector<Cycle> cycles;
     std::size_t outer_count;
 };
@@ -638,7 +638,7 @@ Cycle cycle_um(const std::vector<Point> &ring) {
 
 // The rings of a shape in micrometres. False when there is no outer ring, or when an outer ring or
 // a hole is not usable.
-bool picture_of(const SolidShape &shape, Picture &picture) {
+bool image_of(const SolidShape &shape, Image &image) {
     if (shape.outers.empty())
         return false;
     for (std::size_t o = 0; o < shape.outers.size(); ++o) {
@@ -649,21 +649,21 @@ bool picture_of(const SolidShape &shape, Picture &picture) {
         if (!cycle_ok(shape.holes[h]))
             return false;
     }
-    picture.cycles.clear();
+    image.cycles.clear();
     for (std::size_t o = 0; o < shape.outers.size(); ++o)
-        picture.cycles.push_back(cycle_um(shape.outers[o]));
+        image.cycles.push_back(cycle_um(shape.outers[o]));
     for (std::size_t h = 0; h < shape.holes.size(); ++h)
-        picture.cycles.push_back(cycle_um(shape.holes[h]));
-    picture.outer_count = shape.outers.size();
+        image.cycles.push_back(cycle_um(shape.holes[h]));
+    image.outer_count = shape.outers.size();
     return true;
 }
 
-// The bounding box of the outer rings of a picture.
-Box outer_box_of(const Picture &picture) {
-    Box box = {picture.cycles[0][0].x, picture.cycles[0][0].y, picture.cycles[0][0].x,
-               picture.cycles[0][0].y};
-    for (std::size_t c = 0; c < picture.outer_count; ++c) {
-        const Cycle &cycle = picture.cycles[c];
+// The bounding box of the outer rings of an image.
+Box outer_box_of(const Image &image) {
+    Box box = {image.cycles[0][0].x, image.cycles[0][0].y, image.cycles[0][0].x,
+               image.cycles[0][0].y};
+    for (std::size_t c = 0; c < image.outer_count; ++c) {
+        const Cycle &cycle = image.cycles[c];
         for (std::size_t i = 0; i < cycle.size(); ++i) {
             box.min_x = std::min(box.min_x, cycle[i].x);
             box.min_y = std::min(box.min_y, cycle[i].y);
@@ -674,12 +674,12 @@ Box outer_box_of(const Picture &picture) {
     return box;
 }
 
-// True when a point lies inside the picture by the even-odd rule over all its rings, outer rings and
+// True when a point lies inside the image by the even-odd rule over all its rings, outer rings and
 // holes together.
-bool inside_picture(const Picture &picture, double x, double y) {
+bool inside_image(const Image &image, double x, double y) {
     bool inside = false;
-    for (std::size_t c = 0; c < picture.cycles.size(); ++c) {
-        if (point_in_polygon(x, y, picture.cycles[c]))
+    for (std::size_t c = 0; c < image.cycles.size(); ++c) {
+        if (point_in_polygon(x, y, image.cycles[c]))
             inside = !inside;
     }
     return inside;
@@ -772,8 +772,8 @@ void add_side_crossings(double sa, double sb, double ta, double tb, double c, do
     }
 }
 
-bool place_hatching(const Picture &picture, const HatchingParams &params,
-                    std::int64_t min_distance_um, MotifPlacement &out, Refusal &refusal) {
+bool place_hatching(const Image &image, const HatchingParams &params, std::int64_t min_distance_um,
+                    MotifPlacement &out, Refusal &refusal) {
     double dx = 0.0;
     double dy = 0.0;
     line_direction(params.angle_deg, dx, dy);
@@ -781,7 +781,7 @@ bool place_hatching(const Picture &picture, const HatchingParams &params,
     const double ny = dx;
 
     // The bounding box of all the outer rings projected on the normal: width W and centre c (R-03).
-    const Box box = outer_box_of(picture);
+    const Box box = outer_box_of(image);
     const double corners[4][2] = {{box.min_x, box.min_y},
                                   {box.max_x, box.min_y},
                                   {box.max_x, box.max_y},
@@ -803,8 +803,8 @@ bool place_hatching(const Picture &picture, const HatchingParams &params,
     // The crossings of every line with every cycle, outer rings and holes together, in the order of
     // the cycles and of their sides. The rings do not overlap, so the even-odd rule pairs them.
     std::vector<std::vector<double> > crossings(lines);
-    for (std::size_t c = 0; c < picture.cycles.size(); ++c) {
-        const Cycle &cycle = picture.cycles[c];
+    for (std::size_t c = 0; c < image.cycles.size(); ++c) {
+        const Cycle &cycle = image.cycles[c];
         for (std::size_t i = 0; i < cycle.size(); ++i) {
             const Point &a = cycle[i];
             const Point &b = cycle[(i + 1) % cycle.size()];
@@ -948,11 +948,11 @@ std::vector<PointUm> loop_um(const Cycle &cycle, double spacing_um) {
     return loop;
 }
 
-bool place_triangulation(const Picture &picture, const TriangulationParams &params,
-                         MotifPlacement &out, Refusal &refusal) {
-    const std::vector<Cycle> &cycles = picture.cycles;
+bool place_triangulation(const Image &image, const TriangulationParams &params, MotifPlacement &out,
+                         Refusal &refusal) {
+    const std::vector<Cycle> &cycles = image.cycles;
     const double spacing = static_cast<double>(params.spacing_um);
-    const Box box = outer_box_of(picture);
+    const Box box = outer_box_of(image);
     const double width = box.max_x - box.min_x;
     const double height = box.max_y - box.min_y;
     double perimeter = 0.0;
@@ -969,15 +969,15 @@ bool place_triangulation(const Picture &picture, const TriangulationParams &para
 
     // The flat refinement. The existing delaunay_refine takes a density field only as an option:
     // with none it draws the Poisson points at the constant radius of the spacing over the whole
-    // frame, and the target size below is the same constant everywhere, so the picture is never
+    // frame, and the target size below is the same constant everywhere, so the image is never
     // read. The input is the outline with its nails already cut at the spacing, the minimum angle
     // stays at 20 degrees (fixed in delaunay_refine), and the seed is the fixed constant of R-14.
     // With one outer ring the outline is that ring and the holes are exclusion zones. With several
-    // outer rings the layout is the box of the picture, grown by a margin, and the rings of the
-    // picture (every outer ring and every hole) are the loops of the contour mode: one refinement
-    // over all of them, with the nails kept inside the picture by the even-odd rule.
+    // outer rings the layout is the box of the image, grown by a margin, and the rings of the
+    // image (every outer ring and every hole) are the loops of the contour mode: one refinement
+    // over all of them, with the nails kept inside the image by the even-odd rule.
     DelaunayInput input;
-    if (picture.outer_count == 1) {
+    if (image.outer_count == 1) {
         input.frame = FrameBox(width / kUmPerMm, height / kUmPerMm,
                                (box.min_x + box.max_x) / 2.0 / kUmPerMm,
                                (box.min_y + box.max_y) / 2.0 / kUmPerMm);
@@ -994,9 +994,9 @@ bool place_triangulation(const Picture &picture, const TriangulationParams &para
         input.contour_domain = true;
         for (std::size_t c = 0; c < cycles.size(); ++c)
             input.shape_loops.push_back(loop_um(cycles[c], spacing));
-        const Picture *whole = &picture;
+        const Image *whole = &image;
         input.shape_inside = [whole](const PointUm &p) -> bool {
-            return inside_picture(*whole, static_cast<double>(p.x), static_cast<double>(p.y));
+            return inside_image(*whole, static_cast<double>(p.x), static_cast<double>(p.y));
         };
     }
     input.spacing_um = params.spacing_um;
@@ -1033,34 +1033,34 @@ bool place_triangulation(const Picture &picture, const TriangulationParams &para
 
 // ---- Polygonal patterns (R-07) ----
 
-// The test of a lattice point against the picture: inside it (even-odd rule over every outer ring
+// The test of a lattice point against the image: inside it (even-odd rule over every outer ring
 // and every hole) or on an outline within 1 um.
 class ShapeTest {
 public:
-    explicit ShapeTest(const Picture &picture)
-        : cycles_(picture.cycles), picture_(picture), box_(outer_box_of(picture)) {}
+  explicit ShapeTest(const Image &image)
+      : cycles_(image.cycles), image_(image), box_(outer_box_of(image)) {}
 
-    bool fits(double x, double y) const {
-        if (x < box_.min_x - kOutlineToleranceUm || x > box_.max_x + kOutlineToleranceUm ||
-            y < box_.min_y - kOutlineToleranceUm || y > box_.max_y + kOutlineToleranceUm)
-            return false;
-        if (inside_picture(picture_, x, y))
-            return true;
-        for (std::size_t c = 0; c < cycles_.size(); ++c) {
-            const Cycle &cycle = cycles_[c];
-            for (std::size_t i = 0; i < cycle.size(); ++i) {
-                double along = 0.0;
-                if (distance_to_side(x, y, cycle[i], cycle[(i + 1) % cycle.size()], along) <=
-                    kOutlineToleranceUm)
-                    return true;
-            }
-        }
-        return false;
-    }
+  bool fits(double x, double y) const {
+      if (x < box_.min_x - kOutlineToleranceUm || x > box_.max_x + kOutlineToleranceUm ||
+          y < box_.min_y - kOutlineToleranceUm || y > box_.max_y + kOutlineToleranceUm)
+          return false;
+      if (inside_image(image_, x, y))
+          return true;
+      for (std::size_t c = 0; c < cycles_.size(); ++c) {
+          const Cycle &cycle = cycles_[c];
+          for (std::size_t i = 0; i < cycle.size(); ++i) {
+              double along = 0.0;
+              if (distance_to_side(x, y, cycle[i], cycle[(i + 1) % cycle.size()], along) <=
+                  kOutlineToleranceUm)
+                  return true;
+          }
+      }
+      return false;
+  }
 
 private:
     const std::vector<Cycle> &cycles_;
-    const Picture &picture_;
+    const Image &image_;
     Box box_;
 };
 
@@ -1184,10 +1184,10 @@ void build_honeycomb(const Box &box, double cx, double cy, double s, LatticeBuil
     }
 }
 
-bool place_polygonal(const Picture &picture, const PolygonalParams &params,
-                     MotifPlacement &out, Refusal &refusal) {
+bool place_polygonal(const Image &image, const PolygonalParams &params, MotifPlacement &out,
+                     Refusal &refusal) {
     const double s = static_cast<double>(params.cell_size_um);
-    const Box box = outer_box_of(picture);
+    const Box box = outer_box_of(image);
     const double cx = (box.min_x + box.max_x) / 2.0;
     const double cy = (box.min_y + box.max_y) / 2.0;
     const double columns = (box.max_x - box.min_x) / s + 3.0;
@@ -1211,7 +1211,7 @@ bool place_polygonal(const Picture &picture, const PolygonalParams &params,
     // An edge is kept when both ends and its middle lie in the shape or on its outline. The nails
     // are the ends of the kept edges, numbered in the order of the nodes.
     const std::vector<Nail> &nodes = lattice.nodes();
-    const ShapeTest shape(picture);
+    const ShapeTest shape(image);
     std::vector<signed char> fits(nodes.size(), 0); // 0 not known yet, 1 fits, 2 does not fit
     std::vector<bool> used(nodes.size(), false);
     std::vector<bool> kept(lattice.edges().size(), false);
@@ -1273,8 +1273,8 @@ bool place_polygonal(const Picture &picture, const PolygonalParams &params,
 
 bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_distance_um,
                  MotifPlacement &out, Refusal &refusal) {
-    Picture picture;
-    if (!picture_of(shape, picture))
+    Image image;
+    if (!image_of(shape, image))
         return refuse(refusal, RefusalCode::kNoSolidShape, "no solid shape lies in the layout");
     if (!check_min_distance(motif, min_distance_um, refusal))
         return false;
@@ -1283,13 +1283,13 @@ bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_d
     bool placed = false;
     switch (motif.pattern) {
     case MotifPattern::kHatching:
-        placed = place_hatching(picture, motif.hatching, min_distance_um, result, refusal);
+        placed = place_hatching(image, motif.hatching, min_distance_um, result, refusal);
         break;
     case MotifPattern::kTriangulation:
-        placed = place_triangulation(picture, motif.triangulation, result, refusal);
+        placed = place_triangulation(image, motif.triangulation, result, refusal);
         break;
     case MotifPattern::kPolygonalPatterns:
-        placed = place_polygonal(picture, motif.polygonal, result, refusal);
+        placed = place_polygonal(image, motif.polygonal, result, refusal);
         break;
     }
     if (!placed)
@@ -1302,8 +1302,8 @@ std::vector<CornerPoint> keep_corners(const std::vector<CornerPoint> &corners, c
                                       std::int64_t min_distance_um) {
     std::vector<CornerPoint> kept;
     for (std::size_t c = 0; c < corners.size(); ++c) {
-        // shortcut: every corner is compared with every end, O(corners x ends). A grid of the ends is the upgrade when a
-        // picture has thousands of corners.
+        // shortcut: every corner is compared with every end, O(corners x ends). A grid of the ends
+        // is the upgrade when an image has thousands of corners.
         bool near = false;
         for (std::size_t e = 0; e < ends.size() && !near; ++e)
             near = nearer_than(corners[c].x_um, corners[c].y_um, ends[e].x_um, ends[e].y_um, min_distance_um);

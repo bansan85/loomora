@@ -21,9 +21,9 @@ enum Placement { kOutline = 0, kEdge = 1, kDensity = 2, kMesh = 3 };
 enum Detector { kCanny = 0, kSobel = 1 };
 enum DensityMethod { kBlueNoise = 0, kVoronoiHalftoning = 1, kPoissonDiskSampling = 2 };
 enum MeshMethod { kAdaptiveGrid = 0, kDelaunayTriangulation = 1 };
-// The picture type of the singular-point placement (spec 008, FR-002): the type stored with the picture, sent by the
-// UI as picture_type. It decides the detection; nothing infers it from the raster.
-enum PictureType { kSolidShapes = 0, kPhotograph = 1 };
+// The image type of the singular-point placement (spec 008, FR-002): the type stored with the
+// image, sent by the UI as image_type. It decides the detection; nothing infers it from the raster.
+enum ImageType { kSolidShapes = 0, kPhotograph = 1 };
 
 // The target nailing areas of a placement (spec 008, FR-012). Filled by nailing_areas_of, never
 // read from the file.
@@ -37,14 +37,15 @@ struct Targets {
 struct Params {
     std::uint32_t frame;
     std::uint32_t layout;
-    bool has_image;      // false when the params have no picture id (see needs_picture)
+    bool has_image;      // false when the params have no image id (see needs_image)
     std::uint32_t image; // meaningful only when has_image
     Placement placement;
     Targets targets;
     std::string computed_name; // 1 to 256 bytes of UTF-8
 
-    bool has_picture_type;                       // true when picture_type is in params_json
-    PictureType picture_type;                    // edge required, mesh required with contours: solid_shapes or photograph (spec 008, FR-002)
+    bool has_image_type;  // true when image_type is in params_json
+    ImageType image_type; // edge required, mesh required with contours: solid_shapes or photograph
+                          // (spec 008, FR-002)
     Detector detector;                           // edge only
     std::uint32_t low_threshold;                 // edge only, 0 to 255
     std::uint32_t high_threshold;                // edge only, 0 to 255, at least low_threshold
@@ -75,13 +76,14 @@ struct Params {
 // from it.
 Targets nailing_areas_of(Placement placement);
 
-// True when the mesh takes the contours of the solid shape (ADR 0036): for a solid shape picture, unless mesh.contours is
-// given false; never for a photograph, or when the picture type is not in params_json. Only the mesh placement reads it.
+// True when the mesh takes the contours of the solid shape (ADR 0036): for a solid shape image,
+// unless mesh.contours is given false; never for a photograph, or when the image type is not in
+// params_json. Only the mesh placement reads it.
 bool contours_on(const Params &params);
 
-// True when the placement needs a picture: edge, density, and a mesh with contours (contours_on).
+// True when the placement needs an image: edge, density, and a mesh with contours (contours_on).
 // The outline and the mesh without contours (the nailing-area-only grid) run without one.
-bool needs_picture(const Params &params);
+bool needs_image(const Params &params);
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
 // Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and

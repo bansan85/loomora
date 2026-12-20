@@ -36,7 +36,7 @@ struct DelaunayInput {
     // the initial Poisson disk (rule R7), and the smallest edge of the refined triangulation
     // (research R8). At least 2.
     std::int64_t spacing_um;
-    // The density field at 100 % (rule R7) on the working grid of the picture. The initial points
+    // The density field at 100 % (rule R7) on the working grid of the image. The initial points
     // get the radius s * clamp(sqrt(rho_max / rho), 1, 4) and are drawn where rho > 0. NULL gives
     // the constant radius s and a uniform sampling of the frame. The field must outlive the call.
     const DensityField *density = NULL;

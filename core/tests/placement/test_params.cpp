@@ -56,8 +56,8 @@ std::string mesh(const std::string &method, const std::string &spacing) {
     return "{\"method\":\"" + method + "\",\"grid_spacing_mm\":" + spacing + "}";
 }
 
-// A valid compute_nails block with the layout parameters of data-model.md section 2, for `placement`.
-// The outline has no picture; the other placements have the picture with id 3.
+// A valid compute_nails block with the layout parameters of data-model.md section 2, for
+// `placement`. The outline has no image; the other placements have the image with id 3.
 Members valid(const std::string &placement) {
     Members m;
     m["frame"] = "1";
@@ -72,7 +72,7 @@ Members valid(const std::string &placement) {
         m["targets"] = targets(true, false, false);
     } else if (placement == "edge") {
         m["image"] = "3";
-        m["picture_type"] = "\"solid_shapes\"";
+        m["image_type"] = "\"solid_shapes\"";
         m["targets"] = targets(true, false, false);
         m["edge"] = edge("canny", "50", "150");
     } else if (placement == "density") {
@@ -182,18 +182,18 @@ TEST_CASE("params: seed is 16 lowercase hex digits and required", "[placement][p
 
 TEST_CASE("params: image is required for edge, density and a mesh with contours, optional otherwise",
           "[placement][params]") {
-    const char *const pictured[] = {"edge", "density"};
+    const char *const imaged[] = {"edge", "density"};
     for (std::size_t i = 0; i < 2; ++i) {
-        Members m = valid(pictured[i]);
+        Members m = valid(imaged[i]);
         m.erase("image");
         refused(text_of(m), "image");
     }
-    // A mesh takes the contours of a solid shape by default (ADR 0036): the picture is then required.
+    // A mesh takes the contours of a solid shape by default (ADR 0036): the image is then required.
     Members contours = valid("mesh");
-    contours["picture_type"] = "\"solid_shapes\"";
+    contours["image_type"] = "\"solid_shapes\"";
     contours.erase("image");
     refused(text_of(contours), "image");
-    // Without contours the mesh is the nailing-area-only grid, which needs no picture.
+    // Without contours the mesh is the nailing-area-only grid, which needs no image.
     Members grid = valid("mesh");
     grid.erase("image");
     accepted(text_of(grid));
@@ -435,7 +435,8 @@ TEST_CASE("params: edge.black_white_threshold is read when present, and absent m
     CHECK(high.has_black_white_threshold);
     CHECK(high.black_white_threshold == 255u);
 
-    // An older file has no member: the automatic threshold of the picture is used (computed by the core).
+    // An older file has no member: the automatic threshold of the image is used (computed by the
+    // core).
     m["edge"] = edge("canny", "50", "150");
     const Params absent = accepted(text_of(m));
     CHECK_FALSE(absent.has_black_white_threshold);
@@ -449,31 +450,33 @@ TEST_CASE("params: edge.black_white_threshold outside 0 to 255 is refused", "[pl
     refused(text_of(m), "edge.black_white_threshold");
 }
 
-TEST_CASE("params: picture_type is required for edge and is solid_shapes or photograph (spec 008, FR-002)",
-          "[placement][params]") {
+TEST_CASE(
+    "params: image_type is required for edge and is solid_shapes or photograph (spec 008, FR-002)",
+    "[placement][params]") {
     Members m = valid("edge");
-    m.erase("picture_type");
-    refused(text_of(m), "picture_type");
-    m["picture_type"] = "\"tiger\"";
-    refused(text_of(m), "picture_type");
-    m["picture_type"] = "\"Photograph\"";
-    refused(text_of(m), "picture_type");
-    m["picture_type"] = "3";
-    refused(text_of(m), "picture_type");
-    m["picture_type"] = "\"solid_shapes\"";
-    CHECK(accepted(text_of(m)).picture_type == kSolidShapes);
-    m["picture_type"] = "\"photograph\"";
-    CHECK(accepted(text_of(m)).picture_type == kPhotograph);
+    m.erase("image_type");
+    refused(text_of(m), "image_type");
+    m["image_type"] = "\"tiger\"";
+    refused(text_of(m), "image_type");
+    m["image_type"] = "\"Photograph\"";
+    refused(text_of(m), "image_type");
+    m["image_type"] = "3";
+    refused(text_of(m), "image_type");
+    m["image_type"] = "\"solid_shapes\"";
+    CHECK(accepted(text_of(m)).image_type == kSolidShapes);
+    m["image_type"] = "\"photograph\"";
+    CHECK(accepted(text_of(m)).image_type == kPhotograph);
 }
 
-TEST_CASE("params: picture_type is not needed by outline, density or mesh, and is checked when present",
-          "[placement][params]") {
+TEST_CASE(
+    "params: image_type is not needed by outline, density or mesh, and is checked when present",
+    "[placement][params]") {
     accepted(text_of(valid("outline")));
     accepted(text_of(valid("density")));
     accepted(text_of(valid("mesh")));
     Members density_typed = valid("density");
-    density_typed["picture_type"] = "\"tiger\"";
-    refused(text_of(density_typed), "picture_type");
+    density_typed["image_type"] = "\"tiger\"";
+    refused(text_of(density_typed), "image_type");
 }
 
 TEST_CASE("params: density method and percent from 0 to 100 are required with density", "[placement][params]") {
@@ -581,8 +584,9 @@ std::string outline_params(uint32_t frame, uint32_t layout, const std::string &o
     return text_of(m);
 }
 
-// Runs the outline placement of `params` on `editor`, with no picture: the square of 200 mm of test_c_api.cpp, from
-// -100 to 100 mm on both axes. Returns the nails of the result; the run must succeed.
+// Runs the outline placement of `params` on `editor`, with no image: the square of 200 mm of
+// test_c_api.cpp, from -100 to 100 mm on both axes. Returns the nails of the result; the run must
+// succeed.
 std::vector<loomora_nail> run_outline(const loomora_editor *editor, const std::string &params) {
     std::vector<loomora_point> outline;
     const double corners[4][2] = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
@@ -677,12 +681,13 @@ std::string mesh_contours(const std::string &method, const std::string &spacing,
 
 } // namespace
 
-// mesh.contours (ADR 0036, owner decision): an optional boolean of the mesh object. Absent on a solid shape picture means
-// yes; absent on a photograph, or with no picture type, means no and is never refused. yes on a photograph is refused.
+// mesh.contours (ADR 0036, owner decision): an optional boolean of the mesh object. Absent on a
+// solid shape image means yes; absent on a photograph, or with no image type, means no and is never
+// refused. yes on a photograph is refused.
 TEST_CASE("params: mesh.contours is an optional boolean, absent on a solid shape means yes",
           "[placement][params][contours]") {
     Members m = valid("mesh");
-    m["picture_type"] = "\"solid_shapes\"";
+    m["image_type"] = "\"solid_shapes\"";
     m["mesh"] = mesh("adaptive_grid", "10");
     const Params absent = accepted(text_of(m));
     CHECK_FALSE(absent.has_contours);
@@ -706,7 +711,7 @@ TEST_CASE("params: mesh.contours is an optional boolean, absent on a solid shape
 TEST_CASE("params: mesh.contours on a photograph is off when absent or false, and refused when true",
           "[placement][params][contours]") {
     Members m = valid("mesh");
-    m["picture_type"] = "\"photograph\"";
+    m["image_type"] = "\"photograph\"";
     m["mesh"] = mesh("adaptive_grid", "10");
     CHECK_FALSE(loomora::placement::contours_on(accepted(text_of(m))));
     m["mesh"] = mesh_contours("adaptive_grid", "10", "false");
@@ -715,11 +720,11 @@ TEST_CASE("params: mesh.contours on a photograph is off when absent or false, an
     refused(text_of(m), "mesh.contours");
 }
 
-TEST_CASE("params: mesh.contours true needs the picture type; absent without it is off",
+TEST_CASE("params: mesh.contours true needs the image type; absent without it is off",
           "[placement][params][contours]") {
-    Members m = valid("mesh"); // no picture_type: an older file
+    Members m = valid("mesh"); // no image_type: an older file
     m["mesh"] = mesh("adaptive_grid", "10");
     CHECK_FALSE(loomora::placement::contours_on(accepted(text_of(m))));
     m["mesh"] = mesh_contours("adaptive_grid", "10", "true");
-    refused(text_of(m), "picture_type");
+    refused(text_of(m), "image_type");
 }

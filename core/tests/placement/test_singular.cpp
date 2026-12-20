@@ -1,11 +1,11 @@
-// Nails at the singular points of the picture (spec 008, US1 to US4; research R2 to R10): the
+// Nails at the singular points of the image (spec 008, US1 to US4; research R2 to R10): the
 // placement "Along the singular points of the image" (kEdge) run through place(), the selection,
 // the binarisation and the Otsu default of singular.hpp, the default threshold of
 // loomora_placement.h, and the adjusted luminance of loomora_image.h. The fixtures are built in
-// code (no image file). The picture type is not inferred from the luminance raster: each fixture
-// sets picture_type in its params (FR-002, stored with the picture). The Solid fixtures use
+// code (no image file). The image type is not inferred from the luminance raster: each fixture
+// sets image_type in its params (FR-002, stored with the image). The Solid fixtures use
 // solid_shapes with the pure values 0 and 255; the Photograph fixtures use photograph with grey
-// levels (40, 100, 128, 200), and so does every grey picture, uniform ones included.
+// levels (40, 100, 128, 200), and so does every grey image, uniform ones included.
 //
 // Internal interface assumed by these tests (declared by the implementation, tasks T008 to T010,
 // T014, T017c):
@@ -172,8 +172,8 @@ std::vector<Point> cat_tips() {
     return tips;
 }
 
-// The picture of a shape at a raster side: inside_luma where the shape is, outside_luma elsewhere. The pixel
-// centres are sampled in frame millimetres (row 0 at the top, y up).
+// The image of a shape at a raster side: inside_luma where the shape is, outside_luma elsewhere.
+// The pixel centres are sampled in frame millimetres (row 0 at the top, y up).
 Raster raster_of(const Shape &inside, std::uint32_t side, std::uint8_t inside_luma, std::uint8_t outside_luma) {
     Raster raster = Raster();
     raster.width = side;
@@ -191,7 +191,7 @@ Raster raster_of(const Shape &inside, std::uint32_t side, std::uint8_t inside_lu
     return raster;
 }
 
-// The frame of kFrameMm around the picture, with a layout outline of half side layout_mm.
+// The frame of kFrameMm around the image, with a layout outline of half side layout_mm.
 Geometry geometry_of(const Raster &raster, double layout_mm) {
     Geometry g = Geometry();
     g.width_mm = kFrameMm;
@@ -204,16 +204,17 @@ Geometry geometry_of(const Raster &raster, double layout_mm) {
 }
 
 // Parameters of the singular-point placement: all three nailing areas (the nailing areas of kEdge),
-// the picture type given by the caller (picture_type of params_json), the Sobel detector, which the
+// the image type given by the caller (image_type of params_json), the Sobel detector, which the
 // Solid shapes do not use, and the Otsu threshold of the fill outline (no threshold member).
-Params singular_params(std::uint32_t count, placement::PictureType picture_type, double min_distance_mm = 1.0) {
+Params singular_params(std::uint32_t count, placement::ImageType image_type,
+                       double min_distance_mm = 1.0) {
     Params p = Params();
     p.frame = 1;
     p.layout = 1;
     p.has_image = true;
     p.image = 1;
     p.placement = placement::kEdge;
-    p.picture_type = picture_type;
+    p.image_type = image_type;
     p.targets.outer = true;
     p.targets.exclusions = true;
     p.targets.interior = true;
@@ -336,7 +337,7 @@ SingularPoint candidate(std::int64_t x_um, std::int64_t y_um, std::int64_t stren
     return p;
 }
 
-// A colour picture of grey levels: red, green, blue equal to the level, alpha 255.
+// A colour image of grey levels: red, green, blue equal to the level, alpha 255.
 std::vector<std::uint8_t> rgba_of_grey(const std::vector<std::uint8_t> &luma) {
     std::vector<std::uint8_t> rgba;
     for (std::size_t i = 0; i < luma.size(); ++i) {
@@ -364,7 +365,7 @@ TEST_CASE("singular: the strongest candidates are kept first", "[placement][sing
 }
 
 TEST_CASE("singular: ties go to the top (larger y) first, then by x", "[placement][singular]") {
-    // The layout y grows upwards: the top of the picture has the larger y_um.
+    // The layout y grows upwards: the top of the image has the larger y_um.
     const std::vector<SingularPoint> candidates = {candidate(5000, 2000, 7), candidate(0, 2000, 7),
                                                    candidate(9000, 1000, 7), candidate(0, 9000, 7)};
     const std::vector<SingularPoint> kept = placement::select_singular(candidates, 1, 4);
@@ -472,7 +473,8 @@ TEST_CASE("singular: a black cat gets a nail on each ear tip", "[placement][sing
     CHECK(every_nail_near_outline(result, shape, 0.75));
 }
 
-TEST_CASE("singular: a uniform picture gives no nail and the reason no_singular", "[placement][singular]") {
+TEST_CASE("singular: a uniform image gives no nail and the reason no_singular",
+          "[placement][singular]") {
     const Raster white = raster_of(box(-100, -100, 100, 100), kSolidSide, 255, 255);
     const Result solid = run(singular_params(10, placement::kSolidShapes), geometry_of(white, kLayoutMm));
     CHECK(solid.nails.empty());
@@ -602,11 +604,12 @@ TEST_CASE("singular: a disc has no corner, and its nails are spread along the di
     CHECK(largest_angular_gap(result, 0.0, 0.0) <= 2.0 * kPi / 5.0);
 }
 
-TEST_CASE("singular: the luminance of a colour picture and of its grey twin give the same nails",
+TEST_CASE("singular: the luminance of a colour image and of its grey twin give the same nails",
           "[placement][singular]") {
     const Shape shape = box(-6, -6, 6, 6);
     const Raster grey = raster_of(shape, kPhotoSide, 200, 40);
-    // A colour picture whose adjusted luminance is the grey level: (G + 10, G, G - 29) has the Rec. 709 luma G.
+    // A colour image whose adjusted luminance is the grey level: (G + 10, G, G - 29) has the Rec.
+    // 709 luma G.
     std::vector<std::uint8_t> colour(static_cast<std::size_t>(kPhotoSide) * kPhotoSide * 4, 255);
     for (std::size_t i = 0; i < grey.luma.size(); ++i) {
         const int g = grey.luma[i];
@@ -798,8 +801,9 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
     }
 }
 
-TEST_CASE("singular: a disc cut by the picture border is filled along the border too (FR-007a, FR-002b)",
-          "[placement][singular]") {
+TEST_CASE(
+    "singular: a disc cut by the image border is filled along the border too (FR-007a, FR-002b)",
+    "[placement][singular]") {
     // The disc is centred on the top edge: its outline is an open chain ending on the border. The fill closes it along
     // the border, so the 40 nails spread over the loop include nails on the top edge.
     const Shape shape = disc(0.0, kFrameMm / 2.0, 8.0);

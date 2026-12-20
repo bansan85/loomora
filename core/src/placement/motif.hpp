@@ -106,7 +106,7 @@ struct Graph {
     std::vector<GraphEdge> edges;
 };
 
-// The result of placing a motif on a picture. Contract: `nails` are ordered by index, the nails of
+// The result of placing a motif on an image. Contract: `nails` are ordered by index, the nails of
 // one hatching part come as a pair, `edges` are the candidate strings of the pattern between the
 // nails (hatching parts, lattice edges inside the shape, and for the triangulation the sides of the
 // outline cycles between two consecutive nails, the other triangulation edges come from the
@@ -120,11 +120,12 @@ struct MotifPlacement {
     std::size_t dropped_lines;
 };
 
-// A picture of solid shapes in millimetres, in the frame convention of geometry.hpp. Contract: each entry of
-// `outers` is the closed outline of one outer ring and each entry of `holes` is the closed outline of one hole,
-// all with the last vertex joined to the first. The picture is one whole: its bounding box is the box of every outer
-// ring, and the even-odd rule over all the rings (outer rings and holes together) decides what lies inside. The rings
-// do not overlap or cross each other. A picture with a single shape has one outer ring.
+// An image of solid shapes in millimetres, in the frame convention of geometry.hpp. Contract: each
+// entry of `outers` is the closed outline of one outer ring and each entry of `holes` is the closed
+// outline of one hole, all with the last vertex joined to the first. The image is one whole: its
+// bounding box is the box of every outer ring, and the even-odd rule over all the rings (outer
+// rings and holes together) decides what lies inside. The rings do not overlap or cross each other.
+// An image with a single shape has one outer ring.
 struct SolidShape {
     std::vector<std::vector<Point> > outers;
     std::vector<std::vector<Point> > holes;
@@ -134,22 +135,22 @@ struct SolidShape {
 // is closed, a code is never removed or renumbered, and its token (refusal_token) is stable for the
 // tests and the UI. The path module uses the same enum.
 enum class RefusalCode {
-    kGpuEngine,                // `gpu_engine`: the engine GPU is asked for a vector run
-    kNotSolidShapes,           // `not_solid_shapes`: the picture is a photograph
-    kNoSolidShape,             // `no_solid_shape`: the layout has no outline inside it
-    kNoNailInShape,            // `no_nail_in_shape`: no nail of the layout lies in the shape
-    kPatternNotVector,         // `pattern_not_vector`: fill_pattern is `none`
-    kParameterOutOfRange,      // `parameter_out_of_range`: a value is outside its range
-    kTooManyDecimals,          // `too_many_decimals`: a value has more than 3 decimals
-    kForeignMember,            // `foreign_member`: a member of another pattern or an unknown one
-    kStepBelowStringDiameter,  // `step_below_string_diameter` (V1)
-    kCellBelowMinDistance,     // `cell_below_min_distance` (V2)
-    kNailCapExceeded,          // `nail_cap_exceeded` (V3)
-    kNoStringFits,             // `no_string_fits` (V4)
-    kParameterMismatch,        // `parameter_mismatch` (V5)
-    kMotifOfOtherPattern,      // `motif_of_other_pattern` (V5b)
-    kStartNailMissing,         // `start_nail_missing` (V6)
-    kUnknownToken,             // `unknown_token`: a token is not in its list
+    kGpuEngine,               // `gpu_engine`: the engine GPU is asked for a vector run
+    kNotSolidShapes,          // `not_solid_shapes`: the image is a photograph
+    kNoSolidShape,            // `no_solid_shape`: the layout has no outline inside it
+    kNoNailInShape,           // `no_nail_in_shape`: no nail of the layout lies in the shape
+    kPatternNotVector,        // `pattern_not_vector`: fill_pattern is `none`
+    kParameterOutOfRange,     // `parameter_out_of_range`: a value is outside its range
+    kTooManyDecimals,         // `too_many_decimals`: a value has more than 3 decimals
+    kForeignMember,           // `foreign_member`: a member of another pattern or an unknown one
+    kStepBelowStringDiameter, // `step_below_string_diameter` (V1)
+    kCellBelowMinDistance,    // `cell_below_min_distance` (V2)
+    kNailCapExceeded,         // `nail_cap_exceeded` (V3)
+    kNoStringFits,            // `no_string_fits` (V4)
+    kParameterMismatch,       // `parameter_mismatch` (V5)
+    kMotifOfOtherPattern,     // `motif_of_other_pattern` (V5b)
+    kStartNailMissing,        // `start_nail_missing` (V6)
+    kUnknownToken,            // `unknown_token`: a token is not in its list
 };
 
 // The reason of no_nail_in_shape, shared by the vector run (path/job.cpp) and the motif fill. The text of
@@ -175,40 +176,44 @@ const char *refusal_text(RefusalCode code);
 
 // ---- Placement of a motif (spec 010, research R-03 to R-07, R-13, R-14) ----
 
-// Places the nails of a motif on a picture of solid shapes, in integer micrometres of the layout frame. The
-// placement is made on the picture as a whole: one bounding box over every outer ring, one hatching family, one
-// lattice centred on that box, and one triangulation, never one placement per shape.
-// `min_distance_um` is the layout minimum distance. The pattern decides the result:
-//   hatching: parallel lines at `angle_deg` and `step_um`, centred on the bounding box of all the outer
-//     rings. Each inside interval of a line, cut by every outer ring and by every hole (even-odd rule
-//     with the half-open crossing rule), is one part: two nails and one edge. A part shorter than
-//     `min_distance_um` is left out and counted in `dropped_lines`.
-//   triangulation: nails at `spacing_um` along each outline cycle (every outer ring and every hole, every
-//     corner included) and Poisson-disk nails inside at the same spacing, refined by Triangle (minimum angle 20
-//     degrees). The density is flat and the picture is not read. The seed is a fixed constant,
-//     never the project `seed`.
+// Places the nails of a motif on an image of solid shapes, in integer micrometres of the layout
+// frame. The placement is made on the image as a whole: one bounding box over every outer ring, one
+// hatching family, one lattice centred on that box, and one triangulation, never one placement per
+// shape. `min_distance_um` is the layout minimum distance. The pattern decides the result:
+//   hatching: parallel lines at `angle_deg` and `step_um`, centred on the bounding box of all the
+//   outer
+//     rings. Each inside interval of a line, cut by every outer ring and by every hole (even-odd
+//     rule with the half-open crossing rule), is one part: two nails and one edge. A part shorter
+//     than `min_distance_um` is left out and counted in `dropped_lines`.
+//   triangulation: nails at `spacing_um` along each outline cycle (every outer ring and every hole,
+//   every
+//     corner included) and Poisson-disk nails inside at the same spacing, refined by Triangle
+//     (minimum angle 20 degrees). The density is flat and the image is not read. The seed is a
+//     fixed constant, never the project `seed`.
 //   polygonal_patterns: a lattice of squares, diamonds or honeycomb centred on the bounding box of
-//     all the outer rings. An edge is kept when both its ends and its middle lie inside the picture
-//     (even-odd rule over all the rings) or on an outline (1 um). The nails are the ends of the kept edges.
+//     all the outer rings. An edge is kept when both its ends and its middle lie inside the image
+//     (even-odd rule over all the rings) or on an outline (1 um). The nails are the ends of the
+//     kept edges.
 // Contract: pure and deterministic, the same input gives the same nails and edges in the same
 // order. The rules V2 (the motif value against `min_distance_um`) and V4 (nothing fits the shape)
 // are checked here. V1 (spool string diameter) and V3 (nail cap) need values this function does
 // not get, so the caller checks them with check_string_diameter and check_nail_cap. A motif that
-// would need more than 400000 nails is refused with `nail_cap_exceeded` before it is computed. A
-// picture without an outer ring, with an outer ring or a hole of fewer than 3 vertices, or with a
-// coordinate beyond 1000000 mm is refused with `no_solid_shape`. Returns true and sets `out` on success. Returns false and sets `refusal` on
-// failure, and leaves `out` unchanged.
+// would need more than 400000 nails is refused with `nail_cap_exceeded` before it is computed. An
+// image without an outer ring, with an outer ring or a hole of fewer than 3 vertices, or with a
+// coordinate beyond 1000000 mm is refused with `no_solid_shape`. Returns true and sets `out` on
+// success. Returns false and sets `refusal` on failure, and leaves `out` unchanged.
 bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_distance_um,
                  MotifPlacement &out, Refusal &refusal);
 
-// The side of a picture contour that a corner lies on: an outer ring (its nail is a boundary nail) or a hole (its nail is
-// an exclusion_boundary nail).
+// The side of an image contour that a corner lies on: an outer ring (its nail is a boundary nail)
+// or a hole (its nail is an exclusion_boundary nail).
 enum class ContourSide {
     kOuter,
     kHole,
 };
 
-// A sharp corner of the picture contours in integer micrometres of the layout frame (spec 010, corner nails).
+// A sharp corner of the image contours in integer micrometres of the layout frame (spec 010, corner
+// nails).
 struct CornerPoint {
     std::int64_t x_um;
     std::int64_t y_um;

@@ -50,9 +50,9 @@ struct PlacedNail {
 };
 
 // The frame the placement works on, in millimetres, frame convention: the bounding box (width_mm by
-// height_mm, centred on (centre_x_mm, centre_y_mm): the origin for a layout with no composition offset),
-// the outline, the exclusion polygons, and the adjusted luminance raster (width 0 when the placement uses
-// no picture).
+// height_mm, centred on (centre_x_mm, centre_y_mm): the origin for a layout with no composition
+// offset), the outline, the exclusion polygons, and the adjusted luminance raster (width 0 when the
+// placement uses no image).
 struct Geometry {
     double width_mm = 0.0;
     double height_mm = 0.0;
@@ -179,10 +179,11 @@ struct Result {
 // The method of a placement, or NULL when that method is not implemented yet.
 MethodFn method_of(Placement placement);
 
-// The geometry of the layout at its composition offset (research D7): the outline and the exclusion polygons
-// moved by minus the offset, and the centre of the frame at minus the offset, so the nails of a placement are
-// stored relative to the support centre and the picture is mapped on the moved frame. The raster is not copied:
-// the result has an empty raster, and the caller keeps the picture of the geometry it gives.
+// The geometry of the layout at its composition offset (research D7): the outline and the exclusion
+// polygons moved by minus the offset, and the centre of the frame at minus the offset, so the nails
+// of a placement are stored relative to the support centre and the image is mapped on the moved
+// frame. The raster is not copied: the result has an empty raster, and the caller keeps the image
+// of the geometry it gives.
 Geometry geometry_at_offset(const Geometry &geometry, const Params &params);
 
 // Runs `method` for the parameters and the geometry, with the progress callback (research R10). A

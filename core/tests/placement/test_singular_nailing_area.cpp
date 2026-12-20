@@ -1,7 +1,7 @@
-// Nails along the singular points of a solid picture ("Along the singular points of the image",
-// edge with picture_type solid_shapes) inside a shape nailing area. The nailing area comes from
+// Nails along the singular points of a solid image ("Along the singular points of the image",
+// edge with image_type solid_shapes) inside a shape nailing area. The nailing area comes from
 // params_json as the UI sends it: the shape outline is written in its own convention, y downwards
-// (shape.hpp), and the placement frame has y up (geometry.hpp). The picture and the nailing area
+// (shape.hpp), and the placement frame has y up (geometry.hpp). The image and the nailing area
 // are the same heart, so the nails must lie on the heart's outline, all around it, and nowhere on
 // its mirror image.
 #include <catch2/catch.hpp>
@@ -80,7 +80,7 @@ double distance_to_outline(double x, double y, const std::vector<Point> &polygon
     return best;
 }
 
-// The solid picture of the outline: black inside, white outside, row 0 at the top of the frame.
+// The solid image of the outline: black inside, white outside, row 0 at the top of the frame.
 Raster raster_of(const std::vector<Point> &outline) {
     Raster raster = Raster();
     raster.width = kSide;
@@ -117,10 +117,14 @@ Geometry geometry_of(const Raster &raster) {
 // sends them.
 std::string params_json(std::uint32_t count) {
     const std::string n = std::to_string(count);
-    return "{\"frame\":1,\"layout\":1,\"placement\":\"edge\",\"computed_name\":\"Computed nails\",\"count\":" + n +
-           ",\"seed\":\"0123456789abcdef\",\"min_distance_mm\":0.5,\"nail_diameter_mm\":0.5,\"image\":1,"
-           "\"picture_type\":\"solid_shapes\",\"edge\":{\"detector\":\"sobel\",\"low_threshold\":0,"
-           "\"high_threshold\":255},\"shape\":{\"shape\":\"heart\",\"width_mm\":16,\"height_mm\":14}}";
+    return "{\"frame\":1,\"layout\":1,\"placement\":\"edge\",\"computed_name\":\"Computed "
+           "nails\",\"count\":" +
+           n +
+           ",\"seed\":\"0123456789abcdef\",\"min_distance_mm\":0.5,\"nail_diameter_mm\":0.5,"
+           "\"image\":1,"
+           "\"image_type\":\"solid_shapes\",\"edge\":{\"detector\":\"sobel\",\"low_threshold\":0,"
+           "\"high_threshold\":255},\"shape\":{\"shape\":\"heart\",\"width_mm\":16,\"height_mm\":"
+           "14}}";
 }
 
 Params params_of(std::uint32_t count) {
@@ -141,30 +145,30 @@ double to_mm(std::int64_t um) { return static_cast<double>(um) / 1000.0; }
 
 } // namespace
 
-TEST_CASE("singular nailing area: the heart nailing area has the orientation of the picture (y up)",
+TEST_CASE("singular nailing area: the heart nailing area has the orientation of the image (y up)",
           "[placement][singular][nailing-area]") {
-    const std::vector<Point> picture = heart_yup(16, 14);
+    const std::vector<Point> image = heart_yup(16, 14);
     const Params params = params_of(50);
     REQUIRE(params.nailing_area.size() >= 3);
 
-    // Every vertex of the nailing area lies on the outline of the heart picture (the nailing area
+    // Every vertex of the nailing area lies on the outline of the heart image (the nailing area
     // is the same heart, 192 samples).
     double worst = 0.0;
     for (std::size_t i = 0; i < params.nailing_area.size(); ++i) {
-        const double d = distance_to_outline(params.nailing_area[i].first,
-                                             params.nailing_area[i].second, picture);
+        const double d =
+            distance_to_outline(params.nailing_area[i].first, params.nailing_area[i].second, image);
         if (d > worst)
             worst = d;
     }
-    INFO("largest distance from a nailing area vertex to the heart picture: " << worst << " mm");
+    INFO("largest distance from a nailing area vertex to the heart image: " << worst << " mm");
     CHECK(worst <= 0.15);
 }
 
-TEST_CASE("singular nailing area: the nails follow the heart picture all around its outline",
+TEST_CASE("singular nailing area: the nails follow the heart image all around its outline",
           "[placement][singular][nailing-area]") {
-    const std::vector<Point> picture = heart_yup(16, 14);
+    const std::vector<Point> image = heart_yup(16, 14);
     const Params params = params_of(50);
-    const Geometry geometry = geometry_of(raster_of(picture));
+    const Geometry geometry = geometry_of(raster_of(image));
     const Result result = placement::place(params, geometry, NULL, NULL);
     REQUIRE_FALSE(result.cancelled);
     // Most of the requested nails are placed: a nail on the pixel outline that lies less than half
@@ -172,11 +176,12 @@ TEST_CASE("singular nailing area: the nails follow the heart picture all around 
     // the outline), so one or two may be missing.
     REQUIRE(result.nails.size() >= 45);
 
-    // Each nail lies on the outline of the picture (within the pixel grid, a quarter of a pixel and more).
+    // Each nail lies on the outline of the image (within the pixel grid, a quarter of a pixel and
+    // more).
     double worst_nail = 0.0;
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const PlacedNail &nail = result.nails[i];
-        const double d = distance_to_outline(to_mm(nail.x_um), to_mm(nail.y_um), picture);
+        const double d = distance_to_outline(to_mm(nail.x_um), to_mm(nail.y_um), image);
         if (d > worst_nail)
             worst_nail = d;
     }
@@ -186,11 +191,11 @@ TEST_CASE("singular nailing area: the nails follow the heart picture all around 
 
     // Every part of the outline has a nail near it: the outline sampled about every 0.5 mm is within 1.5 mm of one.
     double worst_gap = 0.0;
-    for (std::size_t i = 0; i < picture.size(); i += 8) {
+    for (std::size_t i = 0; i < image.size(); i += 8) {
         double nearest = 1.0e30;
         for (std::size_t k = 0; k < result.nails.size(); ++k) {
-            const double dx = to_mm(result.nails[k].x_um) - picture[i].x;
-            const double dy = to_mm(result.nails[k].y_um) - picture[i].y;
+            const double dx = to_mm(result.nails[k].x_um) - image[i].x;
+            const double dy = to_mm(result.nails[k].y_um) - image[i].y;
             const double d = std::sqrt(dx * dx + dy * dy);
             if (d < nearest)
                 nearest = d;
@@ -202,15 +207,15 @@ TEST_CASE("singular nailing area: the nails follow the heart picture all around 
     CHECK(worst_gap <= 1.5);
 }
 
-TEST_CASE("singular nailing area: a circle nailing area that cuts the picture keeps the nails "
+TEST_CASE("singular nailing area: a circle nailing area that cuts the image keeps the nails "
           "inside it and along the outline inside it",
           "[placement][singular][nailing-area]") {
     // A heart of 16 by 14 mm and a circle of 12 mm across: the lobes and the tip lie outside the circle.
-    const std::vector<Point> picture = heart_yup(16, 14);
+    const std::vector<Point> image = heart_yup(16, 14);
     const Params circle =
         params_with_nailing_area(40, "{\"shape\":\"circle\",\"width_mm\":12,\"height_mm\":12}");
     REQUIRE(circle.nailing_area.size() >= 3);
-    const Geometry geometry = geometry_of(raster_of(picture));
+    const Geometry geometry = geometry_of(raster_of(image));
     const Result result = placement::place(circle, geometry, NULL, NULL);
     REQUIRE_FALSE(result.cancelled);
     REQUIRE(result.nails.size() >= 30);
@@ -229,14 +234,14 @@ TEST_CASE("singular nailing area: a circle nailing area that cuts the picture ke
     // The outline of the heart inside the circle, sampled, has a nail near it: the nails are spread along it.
     double worst_gap = 0.0;
     std::size_t sampled = 0;
-    for (std::size_t i = 0; i < picture.size(); i += 4) {
-        if (std::sqrt(picture[i].x * picture[i].x + picture[i].y * picture[i].y) > 5.9)
+    for (std::size_t i = 0; i < image.size(); i += 4) {
+        if (std::sqrt(image[i].x * image[i].x + image[i].y * image[i].y) > 5.9)
             continue;
         ++sampled;
         double nearest = 1.0e30;
         for (std::size_t k = 0; k < result.nails.size(); ++k) {
-            const double dx = to_mm(result.nails[k].x_um) - picture[i].x;
-            const double dy = to_mm(result.nails[k].y_um) - picture[i].y;
+            const double dx = to_mm(result.nails[k].x_um) - image[i].x;
+            const double dy = to_mm(result.nails[k].y_um) - image[i].y;
             const double d = std::sqrt(dx * dx + dy * dy);
             if (d < nearest)
                 nearest = d;

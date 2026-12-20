@@ -25,9 +25,10 @@ constexpr std::uint32_t kMeshRefineMean = 16;
 // refused with std::invalid_argument, "grid_spacing_mm: ...", before any cell is visited.
 constexpr std::int64_t kMeshMaxCellsSide = 4096;
 
-// The edge strengths of a picture for the adaptive grid: the floored strength m of each pixel (0 to 255: the
-// Sobel strength of the blurred picture, kept where it is 16 or more and 0 below, as in the outline weight of
-// research R6; decision D3 of tasks.md), width times height values, row-major, row 0 at the top of the frame.
+// The edge strengths of an image for the adaptive grid: the floored strength m of each pixel (0 to
+// 255: the Sobel strength of the blurred image, kept where it is 16 or more and 0 below, as in the
+// outline weight of research R6; decision D3 of tasks.md), width times height values, row-major,
+// row 0 at the top of the frame.
 struct EdgeStrength {
     std::uint32_t width;
     std::uint32_t height;

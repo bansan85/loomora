@@ -1,10 +1,12 @@
-// Edge detection of the edge placement (spec 005, T054; research R6): the integer pipeline on the 8-bit
-// luminance raster, with no floating-point operation. A separable 5-tap Gaussian [1 4 6 4 1] (the
-// horizontal sums are exact, the vertical pass is shifted by 8 with rounding half up, borders clamped to
-// the edge pixel); the Sobel gradients of the blurred picture; the edge strength m = min(255, (|gx| + |gy|)
-// >> 2); the Sobel detector, which keeps m where m >= 16 and does not use the thresholds; and the Canny
-// detector (non-maximum suppression with integer sectors, hysteresis on m with the low and high thresholds).
-// The outline weight of outline.hpp reads the edge map of edge_map(). Internal header, never installed.
+// Edge detection of the edge placement (spec 005, T054; research R6): the integer pipeline on the
+// 8-bit luminance raster, with no floating-point operation. A separable 5-tap Gaussian [1 4 6 4 1]
+// (the horizontal sums are exact, the vertical pass is shifted by 8 with rounding half up, borders
+// clamped to the edge pixel); the Sobel gradients of the blurred image; the edge strength m =
+// min(255, (|gx| + |gy|)
+// >> 2); the Sobel detector, which keeps m where m >= 16 and does not use the thresholds; and the
+// Canny detector (non-maximum suppression with integer sectors, hysteresis on m with the low and
+// high thresholds). The outline weight of outline.hpp reads the edge map of edge_map(). Internal
+// header, never installed.
 #ifndef LOOMORA_PLACEMENT_EDGES_HPP
 #define LOOMORA_PLACEMENT_EDGES_HPP
 
@@ -20,8 +22,8 @@ namespace placement {
 // The Sobel strengths below this value are dropped (research R6, a documented constant).
 constexpr std::uint32_t kSobelEdgeFloor = 16;
 
-// The Sobel gradients of a picture, row-major, row 0 at the top: gx = right - left and gy = bottom - top
-// (y grows downwards). Each lies in -1020 to 1020, so 16 bits hold them.
+// The Sobel gradients of an image, row-major, row 0 at the top: gx = right - left and gy = bottom -
+// top (y grows downwards). Each lies in -1020 to 1020, so 16 bits hold them.
 struct Gradients {
     std::uint32_t width;
     std::uint32_t height;
@@ -33,13 +35,13 @@ struct Gradients {
 std::vector<std::uint32_t> gaussian_horizontal_sums(const std::vector<std::uint8_t> &luma,
                                                     std::uint32_t width, std::uint32_t height);
 
-// The Gaussian blur of a picture: the horizontal sums, then the vertical pass with one shift of 8 and
-// rounding half up, (sum + 128) >> 8. Borders are clamped to the edge pixel. A picture of width and
-// height pixels (luma holds width times height bytes).
+// The Gaussian blur of an image: the horizontal sums, then the vertical pass with one shift of 8
+// and rounding half up, (sum + 128) >> 8. Borders are clamped to the edge pixel. An image of width
+// and height pixels (luma holds width times height bytes).
 std::vector<std::uint8_t> gaussian_blur(const std::vector<std::uint8_t> &luma, std::uint32_t width,
                                         std::uint32_t height);
 
-// The Sobel gradients of the blurred picture (the Gaussian output, never of the raw picture).
+// The Sobel gradients of the blurred image (the Gaussian output, never of the raw image).
 Gradients sobel_gradients(const std::vector<std::uint8_t> &blur, std::uint32_t width, std::uint32_t height);
 
 // The edge strength m = min(255, (|gx| + |gy|) >> 2) of each pixel of the gradients.
@@ -48,12 +50,12 @@ std::vector<std::uint8_t> sobel_strength(const Gradients &gradients);
 // The Sobel detector: the strength m where m >= kSobelEdgeFloor, 0 elsewhere. It has no threshold.
 std::vector<std::uint8_t> sobel_detector_edges(const std::vector<std::uint8_t> &strength);
 
-// Non-maximum suppression of the Canny detector (research R6): 255 where the pixel is kept, 0 elsewhere. A
-// pixel is a candidate when m > 0. Its sector is horizontal when 2|gy| < |gx|, vertical when 2|gx| < |gy|,
-// and otherwise diagonal, down-right when gx * gy > 0 and up-right when gx * gy < 0. The neighbour on the
-// plus side is at +d, d being (1, 0), (0, 1), (1, 1) or (1, -1) for these sectors (x to the right, y down),
-// and the other one at -d. The pixel is kept when m >= the neighbour at -d and m > the neighbour at +d. A
-// neighbour outside the picture counts as 0.
+// Non-maximum suppression of the Canny detector (research R6): 255 where the pixel is kept, 0
+// elsewhere. A pixel is a candidate when m > 0. Its sector is horizontal when 2|gy| < |gx|,
+// vertical when 2|gx| < |gy|, and otherwise diagonal, down-right when gx * gy > 0 and up-right when
+// gx * gy < 0. The neighbour on the plus side is at +d, d being (1, 0), (0, 1), (1, 1) or (1, -1)
+// for these sectors (x to the right, y down), and the other one at -d. The pixel is kept when m >=
+// the neighbour at -d and m > the neighbour at +d. A neighbour outside the image counts as 0.
 std::vector<std::uint8_t> non_maximum_suppression(const Gradients &gradients,
                                                   const std::vector<std::uint8_t> &strength);
 

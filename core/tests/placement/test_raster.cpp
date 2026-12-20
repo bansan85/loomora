@@ -51,7 +51,7 @@ TEST_CASE("a raster of at most 1024 by 1024 is its own working grid", "[placemen
 
 TEST_CASE("a larger raster is reduced to square cells, at most 1024 on its longer side",
           "[placement][raster]") {
-    // Width 2048, height 1030: box 2 on both axes, so the grid is 1024 by 515. A constant picture:
+    // Width 2048, height 1030: box 2 on both axes, so the grid is 1024 by 515. A constant image:
     // every box has the same mean, whatever the box size.
     const Raster big = make_raster(2048, 1030, 77);
     const Raster grid = working_grid(big);

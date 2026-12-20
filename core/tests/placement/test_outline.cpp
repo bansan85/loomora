@@ -60,7 +60,7 @@ std::vector<Point> rectangle(double x0, double y0, double x1, double y1) {
     return std::vector<Point>(corners, corners + 4);
 }
 
-// A frame with no picture: the outline and the exclusion polygons only.
+// A frame with no image: the outline and the exclusion polygons only.
 Geometry geometry_of(const std::vector<Point> &outline,
                      const std::vector<std::vector<Point> > &exclusions) {
     Geometry geometry = Geometry();

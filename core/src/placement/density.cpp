@@ -14,10 +14,10 @@
 namespace loomora {
 namespace placement {
 
-DensityField density_field(const Raster &picture, double density_percent) {
-    // The working grid of the picture (the box rule of R7). A picture of at most 1024 by 1024 is its
+DensityField density_field(const Raster &image, double density_percent) {
+    // The working grid of the image (the box rule of R7). An image of at most 1024 by 1024 is its
     // own grid, so the field of a grid is the field of the grid itself.
-    const Raster grid = working_grid(picture);
+    const Raster grid = working_grid(image);
     const double s = density_percent / 100.0;
 
     DensityField field;
@@ -38,12 +38,12 @@ DensityField density_field(const Raster &picture, double density_percent) {
         highest = std::max(highest, grid.luma[i]);
     }
 
-    // No-detail rule (R7): the field has no variation, its minimum equals its maximum (a flat picture, at any
-    // density). The darkness falls as the luma rises, so the test on the luma is the same. rho is uniform then,
-    // and the nails are spread evenly.
+    // No-detail rule (R7): the field has no variation, its minimum equals its maximum (a flat
+    // image, at any density). The darkness falls as the luma rises, so the test on the luma is the
+    // same. rho is uniform then, and the nails are spread evenly.
     field.no_detail = lowest == highest;
 
-    // All-zero rule (R7): zero everywhere (a white picture at 100 %) gives rho 1 on every cell.
+    // All-zero rule (R7): zero everywhere (a white image at 100 %) gives rho 1 on every cell.
     if (!any_non_zero)
         for (std::size_t i = 0; i < field.rho.size(); ++i)
             field.rho[i] = 1.0;
