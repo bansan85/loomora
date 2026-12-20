@@ -392,8 +392,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
         Grid.SetColumn(ZoneYRow, sideBySide ? 1 : 0);
         ZoneFields.RowSpacing = sideBySide ? 0 : 16;
         ZoneFields.ColumnSpacing = sideBySide ? 16 : 0;
-        ZoneXBox.Width = FieldPairs.PairBoxWidth(sideBySide);
-        ZoneYBox.Width = FieldPairs.PairBoxWidth(sideBySide);
         foreach (Grid row in new[] { NameRow, ColourRow, ZoneSupportRow, ZoneXRow, ZoneYRow })
             FieldPairs.Place(row, sideBySide);
         SupportShape.SetSizesSideBySide(sideBySide);

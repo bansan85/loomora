@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -129,8 +130,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
         Grid.SetColumn(HeightRow, sideBySide ? 1 : 0);
         SizePanel.ColumnSpacing = sideBySide ? 16 : 0;
         HeightRow.Margin = sideBySide ? new Thickness(0) : new Thickness(0, 16, 0, 0);
-        WidthBox.Width = FieldPairs.PairBoxWidth(sideBySide);
-        HeightBox.Width = FieldPairs.PairBoxWidth(sideBySide);
         foreach (Grid row in FieldRows())
             FieldPairs.Place(row, sideBySide);
     }
@@ -230,7 +229,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         Refresh();
     }
 
-    // Shows the fields of the chosen shape and raises SpecChanged.
+    // Shows the fields of the chosen shape, the default petal width, and raises SpecChanged.
     // These events also fire while the page is parsed (the first selection and the first values), when the named
     // fields are not set yet: nothing is done until the panel is built.
     private void Refresh()
@@ -239,6 +238,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
             return;
         string shape = CurrentShape();
         ShowFields(shape);
+        ShowDefaultPetalWidth();
         Problem = _gate.Check();
         if (Problem == null)
             _lastValid = ReadSpec();
@@ -352,6 +352,16 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     // The clover has the petals field and the petal width field.
     private static bool IsClover(string shape) => shape == "Clover";
+
+    // The placeholder of the petal width field is the default width for the petal count in its field. A count out of range
+    // keeps the placeholder it has.
+    private void ShowDefaultPetalWidth()
+    {
+        if (ShapeFieldRules.Petals.Problem(PetalsBox.Value) != null)
+            return;
+        double width = ShapeFieldRules.DefaultPetalWidth((int)PetalsBox.Value);
+        PetalWidthBox.PlaceholderText = width.ToString("0.0", CultureInfo.InvariantCulture) + " (default)";
+    }
 
     // The shape and the values of the fields as they are now, without a check.
     private ShapeSpec ReadSpec()
