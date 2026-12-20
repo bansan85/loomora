@@ -45,8 +45,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     private const string RemoveHelp = "Removes the support from the project. The dependents dialog asks first when results or layouts use it.";
     private const string ColourHelp = "Opens the colour picker. The support takes the colour you confirm.";
 
-    // The picture of the introduction of the list: docs/ui/tabs/supports-exploded.svg, copied to Assets next to the executable.
-    internal const string IntroImageName = "supports-exploded.svg";
+    // The picture of the introduction of the list: ui/assets/exploded-view/overview-support.svg, copied to Assets next to the executable.
+    internal const string IntroImageName = "overview-support.svg";
     internal static string IntroImagePath => System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", IntroImageName);
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Supports).
