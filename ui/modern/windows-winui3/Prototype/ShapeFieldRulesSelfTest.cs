@@ -15,6 +15,18 @@ internal static class ShapeFieldRulesSelfTest
         CheckMessages(failures);
         CheckCrescent(failures);
         CheckCloverShapes(failures);
+        CheckNamesAndDefaults(failures);
+    }
+
+    // The names of the crescent fields and the default petal width of a clover, by its number of petals.
+    private static void CheckNamesAndDefaults(List<string> failures)
+    {
+        Equal(failures, ShapeFieldRules.CrescentPercent.Label, "Circle radius (%)", "crescent field name");
+        Equal(failures, ShapeFieldRules.OffsetPercent.Label, "Circle offset (%)", "offset field name");
+        Expect(failures, Math.Abs(ShapeFieldRules.DefaultPetalWidth(3) - 26.79) < 0.05,
+               "the default petal width of 3 petals is 26.8");
+        Expect(failures, Math.Abs(ShapeFieldRules.DefaultPetalWidth(4) - 19.89) < 0.05,
+               "the default petal width of 4 petals is 19.9");
     }
 
     // The clover takes the fewest and the most petals.
@@ -93,7 +105,7 @@ internal static class ShapeFieldRulesSelfTest
     private static void CheckCrescent(List<string> failures)
     {
         Equal(failures, ShapeFieldRules.CrescentProblem(80, 20),
-              "Offset of the inner circle (%): must be above 20 so that the two circles cross", "crescent 80 with offset 20");
+              "Circle offset (%): must be above 20 so that the two circles cross", "crescent 80 with offset 20");
         Equal(failures, ShapeFieldRules.CrescentProblem(80, 20.5), null, "crescent 80 with offset 20.5 is taken");
         Expect(failures, SupportStore.Resolve(new ShapeSpec("Crescent moon", 200, 200, new ShapeDetails(CrescentPercent: 80, OffsetPercent: 20)), null, out _) == null,
                "crescent: the module must refuse an offset of 20 with an inner circle of 80");
