@@ -1,4 +1,4 @@
-"""Guards the numbered caption of the exploded view written by gen_overview.py.
+"""Guards the exploded view written by gen_overview.py: optional numbers, the spool and the thread.
 
 Run from this folder: python -m unittest test_gen_overview
 """
@@ -8,6 +8,16 @@ import re
 import unittest
 
 import gen_overview as go
+
+
+def group_of(svg: str, group_id: str) -> str:
+    """Return a group of the document, from its opening tag to its closing tag."""
+    return re.search(rf'<g id="{group_id}".*?</g>', svg, re.DOTALL).group(0)
+
+
+def attr_of(tag: str, name: str) -> str:
+    """Return the value of an attribute of an SVG tag."""
+    return re.search(rf'\s{name}="([^"]*)"', tag).group(1)
 
 
 def caption_of(svg: str) -> str:
@@ -34,35 +44,91 @@ def number_points(svg: str, number: int) -> list[tuple[float, float]]:
     return points
 
 
-class GenOverviewCaptionTest(unittest.TestCase):
-    """The caption of each highlighted layer is a numbered circle, drawn without text."""
+class GenOverviewTest(unittest.TestCase):
+    """The SVG files of the exploded view: numbers only on request, five layers, the spool."""
 
-    def test_layers_are_numbered_from_support_to_threads(self) -> None:
+    def test_layers_are_numbered_from_support_to_spool(self) -> None:
         self.assertEqual(
             go.LAYER_NUMBERS,
-            {go.Layer.SUPPORT: 1, go.Layer.HEART: 2, go.Layer.NAILS: 3, go.Layer.THREADS: 4},
+            {
+                go.Layer.SUPPORT: 1,
+                go.Layer.HEART: 2,
+                go.Layer.NAILS: 3,
+                go.Layer.THREADS: 4,
+                go.Layer.SPOOL: 5,
+            },
         )
+        self.assertEqual(go.Layer.SPOOL.value, "spool")
 
-    def test_each_highlight_shows_its_number(self) -> None:
+    def test_plain_svg_has_no_numbers(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                caption = caption_of(go.build_svg(layer))
-                self.assertIn(f'id="number-{go.LAYER_NUMBERS[layer]}"', caption)
+                svg = go.build_svg(layer)
+                self.assertNotIn('id="number-', svg)
+                self.assertNotIn('id="caption"', svg)
+
+    def test_numbered_svg_shows_each_number(self) -> None:
+        for layer in go.Layer:
+            with self.subTest(layer=layer):
+                svg = go.build_svg(layer, numbers=True)
+                self.assertIn(f'id="number-{go.LAYER_NUMBERS[layer]}"', svg)
 
     def test_no_svg_uses_text_elements(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
                 self.assertNotIn("<text", go.build_svg(layer))
+                self.assertNotIn("<text", go.build_svg(layer, numbers=True))
+
+    def test_spool_is_light_grey_unless_highlighted(self) -> None:
+        for layer in go.Layer:
+            with self.subTest(layer=layer):
+                expected = go.ACCENT if layer is go.Layer.SPOOL else go.MUTED_GREY
+                svg = go.build_svg(layer)
+                tag = re.match(r"<g\s[^>]*>", group_of(svg, "spool")).group(0)
+                self.assertEqual(attr_of(tag, "stroke"), expected)
+
+    def test_thread_is_an_s_curve_ending_on_the_spool(self) -> None:
+        for layer in go.Layer:
+            with self.subTest(layer=layer):
+                svg = go.build_svg(layer)
+                threads = group_of(svg, "level-3-threads")
+                curves = [tag for tag in re.findall(r"<path [^>]*/>", threads) if " C " in tag]
+                self.assertEqual(len(curves), 1)
+                pairs = re.findall(r"(-?[0-9.]+),(-?[0-9.]+)", attr_of(curves[0], "d"))
+                end_x, end_y = (float(value) for value in pairs[-1])
+                body = max(
+                    re.findall(r"<rect [^>]*/>", group_of(svg, "spool")),
+                    key=lambda tag: float(attr_of(tag, "width")),
+                )
+                left_x = float(attr_of(body, "x"))
+                middle_y = float(attr_of(body, "y")) + float(attr_of(body, "height")) / 2
+                self.assertAlmostEqual(end_x, left_x, delta=0.05)
+                self.assertAlmostEqual(end_y, middle_y, delta=0.05)
+
+    def test_drawing_fits_canvas(self) -> None:
+        for layer in go.Layer:
+            with self.subTest(layer=layer):
+                svg = go.build_svg(layer)
+                root = re.search(r"<svg [^>]*>", svg).group(0)
+                width = float(attr_of(root, "width"))
+                height = float(attr_of(root, "height"))
+                for tag in re.findall(r"<rect [^>]*/>", group_of(svg, "spool")):
+                    x = float(attr_of(tag, "x"))
+                    y = float(attr_of(tag, "y"))
+                    self.assertGreaterEqual(x, 0)
+                    self.assertGreaterEqual(y, 0)
+                    self.assertLessEqual(x + float(attr_of(tag, "width")), width)
+                    self.assertLessEqual(y + float(attr_of(tag, "height")), height)
 
     def test_caption_has_no_leader_line(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                self.assertNotIn("<line", caption_of(go.build_svg(layer)))
+                self.assertNotIn("<line", caption_of(go.build_svg(layer, numbers=True)))
 
     def test_caption_has_no_dot_only_the_numbered_circle(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                self.assertEqual(caption_of(go.build_svg(layer)).count("<circle"), 1)
+                self.assertEqual(caption_of(go.build_svg(layer, numbers=True)).count("<circle"), 1)
 
     def test_number_is_three_times_the_former_height(self) -> None:
         self.assertLessEqual(abs(go.BADGE_DIGIT_HEIGHT - 3 * 0.716 * 18.0), 0.5)
@@ -70,7 +136,7 @@ class GenOverviewCaptionTest(unittest.TestCase):
     def test_numbered_circle_fits_the_canvas(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                svg = go.build_svg(layer)
+                svg = go.build_svg(layer, numbers=True)
                 width = float(re.search(r'\swidth="([0-9.]+)"', svg).group(1))
                 cx, _, radius = caption_circle(svg)
                 self.assertLessEqual(cx + radius, width)
@@ -78,7 +144,7 @@ class GenOverviewCaptionTest(unittest.TestCase):
     def test_digit_points_lie_inside_the_circle(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                svg = go.build_svg(layer)
+                svg = go.build_svg(layer, numbers=True)
                 cx, cy, _ = caption_circle(svg)
                 points = number_points(svg, go.LAYER_NUMBERS[layer])
                 self.assertTrue(points)
