@@ -24,6 +24,23 @@
             <!-- The list: + opens the editor on a new composition. A row of compositions opens it for editing. A nailing area is deleted with its button. -->
             <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+                    <!-- What the nails are for: a short text beside the picture of the layer. The picture keeps a light stage in both themes. -->
+                    <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
+                            <Image x:Name="NailsIntroImage" Stretch="Uniform"
+                                   AutomationProperties.Name="Nails standing up from the layer above the plate."
+                                   AutomationProperties.AutomationId="nails.intro-image" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="The nails stand on the plate." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="A composition places the nails on a support, in a nailing area, from a picture. Compute path then links them with thread." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="Press + to create your first composition." Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </Grid>
                     <TextBlock Text="A nail set is a nailing area with a fill. A nailing area that a fill stores is shared by every composition that uses it."
                                Style="{StaticResource Lead}" TextWrapping="Wrap" />
                     <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"

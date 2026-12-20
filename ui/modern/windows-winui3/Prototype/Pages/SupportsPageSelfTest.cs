@@ -18,14 +18,18 @@ internal static class SupportsPageSelfTest
         CheckPreview(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
-        CheckIntroImageShipped(failures);
+        CheckExplodedViewsShipped(failures);
     }
 
-    // The introduction of the list shows its picture from Assets, next to the executable. The build copies it from ui/assets/exploded-view.
-    private static void CheckIntroImageShipped(List<string> failures)
+    // The exploded views (ExplodedView) are shown from Assets, next to the executable. The build copies them from ui/assets/exploded-view.
+    private static void CheckExplodedViewsShipped(List<string> failures)
     {
-        Expect(failures, File.Exists(SupportsPage.IntroImagePath),
-            "the introduction picture is not next to the executable (Assets/" + SupportsPage.IntroImageName + ")");
+        string[] fileNames = { ExplodedView.SupportFile, ExplodedView.ImageFile, ExplodedView.NailsFile, ExplodedView.ThreadsFile };
+        foreach (string fileName in fileNames)
+        {
+            Expect(failures, File.Exists(ExplodedView.FilePath(fileName)),
+                "the exploded view is not next to the executable (Assets/" + fileName + ")");
+        }
     }
 
     // The one support outline (DrawingStyle) is 2 px wide. The drawings of a support take that constant: NailPicture and JobStage

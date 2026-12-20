@@ -10,7 +10,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
@@ -44,10 +43,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private const string BusyReason = "Another operation is in progress.";
     private const string RemoveHelp = "Removes the support from the project. The dependents dialog asks first when results or layouts use it.";
     private const string ColourHelp = "Opens the colour picker. The support takes the colour you confirm.";
-
-    // The picture of the introduction of the list: ui/assets/exploded-view/overview-support.svg, copied to Assets next to the executable.
-    internal const string IntroImageName = "overview-support.svg";
-    internal static string IntroImagePath => System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", IntroImageName);
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Supports).
     private const string EditMenuId = "supports.edit-menu-item";
@@ -92,7 +87,8 @@ public sealed partial class SupportsPage : Page, IEditorTab
     public SupportsPage()
     {
         InitializeComponent();
-        IntroImage.Source = new SvgImageSource(new Uri(IntroImagePath));
+        // The picture of the introduction of the list (ExplodedView).
+        IntroImage.Source = ExplodedView.Source(ExplodedView.SupportFile);
         Notice.WireAll(this);
         // Reading a CSV file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
         Unavailable.Apply(ChooseCsvButton, "support.csv");

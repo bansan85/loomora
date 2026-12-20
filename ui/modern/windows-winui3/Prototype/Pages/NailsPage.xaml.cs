@@ -101,6 +101,8 @@ public sealed partial class NailsPage : Page
     public NailsPage()
     {
         InitializeComponent();
+        // The picture of the introduction of the list (ExplodedView).
+        NailsIntroImage.Source = ExplodedView.Source(ExplodedView.NailsFile);
         NavigationCacheMode = NavigationCacheMode.Required;
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         Stage.LayoutMode = true;
