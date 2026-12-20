@@ -3,8 +3,8 @@
 # this way.
 #
 # What runs here: `python tools/build.py windows modern` on a Visual Studio 2026 image (loomora.dll
-# by MSVC, then `dotnet publish` of ui/modern/windows-winui3 for net8.0 and net10.0
-# windows10.0.19041.0, x64 and ARM64, four zips), then the 15 reference vectors through the x64
+# by MSVC, then `dotnet publish` of ui/modern/windows-winui3 for net8.0, net10.0 and net11.0
+# windows10.0.19041.0, x64 and ARM64, six zips), then the 15 reference vectors through the x64
 # folders on a Windows x64 runner and through the ARM64 folders on a Windows ARM64 runner. The
 # executable is a GUI (a WinUI 3 window shown for about 2 seconds in --probe mode): the hosted
 # Windows runners give the job an interactive desktop session, which these runs show or refute.
@@ -94,10 +94,10 @@ jobs:
   # loomora_* functions only and to import KERNEL32 only), then dotnet publish for each .NET target
   # and architecture, the machine type of the native files checked, each folder zipped. The
   # windows-2025-vs2026 image has Visual Studio 2026 with the MSVC x64 and ARM64 tools and CMake
-  # 4.4; the .NET SDK is the one pinned by global.json (the image has 10.0.403, the pin is
-  # 10.0.404). The Windows App SDK and the .NET targeting packs come from nuget.org.
+  # 4.4; the .NET SDK is the one pinned by global.json (the pin is 11.0.101, installed by
+  # setup-dotnet). The Windows App SDK and the .NET targeting packs come from nuget.org.
   build:
-    name: build (WinUI 3, x64 + ARM64, net8 + net10)
+    name: build (WinUI 3, x64 + ARM64, net8 + net10 + net11)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-2025-vs2026
@@ -127,12 +127,12 @@ jobs:
           (cd ui/modern/windows-winui3 && dotnet --version)
           dotnet --list-sdks
           "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath -property installationVersion
-      - name: Build the four published folders and zips
+      - name: Build the six published folders and zips
         run: python tools/build.py windows modern
-      - name: Check that the four zips are there
+      - name: Check that the six zips are there
         run: |
           ls -l out/windows-modern
-          for tf in net8 net10; do
+          for tf in net8 net10 net11; do
             for arch in x64 arm64; do
               test -f "out/windows-modern/loomora-winui-$tf-$arch.zip" \
                 || { echo "::error::loomora-winui-$tf-$arch.zip is missing (a build was skipped)"; exit 1; }
