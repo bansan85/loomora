@@ -24,6 +24,12 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     // SupportOptionsWidth of App.xaml, the one value of both. Narrower, the fields of a pair stack.
     internal static double OptionsWidth => (double)Application.Current.Resources["SupportOptionsWidth"];
 
+    // The side of the preview box (px): SupportPreviewSize of App.xaml, twice the list thumbnail.
+    internal static double PreviewSize => (double)Application.Current.Resources["SupportPreviewSize"];
+
+    // The points of the preview: the outline fitted in the preview box. Null when there is no outline.
+    internal static PointCollection? PreviewPoints(double[]? outline) => outline == null ? null : SupportPoints.Fit(outline, PreviewSize);
+
     // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
     private const double TileMinWidth = 144;
     private const int MaxTilesPerRow = 5;
@@ -101,8 +107,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
         _zoneGate.Add(ZoneXBox, ZoneXFrame, ZoneXRule.Problem, ZoneEditorShown);
         _zoneGate.Add(ZoneYBox, ZoneYFrame, ZoneYRule.Problem, ZoneEditorShown);
-        SupportPreview.ZonePressed += (sender, tag) => ZoneList.SelectedItem = tag;
-        SupportPreview.ZoneMoved += SupportPreview_ZoneMoved;
         Session.Changed += Session_Changed;
         Loaded += SupportsPage_Loaded;
         Unloaded += SupportsPage_Unloaded;
@@ -149,7 +153,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     }
 
     // ShellWindow.ThemeChanged is static, so the page listens to it only while it is loaded. A change of theme rebuilds the rows,
-    // whose outlines read the accent when they are bound, and redraws the open editor, whose stage keeps the brush it was given.
+    // whose outlines read the accent when they are bound, and redraws the open editor, whose preview keeps the brush it was given.
     private void SupportsPage_Loaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged += ShellWindow_ThemeChanged;
 
     private void SupportsPage_Unloaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged -= ShellWindow_ThemeChanged;
@@ -166,7 +170,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     private void ApplyReadOnly()
     {
         string? reason = ReadOnly.Apply(AddSupportButton, Session);
-        SupportPreview.ReadOnly = reason != null;
         ReadOnly.Apply(NameBox, Session);
         ReadOnly.Apply(ColourButton, Session, ColourHelp);
         ReadOnly.Apply(SupportShape, Session);
@@ -349,7 +352,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
         PlannedBar.IsOpen = false;
         Shape2DPanel.Visibility = Visibility.Visible;
         Shape3DPanel.Visibility = Visibility.Collapsed;
-        SupportPreview.ResetView();
         _zones.Clear();
         foreach (ZoneItem zone in zones)
             _zones.Add(zone.Copy());
@@ -389,11 +391,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     // Its size changes with the window, and the two-field rows follow it.
     private void OptionsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyFieldLayout(e.NewSize.Width);
 
-    // Whether the two fields of a pair share a row at this width of the options column (px).
+    // Whether the labels stand beside their fields and the pairs share a row, at this options column width (px).
     internal static bool SideBySideAt(double optionsWidth) => optionsWidth >= OptionsWidth;
 
-    // The labels stay above their fields. The two fields of a pair (the X and Y of a zone, the width and the height of the shape)
-    // share a row when the options column is wide enough, and are one under the other when it is not.
+    // At a wide column, each label stands to the left of its field on the same row, and the X and Y of a zone share a row.
+    // Narrower, the labels are above their fields and the X and Y are one under the other. The panel follows in SetSizesSideBySide.
     private void ApplyFieldLayout(double optionsWidth)
     {
         bool sideBySide = SideBySideAt(optionsWidth);
@@ -401,6 +403,10 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
         Grid.SetColumn(ZoneYRow, sideBySide ? 1 : 0);
         ZoneFields.RowSpacing = sideBySide ? 0 : 16;
         ZoneFields.ColumnSpacing = sideBySide ? 16 : 0;
+        ZoneXBox.Width = FieldPairs.PairBoxWidth(sideBySide);
+        ZoneYBox.Width = FieldPairs.PairBoxWidth(sideBySide);
+        foreach (Grid row in new[] { NameRow, ColourRow, ZoneSupportRow, ZoneXRow, ZoneYRow })
+            FieldPairs.Place(row, sideBySide);
         SupportShape.SetSizesSideBySide(sideBySide);
     }
 
@@ -627,7 +633,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     }
 
     // Opens the colour picker. The colour the person confirms becomes the colour of the support (the swatch, the hex text and
-    // the stage follow it). The picker gives "#RRGGBB", which is stored in lower case.
+    // the preview follow it). The picker gives "#RRGGBB", which is stored in lower case.
     private async void Colour_Click(object sender, RoutedEventArgs e)
     {
         string? hex = await ColourDialog.PickAsync(XamlRoot, _background);
@@ -665,7 +671,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     // Shows the CSV row for CSV coordinates, and redraws the preview, from the shape panel.
     private void RedrawShape()
     {
-        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || SupportPreview == null || ProblemBar == null)
+        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || SupportOutline == null || ProblemBar == null)
             return;
         ShapeSpec spec = SupportShape.Spec;
         FreeCsvPanel.Visibility = Show(spec.Shape == FreeSilhouette);
@@ -680,14 +686,17 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
                      "The outline is unchanged.", "CSV coordinates keep the outline stored in the project file.");
     }
 
-    // Draws the outline of the support, as the shape module resolves it, and its exclusion zones, on the stage. A value the module
-    // refuses is shown by its field and reason, and nothing is drawn for the outline.
+    // Draws the outline in the preview box, from the outline the shape module resolves. A value the module refuses is
+    // shown by its field and reason, with nothing drawn.
     private void RedrawPreview(ShapeSpec spec)
     {
         double[]? outline = SupportStore.Resolve(spec, _polyline, out string? problem);
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
-        SupportPreview.SetSupportColour(_background);
-        SupportPreview.Show(outline == null ? null : SupportStage.OutlineOf(outline), outline == null ? Array.Empty<StageZone>() : StageZones());
+        var fill = Swatch.Of(_background);
+        SupportOutline.Points = PreviewPoints(outline);
+        SupportOutline.Fill = fill;
+        SupportOutline.Stroke = DrawingStyle.SupportOutlineBrush(fill.Color);
+        SupportOutline.StrokeThickness = DrawingStyle.SupportThickness;
         ShowColour();
         if (outline != null)
             problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _background, spec, _polyline, _zones));
@@ -703,19 +712,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     }
 
     private bool ZoneEditorShown() => ZoneEditor.Visibility == Visibility.Visible;
-
-    // The zones as the stage draws them: each resolved outline, at its position. A zone whose shape is refused is left out.
-    private List<StageZone> StageZones()
-    {
-        var zones = new List<StageZone>();
-        foreach (ZoneItem zone in _zones)
-        {
-            double[]? shape = SupportStore.Resolve(zone.Spec, zone.Polyline, out _);
-            if (shape != null)
-                zones.Add(new StageZone(SupportStage.OutlineOf(shape), zone.X, zone.Y, zone));
-        }
-        return zones;
-    }
 
     private void ShowProblem(string? problem)
     {
@@ -753,12 +749,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
     private void ZoneList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         LoadZone(SelectedZone());
-    }
-
-    // The rows were moved by the person: the zones are stored in the order of the list.
-    private void ZoneList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
-    {
-        RedrawPreview(SupportShape.Spec);
     }
 
     // The support whose shape the zone takes is chosen in the list: the zone copies its shape.
@@ -805,29 +795,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, IAddTab
             ZoneList.SelectedIndex = Math.Min(index, _zones.Count - 1);
         LoadZone(_zones.Count > 0 ? SelectedZone() : null);
         RedrawPreview(SupportShape.Spec);
-    }
-
-    // A zone dragged in the stage: it takes the position, and the stage and the position fields follow it.
-    private void SupportPreview_ZoneMoved(object? sender, StageZoneMove move)
-    {
-        if (move.Tag is not ZoneItem zone)
-            return;
-        zone.X = move.X;
-        zone.Y = move.Y;
-        ShowZonePosition(zone);
-        RedrawPreview(SupportShape.Spec);
-    }
-
-    // The position fields show the zone being dragged, without writing them back to it.
-    private void ShowZonePosition(ZoneItem zone)
-    {
-        if (zone != SelectedZone())
-            return;
-        _loadingZone = true;
-        ZoneXBox.Value = zone.X;
-        ZoneYBox.Value = zone.Y;
-        _zoneGate.Check();
-        _loadingZone = false;
     }
 
     private static double Number(NumberBox box)
