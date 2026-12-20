@@ -32,7 +32,7 @@ internal sealed record PathView(
 
 public sealed partial class JobStage
 {
-    // The colour of the strings when the spool is unknown: the fixed thread colour of NailPicture.xaml.
+    // The colour of the strings when the spool is unknown: the fixed string colour of NailPicture.xaml.
     private const string FallbackStringHex = "#C42B1C";
     private static readonly Color FallbackStringColor = Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
     private const double StringThickness = 1.5;

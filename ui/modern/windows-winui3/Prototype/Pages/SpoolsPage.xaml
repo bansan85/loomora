@@ -6,7 +6,7 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
-        <!-- The drawing of the spool, its thread in the real colour of the spool. -->
+        <!-- The drawing of the spool, its string in the real colour of the spool. -->
         <DataTemplate x:Key="SpoolItemTemplate">
             <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
@@ -14,7 +14,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <proto:SpoolIcon Thread="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
+                <proto:SpoolIcon WoundString="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
                                  Height="{StaticResource ListThumbnailSize}" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <!-- The box of the thumbnail: a geometry of its own, never shared between elements. -->
                     <proto:SpoolIcon.Clip>
@@ -76,12 +76,12 @@
                         </Grid.ColumnDefinitions>
                         <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
                             <Image x:Name="SpoolsIntroImage" Stretch="Uniform"
-                                   AutomationProperties.Name="A spool, the reel the thread is wound on."
+                                   AutomationProperties.Name="A spool, the reel the string is wound on."
                                    AutomationProperties.AutomationId="spools.intro-image" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
-                            <TextBlock Text="The spool holds the thread." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="A spool is the reel the thread is wound on. Give it a colour, a diameter and a length. Compute path uses its length to set the number of lines." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="The spool holds the string." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="A spool is the reel the string is wound on. Give it a colour, a diameter and a length. Compute path uses its length to set the number of lines." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Text="Press + to add your first spool." Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Grid>

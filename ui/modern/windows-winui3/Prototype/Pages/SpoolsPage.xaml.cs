@@ -44,7 +44,7 @@ internal sealed class SpoolItem
     // The accessible name of the row (the name the list items peer reports): the text name of the colour.
     public override string ToString() => Record.Name;
 
-    // The thread of the spool in its real colour (grey when the colour cannot be read).
+    // The string of the spool in its real colour (grey when the colour cannot be read).
     public Brush Fill
     {
         get

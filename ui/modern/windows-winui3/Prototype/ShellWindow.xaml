@@ -44,7 +44,7 @@
                     AutomationProperties.AutomationId="shell.nav-images" />
                 <NavigationViewItem Content="Spools" Tag="spools"
                     AutomationProperties.AutomationId="shell.nav-spools">
-                    <!-- A spool with a white thread: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one colour. -->
+                    <!-- A spool with a white string: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one colour. -->
                     <NavigationViewItem.Icon>
                         <ImageIcon x:Name="SpoolsIcon" Width="16" Height="16" />
                     </NavigationViewItem.Icon>

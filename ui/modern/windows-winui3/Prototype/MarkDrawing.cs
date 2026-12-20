@@ -1,6 +1,6 @@
-// The application mark: six nails on a circle, joined in order by six straight threads (a ring). Geometry from
-// ui/assets/app-icon/mark.svg, scaled from its 256 px design. The thread takes the accent colour and the nails the text
-// colour, both from the theme. The thread is at least 1 px so it stays visible at small sizes. Thread: the UI thread.
+// The application mark: six nails on a circle, joined in order by six straight strings (a ring). Geometry from
+// ui/assets/app-icon/mark.svg, scaled from its 256 px design. The string takes the accent colour and the nails the text
+// colour, both from the theme. The string is at least 1 px so it stays visible at small sizes. Thread: the UI thread.
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -14,12 +14,12 @@ namespace Loomora.WinUI.Prototype;
 
 internal static class MarkDrawing
 {
-    // Design units of mark.svg (256 px square): the nails sit 84 from the centre, a nail has a radius of 13, a thread is 9 wide.
+    // Design units of mark.svg (256 px square): the nails sit 84 from the centre, a nail has a radius of 13, a string is 9 wide.
     private const int NailCount = 6;
     private const double DesignSize = 256;
     private const double RingRadius = 84;
     private const double NailRadius = 13;
-    private const double ThreadWidth = 9;
+    private const double StringWidth = 9;
 
     // Fills `canvas` with the mark, `size` px square, after clearing what it held.
     public static void Fill(Canvas canvas, double size)
@@ -32,7 +32,7 @@ internal static class MarkDrawing
         double centre = size / 2;
         double radius = RingRadius * scale;
         double nailRadius = NailRadius * scale;
-        Brush thread = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+        Brush stringBrush = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
         Brush nail = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
 
         Point[] nails = new Point[NailCount];
@@ -48,7 +48,7 @@ internal static class MarkDrawing
             canvas.Children.Add(new Line
             {
                 X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y,
-                Stroke = thread, StrokeThickness = Math.Max(1, ThreadWidth * scale),
+                Stroke = stringBrush, StrokeThickness = Math.Max(1, StringWidth * scale),
             });
         }
         foreach (Point at in nails)

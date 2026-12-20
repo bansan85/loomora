@@ -1,4 +1,4 @@
-// The picture of the workshop: the support with its nails, the current nail and the thread (NailPicture.xaml).
+// The picture of the workshop: the support with its nails, the current nail and the string (NailPicture.xaml).
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
@@ -48,7 +48,7 @@ public sealed partial class NailPicture : UserControl
         DependencyProperty.Register(nameof(SupportBackground), typeof(string), typeof(NailPicture),
             new PropertyMetadata(SupportStore.DefaultBackground, OnChanged));
 
-    // The colour of the current nail, its thread and its arc: the red of the picture, which its caption names.
+    // The colour of the current nail, its string and its arc: the red of the picture, which its caption names.
     private static readonly Windows.UI.Color CurrentNailColour = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
 
     public NailPicture()
@@ -83,7 +83,7 @@ public sealed partial class NailPicture : UserControl
         set => SetValue(PreviousProperty, value);
     }
 
-    // The nail the thread goes to next: the arc around the current nail ends towards it.
+    // The nail the string goes to next: the arc around the current nail ends towards it.
     internal NailDot? Next
     {
         get => (NailDot?)GetValue(NextProperty);
@@ -137,7 +137,7 @@ public sealed partial class NailPicture : UserControl
             : p;
 
         // The outline the backend resolves (mm from the centre of the support, y up: +width/2 and height/2 - y bring it to
-        // the top left corner the nails are measured from, y down), the nails and the thread are drawn at a constant size on
+        // the top left corner the nails are measured from, y down), the nails and the string are drawn at a constant size on
         // screen, whatever the zoom.
         double[]? outline = Support.Outline.Length >= 6 ? Support.Outline : null;
         PointCollection outlinePoints = new PointCollection();
@@ -179,15 +179,15 @@ public sealed partial class NailPicture : UserControl
         Canvas.SetLeft(CurrentNail, now.X - currentRadius);
         Canvas.SetTop(CurrentNail, now.Y - currentRadius);
 
-        // The thread comes from the previous nail. The arc around the current nail goes from the previous nail's side
-        // to the next nail's side, and its arrow shows the way the thread wraps around the nail.
-        ThreadLine.Data = Previous == null ? null : new LineGeometry { StartPoint = Screen(Base(Previous.X, Previous.Y)), EndPoint = now };
+        // The string comes from the previous nail. The arc around the current nail goes from the previous nail's side
+        // to the next nail's side, and its arrow shows the way the string wraps around the nail.
+        StringLine.Data = Previous == null ? null : new LineGeometry { StartPoint = Screen(Base(Previous.X, Previous.Y)), EndPoint = now };
         DrawArc(now, currentRadius + ArcExtraRadius, (x, y) => Screen(Base(x, y)));
 
-        // The red marks keep their colour. A thread or an arc (lines) takes black or white when red does not read on the support
+        // The red marks keep their colour. A string or an arc (lines) takes black or white when red does not read on the support
         // area; the current nail and the arrow of the arc (filled) get a black or white outline instead (LayoutDrawing.MarkOutline).
         Brush red = new SolidColorBrush(SupportStore.LineOn(fill, CurrentNailColour));
-        ThreadLine.Stroke = red;
+        StringLine.Stroke = red;
         ArcPath.Stroke = red;
         CurrentNail.Stroke = ArcHead.Stroke = LayoutDrawing.MarkOutline(fill, CurrentNailColour);
         CurrentNail.StrokeThickness = 1;
