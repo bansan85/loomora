@@ -386,10 +386,12 @@ std::uint32_t ProjectEditor::add_image(const model::Image &image, const ByteSpan
     const std::string entry = image_entry(img.id);
 
     if (!source.present())
-        invalid_item("schema.missing", entry, kItemImage, img.id, "a full project keeps the source picture");
+        invalid_item("schema.missing", entry, kItemImage, img.id,
+                     "a full project keeps the source image");
     const ImageFormat fmt = detect_image_format(source.data, source.len);
     if (fmt == kImageUnknown)
-        invalid_item("schema.value", entry, kItemImage, img.id, "the source is not a PNG, JPEG or WebP picture");
+        invalid_item("schema.value", entry, kItemImage, img.id,
+                     "the source is not a PNG, JPEG or WebP image");
     staged.source.bytes = strip_image_metadata(source.data, source.len, fmt);
     staged.source_ext = fmt == kImageJpeg ? "jpg" : image_format_name(fmt);
     if (target.present())
@@ -1109,14 +1111,15 @@ void ProjectEditor::replace_image(std::uint32_t id, const std::string &json, con
     ni.target = si.image.target;
     ni.thumbnail = si.image.thumbnail;
 
-    // New pictures, cleaned; `pixels` says whether source or target differ from the current ones.
+    // New images, cleaned; `pixels` says whether source or target differ from the current ones.
     bool pixels = false;
     std::vector<std::uint8_t> nsource, ntarget, nthumb;
     std::string next = si.source_ext;
     if (source.present()) {
         const ImageFormat fmt = detect_image_format(source.data, source.len);
         if (fmt == kImageUnknown)
-            invalid_item("schema.value", entry, kItemImage, id, "the source is not a PNG, JPEG or WebP picture");
+            invalid_item("schema.value", entry, kItemImage, id,
+                         "the source is not a PNG, JPEG or WebP image");
         nsource = strip_image_metadata(source.data, source.len, fmt);
         next = fmt == kImageJpeg ? "jpg" : image_format_name(fmt);
         if (!blob_equals(si.source, nsource) || next != si.source_ext) {
@@ -1202,7 +1205,7 @@ void ProjectEditor::replace_thumbnail(int kind, std::uint32_t id, const ByteSpan
         return;
     blob->bytes = std::move(fresh);
     blob->from_archive.clear();
-    // The format and the size the JSON declared described the old picture.
+    // The format and the size the JSON declared described the old image.
     if (!ref->format.empty() || ref->size >= 0) {
         ref->format.clear();
         ref->size = -1;

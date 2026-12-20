@@ -104,11 +104,11 @@ std::uint32_t id_of(const json::Value &v, const char *field) {
     refuse(field, rule);
 }
 
-// A picture member (frame, layout or image): required when the request names no composition,
+// An image member (frame, layout or image): required when the request names no composition,
 // optional otherwise, since the composition gives it (research D8). Returns whether the member is
 // given; *out is set in that case.
-bool picture_id(const json::Fields &root, const char *field, bool has_composition,
-                std::uint32_t *out) {
+bool image_id(const json::Fields &root, const char *field, bool has_composition,
+              std::uint32_t *out) {
     const json::Value *v = root.find(field);
     if (v == nullptr) {
         if (!has_composition)
@@ -225,16 +225,18 @@ std::string motif_text(const std::string &token, const json::Value *object) {
     return std::string(out.GetString(), out.GetSize());
 }
 
-// Checks the members that only a vector request reads: fill_pattern and its object, and pairing. Then the engine: the
-// vector run is CPU only, so "gpu" is refused and "auto" reads as "cpu" in r.engine. The order is the one of
-// data-model.md section 3: the parameter checks (parse_motif, foreign member, unknown token), the engine, the pattern.
-// The page values (line_count, max_length_m, error_threshold_pct, resolution, start_nail, spool) are the
-// photographic ones and are read above. "transparency" is not read, as in a photographic request: the opacity of the
-// run is the spool's. The values are only checked here: the run reads the motif of the request again to compare it
-// with the motif of the layout (V5), and the pairing again at the creation of the job.
-// The checks of the run that need the project (V1, the picture, V5, V5b, V6 and the nail cap) are in c_api_path.cpp,
-// after check_project, because the request holds no project. The GPU refusal is here, so that a vector request with the
-// engine gpu is refused before the GPU choice of c_api_path.cpp is reached.
+// Checks the members that only a vector request reads: fill_pattern and its object, and pairing.
+// Then the engine: the vector run is CPU only, so "gpu" is refused and "auto" reads as "cpu" in
+// r.engine. The order is the one of data-model.md section 3: the parameter checks (parse_motif,
+// foreign member, unknown token), the engine, the pattern. The page values (line_count,
+// max_length_m, error_threshold_pct, resolution, start_nail, spool) are the photographic ones and
+// are read above. "transparency" is not read, as in a photographic request: the opacity of the run
+// is the spool's. The values are only checked here: the run reads the motif of the request again to
+// compare it with the motif of the layout (V5), and the pairing again at the creation of the job.
+// The checks of the run that need the project (V1, the image, V5, V5b, V6 and the nail cap) are in
+// c_api_path.cpp, after check_project, because the request holds no project. The GPU refusal is
+// here, so that a vector request with the engine gpu is refused before the GPU choice of
+// c_api_path.cpp is reached.
 void check_vector(const json::Fields &root, Request &r) {
     const std::string fill = token_of(root, "fill_pattern", "none", kFillPatternList);
     const bool none = fill == "none";
@@ -350,9 +352,9 @@ void read_request(const char *text, std::size_t len, Request &r) {
     const json::Value *composition = root.find("composition");
     r.has_composition = composition != nullptr && !json::is_null(*composition);
     r.composition = r.has_composition ? id_of(*composition, "composition") : 0u;
-    r.has_frame = picture_id(root, "frame", r.has_composition, &r.frame);
-    r.has_layout = picture_id(root, "layout", r.has_composition, &r.layout);
-    r.has_image = picture_id(root, "image", r.has_composition, &r.image);
+    r.has_frame = image_id(root, "frame", r.has_composition, &r.frame);
+    r.has_layout = image_id(root, "layout", r.has_composition, &r.layout);
+    r.has_image = image_id(root, "image", r.has_composition, &r.image);
     r.spool = spool_of(root);
 
     // start_nail: null, or absent, is the first nail of the layout.

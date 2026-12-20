@@ -1,4 +1,4 @@
-// Image (data-model.md, "Image"): one source picture of a project and its metadata. The pixels
+// Image (data-model.md, "Image"): one source image of a project and its metadata. The pixels
 // are in separate archive entries (source.<ext>, target.png, thumb.png).
 #ifndef LOOMORA_FORMAT_MODEL_IMAGE_HPP
 #define LOOMORA_FORMAT_MODEL_IMAGE_HPP

@@ -35,7 +35,7 @@
 #include "internal/config.hpp"
 #include "path/admissibility.hpp"
 #include "path/geometry.hpp"
-#include "path/picture_shapes.hpp"
+#include "path/image_shapes.hpp"
 #include "path/vector_pattern.hpp"
 #include "placement/fill_rules.hpp"
 #include "placement/fp_mode.hpp"
@@ -560,25 +560,25 @@ size_t count_refused_strings(const std::vector<lpath::VectorShape> &components, 
 
 // The solid shapes of the image of the input and the corners of their outlines, in micrometres
 // (the frame convention of the outline: origin at the centre of the frame, X right, Y up): the
-// tracer of the vector run (path/picture_shapes.hpp, luma below 128) applied to the gray raster,
+// tracer of the vector run (path/image_shapes.hpp, luma below 128) applied to the gray raster,
 // which covers the whole frame box of width_mm by height_mm with its row 0 at the top. The tracer
 // reads row 0 at the bottom, so the rows are turned over, and the box is placed as the run places
 // it: width and height in whole micrometres, the lower left corner at minus half of each. The
 // raster has been checked by geometry_of.
-lpath::TracedPicture traced_image_of(const loomora_placement_input &in) {
+lpath::TracedImage traced_image_of(const loomora_placement_input &in) {
     const size_t w = in.gray_width, h = in.gray_height;
     std::vector<std::uint8_t> luma(w * h);
     for (size_t y = 0; y < h; ++y)
         std::memcpy(&luma[(h - 1 - y) * w], in.gray + y * w, w);
     const std::int64_t width_um = lpath::mm_to_um(in.width_mm);
     const std::int64_t height_um = lpath::mm_to_um(in.height_mm);
-    return lpath::trace_picture(luma, in.gray_width, in.gray_height, width_um, height_um, -(width_um / 2),
-                                -(height_um / 2));
+    return lpath::trace_image(luma, in.gray_width, in.gray_height, width_um, height_um,
+                              -(width_um / 2), -(height_um / 2));
 }
 
 // The corners of a traced image as corner points of the layout: those of the outer rings, then
 // those of the holes.
-std::vector<lp::CornerPoint> corner_points_of(const lpath::TracedPicture &image) {
+std::vector<lp::CornerPoint> corner_points_of(const lpath::TracedImage &image) {
     std::vector<lp::CornerPoint> points;
     for (size_t k = 0; k < image.outer_corners.size(); ++k) {
         const lp::CornerPoint p = {image.outer_corners[k].x, image.outer_corners[k].y,
@@ -660,7 +660,7 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
     const lp::Geometry geometry = geometry_of(in);
     lp::Refusal refusal;
     lp::Motif motif;
-    lpath::TracedPicture image;
+    lpath::TracedImage image;
     lp::MotifPlacement placement;
     const std::int64_t min_distance_um = lp::round_to_um(request.min_distance_mm);
 
@@ -675,8 +675,8 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
             refusal.reason = "no solid shape lies in the image";
             accepted = false;
         } else {
-            accepted = lp::place_motif(lpath::solid_picture_of(image.shapes), motif,
-                                       min_distance_um, placement, refusal);
+            accepted = lp::place_motif(lpath::solid_image_of(image.shapes), motif, min_distance_um,
+                                       placement, refusal);
         }
     }
 
