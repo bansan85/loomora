@@ -209,7 +209,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | RadioButtons "Support type" | `supports.support-type-group` | Group | Support type |
 | RadioButtons "Nail side" | `supports.nail-side-group` | Group | Nail side |
 | Button "Import mesh" | `supports.import-mesh-button` | Button | Import mesh |
-| Expander "Exclusion zones" | `supports.exclusion-zones-section` | Group | Exclusion zones (collapsed by default: invoke it to show the zone controls) |
+| Expander "Exclusion zones (not implemented)" | `supports.exclusion-zones-section` | Group | Exclusion zones of a support, not implemented: the section is disabled |
 | ListView `ZoneList` | `supports.zone-list` | List | Exclusion zones of the support |
 | Button "Add zone" | `supports.add-zone-button` | Button | Add zone |
 | Button "Remove zone" | `supports.remove-zone-button` | Button | Remove zone |
@@ -225,6 +225,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| Image `SpoolsIntroImage` (introduction of the list) | `spools.intro-image` | Image | The exploded view of the spool layer, the reel of the spool (`ui/assets/exploded-view/overview-spool.svg`) |
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | name of the spool being edited; empty for a new spool |
 | TextBlock (lead text of the list) | `spools.lead-text` | Text | text shown |
@@ -236,7 +237,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
-| SpoolIcon `SpoolPreview` | `spools.colour-preview` | Image | Colour preview |
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
@@ -565,10 +565,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
 | NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (3 to 20) |
-| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; empty when not set: the petals keep their default shape) |
+| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width (%, 1 to 100). Empty: the petals keep the default width for their number, shown as the placeholder |
 | Button `ClearPetalWidthButton` (×, beside the field) | `shape.petal-width-clear-button` | Button | Clear petal width (empties the field; enabled while the field holds a value) |
-| NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
-| NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
+| NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Circle radius (%) |
+| NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Circle offset (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
 
