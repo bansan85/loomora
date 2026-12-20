@@ -1,20 +1,25 @@
 """Generate the exploded 3D view of the Supports tab, one SVG per layer.
 
-Run: python gen_overview.py
+Run: python gen_overview.py [--numbers]
 The SVGs are written next to this script. Only the standard library is used.
 
-The view shows, from bottom to top: the square support, the heart-shaped
-plate that holds the nail layout, the nails and the thread path. The
-camera turns 30 degrees around the vertical axis and sits at a grazing
-20 degree elevation.
+The view has five layers, from bottom to top: the square support, the
+heart-shaped plate that holds the nail layout, the nails, the thread path and
+the spool. The thread path ends in an S-shaped thread that runs onto the
+spool. The camera turns 30 degrees around the vertical axis and sits at a
+grazing 20 degree elevation.
 
 The highlighted layer is bold and coloured, the other layers are thin and
-very light grey. A numbered circle beside the drawing gives the number of
-the highlighted layer. The number is drawn with strokes: WinUI 3 ignores SVG text.
+very light grey. The thread from the spool to the heart is never highlighted.
+The spool is light grey unless it is the highlighted layer.
+With --numbers, each file also gets a numbered circle beside the drawing that
+gives the number of the highlighted layer. The number is drawn with strokes:
+WinUI 3 ignores SVG text.
 """
 
 from __future__ import annotations
 
+import argparse
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -46,6 +51,10 @@ BADGE_LINE_WIDTH: Final = 2.0         # outline width of the numbered circle
 BADGE_RADIUS: Final = 34.0            # radius of the numbered circle
 BADGE_DIGIT_HEIGHT: Final = 39.0      # height of the digits in the circle
 BADGE_DIGIT_STROKE: Final = 5.0       # stroke width of the digits
+SPOOL_X: Final = 449.0               # board x of the spool centre: 1.3 times the former 230 from the board centre
+SPOOL_Y: Final = BOARD_SIDE / 2      # board y of the spool centre
+SPOOL_SCALE: Final = 3.2             # SVG units per unit of the 16 unit spool icon
+SPOOL_STROKE: Final = 1.6            # stroke width of the spool outline and wound lines
 
 OUT_DIR: Final = Path(__file__).resolve().parent
 
@@ -63,6 +72,7 @@ class Layer(Enum):
     HEART = "image"
     NAILS = "nails"
     THREADS = "threads"
+    SPOOL = "spool"
 
 
 LAYER_NAMES: Final = {
@@ -70,18 +80,21 @@ LAYER_NAMES: Final = {
     Layer.HEART: "Image",
     Layer.NAILS: "Nails",
     Layer.THREADS: "Threads",
+    Layer.SPOOL: "Spool",
 }
 LAYER_NUMBERS: Final = {
     Layer.SUPPORT: 1,
     Layer.HEART: 2,
     Layer.NAILS: 3,
     Layer.THREADS: 4,
+    Layer.SPOOL: 5,
 }
 HIGHLIGHT_WIDTH: Final = {
     Layer.SUPPORT: 4.0,
     Layer.HEART: 2.5,
     Layer.NAILS: 2.5,
     Layer.THREADS: 2.0,
+    Layer.SPOOL: 2.0,
 }
 
 
@@ -304,6 +317,32 @@ def nails_svg(view: View, nails: list[Point], z_nails: float, highlight: Layer) 
   </g>'''
 
 
+def spool_centre(view: View, z_threads: float) -> Point:
+    """Centre of the spool icon, in SVG units."""
+    return project_xy(view, SPOOL_X, SPOOL_Y, z_threads)
+
+
+def spool_box(z_threads: float) -> tuple[float, float, float, float]:
+    """Screen box of the spool icon as (left, right, top, bottom), in screen units.
+
+    The icon is 16 units wide and its flanges are 14 units high.
+    """
+    cx = screen_x(SPOOL_X, SPOOL_Y)
+    cy = screen_up(SPOOL_X, SPOOL_Y, z_threads)
+    return cx - 8 * SPOOL_SCALE, cx + 8 * SPOOL_SCALE, cy + 7 * SPOOL_SCALE, cy - 7 * SPOOL_SCALE
+
+
+def s_thread_svg(view: View, nails: list[Point], z_threads: float) -> str:
+    """The S-shaped thread: from the nail furthest right to the left side of the spool."""
+    start = max(nails, key=lambda p: screen_x(p[0], p[1]))
+    x0, y0 = project_xy(view, start[0], start[1], z_threads)
+    cx, cy = spool_centre(view, z_threads)
+    x1, y1 = cx - 5.5 * SPOOL_SCALE, cy
+    xm = (x0 + x1) / 2
+    # The thread to the spool is never highlighted.
+    return f'    <path d="M {f2(x0)},{f2(y0)} C {f2(xm)},{f2(y0)} {f2(xm)},{f2(y1)} {f2(x1)},{f2(y1)}" fill="none" stroke="{MUTED_GREY}" stroke-width="{f2(MUTED_WIDTH)}"/>'
+
+
 def threads_svg(
     view: View,
     nails: list[Point],
@@ -311,7 +350,7 @@ def threads_svg(
     z_threads: float,
     highlight: Layer,
 ) -> str:
-    """The thread path: one straight line per string between two nails."""
+    """The thread path: one straight line per string, then the S-shaped thread onto the spool."""
     colour, width = paint(Layer.THREADS, highlight)
     string_svg = "\n".join(
         f'    <line x1="{project(view, *nails[i], z_threads)[0]}" y1="{project(view, *nails[i], z_threads)[1]}" '
@@ -320,6 +359,24 @@ def threads_svg(
     )
     return f'''  <g id="level-3-threads" stroke="{colour}" stroke-width="{f2(width)}">
 {string_svg}
+{s_thread_svg(view, nails, z_threads)}
+  </g>'''
+
+
+def spool_svg(view: View, z_threads: float, highlight: Layer) -> str:
+    """The spool, drawn as the Spools tab icon: two flanges, a body and three wound lines."""
+    colour, _ = paint(Layer.SPOOL, highlight)
+    cx, cy = spool_centre(view, z_threads)
+    s = SPOOL_SCALE
+    wound = "\n".join(
+        f'    <line x1="{f2(x)}" y1="{f2(cy - 3.5 * s)}" x2="{f2(x)}" y2="{f2(cy + 3.5 * s)}" stroke-width="{f2(SPOOL_STROKE)}"/>'
+        for x in (cx - 2.5 * s, cx + 0.5 * s, cx + 3.5 * s)
+    )
+    return f'''  <g id="spool" stroke="{colour}" fill="{colour}">
+    <rect x="{f2(cx - 8 * s)}" y="{f2(cy - 7 * s)}" width="{f2(2 * s)}" height="{f2(14 * s)}" stroke="none"/>
+    <rect x="{f2(cx + 6 * s)}" y="{f2(cy - 7 * s)}" width="{f2(2 * s)}" height="{f2(14 * s)}" stroke="none"/>
+    <rect x="{f2(cx - 5.5 * s)}" y="{f2(cy - 3.5 * s)}" width="{f2(11 * s)}" height="{f2(7 * s)}" fill="none" stroke-width="{f2(SPOOL_STROKE)}"/>
+{wound}
   </g>'''
 
 
@@ -332,12 +389,13 @@ def arc_points(cx: float, cy: float, r: float, a0: float, a1: float, n: int) -> 
     return points
 
 
-# Strokes of the digits 1 to 4 in a unit box, y up, digit centred at x 0.3
+# Strokes of the digits 1 to 5 in a unit box, y up, digit centred at x 0.3
 DIGIT_STROKES: Final[dict[int, list[list[Point]]]] = {
     1: [[(0.12, 0.80), (0.36, 1.00), (0.36, 0.00)]],
     2: [arc_points(0.30, 0.72, 0.28, 160, -30, 12) + [(0.02, 0.00), (0.58, 0.00)]],
     3: [arc_points(0.28, 0.75, 0.25, 150, -90, 12) + arc_points(0.28, 0.25, 0.25, 90, -150, 14)],
     4: [[(0.42, 0.00), (0.42, 1.00), (0.02, 0.30), (0.58, 0.30)]],
+    5: [[(0.56, 1.00), (0.10, 1.00), (0.06, 0.58)] + arc_points(0.30, 0.34, 0.34, 135, -140, 16)],
 }
 
 
@@ -369,8 +427,11 @@ def caption_svg(view: View, anchor: tuple[float, float, float], number: int, bad
   </g>'''
 
 
-def build_svg(highlight: Layer) -> str:
-    """Build the whole SVG document, with the highlight layer drawn bold."""
+def build_svg(highlight: Layer, *, numbers: bool = False) -> str:
+    """Build the whole SVG document, with the highlight layer drawn bold.
+
+    The numbered circle is added only when numbers is True.
+    """
     poly = heart_outline()
     nails = nail_positions(poly, NAIL_COUNT)
     strings = [
@@ -381,14 +442,17 @@ def build_svg(highlight: Layer) -> str:
 
     board = [(0.0, 0.0), (BOARD_SIDE, 0.0), (BOARD_SIDE, BOARD_SIDE), (0.0, BOARD_SIDE)]
     thread_points = [p for i, k in strings for p in (nails[i], nails[k])]
+    spool_left, spool_right, spool_top, spool_bottom = spool_box(z_threads)
+    board_x = [screen_x(x, y) for x, y in board]
     top_up = max(
         [screen_up(x, y, 0.0) for x, y in board]
         + [screen_up(x, y, z_threads) for x, y in thread_points]
+        + [spool_top]
     )
-    bottom_up = min(screen_up(x, y, 0.0) for x, y in board)
-    min_x = min(screen_x(x, y) for x, y in board)
+    bottom_up = min([screen_up(x, y, 0.0) for x, y in board] + [spool_bottom])
+    min_x = min(board_x + [spool_left])
     view = View(min_x=min_x, top_up=top_up)
-    drawing_width = max(screen_x(x, y) for x, y in board) - min_x + 2 * CANVAS_MARGIN
+    drawing_width = max(board_x + [spool_right]) - min_x + 2 * CANVAS_MARGIN
     height = top_up - bottom_up + 2 * CANVAS_MARGIN
     width = drawing_width + CAPTION_ROOM
     caption_x = drawing_width - CANVAS_MARGIN + CAPTION_GAP
@@ -396,38 +460,49 @@ def build_svg(highlight: Layer) -> str:
     def pt(x: float, y: float, z: float) -> str:
         return point_attr(view, x, y, z)
 
-    # The circle sits at the height of the point of the highlighted layer furthest right on screen
-    tops = {
-        Layer.SUPPORT: [(x, y, BOARD_THICKNESS) for x, y in board],
-        Layer.HEART: [(x, y, z_heart + HEART_THICKNESS) for x, y in poly],
-        Layer.NAILS: [(x, y, z_nails + PIN_LENGTH) for x, y in nails],
-        Layer.THREADS: [(x, y, z_threads) for x, y in thread_points],
-    }
-    anchor = max(tops[highlight], key=lambda p: screen_x(p[0], p[1]))
-    name = LAYER_NAMES[highlight].lower()
-    number = LAYER_NUMBERS[highlight]
-
-    layers = "\n".join([
+    layers = [
         support_svg(pt, highlight),
         heart_svg(pt, poly, z_heart, highlight),
         nails_svg(view, nails, z_nails, highlight),
         threads_svg(view, nails, strings, z_threads, highlight),
-        caption_svg(view, anchor, number, caption_x),
-    ])
+        spool_svg(view, z_threads, highlight),
+    ]
+    name = LAYER_NAMES[highlight].lower()
+    number = LAYER_NUMBERS[highlight]
+    if numbers:
+        # The circle sits at the height of the point of the highlighted layer furthest right on screen
+        tops = {
+            Layer.SUPPORT: [(x, y, BOARD_THICKNESS) for x, y in board],
+            Layer.HEART: [(x, y, z_heart + HEART_THICKNESS) for x, y in poly],
+            Layer.NAILS: [(x, y, z_nails + PIN_LENGTH) for x, y in nails],
+            Layer.THREADS: [(x, y, z_threads) for x, y in thread_points],
+            Layer.SPOOL: [(SPOOL_X, SPOOL_Y, z_threads)],
+        }
+        anchor = max(tops[highlight], key=lambda p: screen_x(p[0], p[1]))
+        layers.append(caption_svg(view, anchor, number, caption_x))
+        highlighted = f"The {name} layer, number {number}, is highlighted."
+    else:
+        highlighted = f"The {name} layer is highlighted."
+
+    layer_svg = "\n".join(layers)
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="{f2(width)}" height="{f2(height)}" viewBox="0 0 {f2(width)} {f2(height)}" role="img" aria-labelledby="title desc">
   <title id="title">Support in exploded 3D view</title>
-  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails and the thread path. The {name} layer, number {number}, is highlighted.</desc>
-{layers}
+  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails, the thread path and the spool. {highlighted}</desc>
+{layer_svg}
 </svg>
 '''
 
 
 def main() -> int:
-    """Write one SVG per layer, each with that layer highlighted."""
+    """Write one SVG per layer, each with that layer highlighted. Numbers only with --numbers."""
+    parser = argparse.ArgumentParser(description="Write the exploded 3D view of the Supports tab, one SVG per layer.")
+    parser.add_argument("--numbers", action="store_true", help="write numbered copies of the layers")
+    args = parser.parse_args()
     for layer in Layer:
-        path = OUT_DIR / f"overview-{layer.value}.svg"
-        path.write_text(build_svg(layer), encoding="utf-8")
+        file_name = f"overview-{layer.value}-numbered.svg" if args.numbers else f"overview-{layer.value}.svg"
+        path = OUT_DIR / file_name
+        path.write_text(build_svg(layer, numbers=args.numbers), encoding="utf-8")
         print(f"written {path}")
     return 0
 
