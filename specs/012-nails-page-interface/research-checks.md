@@ -8,9 +8,9 @@ Read-only checks of research R9 (items 1 to 3), of R6, and of check 5 of task T0
 
 - `core/include/loomora_placement.h`, lines 34 to 46: `loomora_placement_input` has no fit member.
 - `core/src/c_api_placement.cpp`, lines 124 to 131 (`params_of`): the parameters arrive in `params_json` and are read by `lp::parse_params`.
-- `core/src/placement/params.cpp`, line 180 (`parse_params`), line 42 (`optional`), lines 212 to 215 (the token check of `picture_type`, the model for `fit`). `parse_params` refuses no unknown member, so an older caller keeps working.
+- `core/src/placement/params.cpp`, line 180 (`parse_params`), line 42 (`optional`), lines 212 to 215 (the token check of `image_type`, the model for `fit`). `parse_params` refuses no unknown member, so an older caller keeps working.
 - `core/src/c_api_placement.cpp`, lines 206 to 246 (`geometry_of`), with the raster copy at lines 236 to 243.
-- `loomora_placement_run`, lines 837 to 843: `parse_params`, `picture_rule`, `name_rule`, `geometry_of`, then `lp::place` (line 843). `loomora_placement_validate` runs the same steps at lines 796 to 801. `loomora_placement_check` runs the parameter steps only (lines 766 to 770).
+- `loomora_placement_run`, lines 837 to 843: `parse_params`, `image_rule`, `name_rule`, `geometry_of`, then `lp::place` (line 843). `loomora_placement_validate` runs the same steps at lines 796 to 801. `loomora_placement_check` runs the parameter steps only (lines 766 to 770).
 - The raster consumers come after `geometry_of`: `core/src/placement/placement.cpp`, line 127 (density), and lines 421 to 453 (`place_singular`: Otsu at line 431, tracing at line 433, edge map at line 453).
 
 **Recommendation of the spec and research.** An additive input key. **Choice:** an optional member of `params_json`, read in `parse_params` with the values `circular` and `rectangular`. An invalid value is refused through `token_in` with the field `fit`. The mask is applied once to `geometry.raster`, after `geometry_of` and before `lp::place`. A new member of `loomora_placement_input` is not used, because a struct passed by pointer changes size, and a caller built against the old header would pass a shorter struct.
