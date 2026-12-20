@@ -6,7 +6,7 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
-        <!-- The drawing of the spool, its thread in the real colour of the spool. -->
+        <!-- The drawing of the spool, its string in the real colour of the spool. -->
         <DataTemplate x:Key="SpoolItemTemplate">
             <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
@@ -14,7 +14,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <proto:SpoolIcon Thread="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
+                <proto:SpoolIcon WoundString="{Binding Fill}" Width="{StaticResource ListThumbnailSize}"
                                  Height="{StaticResource ListThumbnailSize}" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <!-- The box of the thumbnail: a geometry of its own, never shared between elements. -->
                     <proto:SpoolIcon.Clip>
@@ -68,6 +68,24 @@
 
                 <!-- The list of spools. A click on a row opens its editor, and its "..." menu has Edit and Delete. Add spool opens an empty editor. -->
                 <StackPanel x:Name="ListPanel" Spacing="24">
+                    <!-- What a spool is for: a short text beside its picture. The picture keeps a light stage in both themes. -->
+                    <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
+                            <Image x:Name="SpoolsIntroImage" Stretch="Uniform"
+                                   AutomationProperties.Name="A spool, the reel the string is wound on."
+                                   AutomationProperties.AutomationId="spools.intro-image" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="The spool holds the string." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="A spool is the reel the string is wound on. Give it a colour, a diameter and a length. Compute path uses its length to set the number of lines." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="Press + to add your first spool." Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </Grid>
+
                     <TextBlock Text="The spools are the strings that weave the pictures."
                                Style="{StaticResource Lead}"
                                AutomationProperties.AutomationId="spools.lead-text" />
@@ -92,10 +110,9 @@
                              AutomationProperties.Name="Spool name"
                              AutomationProperties.AutomationId="spools.name-box" />
 
-                    <Grid ColumnSpacing="12" MaxWidth="360" HorizontalAlignment="Left">
+                    <Grid MaxWidth="360" HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" HorizontalAlignment="Stretch">
                             <TextBlock Text="Colour" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -112,9 +129,6 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                        <proto:SpoolIcon x:Name="SpoolPreview" Grid.Column="1" Width="64" Height="64" VerticalAlignment="Bottom"
-                                         AutomationProperties.Name="Colour preview"
-                                         AutomationProperties.AutomationId="spools.colour-preview" />
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Spacing="16">

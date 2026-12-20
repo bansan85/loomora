@@ -29,7 +29,7 @@ public sealed partial class ShellWindow : Window
     public static event Action<ElementTheme>? ThemeChanged;
 
     // The Spools icon: the same drawing as the spool of the Spools page (SpoolIcon.xaml), as an SVG loaded from memory
-    // (the app is unpackaged: no Assets folder). The thread is transparent, with vertical lines for the wound string.
+    // (the app is unpackaged: no Assets folder). The string is transparent, with vertical lines for the wound string.
     // The colour follows the theme: mid-grey on the light theme, white on the dark theme (the colour of the other
     // navigation icons there). Drawn on the 16 px grid: the strokes sit on whole pixels, so the lines stay sharp at the
     // size of the navigation icons.

@@ -25,8 +25,4 @@ internal static class FieldPairs
         // Side by side, the second row is empty: the gap between the rows is removed.
         pair.RowSpacing = sideBySide ? 0 : StackedGap;
     }
-
-    // The width of a number box of a pair of fields (px). Side by side, the box is narrower so that its label keeps room in
-    // the half of the row. Stacked, it keeps the width of the XAML (160 px).
-    internal static double PairBoxWidth(bool sideBySide) => sideBySide ? 120 : 160;
 }

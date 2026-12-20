@@ -4,7 +4,7 @@
   "rules": {
     "cases": "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, text-longest, plus rows for the enumeration values those do not reach",
     "exclusive minimum": "the smallest value used is 0.001",
-    "unbounded": "numbers without upper bound: lengths up to 100000 mm, thread length up to 1000000000 mm, pictures up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
+    "unbounded": "numbers without upper bound: lengths up to 100000 mm, string length up to 1000000000 mm, pictures up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
     "text": "free text: maxLength of the schema, 1024 when it sets none",
     "jobs": "compute.json (ADR 0029): its ranges and closed token lists are defined in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 100, line_count 100000)",
     "compare": "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored",
@@ -453,7 +453,7 @@
     "manifest.json": {
       "compare": "json",
       "size": 15194,
-      "sha256": "776ec99ecdf43d8a115d6e703805613b08d9b23ba6717356e8ffcfee56849259",
+      "sha256": "22b7e415a5667c022faa8812c7351b47b9fcdac491ef20de363a2b3780b42f5f",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -480,12 +480,12 @@
     "spools.json": {
       "compare": "json",
       "size": 3731,
-      "sha256": "4bb2a816e6835131188175431a7e1d7b70422cda4de4d6acc4d4c1be5903605d",
+      "sha256": "fd7a14e77fc655cdf26bda0cddd0a7f315ac04a330c52ac574eae4940aa3fe1c",
       "json": {
         "spools": [
           {
             "id": 1,
-            "name": "Cotton thread",
+            "name": "Cotton string",
             "color": "#336699",
             "opacity": 0.5,
             "diameter_mm": 0.3,
@@ -513,7 +513,7 @@
             "material": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
             "domain": "both"
           },
-          {"id": 2, "name": "Bare thread", "color": "#a1b2c3", "opacity": 0.75, "diameter_mm": 0.25},
+          {"id": 2, "name": "Bare string", "color": "#a1b2c3", "opacity": 0.75, "diameter_mm": 0.25},
           {
             "id": 3,
             "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
@@ -2829,7 +2829,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15263,
-          "sha256": "c15b07bb78ccc74c11a85c851142eec5b6473e34221c4afec8ad6a2f9e822eda",
+          "sha256": "4d224d00f5aa2d606cb8ca2c6f074ab296cd511a6c3423a1cf4db73518d800d0",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2949,7 +2949,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15283,
-          "sha256": "68d0270612f4a7cb2de6dc858d871a9dc848d4b01f8a5189b8bc4f1be53496a0",
+          "sha256": "ac78e3a6fde6b398beb26230d938be4bb4429d920f5e93c44eb108968e394287",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3069,7 +3069,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15238,
-          "sha256": "7e9fe9b5f142584502a184e567be3cb7c444d8b1824156513a0dfe43edf06091",
+          "sha256": "825d47f1ab02cd1ae0f42e56d01f67e3c890f0b5e18752cbbf9f2d5ae99c5979",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3189,7 +3189,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 20278,
-          "sha256": "fa51daa21434c344fd84740589a485ab819b6bcdc03d808d0a48746ad6346fb2",
+          "sha256": "61e10417028b758df2939e2ce8c92d19653e555e9d22329228abe9de5f420997",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3309,7 +3309,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15097,
-          "sha256": "7d500adc66196ea34d1e2aca4987c40f82c4626aa8d5dd7415f8c415033036e7",
+          "sha256": "d453676e6476572fcf989a807887b656ebe3ce9fb9b9657f48669cdf054e2d69",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3404,7 +3404,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 20296,
-          "sha256": "5e81582931fb3b81530b04a9cd7237c2213899b45927dd8311f191f3d1195211",
+          "sha256": "402d293d7c59bb873dc94ccedaba7807f934dd6e0a16deaf544ebe84637fffe3",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3506,7 +3506,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15192,
-          "sha256": "e8f7a2a3f5c71ba19e9688045ba225839a6715e943b7647723e3df63760a7335",
+          "sha256": "c19af4e9b50f834227a2d91cde0fd3fc17f7de9d4491ab886b4b216b06a233f7",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3732,7 +3732,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 12563,
-          "sha256": "9ab2f963d18e7d945b0f174c553ba783eed09426e59f9236eb8651bbbb3a82b2",
+          "sha256": "1b57a3121a00ff5e7e407e517fa351247f798d3d7a9cac57ebb52f72e10fc835",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4302,7 +4302,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "733056828f8b4dc9de12727a28da11f09109b013e15f73ed7dd05fd8e66b502c",
+          "sha256": "25122b038b613ea4f01480b7d7b952701662bed5a7149ffcb25b9379a522553b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4410,7 +4410,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "2f5c3410927042e64c52a298d8b29a060d23ee7c43353238045dbdb277e0f655",
+          "sha256": "f97f29f7a8f47b3e293a3fb73649fcf7c2a6e1a7c24d89c946533bebd0a34aba",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4523,7 +4523,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "b9a3c04ae765892ea370ae0ab0132476fedbeb81240dcfa2be0e4fbaefa6d655",
+          "sha256": "a4393567e76809263281466daa1ea44070206e285770dc2edc915c3b1bc86ba5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4634,7 +4634,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "affa4e8e54ad94475fd48490253c7b9585c8101f86c24d86938fd4df4a5cb489",
+          "sha256": "b0fc583aebc1ee78a5f662539365994bcb50e44149271381a058819f7e33024e",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4746,7 +4746,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "c81633101a685cff32ed62e6e3f60a73839fce6fd3f425830035d6ec5b3f50f0",
+          "sha256": "00597cd95a05c77798cfe28c77e8432d30236054e9e0c47b75c35a8e9d34f424",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4859,7 +4859,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "0185a9232f70df85a12215a15692420d79c4bfa19977e928729d5fec13e9f60d",
+          "sha256": "ac35d683ad995fe53cdd8f696a21347a557d0705f807c9df29969695bfd30e67",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4971,7 +4971,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "5dab115a868921987814588e8c03648a124df802dd32dfbc105da743bb6f945f",
+          "sha256": "ac58300b29f67769f428064e0dd2e9b65cee317dd032d6cb4d9f2712ecc9d903",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5085,7 +5085,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "4644c7fb266d5df5d423eb75198ff13a6c6c6a04f714ec1faeb458c0685df631",
+          "sha256": "e101a9bf416bdc40099e2c5fd5a2f88990962751767d32b0333f6a6eab91403e",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5197,7 +5197,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "c4f4db0d65a06013fc58f5233fa2f8323a2bfef8551e08f652d04af757c9fdd1",
+          "sha256": "b0d175d478ffa48d779795a2a56cf84f970ad54ba06fdb22a7d79512ed3ac3e8",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5311,7 +5311,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "c975de2c172294adb2763962145a237e0c473dc1730207f6fa136e5286a2c327",
+          "sha256": "70775a2ec3501e2189c81494321a714a28e33311c678b0f9b002dcdb493684c2",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",

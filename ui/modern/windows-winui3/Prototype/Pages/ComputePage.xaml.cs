@@ -112,7 +112,7 @@ public sealed partial class ComputePage : Page
     {
         InitializeComponent();
         // The picture of the introduction of the page (ExplodedView).
-        ComputeIntroImage.Source = ExplodedView.Source(ExplodedView.ThreadsFile);
+        ComputeIntroImage.Source = ExplodedView.Source(ExplodedView.StringsFile);
         RegisterFields();
         _previewTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _previewTimer.Interval = TimeSpan.FromMilliseconds(500);

@@ -37,7 +37,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The nails stand on the plate." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="A composition places the nails on a support, in a nailing area, from a picture. Compute path then links them with thread." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="A composition places the nails on a support, in a nailing area, from a picture. Compute path then links them with string." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Text="Press + to create your first composition." Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Grid>

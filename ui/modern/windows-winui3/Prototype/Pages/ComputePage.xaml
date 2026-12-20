@@ -9,7 +9,7 @@
         <DataTemplate x:Key="SpoolPickTemplate">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <!-- The spool drawn in its colour, as on the Spools page. -->
-                <proto:SpoolIcon Thread="{Binding Fill}" Width="22" Height="22" VerticalAlignment="Center" />
+                <proto:SpoolIcon WoundString="{Binding Fill}" Width="22" Height="22" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
@@ -23,7 +23,7 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
-            <!-- What the thread is for: a short text beside the picture of the layer. The picture keeps a light stage in both themes. -->
+            <!-- What the string is for: a short text beside the picture of the layer. The picture keeps a light stage in both themes. -->
             <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -31,12 +31,13 @@
                 </Grid.ColumnDefinitions>
                 <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
                     <Image x:Name="ComputeIntroImage" Stretch="Uniform"
-                           AutomationProperties.Name="Thread running between the nails of the layer above the plate."
+                           AutomationProperties.Name="String running between the nails of the layer above the plate."
                            AutomationProperties.AutomationId="compute.intro-image" />
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Text="The thread links the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                    <TextBlock Text="Compute path takes one composition and one spool, then works out the path of the thread between the nails." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="The string links the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="Compute path takes one composition and one spool, then works out the path of the string between the nails." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="Choose a composition and a spool, then press the Start computation button." Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">

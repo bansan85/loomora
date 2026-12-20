@@ -342,7 +342,7 @@ internal static class WorkshopDialogs
                         return "This nail appears more than once in the last 20 steps. Undo the string of the nail touched before it, then enter its number.";
                     return "Still more than one step matches. Undo the string of the third nail back, then enter its number.";
                 case WizardStage.Direction:
-                    return "Still ambiguous after three nails. Which way is the thread winding?";
+                    return "Still ambiguous after three nails. Which way is the string winding?";
                 case WizardStage.Pick:
                     return "Several steps still match. Choose the step you are at.";
                 default:

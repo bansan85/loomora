@@ -163,7 +163,7 @@
                                            AutomationProperties.AutomationId="workshop.zoom-picture" />
                     </StackPanel>
                 </StackPanel>
-                <TextBlock Text="Red: the current nail. Line: the thread from the previous nail. Arc with an arrow: the way the thread wraps around the current nail."
+                <TextBlock Text="Red: the current nail. Line: the string from the previous nail. Arc with an arrow: the way the string wraps around the current nail."
                            Style="{StaticResource Hint}" TextWrapping="Wrap" />
 
                 <StackPanel Spacing="4">
@@ -175,7 +175,7 @@
                                AutomationProperties.AutomationId="workshop.step-text" />
                 </StackPanel>
 
-                <!-- The thread used so far, from the first nail to the current one, out of the whole result. -->
+                <!-- The string used so far, from the first nail to the current one, out of the whole result. -->
                 <StackPanel Spacing="4">
                     <ProgressBar x:Name="LengthProgress" Minimum="0" Value="0" Height="3"
                                  AutomationProperties.Name="Length of string consumed"

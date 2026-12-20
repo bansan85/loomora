@@ -16,13 +16,13 @@ Model (docs/requirements-specification.md §6.3; the fields are those of the sto
 - A layout holds nails with a 1-based id and (x, y) in millimetres, y pointing up, the board seen from
   the front. No two nails of a layout are at the same distance on both axes (|dx| == |dy| is refused),
   so the side of a nail is never a tie.
-- A stored step is (nail, spool, rotation, type). rotation 0 = CW, 1 = CCW: the winding of the thread
+- A stored step is (nail, spool, rotation, type). rotation 0 = CW, 1 = CCW: the winding of the string
   round the nail, read from the nail tip looking toward its base. type 0 = segment, 1 = start, 2 = end.
   A sequence starts with a start step, ends with an end step, and has segments in between.
 - The previous nail of a step is the nail of the step before it. The first step has none.
 
 Winding lines, one per convention, for each step:
-- "relative" (relative to travel, u = AB / |AB|, A = previous nail, B = this nail): the thread passes
+- "relative" (relative to travel, u = AB / |AB|, A = previous nail, B = this nail): the string passes
   the nail on the left of u when it wraps CW and on the right when it wraps CCW (a CW wrap runs over
   the left side of the nail as seen by the traveller). Lines: "go around on the left" / "go around on
   the right". The first step has no travel: "start".

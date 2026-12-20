@@ -98,7 +98,7 @@ MIMETYPE = b"application/vnd.loomora+zip"
 U32 = 4294967295                 # largest identifier of the schemas
 EPS = 0.001                      # smallest value used for a number with an exclusive lower bound
 BIG_MM = 100000                  # largest length used for numbers the schemas leave unbounded: 100 m
-BIG_LEN = 1000000000             # largest thread length used: 1000 km
+BIG_LEN = 1000000000             # largest string length used: 1000 km
 UNLIMITED_TEXT = 1024            # longest text for a string without maxLength: the largest limit of the format
 THUMB_MAX_SIDE = 256
 THUMB_MAX_BYTES = 64 * 1024
@@ -938,7 +938,7 @@ def build_model():
         row = spool_rows.get(case)
         if row is None:
             row = dict(spool_rows["typical"], material=text_value(case, u"cotton"))
-        name = u"Bare thread" if case == "absent" else text_value(case, u"Cotton thread", 256)
+        name = u"Bare string" if case == "absent" else text_value(case, u"Cotton string", 256)
         doc = OrderedDict([("id", sid[case]), ("name", name), ("color", row["color"]), ("opacity", row["opacity"]),
                            ("diameter_mm", row["diameter"])])
         if row["avail"] is not None:
@@ -1796,7 +1796,7 @@ def build_document(schema_dir):
         ("cases", "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, "
                   "text-longest, plus rows for the enumeration values those do not reach"),
         ("exclusive minimum", "the smallest value used is %s" % EPS),
-        ("unbounded", "numbers without upper bound: lengths up to %d mm, thread length up to %d mm, pictures up to "
+        ("unbounded", "numbers without upper bound: lengths up to %d mm, string length up to %d mm, pictures up to "
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
         ("jobs", "compute.json (ADR 0029): its ranges and closed token lists are defined "

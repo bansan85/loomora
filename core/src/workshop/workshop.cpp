@@ -40,7 +40,7 @@ Point position(const Sequence &seq, std::uint32_t nail) {
     return it->second;
 }
 
-// The hour where the thread arrives at `to` coming from `from`: the side where `from` lies, seen from `to`. The
+// The hour where the string arrives at `to` coming from `from`: the side where `from` lies, seen from `to`. The
 // horizontal side wins when it is the larger difference; otherwise the vertical one (12 when `from` is above).
 int arrival_hour(const Point &from, const Point &to) {
     const double dx = from.x - to.x;

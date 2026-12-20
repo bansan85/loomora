@@ -171,7 +171,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
 | Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview: the outline in a box of 96 px, centred, twice the list thumbnail. No zone is drawn. |
-| Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and thread between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
+| Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and string between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
 | TextBlock `ZoomText` (in the stage) | `supports.stage-zoom-text` | Text | The zoom of the view: `80 %` when a support opens (`100 %` fits the whole support), reset when another support is opened |
 | Button `ZoomOutButton` (in the stage) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
@@ -209,7 +209,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | RadioButtons "Support type" | `supports.support-type-group` | Group | Support type |
 | RadioButtons "Nail side" | `supports.nail-side-group` | Group | Nail side |
 | Button "Import mesh" | `supports.import-mesh-button` | Button | Import mesh |
-| Expander "Exclusion zones" | `supports.exclusion-zones-section` | Group | Exclusion zones (collapsed by default: invoke it to show the zone controls) |
+| Expander "Exclusion zones (not implemented)" | `supports.exclusion-zones-section` | Group | Exclusion zones of a support, not implemented: the section is disabled |
 | ListView `ZoneList` | `supports.zone-list` | List | Exclusion zones of the support |
 | Button "Add zone" | `supports.add-zone-button` | Button | Add zone |
 | Button "Remove zone" | `supports.remove-zone-button` | Button | Remove zone |
@@ -225,6 +225,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| Image `SpoolsIntroImage` (introduction of the list) | `spools.intro-image` | Image | The exploded view of the spool layer, the reel of the spool (`ui/assets/exploded-view/overview-spool.svg`) |
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | name of the spool being edited; empty for a new spool |
 | TextBlock (lead text of the list) | `spools.lead-text` | Text | text shown |
@@ -236,7 +237,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
-| SpoolIcon `SpoolPreview` | `spools.colour-preview` | Image | Colour preview |
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
@@ -307,7 +307,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Image `ComputeIntroImage` (introduction of the page) | `compute.intro-image` | Image | The exploded view of the thread layer (`ui/assets/exploded-view/overview-threads.svg`) |
+| Image `ComputeIntroImage` (introduction of the page) | `compute.intro-image` | Image | The exploded view of the string layer (`ui/assets/exploded-view/overview-strings.svg`) |
 | TextBlock `StatusText` | `compute.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
 | ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its picture, support and nail layout are those of the composition) |
@@ -565,10 +565,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
 | NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals (3 to 20) |
-| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width at half its length (% of the radius, 1 to 100; empty when not set: the petals keep their default shape) |
+| NumberBox `PetalWidthBox` | `shape.petal-width-number` | Spinner/Edit | Petal width (%, 1 to 100). Empty: the petals keep the default width for their number, shown as the placeholder |
 | Button `ClearPetalWidthButton` (×, beside the field) | `shape.petal-width-clear-button` | Button | Clear petal width (empties the field; enabled while the field holds a value) |
-| NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
-| NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
+| NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Circle radius (%) |
+| NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Circle offset (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
 

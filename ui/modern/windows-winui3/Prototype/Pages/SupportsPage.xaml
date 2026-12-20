@@ -70,7 +70,7 @@
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <!-- What a support is for: a short text beside its picture. The picture keeps a light stage in both themes,
-                     so that the black heart and thread stay readable on a dark background. -->
+                     so that the black heart and string stay readable on a dark background. -->
                 <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -78,7 +78,7 @@
                     </Grid.ColumnDefinitions>
                     <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
                         <Image x:Name="IntroImage" Stretch="Uniform"
-                               AutomationProperties.Name="A support: a square board, with nails placed in a heart shape and thread between them."
+                               AutomationProperties.Name="A support: a square board, with nails placed in a heart shape and string between them."
                                AutomationProperties.AutomationId="supports.intro-image" />
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
@@ -294,7 +294,7 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
-                            <TextBox x:Name="NameBox" Grid.Row="1" MinWidth="240" HorizontalAlignment="Stretch"
+                            <TextBox x:Name="NameBox" Grid.Row="1" Width="200" HorizontalAlignment="Stretch"
                                      AutomationProperties.Name="Support name"
                                      AutomationProperties.AutomationId="supports.name-box" />
                         </Grid>
@@ -369,8 +369,9 @@
                                     AutomationProperties.AutomationId="supports.import-mesh-button" />
                         </StackPanel>
 
-                        <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="False"
-                                  AutomationProperties.Name="Exclusion zones"
+                        <Expander Header="Exclusion zones (not implemented)" HorizontalAlignment="Stretch" IsExpanded="False"
+                                  IsEnabled="False"
+                                  AutomationProperties.Name="Exclusion zones (not implemented)"
                                   AutomationProperties.AutomationId="supports.exclusion-zones-section">
                             <StackPanel Spacing="16">
                                 <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
@@ -431,7 +432,7 @@
                                             <TextBlock Text="X (mm from the centre)" Style="{StaticResource FieldLabel}" />
                                             <Border x:Name="ZoneXFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                                                 <NumberBox x:Name="ZoneXBox" Value="0"
-                                                           SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)"
+                                                           SpinButtonPlacementMode="Compact" Width="200" AutomationProperties.Name="Zone X (mm)"
                                                            AutomationProperties.AutomationId="supports.zone-x-number" />
                                             </Border>
                                         </Grid>
@@ -447,7 +448,7 @@
                                             <TextBlock Text="Y (mm from the centre)" Style="{StaticResource FieldLabel}" />
                                             <Border x:Name="ZoneYFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                                                 <NumberBox x:Name="ZoneYBox" Value="0"
-                                                           SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)"
+                                                           SpinButtonPlacementMode="Compact" Width="200" AutomationProperties.Name="Zone Y (mm)"
                                                            AutomationProperties.AutomationId="supports.zone-y-number" />
                                             </Border>
                                         </Grid>

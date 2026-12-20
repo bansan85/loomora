@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="683.45" height="434.09" viewBox="0 0 683.45 434.09" role="img" aria-labelledby="title desc">
   <title id="title">Support in exploded 3D view</title>
-  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails, the thread path and the spool. The image layer is highlighted.</desc>
+  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails, the string path and the spool. The image layer is highlighted.</desc>
   <g id="level-0-support">
     <polygon points="32,350.79 291.81,402.09 291.81,390.81 32,339.51" fill="#B3B3B3"/>
     <polygon points="291.81,402.09 441.81,313.23 441.81,301.95 291.81,390.81" fill="#B3B3B3"/>
@@ -609,7 +609,7 @@
     <line x1="182.67" y1="207.73" x2="182.67" y2="181.41"/>
     <circle cx="182.67" cy="181.41" r="2.5"/>
   </g>
-  <g id="level-3-threads" stroke="#B3B3B3" stroke-width="0.5">
+  <g id="level-3-strings" stroke="#B3B3B3" stroke-width="0.5">
     <line x1="265.17" y1="60.1" x2="337.03" y2="53.89"/>
     <line x1="276.48" y1="56.29" x2="209.43" y2="103.26"/>
     <line x1="305.85" y1="52.3" x2="368.72" y2="65.62"/>

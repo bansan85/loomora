@@ -1,4 +1,4 @@
-"""Guards the exploded view written by gen_overview.py: optional numbers, the spool and the thread.
+"""Guards the exploded view written by gen_overview.py: optional numbers, the spool and the string.
 
 Run from this folder: python -m unittest test_gen_overview
 """
@@ -54,7 +54,7 @@ class GenOverviewTest(unittest.TestCase):
                 go.Layer.SUPPORT: 1,
                 go.Layer.HEART: 2,
                 go.Layer.NAILS: 3,
-                go.Layer.THREADS: 4,
+                go.Layer.STRINGS: 4,
                 go.Layer.SPOOL: 5,
             },
         )
@@ -87,21 +87,21 @@ class GenOverviewTest(unittest.TestCase):
                 tag = re.match(r"<g\s[^>]*>", group_of(svg, "spool")).group(0)
                 self.assertEqual(attr_of(tag, "stroke"), expected)
 
-    def test_thread_to_spool_is_never_highlighted(self) -> None:
+    def test_string_to_spool_is_never_highlighted(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                threads = group_of(go.build_svg(layer), "level-3-threads")
-                curve_tag = next(tag for tag in re.findall(r"<path [^>]*/>", threads) if " C " in tag)
+                strings = group_of(go.build_svg(layer), "level-3-strings")
+                curve_tag = next(tag for tag in re.findall(r"<path [^>]*/>", strings) if " C " in tag)
                 self.assertEqual(attr_of(curve_tag, "stroke"), go.MUTED_GREY)
 
-    def test_heart_threads_are_highlighted_in_the_threads_file(self) -> None:
-        for layer, expected in ((go.Layer.THREADS, go.ACCENT), (go.Layer.SPOOL, go.MUTED_GREY)):
+    def test_heart_strings_are_highlighted_in_the_strings_file(self) -> None:
+        for layer, expected in ((go.Layer.STRINGS, go.ACCENT), (go.Layer.SPOOL, go.MUTED_GREY)):
             with self.subTest(layer=layer):
-                threads = group_of(go.build_svg(layer), "level-3-threads")
+                strings = group_of(go.build_svg(layer), "level-3-strings")
                 # The straight lines inherit the stroke of their group unless they set their own.
-                line_tag = re.search(r"<line [^>]*/>", threads).group(0)
+                line_tag = re.search(r"<line [^>]*/>", strings).group(0)
                 own_stroke = re.search(r'\sstroke="([^"]*)"', line_tag)
-                group_stroke = attr_of(re.match(r"<g\s[^>]*>", threads).group(0), "stroke")
+                group_stroke = attr_of(re.match(r"<g\s[^>]*>", strings).group(0), "stroke")
                 self.assertEqual(own_stroke.group(1) if own_stroke else group_stroke, expected)
 
     def test_spool_is_20_percent_smaller(self) -> None:
@@ -110,12 +110,12 @@ class GenOverviewTest(unittest.TestCase):
     def test_spool_is_30_percent_further_from_the_heart(self) -> None:
         self.assertAlmostEqual(go.SPOOL_X - go.BOARD_SIDE / 2, 1.3 * 230.0, places=6)
 
-    def test_thread_is_an_s_curve_ending_on_the_spool(self) -> None:
+    def test_string_is_an_s_curve_ending_on_the_spool(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
                 svg = go.build_svg(layer)
-                threads = group_of(svg, "level-3-threads")
-                curves = [tag for tag in re.findall(r"<path [^>]*/>", threads) if " C " in tag]
+                strings = group_of(svg, "level-3-strings")
+                curves = [tag for tag in re.findall(r"<path [^>]*/>", strings) if " C " in tag]
                 self.assertEqual(len(curves), 1)
                 pairs = re.findall(r"(-?[0-9.]+),(-?[0-9.]+)", attr_of(curves[0], "d"))
                 end_x, end_y = (float(value) for value in pairs[-1])

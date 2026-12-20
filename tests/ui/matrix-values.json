@@ -265,14 +265,14 @@
       {
         "case": "typical",
         "id": 1,
-        "name": "Cotton thread",
+        "name": "Cotton string",
         "read_back": true,
         "length_m": 200
       },
       {
         "case": "absent",
         "id": 2,
-        "name": "Bare thread",
+        "name": "Bare string",
         "read_back": true
       },
       {
