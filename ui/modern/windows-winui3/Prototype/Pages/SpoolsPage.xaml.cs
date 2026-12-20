@@ -115,6 +115,8 @@ public sealed partial class SpoolsPage : Page, IEditorTab
     public SpoolsPage()
     {
         InitializeComponent();
+        // The picture of the introduction of the list (ExplodedView).
+        SpoolsIntroImage.Source = ExplodedView.Source(ExplodedView.SpoolFile);
         RegisterFields();
         Notice.WireAll(this);
         SpoolList.ItemsSource = _items;
@@ -252,19 +254,17 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         EditorPanel.Visibility = Visibility.Visible;
     }
 
-    // Shows the colour in the button and in the spool preview.
+    // Shows the colour in the button.
     private void SetColour(string hex)
     {
         _hex = hex;
         try
         {
             ColourSwatch.Background = Swatch.Of(hex);
-            SpoolPreview.Thread = Swatch.Of(hex);
         }
         catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
         {
             ColourSwatch.Background = Swatch.Of("#808080");
-            SpoolPreview.Thread = Swatch.Of("#808080");
         }
         ColourHex.Text = hex;
     }

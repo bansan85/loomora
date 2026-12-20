@@ -37,6 +37,7 @@
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Text="The thread links the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                     <TextBlock Text="Compute path takes one composition and one spool, then works out the path of the thread between the nails." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="Choose a composition and a spool, then press the Start computation button." Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">

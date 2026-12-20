@@ -12,6 +12,7 @@ internal static class ExplodedView
     internal const string ImageFile = "overview-image.svg";
     internal const string NailsFile = "overview-nails.svg";
     internal const string ThreadsFile = "overview-threads.svg";
+    internal const string SpoolFile = "overview-spool.svg";
 
     // The path of a picture in Assets, next to the executable.
     internal static string FilePath(string fileName) => Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
