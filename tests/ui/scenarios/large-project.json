@@ -27,7 +27,7 @@
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Large frame"]]},
     {"go": "shell.nav-spools"},
-    {"expect_list": "spools.spool-list", "rows": [["Cotton thread", "#336699, 0.3 mm, 200 m"]], "timeout_ms": 10000},
+    {"expect_list": "spools.spool-list", "rows": [["Cotton string", "#336699, 0.3 mm, 200 m"]], "timeout_ms": 10000},
     {"go": "shell.nav-nails"},
     {"invoke": "nails.add-button", "timeout_ms": 30000},
     {"set": "nails.support-combo", "value": "Large frame", "timeout_ms": 30000},

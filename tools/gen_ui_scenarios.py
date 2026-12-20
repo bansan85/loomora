@@ -226,10 +226,10 @@ _MULTI_RESULTS = [("Heart", False), ("Circle", False), ("Ring", False), ("Cube",
 REFGEN_SIZE = 64
 _PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
-_THREAD = ", 0.3 mm, 200 m"
-_RGB = ["#000000" + _THREAD, "#ff0000" + _THREAD, "#0000ff" + _THREAD]
+_STRING = ", 0.3 mm, 200 m"
+_RGB = ["#000000" + _STRING, "#ff0000" + _STRING, "#0000ff" + _STRING]
 _MULTI_DETAILS = dict(image_details=[_PORTRAIT] + [_SIZE] * 3,
-                      spool_details=[c + _THREAD for c in ("#000000", "#ff0000", "#0000ff", "#00aa00", "#ffaa00", "#808080")],
+                      spool_details=[c + _STRING for c in ("#000000", "#ff0000", "#0000ff", "#00aa00", "#ffaa00", "#808080")],
                       result_facts=["400 steps, 2 spools", "600 steps, 3 spools", "300 steps, 2 spools",
                                     "240 steps, 2 spools", "500 steps, 4 spools"])
 REFGEN = {
@@ -250,7 +250,7 @@ REFGEN = {
     "one": dict(title="Several items", editable=False, frames=[("Cube 100", True)], layouts=["Top ring"],
                 images=["Color", "Square"], spools=["Spool 5", "Spool 6"], results=[("Cube", True)],
                 image_details=[_SIZE] * 2,
-                spool_details=["#ffaa00" + _THREAD, "#808080" + _THREAD], result_facts=["240 steps, 2 spools"]),
+                spool_details=["#ffaa00" + _STRING, "#808080" + _STRING], result_facts=["240 steps, 2 spools"]),
 }
 
 
