@@ -28,9 +28,9 @@ namespace fx = path_reference;
 typedef fx::Bytes Bytes;
 typedef std::unique_ptr<loomora_editor, void (*)(loomora_editor *)> EditorPtr;
 
-const std::uint32_t kSidePx = 100; // the frame and the picture: 1 px per mm
+const std::uint32_t kSidePx = 100; // the frame and the image: 1 px per mm
 const double kSideMm = 100.0;
-const double kSquareHalfMm = 25.0; // the black square of the picture is 50 mm wide
+const double kSquareHalfMm = 25.0; // the black square of the image is 50 mm wide
 const std::uint64_t kAvailableBytes = 512ull * 1024ull * 1024ull;
 const int kMaxCalls = 100000;         // bound on the advance calls of one run
 const std::size_t kContourNails = 40; // the nails of the layout, on the outline of the square
@@ -38,8 +38,8 @@ const char *const kHatching = "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}";
 
 std::string u_text(std::uint64_t v) { return fx::uint_text(static_cast<unsigned long>(v)); }
 
-// The picture: 1 px per mm, row 0 at the top, black inside the centred square and white outside.
-Bytes picture_rgba() {
+// The image: 1 px per mm, row 0 at the top, black inside the centred square and white outside.
+Bytes image_rgba() {
     Bytes rgba(static_cast<std::size_t>(kSidePx) * kSidePx * 4);
     for (std::uint32_t y = 0; y < kSidePx; ++y) {
         for (std::uint32_t x = 0; x < kSidePx; ++x) {
@@ -110,10 +110,10 @@ std::string frame_text() {
 
 const char *const kSpoolText =
     "{\"name\":\"String\",\"color\":\"#101010\",\"opacity\":0.6,\"diameter_mm\":0.2}";
-const char *const kImageText = "{\"name\":\"Picture\",\"color_mode\":\"color\",\"shape\":"
+const char *const kImageText = "{\"name\":\"Image\",\"color_mode\":\"color\",\"shape\":"
                                "\"square\",\"width_px\":100,\"height_px\":100}";
 
-// compute.json: the layout settings and the solid shapes picture type of the scenario.
+// compute.json: the layout settings and the solid shapes image type of the scenario.
 std::string compute_text(const fx::Ids &ids) {
     const std::string layout = u_text(ids.layout);
     const std::string image = u_text(ids.image);
@@ -204,11 +204,11 @@ void build_project(const std::string &file, Project *project) {
                                       &project->ids.layout) == 0);
     project->ids.nails = static_cast<std::uint32_t>(nails.size());
 
-    project->target = picture_rgba();
-    const Bytes picture = png_of(kSidePx, kSidePx, project->target);
+    project->target = image_rgba();
+    const Bytes image = png_of(kSidePx, kSidePx, project->target);
     const Bytes thumb = fx::make_gradient_png(64, 64);
-    REQUIRE(loomora_editor_add_image(editor.get(), kImageText, &picture[0], picture.size(),
-                                     &picture[0], picture.size(), &thumb[0], thumb.size(),
+    REQUIRE(loomora_editor_add_image(editor.get(), kImageText, &image[0], image.size(), &image[0],
+                                     image.size(), &thumb[0], thumb.size(),
                                      &project->ids.image) == 0);
     REQUIRE(fx::set_compute_text(editor.get(), compute_text(project->ids)) == 0);
     REQUIRE(fx::save_project(editor.get(), file.c_str()) == 0);

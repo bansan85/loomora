@@ -5,12 +5,12 @@
   "generator": "tools/gen_vector_vectors.py",
   "conventions": {
     "units": "integer micrometres. The parameters are millimetres, as the project stores them",
-    "frame": "the picture coordinates are the layout frame in micrometres",
+    "frame": "the image coordinates are the layout frame in micrometres",
     "nails": "index is the position in the list, which is sorted by (x_um, y_um)",
     "strings": "unordered pairs of nail indices, each pair sorted, the list sorted",
     "admissibility": "spec 010 FR-002 and FR-003 with spec 006 FR-002: distinct nails, centre distance at least min_distance_um, segment inside the shape or on its outline (tolerance_um), no other nail within nail radius + string radius + blocking_margin_um of the segment",
     "hatching": "lines at angle_deg from the horizontal axis, offsets from the centre of the outer bounding box, N = floor(W / step), one string per inside interval of the even-odd rule. The strings also hold the outline sides: one string per consecutive pair of the hatching and corner nails along each outline cycle (outer first, then holes), the last with the first, not tested for admissibility. A string that is both is listed once",
-    "corner_nails": "the sharp corners of the outlines of the picture, traced from its 100 px gray raster (threshold 128, arm 4 px, 30 degrees), outer corners first, then hole corners, each along its loop. A corner is a nail unless it is strictly nearer than min_distance_um to a motif nail or to an earlier kept corner. Corner nails block the strings, are outline nodes and take no hatching part",
+    "corner_nails": "the sharp corners of the outlines of the image, traced from its 100 px gray raster (threshold 128, arm 4 px, 30 degrees), outer corners first, then hole corners, each along its loop. A corner is a nail unless it is strictly nearer than min_distance_um to a motif nail or to an earlier kept corner. Corner nails block the strings, are outline nodes and take no hatching part",
     "triangulation": "outline nails at spacing_mm along each cycle with every corner, plus interior nails on a grid of the same spacing, jittered by a fixed integer sequence, plus the corner nails. Strings are the Delaunay edges that pass the admissibility rule",
     "polygonal_patterns": "lattice centred on the centre of the outer bounding box. Strings are the admissible pairs of nails one cell apart, to within 3 um. Nails are the ends of the kept edges and the corner nails, and the corner nails block the edges",
     "eulerian_path": "contour layout with nails at 5 mm along each outline cycle. Strings are the sides of the cycles, one per pair of consecutive nails"
@@ -22,7 +22,7 @@
     "tolerance_um": 1,
     "blocking_margin_um": 1
   },
-  "pictures": {
+  "images": {
     "square": {
       "outer": [
         [
@@ -76,7 +76,7 @@
   "cases": [
     {
       "id": "hatching-square",
-      "picture": "square",
+      "image": "square",
       "pattern": "hatching",
       "parameters": {"angle_deg": 45, "step_mm": 5},
       "layout": "motif",
@@ -165,7 +165,7 @@
     },
     {
       "id": "triangulation-square",
-      "picture": "square",
+      "image": "square",
       "pattern": "triangulation",
       "parameters": {"spacing_mm": 10},
       "layout": "motif",
@@ -333,7 +333,7 @@
     },
     {
       "id": "polygonal_squares-square",
-      "picture": "square",
+      "image": "square",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "squares", "cell_size_mm": 10},
       "layout": "motif",
@@ -413,7 +413,7 @@
     },
     {
       "id": "polygonal_diamonds-square",
-      "picture": "square",
+      "image": "square",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "diamonds", "cell_size_mm": 10},
       "layout": "motif",
@@ -489,7 +489,7 @@
     },
     {
       "id": "polygonal_honeycomb-square",
-      "picture": "square",
+      "image": "square",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "honeycomb", "cell_size_mm": 10},
       "layout": "motif",
@@ -548,7 +548,7 @@
     },
     {
       "id": "eulerian_path-square",
-      "picture": "square",
+      "image": "square",
       "pattern": "eulerian_path",
       "parameters": {},
       "layout": "contour",
@@ -640,7 +640,7 @@
     },
     {
       "id": "hatching-square_hole",
-      "picture": "square_hole",
+      "image": "square_hole",
       "pattern": "hatching",
       "parameters": {"angle_deg": 45, "step_mm": 5},
       "layout": "motif",
@@ -767,7 +767,7 @@
     },
     {
       "id": "triangulation-square_hole",
-      "picture": "square_hole",
+      "image": "square_hole",
       "pattern": "triangulation",
       "parameters": {"spacing_mm": 10},
       "layout": "motif",
@@ -926,7 +926,7 @@
     },
     {
       "id": "polygonal_squares-square_hole",
-      "picture": "square_hole",
+      "image": "square_hole",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "squares", "cell_size_mm": 10},
       "layout": "motif",
@@ -1001,7 +1001,7 @@
     },
     {
       "id": "polygonal_diamonds-square_hole",
-      "picture": "square_hole",
+      "image": "square_hole",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "diamonds", "cell_size_mm": 10},
       "layout": "motif",
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "polygonal_honeycomb-square_hole",
-      "picture": "square_hole",
+      "image": "square_hole",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "honeycomb", "cell_size_mm": 10},
       "layout": "motif",
@@ -1113,7 +1113,7 @@
     },
     {
       "id": "eulerian_path-square_hole",
-      "picture": "square_hole",
+      "image": "square_hole",
       "pattern": "eulerian_path",
       "parameters": {},
       "layout": "contour",
@@ -1237,7 +1237,7 @@
     },
     {
       "id": "hatching-two_squares",
-      "picture": "two_squares",
+      "image": "two_squares",
       "pattern": "hatching",
       "parameters": {"angle_deg": 45, "step_mm": 5},
       "layout": "motif",
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "triangulation-two_squares",
-      "picture": "two_squares",
+      "image": "two_squares",
       "pattern": "triangulation",
       "parameters": {"spacing_mm": 10},
       "layout": "motif",
@@ -1409,7 +1409,7 @@
     },
     {
       "id": "polygonal_squares-two_squares",
-      "picture": "two_squares",
+      "image": "two_squares",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "squares", "cell_size_mm": 10},
       "layout": "motif",
@@ -1444,7 +1444,7 @@
     },
     {
       "id": "polygonal_diamonds-two_squares",
-      "picture": "two_squares",
+      "image": "two_squares",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "diamonds", "cell_size_mm": 10},
       "layout": "motif",
@@ -1481,7 +1481,7 @@
     },
     {
       "id": "polygonal_honeycomb-two_squares",
-      "picture": "two_squares",
+      "image": "two_squares",
       "pattern": "polygonal_patterns",
       "parameters": {"shape": "honeycomb", "cell_size_mm": 10},
       "layout": "motif",
@@ -1514,7 +1514,7 @@
     },
     {
       "id": "eulerian_path-two_squares",
-      "picture": "two_squares",
+      "image": "two_squares",
       "pattern": "eulerian_path",
       "parameters": {},
       "layout": "contour",

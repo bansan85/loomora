@@ -194,8 +194,8 @@ inline std::string spool_json() {
 }
 
 // The composition "Test" (compositions.1, spec 007, contracts/compute-json.md): the support, the layout and the
-// picture of the project, the whole picture (no rotation, zoom 100 %) centred on the support. Complete: its crop is
-// the 512 px of the picture, at least 16 px.
+// image of the project, the whole image (no rotation, zoom 100 %) centred on the support. Complete: its crop is
+// the 512 px of the image, at least 16 px.
 inline std::string composition_json(const Ids &ids) {
     return "{\"name\":\"Test\",\"frame\":" + uint_text(ids.frame) +
            ",\"layout\":" + uint_text(ids.layout) + ",\"image\":" + uint_text(ids.image) +
@@ -284,10 +284,10 @@ inline int32_t add_items(loomora_editor *e, std::uint32_t nail_count, Ids *ids,
 
     // The source and the target are the same RGBA8 gradient; the thumbnail is a smaller gradient (PNG, at most
     // 256 px and 64 KiB).
-    const Bytes picture = make_gradient_png(kImageSide, kImageSide);
+    const Bytes image = make_gradient_png(kImageSide, kImageSide);
     const Bytes thumb = make_gradient_png(kThumbSide, kThumbSide);
-    rc = loomora_editor_add_image(e, image_json().c_str(), &picture[0], picture.size(), &picture[0], picture.size(),
-                                  &thumb[0], thumb.size(), &ids->image);
+    rc = loomora_editor_add_image(e, image_json().c_str(), &image[0], image.size(), &image[0],
+                                  image.size(), &thumb[0], thumb.size(), &ids->image);
     if (rc != 0)
         return rc;
 

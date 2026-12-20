@@ -314,7 +314,7 @@ TEST_CASE("test_missing_end_nail_leaves_string_out", "[path]") {
 }
 
 TEST_CASE("test_outline_sides_join_consecutive_nails", "[path]") {
-    // Outer outline: 40 nails on a 50 mm square, 5 mm apart, corners included (nails 0 to 39, US1 picture).
+    // Outer outline: 40 nails on a 50 mm square, 5 mm apart, corners included (nails 0 to 39, US1 image).
     // Hole: 4 nails on the corners of a 10 mm square (nails 40 to 43). Each cycle gives one string per side.
     std::vector<Point> points = square_outline_points(50000, 10);
     const std::vector<Point> hole = {Point{20000, 20000}, Point{30000, 20000}, Point{30000, 30000},

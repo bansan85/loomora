@@ -293,7 +293,7 @@ TEST_CASE("the outline weight and the quantile positions give the reference valu
         const rapidjson::Value &one = cases[c];
         INFO("case " << one["name"].GetString());
         const std::vector<Point> contour = polygon_of(one["polygon_um"]);
-        const rapidjson::Value &image = one["picture"];
+        const rapidjson::Value &image = one["image"];
         const std::uint32_t width = static_cast<std::uint32_t>(image["width"].GetInt());
         const std::uint32_t height = static_cast<std::uint32_t>(image["height"].GetInt());
         const std::vector<std::uint8_t> luma = flatten<std::uint8_t>(image["input"]);

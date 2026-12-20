@@ -13,13 +13,13 @@
 //   "string_length_m", "residual_error_pct", "stop_reason", "duplicated_strings", "added_strings", "left_out_strings"
 //   and "added_nails" (index, x_um, y_um).
 // - Compute nails: loomora_placement_run with the params "method":"motif", "motif", "frame", "computed_name",
-//   "min_distance_mm" and "nail_diameter_mm". The outline is the outer ring of the picture, the holes are exclusions.
+//   "min_distance_mm" and "nail_diameter_mm". The outline is the outer ring of the image, the holes are exclusions.
 // - Layout record: "motif" next to "name". compute.json layouts block: "min_distance_mm", "nail_diameter_mm" and
 //   "max_nails" (the cap of V3).
-// - Picture: 100 px for the 100 mm frame, row 0 at the top. The shapes of this file lie within 50 mm of the centre.
+// - Image: 100 px for the 100 mm frame, row 0 at the top. The shapes of this file lie within 50 mm of the centre.
 //   loomora_step.rotation holds the winding (0 or 1) and loomora_step.spool_index the index of the request spool.
-// - Reference vectors VECTORS_010_JSON (tasks T044, written by tools/gen_vector_vectors.py): {"pictures":{name:{"outer":
-//   [ring...], "holes":[ring...], "bounding_box_um"}}, "cases":[{"id", "picture", "pattern", "parameters", "layout",
+// - Reference vectors VECTORS_010_JSON (tasks T044, written by tools/gen_vector_vectors.py): {"images":{name:{"outer":
+//   [ring...], "holes":[ring...], "bounding_box_um"}}, "cases":[{"id", "image", "pattern", "parameters", "layout",
 //   "nails", "strings"}]}. A ring is a list of [x_um, y_um] points in the frame, in micrometres. "parameters" holds the
 //   members of the pattern object. "layout" is "motif" (the nails are placed from the motif) or "contour" (the nails are
 //   the contour layout, the Eulerian path). "nails" holds {"index", "x_um", "y_um"} in index order. "strings" holds
@@ -72,7 +72,7 @@ typedef std::pair<std::uint64_t, std::uint64_t> Pair;
 const char *const kEntry = "vectors-010.json";
 const char *const kRunName = "Vector run";
 const std::uint64_t kAvailableBytes = 512ull * 1024ull * 1024ull;
-const std::uint32_t kSidePx = 100;      // the frame and the picture: 1 px per mm
+const std::uint32_t kSidePx = 100; // the frame and the image: 1 px per mm
 const double kSideMm = 100.0;
 const double kSquareHalfMm = 25.0;      // the 50 mm square of the quickstart
 const double kMinDistanceMm = 2.0;      // the layout minimum distance of every case (quickstart Q-1)
@@ -289,9 +289,9 @@ std::vector<loomora_nail> circle_nails(double radius, std::size_t count) {
     return nails;
 }
 
-// ---- pictures ----
+// ---- images ----
 
-// A picture of a test: its shape rings in frame millimetres (the `outer` outer rings first, then the holes), or a
+// An image of a test: its shape rings in frame millimetres (the `outer` outer rings first, then the holes), or a
 // photograph, and the luma of the pixels outside the shape.
 struct Scene {
     std::string name;
@@ -389,7 +389,8 @@ std::string spool_text(double diameter_mm) {
 }
 
 std::string image_text() {
-    return "{\"name\":\"Picture\",\"color_mode\":\"color\",\"shape\":\"square\",\"width_px\":100,\"height_px\":100}";
+    return "{\"name\":\"Image\",\"color_mode\":\"color\",\"shape\":\"square\",\"width_px\":100,"
+           "\"height_px\":100}";
 }
 
 // The members of a pattern object, written as the request and the motif both hold them.
@@ -434,7 +435,7 @@ std::string layout_text(const std::string &motif) {
     return text + "}";
 }
 
-// compute.json: the layout settings (minimum distance, nail diameter and the cap of V3), the picture type and the page
+// compute.json: the layout settings (minimum distance, nail diameter and the cap of V3), the image type and the page
 // parameters of compute_path, which the vector request does not read.
 std::string compute_text(const fx::Ids &ids, std::uint32_t max_nails, bool photograph) {
     const std::string layout = u_text(ids.layout);
@@ -455,7 +456,7 @@ std::string compute_text(const fx::Ids &ids, std::uint32_t max_nails, bool photo
            "],\"result_name\":\"Vector run\"}}";
 }
 
-// A vector request of contracts/vector-run.md section 1 on the layout, the picture and the spool of the project.
+// A vector request of contracts/vector-run.md section 1 on the layout, the image and the spool of the project.
 struct Request {
     std::string engine;     // "auto", "cpu" or "gpu"
     std::string fill;       // the fill pattern token
@@ -489,7 +490,7 @@ std::string request_text(const fx::Ids &ids, const Request &request) {
 
 // ---- projects ----
 
-// What a project of a test holds: the picture, the layout (its motif placed here, or its contour nails) and the spool.
+// What a project of a test holds: the image, the layout (its motif placed here, or its contour nails) and the spool.
 struct Setup {
     Scene scene;
     std::string motif;                  // the motif object text, empty for a contour layout
@@ -499,7 +500,7 @@ struct Setup {
     explicit Setup(const Scene &s) : scene(s), max_nails(0), diameter_mm(0.2) {}
 };
 
-// A saved and reopened project. `nails` are the layout nails in index order, `target` the picture of the job.
+// A saved and reopened project. `nails` are the layout nails in index order, `target` the image of the job.
 struct Project {
     loomora_project *handle;
     fx::Ids ids;
@@ -522,10 +523,10 @@ struct Project {
 
 typedef std::unique_ptr<loomora_editor, void (*)(loomora_editor *)> EditorPtr;
 
-// Compute nails: the motif of the setup placed on the solid shapes of its picture. The input of loomora_placement_run holds
-// the first outer ring as the outline (the holes as exclusions) and the picture as the gray raster, row 0 at the top. The
-// method motif places the motif on each shape traced from the raster, as the run does, so the other outer rings of a
-// picture with several are placed too.
+// Compute nails: the motif of the setup placed on the solid shapes of its image. The input of loomora_placement_run holds
+// the first outer ring as the outline (the holes as exclusions) and the image as the gray raster, row 0 at the top. The
+// method motif places the motif on each shape traced from the raster, as the run does, so the other outer rings of an
+// image with several are placed too.
 std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup, std::uint32_t frame) {
     const std::vector<Ring> &rings = setup.scene.rings;
     Ring outline = rings.front();
@@ -574,7 +575,7 @@ void open_into(const std::string &file, Project *project) {
     REQUIRE(project->handle != nullptr);
 }
 
-// Builds the project of `setup` in `file`: the frame, the spool, the layout, the picture and the compute settings. It
+// Builds the project of `setup` in `file`: the frame, the spool, the layout, the image and the compute settings. It
 // is saved, then opened into `project`.
 void build_project(const Setup &setup, const std::string &file, Project *project) {
     loomora_editor *raw = nullptr;
@@ -591,10 +592,11 @@ void build_project(const Setup &setup, const std::string &file, Project *project
     project->nails = nails;
 
     project->target = raster_of(setup.scene);
-    const Bytes picture = png_of(kSidePx, kSidePx, project->target);
+    const Bytes image = png_of(kSidePx, kSidePx, project->target);
     const Bytes thumb = fx::make_gradient_png(64, 64);
-    REQUIRE(loomora_editor_add_image(editor.get(), image_text().c_str(), &picture[0], picture.size(), &picture[0],
-                                     picture.size(), &thumb[0], thumb.size(), &project->ids.image) == 0);
+    REQUIRE(loomora_editor_add_image(editor.get(), image_text().c_str(), &image[0], image.size(),
+                                     &image[0], image.size(), &thumb[0], thumb.size(),
+                                     &project->ids.image) == 0);
     REQUIRE(fx::set_compute_text(editor.get(), compute_text(project->ids, setup.max_nails, setup.scene.photograph)) == 0);
     REQUIRE(fx::save_project(editor.get(), file.c_str()) == 0);
     editor.reset();
@@ -1124,7 +1126,7 @@ struct Refusal {
 
 // The refusal of a request: loomora_path_job_create must refuse it, and the text of the refusal gives its code and reason.
 // The C API gives the return code only, and loomora_path_validate has not the pixels of the target, so it cannot refuse
-// what the shapes of the picture decide (no_solid_shape, no_nail_in_shape, no_string_fits, the nails a run adds). The
+// what the shapes of the image decide (no_solid_shape, no_nail_in_shape, no_string_fits, the nails a run adds). The
 // text comes from loomora_path_validate when it refuses, and else from the module function that loomora_path_job_create
 // calls last, loomora::path::Job::create, which has the message buffer (the same request, the same target).
 Refusal refusal_of(const Project &project, const std::string &request) {
@@ -1183,16 +1185,16 @@ std::vector<Ring> rings_of(const Value &list, const char *path) {
     return rings;
 }
 
-// The pictures of the reference vectors by name: the outer rings first, then the holes (even-odd rule).
-std::map<std::string, Scene> scenes_of(const Value &pictures) {
-    REQUIRE(pictures.IsObject());
+// The images of the reference vectors by name: the outer rings first, then the holes (even-odd rule).
+std::map<std::string, Scene> scenes_of(const Value &images) {
+    REQUIRE(images.IsObject());
     std::map<std::string, Scene> scenes;
-    for (Value::ConstMemberIterator m = pictures.MemberBegin(); m != pictures.MemberEnd(); ++m) {
+    for (Value::ConstMemberIterator m = images.MemberBegin(); m != images.MemberEnd(); ++m) {
         const std::string name = m->name.GetString();
-        const Fields picture(m->value, kEntry, "pictures." + name);
-        std::vector<Ring> rings = rings_of(picture.array("outer"), "outer");
+        const Fields image(m->value, kEntry, "images." + name);
+        std::vector<Ring> rings = rings_of(image.array("outer"), "outer");
         const std::size_t outer = rings.size();
-        const std::vector<Ring> holes = rings_of(picture.array("holes"), "holes");
+        const std::vector<Ring> holes = rings_of(image.array("holes"), "holes");
         rings.insert(rings.end(), holes.begin(), holes.end());
         Scene scene = {name, rings, false, 255, outer};
         scenes.insert(std::make_pair(name, scene));
@@ -1223,7 +1225,7 @@ TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
     Document vectors;
     load_vectors(&vectors);
     const Fields root(vectors, kEntry, "");
-    const std::map<std::string, Scene> scenes = scenes_of(root.get("pictures"));
+    const std::map<std::string, Scene> scenes = scenes_of(root.get("images"));
     const Value &cases = root.array("cases");
     fstest::ScratchDir dir("vector-run-vectors");
     for (std::size_t c = 0; c < json::array_size(cases, kEntry, "cases"); ++c) {
@@ -1231,7 +1233,8 @@ TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
         const std::string id = entry.string("id", 64);
         const std::string pattern = entry.string("pattern", 32);
         const std::string layout = entry.string("layout", 16);
-        const std::map<std::string, Scene>::const_iterator found = scenes.find(entry.string("picture", 64));
+        const std::map<std::string, Scene>::const_iterator found =
+            scenes.find(entry.string("image", 64));
         INFO("case " << id);
         REQUIRE(found != scenes.end());
         const Scene &scene = found->second;
@@ -1339,8 +1342,8 @@ TEST_CASE("test_contour_run_returns_added_nails", "[path]") {
     check_outcome(o, scene.rings);
 }
 
-// The value needs the layer count of the reference picture (ADR 0039 point 4). This case checks the scope of the error
-// (FR-011): the pixels outside the shape do not count, so two pictures that differ only outside give the same error.
+// The value needs the layer count of the reference image (ADR 0039 point 4). This case checks the scope of the error
+// (FR-011): the pixels outside the shape do not count, so two images that differ only outside give the same error.
 TEST_CASE("test_residual_error_is_transmittance_error", "[path]") {
     fstest::ScratchDir dir("vector-run-residual");
     const Scene white = square_scene(kSquareHalfMm);
@@ -1487,7 +1490,7 @@ TEST_CASE("test_photograph_refused", "[path]") {
     std::unique_ptr<Project> project = make_project(setup, dir.file("photo.loomora"));
     const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
     CHECK(refused.code == "not_solid_shapes");
-    CHECK(refused.reason == "the picture is not solid shapes");
+    CHECK(refused.reason == "the image is not solid shapes");
 }
 
 TEST_CASE("test_parameter_mismatch_names_parameter", "[path]") {

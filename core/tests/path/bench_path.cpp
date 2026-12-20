@@ -8,9 +8,9 @@
 // The mode vector (spec 010, T096 and T098) measures SC-004 and SC-005 on the same reference layout of 250 nails: every
 // pattern that adds nails (hatching, triangulation, polygonal patterns, both pairings) is run to its end on a contour
 // layout and must finish within 2 minutes. The Eulerian path is not timed: it draws the sides between nails that lie on the
-// outline of the shape, and the nails of the reference ring cannot lie on the outline traced from a pixel picture
+// outline of the shape, and the nails of the reference ring cannot lie on the outline traced from a pixel image
 // (SC-004), then Stop is requested from the progress callback at the 20th string and the time from the request to the
-// return of loomora_path_job_advance must be under 1 second (SC-005). The picture is a black disk of 252 px on white in
+// return of loomora_path_job_advance must be under 1 second (SC-005). The image is a black disk of 252 px on white in
 // the 512 px target. The exit status is 1 when a bound is exceeded or a run fails.
 // The error threshold is 0, so that the line limit ends the run (as in the determinism tests). The run stops at a
 // budget of 600 s of wall time, checked after each chunk of 50 lines: the lines reached at the budget are printed.
@@ -141,7 +141,7 @@ int bench_vector(const std::string &path) {
         std::fprintf(stderr, "bench_path vector: the reference project could not be built\n");
         return 1;
     }
-    // The picture is solid shapes: the compute.json of the reference project says photograph.
+    // The image is solid shapes: the compute.json of the reference project says photograph.
     std::string compute = fx::compute_json(ids);
     const std::string photograph = "\"type\":\"photograph\"";
     compute.replace(compute.find(photograph), photograph.size(), "\"type\":\"solid_shapes\"");

@@ -1,6 +1,6 @@
 // Path computation, the default spool opacity (spec 006, ADR 0040): a spool added without an opacity takes 0.1, and a
-// photographic run with it draws a string on a grey picture. Public C API (loomora_path.h) only. The expected
-// result comes from the behaviour the spec asks for (a picture with grey tones gets a path), not from the code.
+// photographic run with it draws a string on a grey image. Public C API (loomora_path.h) only. The expected
+// result comes from the behaviour the spec asks for (an image with grey tones gets a path), not from the code.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -65,7 +65,7 @@ loomora_path_progress run_to_end(const loomora_project *project, const std::stri
 
 } // namespace
 
-TEST_CASE("path: a new spool draws a line on a grey picture", "[path]") {
+TEST_CASE("path: a new spool draws a line on a grey image", "[path]") {
     fstest::ScratchDir dir("path-default-opacity");
     loomora_editor *editor = nullptr;
     REQUIRE(loomora_editor_create(fx::project_random(), "Default opacity", fx::kCreatedAt, &editor) == 0);
