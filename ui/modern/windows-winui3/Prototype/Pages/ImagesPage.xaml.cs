@@ -88,6 +88,8 @@ public sealed partial class ImagesPage : Page, IEditorTab
     public ImagesPage()
     {
         InitializeComponent();
+        // The picture of the introduction of the list (ExplodedView).
+        ImagesIntroImage.Source = ExplodedView.Source(ExplodedView.ImageFile);
         InitializeEditor();
         Notice.WireAll(this);
         // The page is cached by its frame: it listens to the project state only while it is shown.

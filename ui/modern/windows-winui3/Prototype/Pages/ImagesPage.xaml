@@ -59,6 +59,24 @@
     <Grid>
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+                <!-- What an image is for: a short text beside its picture. The picture keeps a light stage in both themes. -->
+                <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
+                        <Image x:Name="ImagesIntroImage" Stretch="Uniform"
+                               AutomationProperties.Name="A heart-shaped plate, the image layer of the support."
+                               AutomationProperties.AutomationId="images.intro-image" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="The image is the plate of the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="Import a picture here. A composition on the Nails page takes its picture from this list." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="Press + to import your first picture." Style="{StaticResource Hint}" />
+                    </StackPanel>
+                </Grid>
+
                 <StackPanel Spacing="4">
                     <TextBlock Text="Import the images to draw with strings."
                                Style="{StaticResource Lead}" />

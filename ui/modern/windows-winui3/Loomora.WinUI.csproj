@@ -82,6 +82,12 @@
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-support.svg" Link="Assets\overview-support.svg"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-image.svg" Link="Assets\overview-image.svg"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-nails.svg" Link="Assets\overview-nails.svg"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-threads.svg" Link="Assets\overview-threads.svg"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
