@@ -60,6 +60,8 @@ public sealed partial class ShellWindow : Window
         SetTitleBar(ShellBar.DragBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         ShellBar.Attach(AppWindow);
+        // Shortcut hints are not shown as automatic tooltips: the buttons show them in their own tooltip.
+        RootGrid.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         // New, Open, Save and Save as are the commands of Session/ProjectCommands.cs, the same as the buttons of the title bar.
         AddAccelerator(VirtualKey.N, () => _ = ProjectCommands.NewAsync());
         AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
