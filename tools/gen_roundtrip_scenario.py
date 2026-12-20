@@ -95,8 +95,11 @@ def part_images(values):
     steps = new_over_saved() + [{"set": "project.title-box", "value": "Pictures"}, {"go": "shell.nav-images"}]
     for k, (path, name) in enumerate(pictures):
         steps += [{"pick": path},
-                  {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS},
-                  {"expect_list": lst, "rows": [[n, summary] for _, n in pictures[:k + 1]]}]
+                  {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS}]
+        if k == 0:
+            # the first picture opens the Spools tab on its list (FirstRunFlow): the Images tab is shown again
+            steps += [{"expect": "shell.page-title", "value": "Spools", "timeout_ms": OPEN_MS}, {"go": "shell.nav-images"}]
+        steps += [{"expect_list": lst, "rows": [[n, summary] for _, n in pictures[:k + 1]]}]
     steps += [{"pick": "project-pictures.loomora"},
               {"invoke": "project.save-as-button", "timeout_ms": OPEN_MS}, {"restart": True},
               {"pick": "project-pictures.loomora"},

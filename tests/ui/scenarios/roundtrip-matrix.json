@@ -103,6 +103,8 @@
     {"go": "shell.nav-images"},
     {"pick": "pictures/exif-orientation-6.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
+    {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+    {"go": "shell.nav-images"},
     {"expect_list": "images.image-list", "rows": [["exif-orientation-6", "Solid shapes, 16 × 32 px"]]},
     {"pick": "pictures/Picture.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},

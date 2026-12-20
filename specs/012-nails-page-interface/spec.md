@@ -182,7 +182,7 @@ The Source tab has a Name field. The name is required before Generate, which sav
 
 **Tabs and stage**
 
-- **FR-001**: The Nails page has three tabs in this order: Source, Picture and Nailing area. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once. When the first spool of the project is validated, the Nails page opens on the Source tab.
+- **FR-001**: The Nails page has three tabs in this order: Source, Picture and Nailing area. This replaces the five steps of spec 011 (FR-002). A tab can be reached by its label once it has been reached. Next and Back move one tab. Back on Source returns to the list. A saved composition opens on the Source tab, and every tab is reachable at once. When the first spool of the project is validated, the Nails page opens on its list of compositions and nailing areas, with no composition started.
 - **FR-002**: The stage stays visible on every tab. It shows the support and the picture as edited (spec 011, FR-003), the nailing area outline on every tab, and the nails on every tab after Source.
 
 **Source tab**

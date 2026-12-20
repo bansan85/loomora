@@ -22,13 +22,6 @@ internal interface IEditorTab
     void ShowList();
 }
 
-// A page whose + button adds an element (Supports, Images, Spools, Nails). The first-run flow starts that add action when it
-// opens the page (ShellWindow.ShowAddSectionAsync). The task ends when the action ends.
-internal interface IAddTab
-{
-    Task StartAddAsync();
-}
-
 // The objects of the first-run flow. The first object of each kind opens the next section (FirstRunFlow.SectionAfter).
 internal enum FirstRunObject
 {
@@ -38,10 +31,10 @@ internal enum FirstRunObject
     Composition,
 }
 
-// The first-run flow. A new project opens the Supports page on its add action. The first support opens the Images tab, the
-// first picture the Spools tab and the first spool the Nails page, on its Source tab, each on its add action. The first
-// composition opens the Compute path tab. That tab has no add action (it is not an IAddTab), so ShellWindow.ShowAddSectionAsync
-// only shows it. An object that is not the first of its kind opens nothing.
+// The first-run flow. A new project shows the Supports page. The first support shows the Images tab, the first picture the
+// Spools tab, the first spool the Nails page and the first composition the Compute path tab. The flow starts no add action:
+// the + button of each page adds the element. The Compute path tab has no add action: it is only shown. An object that is
+// not the first of its kind shows nothing.
 internal static class FirstRunFlow
 {
     // The section a new project opens.

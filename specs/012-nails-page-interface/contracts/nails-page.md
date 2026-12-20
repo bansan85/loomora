@@ -14,7 +14,7 @@
 | Picture | `nails.tab-picture` | Source reached |
 | Nailing area | `nails.tab-nailing-area` | Picture reached |
 
-A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). When the first spool of the project is validated, the page opens on Source too (spec FR-001).
+A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). When the first spool of the project is validated, the page opens on its list of compositions and nailing areas, with no composition started (spec FR-001).
 
 **Stage.** On every tab the stage shows the support and the picture as edited, and the nailing area outline. The nails are drawn on the tabs after Source. Every drawing of a support uses the one global outline of requirements §12.1: a solid line, 2 px wide, in the accent blue of the theme where that blue reads on the support colour, otherwise black or white. The Supports list, the Supports editor, the stage, the thumbnails and Compute path use it, so the drawings cannot diverge.
 
