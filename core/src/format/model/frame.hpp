@@ -1,4 +1,4 @@
-// Frame (frame.json, data-model.md "Frame"): the shape the thread is wound on. 2D (flat, with an
+// Frame (frame.json, data-model.md "Frame"): the shape the string is wound on. 2D (flat, with an
 // outline) or 3D (a surface, usually a mesh whose data is in mesh.bin).
 #ifndef LOOMORA_FORMAT_MODEL_FRAME_HPP
 #define LOOMORA_FORMAT_MODEL_FRAME_HPP

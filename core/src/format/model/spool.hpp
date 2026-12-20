@@ -1,4 +1,4 @@
-// Spool (data-model.md, "Spool"): one thread; all spools of a project are stored together in
+// Spool (data-model.md, "Spool"): one string; all spools of a project are stored together in
 // spools.json as a list, in the order of manifest.order.spools.
 #ifndef LOOMORA_FORMAT_MODEL_SPOOL_HPP
 #define LOOMORA_FORMAT_MODEL_SPOOL_HPP
