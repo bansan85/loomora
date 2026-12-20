@@ -192,8 +192,8 @@ std::string image_check(const Image &i, Profile p) {
     return r.count() == 0 ? std::string() : r.at(0).code;
 }
 
-// A valid image of a full project: a 1200 x 1200 px round portrait with its source picture.
-Image picture() {
+// A valid image of a full project: a 1200 x 1200 px round portrait with its source image.
+Image image() {
     Image i;
     i.id = 1;
     i.name = "Portrait";
@@ -212,7 +212,7 @@ Image picture() {
 } // namespace
 
 TEST_CASE("format fixes: a full project keeps the image source", "[format]") {
-    Image i = picture();
+    Image i = image();
     CHECK(image_check(i, kProfileFull).empty());
     i.has_source = false;
     CHECK(image_check(i, kProfileFull) == "schema.value");
@@ -243,7 +243,7 @@ TEST_CASE("format fixes: name limits count UTF-8 bytes", "[format]") {
     f.name = repeat(e, 129);
     CHECK(frame_check(f) == "schema.value");
 
-    Image i = picture();
+    Image i = image();
     i.name = repeat(e, 128);
     CHECK(image_check(i, kProfileFull).empty());
     i.name = repeat(e, 129);

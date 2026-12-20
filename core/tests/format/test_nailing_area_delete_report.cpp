@@ -54,7 +54,7 @@ std::string member(uint32_t id, const std::string &composition) {
     return "\"" + std::to_string(id) + "\":" + composition;
 }
 
-// A composition named `name` that uses `layout` of `frame`, with the picture `image`.
+// A composition named `name` that uses `layout` of `frame`, with the image `image`.
 std::string composition(const std::string &name, uint32_t frame, uint32_t layout, uint32_t image) {
     return "{\"name\":\"" + name + "\",\"frame\":" + std::to_string(frame) + ",\"layout\":" + std::to_string(layout) +
            ",\"image\":" + std::to_string(image) + "}";

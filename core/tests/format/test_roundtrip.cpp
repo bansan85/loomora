@@ -1,11 +1,10 @@
-// T027, User Story 1: what the writer writes the reader reads back, field by field, through the PUBLIC
-// C API only (loomora.h): the `basic` reference project (one 2D frame, one layout of 200 nails, one
-// image with a PNG, 3 spools, one result of 5,000 steps), the `empty` project, a result selecting 40
-// spools (escape path of sequence.bin), determinism (FR-004: the same bytes when saved twice on one
-// platform) and the caller's modification time.
-// The expectations are stated here, independently of the writer: item JSON as literals, nails and
-// steps recomputed from the same formulas as core/tests/basic_project.hpp, pictures as the PNGs the
-// test supplied.
+// T027, User Story 1: what the writer writes the reader reads back, field by field, through the
+// PUBLIC C API only (loomora.h): the `basic` reference project (one 2D frame, one layout of 200
+// nails, one image with a PNG, 3 spools, one result of 5,000 steps), the `empty` project, a result
+// selecting 40 spools (escape path of sequence.bin), determinism (FR-004: the same bytes when saved
+// twice on one platform) and the caller's modification time. The expectations are stated here,
+// independently of the writer: item JSON as literals, nails and steps recomputed from the same
+// formulas as core/tests/basic_project.hpp, images as the PNGs the test supplied.
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -265,7 +264,7 @@ TEST_CASE("basic round trip: every field is read back", "[format][roundtrip]") {
     check_nails(p, 1);
     check_steps(p, 1, 3, basic_project::kStepCount);
 
-    // Pictures and settings come back byte for byte (nothing to strip in these PNGs).
+    // Images and settings come back byte for byte (nothing to strip in these PNGs).
     CHECK(read_all(p, "images/1/source.png") == basic_project::make_png(8, 8, 40));
     CHECK(read_all(p, "images/1/target.png") == basic_project::make_png(8, 8, 90));
     CHECK(read_all(p, "images/1/thumb.png") == basic_project::make_png(4, 4, 10));

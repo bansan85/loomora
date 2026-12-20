@@ -746,7 +746,7 @@ TEST_CASE("field_matrix.exif_stripped", "[field_matrix]") {
     fstest::ScratchDir dir("fmexif");
     loomora_editor *e = nullptr;
     std::uint8_t random[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
-    REQUIRE(loomora_editor_create(random, "Pictures", "2026-11-17T09:00:00Z", &e) == 0);
+    REQUIRE(loomora_editor_create(random, "Images", "2026-11-17T09:00:00Z", &e) == 0);
     struct Pic {
         const char *name;
         const Bytes *source;
@@ -763,7 +763,7 @@ TEST_CASE("field_matrix.exif_stripped", "[field_matrix]") {
                                          pics[i].target ? &(*pics[i].target)[0] : nullptr, pics[i].target ? pics[i].target->size() : 0,
                                          &thumb_dirty[0], thumb_dirty.size(), &id[i]) == 0);
     }
-    const std::string path = dir.file("pictures.loomora");
+    const std::string path = dir.file("images.loomora");
     save_editor(e, path);
     loomora_editor_close(e);
 
@@ -772,7 +772,8 @@ TEST_CASE("field_matrix.exif_stripped", "[field_matrix]") {
     for (std::map<std::string, Bytes>::const_iterator it = src.data.begin(); it != src.data.end(); ++it)
         if (it->first.compare(0, 7, "images/") == 0 && entry_kind(it->first) != "image")
             no_metadata(it->second, it->first);
-    // What is not metadata is kept: the pictures are still pictures of the same size, the clean JPEG segments stay.
+    // What is not metadata is kept: the images are still images of the same size, the clean JPEG
+    // segments stay.
     Bytes out = read_entry_bytes(o.get(), "images/" + dec(id[0]) + "/source.jpg");
     CHECK(out == jpeg);
     out = read_entry_bytes(o.get(), "images/" + dec(id[2]) + "/source.png");
@@ -941,8 +942,9 @@ TEST_CASE("field_matrix.mesh_source_name_longest", "[field_matrix]") {
     CHECK(rc == 0);
 }
 
-// ADR 0030: a full project keeps the source picture of each image. The matrix's full-profile image without a
-// source is gone (the "absent" row has one now), and the editor refuses an image given without its source.
+// ADR 0030: a full project keeps the source file of each image. The matrix's full-profile image
+// without a source is gone (the "absent" row has one now), and the editor refuses an image given
+// without its source.
 TEST_CASE("field_matrix.image_without_source", "[field_matrix]") {
     const Entries all = Matrix::get().entries("matrix");
     const Value &doc = *all.find("images/2/image.json")->second.doc;
@@ -951,7 +953,8 @@ TEST_CASE("field_matrix.image_without_source", "[field_matrix]") {
     loomora_editor *e = nullptr;
     std::uint8_t random[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     REQUIRE(loomora_editor_create(random, "No source", "2026-11-17T09:00:00Z", &e) == 0);
-    const std::string json = "{\"name\":\"Picture\",\"color_mode\":\"gray\",\"shape\":\"portrait\",\"width_px\":12,\"height_px\":16}";
+    const std::string json = "{\"name\":\"Image\",\"color_mode\":\"gray\",\"shape\":\"portrait\","
+                             "\"width_px\":12,\"height_px\":16}";
     std::uint32_t id = 0;
     const std::int32_t rc = loomora_editor_add_image(e, json.c_str(), nullptr, 0, nullptr, 0, &thumb[0], thumb.size(), &id);
     loomora_editor_close(e);

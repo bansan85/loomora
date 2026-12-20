@@ -155,8 +155,9 @@ int32_t add_steps_result(loomora_editor *e, uint32_t frame, uint32_t layout, uin
                                      "{\"algorithm\":\"greedy\",\"seed\":1}", id);
 }
 
-// Builds the project (3 spools, one 2D frame with its layout of 200 nails and labels on the nails 0, 5, 10,
-// ..., one picture, one result of `steps` steps) and returns its saved bytes.
+// Builds the project (3 spools, one 2D frame with its layout of 200 nails and labels on the nails
+// 0, 5, 10,
+// ..., one image, one result of `steps` steps) and returns its saved bytes.
 Bytes build_and_save(uint32_t steps, Fixture *fx) {
     loomora_editor *e = nullptr;
     REQUIRE(basic_project::create(&e, "Exports") == 0);

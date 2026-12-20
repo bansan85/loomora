@@ -301,8 +301,9 @@ void check_project(const std::string &project, const std::vector<std::string> &f
                 }
             }
             if (!done && m == kRewrite && derived(field)) {
-                // The writer left this member out of every entry reference: the double adds it with a wrong value
-                // (a size that is not the size of the entry, a format that is not the format of the picture).
+                // The writer left this member out of every entry reference: the double adds it with
+                // a wrong value (a size that is not the size of the entry, a format that is not the
+                // format of the image).
                 const std::size_t cut = field.rfind('.');
                 const std::vector<std::string> parent_tokens = split(field.substr(dot + 1, cut - dot - 1), '.');
                 const std::string member = field.substr(cut + 1);

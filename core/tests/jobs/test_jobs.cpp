@@ -383,8 +383,9 @@ const char kCountSeed[] = ",\"count\":200,\"seed\":\"0123456789abcdef\"";
 // The motif object of a motif fill (spec 011, data-model.md): a member of its own, beside edge.
 const char kMotifObject[] = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}";
 
-// The composition of the valid document (spec 007, ADR 0035), over the picture `image` of build_small. A picture of
-// build_small is 8 x 8 px and a crop is at least 16 px of it, so the crop is 2.5 times the picture (20 px).
+// The composition of the valid document (spec 007, ADR 0035), over the image `image` of
+// build_small. An image of build_small is 8 x 8 px and a crop is at least 16 px of it, so the crop
+// is 2.5 times the image (20 px).
 std::string valid_composition(const std::string &frame, const std::string &layout, const std::string &image) {
     return "{\"name\":\"Portrait\",\"frame\":" + frame + ",\"layout\":" + layout +
            ",\"image\":" + image +
@@ -397,8 +398,9 @@ std::string valid_composition(const std::string &frame, const std::string &layou
            std::string(kCountSeed) + kEdge + "}}";
 }
 
-// A complete valid document over the items of build_small: every member of the schema. Its composition 1 holds the
-// fill of the document, placement "edge" (spec 011, section H): the edge fill reads the picture (ADR 0044).
+// A complete valid document over the items of build_small: every member of the schema. Its
+// composition 1 holds the fill of the document, placement "edge" (spec 011, section H): the edge
+// fill reads the image (ADR 0044).
 struct Doc {
     multi_project::Ids ids;
     loomora_editor *e;
@@ -819,7 +821,7 @@ TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[
         CHECK(v.errors == 0);
         CHECK(v.warnings == 1);
         CHECK(v.mentions("jobs.composition_incomplete"));
-        const char *const what[] = {"frame", "layout", "picture"};
+        const char *const what[] = {"frame", "layout", "image"};
         CHECK(v.mentions(std::string("compositions.1.") + members[i] + ": no " + what[i] + " " + gone));
         CHECK(v.json.find("\"fill\"") != std::string::npos);
         CHECK(v.json.find("compute_path") != std::string::npos);
@@ -854,11 +856,11 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.ids.image[0], 1) == 0);
     const Validated v = validate(d.e, d.valid());
     REQUIRE(v.status >= 0);
-    // images.<id> and compute_path.image are pruned. The composition 1 names the removed picture, so it is kept
-    // incomplete (one warning), and its fill is kept with it, unchecked.
+    // images.<id> and compute_path.image are pruned. The composition 1 names the removed image, so
+    // it is kept incomplete (one warning), and its fill is kept with it, unchecked.
     CHECK(v.warnings == 3);
     CHECK(v.mentions("images." + d.image()));
-    CHECK(v.mentions("compositions.1.image: no picture " + d.image()));
+    CHECK(v.mentions("compositions.1.image: no image " + d.image()));
     CHECK(v.mentions("compute_path.image"));
     CHECK(v.json.find("\"images\"") != std::string::npos);
     CHECK(v.json.find("\"placement\":\"edge\"") != std::string::npos);
@@ -968,7 +970,7 @@ TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, f
     d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
                               "\"black_white_threshold\":-1}"),
              "compositions.1.fill.edge.black_white_threshold");
-    // An absent member is not added: the placement then uses the automatic threshold of the picture.
+    // An absent member is not added: the placement then uses the automatic threshold of the image.
     const Validated absent = validate(d.e, d.valid());
     REQUIRE(absent.status >= 0);
     CHECK(absent.json.find("black_white_threshold") == std::string::npos);
@@ -1276,10 +1278,12 @@ TEST_CASE("jobs_validate: fill seed is a string of 16 lowercase hex digits, requ
     d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "compositions.1.fill.seed");
 }
 
-TEST_CASE("jobs_validate: the picture of a fill is the picture of its composition, required for every placement",
+TEST_CASE("jobs_validate: the image of a fill is the image of its composition, required for every "
+          "placement",
           "[jobs]") {
     Doc d;
-    // The picture is a member of composition 1 (spec 011, section H), so every fill needs it, outline included.
+    // The image is a member of composition 1 (spec 011, section H), so every fill needs it, outline
+    // included.
     const std::string no_image = "\"image\":" + d.image() + ",\"geometry\"";
     d.refuse(replaced(d.valid(), no_image, "\"geometry\""), "compositions.1.image");
     d.refuse(replaced(d.placed("outline", ""), no_image, "\"geometry\""), "compositions.1.image");
@@ -1321,13 +1325,15 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
              "layouts." + d.layout() + ".shape.width_mm");
 }
 
-// ---- compositions (spec 007, T006 and T035; data-model.md, research.md D2 to D4) -----------------------------------
+// ---- compositions (spec 007, T006 and T035; data-model.md, research.md D2 to D4)
+// -----------------------------------
 //
-// A composition is an object of compute.json keyed by its decimal id, next_composition_id beside them. The cases
-// below go through loomora_jobs_validate, as the cases above do: a refusal names its field at the start of its
-// message (data-model.md, rule 4), and a missing reference is a warning (jobs.composition_incomplete) that keeps the
-// composition. The picture of the compositions is 64 x 64 px: the 16 px minimum of a crop is checked against the
-// source picture, and the pictures of build_small (8 x 8 px) are too small for any crop.
+// A composition is an object of compute.json keyed by its decimal id, next_composition_id beside
+// them. The cases below go through loomora_jobs_validate, as the cases above do: a refusal names
+// its field at the start of its message (data-model.md, rule 4), and a missing reference is a
+// warning (jobs.composition_incomplete) that keeps the composition. The image of the compositions
+// is 64 x 64 px: the 16 px minimum of a crop is checked against the source image, and the images of
+// build_small (8 x 8 px) are too small for any crop.
 
 namespace {
 
@@ -1374,7 +1380,7 @@ bool error_starts_with(const Validated &v, const std::string &field) {
     return false;
 }
 
-// build_small plus one picture of 64 x 64 px (its id is `big`), for the compositions.
+// build_small plus one image of 64 x 64 px (its id is `big`), for the compositions.
 struct CompDoc {
     multi_project::Ids ids;
     loomora_editor *e;
@@ -1392,9 +1398,10 @@ struct CompDoc {
     ~CompDoc() { loomora_editor_close(e); }
     std::string frame() const { return std::to_string(ids.frame_a); }
     std::string layout() const { return std::to_string(ids.layout_a1); }
-    std::string picture() const { return std::to_string(big); }
-    // The composition "Portrait", complete over the support, the layout and the picture of the fixture.
-    std::string one() const { return composition("\"Portrait\"", frame(), layout(), picture()); }
+    std::string image() const { return std::to_string(big); }
+    // The composition "Portrait", complete over the support, the layout and the image of the
+    // fixture.
+    std::string one() const { return composition("\"Portrait\"", frame(), layout(), image()); }
     // compute.json with the compositions `members` (the text between their braces) and next_composition_id `next`.
     static std::string doc(const std::string &members, const std::string &next) {
         return "{\"version\":1,\"next_composition_id\":" + next + ",\"compositions\":{" + members + "}}";
@@ -1434,7 +1441,7 @@ TEST_CASE("compositions: ids are decimal strings without leading zero, at most 1
 TEST_CASE("compositions: next_composition_id is greater than every id and never decreases", "[jobs][composition]") {
     CompDoc d;
     const std::string c = d.one();
-    const std::string second = composition("\"Landscape\"", d.frame(), d.layout(), d.picture());
+    const std::string second = composition("\"Landscape\"", d.frame(), d.layout(), d.image());
     d.accept(CompDoc::doc("\"1\":" + c, "2"));
     d.accept(CompDoc::doc("\"1\":" + c, "100"));
     d.accept(CompDoc::doc("\"1\":" + c + ",\"5\":" + second, "6"));
@@ -1494,8 +1501,8 @@ TEST_CASE("compositions: a missing reference keeps the composition with a warnin
     CompDoc d;
     const std::string gone = "4000"; // no item of the project has this id
     const std::string texts[] = {
-        CompDoc::doc("\"1\":" + composition("\"Portrait\"", gone, d.layout(), d.picture()), "2"),
-        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), gone, d.picture()), "2"),
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", gone, d.layout(), d.image()), "2"),
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), gone, d.image()), "2"),
         CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), d.layout(), gone), "2"),
     };
     for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
@@ -1507,58 +1514,59 @@ TEST_CASE("compositions: a missing reference keeps the composition with a warnin
         CHECK(v.mentions("jobs.composition_incomplete"));
         CHECK(v.json == texts[i]); // kept as it is: nothing is pruned (research D4)
     }
-    // Ids are numbered per kind, so a number that exists as another kind is no refusal (decision A). The picture 5 as
-    // the support names no frame (there is no frame 5): kept with the warning. A 3D frame as the support and a layout
-    // of another frame stay refused.
+    // Ids are numbered per kind, so a number that exists as another kind is no refusal (decision
+    // A). The image 5 as the support names no frame (there is no frame 5): kept with the warning. A
+    // 3D frame as the support and a layout of another frame stay refused.
     REQUIRE(d.big != d.ids.frame_a);
     REQUIRE(d.big != d.ids.frame_b);
     REQUIRE(d.big != d.ids.frame_3d);
-    const std::string picture_as_support =
-        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.picture(), d.layout(), d.picture()), "2");
-    const Validated missing_frame = validate(d.e, picture_as_support);
+    const std::string image_as_support =
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.image(), d.layout(), d.image()), "2");
+    const Validated missing_frame = validate(d.e, image_as_support);
     REQUIRE(missing_frame.status >= 0);
     CHECK(missing_frame.errors == 0);
     CHECK(missing_frame.warnings == 1);
-    CHECK(missing_frame.mentions("compositions.1.frame: no frame " + d.picture()));
-    CHECK(missing_frame.json == picture_as_support);
-    // The frame 1 as the picture names the picture 1, which exists: accepted. The picture 1 of build_small is 8 px, too
-    // small for a crop of 16 px (FR-013), so this case is made on a project of its own, with a frame 1 and a picture 1
-    // of 64 px.
+    CHECK(missing_frame.mentions("compositions.1.frame: no frame " + d.image()));
+    CHECK(missing_frame.json == image_as_support);
+    // The frame 1 as the image names the image 1, which exists: accepted. The image 1 of
+    // build_small is 8 px, too small for a crop of 16 px (FR-013), so this case is made on a
+    // project of its own, with a frame 1 and an image 1 of 64 px.
     loomora_editor *own = nullptr;
     REQUIRE(basic_project::create(&own) == 0);
-    std::uint32_t own_frame = 0, own_layout = 0, own_picture = 0;
+    std::uint32_t own_frame = 0, own_layout = 0, own_image = 0;
     REQUIRE(basic_project::add_frame_and_layout(own, &own_frame, &own_layout) == 0);
     REQUIRE(own_frame == 1);
     const Bytes source = basic_project::make_png(64, 64, 30);
     const Bytes target = basic_project::make_png(64, 64, 80);
     const Bytes thumb = basic_project::make_png(8, 8, 10);
-    const std::string picture_json = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\","
-                                     "\"width_px\":64,\"height_px\":64}";
-    REQUIRE(loomora_editor_add_image(own, picture_json.c_str(), &source[0], source.size(), &target[0], target.size(),
-                                     &thumb[0], thumb.size(), &own_picture) == 0);
-    REQUIRE(own_picture == 1);
-    const Validated picture_one =
+    const std::string image_json =
+        "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\","
+        "\"width_px\":64,\"height_px\":64}";
+    REQUIRE(loomora_editor_add_image(own, image_json.c_str(), &source[0], source.size(), &target[0],
+                                     target.size(), &thumb[0], thumb.size(), &own_image) == 0);
+    REQUIRE(own_image == 1);
+    const Validated image_one =
         validate(own, CompDoc::doc("\"1\":" + composition("\"Portrait\"", "1", "1", "1"), "2"));
     loomora_editor_close(own);
-    REQUIRE(picture_one.status >= 0);
-    CHECK(picture_one.errors == 0);
-    CHECK(picture_one.warnings == 0);
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", std::to_string(d.ids.frame_3d), d.layout(),
-                                                    d.picture()),
+    REQUIRE(image_one.status >= 0);
+    CHECK(image_one.errors == 0);
+    CHECK(image_one.warnings == 0);
+    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", std::to_string(d.ids.frame_3d),
+                                                    d.layout(), d.image()),
                              "2"),
                 "compositions.1.frame");
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), std::to_string(d.ids.layout_b),
-                                                    d.picture()),
+    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(),
+                                                    std::to_string(d.ids.layout_b), d.image()),
                              "2"),
                 "compositions.1.layout");
-    // A picture removed from the project: the composition that names it is kept, with the warning.
+    // An image removed from the project: the composition that names it is kept, with the warning.
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.big, 1) == 0);
-    const Validated gone_picture = validate(d.e, CompDoc::doc("\"1\":" + d.one(), "2"));
-    REQUIRE(gone_picture.status >= 0);
-    CHECK(gone_picture.errors == 0);
-    CHECK(gone_picture.warnings == 1);
-    CHECK(gone_picture.mentions("jobs.composition_incomplete"));
-    CHECK(gone_picture.json.find("\"image\":" + d.picture()) != std::string::npos);
+    const Validated gone_image = validate(d.e, CompDoc::doc("\"1\":" + d.one(), "2"));
+    REQUIRE(gone_image.status >= 0);
+    CHECK(gone_image.errors == 0);
+    CHECK(gone_image.warnings == 1);
+    CHECK(gone_image.mentions("jobs.composition_incomplete"));
+    CHECK(gone_image.json.find("\"image\":" + d.image()) != std::string::npos);
 }
 
 TEST_CASE("compositions: closed objects refuse unknown members, a composition keeps them", "[jobs][composition]") {
@@ -1630,8 +1638,10 @@ TEST_CASE("compositions: zoom is from 5 to 2000 percent", "[jobs][composition]")
     }
 }
 
-TEST_CASE("compositions: crop width and height are at least 16 px; the crop may lie outside the picture", "[jobs][composition]") {
-    CompDoc d; // the picture is 64 x 64 px: 16 px is a quarter of it
+TEST_CASE(
+    "compositions: crop width and height are at least 16 px; the crop may lie outside the image",
+    "[jobs][composition]") {
+    CompDoc d; // the image is 64 x 64 px: 16 px is a quarter of it
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
     const std::string crop = "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}";
     const std::string field = "compositions.1.geometry.crop";
@@ -1645,12 +1655,13 @@ TEST_CASE("compositions: crop width and height are at least 16 px; the crop may 
                 field + ".width");
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.125}"),
                 field + ".height"); // 8 px
-    // Outside the picture: the right, the bottom, the left and the top edges. The frame is accepted; its uncovered part is transparent.
+    // Outside the image: the right, the bottom, the left and the top edges. The frame is accepted;
+    // its uncovered part is transparent.
     d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0,\"width\":0.6,\"height\":0.5}"));
     d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0.8,\"width\":0.25,\"height\":0.25}"));
     d.accept(replaced(base, crop, "\"crop\":{\"left\":-0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}"));
     d.accept(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":-0.1,\"width\":0.8,\"height\":0.8}"));
-    // Far outside its range (a fraction of the picture from -10 to 10): refused.
+    // Far outside its range (a fraction of the image from -10 to 10): refused.
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":-11,\"top\":0.1,\"width\":0.8,\"height\":0.8}"), field + ".left");
 }
 
@@ -1690,8 +1701,9 @@ TEST_CASE("compositions: the members fit and centring are refused by name",
 TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][composition]") {
     CompDoc d;
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    // A number of the adjustments: its member, the value it has in the composition, the values accepted and the
-    // values refused (the ranges of the picture adjustments, ADR 0025 with the maxima of ADR 0026).
+    // A number of the adjustments: its member, the value it has in the composition, the values
+    // accepted and the values refused (the ranges of the image adjustments, ADR 0025 with the
+    // maxima of ADR 0026).
     struct Row {
         const char *key;
         const char *current;
@@ -1752,20 +1764,22 @@ TEST_CASE("compositions: a job member pointing to a missing composition is prune
 
 TEST_CASE("compositions: a job on an incomplete composition is kept with a warning", "[jobs][composition]") {
     Doc d;
-    // Composition 1 names a picture that the project does not have: it is kept and incomplete (D4). A job that names it
-    // takes its support, layout and picture (ADR 0035, point 1), so the picture of the job is the missing one too.
+    // Composition 1 names an image that the project does not have: it is kept and incomplete (D4).
+    // A job that names it takes its support, layout and image (ADR 0035, point 1), so the image of
+    // the job is the missing one too.
     const std::string gone = "4000";
     const std::string base =
         replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"image\":" + gone + ",\"geometry\"");
-    // The fill of the incomplete composition is kept as it is and not checked against the picture (ADR 0035, point 3).
+    // The fill of the incomplete composition is kept as it is and not checked against the image
+    // (ADR 0035, point 3).
     const Validated fill = validate(d.e, base);
     REQUIRE(fill.status >= 0);
     CHECK(fill.errors == 0);
     CHECK(fill.warnings == 1);
     CHECK(fill.mentions("jobs.composition_incomplete"));
-    CHECK(fill.mentions("compositions.1.image: no picture " + gone));
+    CHECK(fill.mentions("compositions.1.image: no image " + gone));
     CHECK(fill.json == base); // the composition and its fill are kept as they are
-    // compute_path names the composition 1 and the missing picture: both are kept.
+    // compute_path names the composition 1 and the missing image: both are kept.
     const std::string path_text =
         add_to_path(in_path(base, "\"image\":" + d.image() + ",", "\"image\":" + gone + ","), "\"composition\":1");
     const Validated path = validate(d.e, path_text);
@@ -1806,8 +1820,9 @@ std::string with_fill(const Doc &d, const char *fill) {
     return replaced(d.valid(), "\"fill_pattern\":\"none\"", std::string("\"fill_pattern\":\"") + fill + "\"");
 }
 
-// A vector request on `layout`, with the frame and the picture of `ids`. `fill` is the pattern token and `object`
-// the object of that pattern. The page values are those of contracts/vector-run.md, section 1.
+// A vector request on `layout`, with the frame and the image of `ids`. `fill` is the pattern token
+// and `object` the object of that pattern. The page values are those of contracts/vector-run.md,
+// section 1.
 std::string vector_request(const multi_project::Ids &ids, std::uint32_t layout, const std::string &fill,
                            const std::string &object) {
     return "{\"mode\":\"vector\",\"engine\":\"cpu\",\"fill_pattern\":\"" + fill + "\"," + object +
@@ -1877,7 +1892,8 @@ TEST_CASE("test_pairing_on_eulerian_path_refused_foreign_member", "[jobs][vector
 
 TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
     Doc d;
-    // The picture of the request is a solid-shape picture: its type is set in compute.json (images, adjustments).
+    // The image of the request is a solid-shape image: its type is set in compute.json (images,
+    // adjustments).
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
     // A layout made with a hatching motif of 45 degrees and 5 mm (contracts/motif-layout.md, section 1).
     const std::string motif =
@@ -1916,7 +1932,8 @@ TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
 
 // ---- spec 011, the nails wizard: the fill of each composition (ADR 0044, section H) -----------------------------------
 
-TEST_CASE("fill: every placement the picture type allows is accepted in its composition", "[jobs][nails]") {
+TEST_CASE("fill: every placement the image type allows is accepted in its composition",
+          "[jobs][nails]") {
     Doc d;
     // The composition holds its fill: no member of the fill names a composition (the composition is its composition).
     d.accept(d.valid());
@@ -1938,7 +1955,8 @@ TEST_CASE("fill: a nails member is refused on every fill (jobs.nails_not_allowed
     refuse_code(d, replaced(placed_on(solid, "motif", kMotifObject), "\"count\":200", nails), "jobs.nails_not_allowed");
 }
 
-TEST_CASE("fill: a fill the picture type does not allow is refused (jobs.fill_not_allowed)", "[jobs][nails]") {
+TEST_CASE("fill: a fill the image type does not allow is refused (jobs.fill_not_allowed)",
+          "[jobs][nails]") {
     Doc d;
     // The motif and the grid following the contours are the fills of solid shapes: on the photograph they are refused.
     refuse_code(d, placed_on(d.valid(), "motif", kMotifObject), "jobs.fill_not_allowed");
@@ -1989,10 +2007,11 @@ TEST_CASE("fill: a composition without its fill is incomplete (ADR 0035)", "[job
     CHECK(v.mentions("compositions.1.fill"));
 }
 
-TEST_CASE("fill: a job on an incomplete composition is not checked against the picture", "[jobs][nails]") {
+TEST_CASE("fill: a job on an incomplete composition is not checked against the image",
+          "[jobs][nails]") {
     Doc d;
-    // An edge fill over a composition that names no picture is not checked against the picture (the composition is
-    // incomplete, ADR 0035): the warning reports it, and the fill is not refused.
+    // An edge fill over a composition that names no image is not checked against the image (the
+    // composition is incomplete, ADR 0035): the warning reports it, and the fill is not refused.
     const std::string gone = "4000";
     const std::string text =
         replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"image\":" + gone + ",\"geometry\"");

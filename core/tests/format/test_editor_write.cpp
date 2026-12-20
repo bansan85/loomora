@@ -190,7 +190,7 @@ TEST_CASE("basic project: entries, order and manifest", "[format][editor]") {
           std::string::npos);
 }
 
-TEST_CASE("basic project: nails, sequence and pictures decode", "[format][editor]") {
+TEST_CASE("basic project: nails, sequence and images decode", "[format][editor]") {
     loomora_editor *e = nullptr;
     REQUIRE(basic_project::build_basic(&e) == 0);
     const Archive a(save_memory(e));

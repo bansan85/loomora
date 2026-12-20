@@ -1,7 +1,7 @@
 // The nailing area of a layout in the frame of the nails (shape.hpp, resolve_nailing_area_frame):
 // the outline of resolve_nailing_area with its y negated. The outline is written y downwards, the
 // frame of the placement and of the nails has y up; a nailing area taken without the change lies
-// mirrored over the picture (the nails follow the mirror image).
+// mirrored over the image (the nails follow the mirror image).
 #include <catch2/catch.hpp>
 
 #include <cstddef>

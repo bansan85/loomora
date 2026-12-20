@@ -31,7 +31,7 @@ const char kAdjustments[] =
     "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
     "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
 
-// An edge fill and a motif fill. Both read the picture, so both have their seed (ADR 0044).
+// An edge fill and a motif fill. Both read the image, so both have their seed (ADR 0044).
 const char kEdgeFill[] =
     "{\"placement\":\"edge\",\"count\":200,\"seed\":\"0123456789abcdef\","
     "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}";
@@ -49,7 +49,7 @@ int32_t collect(void *user, const std::uint8_t *data, std::size_t len) {
     return 0;
 }
 
-// A project with one 2D frame, its layout and one picture of 8 x 8 px (the picture of the composition).
+// A project with one 2D frame, its layout and one image of 8 x 8 px (the image of the composition).
 struct Project {
     loomora_editor *e;
     uint32_t frame;
@@ -64,7 +64,7 @@ struct Project {
     Project(const Project &) = delete;
     Project &operator=(const Project &) = delete;
 
-    // compute.json with composition 1 over the picture of this project. `kind` is the picture kind
+    // compute.json with composition 1 over the image of this project. `kind` is the image type
     // ("photograph" or "solid_shapes"), `fill` the fill of the composition and `top` a text of
     // top-level members, each one ending with a comma, or empty.
     std::string compute(const char *kind, const std::string &fill,
