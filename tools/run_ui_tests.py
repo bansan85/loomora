@@ -39,7 +39,7 @@ test-double executable the scenario is a SKIP line with the reason, never a pass
 place to extend when a field is added to the matrix scenarios.
 A scenario file with the key "double_env" (an object of environment variables, tests/ui/scenarios/fallbacks.json) is
 run on the test-double build with those variables set, because it needs a switch that only the double holds
-(Services/Pictures.cs, Services/Printing.cs). Without the test-double executable it is a SKIP line with the reason.
+(Services/Images.cs, Services/Printing.cs). Without the test-double executable it is a SKIP line with the reason.
 When a scenario lists a fixture (`files`) that the fixtures folder lacks, python tools/gen_ui_scenarios.py
 --fixtures <folder> --refgen <loomora_refgen of the build> --path-fixture <loomora_path_fixture of the build> writes
 them first (not committed).

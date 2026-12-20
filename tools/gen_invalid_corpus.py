@@ -744,7 +744,7 @@ def _():
     return p.build()
 
 
-@case("invalid", "schema.value", "full-no-source", entry="images/1/image.json", note="a full project whose image has no source picture (ADR 0030, point 4)")
+@case("invalid", "schema.value", "full-no-source", entry="images/1/image.json", note="a full project whose image has no source file (ADR 0030, point 4)")
 def _():
     p = pf.basic_project()
     p.remove("images/1/source.png")

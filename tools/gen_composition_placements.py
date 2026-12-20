@@ -6,14 +6,14 @@ C API: loomora_placement_run, the same call the Windows UI makes), and writes:
 
   tests/placement/composition/<case>.csv   the nails, as loomora_nails_export writes them (committed)
   tests/placement/composition/cases.json   the cases: parameters, report of each run (committed)
-  build/composition-placements/<case>-nails.png     the nails over the picture (not committed)
+  build/composition-placements/<case>-nails.png     the nails over the image (not committed)
   build/composition-placements/<case>-contours.png  the contours of the shape and the layout nailing area (not committed)
 
 The request is built the way the UI builds it, so that the results are the ones the application gives:
-  - the picture: ImageEditPipeline.LuminanceAsync and BuildTargetAsync (crop, rotation, adjustments, then the
+  - the image: ImageEditPipeline.LuminanceAsync and BuildTargetAsync (crop, rotation, adjustments, then the
     luminance), through loomora_image_crop_rotate and loomora_image_adjust;
   - the outline: the support outline; for the outline placement, the nailing area of the layout (NailsSession.RequestAsync);
-  - the parameters: JobsEntry.PlacementJson and PlacementBackend.WithOffset, plus picture_type when a picture is read.
+  - the parameters: JobsEntry.PlacementJson and PlacementBackend.WithOffset, plus image_type when an image is read.
 Density is not in the matrix: it is greyed for solid shapes (the fill check of the Nails page, photograph only).
 
 Only what the matrix needs is written: a composition rotated, flipped, or with an exclusion polygon raises
@@ -49,7 +49,7 @@ DEFAULT_DLL = os.path.join(ROOT, "build", "host-msvc", "core", "Release", "loomo
 EXPORT_CSV = 1                    # LOOMORA_NAILS_EXPORT_CSV (nails_io::kExportCsv)
 IMAGE_FLIP_H, IMAGE_FLIP_V = 1, 2
 ADJ_GRAYSCALE, ADJ_THRESHOLD, ADJ_INVERT = 1, 2, 4
-PICTURE_MAX_SIDE = 4096           # the placement takes a picture up to this side (ImageEditPipeline.PlacementMaxSide)
+IMAGE_MAX_SIDE = 4096           # the placement takes an image up to this side (ImageEditPipeline.PlacementMaxSide)
 COORD_LIMIT = 1_000_000_000       # ImageEditPipeline.ToInt clamps its rounding to this bound
 
 # The matrix. Seeds: the 16 hexadecimal digits of compute_nails.seed. Counts: 50, and the layout's maximum (the
@@ -201,14 +201,14 @@ def json_of(entries, name):
 def build_target(core, rgba, width, height, geometry, adjustments):
     """ImageEditPipeline.BuildTargetAsync: flip, rotation, crop, then the adjustments."""
     if geometry["rotation"] != 0:
-        raise NotImplementedError("only a picture with no rotation is handled")
+        raise NotImplementedError("only an image with no rotation is handled")
     if geometry["flip_horizontal"] or geometry["flip_vertical"]:
         raise NotImplementedError("the flips are not handled")
     flags = (IMAGE_FLIP_H if geometry["flip_horizontal"] else 0) | (IMAGE_FLIP_V if geometry["flip_vertical"] else 0)
     crop = geometry["crop"]
-    # The frame is taken as it is stored: it may reach beyond the picture, and the uncovered part is transparent in
+    # The frame is taken as it is stored: it may reach beyond the image, and the uncovered part is transparent in
     # the target (spec 007, data-model geometry.crop; loomora_image_crop_rotate). ImageEditPipeline.BuildTargetAsync
-    # clamps the frame to the picture, which drops that part: this script does not follow it.
+    # clamps the frame to the image, which drops that part: this script does not follow it.
     x = to_int(crop["left"] * width)
     y = to_int(crop["top"] * height)
     w = max(1, to_int(crop["width"] * width))
@@ -220,23 +220,23 @@ def build_target(core, rgba, width, height, geometry, adjustments):
         adjust |= ADJ_THRESHOLD
     target = core.adjust(cropped, cw, ch, adjustments["brightness"], adjustments["contrast"], adjustments["gamma"],
                          adjustments["blur"], 128 if threshold is None else threshold, adjust)
-    # Where the picture itself lies in the target: its top left corner is at minus the frame origin.
+    # Where the image itself lies in the target: its top left corner is at minus the frame origin.
     return target, cw, ch, (-x, -y, width, height)
 
 
 def luminance_of(core, target, width, height):
     """ImageEditPipeline.LuminanceAsync: the grey of the target, white where it is transparent."""
-    if max(width, height) > PICTURE_MAX_SIDE:
-        raise NotImplementedError("a picture over %d px is scaled down by the UI first" % PICTURE_MAX_SIDE)
+    if max(width, height) > IMAGE_MAX_SIDE:
+        raise NotImplementedError("an image over %d px is scaled down by the UI first" % IMAGE_MAX_SIDE)
     luma = core.adjust(target, width, height, 0, 0, 1, 0, 0, ADJ_GRAYSCALE)
     gray = bytes(255 if luma[4 * i + 3] == 0 else luma[4 * i] for i in range(width * height))
     if all(luma[4 * i + 3] == 0 for i in range(width * height)):
-        raise RuntimeError("the picture has no opaque pixel: the UI refuses the placements that read it")
+        raise RuntimeError("the image has no opaque pixel: the UI refuses the placements that read it")
     return gray
 
 
 class Session:
-    """The composition of a project, its picture, outline and nailing area, and the editor the core checks names with."""
+    """The composition of a project, its image, outline and nailing area, and the editor the core checks names with."""
 
     def __init__(self, core, project_path, composition_id=None):
         self.core = core
@@ -269,26 +269,26 @@ class Session:
         self.nailing_area_radius_mm = max(math.hypot(x, y) for x, y in self.nailing_area)
 
         image = json_of(self.entries, "images/%d/image.json" % self.image_id)
-        self.picture_type = compute["images"][str(self.image_id)]["adjustments"]["type"]
+        self.image_type = compute["images"][str(self.image_id)]["adjustments"]["type"]
         source = Image.open(io.BytesIO(self.entries[image["source"]["entry"]])).convert("RGBA")
         width, height = source.size
         rgba = source.tobytes()
         target, tw, th, box = build_target(core, rgba, width, height, comp["geometry"], comp["adjustments"])
         self.gray = luminance_of(core, target, tw, th)
-        self.picture_size = (tw, th)
+        self.image_size = (tw, th)
         self.target = target
         self.zoom_percent = float(comp["geometry"]["zoom"])
-        self.picture_extent_mm, self.picture_centre_mm = self._picture_box(box, tw, th)
+        self.image_extent_mm, self.image_centre_mm = self._image_box(box, tw, th)
         self.black_white_threshold = core.default_threshold(target, tw, th)
         self.editor = core.open_editor(project_path)
 
-    def _picture_box(self, box, width, height):
-        """The picture on the support, in millimetres: its size and the position of its centre (box is its place
+    def _image_box(self, box, width, height):
+        """The image on the support, in millimetres: its size and the position of its centre (box is its place
         in the target, in pixels: left, top, width, height)."""
-        left, top, picture_w, picture_h = box
+        left, top, image_w, image_h = box
         scale_x, scale_y = self.frame_w / width, self.frame_h / height
-        extent = (picture_w * scale_x, picture_h * scale_y)
-        centre = ((left + picture_w / 2 - width / 2) * scale_x, (height / 2 - (top + picture_h / 2)) * scale_y)
+        extent = (image_w * scale_x, image_h * scale_y)
+        centre = ((left + image_w / 2 - width / 2) * scale_x, (height / 2 - (top + image_h / 2)) * scale_y)
         return extent, centre
 
     def close(self):
@@ -310,7 +310,7 @@ class Session:
         if variant["placement"] == "mesh":
             params["mesh"] = variant["mesh"]
         if variant["placement"] != "outline":
-            params["picture_type"] = self.picture_type
+            params["image_type"] = self.image_type
         return params
 
     def compute(self, name, variant):
@@ -318,7 +318,7 @@ class Session:
         core, lib = self.core, self.core.lib
         text = json.dumps(self.params(variant, "Computed nails")).encode("utf-8") + b"\0"
         if variant["placement"] == "outline":
-            # The outline placement runs on the nailing area of the layout, with no picture (RequestOf).
+            # The outline placement runs on the nailing area of the layout, with no image (RequestOf).
             outline = self.nailing_area
             xs = [x for x, _ in outline]
             ys = [y for _, y in outline]
@@ -327,7 +327,7 @@ class Session:
         else:
             outline, width, height = self.outline, self.frame_w, self.frame_h
             gray = (c_uint8 * len(self.gray)).from_buffer_copy(self.gray)
-            gray_w, gray_h = self.picture_size
+            gray_w, gray_h = self.image_size
         points = (Point * len(outline))(*[Point(x, y) for x, y in outline])
         inp = PlacementInput(text, width, height, points, len(outline), None, None, 0, gray, gray_w, gray_h)
         handle = c_void_p()
@@ -352,7 +352,7 @@ class Session:
         return Result(csv, nails, report)
 
     def render(self, name, result, render_dir):
-        """Two PNG files per case: the nails over the picture, and the contours. Not committed."""
+        """Two PNG files per case: the nails over the image, and the contours. Not committed."""
         os.makedirs(render_dir, exist_ok=True)
         scale = 4  # pixels per millimetre: the frame of 200 mm is 800 px
 
@@ -362,24 +362,24 @@ class Session:
         size = (int(self.frame_w * scale), int(self.frame_h * scale))
         outline_px = [to_px(p) for p in self.outline]
         nailing_area_px = [to_px(p) for p in self.nailing_area]
-        tw, th = self.picture_size
-        picture = Image.frombytes("L", (tw, th), self.gray)
+        tw, th = self.image_size
+        image = Image.frombytes("L", (tw, th), self.gray)
 
-        # The picture on the support: its square (magenta). Outside it is the uncovered part of the frame, which gives
+        # The image on the support: its square (magenta). Outside it is the uncovered part of the frame, which gives
         # no nail (spec 007, data-model geometry.crop); a nail there is drawn orange.
-        cx, cy = self.picture_centre_mm
-        half_w, half_h = self.picture_extent_mm[0] / 2, self.picture_extent_mm[1] / 2
-        picture_px = [to_px((cx - half_w, cy + half_h)), to_px((cx + half_w, cy - half_h))]
+        cx, cy = self.image_centre_mm
+        half_w, half_h = self.image_extent_mm[0] / 2, self.image_extent_mm[1] / 2
+        image_px = [to_px((cx - half_w, cy + half_h)), to_px((cx + half_w, cy - half_h))]
 
         def uncovered(n):
             return abs(n.x - cx) > half_w + 0.01 or abs(n.y - cy) > half_h + 0.01
 
-        nails = picture.resize(size, Image.Resampling.BILINEAR).convert("RGB")
+        nails = image.resize(size, Image.Resampling.BILINEAR).convert("RGB")
         draw = ImageDraw.Draw(nails)
         draw.polygon(outline_px, outline=(0, 0, 255))
         draw.polygon(nailing_area_px, outline=(0, 150, 0))
-        draw.rectangle(picture_px, outline=(255, 0, 255), width=2)
-        # A nail is a 4 px dot (1.2 mm at this scale); a nail outside the picture is orange.
+        draw.rectangle(image_px, outline=(255, 0, 255), width=2)
+        # A nail is a 4 px dot (1.2 mm at this scale); a nail outside the image is orange.
         outside = 0
         for n in result.nails:
             x, y = to_px((n.x, n.y))
@@ -387,13 +387,13 @@ class Session:
             outside += is_outside
             colour = (255, 140, 0) if is_outside else (255, 0, 0)
             draw.ellipse([x - 2, y - 2, x + 2, y + 2], fill=colour)
-        draw.text((6, 6), "magenta: the picture; orange: %d nails outside it" % outside, fill=(0, 0, 0))
+        draw.text((6, 6), "magenta: the image; orange: %d nails outside it" % outside, fill=(0, 0, 0))
         nails.save(os.path.join(render_dir, name + "-nails.png"))
 
-        # The shape is the region that is not the colour of the picture corner (spec 008 FR-002b); its contour is
-        # the ring of background pixels next to it. Drawn from the picture itself, not from the core.
-        bg = picture.getpixel((0, 0))
-        shape = picture.point(lambda v: 255 if abs(v - bg) > 127 else 0)
+        # The shape is the region that is not the colour of the image corner (spec 008 FR-002b); its contour is
+        # the ring of background pixels next to it. Drawn from the image itself, not from the core.
+        bg = image.getpixel((0, 0))
+        shape = image.point(lambda v: 255 if abs(v - bg) > 127 else 0)
         ring = ImageChops.subtract(shape.filter(ImageFilter.MaxFilter(3)), shape)
         contours = Image.new("RGB", size, (255, 255, 255))
         whole = (0, 0) + size
@@ -402,7 +402,7 @@ class Session:
         draw = ImageDraw.Draw(contours)
         draw.polygon(outline_px, outline=(0, 0, 255))
         draw.polygon(nailing_area_px, outline=(0, 150, 0))
-        draw.rectangle(picture_px, outline=(255, 0, 255), width=2)
+        draw.rectangle(image_px, outline=(255, 0, 255), width=2)
         contours.save(os.path.join(render_dir, name + "-contours.png"))
 
 

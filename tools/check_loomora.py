@@ -101,8 +101,8 @@ SUBCODES = {
     "jobs.missing": "compute.json: required member missing", "jobs.type": "compute.json: wrong type",
     "jobs.token": "compute.json: value not in the closed list", "jobs.value": "compute.json: value out of its range or limit",
     "jobs.key": "compute.json: a key is not an item identifier", "jobs.unknown": "compute.json: unknown member",
-    "jobs.nails_not_allowed": "compute.json: a picture-dependent fill has a nails member (ADR 0044)",
-    "jobs.fill_not_allowed": "compute.json: the fill is not allowed for the picture type (ADR 0044)",
+    "jobs.nails_not_allowed": "compute.json: an image-dependent fill has a nails member (ADR 0044)",
+    "jobs.fill_not_allowed": "compute.json: the fill is not allowed for the image type (ADR 0044)",
     "jobs.retired": "compute.json: a member retired by ADR 0044 (compute_nails), kept and not read",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
@@ -407,20 +407,20 @@ def reader_code(key, keyword, path):
     return schema_code(keyword)
 
 
-# Fills each picture type allows (docs/implementation/specs/011-nails-wizard/contracts/nails-format.md, section 2).
+# Fills each image type allows (docs/implementation/specs/011-nails-wizard/contracts/nails-format.md, section 2).
 # The fill of a mesh with contours is "mesh_contours" (docs/implementation/specs/011-nails-wizard/tasks.md, section A).
-FILLS_BY_PICTURE = {
+FILLS_BY_IMAGE = {
     "photograph": frozenset(["outline", "grid", "edge", "density"]),
     "solid_shapes": frozenset(["outline", "grid", "edge", "density", "mesh_contours", "motif"]),
 }
 
 
-def fill_token(entry, picture):
+def fill_token(entry, image):
     """The fill of a composition (its `fill` member, spec 011 section H). An absent `contours` member means true for
     solid shapes and false for a photograph (ADR 0033 point 6). `entry` has passed the compute schema."""
     if entry["placement"] != "mesh":
         return entry["placement"]
-    contours = entry["mesh"].get("contours", picture == "solid_shapes")
+    contours = entry["mesh"].get("contours", image == "solid_shapes")
     return "mesh_contours" if contours else "grid"
 
 
@@ -1338,9 +1338,9 @@ class Checker(object):
         f["__mesh_triangles__"] = nt
         f["__mesh_ok__"] = True
 
-    # compute.json fills (ADR 0044): the picture kind of each fill is the one of its image
+    # compute.json fills (ADR 0044): the image kind of each fill is the kind of the image it reads
     def check_fill(self, cp):
-        """Refuses a composition fill that the picture kind of its image does not allow. The picture kind is
+        """Refuses a composition fill that the image kind of the image it reads does not allow. The image kind is
         images.<id>.adjustments.type of compute.json (Q16). A fill whose image has no entry is not checked."""
         images = cp.get("images", {})
         for cid, composition in cp.get("compositions", {}).items():
@@ -1348,10 +1348,10 @@ class Checker(object):
             image = images.get(str(composition["image"]))
             if fill is None or image is None:
                 continue
-            picture = image["adjustments"]["type"]
-            if fill_token(fill, picture) not in FILLS_BY_PICTURE[picture]:
+            image_type = image["adjustments"]["type"]
+            if fill_token(fill, image_type) not in FILLS_BY_IMAGE[image_type]:
                 self.err("jobs.fill_not_allowed", "compute.json",
-                         "compositions.%s.fill: the picture is not solid shapes" % cid)
+                         "compositions.%s.fill: the image is not solid shapes" % cid)
 
     # layouts and nails
     def check_layout(self, lay):
@@ -1449,7 +1449,7 @@ class Checker(object):
     def check_image(self, im):
         iid, ename = im["id"], im["__entry__"]
         if "source" not in im and self.man.get("profile") == "full":
-            self.err("schema.value", ename, "a full project keeps the source picture", "image", iid)
+            self.err("schema.value", ename, "a full project keeps the source image", "image", iid)
         for key in ("source", "target"):
             if key in im:
                 if self.light:
@@ -2080,7 +2080,7 @@ def selftest():
               "--json output: %s" % buf.getvalue())
     # compute.json (ADR 0029): an official entry, checked against its schema; the keys are item identifiers
     # fills of the compositions (ADR 0044, spec 011 section H): count and seed required, a nails member refused on
-    # every fill, a fill allowed by the picture kind of its image; the codes are the reader's (jobs.*)
+    # every fill, a fill allowed by the image kind of the image it reads; the codes are the reader's (jobs.*)
     fill = {"placement": "outline", "count": 200, "seed": "a3f19c07e5b2d468"}
     edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
     mesh = {"method": "adaptive_grid", "grid_spacing_mm": 5}
@@ -2091,9 +2091,9 @@ def selftest():
     image_adjustments = dict(adjustments, threshold=128, mode="gray")
     composition = {"name": "P", "frame": 0, "layout": 0, "image": 0, "geometry": geometry, "adjustments": adjustments}
 
-    def jobs(member, picture="photograph"):
+    def jobs(member, image="photograph"):
         return {"version": 1, "compositions": {"0": dict(composition, fill=member)}, "next_composition_id": 1,
-                "images": {"0": {"adjustments": dict(image_adjustments, type=picture)}}}
+                "images": {"0": {"adjustments": dict(image_adjustments, type=image)}}}
 
     def without(doc, member):
         return dict((k, v) for k, v in doc.items() if k != member)

@@ -10,13 +10,13 @@ operation enters a value, and no transcendental function is used (research R4, r
                       top 53 bits: uniform = (x >> 11) * 2**-53 (R4, rule 3)
   gaussian            integer separable Gaussian [1 4 6 4 1]: exact horizontal sums, then one shift of 8
                       with rounding, (sum + 128) >> 8, after the vertical pass (R6)
-  sobel               integer Sobel gradients on the blurred picture (the Gaussian output), edge strength
+  sobel               integer Sobel gradients on the blurred image (the Gaussian output), edge strength
                       m = min(255, (|gx| + |gy|) >> 2) (R6)
   canny               the Canny pipeline on a 16 x 16 case: blur, Sobel, non-maximum suppression,
                       hysteresis (R6)
   outline_arc         equal arc-length positions, nail k at arc length (k + 1/2) L / n (R5)
   outline_quantile    equal-mass quantile positions along the outline; the mass of each sample interval
-                      comes from the picture (outline weight, sampling step; R6)
+                      comes from the image (outline weight, sampling step; R6)
   nailing_area_allocation     largest-remainder allocation of the count between the contours, then the caps (R5)
   density_allocation  the same allocation, shares = expected count of each nailing area (mean density x length / d_min,
                       or x area / d_min^2) (R7)
@@ -132,14 +132,14 @@ def prng_section():
     }
 
 
-# ---- pictures: Gaussian, Sobel, Canny (R6) ---------------------------------------------------------
+# ---- images: Gaussian, Sobel, Canny (R6) -----------------------------------------------------------
 
 def clamp(v, lo, hi):
     return lo if v < lo else (hi if v > hi else v)
 
 
 def pixel(img, w, h, x, y):
-    """Picture value with the borders clamped to the edge pixel."""
+    """Image value with the borders clamped to the edge pixel."""
     return img[clamp(y, 0, h - 1)][clamp(x, 0, w - 1)]
 
 
@@ -150,11 +150,11 @@ def round_shift(value, shift):
 
 
 def gaussian_stages(img, w, h):
-    """Return (horizontal sums, blurred picture). Integers only; the borders are clamped to the edge pixel.
+    """Return (horizontal sums, blurred image). Integers only; the borders are clamped to the edge pixel.
 
     The horizontal pass keeps its exact sums (no shift: the sums are at most 16 * 255). The vertical pass
     divides by 2^8 once, with rounding half up: (sum + 128) >> 8. A shift of 8 after each pass would divide
-    the picture by 2^16 and is not the 2D kernel of [1 4 6 4 1] (its sum is 256).
+    the image by 2^16 and is not the 2D kernel of [1 4 6 4 1] (its sum is 256).
     """
     horiz = []
     for y in range(h):
@@ -196,12 +196,12 @@ def sobel_detector_edges(m):
 
 
 def canny_stages(img, w, h, low, high):
-    """Canny on a picture: blur, Sobel, non-maximum suppression, hysteresis. Outputs 0 or 255.
+    """Canny on an image: blur, Sobel, non-maximum suppression, hysteresis. Outputs 0 or 255.
 
     Rules of the reference (owner decision 3; the comparisons are integers, no tolerance):
       - non-maximum suppression: a pixel is a candidate only if m > 0; it is kept when m >= the neighbour at
         -d (ties keep the pixel) and m > the neighbour at +d (ties drop it);
-      - a neighbour outside the picture reads as 0 (decision 2);
+      - a neighbour outside the image reads as 0 (decision 2);
       - hysteresis: a pixel that survived the suppression is strong when m >= high (an edge at once); a
         surviving pixel with m >= low becomes an edge when it is 8-connected to an edge, the growth being
         breadth-first from the strong pixels.
@@ -212,7 +212,7 @@ def canny_stages(img, w, h, low, high):
     gx, gy, m = sobel_stages(blurred, w, h)
 
     def strength(x, y):
-        return m[y][x] if 0 <= x < w and 0 <= y < h else 0  # outside the picture: 0
+        return m[y][x] if 0 <= x < w and 0 <= y < h else 0  # outside the image: 0
 
     nms = [[0] * w for _ in range(h)]
     for y in range(h):
@@ -254,7 +254,7 @@ def rows_of(w, h, fn):
     return [[fn(x, y) for x in range(w)] for y in range(h)]
 
 
-SMALL_PICTURES = (
+SMALL_IMAGES = (
     ("constant4x4", 4, 4, lambda x, y: 77),
     ("impulse5x5", 5, 5, lambda x, y: 255 if (x, y) == (2, 2) else 0),
     ("step6x4", 6, 4, lambda x, y: 0 if x < 3 else 255),
@@ -265,7 +265,7 @@ SMALL_PICTURES = (
 
 def gaussian_section():
     cases = []
-    for name, w, h, fn in SMALL_PICTURES:
+    for name, w, h, fn in SMALL_IMAGES:
         img = rows_of(w, h, fn)
         horiz, out = gaussian_stages(img, w, h)
         cases.append({"name": name, "width": w, "height": h, "input": img,
@@ -275,15 +275,15 @@ def gaussian_section():
 
 
 def sobel_section():
-    """The Sobel gradients are taken on the blurred picture, the Gaussian output (R6, correction A)."""
+    """The Sobel gradients are taken on the blurred image, the Gaussian output (R6, correction A)."""
     cases = []
-    for name, w, h, fn in SMALL_PICTURES:
+    for name, w, h, fn in SMALL_IMAGES:
         img = rows_of(w, h, fn)
         _, blurred = gaussian_stages(img, w, h)
         gx, gy, m = sobel_stages(blurred, w, h)
         cases.append({"name": name, "width": w, "height": h, "input": img, "blur": blurred,
                       "gx": gx, "gy": gy, "m": m, "detector_edges": sobel_detector_edges(m)})
-    return {"input": "the Gaussian output (blur) of the picture; the gradients are never taken on the raw picture",
+    return {"input": "the Gaussian output (blur) of the image; the gradients are never taken on the raw image",
             "weights": "gx = (1 2 1) right column - (1 2 1) left column; gy = (1 2 1) bottom row - (1 2 1) top row",
             "strength": "m = min(255, (|gx| + |gy|) >> 2)", "edge_floor": SOBEL_EDGE_FLOOR,
             "border": "clamp to the edge pixel", "cases": cases}
@@ -440,11 +440,11 @@ def quantile_positions(poly, n, sample_weights, step_um):
     return total, out
 
 
-def edge_weights(poly, picture, step_um):
-    """Sample weights of an outline from a picture: the floored Sobel strength of the blurred picture (the Gaussian
-    output, correction A; floor 16) around the pixel of each sample (decision 4). The picture covers the bounding
+def edge_weights(poly, image, step_um):
+    """Sample weights of an outline from an image: the floored Sobel strength of the blurred image (the Gaussian
+    output, correction A; floor 16) around the pixel of each sample (decision 4). The image covers the bounding
     box of the outline."""
-    w, h, img = picture
+    w, h, img = image
     _, blurred = gaussian_stages(img, w, h)
     floored = sobel_detector_edges(sobel_stages(blurred, w, h)[2])
     box = outline_box(poly)
@@ -464,18 +464,18 @@ ARC_CASES = (
     ("square_centred_n2_vertex_hit", "square_centred", 2),  # n = 2 only for the vertex case
 )
 
-def picture_of(w, h, fn):
+def image_of(w, h, fn):
     return (w, h, rows_of(w, h, fn))
 
 
-# The pictures of the outline cases; their raster covers the bounding box of the outline.
-OUTLINE_PICTURES = {
-    "flat4x4": picture_of(4, 4, lambda x, y: 77),  # no edge: every weight is 0, the arc positions
-    "step8x8": picture_of(8, 8, lambda x, y: 0 if x < 4 else 255),  # a vertical step between columns 3 and 4
-    "disc16x16": picture_of(16, 16, disc_and_bar),
+# The images of the outline cases; their raster covers the bounding box of the outline.
+OUTLINE_IMAGES = {
+    "flat4x4": image_of(4, 4, lambda x, y: 77),  # no edge: every weight is 0, the arc positions
+    "step8x8": image_of(8, 8, lambda x, y: 0 if x < 4 else 255),  # a vertical step between columns 3 and 4
+    "disc16x16": image_of(16, 16, disc_and_bar),
 }
 
-# (name, polygon, count, picture, d_min um, nail diameter um): the sampling step is min(d_min, diameter) / 10
+# (name, polygon, count, image, d_min um, nail diameter um): the sampling step is min(d_min, diameter) / 10
 QUANTILE_CASES = (
     ("square_flat_n5", "square_centred", 5, "flat4x4", 2000, 1500),  # step 150 um, 107 samples
     ("square_step_n5", "square_centred", 5, "step8x8", 2000, 1500),
@@ -497,22 +497,22 @@ def outline_arc_section():
 
 def outline_quantile_section():
     cases = []
-    for name, poly_name, n, picture_name, d_min, diameter in QUANTILE_CASES:
+    for name, poly_name, n, image_name, d_min, diameter in QUANTILE_CASES:
         poly = POLYGONS[poly_name]
         length = sum(segment_lengths(poly))
         step = sample_step_um(length, d_min, diameter)
-        weights = edge_weights(poly, OUTLINE_PICTURES[picture_name], step)
+        weights = edge_weights(poly, OUTLINE_IMAGES[image_name], step)
         total, positions = quantile_positions(poly, n, weights, step)
-        pw, ph, img = OUTLINE_PICTURES[picture_name]
+        pw, ph, img = OUTLINE_IMAGES[image_name]
         cases.append({"name": name, "polygon_um": [list(p) for p in poly], "count": n,
                       "d_min_um": d_min, "nail_diameter_um": diameter, "perimeter_um": length,
                       "step_um": step, "samples": len(weights),
-                      "picture": {"name": picture_name, "width": pw, "height": ph, "input": img},
+                      "image": {"name": image_name, "width": pw, "height": ph, "input": img},
                       "weights": weights, "total_mass": frac_str(total), "positions_um": positions})
     return {"alpha": frac_str(ALPHA), "rho": "(51 + 2 w) / 510 = alpha + w / 255",
             "step": "min(d_min, nail diameter) // 10 um, raised to ceil(length / 1000000) when length / step "
                     "exceeds 1000000 (see sample_step_um)",
-            "weight": "w = max of the floored Sobel strength of the blurred picture (0 below 16) within "
+            "weight": "w = max of the floored Sobel strength of the blurred image (0 below 16) within "
                       "Euclidean distance 2 px of the pixel of the sample point s_j = j * step",
             "rule": "sample j covers [j step, (j + 1) step) (the last one ends at the perimeter); nail k at "
                     "F = (k + 1/2) / n of the total mass",
@@ -662,17 +662,17 @@ CONVENTIONS = {
     "prng": "SplitMix64 (gamma 0x9E3779B97F4A7C15) gives the four words of the xoshiro256** state",
     "gaussian": "raw horizontal sums, then the vertical sum with rounding half up: (sum + 128) >> 8 (one shift "
                 "of 8 for the 2D kernel, whose sum is 256); borders clamped to the edge pixel",
-    "sobel": "on the blurred picture (the Gaussian output); gx = right - left and gy = bottom - top (y down); "
+    "sobel": "on the blurred image (the Gaussian output); gx = right - left and gy = bottom - top (y down); "
              "m = min(255, (|gx| + |gy|) >> 2); borders clamped; "
              "detector edges = m where m >= 16, else 0",
     "canny": "non-maximum suppression on m > 0; sector horizontal if 2|gy| < |gx|, vertical if 2|gx| < |gy|, "
              "else diagonal by the sign of gx*gy; a pixel is kept when m >= the neighbour at -d and m > the "
-             "neighbour at +d; a neighbour outside the picture is 0; hysteresis: candidates m >= low, strong "
+             "neighbour at +d; a neighbour outside the image is 0; hysteresis: candidates m >= low, strong "
              "m >= high, 8-connected growth from the strong pixels; output 255 for an edge, 0 otherwise",
     "outline_arc": "nail k at arc length (k + 1/2) L / n; a vertex belongs to the edge it starts",
     "outline_quantile": "sampling step min(d_min, nail diameter) // 10 um, raised when the sample count would "
                         "exceed 1000000; sample j at arc length j step, mass rho_j = (51 + 2 w_j) / 510 on "
-                        "[j step, (j + 1) step); w_j = max of the floored Sobel strength of the blurred picture, "
+                        "[j step, (j + 1) step); w_j = max of the floored Sobel strength of the blurred image, "
                         "0 below 16) within Euclidean distance 2 px of the pixel of the sample point; the raster "
                         "covers the bounding box of the outline; a point maps to the cell that contains it, row 0 "
                         "at the top edge, clamped to the raster; pixels outside the raster are not counted",
@@ -690,7 +690,7 @@ def self_checks():
     _, _, m = sobel_stages(rows_of(6, 4, lambda x, y: 0 if x < 3 else 255), 6, 4)
     assert m[1][2] == 255 and m[1][3] == 255, "a 0-to-255 step must give an edge strength of 255"
     _, flat = gaussian_stages(rows_of(4, 4, lambda x, y: 77), 4, 4)
-    assert all(v == 77 for row in flat for v in row), "a constant picture must stay constant"
+    assert all(v == 77 for row in flat for v in row), "a constant image must stay constant"
     _, impulse = gaussian_stages(rows_of(5, 5, lambda x, y: 255 if (x, y) == (2, 2) else 0), 5, 5)
     # decision 1: the shift rounds half up; the centre of the impulse is 6 * 6 * 255 = 9180, 9180 / 256 = 35.9
     assert round_shift(128, 8) == 1 and round_shift(127, 8) == 0, "a half rounds up, below a half rounds down"
@@ -720,10 +720,10 @@ def self_checks():
     # decision 7: a nailing area above its cap keeps the cap; the excess is dropped, the count placed is lower
     dropped = place_nailing_areas(10, [1, 1], [3, None])
     assert dropped["allocation"] == [3, 5] and dropped["excess_dropped"] == 2 and dropped["placed_lower_than_requested"]
-    # the outline mass of a flat picture is uniform: the quantile positions are the arc-length positions
+    # the outline mass of a flat image is uniform: the quantile positions are the arc-length positions
     square = POLYGONS["square_centred"]
-    flat_weights_square = edge_weights(square, OUTLINE_PICTURES["flat4x4"], 150)
-    assert all(w == 0 for w in flat_weights_square), "a flat picture has no edge"
+    flat_weights_square = edge_weights(square, OUTLINE_IMAGES["flat4x4"], 150)
+    assert all(w == 0 for w in flat_weights_square), "a flat image has no edge"
     assert quantile_positions(square, 5, flat_weights_square, 150)[1] == arc_positions(square, 5)[1], \
         "flat mass must give the equal arc-length positions"
 
@@ -749,7 +749,7 @@ def build():
 
 
 def render(value, depth=0):
-    """JSON with one row of a picture or of a weight list per line, so the file stays readable."""
+    """JSON with one row of an image or of a weight list per line, so the file stays readable."""
     pad = "  " * depth
     if isinstance(value, dict):
         if not value:

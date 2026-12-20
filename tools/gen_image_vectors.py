@@ -4,8 +4,8 @@
 It models the pixel operations of the backend module core/src/image_ops/ (loomora_image_adjust,
 _crop_rotate, _thumbnail, _detect) in plain Python, from the written definitions of
 core/include/loomora_image.h, without sharing any code with the C++ side, and writes the fixed
-pictures with their expected results as a C++ header, core/tests/image_ops/image_vectors.hpp, that
-core/tests/image_ops/test_image_ops.cpp includes. Pictures are RGBA8, row by row, top to bottom.
+images with their expected results as a C++ header, core/tests/image_ops/image_vectors.hpp, that
+core/tests/image_ops/test_image_ops.cpp includes. Images are RGBA8, row by row, top to bottom.
 Python 3.8+, standard library only.
 
 Usage: python tools/gen_image_vectors.py [--check] [-o FILE]
@@ -30,10 +30,10 @@ TYPE_SOLID, TYPE_PHOTO = 1, 2
 MODE_GRAY, MODE_COLOR = 1, 2
 
 
-# ---- the fixed pictures --------------------------------------------------------------------------------
+# ---- the fixed images ----------------------------------------------------------------------------------
 
-def picture(w, h, fn):
-    """A picture is (w, h, [(r, g, b, a), ...]) row by row."""
+def image(w, h, fn):
+    """An image is (w, h, [(r, g, b, a), ...]) row by row."""
     return (w, h, [fn(x, y) for y in range(h) for x in range(w)])
 
 
@@ -42,7 +42,7 @@ def pic_a():
     def fn(x, y):
         i = y * 4 + x
         return ((37 * i + 20) % 256, (91 * i + 5) % 256, (53 * i + 200) % 256, (255, 200, 90)[i % 3])
-    return picture(4, 3, fn)
+    return image(4, 3, fn)
 
 
 def pic_noise(w, h, seed):
@@ -51,32 +51,32 @@ def pic_noise(w, h, seed):
     def nxt():
         state[0] = (state[0] * 1103515245 + 12345) % 2147483648
         return (state[0] >> 16) & 255
-    return picture(w, h, lambda x, y: (nxt(), nxt(), nxt(), 255))
+    return image(w, h, lambda x, y: (nxt(), nxt(), nxt(), 255))
 
 
 def pic_gradient(w, h):
-    return picture(w, h, lambda x, y: ((x * 255) // max(1, w - 1), (y * 255) // max(1, h - 1),
+    return image(w, h, lambda x, y: ((x * 255) // max(1, w - 1), (y * 255) // max(1, h - 1),
                                        ((x + y) * 255) // max(1, w + h - 2), 255))
 
 
 def pic_translucent(w, h):
-    return picture(w, h, lambda x, y: (200 - 20 * x, 30 * y + 10, 120, 0 if (x + y) % 3 == 0 else 100 + 15 * x))
+    return image(w, h, lambda x, y: (200 - 20 * x, 30 * y + 10, 120, 0 if (x + y) % 3 == 0 else 100 + 15 * x))
 
 
 def pic_exif_stored():
     # 32 x 16, as stored in a file whose EXIF orientation is 6: a white top half, a black bottom half and a red
-    # 6 x 4 marker at the top-left corner, so that the eight orientations all give a different picture.
+    # 6 x 4 marker at the top-left corner, so that the eight orientations all give a different image.
     white, black, red = (255, 255, 255, 255), (0, 0, 0, 255), (255, 0, 0, 255)
 
     def fn(x, y):
         if x < 6 and y < 4:
             return red
         return white if y < 8 else black
-    return picture(32, 16, fn)
+    return image(32, 16, fn)
 
 
 def exif_upright(pic, orientation):
-    """The picture as displayed for an EXIF orientation 1 to 8, by the definition of the tag: where each stored
+    """The image as displayed for an EXIF orientation 1 to 8, by the definition of the tag: where each stored
     pixel (x, y) lands, written down directly (not through crop_rotate, so the two models stay independent)."""
     w, h, px = pic
     where = {
@@ -99,49 +99,49 @@ def exif_upright(pic, orientation):
     return (ow, oh, out)
 
 
-def detect_picture(name):
+def detect_image(name):
     black, white, mid = (0, 0, 0, 255), (255, 255, 255, 255), (128, 128, 128, 255)
     if name == "checker":
-        return picture(8, 8, lambda x, y: black if (x + y) % 2 == 0 else white)
+        return image(8, 8, lambda x, y: black if (x + y) % 2 == 0 else white)
     if name == "gray ramp":
-        return picture(8, 8, lambda x, y: (x * 36, x * 36, x * 36, 255))
+        return image(8, 8, lambda x, y: (x * 36, x * 36, x * 36, 255))
     if name == "colour ramp":
-        return picture(8, 8, lambda x, y: (x * 36, y * 36, 128, 255))
+        return image(8, 8, lambda x, y: (x * 36, y * 36, 128, 255))
     if name == "disc on transparent":
-        return picture(8, 8, lambda x, y: black if 2 <= x < 6 and 2 <= y < 6 else (255, 255, 255, 0))
+        return image(8, 8, lambda x, y: black if 2 <= x < 6 and 2 <= y < 6 else (255, 255, 255, 0))
     if name == "one red pixel":
-        return picture(8, 8, lambda x, y: (255, 0, 0, 255) if (x, y) == (3, 3) else white)
+        return image(8, 8, lambda x, y: (255, 0, 0, 255) if (x, y) == (3, 3) else white)
     if name == "eight red pixels":
-        return picture(8, 8, lambda x, y: (255, 0, 0, 255) if y == 3 else white)
+        return image(8, 8, lambda x, y: (255, 0, 0, 255) if y == 3 else white)
     if name == "jpeg-like black and white":
-        return picture(8, 8, lambda x, y: (10, 12, 9, 255) if x < 4 else (245, 250, 243, 255))
+        return image(8, 8, lambda x, y: (10, 12, 9, 255) if x < 4 else (245, 250, 243, 255))
     if name == "fully transparent":
-        return picture(8, 8, lambda x, y: (10, 200, 30, 0))
+        return image(8, 8, lambda x, y: (10, 200, 30, 0))
     if name == "61 flat of 64":
-        return picture(8, 8, lambda x, y: mid if y * 8 + x < 3 else (white if x % 2 else black))
+        return image(8, 8, lambda x, y: mid if y * 8 + x < 3 else (white if x % 2 else black))
     if name == "60 flat of 64":
-        return picture(8, 8, lambda x, y: mid if y * 8 + x < 4 else (white if x % 2 else black))
+        return image(8, 8, lambda x, y: mid if y * 8 + x < 4 else (white if x % 2 else black))
     if name == "anthracite block on white":
-        return picture(8, 8, lambda x, y: (35, 31, 32, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
+        return image(8, 8, lambda x, y: (35, 31, 32, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
     if name == "red block on white":
-        return picture(8, 8, lambda x, y: (255, 0, 0, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
+        return image(8, 8, lambda x, y: (255, 0, 0, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
     if name == "nine grey levels":
-        return picture(9, 8, lambda x, y: (x * 31, x * 31, x * 31, 255))
+        return image(9, 8, lambda x, y: (x * 31, x * 31, x * 31, 255))
     if name == "95 of 100 in eight colours":
         # five single pixels of other greys first, so that the first colours seen are not the most frequent
-        return runs_picture([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (0, 12), (32, 12), (64, 12), (96, 12),
+        return runs_image([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (0, 12), (32, 12), (64, 12), (96, 12),
                              (128, 12), (160, 12), (192, 12), (224, 11)])
     if name == "94 of 100 in eight colours":
-        return runs_picture([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (0, 12), (32, 12), (64, 12),
+        return runs_image([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (0, 12), (32, 12), (64, 12),
                              (96, 12), (128, 12), (160, 12), (192, 11), (224, 11)])
     raise KeyError(name)
 
 
-def runs_picture(runs):
-    """A 10 x 10 grey picture whose pixels come in runs of (grey level, count), in pixel order."""
+def runs_image(runs):
+    """A 10 x 10 grey image whose pixels come in runs of (grey level, count), in pixel order."""
     px = [(g, g, g, 255) for g, count in runs for _ in range(count)]
     assert len(px) == 100
-    return picture(10, 10, lambda x, y: px[y * 10 + x])
+    return image(10, 10, lambda x, y: px[y * 10 + x])
 
 
 # ---- the model of loomora_image_adjust -----------------------------------------------------------------
@@ -209,7 +209,7 @@ def box_pass(px, w, h, radius, horizontal):
 
 
 def blur_pass(px, w, h, sigma):
-    """The blur of a picture: three passes, each a horizontal then a vertical box blur (the radii of box_radii)."""
+    """The blur of an image: three passes, each a horizontal then a vertical box blur (the radii of box_radii)."""
     for radius in box_radii(sigma):
         px = box_pass(box_pass(px, w, h, radius, True), w, h, radius, False)
     return px
@@ -331,10 +331,10 @@ def detect(pic):
 # ---- the cases -----------------------------------------------------------------------------------------
 
 def build():
-    pictures = {}  # name -> picture, in the order of insertion
+    images = {}  # name -> image, in the order of insertion
 
     def add(name, pic):
-        pictures[name] = pic
+        images[name] = pic
         return name
 
     a = add("a 4x3", pic_a())
@@ -348,7 +348,7 @@ def build():
     adjust_cases = []  # name, input, brightness, contrast, gamma, blur, threshold, flags, expected, tolerance
 
     def adj(name, src, tolerance=0, **kw):
-        res = adjust(pictures[src], **kw)
+        res = adjust(images[src], **kw)
         exp = add("expected adjust " + name, res)
         adjust_cases.append((name, src, kw.get("brightness", 0.0), kw.get("contrast", 0.0), kw.get("gamma", 1.0),
                              kw.get("blur", 0.0), kw.get("threshold", 128), kw.get("flags", 0), exp, tolerance))
@@ -366,7 +366,7 @@ def build():
     adj("blur 1", noise, blur=1.0)
     adj("blur 2.5", noise, blur=2.5)
     adj("blur on 4x3 (edges clamp)", a, blur=1.5)
-    adj("blur 100 (radius past the picture)", noise, blur=100.0)
+    adj("blur 100 (radius past the image)", noise, blur=100.0)
     adj("grayscale", a, flags=ADJ_GRAYSCALE)
     adj("threshold 128", a, flags=ADJ_THRESHOLD, threshold=128)
     adj("threshold 200", noise, flags=ADJ_THRESHOLD, threshold=200)
@@ -380,12 +380,12 @@ def build():
     crop_cases = []  # name, input, flags, rotation, cx, cy, cw, ch, expected
 
     def crp(name, src, flags=0, rotation=0.0, crop=None):
-        res = crop_rotate(pictures[src], flags=flags, rotation=rotation, crop=crop)
+        res = crop_rotate(images[src], flags=flags, rotation=rotation, crop=crop)
         exp = add("expected crop " + name, res)
         c = crop if crop is not None else (0, 0, 0, 0)
         crop_cases.append((name, src, flags, rotation, c[0], c[1], c[2], c[3], exp))
 
-    crp("whole picture", a)
+    crp("whole image", a)
     crp("rotate 90", a, rotation=90.0)
     crp("rotate 180", a, rotation=180.0)
     crp("rotate 270", a, rotation=270.0)
@@ -396,8 +396,8 @@ def build():
     crp("flip both", a, flags=FLIP_H | FLIP_V)
     crp("flip then rotate 90", a, flags=FLIP_H, rotation=90.0)
     crp("rectangular crop", a, crop=(1, 1, 2, 2))
-    crp("rectangular crop of the rotated picture", a, rotation=90.0, crop=(1, 0, 2, 3))
-    crp("crop beyond the picture", a, crop=(-1, -1, 4, 3))
+    crp("rectangular crop of the rotated image", a, rotation=90.0, crop=(1, 0, 2, 3))
+    crp("crop beyond the image", a, crop=(-1, -1, 4, 3))
     crp("rotate 30", grad6, rotation=30.0)
     crp("rotate 45 and crop", grad6, rotation=45.0, crop=(1, 1, 6, 6))
     crp("rotate -30 with flip vertical", grad6, flags=FLIP_V, rotation=-30.0)
@@ -405,7 +405,7 @@ def build():
     thumb_cases = []  # name, input, max_side, expected
 
     def thb(name, src, max_side):
-        exp = add("expected thumbnail " + name, thumbnail(pictures[src], max_side))
+        exp = add("expected thumbnail " + name, thumbnail(images[src], max_side))
         thumb_cases.append((name, src, max_side, exp))
 
     thb("square 16 to 4", noise, 4)
@@ -416,12 +416,12 @@ def build():
     thb("already small", a, 256)
     thb("16x8 to 1", grad16x8, 1)
 
-    # The eight EXIF orientations of a stored 32 x 16 picture: the test applies the flip and the quarter turn
-    # that loomora_image_crop_rotate offers and compares with the upright picture of the tag's definition.
+    # The eight EXIF orientations of a stored 32 x 16 image: the test applies the flip and the quarter turn
+    # that loomora_image_crop_rotate offers and compares with the upright image of the tag's definition.
     stored = add("exif stored 32x16", pic_exif_stored())
     seen = set()
     for orientation in range(1, 9):
-        res = exif_upright(pictures[stored], orientation)
+        res = exif_upright(images[stored], orientation)
         assert tuple(res[2]) not in seen
         seen.add(tuple(res[2]))
         add("expected exif %d" % orientation, res)
@@ -431,10 +431,10 @@ def build():
                  "eight red pixels", "jpeg-like black and white", "fully transparent", "61 flat of 64",
                  "60 flat of 64", "anthracite block on white", "red block on white", "nine grey levels",
                  "95 of 100 in eight colours", "94 of 100 in eight colours"):
-        src = add("detect " + name, detect_picture(name))
-        kind, mode = detect(pictures[src])
+        src = add("detect " + name, detect_image(name))
+        kind, mode = detect(images[src])
         detect_cases.append((name, src, kind, mode))
-    return pictures, adjust_cases, crop_cases, thumb_cases, detect_cases
+    return images, adjust_cases, crop_cases, thumb_cases, detect_cases
 
 
 # ---- the output ----------------------------------------------------------------------------------------
@@ -448,17 +448,17 @@ def cxx_double(v):
 
 
 def emit():
-    pictures, adjust_cases, crop_cases, thumb_cases, detect_cases = build()
+    images, adjust_cases, crop_cases, thumb_cases, detect_cases = build()
     o = []
-    o.append("// Generated by tools/gen_image_vectors.py (spec 004, T049): do not edit by hand. The fixed pictures and the")
+    o.append("// Generated by tools/gen_image_vectors.py (spec 004, T049): do not edit by hand. The fixed images and the")
     o.append("// expected results of the image operations, computed by an independent model of the definitions of")
-    o.append("// core/include/loomora_image.h. A picture is RGBA8, row by row, top to bottom, as hexadecimal text.")
+    o.append("// core/include/loomora_image.h. An image is RGBA8, row by row, top to bottom, as hexadecimal text.")
     o.append("#ifndef LOOMORA_TESTS_IMAGE_VECTORS_HPP")
     o.append("#define LOOMORA_TESTS_IMAGE_VECTORS_HPP")
     o.append("")
     o.append("namespace image_vectors {")
     o.append("")
-    o.append("struct Picture {")
+    o.append("struct Image {")
     o.append("    const char *name;")
     o.append("    int width;")
     o.append("    int height;")
@@ -500,8 +500,8 @@ def emit():
     o.append("    int mode;")
     o.append("};")
     o.append("")
-    o.append("static const Picture kPictures[] = {")
-    for name, (w, h, px) in pictures.items():
+    o.append("static const Image kImages[] = {")
+    for name, (w, h, px) in images.items():
         hexa = "".join("%02x%02x%02x%02x" % p for p in px)
         o.append("    {%s, %d, %d," % (cxx_string(name), w, h))
         for i in range(0, len(hexa), 96):
