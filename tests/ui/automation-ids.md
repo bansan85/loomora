@@ -122,6 +122,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| Image `ImagesIntroImage` (introduction of the list) | `images.intro-image` | Image | The exploded view of the image layer, a heart-shaped plate (`ui/assets/exploded-view/overview-image.svg`) |
 | Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image |
 | ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
@@ -260,6 +261,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| Image `NailsIntroImage` (introduction of the list) | `nails.intro-image` | Image | The exploded view of the nails layer (`ui/assets/exploded-view/overview-nails.svg`) |
 | Button `+` of the list | `nails.add-button` | Button | Add composition (opens the editor on a new composition) |
 | ListView of the compositions | `nails.composition-list` | List | Compositions (name, support, nailing area, picture, fill, storage) |
 | ListView of the nailing areas | `nails.nailing-area-list` | List | Nailing areas (name, support, offset, number of compositions that use the nailing area) |
@@ -305,6 +307,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| Image `ComputeIntroImage` (introduction of the page) | `compute.intro-image` | Image | The exploded view of the thread layer (`ui/assets/exploded-view/overview-threads.svg`) |
 | TextBlock `StatusText` | `compute.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
 | ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its picture, support and nail layout are those of the composition) |
