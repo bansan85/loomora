@@ -42,3 +42,35 @@ TEST_CASE("shape.nailing_area_frame_is_the_outline_with_y_up", "[shape][nailing-
             lowest = i;
     CHECK(lowest == tip);
 }
+
+// The nailing area of a layout takes the details of its shape as a support does: the petals of a
+// clover and the exponent of a drop change the outline.
+static bool same_outline(const std::vector<shape::Point> &a, const std::vector<shape::Point> &b) {
+    if (a.size() != b.size())
+        return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (a[i].x != b[i].x || a[i].y != b[i].y)
+            return false;
+    return true;
+}
+
+TEST_CASE("shape.nailing_area_reads_the_details_of_its_shape", "[shape][nailing-area]") {
+    const char *three = "{\"shape\":\"clover\",\"width_mm\":200,\"height_mm\":200,\"petals\":3}";
+    const char *five = "{\"shape\":\"clover\",\"width_mm\":200,\"height_mm\":200,\"petals\":5}";
+    rapidjson::Document doc_three;
+    rapidjson::Document doc_five;
+    shape::parse_text(three, std::strlen(three), doc_three);
+    shape::parse_text(five, std::strlen(five), doc_five);
+    CHECK_FALSE(same_outline(shape::resolve_nailing_area(doc_three, std::string()),
+                             shape::resolve_nailing_area(doc_five, std::string())));
+
+    const char *drop_one = "{\"shape\":\"drop\",\"width_mm\":200,\"height_mm\":200,\"exponent\":1}";
+    const char *drop_three =
+        "{\"shape\":\"drop\",\"width_mm\":200,\"height_mm\":200,\"exponent\":3}";
+    rapidjson::Document doc_drop_one;
+    rapidjson::Document doc_drop_three;
+    shape::parse_text(drop_one, std::strlen(drop_one), doc_drop_one);
+    shape::parse_text(drop_three, std::strlen(drop_three), doc_drop_three);
+    CHECK_FALSE(same_outline(shape::resolve_nailing_area(doc_drop_one, std::string()),
+                             shape::resolve_nailing_area(doc_drop_three, std::string())));
+}

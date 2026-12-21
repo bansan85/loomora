@@ -1932,18 +1932,22 @@ def gen_compute_engine():
 
 # ---- the Nails page scenarios (spec 012, US1 to US7) ----------------------------------------
 # name, description, assumptions (the expected results), files and steps of each scenario: dumps_scenario writes them.
-NAILS_SHAPE_FIELDS = (("Circle", ("nails.nailing-area-diameter-number",)),
-                      ("Ellipse", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")),
-                      ("Rectangle", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")),
-                      ("Square", ("nails.nailing-area-side-number",)),
-                      ("Regular polygon", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")),
-                      ("Heart", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")),
-                      ("Drop", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")),
-                      ("Star", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")),
-                      ("Clover", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")),
-                      ("Crescent moon", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")))
-NAILS_SIZE_FIELDS = ("nails.nailing-area-diameter-number", "nails.nailing-area-side-number", "nails.nailing-area-width-number",
-                     "nails.nailing-area-height-number")
+# The fields of the shape panel that the Nailing area tab shows for a new nailing area (ShapeConfigPanel, which keeps its
+# shape. ids): the sizes and the details of the Supports page. Each shape shows the fields listed for it, and no other.
+NAILS_PANEL_FIELDS = ("shape.diameter-number", "shape.side-number", "shape.width-number", "shape.height-number",
+                      "shape.corner-number", "shape.sides-number", "shape.points-number", "shape.inner-number",
+                      "shape.petals-number", "shape.petal-width-number", "shape.crescent-number", "shape.offset-number",
+                      "shape.exponent-number")
+NAILS_SHAPE_FIELDS = (("Circle", ("shape.diameter-number",)),
+                      ("Ellipse", ("shape.width-number", "shape.height-number")),
+                      ("Rectangle", ("shape.width-number", "shape.height-number", "shape.corner-number")),
+                      ("Square", ("shape.side-number", "shape.corner-number")),
+                      ("Regular polygon", ("shape.diameter-number", "shape.sides-number")),
+                      ("Heart", ("shape.width-number", "shape.height-number")),
+                      ("Drop", ("shape.width-number", "shape.height-number", "shape.exponent-number")),
+                      ("Star", ("shape.diameter-number", "shape.points-number", "shape.inner-number")),
+                      ("Clover", ("shape.width-number", "shape.height-number", "shape.petals-number", "shape.petal-width-number")),
+                      ("Crescent moon", ("shape.diameter-number", "shape.crescent-number", "shape.offset-number")))
 NAILS_IMAGE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails.rotate-left-button",
                           "nails.rotate-right-button", "nails.mirror-horizontal-toggle", "nails.mirror-vertical-toggle",
                           "nails.rotation-slider", "nails.size-slider", "nails.brightness-slider", "nails.contrast-slider",
@@ -2100,13 +2104,13 @@ NAILS_SCENARIOS = (
     (
         "nails-nailing-area-shapes",
         "US2 of spec 012, FR-007 and FR-008: the Nailing area dropdown of a new nailing area lists the shapes of the support picker after its separator, and each "
-        "shape shows the size fields it takes. The nails inside the outline (FR-009) are checked by the core tests, not by "
+        "shape shows the size fields it takes (FR-008, the shape panel of the Supports page). The nails inside the outline (FR-009) are checked by the core tests, not by "
         "this scenario. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "quickstart 2 and FR-007: a new nailing area on Square 50 takes one of the eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. The scenario chooses the eleven shapes it can choose, by their accessible names. The order and the thumbnails are checked by the owner",
             "FR-007 and quickstart 2: CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version. The runner cannot choose a disabled entry, so the owner checks it",
-            "FR-008: Circle shows one size field, the diameter (nails.nailing-area-diameter-number), and Square shows its side (nails.nailing-area-side-number). Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover and Crescent moon show a width and a height (nails.nailing-area-width-number, nails.nailing-area-height-number). The nailing area offset x and y (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) stay enabled for each shape",
+            "FR-008 and FR-008a: the shape panel of the Supports page (shape. ids) shows the size fields and the details of the shape, as NAILS_SHAPE_FIELDS lists them: Circle a diameter, Square a side, Regular polygon, Star and Crescent moon a diameter with their details, the others a width and a height with their details. The nailing area offset x and y (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) stay enabled for each shape",
             "FR-009: the core accepts a nailing area of each of the eleven shapes, and the nails of a nailing area lie inside its outline. The core tests (T002) cover it, not this scenario",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
@@ -2120,8 +2124,51 @@ NAILS_SCENARIOS = (
             {"expect_enabled": "nails.nailing-area-offset-y-number"},
         ] + [step for shape, fields in NAILS_SHAPE_FIELDS for step in (
             [{"set": "nails.nailing-area-combo", "value": shape}, {"expect": "nails.nailing-area-combo", "value": shape}]
-            + [{"expect_enabled": field} if field in fields else {"expect_absent": field} for field in NAILS_SIZE_FIELDS]
+            + [{"expect_enabled": field} if field in fields else {"expect_absent": field} for field in NAILS_PANEL_FIELDS]
         )] + [
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "nails-nailing-area-parameters",
+        "FR-008a of spec 012: a new nailing area takes the parameters of its shape, as the shape panel of the Supports page shows them "
+        "(the shape. ids): the petals of a clover, the exponent m of a drop, the points and the inner radius of a star, the crescent and "
+        "the offset of a crescent moon. A value out of range stops Generate. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora, as in nails-tabs",
+            "FR-008a: the panel of the Nailing area tab is the shape panel of the Supports page, with its shape box hidden (the Nailing area dropdown chooses the shape). Its defaults are those of a new support: 3 petals, the petal width empty (the default petal shape), exponent m 1, 5 points, inner radius 50 %, crescent 80 % and offset 50 %",
+            "the values typed in a shape stay when the shape changes, as the sizes did before (a new nailing area starts on the defaults only when it is started again)",
+            "FR-008a and the shape rules: a width of 0 mm is out of range, so the page does not run Generate (nails.generate-button is disabled) and the shape problem is shown; a width of 200 mm enables it again",
+            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+        ],
+        [NAILS_PATH],
+        nails_open() + [
+            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
+        ] + nails_next(2) + [
+            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
+            {"set": "nails.nailing-area-combo", "value": "Clover"},
+            {"expect": "shape.petals-number", "value": 3},
+            {"set": "shape.petals-number", "value": 5},
+            {"expect": "shape.petals-number", "value": 5},
+            {"expect_enabled": "shape.petal-width-number"},
+            {"set": "nails.nailing-area-combo", "value": "Drop"},
+            {"expect": "shape.exponent-number", "value": 1},
+            {"set": "shape.exponent-number", "value": 2},
+            {"expect": "shape.exponent-number", "value": 2},
+            {"set": "nails.nailing-area-combo", "value": "Star"},
+            {"expect": "shape.points-number", "value": 5},
+            {"expect": "shape.inner-number", "value": 50},
+            {"set": "nails.nailing-area-combo", "value": "Crescent moon"},
+            {"expect": "shape.crescent-number", "value": 80},
+            {"expect": "shape.offset-number", "value": 50},
+            {"set": "nails.nailing-area-combo", "value": "Clover"},
+            {"expect": "shape.petals-number", "value": 5},
+            {"set": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
+            {"expect_enabled": "nails.generate-button"},
+            {"set": "shape.width-number", "value": 0},
+            {"expect_disabled": "nails.generate-button"},
+            {"set": "shape.width-number", "value": 200},
+            {"expect_enabled": "nails.generate-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -2248,7 +2295,7 @@ NAILS_SCENARIOS = (
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "quickstart 6 and FR-010: Nailing area 1 of Square 50 is picked on the Nailing area tab, and its entry reads \"Nailing area 1, used by 2 compositions\" (nails-source-dropdowns)",
-            "quickstart 6 and FR-010: on the Nailing area tab, the width and the height (nails.nailing-area-width-number, nails.nailing-area-height-number) and the offset (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) of the stored nailing area are disabled. No size control is editable. A shape chosen in the Nailing area dropdown starts a new nailing area",
+            "quickstart 6 and FR-010: on the Nailing area tab, the width and the height (shape.width-number, shape.height-number) and the offset (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) of the stored nailing area are disabled, with the shape panel that shows its values. No size or detail control is editable. A shape chosen in the Nailing area dropdown starts a new nailing area",
             "quickstart 6: the note (nails.nailing-area-note-text) names Nailing area 1 and its two compositions. Its full text is \"" + NAILS_NOTE_STORED_NAILING_AREA + "\"",
             "expect_file same-bytes: no value is saved, so the project keeps its bytes",
         ],
@@ -2260,8 +2307,8 @@ NAILS_SCENARIOS = (
             {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
             {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
             {"expect": "nails.nailing-area-note-text", "contains": NAILS_NOTE_STORED_NAILING_AREA, "timeout_ms": 10000},
-            {"expect_disabled": "nails.nailing-area-width-number"},
-            {"expect_disabled": "nails.nailing-area-height-number"},
+            {"expect_disabled": "shape.width-number"},
+            {"expect_disabled": "shape.height-number"},
             {"expect_disabled": "nails.nailing-area-offset-x-number"},
             {"expect_disabled": "nails.nailing-area-offset-y-number"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
@@ -2338,7 +2385,7 @@ NAILS_SCENARIOS = (
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "Circle 200 has no stored nailing area, so the Nailing area dropdown of the Nailing area tab lists New nailing area, the separator and the shapes, and shows the new nailing area as Rectangle, its default shape (FR-005, FR-004)",
-            "FR-007 and FR-008: the new nailing area takes the shape Circle, and the diameter is its only size field (nails.nailing-area-diameter-number)",
+            "FR-007 and FR-008: the new nailing area takes the shape Circle, and the diameter is its only size field (shape.diameter-number)",
             "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate runs on the Nailing area tab",
             "Generate saves the composition before it runs (there is no Save button): the name (nails.name-box, on the Source tab) is set before Generate, and the composition is listed once the page is left (nails.composition-list)",
         ],
@@ -2352,7 +2399,7 @@ NAILS_SCENARIOS = (
             {"expect_absent": "nails.nailing-area-note-text"},
             {"set": "nails.nailing-area-combo", "value": "Circle"},
             {"expect": "nails.nailing-area-combo", "value": "Circle"},
-            {"expect_enabled": "nails.nailing-area-diameter-number"},
+            {"expect_enabled": "shape.diameter-number"},
             {"set": "nails.fill-combo", "value": "Outline"},
             {"expect": "nails.fill-combo", "value": "Outline"},
             {"invoke": "nails.generate-button", "timeout_ms": 60000},
