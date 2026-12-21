@@ -24,6 +24,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -88,8 +89,9 @@ public sealed partial class ImagesPage : Page, IEditorTab
     public ImagesPage()
     {
         InitializeComponent();
-        // The image of the introduction of the list (ExplodedView).
+        // The images of the introduction of the list (ExplodedView).
         ImagesIntroImage.Source = ExplodedView.Source(ExplodedView.ImageFile);
+        ImagesIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
         InitializeEditor();
         Notice.WireAll(this);
         // The page is cached by its frame: it listens to the project state only while it is shown.
@@ -101,6 +103,13 @@ public sealed partial class ImagesPage : Page, IEditorTab
         };
         Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         Refresh(null);
+    }
+
+    // Each time the tab is opened, the highlighted layer of the introduction image blinks.
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ExplodedView.Blink(ImagesIntroImage, ImagesIntroPlainImage);
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => Refresh(null);

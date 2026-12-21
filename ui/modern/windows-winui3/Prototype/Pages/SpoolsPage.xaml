@@ -75,9 +75,13 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
-                            <Image x:Name="SpoolsIntroImage" Stretch="Uniform"
-                                   AutomationProperties.Name="A spool, the reel the string is wound on."
-                                   AutomationProperties.AutomationId="spools.intro-image" />
+                            <Grid>
+                                <Image x:Name="SpoolsIntroImage" Stretch="Uniform"
+                                       AutomationProperties.Name="A spool, the reel the string is wound on."
+                                       AutomationProperties.AutomationId="spools.intro-image" />
+                                <Image x:Name="SpoolsIntroPlainImage" Stretch="Uniform" Opacity="0" IsHitTestVisible="False"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The spool holds the string." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />

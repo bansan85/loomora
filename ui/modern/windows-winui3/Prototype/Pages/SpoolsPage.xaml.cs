@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -115,14 +116,22 @@ public sealed partial class SpoolsPage : Page, IEditorTab
     public SpoolsPage()
     {
         InitializeComponent();
-        // The image of the introduction of the list (ExplodedView).
+        // The images of the introduction of the list (ExplodedView).
         SpoolsIntroImage.Source = ExplodedView.Source(ExplodedView.SpoolFile);
+        SpoolsIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
         RegisterFields();
         Notice.WireAll(this);
         SpoolList.ItemsSource = _items;
         ProjectState.Changed += ProjectState_Changed;
         ShowList();
         RefreshAll();
+    }
+
+    // Each time the tab is opened, the highlighted layer of the introduction image blinks.
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ExplodedView.Blink(SpoolsIntroImage, SpoolsIntroPlainImage);
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => RefreshAll();

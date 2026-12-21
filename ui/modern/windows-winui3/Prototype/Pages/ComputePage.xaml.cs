@@ -28,6 +28,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -111,8 +112,9 @@ public sealed partial class ComputePage : Page
     public ComputePage()
     {
         InitializeComponent();
-        // The image of the introduction of the page (ExplodedView).
+        // The images of the introduction of the page (ExplodedView).
         ComputeIntroImage.Source = ExplodedView.Source(ExplodedView.StringsFile);
+        ComputeIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
         RegisterFields();
         _previewTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _previewTimer.Interval = TimeSpan.FromMilliseconds(500);
@@ -165,6 +167,13 @@ public sealed partial class ComputePage : Page
         UpdateCompare();
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         ApplyState();
+    }
+
+    // Each time the tab is opened, the highlighted layer of the introduction image blinks.
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ExplodedView.Blink(ComputeIntroImage, ComputeIntroPlainImage);
     }
 
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.

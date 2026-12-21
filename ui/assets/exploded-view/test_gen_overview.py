@@ -179,3 +179,25 @@ class GenOverviewTest(unittest.TestCase):
             with self.subTest(layer=layer):
                 path = go.OUT_DIR / f"overview-{layer.value}.svg"
                 self.assertEqual(path.read_text(encoding="utf-8"), go.build_svg(layer))
+
+    def test_plain_view_has_no_highlight_colour(self) -> None:
+        self.assertNotIn(go.ACCENT, go.build_svg(None))
+
+    def test_plain_view_has_the_geometry_of_each_highlight(self) -> None:
+        # The pin head radius is left out: the heads grow when the nails are highlighted.
+        pattern = r'\b(?:d|points|x1|y1|x2|y2|cx|cy)="[^"]*"'
+        plain = re.findall(pattern, go.build_svg(None))
+        for layer in list(go.Layer):
+            with self.subTest(layer=layer):
+                self.assertEqual(re.findall(pattern, go.build_svg(layer)), plain)
+
+    def test_plain_view_says_no_layer_is_highlighted(self) -> None:
+        self.assertIn("No layer is highlighted.", go.build_svg(None))
+
+    def test_numbers_need_a_highlighted_layer(self) -> None:
+        with self.assertRaisesRegex(ValueError, "numbers need a highlighted layer"):
+            go.build_svg(None, numbers=True)
+
+    def test_written_plain_svg_is_current(self) -> None:
+        path = go.OUT_DIR / "overview-plain.svg"
+        self.assertEqual(path.read_text(encoding="utf-8"), go.build_svg(None))

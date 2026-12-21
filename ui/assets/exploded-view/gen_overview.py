@@ -2,6 +2,7 @@
 
 Run: python gen_overview.py [--numbers]
 The SVGs are written next to this script. Only the standard library is used.
+overview-plain.svg has no highlighted layer: every layer is muted.
 
 The view has five layers, from bottom to top: the square support, the
 heart-shaped plate that holds the nail layout, the nails, the string path and
@@ -258,14 +259,14 @@ def point_attr(view: View, x: float, y: float, z: float) -> str:
     return f"{sx},{sy}"
 
 
-def paint(layer: Layer, highlight: Layer) -> tuple[str, float]:
+def paint(layer: Layer, highlight: Layer | None) -> tuple[str, float]:
     """Colour and line width of a layer: bold and coloured if it is the highlight."""
     if layer is highlight:
         return ACCENT, HIGHLIGHT_WIDTH[layer]
     return MUTED_GREY, MUTED_WIDTH
 
 
-def support_svg(pt: PointFormatter, highlight: Layer) -> str:
+def support_svg(pt: PointFormatter, highlight: Layer | None) -> str:
     """The square support: two visible sides and a top face with an edge."""
     colour, width = paint(Layer.SUPPORT, highlight)
     return f'''  <g id="level-0-support">
@@ -275,7 +276,7 @@ def support_svg(pt: PointFormatter, highlight: Layer) -> str:
   </g>'''
 
 
-def heart_svg(pt: PointFormatter, poly: list[Point], z_heart: float, highlight: Layer) -> str:
+def heart_svg(pt: PointFormatter, poly: list[Point], z_heart: float, highlight: Layer | None) -> str:
     """The heart plate: only the sides facing the viewer are drawn, then its top."""
     colour, width = paint(Layer.HEART, highlight)
     area = polygon_area(poly)
@@ -297,7 +298,7 @@ def heart_svg(pt: PointFormatter, poly: list[Point], z_heart: float, highlight: 
   </g>'''
 
 
-def nails_svg(view: View, nails: list[Point], z_nails: float, highlight: Layer) -> str:
+def nails_svg(view: View, nails: list[Point], z_nails: float, highlight: Layer | None) -> str:
     """The nails: pins with a head, painted far to near."""
     colour, width = paint(Layer.NAILS, highlight)
     head_radius = HIGHLIGHT_PIN_HEAD_RADIUS if highlight is Layer.NAILS else PIN_HEAD_RADIUS
@@ -348,7 +349,7 @@ def strings_svg(
     nails: list[Point],
     strings: list[tuple[int, int]],
     z_strings: float,
-    highlight: Layer,
+    highlight: Layer | None,
 ) -> str:
     """The string path: one straight line per string, then the S-shaped string onto the spool."""
     colour, width = paint(Layer.STRINGS, highlight)
@@ -363,7 +364,7 @@ def strings_svg(
   </g>'''
 
 
-def spool_svg(view: View, z_strings: float, highlight: Layer) -> str:
+def spool_svg(view: View, z_strings: float, highlight: Layer | None) -> str:
     """The spool, drawn as the Spools tab icon: two flanges, a body and three wound lines."""
     colour, _ = paint(Layer.SPOOL, highlight)
     cx, cy = spool_centre(view, z_strings)
@@ -427,11 +428,17 @@ def caption_svg(view: View, anchor: tuple[float, float, float], number: int, bad
   </g>'''
 
 
-def build_svg(highlight: Layer, *, numbers: bool = False) -> str:
+def build_svg(highlight: Layer | None, *, numbers: bool = False) -> str:
     """Build the whole SVG document, with the highlight layer drawn bold.
 
-    The numbered circle is added only when numbers is True.
+    A highlight of None mutes every layer. The numbered circle is added only
+    when numbers is True.
+
+    Raises:
+        ValueError: if numbers is True and no layer is highlighted.
     """
+    if numbers and highlight is None:
+        raise ValueError("numbers need a highlighted layer")
     poly = heart_outline()
     nails = nail_positions(poly, NAIL_COUNT)
     strings = [
@@ -467,22 +474,25 @@ def build_svg(highlight: Layer, *, numbers: bool = False) -> str:
         strings_svg(view, nails, strings, z_strings, highlight),
         spool_svg(view, z_strings, highlight),
     ]
-    name = LAYER_NAMES[highlight].lower()
-    number = LAYER_NUMBERS[highlight]
-    if numbers:
-        # The circle sits at the height of the point of the highlighted layer furthest right on screen
-        tops = {
-            Layer.SUPPORT: [(x, y, BOARD_THICKNESS) for x, y in board],
-            Layer.HEART: [(x, y, z_heart + HEART_THICKNESS) for x, y in poly],
-            Layer.NAILS: [(x, y, z_nails + PIN_LENGTH) for x, y in nails],
-            Layer.STRINGS: [(x, y, z_strings) for x, y in string_points],
-            Layer.SPOOL: [(SPOOL_X, SPOOL_Y, z_strings)],
-        }
-        anchor = max(tops[highlight], key=lambda p: screen_x(p[0], p[1]))
-        layers.append(caption_svg(view, anchor, number, caption_x))
-        highlighted = f"The {name} layer, number {number}, is highlighted."
+    if highlight is None:
+        highlighted = "No layer is highlighted."
     else:
-        highlighted = f"The {name} layer is highlighted."
+        name = LAYER_NAMES[highlight].lower()
+        number = LAYER_NUMBERS[highlight]
+        if numbers:
+            # The circle sits at the height of the point of the highlighted layer furthest right on screen
+            tops = {
+                Layer.SUPPORT: [(x, y, BOARD_THICKNESS) for x, y in board],
+                Layer.HEART: [(x, y, z_heart + HEART_THICKNESS) for x, y in poly],
+                Layer.NAILS: [(x, y, z_nails + PIN_LENGTH) for x, y in nails],
+                Layer.STRINGS: [(x, y, z_strings) for x, y in string_points],
+                Layer.SPOOL: [(SPOOL_X, SPOOL_Y, z_strings)],
+            }
+            anchor = max(tops[highlight], key=lambda p: screen_x(p[0], p[1]))
+            layers.append(caption_svg(view, anchor, number, caption_x))
+            highlighted = f"The {name} layer, number {number}, is highlighted."
+        else:
+            highlighted = f"The {name} layer is highlighted."
 
     layer_svg = "\n".join(layers)
     return f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -494,16 +504,22 @@ def build_svg(highlight: Layer, *, numbers: bool = False) -> str:
 '''
 
 
+def write_svg(file_name: str, svg: str) -> None:
+    """Write one SVG next to this script and print its path."""
+    path = OUT_DIR / file_name
+    path.write_text(svg, encoding="utf-8")
+    print(f"written {path}")
+
+
 def main() -> int:
-    """Write one SVG per layer, each with that layer highlighted. Numbers only with --numbers."""
+    """Write one SVG per layer and the plain SVG. Numbers only with --numbers."""
     parser = argparse.ArgumentParser(description="Write the exploded 3D view of the Supports tab, one SVG per layer.")
     parser.add_argument("--numbers", action="store_true", help="write numbered copies of the layers")
     args = parser.parse_args()
     for layer in Layer:
         file_name = f"overview-{layer.value}-numbered.svg" if args.numbers else f"overview-{layer.value}.svg"
-        path = OUT_DIR / file_name
-        path.write_text(build_svg(layer, numbers=args.numbers), encoding="utf-8")
-        print(f"written {path}")
+        write_svg(file_name, build_svg(layer, numbers=args.numbers))
+    write_svg("overview-plain.svg", build_svg(None))
     return 0
 
 

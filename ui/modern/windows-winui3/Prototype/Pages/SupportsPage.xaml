@@ -77,9 +77,13 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
-                        <Image x:Name="IntroImage" Stretch="Uniform"
-                               AutomationProperties.Name="A support: a square board, with nails placed in a heart shape and string between them."
-                               AutomationProperties.AutomationId="supports.intro-image" />
+                        <Grid>
+                            <Image x:Name="IntroImage" Stretch="Uniform"
+                                   AutomationProperties.Name="A support: a square board, with nails placed in a heart shape and string between them."
+                                   AutomationProperties.AutomationId="supports.intro-image" />
+                            <Image x:Name="IntroPlainImage" Stretch="Uniform" Opacity="0" IsHitTestVisible="False"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                         <TextBlock Text="The nails sit on a support." Style="{StaticResource SubtitleTextBlockStyle}"

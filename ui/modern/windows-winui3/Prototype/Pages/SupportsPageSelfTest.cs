@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -19,18 +21,58 @@ internal static class SupportsPageSelfTest
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
+        CheckIntroBlink(failures);
     }
 
     // The exploded views (ExplodedView) are shown from Assets, next to the executable. The build copies them from ui/assets/exploded-view.
     private static void CheckExplodedViewsShipped(List<string> failures)
     {
-        string[] fileNames = { ExplodedView.SupportFile, ExplodedView.ImageFile, ExplodedView.NailsFile, ExplodedView.StringsFile, ExplodedView.SpoolFile };
+        string[] fileNames = { ExplodedView.SupportFile, ExplodedView.ImageFile, ExplodedView.NailsFile, ExplodedView.StringsFile, ExplodedView.SpoolFile, ExplodedView.PlainFile };
         foreach (string fileName in fileNames)
         {
             Expect(failures, File.Exists(ExplodedView.FilePath(fileName)),
                 "the exploded view is not next to the executable (Assets/" + fileName + ")");
         }
     }
+
+    // The intro images blink when their tab opens (ExplodedView.PlanBlink): the highlighted picture and the plain one take
+    // turns, BlinkCount times, and nothing blinks when the system animations are off.
+    private static void CheckIntroBlink(List<string> failures)
+    {
+        var highlighted = new Image();
+        var plain = new Image();
+        Expect(failures, ExplodedView.PlanBlink(highlighted, plain, animationsEnabled: false) == null,
+            "the intro image must not blink when the system animations are off");
+        Storyboard? blink = ExplodedView.PlanBlink(highlighted, plain, animationsEnabled: true);
+        if (blink == null)
+        {
+            Expect(failures, false, "the intro image must blink when the system animations are on");
+            return;
+        }
+        Expect(failures, blink.Children.Count == 2, "a blink must hold two animations, one per picture");
+        if (blink.Children.Count != 2 || blink.Children[0] is not DoubleAnimationUsingKeyFrames highlightedOpacity
+            || blink.Children[1] is not DoubleAnimationUsingKeyFrames plainOpacity)
+            return;
+        CheckBlinkAnimation(failures, highlightedOpacity, new double[] { 1, 0, 1 }, "the highlighted picture");
+        CheckBlinkAnimation(failures, plainOpacity, new double[] { 0, 1, 0 }, "the plain picture");
+    }
+
+    // One animation of a blink: the Opacity of a picture, repeated BlinkCount times over BlinkPeriod, with its values at 0, 0.25 s
+    // and 0.5 s.
+    private static void CheckBlinkAnimation(List<string> failures, DoubleAnimationUsingKeyFrames animation, double[] values, string picture)
+    {
+        Expect(failures, Storyboard.GetTargetProperty(animation) == "Opacity", "the blink must animate the Opacity of " + picture);
+        Expect(failures, animation.RepeatBehavior.Type == RepeatBehaviorType.Count && animation.RepeatBehavior.Count == 3,
+            "the blink must repeat 3 times");
+        Expect(failures, animation.Duration.TimeSpan == TimeSpan.FromMilliseconds(500), "a blink must last 0.5 s");
+        Expect(failures, HasKeyValues(animation, values), "the blink of " + picture + " must take the values " + string.Join(", ", values));
+        TimeSpan[] times = animation.KeyFrames.Select(frame => frame.KeyTime.TimeSpan).ToArray();
+        Expect(failures, times.SequenceEqual(new[] { TimeSpan.Zero, TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(500) }),
+            "the key frames of a blink must be at 0, 0.25 s and 0.5 s");
+    }
+
+    private static bool HasKeyValues(DoubleAnimationUsingKeyFrames animation, double[] expected) =>
+        animation.KeyFrames.Select(frame => frame.Value).SequenceEqual(expected);
 
     // The one support outline (DrawingStyle) is 2 px wide. The drawings of a support take that constant: NailImage and JobStage
     // read it in their code. A check without UI cannot read the stroke of a control, so it checks the constant itself.
