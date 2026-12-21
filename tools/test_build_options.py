@@ -14,8 +14,11 @@ import io
 import json
 import re
 import unittest
+from pathlib import Path
 
 import build
+import run_ui_tests
+import verify
 
 
 class WinuiSelectionTest(unittest.TestCase):
@@ -44,6 +47,14 @@ class WinuiSelectionTest(unittest.TestCase):
     def test_the_pinned_sdk_builds_net11(self):
         pinned = json.loads((build.WINUI_DIR / "global.json").read_text(encoding="utf-8"))["sdk"]["version"]
         self.assertEqual(int(pinned.split(".")[0]), 11)
+
+    def test_the_test_double_is_a_net11_build(self):
+        self.assertEqual((build.WINUI_TEST_DOUBLE_TARGET, build.WINUI_TEST_DOUBLE_ARCH), ("net11", "x64"))
+
+    def test_the_runners_look_for_the_double_where_the_build_writes_it(self):
+        folder = "%s-%s" % (build.WINUI_TEST_DOUBLE_TARGET, build.WINUI_TEST_DOUBLE_ARCH)
+        for exe in (verify.DOUBLE_EXE, Path(run_ui_tests.DEFAULT_DOUBLE_EXE)):
+            self.assertEqual((exe.parent.name, exe.parent.parent.name), (folder, build.WINUI_TEST_DOUBLE_FOLDER))
 
     def test_target_app_leaves_the_tests_out(self):
         _archs, _targets, tests = build.winui_selection("all", "all", "app")

@@ -21,9 +21,12 @@ quick (default)  a smoke set, a few seconds to about one minute, a global sanity
 all              quick plus the other checks: ctest (the whole backend), readonly, run-vectors-modern (the WinUI 3
                  published folder on Windows, gtkmm on Linux), cli-validate, corpus-validator, field-matrix-tests (the
                  Catch2 tests of the quickstart regex of spec 004), std, records, diff-verdicts, run-vectors-selftest,
-                 ui-double, and the UI scenarios ui-test-usual-project-timing, ui-test-a11y-names and
-                 ui-test-roundtrip-matrix (they need an interactive Windows desktop and the build of `python
-                 tools/build.py windows modern`, which the mode makes once, first, when the executable is missing).
+                 ui-double, tools-tests (every tools/test_*.py, the test of the exploded view and every script
+                 `--selftest` / `--self-test`), ui-selftest (the self-tests of the WinUI 3 UI, run by
+                 `Loomora.WinUI.exe --self-test`), and the UI scenarios ui-test-usual-project-timing,
+                 ui-test-a11y-names and ui-test-roundtrip-matrix (they need an interactive Windows desktop and the
+                 build of `python tools/build.py windows modern`, which the mode makes once, first, when the
+                 executable is missing).
 full             all plus the graphical checks (Linux, under a private Xvfb display that is
                  never WSLg's :0): each UI shows a mixed Unicode text and a 1,000-character text,
                  ONE screenshot per UI and scenario, and the Xlib harness under ASan and UBSan.
@@ -32,7 +35,7 @@ full             all plus the graphical checks (Linux, under a private Xvfb disp
 ui-full          ONLY the long UI scenarios of spec 004, on a Windows host with an interactive desktop (over an
                  hour): ui-test-large-project (--timeout 1800) and ui-test-lossy-double, which first builds the
                  test-double build (python tools/build.py windows modern --ui-test-double) and runs the scenario with
-                 --double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe. When a UI step needs the
+                 --double-exe build/windows-modern-testdouble/net11-x64/Loomora.WinUI.exe. When a UI step needs the
                  regular executable build/windows-modern/net10-x64/Loomora.WinUI.exe and it does not exist, the mode
                  first runs `python tools/build.py windows modern` (ONE build for all such steps, its own line
                  `build windows modern` with its time and exit code); if that build fails, each of those UI steps
@@ -117,7 +120,7 @@ WINDOWS_COMPILERS = ("clang", "msvc")
 MSVC_GENERATOR = "Visual Studio 18 2026"
 UIS = ("legacy", "modern")
 KINDS = ("build", "ctest", "vectors", "std", "ui-logic", "records", "diff", "screenshots", "sanitizer", "variants", "wsl", "cli", "corpus", "validator", "ui-project",
-         "format", "format-files", "readonly", "field-matrix", "ui-double", "ui-test")
+         "format", "format-files", "readonly", "field-matrix", "ui-double", "ui-test", "tools-tests", "ui-selftest")
 UI_EXE = {"legacy": "loomora-xlib", "modern": "loomora-gtk3"}  # product names of the Linux UIs
 # Texts of the graphical scenarios: mixed Unicode, and a long text that is cut at 1,000 characters.
 SCENARIOS = (
@@ -807,7 +810,7 @@ LONG_SCENARIOS = ("large-project", "lossy-double")  # ui-full
 ALL_SCENARIOS = ("usual-project-timing", "a11y-names", "roundtrip-matrix")  # all
 WINUI_EXE = ROOT / "build" / "windows-modern" / "net10-x64" / "Loomora.WinUI.exe"
 WINUI_HINT = "python tools/build.py windows modern builds it; verify.py builds it first when a UI step needs it"
-DOUBLE_EXE = ROOT / "build" / "windows-modern-testdouble" / "net10-x64" / "Loomora.WinUI.exe"
+DOUBLE_EXE = ROOT / "build" / "windows-modern-testdouble" / "net11-x64" / "Loomora.WinUI.exe"
 UI_LABEL = "ui test windows modern"
 MAX_NAMED = 8  # items named in a failing line; the rest is counted
 
@@ -898,6 +901,90 @@ def step_ui_double(ctx):
     if rc == 2:  # no published folder, or a folder with no assembly: nothing was checked, never a pass
         return ctx.skip(name, short(body[-1], 240) if body else "no build to check (python tools/build.py windows modern)")
     ctx.fail(name, short(" | ".join(body[:MAX_NAMED]), 600), log)
+
+
+# ---- the Python tests and the self-tests of the scripts --------------------------------------------------------------
+TOOLS_DIR = ROOT / "tools"
+EXPLODED_VIEW_DIR = ROOT / "ui" / "assets" / "exploded-view"
+# A script that declares a self-test flag is run by `tools-tests`, except these. SELFTEST_EXEMPT: tools for a local Mac
+# virtual machine, with no place in a build check. SELFTEST_ELSEWHERE: the script already has a check of its own.
+SELFTEST_EXEMPT = {"macvm.py": "drives a local Mac virtual machine", "macvmw.py": "drives a local Mac virtual machine"}
+SELFTEST_ELSEWHERE = {"check_ui_logic.py": "ui-logic", "diff_verdicts.py": "diff-verdicts", "run_vectors.py": "run-vectors-selftest"}
+# The test files that a check of their own already runs (step_std, step_vectors_selftest).
+TEST_ELSEWHERE = {"test_check_std": "std", "test_run_vectors_ios": "run-vectors-selftest"}
+SELFTEST_DECLARATION = re.compile(r'add_argument\("(--self-?test)"|"(--self-?test)" in argv')
+TOOL_TEST_TIMEOUT = 900  # seconds allowed to one test file or one self-test
+ToolTest = collections.namedtuple("ToolTest", "label args cwd")  # label of the line, arguments of python, working folder
+
+
+def selftest_flag(path):
+    """The self-test flag (`--selftest` or `--self-test`) that the script declares, None when it declares none."""
+    match = SELFTEST_DECLARATION.search(Path(path).read_text(encoding="utf-8"))
+    return (match.group(1) or match.group(2)) if match else None
+
+
+def tools_tests():
+    """[ToolTest]: every tools/test_*.py, the test of the exploded view, and the self-test of every script of tools/
+    that declares one (but those of TEST_ELSEWHERE, SELFTEST_EXEMPT and SELFTEST_ELSEWHERE). The files are found, never listed: a
+    new test is run without an edit here."""
+    found = [ToolTest(p.stem, (str(p),), TOOLS_DIR) for p in sorted(TOOLS_DIR.glob("test_*.py")) if p.stem not in TEST_ELSEWHERE]
+    found.append(ToolTest("test_gen_overview", ("-m", "unittest", "test_gen_overview"), EXPLODED_VIEW_DIR))
+    for path in sorted(TOOLS_DIR.glob("*.py")):
+        flag = selftest_flag(path)
+        if flag and path.name not in SELFTEST_EXEMPT and path.name not in SELFTEST_ELSEWHERE and not path.name.startswith("test_"):
+            found.append(ToolTest(path.stem + " " + flag, (str(path), flag), TOOLS_DIR))
+    return found
+
+
+def composition_dll(ctx):
+    """The loomora.dll that tools/test_composition_placements.py loads (the host build of the core as a DLL), None when
+    there is none: LOOMORA_DLL, else the DLL of the default build, else the one of the host-msvc preset."""
+    if not IS_WINDOWS:
+        return None
+    candidates = [os.environ.get("LOOMORA_DLL"), find_exe(ctx.build_dir / "default", "loomora.dll"),
+                  ROOT / "build" / "host-msvc" / "core" / "Release" / "loomora.dll"]
+    return next((Path(c) for c in candidates if c and Path(c).is_file()), None)
+
+
+def step_tools_tests(ctx):
+    """tools-tests (all): each Python test of the repository and each script self-test, one process each, one line.
+    A test that cannot run on this host (test_composition_placements needs loomora.dll) is counted and named in the
+    line, never silently left out; a failing line names the failing tests."""
+    name = "tools tests"
+    log = ctx.log("tools-tests")
+    dll = composition_dll(ctx)
+    ran, failed, not_run = [], [], []
+    for test in tools_tests():
+        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        if test.label == "test_composition_placements":
+            if dll is None:
+                not_run.append("%s (needs loomora.dll of a Windows host build)" % test.label)
+                continue
+            env["LOOMORA_DLL"] = str(dll)
+        rc, _ = run_logged(log, [sys.executable] + list(test.args), cwd=test.cwd, env=env, timeout=TOOL_TEST_TIMEOUT)
+        (ran if rc == 0 else failed).append(test.label if rc == 0 else "%s (status %d)" % (test.label, rc))
+    skipped = "; not run: " + ", ".join(not_run) if not_run else ""
+    if failed:
+        return ctx.fail(name, "%d of %d failed: %s%s" % (len(failed), len(failed) + len(ran), ", ".join(failed[:MAX_NAMED]), skipped), log)
+    ctx.ok(name, "%d test files and self-tests%s" % (len(ran), skipped))
+
+
+def step_ui_selftest(ctx):
+    """ui-selftest (all): the self-tests of the WinUI 3 UI (Settings.SelfTest), run by `Loomora.WinUI.exe --self-test`
+    from the published folder of tools/build.py windows modern. The program prints one line per failing check and
+    ends with status 0 (all passed) or 1."""
+    ctx.step_start = time.time()
+    name = "%s self-test" % UI_LABEL
+    if not IS_WINDOWS:
+        return ctx.skip(name, "the WinUI 3 UI runs on a Windows host only")
+    if not WINUI_EXE.is_file():  # main() builds it first: reaching here is a SKIP, never a pass
+        return ctx.skip(name, "%s does not exist (%s)" % (WINUI_EXE, WINUI_HINT))
+    log = ctx.log("ui-selftest")
+    rc, _ = run_logged(log, [WINUI_EXE, "--self-test"], cwd=WINUI_EXE.parent, timeout=TOOL_TEST_TIMEOUT)
+    body = [x for x in log_text(log).splitlines() if x.strip() and not x.startswith("$ ")]
+    if rc == 0:
+        return ctx.ok(name, short(body[-1], 160) if body else "all the checks passed")
+    ctx.fail(name, "status %d: %s" % (rc, short(" | ".join(body[:MAX_NAMED]), 600)), log)
 
 
 def field_names(rest):
@@ -999,7 +1086,7 @@ def step_build_windows_modern(ctx):
 
 def needs_winui(c):
     """The checks that run the regular executable of tools/build.py windows modern (not the test-double build)."""
-    return c.id == "run-vectors-modern" or (c.id.startswith("ui-test-") and c.id != "ui-test-lossy-double")
+    return c.id in ("run-vectors-modern", "ui-selftest") or (c.id.startswith("ui-test-") and c.id != "ui-test-lossy-double")
 
 
 def winui_build_error(log):
@@ -1057,6 +1144,8 @@ def make_plan(ctx):
     add("diff-verdicts", "diff_verdicts", "all", {"diff"}, "tools/diff_verdicts.py --self-test", step_diff, False)
     add("run-vectors-selftest", "run_vectors_selftest", "all", {"vectors-selftest"}, "tools/run_vectors.py --self-test (platform id rules)", step_vectors_selftest, False)
     add("ui-double", "ui double", "all", {"modern"}, "tools/check_ui_double.py (the default build holds no test double)", step_ui_double, False)
+    add("tools-tests", "tools tests", "all", (), "every tools/test_*.py, the exploded view test and every script --selftest / --self-test (found by file)", step_tools_tests, False)
+    add("ui-selftest", UI_LABEL + " self-test", "all", {"modern"}, "Loomora.WinUI.exe --self-test: the self-tests of the WinUI 3 UI (SKIP without Windows or the build)", step_ui_selftest, False)
     add("build-windows-modern", "build windows modern", "manual", {"modern"}, "python tools/build.py windows modern (minutes; a mode that needs the executable runs it first when it is missing)", step_build_windows_modern, False)
     known = set(ALL_SCENARIOS) | set(LONG_SCENARIOS)
     for sc in ALL_SCENARIOS:
@@ -1115,6 +1204,8 @@ CHANGE_MAP = (
     ("tools/check_readonly.py", ("readonly",)),
     ("tools/check_std.py", ("std",)),
     ("tools/test_check_std.py", ("std",)),
+    ("tools/test_*.py", ("tools-tests",)),
+    ("ui/assets/exploded-view/*", ("tools-tests",)),
     ("tools/check_ui_logic.py", ("ui-logic",)),
     ("tools/check_ui_double.py", ("ui-double",)),
     ("tools/validate_records.py", ("records",)),
@@ -1126,7 +1217,7 @@ CHANGE_MAP = (
     ("docs/implementation*", ("records", "diff-verdicts")),  # the submodule pointer and its files
     ("ui/*", ("ui-logic",)),
     ("ui/legacy/windows-win32/*", ("build", "run-vectors-legacy", "ui-project")),
-    ("ui/modern/windows-winui3/*", ("build-windows-modern", "ui-test-usual-project-timing")),
+    ("ui/modern/windows-winui3/*", ("build-windows-modern", "ui-selftest", "ui-test-usual-project-timing")),
 )
 PAGE_PREFIX = {"ShapeConfigPanel": "shape", "NailsPage": "nails"}  # other pages: the lower-case name without Page
 

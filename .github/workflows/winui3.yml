@@ -3,9 +3,12 @@
 # this way.
 #
 # What runs here: `python tools/build.py windows modern` on a Visual Studio 2026 image (loomora.dll
-# by MSVC, then `dotnet publish` of ui/modern/windows-winui3 for net8.0, net10.0 and net11.0
-# windows10.0.19041.0, x64 and ARM64, six zips), then the 15 reference vectors through the x64
-# folders on a Windows x64 runner and through the ARM64 folders on a Windows ARM64 runner. The
+# by MSVC, then `dotnet publish` of ui/modern/windows-winui3 for net11.0-windows10.0.19041.0 only, x64 and
+# ARM64, two zips), then the 15 reference vectors through the x64 folder on a Windows x64 runner and through
+# the ARM64 folder on a Windows ARM64 runner, the self-tests of the UI (`Loomora.WinUI.exe --self-test`) on
+# the same folders, and the UI scenarios of tests/ui/scenarios/ (`tools/run_ui_tests.py`) on the x64 folder.
+# The net8 and net10 targets are not built here: the CI trusts them (a local `python tools/build.py windows
+# modern` builds all three). The
 # executable is a GUI (a WinUI 3 window shown for about 2 seconds in --probe mode): the hosted
 # Windows runners give the job an interactive desktop session, which these runs show or refute.
 # The Windows App Runtime that the unpackaged executable needs is installed from the MSIX files
@@ -13,6 +16,9 @@
 #
 # GitHub-hosted runners only; never add a self-hosted runner (both repositories are public).
 # Windows 10 1809 (the net8 fallback target) has no hosted runner: it stays a local run.
+# Not run here: the scenarios that need the test-double build (lossy-double and the scenarios with a "double_env"
+# key: they run on the test-double build) and large-project (a 30-minute scenario). They are run by hand by
+# winui3-long.yml.
 #
 # Same rules as ci.yml (T129): actions pinned by full commit SHA with the tag in a comment, a
 # read-only token, `persist-credentials: false`, outdated runs cancelled, a timeout on every job,
@@ -83,7 +89,7 @@ jobs:
             printf 'changed files:\n%s\n' "$files"
             # Only what the WinUI build and run read: the backend, the build files, the tools, the
             # WinUI project and this workflow. Another UI or documentation does not run it.
-            if ! printf '%s\n' "$files" | grep -Eq '^(core/|cmake/|third_party/|CMakeLists\.txt|CMakePresets\.json|tools/|ui/modern/windows-winui3/|\.github/workflows/winui3\.yml|\.github/scripts/install-windows-app-runtime\.ps1)'; then
+            if ! printf '%s\n' "$files" | grep -Eq '^(core/|cmake/|third_party/|CMakeLists\.txt|CMakePresets\.json|tools/|tests/ui/|ui/assets/|ui/modern/windows-winui3/|\.github/workflows/winui3\.yml|\.github/scripts/install-windows-app-runtime\.ps1)'; then
               code=false
             fi
           fi
@@ -97,7 +103,7 @@ jobs:
   # 4.4; the .NET SDK is the one pinned by global.json (the pin is 11.0.101, installed by
   # setup-dotnet). The Windows App SDK and the .NET targeting packs come from nuget.org.
   build:
-    name: build (WinUI 3, x64 + ARM64, net8 + net10 + net11)
+    name: build (WinUI 3, x64 + ARM64, net11)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-2025-vs2026
@@ -113,9 +119,6 @@ jobs:
       # alone (shallow), without the docs repository.
       - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
         run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
-      # tools/build.py writes the deliverable records into the docs submodule, fetched alone and shallow.
-      - name: Fetch the docs submodule (deliverable records of tools/build.py)
-        run: git submodule update --init --depth 1 docs/implementation
       - name: Install the .NET SDK pinned by global.json
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -127,22 +130,37 @@ jobs:
           (cd ui/modern/windows-winui3 && dotnet --version)
           dotnet --list-sdks
           "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath -property installationVersion
-      - name: Build the six published folders and zips
-        run: python tools/build.py windows modern
-      - name: Check that the six zips are there
+      - name: Build the two published folders and zips (net11, x64 and ARM64)
+        run: python tools/build.py windows modern --net net11
+      - name: Check that the two zips are there
         run: |
           ls -l out/windows-modern
-          for tf in net8 net10 net11; do
-            for arch in x64 arm64; do
-              test -f "out/windows-modern/loomora-winui-$tf-$arch.zip" \
-                || { echo "::error::loomora-winui-$tf-$arch.zip is missing (a build was skipped)"; exit 1; }
-            done
+          for arch in x64 arm64; do
+            test -f "out/windows-modern/loomora-winui-net11-$arch.zip" \
+              || { echo "::error::loomora-winui-net11-$arch.zip is missing (a build was skipped)"; exit 1; }
           done
+      # loomora_refgen and loomora_path_fixture write the fixtures of the UI scenarios (tools/gen_ui_scenarios.py).
+      - name: Collect the host tools of the UI scenarios
+        run: |
+          mkdir -p out/host-tools
+          for tool in loomora_refgen loomora_path_fixture; do
+            found="$(find build/host-msvc -name "$tool.exe" | head -n 1)"
+            test -n "$found" || { echo "::error::$tool.exe was not built"; exit 1; }
+            cp "$found" out/host-tools/
+          done
+          ls -l out/host-tools
       - name: Upload the zips
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: winui3-zips
           path: out/windows-modern/*.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the host tools of the UI scenarios
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winui3-host-tools
+          path: out/host-tools/*.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -194,7 +212,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          foreach ($tf in 'net8', 'net10') {
+          foreach ($tf in 'net11') {
             Expand-Archive -Path "$env:RUNNER_TEMP/zips/loomora-winui-$tf-$env:ARCH.zip" `
               -DestinationPath "$env:RUNNER_TEMP/winui/$tf-$env:ARCH"
           }
@@ -215,7 +233,7 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           status=0
-          for tf in net10 net8; do
+          for tf in net11; do
             echo "::group::run_vectors $PLATFORM modern ($tf-$ARCH)"
             python tools/run_vectors.py "$PLATFORM" modern --jobs 1 \
               --exe "$RUNNER_TEMP/winui/$tf-$ARCH/Loomora.WinUI.exe" \
@@ -223,10 +241,23 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      # The self-tests of the UI (Settings.SelfTest): `Loomora.WinUI.exe --self-test` prints one FAIL line per failing
+      # check and ends with status 1 when one failed. Local equivalent: `python tools/verify.py ui-selftest`.
+      - name: Run the self-tests of the UI
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          status=0
+          for tf in net11; do
+            echo "::group::Loomora.WinUI.exe --self-test ($tf-$ARCH)"
+            "$RUNNER_TEMP/winui/$tf-$ARCH/Loomora.WinUI.exe" --self-test || status=1
+            echo "::endgroup::"
+          done
+          exit $status
       - name: Diagnose a failure (one probe run, output kept)
         if: failure()
         run: |
-          dir="$RUNNER_TEMP/winui/net10-$ARCH"
+          dir="$RUNNER_TEMP/winui/net11-$ARCH"
           (cd "$dir" && timeout 60 ./Loomora.WinUI.exe --probe; echo "exit status $?"; cat loomora-probe.json) || true
         env:
           ARCH: ${{ matrix.arch }}
@@ -239,11 +270,76 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The UI scenarios of tests/ui/scenarios/ through the x64 net11 folder: `python tools/run_ui_tests.py
+  # <scenarios> --exe <folder>\Loomora.WinUI.exe`. Every scenario runs but the ones that need the test-double
+  # build (a "double_env" or "lossy_double" key) and large-project. roundtrip-matrix runs apart, with a longer
+  # timeout (1500 s, as verify.py gives it). The runner writes the
+  # fixtures it lacks with the host tools of the build job (loomora_refgen, loomora_path_fixture), put where it
+  # looks for them (build/**/<name>.exe). A scenario that reports no desktop is a SKIP, which the runner turns
+  # into status 2: the job fails, a skipped scenario is a scenario that did not run.
+  ui-tests:
+    name: UI scenarios (x64, net11)
+    needs: [changes, build]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out (no submodule)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+      # tools/gen_ui_scenarios.py and tools/check_loomora.py read the schemas of the archived spec 002.
+      - name: Fetch the docs submodule (schemas of the fixture generator)
+        run: git submodule update --init --depth 1 docs/implementation
+      - name: Download the zip and the host tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh run download "$RUN_ID" --name winui3-zips --dir "$RUNNER_TEMP/zips"
+          gh run download "$RUN_ID" --name winui3-host-tools --dir build/host-msvc/tools
+      - name: Unpack the x64 folder
+        shell: pwsh
+        run: Expand-Archive -Path "$env:RUNNER_TEMP/zips/loomora-winui-net11-x64.zip" -DestinationPath "$env:RUNNER_TEMP/winui/net11-x64"
+      - name: Install the Windows App Runtime
+        shell: powershell
+        run: ./.github/scripts/install-windows-app-runtime.ps1 -Arch x64
+      - name: Install jsonschema and Pillow (tools/check_probe.py, tools/gen_ui_scenarios.py)
+        run: python -m pip install --disable-pip-version-check jsonschema pillow
+      - name: Run the scenarios
+        run: |
+          exe="$RUNNER_TEMP/winui/net11-x64/Loomora.WinUI.exe"
+          scenarios=""
+          for file in tests/ui/scenarios/*.json; do
+            name="$(basename "$file" .json)"
+            case "$name" in large-project|roundtrip-matrix) continue ;; esac
+            if grep -q '"double_env"\|"lossy_double"' "$file"; then continue; fi
+            scenarios="$scenarios $name"
+          done
+          echo "scenarios:$scenarios"
+          status=0
+          python tools/run_ui_tests.py $scenarios --exe "$exe" --timeout 600 --log-dir "$RUNNER_TEMP/ui-tests" || status=1
+          python tools/run_ui_tests.py roundtrip-matrix --exe "$exe" --timeout 1500 --log-dir "$RUNNER_TEMP/ui-tests" || status=1
+          exit $status
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winui3-ui-tests-logs
+          path: ${{ runner.temp }}/ui-tests
+          if-no-files-found: warn
+          retention-days: 14
+
   # The single check to require in the branch protection rule: it passes when every job that had to
   # run passed (a skipped job is fine, a failed or cancelled one is not).
   gate:
     name: gate (winui3)
-    needs: [changes, build, run-vectors]
+    needs: [changes, build, run-vectors, ui-tests]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

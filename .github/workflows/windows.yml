@@ -246,7 +246,8 @@ jobs:
   # `python tools/verify.py quick --windows-compiler msvc` builds the Win32 UI with MSVC too, runs the
   # vectors through the executable it built, the .loomora format checks of T099 (format-files, readonly,
   # cli validate on loomora-cli.exe, ui project, corpus+validator: see verify.py --list), check_ui_logic,
-  # validate_records and the self-tests. The strict C++11 check (`std`) is left out: it needs GCC and runs
+  # validate_records, the Python tests and the self-tests of the scripts (tools-tests, with Pillow for
+  # test_composition_placements, which loads the loomora.dll of the preset above). The strict C++11 check (`std`) is left out: it needs GCC and runs
   # on the Linux jobs of ci.yml. The Visual Studio 2026 image is the one of winui3.yml (the MSVC generator).
   host-build:
     name: host build (MSVC, windows-2025-vs2026)
@@ -261,8 +262,8 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - name: Install jsonschema (tools/check_probe.py, tools/validate_records.py)
-        run: python -m pip install --disable-pip-version-check jsonschema
+      - name: Install jsonschema and Pillow (tools/check_probe.py, tools/validate_records.py, tools/test_composition_placements.py)
+        run: python -m pip install --disable-pip-version-check jsonschema pillow
       - name: Tool versions
         run: |
           "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath -property installationVersion
@@ -277,7 +278,7 @@ jobs:
         run: |
           # --only names the Win32 vectors (run-vectors-legacy): the kind `vectors` would also select the Modern
           # UI run, which needs the WinUI build and the Windows App Runtime of winui3.yml (not in this job, by design).
-          python tools/verify.py quick --windows-compiler msvc --only build,run-vectors-legacy,format-files,readonly,cli,ui-project,corpus,ui-logic,records,diff \
+          python tools/verify.py quick --windows-compiler msvc --only build,run-vectors-legacy,format-files,readonly,cli,ui-project,corpus,ui-logic,records,diff,tools-tests \
             --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
           # A skipped check is a check that did not run: in CI it is an error.
           if grep '^SKIP' "$RUNNER_TEMP/verify.log"; then
