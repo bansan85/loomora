@@ -1,0 +1,23 @@
+{
+  "name": "nails-source-single-choice",
+  "description": "FR-003 and FR-006 of spec 012, the composition rule: when the project has exactly one support and one image, a new composition selects both on the Source tab, so no choice is needed. Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title Living room, the one support Square 50 (frame 1), the one image Portrait (a photograph) and the composition Test",
+    "FR-003: a new composition selects the only support, so the Support dropdown (nails.support-combo) shows Square 50",
+    "FR-006: a new composition selects the only image, so the Image dropdown (nails.image-combo) shows Portrait, Photograph",
+    "the owner checks the entries of both dropdowns (the thumbnails and the names): the runner does not read the entries of a combo box",
+    "expect_file same-bytes: no value is saved, so the project keeps its bytes"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-nails"},
+    {"invoke": "nails.add-button", "timeout_ms": 10000},
+    {"expect": "nails.support-combo", "value": "Square 50", "timeout_ms": 10000},
+    {"expect": "nails.image-combo", "value": "Portrait, Photograph"},
+    {"expect_file": "refgen/basic.loomora", "check": "same-bytes"}
+  ]
+}

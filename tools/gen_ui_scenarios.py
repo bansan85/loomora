@@ -1949,15 +1949,16 @@ NAILS_IMAGE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails.r
                           "nails.rotation-slider", "nails.size-slider", "nails.brightness-slider", "nails.contrast-slider",
                           "nails.gamma-slider", "nails.blur-slider", "nails.threshold-check", "nails.threshold-slider",
                           "nails.grayscale-check", "nails.invert-check", "nails.reset-edits-button")
-NAILS_IMAGE_SECTIONS = ("nails.image-position-section", "nails.image-adjustments-section")
+NAILS_IMAGE_SECTIONS = ("nails.image-position-section", "nails.image-orientation-section", "nails.image-tone-section",
+                        "nails.image-filters-section")
 NAILS_NOTE_STORED_NAILING_AREA = ("Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
                           "Its shape and size are read only.")
 NAILS_MESSAGE_USED = "The name is already used in the project."
 
 
-def nails_open():
-    """Opens the project, goes to the Nails page and starts a new composition, which opens on the Source tab."""
-    return open_steps(NAILS_PATH) + [{"go": "shell.nav-nails"}, {"invoke": "nails.add-button", "timeout_ms": 10000}]
+def nails_open(path=NAILS_PATH):
+    """Opens the project at path, goes to the Nails page and starts a new composition, which opens on the Source tab."""
+    return open_steps(path) + [{"go": "shell.nav-nails"}, {"invoke": "nails.add-button", "timeout_ms": 10000}]
 
 
 def nails_next(count):
@@ -1969,7 +1970,8 @@ def nails_back(count):
 
 
 def nails_open_image_sections():
-    """Opens the two collapsed expanders of the Image tab: their controls are not in the tree until they are opened."""
+    """Opens the collapsed expanders of the Image tab, each once: their controls are not in the tree until they are opened,
+    and an invoke flips an expander (UiTest/Peers.cs), so a second invoke would close it."""
     return [{"invoke": section} for section in NAILS_IMAGE_SECTIONS]
 
 
@@ -2027,12 +2029,13 @@ NAILS_SCENARIOS = (
     ),
     (
         "nails-source-dropdowns",
-        "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, the Nailing area dropdown of the Nailing area tab, the nailing areas of each support "
+        "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, with the support entries shown without a count, the Nailing area dropdown of the Nailing area tab, the nailing areas of each support "
         "with their number of compositions, the reset of the nailing area when the support changes, and the image entries. "
         "Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
-            "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of nailing areas stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
+            "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows its thumbnail and its name, with no count of nailing areas. The runner does not read the entries of a combo box, so the owner checks the thumbnails (quickstart 1)",
+            "FR-003 and FR-006: with two supports and two images, a new composition selects neither, so the Image dropdown starts on No image. The one support and one image case is nails-source-single-choice",
             "quickstart 1 and FR-004: the Nailing area dropdown of Square 50 lists New nailing area first, then Nailing area 1 and Nailing area 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Nailing area 1, used by 2 compositions\" and \"Nailing area 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
             "FR-005 and quickstart 1: choosing Support B resets the nailing area to a new nailing area shown as Rectangle, and the Nailing area dropdown lists New nailing area, the separator and the shapes, with no stored nailing area (its entries are checked by the owner)",
             "FR-006 and quickstart 1: the Image dropdown lists No image first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
@@ -2041,6 +2044,7 @@ NAILS_SCENARIOS = (
         [NAILS_PATH],
         nails_open() + [
             {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
+            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"go": "nails.tab-image"},
@@ -2072,6 +2076,25 @@ NAILS_SCENARIOS = (
             {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
             {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "nails-source-single-choice",
+        "FR-003 and FR-006 of spec 012, the composition rule: when the project has exactly one support and one image, a new composition "
+        "selects both on the Source tab, so no choice is needed. Nothing is saved: the file keeps its bytes.",
+        [
+            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title Living room, "
+            "the one support Square 50 (frame 1), the one image Portrait (a photograph) and the composition Test",
+            "FR-003: a new composition selects the only support, so the Support dropdown (nails.support-combo) shows Square 50",
+            "FR-006: a new composition selects the only image, so the Image dropdown (nails.image-combo) shows Portrait, Photograph",
+            "the owner checks the entries of both dropdowns (the thumbnails and the names): the runner does not read the entries of a combo box",
+            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+        ],
+        [REFGEN_BASIC],
+        nails_open(REFGEN_BASIC) + [
+            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
+            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
+            {"expect_file": REFGEN_BASIC, "check": "same-bytes"},
         ],
     ),
     (
@@ -2110,7 +2133,7 @@ NAILS_SCENARIOS = (
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "quickstart 3 and FR-017: with No image, every image control of the Image tab is disabled (the controls listed by the scenario)",
-            "the two expanders of the Image tab (Position and size, Orientation and adjustments) are collapsed by default, so the scenario invokes each one once, before its first check (a collapsed expander hides its controls from the runner)",
+            "the expanders of the Image tab (Position and size, Orientation, Tone and Filters) are collapsed by default, so the scenario invokes each one once, before its first check (a collapsed expander hides its controls from the runner). Reset all edits is outside the groups, so it needs no invoke",
             "FR-012 and quickstart 3: Rotate left turns the image 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
             "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
             "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 100, default 0\" and Threshold \"0 to 255\", off until its check (nails.threshold-check) is on, the slider then sets the value. Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
@@ -2347,7 +2370,7 @@ NAILS_SCENARIOS = (
             "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
             "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in "
             "tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
-            "the two expanders of the Image tab are opened before its check, so that their controls are named too (as in a11y-names)",
+            "the expanders of the Image tab are opened, each once, before its check, so that their controls are named too (as in a11y-names)",
             "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved",
         ],
         [NAILS_PATH],
@@ -2362,7 +2385,9 @@ NAILS_SCENARIOS = (
             {"expect_named": "window"},
             {"go": "nails.tab-image"},
             {"invoke": "nails.image-position-section"},
-            {"invoke": "nails.image-adjustments-section"},
+            {"invoke": "nails.image-orientation-section"},
+            {"invoke": "nails.image-tone-section"},
+            {"invoke": "nails.image-filters-section"},
             {"expect_named": "window"},
             {"go": "nails.tab-source"},
             {"expect_named": "window"},
