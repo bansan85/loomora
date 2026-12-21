@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -1075,8 +1076,12 @@ public sealed partial class JobStage : UserControl
         }
         if (_drag == StageDrag.None)
         {
-            ShowPointer(pointer);
-            SetCursor(HoverCursor(pointer));
+            InputSystemCursorShape shape = HoverCursor(pointer);
+            // A render after a pointer move resets the displayed cursor (SetCursor), so over an edge or a handle the readout keeps
+            // its text. Over a nail it follows the pointer.
+            if (shape == InputSystemCursorShape.Arrow || NailUnder(pointer))
+                ShowPointer(pointer);
+            SetCursor(shape);
             return;
         }
         if (_drag == StageDrag.Layout)
@@ -1184,7 +1189,42 @@ public sealed partial class JobStage : UserControl
     }
 
     // Sets the stage cursor for the shape under the pointer. Called on each move, with no cache of the last shape.
-    private void SetCursor(InputSystemCursorShape shape) => Stage.StageCursor = InputSystemCursor.Create(shape);
+    private void SetCursor(InputSystemCursorShape shape)
+    {
+        Stage.StageCursor = InputSystemCursor.Create(shape);
+        ShowCursorNow(shape);
+    }
+
+    // shortcut: WinUI shows a new StageCursor only at its next cursor update, so the system cursor of the shape is also set here.
+    // Upgrade to the WinUI cursor alone when it shows the shape at once.
+    private static void ShowCursorNow(InputSystemCursorShape shape)
+    {
+        int id = shape switch
+        {
+            InputSystemCursorShape.SizeAll => 32646,
+            InputSystemCursorShape.SizeNorthwestSoutheast => 32642,
+            InputSystemCursorShape.SizeNortheastSouthwest => 32643,
+            InputSystemCursorShape.SizeWestEast => 32644,
+            InputSystemCursorShape.SizeNorthSouth => 32645,
+            InputSystemCursorShape.Hand => 32649,
+            _ => 32512,
+        };
+        NativeSetCursor(NativeLoadCursor(IntPtr.Zero, new IntPtr(id)));
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SetCursor")]
+    private static extern IntPtr NativeSetCursor(IntPtr cursor);
+
+    // The shared system cursor with the id (IDC_*): the handle is not owned by this process.
+    [DllImport("user32.dll", EntryPoint = "LoadCursorW")]
+    private static extern IntPtr NativeLoadCursor(IntPtr instance, IntPtr name);
+
+    // True over a nail of the layout, within its reach.
+    private bool NailUnder(Point p)
+    {
+        (double x, double y) = ToMm(p);
+        return NailAt(x, y) >= 0;
+    }
 
     // The wheel zooms the view around the pointer (LayoutMode, not during a drag): the whole scene, rulers included, not the size
     // of the image, which the handles, the Size slider and the + and - keys set.
