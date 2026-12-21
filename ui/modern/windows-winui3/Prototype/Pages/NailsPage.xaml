@@ -184,7 +184,7 @@
                                                        AutomationProperties.Name="Image y in millimetres"
                                                        AutomationProperties.AutomationId="nails.image-y-number" />
                                         </StackPanel>
-                                        <Slider x:Name="SizeSlider" Header="Size (%)" Minimum="10" Maximum="300" StepFrequency="1"
+                                        <Slider x:Name="SizeSlider" Header="Size (%)" Minimum="10" Maximum="300" StepFrequency="1" HorizontalAlignment="Stretch"
                                                 Value="100" ValueChanged="Size_ValueChanged"
                                                 AutomationProperties.Name="Size in percent"
                                                 AutomationProperties.AutomationId="nails.size-slider" />
@@ -221,7 +221,7 @@
                                                           AutomationProperties.Name="Mirror vertical"
                                                           AutomationProperties.AutomationId="nails.mirror-vertical-toggle" />
                                         </Grid>
-                                        <Slider x:Name="RotationSlider" Header="Rotation (degrees)" Minimum="-180" Maximum="180" StepFrequency="1"
+                                        <Slider x:Name="RotationSlider" Header="Rotation (degrees)" Minimum="-180" Maximum="180" StepFrequency="1" HorizontalAlignment="Stretch"
                                                 Value="0" ValueChanged="Rotation_ValueChanged"
                                                 AutomationProperties.Name="Rotation in degrees"
                                                 AutomationProperties.AutomationId="nails.rotation-slider" />
@@ -232,15 +232,15 @@
                                           AutomationProperties.Name="Tone"
                                           AutomationProperties.AutomationId="nails.image-tone-section">
                                     <StackPanel Spacing="8">
-                                        <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
+                                        <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1" HorizontalAlignment="Stretch"
                                                 Value="0" ValueChanged="Adjustment_ValueChanged"
                                                 AutomationProperties.Name="Brightness"
                                                 AutomationProperties.AutomationId="nails.brightness-slider" />
-                                        <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" StepFrequency="1"
+                                        <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" StepFrequency="1" HorizontalAlignment="Stretch"
                                                 Value="0" ValueChanged="Adjustment_ValueChanged"
                                                 AutomationProperties.Name="Contrast"
                                                 AutomationProperties.AutomationId="nails.contrast-slider" />
-                                        <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01"
+                                        <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01" HorizontalAlignment="Stretch"
                                                 Value="1" ValueChanged="Adjustment_ValueChanged"
                                                 AutomationProperties.Name="Gamma"
                                                 AutomationProperties.AutomationId="nails.gamma-slider" />
@@ -251,19 +251,19 @@
                                           AutomationProperties.Name="Filters"
                                           AutomationProperties.AutomationId="nails.image-filters-section">
                                     <StackPanel Spacing="8">
-                                        <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
+                                        <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1" HorizontalAlignment="Stretch"
                                                 Value="0" ValueChanged="Adjustment_ValueChanged"
                                                 AutomationProperties.Name="Blur"
                                                 AutomationProperties.AutomationId="nails.blur-slider" />
-                                        <CheckBox x:Name="ThresholdCheck" Content="Threshold" Click="Threshold_Click"
+                                        <CheckBox x:Name="ThresholdCheck" Content="Threshold" Click="Threshold_Click" HorizontalAlignment="Stretch"
                                                   AutomationProperties.AutomationId="nails.threshold-check" />
-                                        <Slider x:Name="ThresholdSlider" Minimum="0" Maximum="255" StepFrequency="1"
+                                        <Slider x:Name="ThresholdSlider" Minimum="0" Maximum="255" StepFrequency="1" HorizontalAlignment="Stretch"
                                                 Value="128" ValueChanged="Threshold_ValueChanged"
                                                 AutomationProperties.Name="Threshold"
                                                 AutomationProperties.AutomationId="nails.threshold-slider" />
-                                        <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click"
+                                        <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click" HorizontalAlignment="Stretch"
                                                   AutomationProperties.AutomationId="nails.grayscale-check" />
-                                        <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click"
+                                        <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click" HorizontalAlignment="Stretch"
                                                   AutomationProperties.AutomationId="nails.invert-check" />
                                     </StackPanel>
                                 </Expander>
