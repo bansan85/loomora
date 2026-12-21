@@ -18,6 +18,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-006 | Image dropdown: No image first, name and type | UI: `nails-source-dropdowns` |
 | FR-007 | Eleven shapes in the order of the picker, CSV disabled | UI: `nails-nailing-area-shapes`. Core: `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
 | FR-008 | Size fields follow the shape | UI: `nails-nailing-area-shapes` |
+| FR-008a | Details of the shape (petals, exponent, points, crescent, corner), kept for a new nailing area | UI: `nails-nailing-area-parameters`; core: `shape.nailing_area_reads_the_details_of_its_shape` |
 | FR-009 | Core accepts a nailing area of each shape, nails inside the outline | Core: `core/tests/shape/test_nailing_area_nails_inside_outline.cpp`, `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
 | FR-010 | Stored nailing area read only, name and use count | UI: `nails-stored-nailing-area` |
 | FR-011 | Image tab: the groups Position and size, Orientation, Tone and Filters, collapsed by default, with their controls. Reset all edits outside them | UI: `nails-image-edits` (presence). The collapsed state of the groups is an **owner** check |

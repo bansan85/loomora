@@ -21,6 +21,7 @@ Run each one in order. The expected result comes from the user stories of spec.m
 2. **Nailing area shapes (User Story 2)**
    - On Support A with New nailing area, open the Nailing area dropdown on the Nailing area tab. Expect the eleven shapes after the separator, in the order of the support picker.
    - Pick Circle. Expect one field, Diameter.
+   - Pick Clover. Expect Width, Height, Petals and Petal width, as on the Supports page (FR-008a). Set Petals to 5.
    - Pick Nailing area 1 and then Circle. Expect a new nailing area of the circle shape, and Nailing area 1 is not chosen.
    - Check that CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version.
 

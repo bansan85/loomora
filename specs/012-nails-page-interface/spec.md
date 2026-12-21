@@ -74,7 +74,7 @@ A person opens the Source tab. Support and Image are dropdowns, and the nailing 
 
 ### User Story 2 - Draw a new nailing area with any shape of the support (Priority: P1)
 
-On the Nailing area tab, a new nailing area takes one of the eleven shapes of the support picker. The shape is picked in the Nailing area dropdown, as a thumbnail, and the size fields follow the shape.
+On the Nailing area tab, a new nailing area takes one of the eleven shapes of the support picker. The shape is picked in the Nailing area dropdown, as a thumbnail, and its sizes and details follow the shape.
 
 **Why this priority**: the nailing area is the area that receives the nails. A shape the support can have must also be available for the nailing area.
 
@@ -84,7 +84,8 @@ On the Nailing area tab, a new nailing area takes one of the eleven shapes of th
 
 1. **Given** a new nailing area, **When** the person opens the Nailing area dropdown, **Then** the eleven shapes appear after the separator, in the order of the support picker, as thumbnails, each with an accessible name.
 2. **Given** Circle is picked, **When** the Nailing area tab is shown, **Then** the only size field is the diameter.
-3. **Given** the Nailing area tab is open, **When** the person opens the Nailing area dropdown, **Then** CSV coordinates is shown disabled, with the reason that reading a CSV file is not available in this version.
+3. **Given** Clover is picked, **When** the Nailing area tab is shown, **Then** the fields are the width, the height, the petals and the petal width, as on the Supports page.
+4. **Given** the Nailing area tab is open, **When** the person opens the Nailing area dropdown, **Then** CSV coordinates is shown disabled, with the reason that reading a CSV file is not available in this version.
 
 ---
 
@@ -195,7 +196,8 @@ The Source tab has a Name field. The name is required before Generate, which sav
 **Nailing area tab**
 
 - **FR-007**: A new nailing area takes one of eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. This is the shape list of the support picker. CSV coordinates is disabled in this version, with the same reason as on the support page. The shapes are the entries of the Nailing area dropdown (FR-004), as thumbnails, and each thumbnail has an accessible name. Choosing a shape while a stored nailing area is shown starts a new nailing area. This replaces the shape list of spec 011 (FR-005).
-- **FR-008**: The size fields follow the shape. Circle takes a diameter. Square takes a side. Ellipse, Rectangle, Regular polygon, Heart, Drop, Star, Clover and Crescent moon take a width and a height (bounding box). CSV coordinates takes no size field, because this version cannot read its file. The nailing area offset x and y in mm stays as in spec 011 (FR-005, ADR 0038).
+- **FR-008**: The size fields follow the shape, as the shape panel of the Supports page does. Circle takes a diameter. Square takes a side. Regular polygon, Star and Crescent moon take a diameter, the shorter side of their box. Ellipse, Rectangle, Heart, Drop and Clover take a width and a height (bounding box). CSV coordinates takes no size field, because this version cannot read its file. The nailing area offset x and y in mm stays as in spec 011 (FR-005, ADR 0038).
+- **FR-008a**: The details of the shape are the ones of the Supports page: the corner of a rectangle and a square, the sides of a regular polygon, the points and the inner radius of a star, the circle radius and offset of a crescent moon, the petals and the petal width of a clover, the exponent m of a drop. A new nailing area starts on the defaults of the support picker. A value typed in a field stays when the shape changes, and a value out of range stops Generate. The details are stored with the nailing area in the `.loomora` file, in its shape member, which the core reads as it reads the shape of a support (no change of the file format).
 - **FR-009**: The core accepts a nailing area of each of the eleven shapes. The nails of a nailing area lie inside its outline.
 - **FR-010**: A stored nailing area is read only on the Nailing area tab. The tab shows its name and the number of compositions that use it.
 - **FR-028**: The name of a nailing area is unique in the project. A new nailing area whose name another nailing area of the project uses is refused on save, as for compositions (research R6).
@@ -232,7 +234,7 @@ The Source tab has a Name field. The name is required before Generate, which sav
 
 - **Nailing area**, **layout** and **computed name** name the same item: this spec says nailing area, the core API says layout, and the core field is `computed_name`.
 - **Composition**: a name, one nailing area, at most one image with its edits, and the settings of one fill. Its nails are computed for an image-dependent fill (spec 011).
-- **Nailing area**: a shape from the eleven, its size, its offset and its minimum distance. A stored nailing area also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
+- **Nailing area**: a shape from the eleven, its sizes and details (FR-008, FR-008a), its offset and its minimum distance. A stored nailing area also has a name and the compositions that use it. Its nails are shared by its compositions when its fill stores them (spec 011).
 - **Image edit**: the Image x and y, the orientation, the rotation, the size and the adjustments of one composition.
 - **Image**: an imported file, with its name and its type, listed in the Image dropdown. The type is set on the Images page.
 - **Image**: the image as placed and edited on one composition, on the Image tab.
