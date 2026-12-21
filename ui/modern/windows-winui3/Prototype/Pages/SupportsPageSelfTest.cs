@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -19,6 +21,7 @@ internal static class SupportsPageSelfTest
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
+        CheckIntroBlink(failures);
     }
 
     // The exploded views (ExplodedView) are shown from Assets, next to the executable. The build copies them from ui/assets/exploded-view.
@@ -30,6 +33,34 @@ internal static class SupportsPageSelfTest
             Expect(failures, File.Exists(ExplodedView.FilePath(fileName)),
                 "the exploded view is not next to the executable (Assets/" + fileName + ")");
         }
+    }
+
+    // The intro image blinks when its tab opens (ExplodedView.PlanBlink): BlinkCount blinks of BlinkPeriod, the image
+    // shown for the first half of each, and no blink when the system animations are off.
+    private static void CheckIntroBlink(List<string> failures)
+    {
+        var image = new Image();
+        Expect(failures, ExplodedView.PlanBlink(image, animationsEnabled: false) == null,
+            "the intro image must not blink when the system animations are off");
+        Storyboard? blink = ExplodedView.PlanBlink(image, animationsEnabled: true);
+        if (blink == null)
+        {
+            Expect(failures, false, "the intro image must blink when the system animations are on");
+            return;
+        }
+        Expect(failures, blink.Children.Count == 1, "a blink must hold one animation");
+        if (blink.Children.Count != 1 || blink.Children[0] is not DoubleAnimationUsingKeyFrames opacity)
+            return;
+        Expect(failures, Storyboard.GetTarget(opacity) == image, "the blink must act on the intro image");
+        Expect(failures, Storyboard.GetTargetProperty(opacity) == "Opacity", "the blink must animate the Opacity of the image");
+        Expect(failures, opacity.RepeatBehavior.Type == RepeatBehaviorType.Count && opacity.RepeatBehavior.Count == 3,
+            "the blink must repeat 3 times");
+        Expect(failures, opacity.Duration.TimeSpan == TimeSpan.FromMilliseconds(500), "a blink must last 0.5 s");
+        double[] values = opacity.KeyFrames.Select(frame => frame.Value).ToArray();
+        TimeSpan[] times = opacity.KeyFrames.Select(frame => frame.KeyTime.TimeSpan).ToArray();
+        Expect(failures, values.SequenceEqual(new double[] { 1, 0, 1 }), "a blink must show, hide, then show the image");
+        Expect(failures, times.SequenceEqual(new[] { TimeSpan.Zero, TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(500) }),
+            "the key frames of a blink must be at 0, 0.25 s and 0.5 s");
     }
 
     // The one support outline (DrawingStyle) is 2 px wide. The drawings of a support take that constant: NailImage and JobStage
