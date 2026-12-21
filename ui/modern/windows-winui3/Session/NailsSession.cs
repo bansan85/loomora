@@ -32,10 +32,10 @@ internal sealed record FillRunResult(bool Succeeded, string Report, IReadOnlyLis
 // The outcome of a save. Message is empty on success, else the reason, with the unchanged state when there is one.
 internal sealed record SaveResult(bool Succeeded, string Message);
 
-// The values of a nailing area as the page shows them. Id is null for a new nailing area. Shape is one of the shape tokens of
-// NailsSession.NailingAreaShapes. WidthMm is the diameter of a circle and the side of a square.
-internal sealed record NailingAreaDraft(int? Id, int FrameId, string Name, string Shape, double WidthMm, double HeightMm,
-                                 double OffsetXmm, double OffsetYmm, double MinDistanceMm);
+// The values of a nailing area as the page shows them. Id is null for a new nailing area. Shape is the shape with its sizes and its
+// details, as the shape panel holds them (a circle and a square have one size, which is the width and the height).
+internal sealed record NailingAreaDraft(int? Id, int FrameId, string Name, Prototype.ShapeSpec Shape, double OffsetXmm, double OffsetYmm,
+                                        double MinDistanceMm);
 
 // The values of a composition as the page shows them. Fill is the UI name of section A of tasks.md. The image type is read
 // from the image, not from this draft. DensityMethod follows the names of ComputeNailsParams. MotifPattern and MotifStepMm
@@ -208,9 +208,6 @@ internal sealed class NailsSession
     public async Task<SaveResult> SaveNailingAreaAsync(NailingAreaDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        Prototype.ShapeSpec? spec = ShapeOf(draft);
-        if (spec == null)
-            return new SaveResult(false, "This nailing area shape is not available in this version.");
         LayoutInfo? existing = draft.Id is int id ? LayoutOf(id) : null;
         if (draft.Id != null && existing == null)
             return new SaveResult(false, "The nailing area is not in the project.");
@@ -224,7 +221,7 @@ internal sealed class NailsSession
         LayoutParams current = await store.ParamsOfAsync(existing?.Id ?? 0u);
         using NailSet none = NailSet.Empty();
         SessionResult saved = await store.SaveAsync(root, new LayoutEdit(existing, (uint)draft.FrameId, draft.Name, none,
-            draft.MinDistanceMm, current.NailDiameterMm, current.MaxNails, Prototype.SupportStore.ShapeJson(spec, null),
+            draft.MinDistanceMm, current.NailDiameterMm, current.MaxNails, Prototype.SupportStore.ShapeJson(draft.Shape, null),
             WritesNails: false));
         if (!saved.Succeeded)
             return new SaveResult(false, Text(saved));
@@ -542,16 +539,6 @@ internal sealed class NailsSession
     private FrameInfo? FrameOf(int id) => store.Frames().Find((uint)id);
 
     private static string ComputedNameOf(LayoutInfo nailingArea) => nailingArea.Name.Length > 0 ? nailingArea.Name : DefaultComputedName;
-
-    // The shape of a nailing area the store can write: a circle and a square take one size (diameter, side), the other shapes a width
-    // and a height. Null for a token the page does not draw (the CSV coordinates).
-    internal static Prototype.ShapeSpec? ShapeOf(NailingAreaDraft draft)
-    {
-        if (!ShapeNames.TryGetValue(draft.Shape, out string? name))
-            return null;
-        double height = draft.Shape is "circle" or "square" ? draft.WidthMm : draft.HeightMm;
-        return new Prototype.ShapeSpec(name, draft.WidthMm, height, new Prototype.ShapeDetails());
-    }
 
     // A copy of the nails of a set, for the caller. The set keeps its nails and is disposed by its owner.
     private static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)

@@ -222,6 +222,8 @@ public sealed partial class NailsPage
             return NoSupport;
         if (_fill.Length == 0)
             return NoFill;
+        if (_nailingAreaId == null && NailingAreaShape.Problem is string shapeProblem)
+            return shapeProblem;
         return NumbersFilled() ? null : NumbersNeeded;
     }
 

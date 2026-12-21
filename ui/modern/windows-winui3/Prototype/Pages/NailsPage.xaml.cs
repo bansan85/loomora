@@ -112,6 +112,7 @@ public sealed partial class NailsPage : Page
         Stage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, Stage.ImageBoxSize);
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
+        NailingAreaShape.SpecChanged += NailingAreaShape_SpecChanged;
         Loaded += (sender, e) =>
         {
             _lifetime = new CancellationTokenSource();

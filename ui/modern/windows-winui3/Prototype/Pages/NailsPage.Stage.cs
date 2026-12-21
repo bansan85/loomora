@@ -1,6 +1,6 @@
 // The stage of the Nails page (JobStage in LayoutMode): the support outline filled with its colour, the nailing area at its offset, its nails
 // and the image. A stored nailing area is read from the project (CompositionStage.ReadNailingAreaAsync and ReadNailsAsync). A new nailing area is drawn
-// from the boxes of the Nailing area tab, with the outline of the shape module. The nails of a run replace the stored nails until a choice changes.
+// from the shape panel of the Nailing area tab, with the outline of the shape module. The nails of a run replace the stored nails until a choice changes.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -41,7 +41,7 @@ public sealed partial class NailsPage
         }
         else
         {
-            nailingArea = NewNailingAreaShape(support);
+            nailingArea = NewNailingAreaShape();
         }
         if (ticket != _stageTicket)
             return;
@@ -54,14 +54,12 @@ public sealed partial class NailsPage
     }
 
     // The outline of a new nailing area centred on the layout origin, in mm, from the shape module (loomora_shape_resolve, in the frame of
-    // the stage: y up, as the nails are). Null while a box holds no number, or while the size is not positive.
-    private SupportOutlineMm? NewNailingAreaShape(FrameInfo support)
+    // the stage: y up, as the nails are). Null while the shape panel holds a value out of range.
+    private SupportOutlineMm? NewNailingAreaShape()
     {
-        NailingAreaDraft draft = NailingAreaDraftOf(support);
-        if (double.IsNaN(draft.WidthMm) || double.IsNaN(draft.HeightMm) || draft.WidthMm <= 0 || draft.HeightMm <= 0)
+        if (NailingAreaShape.Problem != null)
             return null;
-        Prototype.ShapeSpec? spec = NailsSession.ShapeOf(draft);
-        double[]? flat = spec == null ? null : SupportStore.Resolve(spec, null, out _);
+        double[]? flat = SupportStore.Resolve(NailingAreaShape.Spec, null, out _);
         return flat == null ? null : CompositionStage.StagePointsOf(flat);
     }
 

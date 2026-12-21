@@ -1,5 +1,5 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
-// of each nailing area shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the tabs of the editor, the keys of the Nailing area dropdown,
+// and the default parameters of each nailing area shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the tabs of the editor, the keys of the Nailing area dropdown,
 // the image of a new composition, and the threshold of the image. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -17,6 +17,7 @@ internal static class NailsPageSelfTest
         CheckFillText(failures);
         CheckFit(failures);
         CheckShapeBoxes(failures);
+        CheckDefaultSpecs(failures);
         CheckFillIcons(failures);
         CheckIconNails(failures);
         CheckStageOrientation(failures);
@@ -105,6 +106,17 @@ internal static class NailsPageSelfTest
         Expect(failures, NailsPage.ShapeBoxOf("square") == (200, 200), "a square must be drawn in a 200 mm square");
         Expect(failures, NailsPage.ShapeBoxOf("rectangle") == (200, 150), "a rectangle must be drawn in 200 by 150 mm");
         Expect(failures, NailsPage.ShapeBoxOf("ellipse") == (200, 150), "an ellipse must be drawn in 200 by 150 mm");
+    }
+
+    // A new nailing area starts on the box of its shape and on the default details of the support picker, as a new support does.
+    private static void CheckDefaultSpecs(List<string> failures)
+    {
+        Expect(failures, NailsPage.DefaultSpecOf("circle") == new ShapeSpec("Circle", 200, 200, new ShapeDetails()),
+            "a new circle nailing area must start with a 200 mm diameter and the default details");
+        Expect(failures, NailsPage.DefaultSpecOf("drop") == new ShapeSpec("Drop", 200, 150, new ShapeDetails()),
+            "a new drop nailing area must start in a 200 by 150 mm box with the default exponent m");
+        Expect(failures, NailsPage.DefaultSpecOf("clover") == new ShapeSpec("Clover", 200, 150, new ShapeDetails()),
+            "a new clover nailing area must start with the default number of petals");
     }
 
     // A 200 by 150 mm outline in a 40 px square with a 2 px margin: 36 by 27 px (the proportions kept), centred on both axes.
