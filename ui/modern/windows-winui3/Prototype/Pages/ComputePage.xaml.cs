@@ -112,8 +112,9 @@ public sealed partial class ComputePage : Page
     public ComputePage()
     {
         InitializeComponent();
-        // The image of the introduction of the page (ExplodedView).
+        // The images of the introduction of the page (ExplodedView).
         ComputeIntroImage.Source = ExplodedView.Source(ExplodedView.StringsFile);
+        ComputeIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
         RegisterFields();
         _previewTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _previewTimer.Interval = TimeSpan.FromMilliseconds(500);
@@ -168,11 +169,11 @@ public sealed partial class ComputePage : Page
         ApplyState();
     }
 
-    // Each time the tab is opened, the introduction image blinks.
+    // Each time the tab is opened, the highlighted layer of the introduction image blinks.
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        ExplodedView.Blink(ComputeIntroImage);
+        ExplodedView.Blink(ComputeIntroImage, ComputeIntroPlainImage);
     }
 
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.

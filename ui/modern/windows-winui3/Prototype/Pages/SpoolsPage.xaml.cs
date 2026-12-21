@@ -116,8 +116,9 @@ public sealed partial class SpoolsPage : Page, IEditorTab
     public SpoolsPage()
     {
         InitializeComponent();
-        // The image of the introduction of the list (ExplodedView).
+        // The images of the introduction of the list (ExplodedView).
         SpoolsIntroImage.Source = ExplodedView.Source(ExplodedView.SpoolFile);
+        SpoolsIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
         RegisterFields();
         Notice.WireAll(this);
         SpoolList.ItemsSource = _items;
@@ -126,11 +127,11 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         RefreshAll();
     }
 
-    // Each time the tab is opened, the introduction image blinks.
+    // Each time the tab is opened, the highlighted layer of the introduction image blinks.
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        ExplodedView.Blink(SpoolsIntroImage);
+        ExplodedView.Blink(SpoolsIntroImage, SpoolsIntroPlainImage);
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => RefreshAll();

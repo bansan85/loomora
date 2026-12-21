@@ -31,9 +31,13 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
-                            <Image x:Name="NailsIntroImage" Stretch="Uniform"
-                                   AutomationProperties.Name="Nails standing up from the layer above the plate."
-                                   AutomationProperties.AutomationId="nails.intro-image" />
+                            <Grid>
+                                <Image x:Name="NailsIntroImage" Stretch="Uniform"
+                                       AutomationProperties.Name="Nails standing up from the layer above the plate."
+                                       AutomationProperties.AutomationId="nails.intro-image" />
+                                <Image x:Name="NailsIntroPlainImage" Stretch="Uniform" Opacity="0" IsHitTestVisible="False"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The nails stand on the plate." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />

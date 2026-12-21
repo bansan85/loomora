@@ -88,8 +88,9 @@ public sealed partial class SupportsPage : Page, IEditorTab
     public SupportsPage()
     {
         InitializeComponent();
-        // The image of the introduction of the list (ExplodedView).
+        // The images of the introduction of the list (ExplodedView).
         IntroImage.Source = ExplodedView.Source(ExplodedView.SupportFile);
+        IntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
         Notice.WireAll(this);
         // Reading a CSV file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
         Unavailable.Apply(ChooseCsvButton, "support.csv");
@@ -113,11 +114,11 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ApplyReadOnly();
     }
 
-    // Each time the tab is opened, the introduction image blinks.
+    // Each time the tab is opened, the highlighted layer of the introduction image blinks.
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        ExplodedView.Blink(IntroImage);
+        ExplodedView.Blink(IntroImage, IntroPlainImage);
     }
 
     private static string ProjectKey() => Session.HasProject ? Session.Path + "|" + Session.ProjectId : string.Empty;

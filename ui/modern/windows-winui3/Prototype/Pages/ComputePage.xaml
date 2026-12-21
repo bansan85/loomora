@@ -30,9 +30,13 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
-                    <Image x:Name="ComputeIntroImage" Stretch="Uniform"
-                           AutomationProperties.Name="String running between the nails of the layer above the plate."
-                           AutomationProperties.AutomationId="compute.intro-image" />
+                    <Grid>
+                        <Image x:Name="ComputeIntroImage" Stretch="Uniform"
+                               AutomationProperties.Name="String running between the nails of the layer above the plate."
+                               AutomationProperties.AutomationId="compute.intro-image" />
+                        <Image x:Name="ComputeIntroPlainImage" Stretch="Uniform" Opacity="0" IsHitTestVisible="False"
+                               AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Text="The string links the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />

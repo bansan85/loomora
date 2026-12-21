@@ -101,8 +101,9 @@ public sealed partial class NailsPage : Page
     public NailsPage()
     {
         InitializeComponent();
-        // The image of the introduction of the list (ExplodedView).
+        // The images of the introduction of the list (ExplodedView).
         NailsIntroImage.Source = ExplodedView.Source(ExplodedView.NailsFile);
+        NailsIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
         NavigationCacheMode = NavigationCacheMode.Required;
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         Stage.LayoutMode = true;
@@ -128,11 +129,11 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
-    // Each time the tab is opened, the introduction image blinks.
+    // Each time the tab is opened, the highlighted layer of the introduction image blinks.
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        ExplodedView.Blink(NailsIntroImage);
+        ExplodedView.Blink(NailsIntroImage, NailsIntroPlainImage);
     }
 
     // The support, the image and the nailing area the editor has chosen (null when it has none).
