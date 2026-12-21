@@ -1,0 +1,89 @@
+# The slow UI scenarios of the WinUI 3 UI, started by hand only (Actions tab, "Run workflow").
+#
+# What runs here: `python tools/build.py windows modern --net net11 --arch x64` (the executable that the
+# scenarios drive) and `python tools/build.py windows modern --ui-test-double` (the test-double build, the same
+# sources with the symbol LOOMORA_UI_TEST_DOUBLE: it is a net10 x64 build by design of tools/build.py), then
+#   large-project                     a project of 100,000 nails and 5,000,000 steps, 30 minutes allowed
+#   lossy-double                      the roundtrip matrix once per field, on the double
+#   fallbacks, compute-engine-auto-cpu, compute-engine-forced-gpu-refused
+#                                     the scenarios with a "double_env" key, run on the double with their switches
+# through `tools/run_ui_tests.py`. winui3.yml runs every other scenario on each push.
+#
+# Same rules as winui3.yml: GitHub-hosted runners only, actions pinned by full commit SHA with the tag in a
+# comment, a read-only token, `persist-credentials: false`, a timeout on the job.
+
+name: WinUI 3 long scenarios
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winui3-long-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # actions/checkout runs `git init`, which prints a hint about the default branch name of Git 3.0 when
+  # init.defaultBranch is not set. The checked-out branch is chosen by the action, so the name is irrelevant.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  long-scenarios:
+    name: long UI scenarios (x64, net11 + test double)
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 300
+    steps:
+      - name: Check out (no submodule)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
+      # tools/gen_ui_scenarios.py and tools/check_loomora.py read the schemas of the archived spec 002.
+      - name: Fetch the docs submodule (schemas of the fixture generator)
+        run: git submodule update --init --depth 1 docs/implementation
+      - name: Install the .NET SDK pinned by global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: ui/modern/windows-winui3/global.json
+      - name: Install jsonschema and Pillow (tools/check_probe.py, tools/gen_ui_scenarios.py)
+        run: python -m pip install --disable-pip-version-check jsonschema pillow
+      - name: Install the Windows App Runtime
+        shell: powershell
+        run: ./.github/scripts/install-windows-app-runtime.ps1 -Arch x64
+      - name: Build the regular executable (net11, x64)
+        run: python tools/build.py windows modern --net net11 --arch x64
+      - name: Build the test double (net10, x64)
+        run: python tools/build.py windows modern --ui-test-double
+      # The runner starts each scenario on the executable it needs: the regular one, or the double for a scenario
+      # with a "double_env" or "lossy_double" key. Its status is the worst of the scenarios; a skipped one counts.
+      - name: Run the scenarios
+        run: |
+          exe="build/windows-modern/net11-x64/Loomora.WinUI.exe"
+          double="build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe"
+          test -f "$exe" || { echo "::error::$exe was not built"; exit 1; }
+          test -f "$double" || { echo "::error::$double was not built"; exit 1; }
+          logs="$RUNNER_TEMP/ui-tests-long"
+          status=0
+          python tools/run_ui_tests.py large-project --exe "$exe" --double-exe "$double" --timeout 1800 --log-dir "$logs" || status=1
+          python tools/run_ui_tests.py lossy-double --exe "$exe" --double-exe "$double" --timeout 1500 --log-dir "$logs" || status=1
+          python tools/run_ui_tests.py fallbacks compute-engine-auto-cpu compute-engine-forced-gpu-refused \
+            --exe "$exe" --double-exe "$double" --timeout 600 --log-dir "$logs" || status=1
+          exit $status
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winui3-long-ui-tests-logs
+          path: ${{ runner.temp }}/ui-tests-long
+          if-no-files-found: warn
+          retention-days: 14
