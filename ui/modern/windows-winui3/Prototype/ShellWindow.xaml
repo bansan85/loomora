@@ -40,7 +40,7 @@
                     AutomationProperties.AutomationId="shell.nav-header-inputs" />
                 <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop"
                     AutomationProperties.AutomationId="shell.nav-supports" />
-                <NavigationViewItem Content="Images" Tag="images" Icon="Images"
+                <NavigationViewItem Content="Images" Tag="images" Icon="Pictures"
                     AutomationProperties.AutomationId="shell.nav-images" />
                 <NavigationViewItem Content="Spools" Tag="spools"
                     AutomationProperties.AutomationId="shell.nav-spools">

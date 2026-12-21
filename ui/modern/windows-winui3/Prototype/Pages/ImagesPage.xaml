@@ -72,7 +72,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                         <TextBlock Text="The image is the plate of the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock Text="An image is a photograph, a solid figure or a geometric pattern. Images decide the path of the strings and, if needed, where the nails go." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="An image is a photograph, a solid figure or a geometric pattern. Images decide the path of the strings. For a solid figure or a geometric pattern, the image also decides where the nails go." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                         <TextBlock Text="Press + to import your first image." Style="{StaticResource Hint}" />
                     </StackPanel>
                 </Grid>
