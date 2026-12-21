@@ -5,7 +5,8 @@
 # What runs here: `python tools/build.py windows modern` on a Visual Studio 2026 image (loomora.dll
 # by MSVC, then `dotnet publish` of ui/modern/windows-winui3 for net8.0, net10.0 and net11.0
 # windows10.0.19041.0, x64 and ARM64, six zips), then the 15 reference vectors through the x64
-# folders on a Windows x64 runner and through the ARM64 folders on a Windows ARM64 runner. The
+# folders on a Windows x64 runner and through the ARM64 folders on a Windows ARM64 runner, and the self-tests
+# of the UI (`Loomora.WinUI.exe --self-test`) on the same folders. The
 # executable is a GUI (a WinUI 3 window shown for about 2 seconds in --probe mode): the hosted
 # Windows runners give the job an interactive desktop session, which these runs show or refute.
 # The Windows App Runtime that the unpackaged executable needs is installed from the MSIX files
@@ -220,6 +221,19 @@ jobs:
             python tools/run_vectors.py "$PLATFORM" modern --jobs 1 \
               --exe "$RUNNER_TEMP/winui/$tf-$ARCH/Loomora.WinUI.exe" \
               --evidence-dir "$RUNNER_TEMP/evidence/$tf-$ARCH" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+      # The self-tests of the UI (Settings.SelfTest): `Loomora.WinUI.exe --self-test` prints one FAIL line per failing
+      # check and ends with status 1 when one failed. Local equivalent: `python tools/verify.py ui-selftest`.
+      - name: Run the self-tests of the UI
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          status=0
+          for tf in net10 net8; do
+            echo "::group::Loomora.WinUI.exe --self-test ($tf-$ARCH)"
+            "$RUNNER_TEMP/winui/$tf-$ARCH/Loomora.WinUI.exe" --self-test || status=1
             echo "::endgroup::"
           done
           exit $status
