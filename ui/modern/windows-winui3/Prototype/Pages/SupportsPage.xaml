@@ -84,7 +84,7 @@
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                         <TextBlock Text="The nails sit on a support." Style="{StaticResource SubtitleTextBlockStyle}"
                                    TextWrapping="Wrap" />
-                        <TextBlock Text="A support is the board your nails go into. Give it a shape, a size and a colour. Then place the nails on it, on the Nails page."
+                        <TextBlock Text="A support is the board your nails go into. Give it a shape, a size and a colour."
                                    Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                         <TextBlock Text="Press + to add your first support." Style="{StaticResource Hint}" />
                     </StackPanel>

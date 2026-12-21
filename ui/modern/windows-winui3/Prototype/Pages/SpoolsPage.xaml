@@ -81,7 +81,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The spool holds the string." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="A spool is the reel the string is wound on. Give it a colour, a diameter and a length. Compute path uses its length to set the number of lines." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="A spool is the reel the string is wound on. Give it a colour, a diameter and a length." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Text="Press + to add your first spool." Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Grid>
