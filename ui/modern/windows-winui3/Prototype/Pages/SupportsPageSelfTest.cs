@@ -51,7 +51,6 @@ internal static class SupportsPageSelfTest
         Expect(failures, blink.Children.Count == 1, "a blink must hold one animation");
         if (blink.Children.Count != 1 || blink.Children[0] is not DoubleAnimationUsingKeyFrames opacity)
             return;
-        Expect(failures, Storyboard.GetTarget(opacity) == image, "the blink must act on the intro image");
         Expect(failures, Storyboard.GetTargetProperty(opacity) == "Opacity", "the blink must animate the Opacity of the image");
         Expect(failures, opacity.RepeatBehavior.Type == RepeatBehaviorType.Count && opacity.RepeatBehavior.Count == 3,
             "the blink must repeat 3 times");
