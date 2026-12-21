@@ -9,7 +9,8 @@ A nailing area is the area that receives the nails of a fill. It belongs to one 
 | Field | Source in the file | UI control | Rule |
 |---|---|---|---|
 | shape | `shape` token in the shape params (research R1) | Nailing area dropdown (Nailing area tab), eleven thumbnails | One of: circle, ellipse, rectangle, square, regular_polygon, heart, drop, star, clover, crescent, free |
-| size | the shape params (`width_mm`, `height_mm`, or the diameter or side of the square and the circle) | Diameter, Side, or Width and Height, by shape | Core ranges (`kMinSizeMm` to `kMaxSizeMm` in `core/src/shape/shape.hpp`) |
+| size | the shape params (`width_mm`, `height_mm`, or the diameter or side of the square and the circle) | Diameter, Side, Width and Height, or one Diameter for the shapes that take the shorter side, by shape (FR-008) | Core ranges (`kMinSizeMm` to `kMaxSizeMm` in `core/src/shape/shape.hpp`) |
+| details | the shape params of the shape (`sides`, `points`, `inner_percent`, `petals`, `petal_width_percent`, `crescent_percent`, `offset_percent`, `corner_percent`, `exponent`) | The fields of the Supports page for the chosen shape (FR-008a) | `ShapeFieldRules` (the ranges of the shape panel) |
 | offset x, y | nailing area offset (spec 011, ADR 0038) | Nailing area x (mm), Nailing area y (mm) | Core range (`kMaxOffsetMm`) |
 | minimum distance | fill settings (spec 011, FR-012) | Options section of the Nailing area tab | Core range of the placement |
 | name | the computed name of the nailing area (`computed_name`) | not shown | Unique in the project (research R6) |

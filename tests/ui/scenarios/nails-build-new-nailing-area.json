@@ -4,7 +4,7 @@
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "Circle 200 has no stored nailing area, so the Nailing area dropdown of the Nailing area tab lists New nailing area, the separator and the shapes, and shows the new nailing area as Rectangle, its default shape (FR-005, FR-004)",
-    "FR-007 and FR-008: the new nailing area takes the shape Circle, and the diameter is its only size field (nails.nailing-area-diameter-number)",
+    "FR-007 and FR-008: the new nailing area takes the shape Circle, and the diameter is its only size field (shape.diameter-number)",
     "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate runs on the Nailing area tab",
     "Generate saves the composition before it runs (there is no Save button): the name (nails.name-box, on the Source tab) is set before Generate, and the composition is listed once the page is left (nails.composition-list)"
   ],
@@ -25,7 +25,7 @@
     {"expect_absent": "nails.nailing-area-note-text"},
     {"set": "nails.nailing-area-combo", "value": "Circle"},
     {"expect": "nails.nailing-area-combo", "value": "Circle"},
-    {"expect_enabled": "nails.nailing-area-diameter-number"},
+    {"expect_enabled": "shape.diameter-number"},
     {"set": "nails.fill-combo", "value": "Outline"},
     {"expect": "nails.fill-combo", "value": "Outline"},
     {"invoke": "nails.generate-button", "timeout_ms": 60000},

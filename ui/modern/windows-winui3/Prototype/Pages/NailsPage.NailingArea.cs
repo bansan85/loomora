@@ -1,5 +1,5 @@
 // The Nailing area tab of the Nails page (spec 012, User Stories 2 and 6, FR-007 to FR-010): the shape of a new nailing area from the eleven shapes of
-// the support picker, the sizes that the shape takes, the offset, and the read-only note of a stored nailing area. The fill, the options
+// the support picker, its sizes and details (the shape panel of the Supports page, FR-008 and FR-008a), the offset, and the read-only note of a stored nailing area. The fill, the options
 // and the run of the same tab are in NailsPage.Fills.cs. The thumbnails of the dropdowns are drawn here: a shape from the polyline of
 // the shape module, an image from its thumbnail.
 using System;
@@ -44,35 +44,24 @@ public sealed partial class NailsPage
         (ShapeCsv, "CSV coordinates"),
     };
 
-    // The nailing area the editor makes: its shape, and the sizes of the boxes that the shape takes (a circle and a square take one size).
-    private NailingAreaDraft NailingAreaDraftOf(FrameInfo support)
-    {
-        (double width, double height) = _shape switch
-        {
-            ShapeCircle => (NailingAreaDiameterBox.Value, NailingAreaDiameterBox.Value),
-            ShapeSquare => (NailingAreaSideBox.Value, NailingAreaSideBox.Value),
-            _ => (WidthBox.Value, HeightBox.Value),
-        };
-        return new NailingAreaDraft(null, (int)support.Id, _nailingAreaName, _shape, width, height,
-            OffsetXBox.Value, OffsetYBox.Value, MinDistanceBox.Value);
-    }
+    // The nailing area the editor makes: its shape with the sizes and the details of the shape panel, and its offset.
+    private NailingAreaDraft NailingAreaDraftOf(FrameInfo support) =>
+        new NailingAreaDraft(null, (int)support.Id, _nailingAreaName, NailingAreaShape.Spec, OffsetXBox.Value, OffsetYBox.Value,
+            MinDistanceBox.Value);
 
-    // The defaults of a new nailing area: a 200 mm size, a 150 mm height and no offset.
+    // The defaults of a new nailing area: the default shape of the chosen token, and no offset.
     private void ResetNailingAreaDefaults()
     {
         Quietly(() =>
         {
-            NailingAreaDiameterBox.Value = DefaultNailingAreaSizeMm;
-            NailingAreaSideBox.Value = DefaultNailingAreaSizeMm;
-            WidthBox.Value = DefaultNailingAreaSizeMm;
-            HeightBox.Value = DefaultNailingAreaHeightMm;
+            NailingAreaShape.SetSpec(DefaultSpecOf(_shape));
             OffsetXBox.Value = 0;
             OffsetYBox.Value = 0;
         });
     }
 
-    // The Nailing area tab and the nailing area of the editor. A stored nailing area is read only: its shape and its sizes are shown, and nothing is
-    // editable. A new nailing area takes the values of its boxes.
+    // The Nailing area tab and the nailing area of the editor. A stored nailing area is read only: its note is shown, and its shape panel shows
+    // its shape and details, disabled. A new nailing area takes the shape of the dropdown, and keeps the values of its panel.
     private void ShowNailingAreaBoxes()
     {
         NailingAreaSummary? stored = StoredNailingArea;
@@ -87,8 +76,12 @@ public sealed partial class NailsPage
         {
             SelectEntry(NailingAreaBox, _nailingAreaId is int nailingAreaId ? (object)nailingAreaId : _shape);
             NailingAreaNote.Text = stored == null ? string.Empty : StoredNailingAreaNote(stored);
-            if (stored != null && spec != null)
-                SetSizeBoxes(spec);
+            NailingAreaShape.Visibility = VisibleIf(isNew || spec != null);
+            NailingAreaShape.IsEnabled = isNew;
+            if (isNew)
+                NailingAreaShape.Shape = ShapeNameOfToken(_shape);
+            else if (spec != null)
+                NailingAreaShape.SetSpec(spec);
             if (stored != null)
             {
                 OffsetXBox.Value = stored.OffsetXmm;
@@ -96,28 +89,19 @@ public sealed partial class NailsPage
             }
             Stage.ReadOnly = !isNew;
         });
-        ShowSizeBoxes();
     }
 
-    // Sets the size boxes of a stored nailing area from its shape. A circle and a square have one size, the other shapes a width and a height.
-    private void SetSizeBoxes(ShapeSpec spec)
-    {
-        NailingAreaDiameterBox.Value = spec.WidthMm;
-        NailingAreaSideBox.Value = spec.WidthMm;
-        WidthBox.Value = spec.WidthMm;
-        HeightBox.Value = spec.HeightMm;
-    }
+    // The shape name of a nailing area token ("circle" to Circle). The page only holds tokens the dropdown chooses, so a token with no name is a
+    // programming error.
+    private static string ShapeNameOfToken(string token) =>
+        NailsSession.ShapeNameOf(token) ?? throw new ArgumentException($"\"{token}\" is not the token of a nailing area shape.", nameof(token));
 
-    // Shows the size boxes that the chosen shape takes, and no other: a circle a diameter, a square a side, the others a width and a height.
-    private void ShowSizeBoxes()
+    // The default parameters of a new nailing area of a shape token: the box of the shape (ShapeBoxOf) and the default details, as the
+    // support picker starts a new support.
+    internal static ShapeSpec DefaultSpecOf(string token)
     {
-        bool isNew = StoredNailingArea == null;
-        Quietly(() =>
-        {
-            NailingAreaDiameterBox.Visibility = VisibleIf(isNew && _shape == ShapeCircle);
-            NailingAreaSideBox.Visibility = VisibleIf(isNew && _shape == ShapeSquare);
-            WidthHeightPanel.Visibility = VisibleIf(isNew && _shape is not (ShapeCircle or ShapeSquare or ShapeCsv));
-        });
+        (double width, double height) = ShapeBoxOf(token);
+        return new ShapeSpec(ShapeNameOfToken(token), width, height, new ShapeDetails());
     }
 
     // The note of a stored nailing area: its name, the compositions that use it, and that it is read only.
@@ -153,6 +137,13 @@ public sealed partial class NailsPage
 
     // A change of a number box of the nailing area, the nails or the options. The empty boxes change nothing until they hold a number.
     private void Number_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (!_loading)
+            Changed();
+    }
+
+    // A change of the shape panel of a new nailing area: its sizes or details. The panel changes nothing while the page sets it.
+    private void NailingAreaShape_SpecChanged(object? sender, EventArgs e)
     {
         if (!_loading)
             Changed();

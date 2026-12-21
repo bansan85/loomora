@@ -274,7 +274,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No image first, then each image of the project, with its thumbnail and its name |
 | ComboBoxItem entries (Source) | `nails.image-none` for No image, `nails.image-<id>` for each image, `<id>` its id in the project | ComboBoxItem | The image's name (its type is in the accessible name), or No image |
 | ComboBoxItem entries (Nailing area) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the Nailing area dropdown above |
-| NumberBox (Nailing area) | `nails.nailing-area-diameter-number`, `nails.nailing-area-side-number`, `nails.nailing-area-width-number`, `nails.nailing-area-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
+| ShapeConfigPanel `NailingAreaShape` (Nailing area) | `nails.nailing-area-shape-panel` | Group | The sizes and details of a new nailing area: the shape panel of the Supports page, with its shape box hidden (the Nailing area dropdown chooses the shape). Its fields keep the `shape.` ids (section Shape configuration panel). Disabled on a stored nailing area, which shows its values |
 | NumberBox (Nailing area) | `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
 | TextBlock (Nailing area) | `nails.nailing-area-note-text` | Text | Note on the nailing area: no text for a new nailing area (the note is hidden), or "Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored nailing area (the names are those of the nailing area and its compositions) |
 | Expander "Position and size" | `nails.image-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
@@ -552,11 +552,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 
 ## Shape configuration panel (`shape.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user control hosted by the Supports page (`supports.support-shape-panel`). Its ids keep the `shape.` prefix.
+Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user control hosted by the Supports page (`supports.support-shape-panel`) and by the Nails page (`nails.nailing-area-shape-panel`, with its shape box hidden). Its ids keep the `shape.` prefix.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker), the label of the box (a text on its left when the options column is wide, above the box when it is narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker, and on the Nails page, where the Nailing area dropdown chooses it), the label of the box (a text on its left when the options column is wide, above the box when it is narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |

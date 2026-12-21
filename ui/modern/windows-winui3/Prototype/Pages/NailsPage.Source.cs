@@ -165,9 +165,9 @@ public sealed partial class NailsPage
             StartNewNailingArea();
         else if (key is string token && token != ShapeCsv && NailsSession.ShapeNameOf(token) != null)
         {
+            _shape = token;
             if (_nailingAreaId != null)
                 StartNewNailingArea();
-            _shape = token;
         }
         else
             return;
