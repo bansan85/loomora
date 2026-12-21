@@ -57,7 +57,7 @@ public sealed partial class NailsPage
         return row;
     }
 
-    // The Support dropdown: the 2D supports of the project, each with its name and the number of nailing areas stored on it.
+    // The Support dropdown: the 2D supports of the project, each with its thumbnail and its name.
     private void ShowSupports()
     {
         Quietly(() =>
@@ -65,10 +65,8 @@ public sealed partial class NailsPage
             SupportBox.Items.Clear();
             foreach (FrameInfo support in _supports)
             {
-                int nailingAreas = _nailingAreas.Count(nailingArea => nailingArea.FrameId == (int)support.Id);
                 UIElement thumbnail = SupportThumbnail(support);
-                SupportBox.Items.Add(EntryOf(support.Id, support.Name,
-                    RowOf(thumbnail, support.Name, Plural(nailingAreas, "nailing area") + " stored")));
+                SupportBox.Items.Add(EntryOf(support.Id, support.Name, RowOf(thumbnail, support.Name)));
             }
             SelectEntry(SupportBox, _frameId);
             SupportBox.IsEnabled = _supports.Count > 0;
@@ -184,6 +182,9 @@ public sealed partial class NailsPage
         _nailingAreaName = UniqueName(NewNailingAreaName, _nailingAreas.Select(nailingArea => nailingArea.Name));
         ResetNailingAreaDefaults();
     }
+
+    // The image a new composition starts with: the only image of the project. None when the project has no image or several.
+    internal static uint? SoleImageId(IReadOnlyCollection<ImageItem> images) => images.Count == 1 ? images.Single().Id : (uint?)null;
 
     // The Image dropdown: No image first, then each image of the project with its thumbnail, its name and its type.
     private void ShowImages()

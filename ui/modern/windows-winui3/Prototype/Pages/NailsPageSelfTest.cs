@@ -1,6 +1,6 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
 // of each nailing area shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the tabs of the editor, the keys of the Nailing area dropdown,
-// and the threshold of the image. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+// the image of a new composition, and the threshold of the image. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,6 +23,7 @@ internal static class NailsPageSelfTest
         CheckDefaultName(failures);
         CheckTabs(failures);
         CheckNailingAreaBoxKeys(failures);
+        CheckSoleImageId(failures);
         CheckThreshold(failures);
     }
 
@@ -161,6 +162,16 @@ internal static class NailsPageSelfTest
                "the shapes must follow the separator in the order of the picker");
         List<object> noNailingArea = NailsPage.NailingAreaBoxKeys(Array.Empty<int>()).ToList();
         Expect(failures, Equals(noNailingArea[1], NailsPage.SeparatorKey), "a support with no nailing area must show the separator right after New nailing area");
+    }
+
+    // A new composition starts with the image of the project when the project has exactly one: with no image when it has none or several.
+    private static void CheckSoleImageId(List<string> failures)
+    {
+        var photo = new ImageItem(7, "Photo", "PNG");
+        var scan = new ImageItem(9, "Scan", "PNG");
+        Expect(failures, NailsPage.SoleImageId(new[] { photo }) == 7, "a new composition must start with the image of a project that has one image");
+        Expect(failures, NailsPage.SoleImageId(Array.Empty<ImageItem>()) == null, "a new composition must start with no image when the project has none");
+        Expect(failures, NailsPage.SoleImageId(new[] { photo, scan }) == null, "a new composition must start with no image when the project has two images");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

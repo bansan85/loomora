@@ -242,14 +242,14 @@ public sealed partial class NailsPage : Page
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
 
-    // A new composition: the first support, no image, the fill outline, a new nailing area with the default size, and a new seed.
+    // A new composition: the first support, the only image when the project has one, the fill outline, a new nailing area with the default size, and a new seed.
     private void StartNew()
     {
         _compositionId = null;
         _nailingAreaId = null;
         _frameId = _supports.FirstOrDefault()?.Id;
         _nailingAreaName = UniqueName(NewNailingAreaName, _nailingAreas.Select(nailingArea => nailingArea.Name));
-        _imageId = null;
+        _imageId = SoleImageId(_images);
         _shape = ShapeRectangle;
         _fill = FillOutline;
         _densityMethod = DensityBlue;
