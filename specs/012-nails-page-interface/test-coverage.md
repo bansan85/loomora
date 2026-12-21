@@ -12,7 +12,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 |---|---|---|
 | FR-001 | Three tabs in order, Next and Back, saved composition opens on Source. First spool validated opens the page on its list, with no composition started | UI: `nails-tabs`, `nails-saved-and-names` (new), `a11y-names` (tab order). The first-spool opening has no scenario: **gap** |
 | FR-002 | Stage visible on every tab, nailing area outline on every tab | UI: `nails-tabs` (stage zoom text on each tab). The stage content and the outline are an **owner** check (quickstart) |
-| FR-003 | Support dropdown with the nailing area count of each support | UI: `nails-source-dropdowns` |
+| FR-003 | Support dropdown with the thumbnail and the name of each support, no count of nailing areas. A new composition selects the only support or the only image | UI: `nails-source-dropdowns` (no count, two supports and two images: nothing selected), `nails-source-single-choice` (one support and one image selected). The thumbnails are an **owner** check |
 | FR-004 | Nailing area dropdown on the Nailing area tab: New nailing area first, stored nailing areas with shape and use count, separator, shapes | UI: `nails-source-dropdowns`, `nails-stored-nailing-area`. Thumbnail drawing is an **owner** check |
 | FR-005 | Support change resets the nailing area to New nailing area | UI: `nails-source-dropdowns`, `nails-build-new-nailing-area` (new) |
 | FR-006 | Image dropdown: No image first, name and type | UI: `nails-source-dropdowns` |
@@ -20,7 +20,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-008 | Size fields follow the shape | UI: `nails-nailing-area-shapes` |
 | FR-009 | Core accepts a nailing area of each shape, nails inside the outline | Core: `core/tests/shape/test_nailing_area_nails_inside_outline.cpp`, `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
 | FR-010 | Stored nailing area read only, name and use count | UI: `nails-stored-nailing-area` |
-| FR-011 | Image tab: two groups, collapsed by default, with their controls | UI: `nails-image-edits` (presence). The collapsed state of the groups is an **owner** check |
+| FR-011 | Image tab: the groups Position and size, Orientation, Tone and Filters, collapsed by default, with their controls. Reset all edits outside them | UI: `nails-image-edits` (presence). The collapsed state of the groups is an **owner** check |
 | FR-012 | Rotate left and right by 90 degrees, mirror toggles | UI: `nails-image-edits` |
 | FR-013, FR-014 | Not used: no crop to the support, no centring | none |
 | FR-015 | Adjustments, and each slider redraws the stage while dragged | UI: `nails-image-edits` (sliders). The continuous redraw is an **owner** check, and its timing is the benchmark of T008 (not run in this task). **gap** for the drag itself |
@@ -35,7 +35,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-024 | Rename and Delete on the Nailing area tab | UI: `nails-name-rename-delete`. Core: `test_composition_rename_to_stored_name_is_refused` in `core/tests/format/test_composition_name.cpp` |
 | FR-025 | WinUI 3 only, controls match the approved design | **owner** check. The design is outside the repository |
 | FR-026 | Automation id and accessible name of each control, listed in `tests/ui/automation-ids.md` | UI: `a11y-names` (part 1 on the tabs it reaches), `nails-saved-and-names` (new, `expect_named` on each tab). The removal of the wizard ids is checked by grep only: **gap** (see gaps) |
-| FR-027 | Scenarios cover each tab, each dropdown, name, rename and delete | UI: the nine `nails-*.json` scenarios and the four Q7 scenarios (`compute-path-unsaved`, `large-project`, `support-layouts-workshop-colour`, `workshop-unsaved`) |
+| FR-027 | Scenarios cover each tab, each dropdown, name, rename and delete | UI: the ten `nails-*.json` scenarios and the four Q7 scenarios (`compute-path-unsaved`, `large-project`, `support-layouts-workshop-colour`, `workshop-unsaved`) |
 | FR-028 | Nailing area name unique in the project | Core: `core/tests/placement/test_nailing_area_name_project.cpp` (2 tests) |
 
 ## Acceptance scenarios

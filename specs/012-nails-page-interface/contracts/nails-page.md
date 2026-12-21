@@ -22,18 +22,19 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 
 | Tab | Control | Automation id | Core call |
 |---|---|---|---|
-| Source | Support ComboBox | `nails.support-combo` | Supports of the project |
-| Source | Image ComboBox (No image first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. |
+| Source | Support ComboBox | `nails.support-combo` | Supports of the project, each with its thumbnail and its name. With exactly one support, a new composition selects it |
+| Source | Image ComboBox (No image first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. With exactly one image, a new composition selects it. |
 | Source | Name | `nails.name-box` | name rule of section 3 |
-| Image | Groups Position and size, Orientation and adjustments (Expanders, collapsed by default) | `nails.image-position-section`, `nails.image-adjustments-section` | none |
+| Image | Groups Position and size, Orientation, Tone and Filters (Expanders, collapsed by default). Reset all edits sits outside the groups | `nails.image-position-section`, `nails.image-orientation-section`, `nails.image-tone-section`, `nails.image-filters-section` | none |
 | Image, Position and size | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
 | Image, Position and size | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
-| Image, Orientation and adjustments | Rotate left, Rotate right | `nails.rotate-left-button`, `nails.rotate-right-button` | none (preview only) |
-| Image, Orientation and adjustments | Mirror horizontal, Mirror vertical | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | none (preview only) |
-| Image, Orientation and adjustments | Rotation slider | `nails.rotation-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
-| Image, Orientation and adjustments | Brightness, Contrast, Gamma, Blur sliders, Threshold check and slider | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-check`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
-| Image, Orientation and adjustments | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
-| Image, Orientation and adjustments | Reset all edits | `nails.reset-edits-button` | none |
+| Image, Orientation | Rotate left, Rotate right | `nails.rotate-left-button`, `nails.rotate-right-button` | none (preview only) |
+| Image, Orientation | Mirror horizontal, Mirror vertical | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | none (preview only) |
+| Image, Orientation | Rotation slider | `nails.rotation-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
+| Image, Tone | Brightness, Contrast and Gamma sliders | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
+| Image, Filters | Blur slider, Threshold check and slider | `nails.blur-slider`, `nails.threshold-check`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
+| Image, Filters | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
+| Image, outside the groups | Reset all edits | `nails.reset-edits-button` | none |
 | Nailing area | Nailing area ComboBox: New nailing area first, then the stored nailing areas of the support, a separator (disabled, not a choice), then the eleven shapes as thumbnails. Choosing a shape while a stored nailing area is shown starts a new nailing area. Above the note | `nails.nailing-area-combo` | Layouts (nailing areas) of the project. Shapes by `loomora_shape_resolve`. |
 | Nailing area | Stored nailing area note (none for a new nailing area). A stored nailing area hides the shape, size and offset boxes | `nails.nailing-area-note-text` | none (read only) |
 | Nailing area | Diameter, Side, Width, Height, Nailing area x, Nailing area y | `nails.nailing-area-diameter-number`, `nails.nailing-area-side-number`, `nails.nailing-area-width-number`, `nails.nailing-area-height-number`, `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | `loomora_placement_check` for the range |
