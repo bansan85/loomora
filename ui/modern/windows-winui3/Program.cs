@@ -4,6 +4,7 @@
 // as ui-contract.md asks. The XAML generated entry point (XamlGeneratedMain) starts the
 // application once the runtime is loaded.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -50,6 +51,34 @@ internal static partial class Program
         if (line.Length != 0)
             Probe.WriteToStandardOutput(line + '\n', new UTF8Encoding(false));
         return status;
+    }
+
+    // --self-test (tools/verify.py ui-selftest, the UI check of the CI): runs the self-tests of the UI (Settings.SelfTest).
+    // The Windows App Runtime is loaded for the XAML types they touch, no window is made. One line per failing check
+    // and a last line with the count, on standard output, in UTF-8. Returns 0 when every check passed, 1 otherwise.
+    private static int RunSelfTest()
+    {
+        if (!Bootstrap.TryInitialize(WindowsAppSdkMajorMinor, out int result))
+        {
+            Fail("The Windows App Runtime 2.6 for this architecture is not installed (HRESULT 0x" +
+                 result.ToString("X8", CultureInfo.InvariantCulture) + ").");
+            return 1;
+        }
+        try
+        {
+            IReadOnlyList<string> failures = Settings.SelfTest();
+            var report = new StringBuilder();
+            foreach (string failure in failures)
+                report.Append("FAIL ").Append(failure).Append('\n');
+            report.Append(failures.Count == 0 ? "self-test: all the checks passed" : "self-test: " + failures.Count + " check(s) failed")
+                  .Append('\n');
+            Probe.WriteToStandardOutput(report.ToString(), new UTF8Encoding(false));
+            return failures.Count == 0 ? 0 : 1;
+        }
+        finally
+        {
+            Bootstrap.Shutdown();
+        }
     }
 
     // The key of the single instance of the application (Windows App SDK AppInstance).
@@ -140,7 +169,7 @@ internal static partial class Program
             if (Probe.BadUsage)
             {
                 Console.Error.WriteLine("usage: Loomora.WinUI.exe [--probe [--probe-input <utf8>] | " +
-                                        "--validate-project <path> | --roundtrip-project <path>] | " +
+                                        "--validate-project <path> | --roundtrip-project <path> | --self-test] | " +
                                         "--ui-test <scenario.json> [--workdir <dir>] [--report <file>]");
                 return 2;
             }
@@ -162,6 +191,8 @@ internal static partial class Program
 
         if (Probe.ProjectMode != 0) // --validate-project / --roundtrip-project: no window, no runtime
             return RunProject();
+        if (Probe.SelfTest) // --self-test: the runtime is loaded, no window
+            return RunSelfTest();
 
         if (!Bootstrap.TryInitialize(WindowsAppSdkMajorMinor, out int result))
         {
