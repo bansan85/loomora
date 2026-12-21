@@ -32,7 +32,7 @@ internal static class SupportsPageSelfTest
         }
     }
 
-    // The one support outline (DrawingStyle) is 2 px wide. The drawings of a support take that constant: NailPicture and JobStage
+    // The one support outline (DrawingStyle) is 2 px wide. The drawings of a support take that constant: NailImage and JobStage
     // read it in their code. A check without UI cannot read the stroke of a control, so it checks the constant itself.
     private static void CheckOutlineThickness(List<string> failures)
     {

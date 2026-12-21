@@ -23,7 +23,7 @@
 namespace {
 
 // Side in pixels of the Portrait of every reference that has one (basic, escape40, multi, multi-light and the
-// multi-xN of --scale): a composition crops at least 16 px of its picture (core/src/jobs/jobs.cpp), so the 8 x 8 px
+// multi-xN of --scale): a composition crops at least 16 px of its image (core/src/jobs/jobs.cpp), so the 8 x 8 px
 // of the core tests cannot take one. REFGEN_SIZE in tools/gen_ui_scenarios.py must hold the same value.
 const std::uint32_t kPortraitSide = 64;
 

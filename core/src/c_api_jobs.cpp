@@ -39,7 +39,7 @@ void give(loomora_report **out, const loomora::format::Report &report) {
 }
 
 // The ids of the items the editor holds, in every kind a compute.json id may name, and what the compositions need of
-// them: the 3D frames, the layout of each frame and the size of each picture (spec 007).
+// them: the 3D frames, the layout of each frame and the size of each image (spec 007).
 loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
     const loomora::format::model::IdLists &order = e->editor.manifest().order;
     loomora::jobs::ItemIds ids;
@@ -56,7 +56,7 @@ loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
         ids.layout_frame[l->first] = l->second.layout.frame;
     for (std::map<std::uint32_t, loomora::format::StagedImage>::const_iterator i = e->editor.images().begin();
          i != e->editor.images().end(); ++i) {
-        loomora::jobs::PictureSize size;
+        loomora::jobs::ImageSize size;
         size.width = i->second.image.width_px;
         size.height = i->second.image.height_px;
         ids.image_size[i->first] = size;

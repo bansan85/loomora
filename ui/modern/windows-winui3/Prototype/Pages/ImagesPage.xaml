@@ -40,7 +40,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- The icons of the Picture type list (TypeItem in ImagesPage.Edit.cs), 16 px, in the text colour of the theme.
+        <!-- The icons of the Image type list (TypeItem in ImagesPage.Edit.cs), 16 px, in the text colour of the theme.
              Solid shapes: a rounded square with diagonal hatching inside. Photograph: five bars, the lightest on top,
              so that the line weight stands for the grey level. -->
         <DataTemplate x:Key="SolidShapesIconTemplate">
@@ -59,7 +59,7 @@
     <Grid>
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <!-- What an image is for: a short text beside its picture. The picture keeps a light stage in both themes. -->
+                <!-- What an image is for: a short text beside its image. The image keeps a light stage in both themes. -->
                 <Grid ColumnSpacing="24" HorizontalAlignment="Left" MaxWidth="720">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -72,8 +72,8 @@
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                         <TextBlock Text="The image is the plate of the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock Text="A picture is a photograph, a solid figure or a geometric pattern. Pictures decide the path of the strings and, if needed, where the nails go." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock Text="Press + to import your first picture." Style="{StaticResource Hint}" />
+                        <TextBlock Text="An image is a photograph, a solid figure or a geometric pattern. Images decide the path of the strings and, if needed, where the nails go." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="Press + to import your first image." Style="{StaticResource Hint}" />
                     </StackPanel>
                 </Grid>
 
@@ -89,7 +89,7 @@
                           ItemTemplate="{StaticResource ImageItemTemplate}"
                           ItemClick="ImageList_ItemClick"
                           AutomationProperties.Name="Images of the project"
-                          AutomationProperties.HelpText="The pictures the computations can use. Click a row to edit it, or use its … button to edit or remove it."
+                          AutomationProperties.HelpText="The images the computations can use. Click a row to edit it, or use its … button to edit or remove it."
                           AutomationProperties.AutomationId="images.image-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
@@ -107,7 +107,7 @@
                     <SymbolIcon Symbol="Back" />
                 </Button>
 
-                <TextBlock Text="Rename the image, change its picture type or replace the picture."
+                <TextBlock Text="Rename the image, change its type or replace its file."
                            Style="{StaticResource Lead}" />
 
                 <StackPanel Spacing="4">
@@ -123,16 +123,16 @@
                         <Button x:Name="EditReplaceButton" Grid.Column="1" Content="Replace image…" Tag="window"
                                 VerticalAlignment="Bottom" Click="EditReplace_Click"
                                 AutomationProperties.Name="Replace image"
-                                AutomationProperties.HelpText="Chooses another picture (PNG, JPEG or WebP) for this image."
+                                AutomationProperties.HelpText="Chooses another file (PNG, JPEG or WebP) for this image."
                                 AutomationProperties.AutomationId="images.edit-replace-button" />
                     </Grid>
-                    <!-- The file name of the chosen replacement, under the name; collapsed while the picture stays. -->
+                    <!-- The file name of the chosen replacement, under the name; collapsed while the image stays. -->
                     <TextBlock x:Name="EditImageText" Style="{StaticResource Hint}" Visibility="Collapsed"
                                AutomationProperties.AutomationId="images.edit-image-text" />
                 </StackPanel>
 
-                <ComboBox x:Name="EditTypeBox" Header="Picture type" MinWidth="260"
-                          AutomationProperties.Name="Picture type"
+                <ComboBox x:Name="EditTypeBox" Header="Image type" MinWidth="260"
+                          AutomationProperties.Name="Image type"
                           AutomationProperties.AutomationId="images.edit-type-combo" />
 
                 <!-- In the tree even when there is no problem, so that a test can read it back. Collapsed then, so that

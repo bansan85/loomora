@@ -19,22 +19,22 @@ namespace jobs {
 // The archive entry of the compute parameters.
 extern const char *const kEntryName; // "compute.json"
 
-// The size of a picture in pixels (the source picture, as imported).
-struct PictureSize {
+// The size of an image in pixels (the source image, as imported).
+struct ImageSize {
     std::uint64_t width;
     std::uint64_t height;
 };
 
 // The items an id of the document may name. `frames` holds every frame, 2D and 3D; `frames_3d` the 3D ones.
 // `frames_3d`, `layout_frame` and `image_size` are needed only by the compositions (spec 007): a 3D frame cannot be a
-// support, a layout belongs to its frame, and the crop is checked against the picture. Ids are per kind, so a
+// support, a layout belongs to its frame, and the crop is checked against the image. Ids are per kind, so a
 // composition reference is checked against the items of its own kind. A caller that does not fill them gets no
 // refusal for those checks.
 struct ItemIds {
     std::set<std::uint32_t> frames, layouts, images, spools;
     std::set<std::uint32_t> frames_3d;
     std::map<std::uint32_t, std::uint32_t> layout_frame; // layout id -> the frame it belongs to
-    std::map<std::uint32_t, PictureSize> image_size;     // picture id -> its size in pixels
+    std::map<std::uint32_t, ImageSize> image_size;     // image id -> its size in pixels
 };
 
 // Checks the UTF-8 JSON text `json` against the schema and returns it normalised: compact, members in
@@ -54,7 +54,7 @@ struct ItemIds {
 // wrong (syntax, a number that is not finite, a type, a range, a token outside its closed list, a missing
 // member of a present object, an object that does not match its placement or pattern or algorithm, a reference of
 // a composition to an item of another kind, a duplicate composition name, a fill with a nails member, a motif object
-// that placement::parse_motif refuses, or a fill the picture type does not allow (codes jobs.nails_not_allowed,
+// that placement::parse_motif refuses, or a fill the image type does not allow (codes jobs.nails_not_allowed,
 // jobs.fill_not_allowed, ADR 0044)) throws
 // FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue (code "jobs.*", entry kEntryName) has a message that starts with
 // the field name, such as "compute_path.resolution". A number that is not finite is refused by the JSON reader before

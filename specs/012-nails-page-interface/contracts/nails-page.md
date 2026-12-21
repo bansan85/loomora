@@ -11,29 +11,29 @@
 | Tab | Automation id | Enabled when |
 |---|---|---|
 | Source | `nails.tab-source` | Always |
-| Picture | `nails.tab-picture` | Source reached |
-| Nailing area | `nails.tab-nailing-area` | Picture reached |
+| Image | `nails.tab-image` | Source reached |
+| Nailing area | `nails.tab-nailing-area` | Image reached |
 
 A saved composition opens on Source, with every tab enabled (spec FR-001, clarification 3). When the first spool of the project is validated, the page opens on its list of compositions and nailing areas, with no composition started (spec FR-001).
 
-**Stage.** On every tab the stage shows the support and the picture as edited, and the nailing area outline. The nails are drawn on the tabs after Source. Every drawing of a support uses the one global outline of requirements §12.1: a solid line, 2 px wide, in the accent blue of the theme where that blue reads on the support colour, otherwise black or white. The Supports list, the Supports editor, the stage, the thumbnails and Compute path use it, so the drawings cannot diverge.
+**Stage.** On every tab the stage shows the support and the image as edited, and the nailing area outline. The nails are drawn on the tabs after Source. Every drawing of a support uses the one global outline of requirements §12.1: a solid line, 2 px wide, in the accent blue of the theme where that blue reads on the support colour, otherwise black or white. The Supports list, the Supports editor, the stage, the thumbnails and Compute path use it, so the drawings cannot diverge.
 
 ## 2. Controls per tab
 
 | Tab | Control | Automation id | Core call |
 |---|---|---|---|
 | Source | Support ComboBox | `nails.support-combo` | Supports of the project |
-| Source | Image ComboBox (No picture first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. |
+| Source | Image ComboBox (No image first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. |
 | Source | Name | `nails.name-box` | name rule of section 3 |
-| Picture | Groups Position and size, Orientation and adjustments (Expanders, collapsed by default) | `nails.picture-position-section`, `nails.picture-adjustments-section` | none |
-| Picture, Position and size | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
-| Picture, Position and size | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
-| Picture, Orientation and adjustments | Rotate left, Rotate right | `nails.rotate-left-button`, `nails.rotate-right-button` | none (preview only) |
-| Picture, Orientation and adjustments | Mirror horizontal, Mirror vertical | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | none (preview only) |
-| Picture, Orientation and adjustments | Rotation slider | `nails.rotation-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
-| Picture, Orientation and adjustments | Brightness, Contrast, Gamma, Blur sliders, Threshold check and slider | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-check`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
-| Picture, Orientation and adjustments | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
-| Picture, Orientation and adjustments | Reset all edits | `nails.reset-edits-button` | none |
+| Image | Groups Position and size, Orientation and adjustments (Expanders, collapsed by default) | `nails.image-position-section`, `nails.image-adjustments-section` | none |
+| Image, Position and size | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
+| Image, Position and size | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
+| Image, Orientation and adjustments | Rotate left, Rotate right | `nails.rotate-left-button`, `nails.rotate-right-button` | none (preview only) |
+| Image, Orientation and adjustments | Mirror horizontal, Mirror vertical | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | none (preview only) |
+| Image, Orientation and adjustments | Rotation slider | `nails.rotation-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
+| Image, Orientation and adjustments | Brightness, Contrast, Gamma, Blur sliders, Threshold check and slider | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-check`, `nails.threshold-slider` | preview by `loomora_image_adjust`, redrawn during the drag (research R5) |
+| Image, Orientation and adjustments | Grayscale, Invert checkboxes | `nails.grayscale-check`, `nails.invert-check` | preview by `loomora_image_adjust` |
+| Image, Orientation and adjustments | Reset all edits | `nails.reset-edits-button` | none |
 | Nailing area | Nailing area ComboBox: New nailing area first, then the stored nailing areas of the support, a separator (disabled, not a choice), then the eleven shapes as thumbnails. Choosing a shape while a stored nailing area is shown starts a new nailing area. Above the note | `nails.nailing-area-combo` | Layouts (nailing areas) of the project. Shapes by `loomora_shape_resolve`. |
 | Nailing area | Stored nailing area note (none for a new nailing area). A stored nailing area hides the shape, size and offset boxes | `nails.nailing-area-note-text` | none (read only) |
 | Nailing area | Diameter, Side, Width, Height, Nailing area x, Nailing area y | `nails.nailing-area-diameter-number`, `nails.nailing-area-side-number`, `nails.nailing-area-width-number`, `nails.nailing-area-height-number`, `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | `loomora_placement_check` for the range |
@@ -59,12 +59,12 @@ Ids used by the tests that the table above does not list:
 1. **Composition name rule**: `loomora_jobs_validate` refuses a name that another composition of the project already uses. The refusal is `composition.duplicate_name`, with the field `name` and the reason "a composition of the project already has this name" (research R6). The name is counted in Unicode characters, as `maxLength` in `compute.schema.json`, not in bytes. The UI calls it before `loomora_editor_set_compute`, which stores the result.
 
 2. **Nailing area name rule** (aligned on section 2, research R6): the computed name of a new nailing area must be unique in the project. The check in `c_api_placement.cpp` (line 176) drops its per-frame condition. The refusal keeps the code `computed_name`. The rule is stricter: a name used on another support is refused.
-3. **Preview copy** (research R5): `loomora_image_thumbnail` with a max side of 512 makes the copy that the adjustments and the crop-rotate run on during a drag. The full-size picture is used by Generate, which saves the composition first.
+3. **Preview copy** (research R5): `loomora_image_thumbnail` with a max side of 512 makes the copy that the adjustments and the crop-rotate run on during a drag. The full-size image is used by Generate, which saves the composition first.
 
 The UI shows the reason of every refusal beside the control that caused it (spec 011, FR-019).
 
 ## 4. Accessibility
 
 - Each ComboBox and each thumbnail item has an accessible name (for example "Circle", "Dunes, Photograph").
-- A disabled fill or picture control has its reason as help text (SC-004).
+- A disabled fill or image control has its reason as help text (SC-004).
 - The tab bar is reachable with the keyboard in the order of the tabs.

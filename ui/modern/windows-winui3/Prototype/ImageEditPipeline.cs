@@ -1,4 +1,4 @@
-// The work of the image editor on a picture: where the picture comes from, the preview and the target it makes, and
+// The work of the image editor on an image: where the image comes from, the preview and the target it makes, and
 // what is stored. The window keeps the settings (ImageEdit, view state only) and shows what this returns. The
 // backend calls run on worker threads (ImageOperations); the stores go through ProjectSession.
 //
@@ -21,52 +21,52 @@ using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype;
 
-// Where the picture of the editor comes from: a file read for a new import, or an image stored in the open project
+// Where the image of the editor comes from: a file read for a new import, or an image stored in the open project
 // (its source is decoded from the saved file).
 internal sealed record ImageEditInput(string? FilePath, ProjectSession? Session = null, uint? ImageId = null);
 
 internal static class ImageEditPipeline
 {
-    // The box the picture is fitted in on the stage (the Picture element of the window), in stage px.
+    // The box the image is fitted in on the stage (the ImageBorder element of the window), in stage px.
     public const double BoxWidth = 300;
     public const double BoxHeight = 225;
 
     // The default longest side of the preview copy, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
     public const int PreviewMaxSide = 600;
 
-    // The longest side of the picture of a placement run (loomora_placement_input.gray: at most 4096 pixels a side).
+    // The longest side of the image of a placement run (loomora_placement_input.gray: at most 4096 pixels a side).
     private const int PlacementMaxSide = 4096;
 
     private const string ComputeEntry = "compute.json";
     private const string EmptyJobs = "{\"version\":1}";
     private const string Unchanged = "The project is unchanged.";
 
-    // The decoded picture the editor starts from. A file is read and decoded; a stored image is decoded from its source
-    // entry in the saved file (a picture added in this session is not in the file yet, and is refused).
-    public static async Task<DecodedPicture> LoadSourceAsync(ImageEditInput input)
+    // The decoded image the editor starts from. A file is read and decoded; a stored image is decoded from its source
+    // entry in the saved file (an image added in this session is not in the file yet, and is refused).
+    public static async Task<DecodedImage> LoadSourceAsync(ImageEditInput input)
     {
         if (input.FilePath != null)
-            return await Pictures.DecodeFileAsync(input.FilePath);
+            return await Images.DecodeFileAsync(input.FilePath);
         if (input.Session == null || input.ImageId == null)
-            throw new PictureException("No picture was given to the editor.");
+            throw new ImageException("No image was given to the editor.");
         SessionResult ensured = await input.Session.EnsureEditorAsync();
         if (!ensured.Succeeded)
-            throw new PictureException(ensured.Reason);
+            throw new ImageException(ensured.Reason);
         JsonObject item = ImageItem(input.Session.EditorHandle, input.ImageId.Value)
-            ?? throw new PictureException("This image is not in the project.");
-        string name = Text(item, "name", "This picture");
+            ?? throw new ImageException("This image is not in the project.");
+        string name = Text(item, "name", "This image");
         byte[]? bytes = input.Session.ImageSource(input.ImageId.Value);
         if (bytes == null)
-            throw new PictureException("The picture of \"" + name + "\" is not in the saved file: save the project first.");
-        return await Pictures.DecodeAsync(bytes, name);
+            throw new ImageException("The image of \"" + name + "\" is not in the saved file: save the project first.");
+        return await Images.DecodeAsync(bytes, name);
     }
 
-    // The target pixels of a picture under an edit: the geometry, then the adjustments. The mirror, the rotation and the
+    // The target pixels of an image under an edit: the geometry, then the adjustments. The mirror, the rotation and the
     // crop to the support go through loomora_image_crop_rotate;
-    // without a support the whole rotated picture is kept. The colour adjustments then go through loomora_image_adjust.
+    // without a support the whole rotated image is kept. The colour adjustments then go through loomora_image_adjust.
     // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition (spec 007, D5).
     // A cache, when given, keeps the blur of the target (AdjustTargetAsync).
-    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture, ImageEdit edit, SupportRow? support,
+    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image, ImageEdit edit, SupportRow? support,
                                                          BlurCache? cache = null)
     {
         uint flags = FlipFlags(edit);
@@ -77,27 +77,27 @@ internal static class ImageEditPipeline
         }
         else
         {
-            (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, flags, edit.Rotation);
+            (int width, int height) = await ImageOperations.CanvasSizeAsync(image, flags, edit.Rotation);
             (int x, int y, int w, int h) = SupportCrop(width, height, support);
             crop = new PixelCrop(flags, edit.Rotation, x, y, w, h);
         }
-        return await AdjustTargetAsync(picture, crop,
+        return await AdjustTargetAsync(image, crop,
             new Levels(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur, (int)Math.Round(edit.Threshold ?? 128),
                 AdjustFlags(edit)), cache);
     }
 
-    // The picture as the job preview shows it: the target of BuildTargetAsync, made from the preview copy with the edit that
+    // The image as the job preview shows it: the target of BuildTargetAsync, made from the preview copy with the edit that
     // WithPreviewBlur scaled to it.
     public static Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support,
                                                BlurCache? cache = null) =>
         BuildTargetAsync(source, edit, support, cache);
 
-    // The blur factor of a preview copy: the copy's longer side over the picture's, so the blur reaches the same part of the
-    // picture at the copy's size. 1 when the copy has the picture's size. A side of 0 px or less is refused.
+    // The blur factor of a preview copy: the copy's longer side over the image's, so the blur reaches the same part of the
+    // image at the copy's size. 1 when the copy has the image's size. A side of 0 px or less is refused.
     public static double PreviewBlurScale(int fullWidth, int fullHeight, int copyWidth, int copyHeight)
     {
         if (fullWidth <= 0 || fullHeight <= 0 || copyWidth <= 0 || copyHeight <= 0)
-            throw new ArgumentOutOfRangeException(nameof(fullWidth), "The picture and its copy must have sides of 1 px or more.");
+            throw new ArgumentOutOfRangeException(nameof(fullWidth), "The image and its copy must have sides of 1 px or more.");
         return Math.Max(copyWidth, copyHeight) / (double)Math.Max(fullWidth, fullHeight);
     }
 
@@ -105,20 +105,20 @@ internal static class ImageEditPipeline
     public static ImageEdit WithPreviewBlur(ImageEdit edit, double scale) => edit with { Blur = edit.Blur * scale };
 
     // The target of a composition (spec 007, T039): the mirror, the rotation and the crop come from the composition, not from
-    // a support, then the adjustments of the composition. The crop is the composition's frame as fractions of the picture
-    // after the rotation (data-model.md), converted to pixels of that picture here; the zoom and the pan are already inside
-    // that frame, so they are not needed. Compute nails and Compute path use this builder for the picture of a composition.
-    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture,
+    // a support, then the adjustments of the composition. The crop is the composition's frame as fractions of the image
+    // after the rotation (data-model.md), converted to pixels of that image here; the zoom and the pan are already inside
+    // that frame, so they are not needed. Compute nails and Compute path use this builder for the image of a composition.
+    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image,
                                                          Loomora.WinUI.Session.CompositionGeometry geometry,
                                                          Loomora.WinUI.Session.CompositionAdjustments adjustments,
                                                          BlurCache? cache = null)
     {
         uint flags = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
                      | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
-        (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, flags, geometry.Rotation);
-        // The frame is taken as it is saved: it may reach beyond the picture (data-model.md, geometry.crop), and the backend
-        // gives transparent pixels there. It is not clamped to the picture, which would stretch the picture over the frame
-        // when the picture is zoomed out. The size is at least one pixel: a 0 would select the whole canvas.
+        (int width, int height) = await ImageOperations.CanvasSizeAsync(image, flags, geometry.Rotation);
+        // The frame is taken as it is saved: it may reach beyond the image (data-model.md, geometry.crop), and the backend
+        // gives transparent pixels there. It is not clamped to the image, which would stretch the image over the frame
+        // when the image is zoomed out. The size is at least one pixel: a 0 would select the whole canvas.
         Loomora.WinUI.Session.CompositionCrop crop = geometry.Crop;
         int x = ToInt(crop.Left * width);
         int y = ToInt(crop.Top * height);
@@ -127,28 +127,28 @@ internal static class ImageEditPipeline
         uint adjust = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
                       | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
                       | (adjustments.Invert ? ImageOperations.Invert : 0u);
-        return await AdjustTargetAsync(picture, new PixelCrop(flags, geometry.Rotation, x, y, w, h),
+        return await AdjustTargetAsync(image, new PixelCrop(flags, geometry.Rotation, x, y, w, h),
             new Levels(adjustments.Brightness, adjustments.Contrast, adjustments.Gamma, adjustments.Blur,
                 adjustments.Threshold ?? 128, adjust), cache);
     }
 
-    // The raster of a composition's nail placement as 8-bit luminance (spec 005, research R3; spec 007, T045). The picture is
+    // The raster of a composition's nail placement as 8-bit luminance (spec 005, research R3; spec 007, T045). The image is
     // the composition's target, built by the shared builder (BuildTargetAsync with the composition's geometry and adjustments,
     // the source of the image as its start: the same pixels the Composition tab shows), then its luminance: loomora_image_adjust
-    // with the grayscale flag writes red = green = blue = luma, so the red channel is the luminance. A picture over 4096 px a
-    // side is scaled down first. Null when the picture cannot be read (not in the saved file, or not a readable picture): the
+    // with the grayscale flag writes red = green = blue = luma, so the red channel is the luminance. An image over 4096 px a
+    // side is scaled down first. Null when the image cannot be read (not in the saved file, or not a readable image): the
     // backend then refuses the placement with "image", and the page holds no rule of its own.
-    public static async Task<PlacementPicture?> LuminanceAsync(ProjectSession session,
+    public static async Task<PlacementImage?> LuminanceAsync(ProjectSession session,
                                                                Loomora.WinUI.Session.CompositionParams composition)
     {
         try
         {
-            DecodedPicture source = await LoadSourceAsync(new ImageEditInput(null, session, composition.Image));
-            RgbaImage picture = await BuildTargetAsync(source.Image, composition.Geometry, composition.Adjustments);
-            if (picture.Width > PlacementMaxSide || picture.Height > PlacementMaxSide)
-                picture = await Pictures.MakeThumbnailAsync(picture, PlacementMaxSide);
-            RgbaImage luma = await ImageOperations.AdjustAsync(picture, 0, 0, 1, 0, 0, ImageOperations.Grayscale);
-            // A target with no opaque pixel has nothing to place from (the crop lies off the picture): no luminance, so the
+            DecodedImage source = await LoadSourceAsync(new ImageEditInput(null, session, composition.Image));
+            RgbaImage image = await BuildTargetAsync(source.Image, composition.Geometry, composition.Adjustments);
+            if (image.Width > PlacementMaxSide || image.Height > PlacementMaxSide)
+                image = await Images.MakeThumbnailAsync(image, PlacementMaxSide);
+            RgbaImage luma = await ImageOperations.AdjustAsync(image, 0, 0, 1, 0, 0, ImageOperations.Grayscale);
+            // A target with no opaque pixel has nothing to place from (the crop lies off the image): no luminance, so the
             // backend refuses the run with the reason "image" instead of placing no nail in silence.
             bool opaque = false;
             for (int i = 0; i < luma.Width * luma.Height; i++)
@@ -156,13 +156,13 @@ internal static class ImageEditPipeline
             if (!opaque)
                 return null;
             byte[] gray = new byte[luma.Width * luma.Height];
-            // The part of the frame that is not on the picture is transparent: it has no ink, so it is white, which gives no nail.
+            // The part of the frame that is not on the image is transparent: it has no ink, so it is white, which gives no nail.
             for (int i = 0; i < gray.Length; i++)
                 gray[i] = luma.Pixels[4 * i + 3] == 0 ? (byte)255 : luma.Pixels[4 * i];
-            // The picture type saved with the picture (images.<id>.adjustments.type) goes with it: the run gives it to the core.
-            return new PlacementPicture(gray, luma.Width, luma.Height, JobsEntry.ImageType(session, composition.Image));
+            // The image type saved with the image (images.<id>.adjustments.type) goes with it: the run gives it to the core.
+            return new PlacementImage(gray, luma.Width, luma.Height, JobsEntry.ImageType(session, composition.Image));
         }
-        catch (PictureException)
+        catch (ImageException)
         {
             return null;
         }
@@ -219,16 +219,16 @@ internal static class ImageEditPipeline
     // each. With a cache, a kept blur whose key matches is reused, and the adjustments then run with no blur. Otherwise the blur
     // runs alone (neutral levels and no flag leave the blurred bytes as they are), is kept, and the adjustments follow. The backend
     // blurs before the levels, so the result equals the one of a single call. A blur started before a Clear is not kept (BlurCache).
-    private static async Task<RgbaImage> AdjustTargetAsync(RgbaImage picture, PixelCrop crop, Levels levels, BlurCache? cache)
+    private static async Task<RgbaImage> AdjustTargetAsync(RgbaImage image, PixelCrop crop, Levels levels, BlurCache? cache)
     {
         if (cache == null || !BlurCache.IsBlurOn(levels.Blur))
-            return await LevelsAsync(await CropAsync(picture, crop), levels);
-        var key = new BlurKey(picture, crop, levels.Blur);
+            return await LevelsAsync(await CropAsync(image, crop), levels);
+        var key = new BlurKey(image, crop, levels.Blur);
         RgbaImage? blurred = cache.Find(key);
         if (blurred == null)
         {
             int generation = cache.Generation;
-            blurred = await LevelsAsync(await CropAsync(picture, crop), new Levels(0, 0, 1, levels.Blur, 0, 0));
+            blurred = await LevelsAsync(await CropAsync(image, crop), new Levels(0, 0, 1, levels.Blur, 0, 0));
             cache.Keep(key, blurred, generation);
         }
         return await LevelsAsync(blurred, levels with { Blur = 0 });
@@ -238,8 +238,8 @@ internal static class ImageEditPipeline
         ImageOperations.AdjustAsync(source, levels.Brightness, levels.Contrast, levels.Gamma, levels.Blur, levels.Threshold,
             levels.Flags);
 
-    private static Task<RgbaImage> CropAsync(RgbaImage picture, PixelCrop crop) =>
-        ImageOperations.CropRotateAsync(picture, crop.Flags, crop.Rotation, crop.X, crop.Y, crop.Width, crop.Height);
+    private static Task<RgbaImage> CropAsync(RgbaImage image, PixelCrop crop) =>
+        ImageOperations.CropRotateAsync(image, crop.Flags, crop.Rotation, crop.X, crop.Y, crop.Width, crop.Height);
 
     // The JSON of the image's compute.json entry after the change: the adjustments of this image, the other members kept.
     private static string MergeAdjustments(string text, uint id, ImageEdit edit)

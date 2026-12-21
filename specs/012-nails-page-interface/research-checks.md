@@ -8,9 +8,9 @@ Read-only checks of research R9 (items 1 to 3), of R6, and of check 5 of task T0
 
 - `core/include/loomora_placement.h`, lines 34 to 46: `loomora_placement_input` has no fit member.
 - `core/src/c_api_placement.cpp`, lines 124 to 131 (`params_of`): the parameters arrive in `params_json` and are read by `lp::parse_params`.
-- `core/src/placement/params.cpp`, line 180 (`parse_params`), line 42 (`optional`), lines 212 to 215 (the token check of `picture_type`, the model for `fit`). `parse_params` refuses no unknown member, so an older caller keeps working.
+- `core/src/placement/params.cpp`, line 180 (`parse_params`), line 42 (`optional`), lines 212 to 215 (the token check of `image_type`, the model for `fit`). `parse_params` refuses no unknown member, so an older caller keeps working.
 - `core/src/c_api_placement.cpp`, lines 206 to 246 (`geometry_of`), with the raster copy at lines 236 to 243.
-- `loomora_placement_run`, lines 837 to 843: `parse_params`, `picture_rule`, `name_rule`, `geometry_of`, then `lp::place` (line 843). `loomora_placement_validate` runs the same steps at lines 796 to 801. `loomora_placement_check` runs the parameter steps only (lines 766 to 770).
+- `loomora_placement_run`, lines 837 to 843: `parse_params`, `image_rule`, `name_rule`, `geometry_of`, then `lp::place` (line 843). `loomora_placement_validate` runs the same steps at lines 796 to 801. `loomora_placement_check` runs the parameter steps only (lines 766 to 770).
 - The raster consumers come after `geometry_of`: `core/src/placement/placement.cpp`, line 127 (density), and lines 421 to 453 (`place_singular`: Otsu at line 431, tracing at line 433, edge map at line 453).
 
 **Recommendation of the spec and research.** An additive input key. **Choice:** an optional member of `params_json`, read in `parse_params` with the values `circular` and `rectangular`. An invalid value is refused through `token_in` with the field `fit`. The mask is applied once to `geometry.raster`, after `geometry_of` and before `lp::place`. A new member of `loomora_placement_input` is not used, because a struct passed by pointer changes size, and a caller built against the old header would pass a shorter struct.
@@ -36,7 +36,7 @@ In the default themes the disabled text has an alpha of about 36 percent. The di
 
 ## 3. Meaning of `geometry.zoom` (R9.3)
 
-**Answer.** Yes. `geometry.zoom` is the picture size in percent, where 100 is the picture at its box size. The schema gives no unit: `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json`, lines 186 to 190 (a number, minimum 5, maximum 2000). The unit is set by the UI and checked by the core:
+**Answer.** Yes. `geometry.zoom` is the image size in percent, where 100 is the image at its box size. The schema gives no unit: `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json`, lines 186 to 190 (a number, minimum 5, maximum 2000). The unit is set by the UI and checked by the core:
 
 - `ui/modern/windows-winui3/Prototype/CompositionGeometry.cs`, line 6: `ZoomPercent: 5 to 2000`.
 - `ui/modern/windows-winui3/Prototype/JobStage.xaml.cs`, lines 316 to 317 and 490 to 493: the shown size is the box size times `zoom / 100`.
@@ -46,7 +46,7 @@ In the default themes the disabled text has an alpha of about 36 percent. The di
 
 The Size range of the Nails page (10 to 300) lies inside the schema range (5 to 2000), so the schema needs no change.
 
-**Caveat for the Size control.** Zoom does not change the picture that the placement receives. `ImageEditPipeline.cs`, lines 70 to 71 and 97 to 99, say that the zoom and the pan are already inside the crop frame. `tools/gen_composition_placements.py` stores `zoom_percent` at line 281 and never reads it again. The effect of zoom reaches the placement through the crop, which `GeometryOf` (`JobStage.xaml.cs`, lines 486 to 493) computes from the shown size. The Nails page must therefore write `zoom` and `crop` from the same edit, or the two members disagree.
+**Caveat for the Size control.** Zoom does not change the image that the placement receives. `ImageEditPipeline.cs`, lines 70 to 71 and 97 to 99, say that the zoom and the pan are already inside the crop frame. `tools/gen_composition_placements.py` stores `zoom_percent` at line 281 and never reads it again. The effect of zoom reaches the placement through the crop, which `GeometryOf` (`JobStage.xaml.cs`, lines 486 to 493) computes from the shown size. The Nails page must therefore write `zoom` and `crop` from the same edit, or the two members disagree.
 
 ## 4. Nailing area names on the read path (R6)
 

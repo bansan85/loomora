@@ -211,7 +211,7 @@ LOOMORA_API int32_t loomora_editor_layout_set_label(loomora_editor *e, uint32_t 
    is unchanged). Returns 0, LOOMORA_ERR_NOT_FOUND for an unknown layout, or LOOMORA_ERR_INVALID for a NULL editor.
    A layout is read back with loomora_project_item_json (the members x_mm and y_mm). */
 LOOMORA_API int32_t loomora_editor_layout_set_offset(loomora_editor *e, uint32_t layout, double x_mm, double y_mm);
-/* `json` holds name, color_mode, shape, width_px, height_px; the pictures are PNG, JPEG or WebP
+/* `json` holds name, color_mode, shape, width_px, height_px; the images are PNG, JPEG or WebP
    bytes whose metadata is stripped: `source` is required, `target_png` optional (NULL, 0), `thumb_png`
    required (PNG within 256 x 256 px and 64 KiB). */
 LOOMORA_API int32_t loomora_editor_add_image(loomora_editor *e, const char *json,
@@ -328,7 +328,7 @@ LOOMORA_API int32_t loomora_editor_replace_frame_mesh(loomora_editor *e, uint32_
                                                       const loomora_mesh_info *info, const float *xyz,
                                                       const uint32_t *abc, const float *normals_or_null,
                                                       const float *uvs_or_null, int32_t confirm_dependents);
-/* `json` as for add_image; a picture that is NULL (0 bytes) is kept as it is. */
+/* `json` as for add_image; an image that is NULL (0 bytes) is kept as it is. */
 LOOMORA_API int32_t loomora_editor_replace_image(loomora_editor *e, uint32_t image, const char *json,
                                                  const uint8_t *source, size_t source_len,
                                                  const uint8_t *target_png, size_t target_len,

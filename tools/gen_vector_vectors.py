@@ -9,7 +9,7 @@ Python 3.8 or later, standard library only. Test-only code: it is not shipped an
 Every input is a literal of this file. The file holds no clock and no random source.
 Exit status: 0 on success, 1 for --check when the file differs, 2 when a case breaks a rule or is degenerate.
 
-For each reference picture and each vector pattern, the vector file holds the placed nails and the unordered set
+For each reference image and each vector pattern, the vector file holds the placed nails and the unordered set
 of admissible pattern strings, as pairs of nail indices. It holds no step order and no count. The Catch2 tests
 compare the strings of the backend with these sets.
 
@@ -82,8 +82,8 @@ def square(x0, y0, side):
     return [(x0, y0), (x0 + side, y0), (x0 + side, y0 + side), (x0, y0 + side)]
 
 
-# Reference pictures in micrometres. "outer" lists the outer cycles, "holes" the inner cycles.
-PICTURES = {
+# Reference images in micrometres. "outer" lists the outer cycles, "holes" the inner cycles.
+IMAGES = {
     "square": {"outer": [square(0, 0, 50000)], "holes": []},
     "square_hole": {"outer": [square(0, 0, 50000)], "holes": [square(15000, 15000, 20000)]},
     "two_squares": {"outer": [square(0, 0, 20000), square(30000, 30000, 20000)], "holes": []},
@@ -101,10 +101,10 @@ def cycle_sides(cycle):
     return [(cycle[k], cycle[(k + 1) % len(cycle)]) for k in range(len(cycle))]
 
 
-def picture_sides(picture):
-    """Every outline side of the picture, outer cycles and holes."""
+def image_sides(image):
+    """Every outline side of the image, outer cycles and holes."""
     result = []
-    for cycle in picture["outer"] + picture["holes"]:
+    for cycle in image["outer"] + image["holes"]:
         result.extend(cycle_sides(cycle))
     return result
 
@@ -116,9 +116,9 @@ def bounding_box(points):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def bounding_centre(picture):
+def bounding_centre(image):
     """Centre of the bounding box of the outer outline (R-03, R-07)."""
-    min_x, min_y, max_x, max_y = bounding_box([p for cycle in picture["outer"] for p in cycle])
+    min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     return (min_x + max_x) / 2, (min_y + max_y) / 2
 
 
@@ -144,13 +144,13 @@ def inside_cycle(p, cycle):
     return inside
 
 
-def in_shape(p, picture):
+def in_shape(p, image):
     """True when p lies inside the shape or within the tolerance of its outline."""
     limit = TOLERANCE_UM ** 2
-    if any(dist2_point_segment(p, a, b) <= limit for a, b in picture_sides(picture)):
+    if any(dist2_point_segment(p, a, b) <= limit for a, b in image_sides(image)):
         return True
-    inside_outer = any(inside_cycle(p, cycle) for cycle in picture["outer"])
-    in_hole = any(inside_cycle(p, cycle) for cycle in picture["holes"])
+    inside_outer = any(inside_cycle(p, cycle) for cycle in image["outer"])
+    in_hole = any(inside_cycle(p, cycle) for cycle in image["holes"])
     return inside_outer and not in_hole
 
 
@@ -175,20 +175,20 @@ def crossing_parameters(a, b, c, d):
     return []
 
 
-def segment_in_shape(a, b, picture):
+def segment_in_shape(a, b, image):
     """True when the segment ab lies inside the shape or on its outline (spec 010 FR-003).
 
     The segment is cut at every point where it meets an outline side. The midpoint of each piece must be in the
     shape, so a piece inside a hole or outside the outline fails the test.
     """
     cuts = {Fraction(0), Fraction(1)}
-    for c, d in picture_sides(picture):
+    for c, d in image_sides(image):
         cuts.update(crossing_parameters(a, b, c, d))
     ordered = sorted(t for t in cuts if 0 <= t <= 1)
     for t0, t1 in zip(ordered, ordered[1:]):
         mid = (t0 + t1) / 2
         p = (a[0] + mid * (b[0] - a[0]), a[1] + mid * (b[1] - a[1]))
-        if not in_shape(p, picture):
+        if not in_shape(p, image):
             return False
     return True
 
@@ -199,22 +199,22 @@ def blocked(a, b, nails):
     return any(dist2_point_segment(p, a, b) < limit for p in nails if p != a and p != b)
 
 
-def admissible(a, b, picture, nails):
+def admissible(a, b, image, nails):
     """True when the string ab is an admissible pattern string (spec 010 FR-002 and FR-003)."""
     if (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 < MIN_DISTANCE_UM ** 2:
         return False
-    return segment_in_shape(a, b, picture) and not blocked(a, b, nails)
+    return segment_in_shape(a, b, image) and not blocked(a, b, nails)
 
 
-def admissible_strings(pairs, picture, nails):
+def admissible_strings(pairs, image, nails):
     """The candidate pairs that are admissible, in input order."""
-    return [(a, b) for a, b in pairs if admissible(a, b, picture, nails)]
+    return [(a, b) for a, b in pairs if admissible(a, b, image, nails)]
 
 
-def outline_nails(picture, spacing_um):
+def outline_nails(image, spacing_um):
     """Nails of each outline cycle, in cycle order: every corner and the points at the spacing from each corner."""
     cycles = []
-    for cycle in picture["outer"] + picture["holes"]:
+    for cycle in image["outer"] + image["holes"]:
         nails = []
         for a, b in cycle_sides(cycle):
             dx, dy = b[0] - a[0], b[1] - a[1]
@@ -244,19 +244,19 @@ class Jitter:
         return low + (self.state >> 8) % (high - low + 1)
 
 
-def keeps_interior(p, picture):
+def keeps_interior(p, image):
     """True when p is inside the shape and clear of every outline side by the interior clearance."""
     limit = INTERIOR_CLEARANCE_UM ** 2
-    if any(dist2_point_segment(p, a, b) < limit for a, b in picture_sides(picture)):
+    if any(dist2_point_segment(p, a, b) < limit for a, b in image_sides(image)):
         return False
-    inside_outer = any(inside_cycle(p, cycle) for cycle in picture["outer"])
-    in_hole = any(inside_cycle(p, cycle) for cycle in picture["holes"])
+    inside_outer = any(inside_cycle(p, cycle) for cycle in image["outer"])
+    in_hole = any(inside_cycle(p, cycle) for cycle in image["holes"])
     return inside_outer and not in_hole
 
 
-def interior_nails(picture, spacing_um):
+def interior_nails(image, spacing_um):
     """Interior nails: a grid of the spacing, offset by half a spacing, each point jittered from a fixed sequence."""
-    min_x, min_y, max_x, max_y = bounding_box([p for cycle in picture["outer"] for p in cycle])
+    min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     jitter = Jitter(JITTER_SEED)
     nails = []
     for y0 in range(min_y + spacing_um // 2, max_y, spacing_um):
@@ -264,7 +264,7 @@ def interior_nails(picture, spacing_um):
             dx = jitter.next_in(-JITTER_UM, JITTER_UM)
             dy = jitter.next_in(-JITTER_UM, JITTER_UM)
             p = (x0 + dx, y0 + dy)
-            if keeps_interior(p, picture):
+            if keeps_interior(p, image):
                 nails.append(p)
     return nails
 
@@ -319,7 +319,7 @@ def delaunay_edges(points):
     return edges, sorted(groups)
 
 
-def check_cocircular_group(group, points, picture):
+def check_cocircular_group(group, points, image):
     """Raise when a diagonal of an empty cocircular group lies in the shape.
 
     The points of the group are the corners of a convex polygon inscribed in an empty circle. The Delaunay
@@ -333,35 +333,35 @@ def check_cocircular_group(group, points, picture):
     for m, n in itertools.combinations(ordered, 2):
         if tuple(sorted((m, n))) in sides:
             continue
-        if segment_in_shape(points[m], points[n], picture):
+        if segment_in_shape(points[m], points[n], image):
             raise VectorError("the Delaunay triangulation is ambiguous: the diagonal %s to %s lies in the shape"
                               % (points[m], points[n]))
 
 
-def triangulation_case(picture):
+def triangulation_case(image):
     """Nails and admissible strings of the triangulation pattern (R-06, FR-005)."""
-    cycles = outline_nails(picture, TRIANGULATION_SPACING_UM)
-    placed = [p for cycle in cycles for p in cycle] + interior_nails(picture, TRIANGULATION_SPACING_UM)
+    cycles = outline_nails(image, TRIANGULATION_SPACING_UM)
+    placed = [p for cycle in cycles for p in cycle] + interior_nails(image, TRIANGULATION_SPACING_UM)
     if len(set(placed)) != len(placed):
         raise VectorError("two nails of the triangulation share one position")
-    nails = placed + corner_nails(picture, placed)
+    nails = placed + corner_nails(image, placed)
     index = {p: k for k, p in enumerate(nails)}
     edges, groups = delaunay_edges(nails)
     for group in groups:
-        check_cocircular_group(group, nails, picture)
+        check_cocircular_group(group, nails, image)
     for cycle in cycles:
         for a, b in cycle_sides(cycle):
             if tuple(sorted((index[a], index[b]))) not in edges:
                 raise VectorError("outline side %s to %s is not a Delaunay edge" % (a, b))
     pairs = [(nails[i], nails[j]) for i, j in sorted(edges)]
-    return nails, admissible_strings(pairs, picture, nails)
+    return nails, admissible_strings(pairs, image, nails)
 
 
-def hatching_intervals(picture, centre, direction, normal, offset):
+def hatching_intervals(image, centre, direction, normal, offset):
     """Inside intervals of the line {p : (p - centre) . normal = offset}, as pairs of points in micrometres."""
     cx, cy = centre
     crossings = []
-    for a, b in picture_sides(picture):
+    for a, b in image_sides(image):
         fa = (a[0] - cx) * normal[0] + (a[1] - cy) * normal[1] - offset
         fb = (b[0] - cx) * normal[0] + (b[1] - cy) * normal[1] - offset
         if (fa > 0) != (fb > 0):
@@ -392,7 +392,7 @@ def side_position(p, a, b):
     return min(max(t, Fraction(0)), Fraction(1))
 
 
-def outline_sides(picture, nails):
+def outline_sides(image, nails):
     """Strings along the outline through the nails that lie on it (R-10, the outline before the hatching).
 
     The cycles are taken outer first, then the holes. A nail belongs to the first cycle it lies on, within the
@@ -403,7 +403,7 @@ def outline_sides(picture, nails):
     limit = TOLERANCE_UM ** 2
     claimed = set()
     strings = []
-    for cycle in picture["outer"] + picture["holes"]:
+    for cycle in image["outer"] + image["holes"]:
         sides = cycle_sides(cycle)
         found = []
         for k, p in enumerate(nails):
@@ -420,15 +420,15 @@ def outline_sides(picture, nails):
     return strings
 
 
-def gray_dark_pixels(picture):
-    """Dark pixels of the gray raster of the picture, rows from the bottom: row[y][x] is True inside the shape.
+def gray_dark_pixels(image):
+    """Dark pixels of the gray raster of the image, rows from the bottom: row[y][x] is True inside the shape.
 
     The raster is the test scene of the C++ run: RASTER_PX by RASTER_PX pixels laid over the frame, each pixel
     sampled at its centre. The scene is black inside the shape and white outside, so the threshold of the run
     keeps the inside pixels. The rings count by the even-odd rule. A centre never lies on a side of a reference
-    picture (the sides lie on whole millimetres, the centres on half millimetres), so the sampling is exact.
+    image (the sides lie on whole millimetres, the centres on half millimetres), so the sampling is exact.
     """
-    rings = picture["outer"] + picture["holes"]
+    rings = image["outer"] + image["holes"]
     pixel = FRAME_UM // RASTER_PX
     origin = -(FRAME_UM // 2)
     rows = []
@@ -442,7 +442,7 @@ def gray_dark_pixels(picture):
 
 
 def walk_loop(start, direction, sides, used):
-    """One closed loop from the side that leaves `start` in `direction` (picture_shapes.cpp walk_loops).
+    """One closed loop from the side that leaves `start` in `direction` (image_shapes.cpp walk_loops).
 
     `sides[y][x]` holds bit d when an edge leaves the vertex (x, y) in direction d, and `used` marks the edges taken.
     At each vertex the walk takes the first edge in the order left, straight, right. The loop stops when it is
@@ -469,7 +469,7 @@ def pixel_loops(dark):
     """Closed loops of the walk around the dark pixels, in the order of their first side.
 
     A vertex is a pixel corner (x, y). Each side between a dark and a light pixel is walked with the dark pixel on
-    the left, and the picture border counts as light. Each loop is a list of (vertex, direction) pairs.
+    the left, and the image border counts as light. Each loop is a list of (vertex, direction) pairs.
     """
     size = RASTER_PX
 
@@ -561,15 +561,15 @@ def sharp_corners(vertices):
     return corners
 
 
-def traced_corners(picture):
-    """Sharp corners of the outlines of the picture, traced as the vector run traces its solid shapes.
+def traced_corners(image):
+    """Sharp corners of the outlines of the image, traced as the vector run traces its solid shapes.
 
     Returns the corners of the outer rings in shape order, then the corners of the holes that lie in a shape, in tracer
     order, each along its loop, as micrometre positions. A loop with fewer than 3 ring corners is no shape.
     """
     outers = []
     holes = []
-    for loop in pixel_loops(gray_dark_pixels(picture)):
+    for loop in pixel_loops(gray_dark_pixels(image)):
         ring = loop_ring(loop)
         if len(ring) < 3:
             continue
@@ -599,13 +599,13 @@ def too_near(a, b):
     return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 < MIN_DISTANCE_UM ** 2
 
 
-def corner_nails(picture, ends):
-    """Corner nails of the picture in micrometres: its sharp corners that keep the minimum distance (keep_corners).
+def corner_nails(image, ends):
+    """Corner nails of the image in micrometres: its sharp corners that keep the minimum distance (keep_corners).
 
     `ends` are the motif nails. A corner is dropped when it is strictly nearer than MIN_DISTANCE_UM to an end or to an
     earlier kept corner. The outer corners come first, then the hole corners.
     """
-    outer, holes = traced_corners(picture)
+    outer, holes = traced_corners(image)
     kept = []
     for corner in outer + holes:
         if not any(too_near(corner, other) for other in list(ends) + kept):
@@ -613,7 +613,7 @@ def corner_nails(picture, ends):
     return kept
 
 
-def hatching_case(picture):
+def hatching_case(image):
     """Nails and strings of the hatching pattern (R-03, R-04, R-05): the admissible hatching strings and the outline.
 
     The corner nails are layout nails: they block the hatching strings and join the outline, but no hatching part
@@ -622,8 +622,8 @@ def hatching_case(picture):
     theta = math.radians(HATCH_ANGLE_DEG)
     direction = (math.cos(theta), math.sin(theta))
     normal = (-math.sin(theta), math.cos(theta))
-    centre = bounding_centre(picture)
-    min_x, min_y, max_x, max_y = bounding_box([p for cycle in picture["outer"] for p in cycle])
+    centre = bounding_centre(image)
+    min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     corners = [(min_x, min_y), (max_x, min_y), (max_x, max_y), (min_x, max_y)]
     projections = [(x - centre[0]) * normal[0] + (y - centre[1]) * normal[1] for x, y in corners]
     width = max(projections) - min(projections)
@@ -631,10 +631,10 @@ def hatching_case(picture):
     pairs = []
     for k in range(count):
         offset = (k - (count - 1) / 2) * HATCH_STEP_UM
-        pairs.extend(hatching_intervals(picture, centre, direction, normal, offset))
+        pairs.extend(hatching_intervals(image, centre, direction, normal, offset))
     placed = sorted({p for pair in pairs for p in pair})
-    nails = sorted(placed + corner_nails(picture, placed))
-    strings = admissible_strings(pairs, picture, nails) + outline_sides(picture, nails)
+    nails = sorted(placed + corner_nails(image, placed))
+    strings = admissible_strings(pairs, image, nails) + outline_sides(image, nails)
     return nails, strings
 
 
@@ -682,27 +682,27 @@ def lattice_pairs(nails):
     return pairs
 
 
-def lattice_case(picture, shape):
+def lattice_case(image, shape):
     """Nails and admissible strings of a polygonal pattern (R-07, FR-006), with the corner nails of the layout.
 
     The motif nails are the ends of the admissible edges. The corner nails are added to them, then the edges are
     tested again with the layout nails as the blocking nails.
     """
-    nodes = lattice_nodes(shape, bounding_centre(picture))
-    inside = sorted(p for p in nodes if in_shape(p, picture))
-    placed = sorted({p for pair in admissible_strings(lattice_pairs(inside), picture, inside) for p in pair})
-    nails = sorted(placed + corner_nails(picture, placed))
-    return nails, admissible_strings(lattice_pairs(nails), picture, nails)
+    nodes = lattice_nodes(shape, bounding_centre(image))
+    inside = sorted(p for p in nodes if in_shape(p, image))
+    placed = sorted({p for pair in admissible_strings(lattice_pairs(inside), image, inside) for p in pair})
+    nails = sorted(placed + corner_nails(image, placed))
+    return nails, admissible_strings(lattice_pairs(nails), image, nails)
 
 
-def eulerian_case(picture):
+def eulerian_case(image):
     """Nails and strings of the Eulerian path: the sides of the outline cycles (R-08, R-10, FR-007)."""
-    cycles = outline_nails(picture, CONTOUR_SPACING_UM)
+    cycles = outline_nails(image, CONTOUR_SPACING_UM)
     placed = [p for cycle in cycles for p in cycle]
     if len(set(placed)) != len(placed):
         raise VectorError("two outline nails share one position")
     candidates = [pair for cycle in cycles for pair in cycle_sides(cycle)]
-    strings = admissible_strings(candidates, picture, placed)
+    strings = admissible_strings(candidates, image, placed)
     if len(strings) != len(candidates):
         raise VectorError("an outline side is not admissible")
     return placed, strings
@@ -724,24 +724,24 @@ PATTERNS = [
      triangulation_case),
     ("polygonal_squares", "polygonal_patterns", "motif",
      {"shape": "squares", "cell_size_mm": LATTICE_CELL_UM // 1000},
-     lambda picture: lattice_case(picture, "squares")),
+     lambda image: lattice_case(image, "squares")),
     ("polygonal_diamonds", "polygonal_patterns", "motif",
      {"shape": "diamonds", "cell_size_mm": LATTICE_CELL_UM // 1000},
-     lambda picture: lattice_case(picture, "diamonds")),
+     lambda image: lattice_case(image, "diamonds")),
     ("polygonal_honeycomb", "polygonal_patterns", "motif",
      {"shape": "honeycomb", "cell_size_mm": LATTICE_CELL_UM // 1000},
-     lambda picture: lattice_case(picture, "honeycomb")),
+     lambda image: lattice_case(image, "honeycomb")),
     ("eulerian_path", "eulerian_path", "contour", {},
      eulerian_case),
 ]
 
 
-def picture_document(picture):
-    """The outline of a picture in micrometres, with its bounding box."""
-    min_x, min_y, max_x, max_y = bounding_box([p for cycle in picture["outer"] for p in cycle])
+def image_document(image):
+    """The outline of an image in micrometres, with its bounding box."""
+    min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     return {
-        "outer": [[list(p) for p in cycle] for cycle in picture["outer"]],
-        "holes": [[list(p) for p in cycle] for cycle in picture["holes"]],
+        "outer": [[list(p) for p in cycle] for cycle in image["outer"]],
+        "holes": [[list(p) for p in cycle] for cycle in image["holes"]],
         "bounding_box_um": [min_x, min_y, max_x, max_y],
     }
 
@@ -749,13 +749,13 @@ def picture_document(picture):
 def build_document():
     """The whole vector file as a dictionary."""
     cases = []
-    for picture_name, picture in PICTURES.items():
+    for image_name, image in IMAGES.items():
         for slug, token, layout, parameters, builder in PATTERNS:
-            nails, strings = builder(picture)
+            nails, strings = builder(image)
             ordered, index_pairs = index_case(nails, strings)
             case = {
-                "id": "%s-%s" % (slug, picture_name),
-                "picture": picture_name,
+                "id": "%s-%s" % (slug, image_name),
+                "image": image_name,
                 "pattern": token,
                 "parameters": parameters,
                 "layout": layout,
@@ -772,7 +772,7 @@ def build_document():
         "generator": "tools/gen_vector_vectors.py",
         "conventions": {
             "units": "integer micrometres. The parameters are millimetres, as the project stores them",
-            "frame": "the picture coordinates are the layout frame in micrometres",
+            "frame": "the image coordinates are the layout frame in micrometres",
             "nails": "index is the position in the list, which is sorted by (x_um, y_um)",
             "strings": "unordered pairs of nail indices, each pair sorted, the list sorted",
             "admissibility": "spec 010 FR-002 and FR-003 with spec 006 FR-002: distinct nails, centre distance at "
@@ -783,7 +783,7 @@ def build_document():
                         "The strings also hold the outline sides: one string per consecutive pair of the hatching "
                         "and corner nails along each outline cycle (outer first, then holes), the last with the "
                         "first, not tested for admissibility. A string that is both is listed once",
-            "corner_nails": "the sharp corners of the outlines of the picture, traced from its 100 px gray raster "
+            "corner_nails": "the sharp corners of the outlines of the image, traced from its 100 px gray raster "
                             "(threshold 128, arm 4 px, 30 degrees), outer corners first, then hole corners, each "
                             "along its loop. A corner is a nail unless it is strictly nearer than min_distance_um to "
                             "a motif nail or to an earlier kept corner. Corner nails block the strings, are outline "
@@ -804,7 +804,7 @@ def build_document():
             "tolerance_um": TOLERANCE_UM,
             "blocking_margin_um": MARGIN_UM,
         },
-        "pictures": {name: picture_document(picture) for name, picture in PICTURES.items()},
+        "images": {name: image_document(image) for name, image in IMAGES.items()},
         "cases": cases,
     }
 

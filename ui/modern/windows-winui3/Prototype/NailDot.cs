@@ -1,11 +1,11 @@
-// What the pictures of the project draw: a nail of a layout, and the size of a support. Both come from the project
+// What the images of the project draw: a nail of a layout, and the size of a support. Both come from the project
 // (Session/LayoutStore.cs, Session/NailSet.cs); nothing here is sample data.
 using System;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype;
 
-// A nail of a layout as the nail picture draws it: its number and its position in mm from the top left corner of the
+// A nail of a layout as the nail image draws it: its number and its position in mm from the top left corner of the
 // support's box (the layout stores it from the centre of the support).
 internal sealed record NailDot(uint Id, double X, double Y)
 {

@@ -186,7 +186,7 @@ TEST_CASE("fewer than three distinct vertices are refused", "[delaunay][placemen
 }
 
 // Contour mode (ADR 0036): the nails of a solid shape. The shape is given by its closed loops in micrometres and by a
-// membership test (shape_inside), which mesh.cpp builds from the picture; the layout is the square of square_input.
+// membership test (shape_inside), which mesh.cpp builds from the image; the layout is the square of square_input.
 namespace {
 
 // A square of half side half_um micrometres, centred on the origin, in micrometres.

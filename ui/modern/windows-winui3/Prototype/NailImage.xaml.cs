@@ -1,4 +1,4 @@
-// The picture of the workshop: the support with its nails, the current nail and the string (NailPicture.xaml).
+// The image of the workshop: the support with its nails, the current nail and the string (NailImage.xaml).
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
@@ -10,7 +10,7 @@ using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype;
 
-public sealed partial class NailPicture : UserControl
+public sealed partial class NailImage : UserControl
 {
     private const double Side = 240;
 
@@ -18,40 +18,40 @@ public sealed partial class NailPicture : UserControl
     private const double ArcExtraRadius = 5;
 
     public static readonly DependencyProperty SupportProperty =
-        DependencyProperty.Register(nameof(Support), typeof(FrameInfo), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Support), typeof(FrameInfo), typeof(NailImage),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty NailsProperty =
-        DependencyProperty.Register(nameof(Nails), typeof(IReadOnlyList<NailDot>), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Nails), typeof(IReadOnlyList<NailDot>), typeof(NailImage),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty CurrentProperty =
-        DependencyProperty.Register(nameof(Current), typeof(NailDot), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Current), typeof(NailDot), typeof(NailImage),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty PreviousProperty =
-        DependencyProperty.Register(nameof(Previous), typeof(NailDot), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Previous), typeof(NailDot), typeof(NailImage),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty NextProperty =
-        DependencyProperty.Register(nameof(Next), typeof(NailDot), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Next), typeof(NailDot), typeof(NailImage),
             new PropertyMetadata(null, OnChanged));
 
     // 1 shows the whole support; more than 1 zooms on the current nail.
     public static readonly DependencyProperty ZoomProperty =
-        DependencyProperty.Register(nameof(Zoom), typeof(double), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Zoom), typeof(double), typeof(NailImage),
             new PropertyMetadata(1.0, OnChanged));
 
     // The colour of the support ("#rrggbb", as SupportStore keeps it): the fill of its outline. SupportStore.DefaultBackground when it
     // is absent or invalid.
     public static readonly DependencyProperty SupportBackgroundProperty =
-        DependencyProperty.Register(nameof(SupportBackground), typeof(string), typeof(NailPicture),
+        DependencyProperty.Register(nameof(SupportBackground), typeof(string), typeof(NailImage),
             new PropertyMetadata(SupportStore.DefaultBackground, OnChanged));
 
-    // The colour of the current nail, its string and its arc: the red of the picture, which its caption names.
+    // The colour of the current nail, its string and its arc: the red of the image, which its caption names.
     private static readonly Windows.UI.Color CurrentNailColour = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
 
-    public NailPicture()
+    public NailImage()
     {
         InitializeComponent();
         Stage.Clip = new RectangleGeometry { Rect = new Rect(0, 0, Side, Side) };
@@ -104,20 +104,20 @@ public sealed partial class NailPicture : UserControl
 
     private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is NailPicture picture)
-            picture.Render();
+        if (d is NailImage image)
+            image.Render();
     }
 
-    // Draws the picture. The support is fitted in the square as in the previews; a nail is at its position in mm.
+    // Draws the image. The support is fitted in the square as in the previews; a nail is at its position in mm.
     private void Render()
     {
         // The colour of the support, as SupportStore keeps it ("#rrggbb"). The outline of the support is named with it, as the
-        // layout editor names its outline, and has the id of this picture followed by ".support-outline": the two pictures of
+        // layout editor names its outline, and has the id of this image followed by ".support-outline": the two images of
         // the workshop are told apart by it. Set before the early return, as the support colour comes before the current nail.
         string hex = SupportStore.NormaliseColour(SupportBackground) ?? SupportStore.DefaultBackground;
-        string pictureId = AutomationProperties.GetAutomationId(this);
-        if (pictureId.Length != 0)
-            AutomationProperties.SetAutomationId(OutlineShape, pictureId + ".support-outline");
+        string imageId = AutomationProperties.GetAutomationId(this);
+        if (imageId.Length != 0)
+            AutomationProperties.SetAutomationId(OutlineShape, imageId + ".support-outline");
         AutomationProperties.SetName(OutlineShape, "Support outline, solid line, fill " + hex);
 
         if (Stage == null || Support == null || Nails == null || Current == null)
@@ -195,7 +195,7 @@ public sealed partial class NailPicture : UserControl
     }
 
     // The colour the nail dots show on a fill of colour `fill`: the theme colour of secondary text (the fill of the dots in
-    // NailPicture.xaml), with its alpha composed over the fill.
+    // NailImage.xaml), with its alpha composed over the fill.
     private static Windows.UI.Color DotColour(Windows.UI.Color fill)
     {
         Windows.UI.Color text = Application.Current.Resources["TextFillColorSecondaryBrush"] is SolidColorBrush brush

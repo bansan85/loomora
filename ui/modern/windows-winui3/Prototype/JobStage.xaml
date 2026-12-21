@@ -6,15 +6,15 @@
     xmlns:local="using:Loomora.WinUI.Prototype">
 
     <!-- The stage of a job, hosted by the Composition and Compute pages. The frame is the support's shape, centred on the
-         stage. The preview is the picture processed by the backend (rotation, mirror, crop, adjustments); the icon stands
-         for the picture until it is shown. -->
+         stage. The preview is the image processed by the backend (rotation, mirror, crop, adjustments); the icon stands
+         for the image until it is shown. -->
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition x:Name="RailColumn" Width="320" />
         </Grid.ColumnDefinitions>
 
-        <!-- The stage shows the picture under the frame. On the Composition tab (LayoutMode) it is a Tab stop and takes the keys
+        <!-- The stage shows the image under the frame. On the Composition tab (LayoutMode) it is a Tab stop and takes the keys
              of the layout; in the job mode it has no pointer edit (the controls set the edit). -->
         <ContentControl x:Name="StageFocus" Grid.Column="0" Padding="0" BorderThickness="0" Background="Transparent"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="False"
@@ -25,23 +25,23 @@
                 PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
                 PointerWheelChanged="Stage_PointerWheelChanged">
             <!-- The support fill (LayoutMode only): the support's outline filled with its colour (SetSupportColour). It is the first
-                 child, so the picture is drawn over it. -->
+                 child, so the image is drawn over it. -->
             <Path x:Name="SupportFill" Visibility="Collapsed" IsHitTestVisible="False"
                   AutomationProperties.AutomationId="imgedit.support-fill" AutomationProperties.Name="Support fill" />
 
-            <!-- The source picture: the whole picture with the edit (rotation, mirror, adjustments), at the same place in both
+            <!-- The source image: the whole image with the edit (rotation, mirror, adjustments), at the same place in both
                  modes. In the Compute path it is not drawn in the normal view (the result is the fill and the strings): only the
-                 high-resolution view shows the picture, in its place. On the Composition tab it shows over the whole stage, under
-                 the composition picture, and the dim darkens it outside the crop. -->
-            <!-- No background: the picture's box (300 x 225, scaled with the zoom) would show as a faint rectangle around the image. -->
-            <Border x:Name="Picture" Width="300" Height="225"
+                 high-resolution view shows the image, in its place. On the Composition tab it shows over the whole stage, under
+                 the composition image, and the dim darkens it outside the crop. -->
+            <!-- No background: the image's box (300 x 225, scaled with the zoom) would show as a faint rectangle around the image. -->
+            <Border x:Name="ImageBorder" Width="300" Height="225"
                     RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False"
-                    AutomationProperties.Name="Picture preview">
+                    AutomationProperties.Name="Image preview">
                 <Border.RenderTransform>
                     <TransformGroup>
-                        <ScaleTransform x:Name="PictureScale" />
-                        <RotateTransform x:Name="PictureRotate" />
-                        <TranslateTransform x:Name="PictureMove" />
+                        <ScaleTransform x:Name="ImageScale" />
+                        <RotateTransform x:Name="ImageRotate" />
+                        <TranslateTransform x:Name="ImageMove" />
                     </TransformGroup>
                 </Border.RenderTransform>
                 <Grid>
@@ -52,20 +52,20 @@
                 </Grid>
             </Border>
 
-            <!-- The composition picture (LayoutMode only): the target of the composition, drawn in the crop frame; its zoom and
-                 pan are already in it. Collapsed in the Compute path, where the picture is not drawn in the normal view. -->
+            <!-- The composition image (LayoutMode only): the target of the composition, drawn in the crop frame; its zoom and
+                 pan are already in it. Collapsed in the Compute path, where the image is not drawn in the normal view. -->
             <Image x:Name="TargetImage" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"
-                   AutomationProperties.Name="Composition picture" />
+                   AutomationProperties.Name="Composition image" />
 
             <Border x:Name="CropFrame" Width="300" Height="200"
                     IsHitTestVisible="False" AutomationProperties.Name="Crop frame" />
 
-            <!-- The outline of the picture (LayoutMode only): the picture's displayed size at its zoom, moved by its pan. Its
-                 handles scale the picture; the crop frame does not move. Placed by Render. -->
-            <Border x:Name="PictureOutline" Visibility="Collapsed" IsHitTestVisible="False"
-                    AutomationProperties.Name="Picture outline" />
+            <!-- The outline of the image (LayoutMode only): the image's displayed size at its zoom, moved by its pan. Its
+                 handles scale the image; the crop frame does not move. Placed by Render. -->
+            <Border x:Name="ImageOutline" Visibility="Collapsed" IsHitTestVisible="False"
+                    AutomationProperties.Name="Image outline" />
 
-            <!-- The handles of the picture outline (LayoutMode only): a small handle on each corner and each edge middle. The
+            <!-- The handles of the image outline (LayoutMode only): a small handle on each corner and each edge middle. The
                  press that drags them is found by the hit zones of the stage, not by these shapes. -->
             <Path x:Name="GripsPath" Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" StrokeThickness="1"
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Crop grips" />

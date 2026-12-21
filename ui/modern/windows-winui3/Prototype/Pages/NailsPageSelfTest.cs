@@ -1,6 +1,6 @@
 // The checks of the Nails page that need no UI: the enabling of Back on each step of the editor, the icon of each fill, the box
 // of each nailing area shape, the fit of an outline in a thumbnail, the nails of the two fill icons, the default name of a composition, the tabs of the editor, the keys of the Nailing area dropdown,
-// and the threshold of the picture. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+// and the threshold of the image. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -135,19 +135,19 @@ internal static class NailsPageSelfTest
         Expect(failures, !NailsPage.CanGoBack(false, false, NailsPage.Tab.NailingArea), "Back must be disabled when no composition is open");
     }
 
-    // The tabs of the editor are Source, Picture and Nailing area, in this order. Back is off on Source and on for the two other tabs.
+    // The tabs of the editor are Source, Image and Nailing area, in this order. Back is off on Source and on for the two other tabs.
     private static void CheckTabs(List<string> failures)
     {
         NailsPage.Tab[] tabs = Enum.GetValues<NailsPage.Tab>();
-        Expect(failures, tabs.SequenceEqual(new[] { NailsPage.Tab.Source, NailsPage.Tab.Picture, NailsPage.Tab.NailingArea }),
-               "the tabs of the editor must be Source, Picture and Nailing area, in this order");
+        Expect(failures, tabs.SequenceEqual(new[] { NailsPage.Tab.Source, NailsPage.Tab.Image, NailsPage.Tab.NailingArea }),
+               "the tabs of the editor must be Source, Image and Nailing area, in this order");
         Expect(failures, tabs[^1] == NailsPage.Tab.NailingArea, "no tab must come after Nailing area");
         Expect(failures, !NailsPage.CanGoBack(true, false, NailsPage.Tab.Source), "Back must be disabled on the Source tab");
-        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Picture), "Back must be enabled on the Picture tab");
+        Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.Image), "Back must be enabled on the Image tab");
         Expect(failures, NailsPage.CanGoBack(true, false, NailsPage.Tab.NailingArea), "Back must be enabled on the Nailing area tab");
     }
 
-    // The Nailing area dropdown lists New nailing area, then every stored nailing area of the support (no nailing area depends on the picture content, so none is
+    // The Nailing area dropdown lists New nailing area, then every stored nailing area of the support (no nailing area depends on the image content, so none is
     // left out), then the separator, then the eleven shapes. The separator is neither a nailing area nor a shape.
     private static void CheckNailingAreaBoxKeys(List<string> failures)
     {

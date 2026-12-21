@@ -16,7 +16,7 @@ namespace {
 const std::uint32_t kGauss[5] = {1, 4, 6, 4, 1};
 const std::uint32_t kGaussShift = 8;
 
-// Index of a coordinate clamped to 0 .. size - 1: outside the picture, the edge pixel is used.
+// Index of a coordinate clamped to 0 .. size - 1: outside the image, the edge pixel is used.
 std::size_t clamp_index(std::int64_t value, std::uint32_t size) {
     if (value < 0)
         return 0;
@@ -25,12 +25,12 @@ std::size_t clamp_index(std::int64_t value, std::uint32_t size) {
     return static_cast<std::size_t>(value);
 }
 
-// Row-major index of the pixel (x, y) of a picture of the given width.
+// Row-major index of the pixel (x, y) of an image of the given width.
 std::size_t index_of(std::int64_t x, std::int64_t y, std::uint32_t width) {
     return static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x);
 }
 
-// Edge strength of the pixel (x, y), 0 outside the picture (research R6: a neighbour outside counts as 0).
+// Edge strength of the pixel (x, y), 0 outside the image (research R6: a neighbour outside counts as 0).
 std::uint32_t strength_at(const std::vector<std::uint8_t> &strength, std::uint32_t width,
                           std::uint32_t height, std::int64_t x, std::int64_t y) {
     if (x < 0 || y < 0 || x >= static_cast<std::int64_t>(width) || y >= static_cast<std::int64_t>(height))
@@ -89,7 +89,7 @@ Gradients sobel_gradients(const std::vector<std::uint8_t> &blur, std::uint32_t w
     gradients.gy.assign(static_cast<std::size_t>(width) * height, 0);
     for (std::uint32_t y = 0; y < height; ++y) {
         for (std::uint32_t x = 0; x < width; ++x) {
-            // The value of the picture at (x + dx, y + dy), the borders clamped to the edge pixel.
+            // The value of the image at (x + dx, y + dy), the borders clamped to the edge pixel.
             const std::int64_t cx = x;
             const std::int64_t cy = y;
             const std::size_t left = clamp_index(cx - 1, width);

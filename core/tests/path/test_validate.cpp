@@ -24,7 +24,7 @@ namespace {
 // What one project of a case holds: the reference items (fixture), with the changes of the case.
 struct Variant {
     std::uint32_t nails;       // nails of the layout (the fixture places them on a circle of 240 mm)
-    std::uint32_t image_w;     // picture size in pixels; the frame box is 500 mm x 500 mm
+    std::uint32_t image_w;     // image size in pixels; the frame box is 500 mm x 500 mm
     std::uint32_t image_h;
     bool target;               // the image has a target raster (NULL target otherwise: no processed image)
     unsigned spools;           // spools added: 0, 1 or 2
@@ -76,7 +76,7 @@ std::string valid_request(const Built &b) {
     return request_text(b.ids.frame, b.ids.layout, b.ids.image, spools_text(b.spools), "null");
 }
 
-std::string picture_json(const Variant &v) {
+std::string image_json(const Variant &v) {
     const std::string shape = v.image_w == v.image_h ? "square" : "landscape";
     return "{\"name\":\"Gradient\",\"color_mode\":\"color\",\"shape\":\"" + shape +
            "\",\"width_px\":" + uint_text(v.image_w) + ",\"height_px\":" + uint_text(v.image_h) + "}";
@@ -125,11 +125,11 @@ int32_t build_editor(const Variant &v, loomora_editor **out, Built *b) {
     if (rc == 0)
         rc = add_nails(e, b->ids.frame, v.nails, &b->ids.layout);
     if (rc == 0) {
-        const path_reference::Bytes picture = path_reference::make_gradient_png(v.image_w, v.image_h);
+        const path_reference::Bytes image = path_reference::make_gradient_png(v.image_w, v.image_h);
         const path_reference::Bytes thumb =
             path_reference::make_gradient_png(path_reference::kThumbSide, path_reference::kThumbSide);
-        rc = loomora_editor_add_image(e, picture_json(v).c_str(), &picture[0], picture.size(),
-                                      v.target ? &picture[0] : nullptr, v.target ? picture.size() : 0, &thumb[0],
+        rc = loomora_editor_add_image(e, image_json(v).c_str(), &image[0], image.size(),
+                                      v.target ? &image[0] : nullptr, v.target ? image.size() : 0, &thumb[0],
                                       thumb.size(), &b->ids.image);
     }
     for (unsigned i = 0; rc == 0 && i < v.spools; ++i) {
@@ -293,7 +293,7 @@ TEST_CASE("an image whose aspect differs from the frame box is accepted: the job
     CHECK(rc == 0);
     loomora_project_close(p);
 
-    // A portrait picture (0.5 against the square frame box) is accepted too.
+    // A portrait image (0.5 against the square frame box) is accepted too.
     Variant portrait;
     portrait.image_w = 200;
     portrait.image_h = 400;

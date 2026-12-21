@@ -1,5 +1,5 @@
 // The stage of the Nails page (JobStage in LayoutMode): the support outline filled with its colour, the nailing area at its offset, its nails
-// and the picture. A stored nailing area is read from the project (CompositionStage.ReadNailingAreaAsync and ReadNailsAsync). A new nailing area is drawn
+// and the image. A stored nailing area is read from the project (CompositionStage.ReadNailingAreaAsync and ReadNailsAsync). A new nailing area is drawn
 // from the boxes of the Nailing area tab, with the outline of the shape module. The nails of a run replace the stored nails until a choice changes.
 using System;
 using System.Collections.Generic;
@@ -65,8 +65,8 @@ public sealed partial class NailsPage
         return flat == null ? null : CompositionStage.StagePointsOf(flat);
     }
 
-    // Loads the chosen picture on the stage, or removes it. The adjustments of the controls are applied to it.
-    private void ShowPicture()
+    // Loads the chosen image on the stage, or removes it. The adjustments of the controls are applied to it.
+    private void ShowImage()
     {
         if (ChosenImage is ImageItem image)
         {
@@ -75,14 +75,14 @@ public sealed partial class NailsPage
         }
         else
         {
-            Stage.ClearPicture();
+            Stage.ClearImage();
         }
-        ShowPictureControls();
+        ShowImageControls();
     }
 
-    // A saved composition: its geometry and its adjustments are set on the picture, once the canvas of the picture is known
-    // (CompositionStage.ToStage). The picture starts first, so the stage never shows the picture with a geometry of another one.
-    private async Task LoadStoredPictureAsync(CompositionParams stored)
+    // A saved composition: its geometry and its adjustments are set on the image, once the canvas of the image is known
+    // (CompositionStage.ToStage). The image starts first, so the stage never shows the image with a geometry of another one.
+    private async Task LoadStoredImageAsync(CompositionParams stored)
     {
         if (ChosenImage is not ImageItem image)
             return;
@@ -90,7 +90,7 @@ public sealed partial class NailsPage
         if (canvas == null || _compositionId != (int?)stored.Id)
             return;
         Stage.Adjustments = CompositionStage.ToStageAdjustments(stored.Adjustments);
-        Stage.Geometry = CompositionStage.ToStage(stored.Geometry, canvas.Value, Stage.PictureBox);
-        ShowPictureControls();
+        Stage.Geometry = CompositionStage.ToStage(stored.Geometry, canvas.Value, Stage.ImageBoxSize);
+        ShowImageControls();
     }
 }

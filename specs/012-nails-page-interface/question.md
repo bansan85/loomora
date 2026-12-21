@@ -42,7 +42,7 @@ Decided without question (orchestrator):
 - Field of the duplicate and empty-name refusals: `compositions.<id>.name`, as the existing refusals use (T001 answer C).
 - The name rule reads the candidate text given to `loomora_jobs_validate`. The UI passes the whole compute.json, so the duplicate check covers all compositions of the project. The sentence in T006 that says "the compute.json of the editor" is corrected accordingly (T001 answer E).
 - Fit key: an optional key of the placement parameters JSON, not a new member of `loomora_placement_input` (T001 answer 1). It keeps old callers working.
-- Nails Size slider: writes `geometry.zoom` and the crop from the same edit, because the picture build ignores the zoom (T001 answer 3). Given to T007.
+- Nails Size slider: writes `geometry.zoom` and the crop from the same edit, because the image build ignores the zoom (T001 answer 3). Given to T007.
 - `Unavailable.cs` gets the CSV row (Q3, option A).
 - The name unit and the code of Q5 and Q6 apply to the other files too. T006 changes `core/tests/jobs/test_jobs.cpp` (the test named in Q6). T009 changes the name line of `tools/gen_field_matrix.py` (lines 188 and 189, `maxBytes` becomes characters) before it regenerates `field_matrix.json`, because the generator still declares bytes (T002 report).
 - The UI passes the nailing area to placement as the `shape` member of the parameters JSON, not as a resolved polyline. `loomora_shape_resolve` is y down, the placement frame is y up (T002 report). Given to T007.
@@ -58,7 +58,7 @@ Decided without question (orchestrator):
   - Taken: A (no answer).
 
 - [ ] Q8 (iteration 1, T003): The disabled entries of the shape and fill lists (CSV coordinates, Motif and Grid following the contours on a photograph) and their reasons cannot be tested by the runner, because dropdown entries have no automation id. How should the page expose them? Why it matters: SC-004 and FR-017 require each disabled control to show its reason.
-  - A (Recommended): give each shape, fill and picture entry its own automation id, so the runner checks the disabled state and the reason text.
+  - A (Recommended): give each shape, fill and image entry its own automation id, so the runner checks the disabled state and the reason text.
   - B: keep these checks as owner checks in `quickstart.md`, as T003 does now.
   - C: add runner support for finding disabled combo items by their accessible name.
   - Taken: A (no answer). T007 must set the automation ids on the items of the three lists.
@@ -69,13 +69,13 @@ Decided without question (orchestrator):
   - C: remove the extra ids from the tests, and check their behaviour by name only.
   - Taken: A (no answer).
 
-- [ ] Q10 (iteration 2, T005): The circular fit writes "no picture" as luma 255, but density reads `rho = (1 - s) + s * darkness`, so a masked pixel still gets density and the outer nails are still placed there. `test_circular_fit_masks_outside_ellipse` will fail. Who makes the outside of the ellipse produce no nails? Why it matters: the spec says the pixels outside the ellipse count as no picture (research R4), and the test requires it.
-  - A (Recommended): iteration 3, T009 step 4 (its owner rule: fix the failures in `core/src/placement/`) adds a no-picture plane to `Raster`, and makes `density.cpp`, `edges.cpp` and `singular.cpp` read it. The failing test drives the change.
+- [ ] Q10 (iteration 2, T005): The circular fit writes "no image" as luma 255, but density reads `rho = (1 - s) + s * darkness`, so a masked pixel still gets density and the outer nails are still placed there. `test_circular_fit_masks_outside_ellipse` will fail. Who makes the outside of the ellipse produce no nails? Why it matters: the spec says the pixels outside the ellipse count as no image (research R4), and the test requires it.
+  - A (Recommended): iteration 3, T009 step 4 (its owner rule: fix the failures in `core/src/placement/`) adds a no-image plane to `Raster`, and makes `density.cpp`, `edges.cpp` and `singular.cpp` read it. The failing test drives the change.
   - B: after placement, remove the nails whose centre lies outside the ellipse. This is smaller, but the density is then wasted outside the disc and the count of nails falls.
   - C: clip the stage in the UI only. This breaks constitution II (no rule in the UI), so it is listed only to show that it was rejected.
   - Taken: A (no answer). T009 receives this in its step 4.
 
-- [ ] Q11 (iteration 2, T005): `run_motif` and `read_motif_request` do not read the `fit` key, so a circular fit on a motif request is ignored. Should the motif path honour it? Why it matters: the crop to the support is a picture setting, and the motif fill is offered on the same page.
+- [ ] Q11 (iteration 2, T005): `run_motif` and `read_motif_request` do not read the `fit` key, so a circular fit on a motif request is ignored. Should the motif path honour it? Why it matters: the crop to the support is an image setting, and the motif fill is offered on the same page.
   - A (Recommended): yes, in iteration 3 T009 step 4, the motif path reads `fit` through the same parser, and uses the same mask.
   - B: refuse a `fit` key on a motif request with a field refusal, and let the UI disable the circular option for the motif fill.
   - C: leave it ignored and record it as a known gap.
@@ -151,7 +151,7 @@ Decided for T011 (orchestrator): the three spec 005 texts that still scope the n
   - C: mark both scenarios as known flaky. Not allowed: the owner asked for green.
   - Taken: A (no answer).
 
-- Decided from the T009 continuation report (orchestrator): F5 keeps the core reason "a fill needs a picture" and the page writes "needs a picture" when no picture is chosen, otherwise the native "needs solid shapes". The seven new radio ids are added to `contracts/nails-page.md` section 2 and to `tests/ui/automation-ids.md`. The build writes deliverable records into the docs submodule of the worktree (`validation/deliverables/`); they are not committed, as CLAUDE.md requires for evidence, and go with the worktree.
+- Decided from the T009 continuation report (orchestrator): F5 keeps the core reason "a fill needs an image" and the page writes "needs an image" when no image is chosen, otherwise the native "needs solid shapes". The seven new radio ids are added to `contracts/nails-page.md` section 2 and to `tests/ui/automation-ids.md`. The build writes deliverable records into the docs submodule of the worktree (`validation/deliverables/`); they are not committed, as CLAUDE.md requires for evidence, and go with the worktree.
 
 - [ ] Q23 (iteration 3, T009c): `nails-name-rename-delete` still fails in every run, at steps 27, 37 and 44: `expect nails.composition-list contains "<name>"` reads "" because the list has no selected item. The page clears the selection after each list refresh, and `UiTest/Peers.cs` reads only the selected item of a selection list. Which change fixes it? Why it matters: the scenario covers the rename and delete of FR-024 and the list after a save, and the check itself is right.
   - A (Recommended, taken): the runner reads the row texts of a selection list that has no selection, as it already does for plain lists. Reads with a selection keep their meaning. Then run the scenario four times, and the whole battery, to check that the other scenarios that read lists still pass.
@@ -165,5 +165,5 @@ Decided for T011 (orchestrator): the three spec 005 texts that still scope the n
   - C: record it as a known failure that predates spec 012, and leave the suite red. Not allowed: the owner asked for green.
   - Taken: A (no answer). Sent to a continuation of T009.
 
-Known, reported without a question: the `std` check is skipped on this host (no g++). The Motif notice reads "Motif a fill needs a picture.", which must become a clear sentence, for example "Fill set to Outline. Motif needs a picture." (FR-019).
+Known, reported without a question: the `std` check is skipped on this host (no g++). The Motif notice reads "Motif a fill needs an image.", which must become a clear sentence, for example "Fill set to Outline. Motif needs an image." (FR-019).
 - Also from T010, recorded as a known gap, not a question: `compute.schema.json` and `tools/check_loomora.py` do not constrain `layouts.<id>.shape.shape` to the eleven tokens. The core and the UI enforce them. Format change, for the format review at the end.

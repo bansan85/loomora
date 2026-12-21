@@ -543,8 +543,8 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
 
 namespace {
 
-// One composition object (compute-json.md) on the support, layout and picture of `ids`, with the brightness
-// adjustment. The geometry is the whole picture, unrotated and unzoomed. The position is not a member of the
+// One composition object (compute-json.md) on the support, layout and image of `ids`, with the brightness
+// adjustment. The geometry is the whole image, unrotated and unzoomed. The position is not a member of the
 // composition: it is the offset of the layout. The name is made of the brightness, so that two compositions of one
 // project have distinct names (FR-018).
 std::string composition_object(const path_reference::Ids &ids, int brightness) {
@@ -636,12 +636,12 @@ bool save_and_open(loomora_editor *editor, const std::string &path, loomora_proj
 }
 
 // The members frame, layout and image of a request, as text ending with a comma.
-std::string picture_members(uint32_t frame, uint32_t layout, uint32_t image) {
+std::string image_members(uint32_t frame, uint32_t layout, uint32_t image) {
     return "\"frame\":" + path_reference::uint_text(frame) + ",\"layout\":" + path_reference::uint_text(layout) +
            ",\"image\":" + path_reference::uint_text(image) + ",";
 }
 
-// A request that names composition `composition`, with the members `members` ("" or picture_members) before it. The
+// A request that names composition `composition`, with the members `members` ("" or image_members) before it. The
 // page parameters are those of request_json, so that a request differs from the plain one only by its composition.
 std::string composition_request(const path_reference::Ids &ids, const std::string &members, uint32_t composition,
                                 unsigned line_count) {
@@ -694,8 +694,9 @@ double final_error_of(const loomora_path_job *job) {
 
 } // namespace
 
-TEST_CASE("composition request: the composition alone gives the job of its support, layout and picture",
-          "[path][composition]") {
+TEST_CASE(
+    "composition request: the composition alone gives the job of its support, layout and image",
+    "[path][composition]") {
     fstest::ScratchDir dir("path-composition-request");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
@@ -720,7 +721,8 @@ TEST_CASE("composition request: the composition alone gives the job of its suppo
     loomora_project_close(project);
 }
 
-TEST_CASE("composition request: a frame, layout or picture that disagrees with the composition is refused with field "
+TEST_CASE("composition request: a frame, layout or image that disagrees with the composition is "
+          "refused with field "
           "composition",
           "[path][composition]") {
     fstest::ScratchDir dir("path-composition-disagree");
@@ -729,7 +731,7 @@ TEST_CASE("composition request: a frame, layout or picture that disagrees with t
     REQUIRE(new_editor(&editor, &ids) == 0);
     uint32_t second_layout = 0;
     REQUIRE(add_second_layout(editor, ids, &second_layout) == 0);
-    // A second set of items (a frame, a layout, a picture, a spool): each one exists, but is not the composition's.
+    // A second set of items (a frame, a layout, an image, a spool): each one exists, but is not the composition's.
     path_reference::Ids other;
     REQUIRE(path_reference::add_items(editor, path_reference::kSmallNailCount, &other) == 0);
     REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
@@ -737,25 +739,30 @@ TEST_CASE("composition request: a frame, layout or picture that disagrees with t
     REQUIRE(save_and_open(editor, dir.file("disagree.loomora"), &project));
     loomora_editor_close(editor);
 
-    // The ids that agree with the composition are accepted (the picture rule of the request is met).
+    // The ids that agree with the composition are accepted (the image rule of the request is met).
     std::string message;
-    CHECK(validate_of(project, composition_request(ids, picture_members(ids.frame, ids.layout, ids.image), 1, 10),
-                      &message) == 0);
+    CHECK(validate_of(
+              project,
+              composition_request(ids, image_members(ids.frame, ids.layout, ids.image), 1, 10),
+              &message) == 0);
 
-    expect_composition_refusal(project,
-                               composition_request(ids, picture_members(other.frame, other.layout, ids.image), 1, 10),
-                               "frame");
-    expect_composition_refusal(project,
-                               composition_request(ids, picture_members(ids.frame, second_layout, ids.image), 1, 10),
-                               "layout");
-    expect_composition_refusal(project,
-                               composition_request(ids, picture_members(ids.frame, ids.layout, other.image), 1, 10),
-                               "image");
+    expect_composition_refusal(
+        project,
+        composition_request(ids, image_members(other.frame, other.layout, ids.image), 1, 10),
+        "frame");
+    expect_composition_refusal(
+        project,
+        composition_request(ids, image_members(ids.frame, second_layout, ids.image), 1, 10),
+        "layout");
+    expect_composition_refusal(
+        project, composition_request(ids, image_members(ids.frame, ids.layout, other.image), 1, 10),
+        "image");
 
     loomora_project_close(project);
 }
 
-TEST_CASE("composition request: the adjustments of the composition are applied to the job, not those of the picture",
+TEST_CASE("composition request: the adjustments of the composition are applied to the job, not "
+          "those of the image",
           "[path][composition]") {
     fstest::ScratchDir dir("path-composition-adjustments");
     loomora_editor *editor = nullptr;
@@ -766,7 +773,7 @@ TEST_CASE("composition request: the adjustments of the composition are applied t
     REQUIRE(save_and_open(editor, dir.file("adjustments.loomora"), &project));
     loomora_editor_close(editor);
 
-    // The plain request reads the adjustments of the picture (brightness 0); the composition brightens the target
+    // The plain request reads the adjustments of the image (brightness 0); the composition brightens the target
     // by 60.
     loomora_path_job *plain = nullptr;
     loomora_path_job *brightened = nullptr;
@@ -791,7 +798,7 @@ TEST_CASE("composition target: a free crop of any proportions is accepted and th
     REQUIRE(save_and_open(editor, dir.file("proportions.loomora"), &project));
     loomora_editor_close(editor);
 
-    // The crop of a free composition on a portrait picture: 306 by 458 pixels, on the square support. Neither the
+    // The crop of a free composition on a portrait image: 306 by 458 pixels, on the square support. Neither the
     // validation nor the job refuses it: the part that fits the support is taken (frame_window).
     const std::vector<std::uint8_t> portrait = gradient_rgba(306, 458);
     const std::string request = composition_request(ids, "", 1, 10);
@@ -1083,7 +1090,7 @@ TEST_CASE("path job: a transparency member of the request is not read", "[path]"
 
 TEST_CASE("the error counts only the pixels inside the nail outline", "[path]") {
     // The frame is 500 mm square and the nails lie on a 200 mm circle, so the corners of the frame cannot be reached.
-    // The picture is white, with black corners only: no string is needed inside the nails, and the corners must not
+    // The image is white, with black corners only: no string is needed inside the nails, and the corners must not
     // count in the error.
     fstest::ScratchDir dir("path-api-outline");
     path_reference::Ids ids;
@@ -1124,7 +1131,8 @@ std::string vector_composition_request(const path_reference::Ids &ids) {
     return request;
 }
 
-TEST_CASE("vector request: the solid-shapes type is read from the picture of the composition", "[path][composition]") {
+TEST_CASE("vector request: the solid-shapes type is read from the image of the composition",
+          "[path][composition]") {
     // ADR 0037: the type is in images.<id>.adjustments.type. The composition's adjustments have no type member.
     fstest::ScratchDir dir("path-vector-composition-type");
     loomora_editor *editor = nullptr;
@@ -1142,7 +1150,7 @@ TEST_CASE("vector request: the solid-shapes type is read from the picture of the
         CHECK(message.find("not solid shapes") != std::string::npos);
         loomora_project_close(project);
     }
-    SECTION("a solid-shapes picture is not refused with not_solid_shapes") {
+    SECTION("a solid-shapes image is not refused with not_solid_shapes") {
         compute.replace(compute.find(photograph), photograph.size(), "\"type\":\"solid_shapes\"");
         REQUIRE(store_compute(editor, compute) == 0);
         loomora_project *project = nullptr;

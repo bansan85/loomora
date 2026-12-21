@@ -2,7 +2,7 @@
 // contrast, gamma, blur, grayscale, threshold, inversion), _crop_rotate (crop, rotation, flips),
 // _thumbnail and _detect, on RGBA8 buffers through the public C API. The expected pixels come from
 // tools/gen_image_vectors.py (image_vectors.hpp), an independent model of the definitions of
-// core/include/loomora_image.h. The picture with EXIF orientation 6 of T049 belongs to the decoding
+// core/include/loomora_image.h. The image with EXIF orientation 6 of T049 belongs to the decoding
 // of the UI (T058): the backend receives decoded, upright buffers and never reads metadata, so it
 // is not tested here.
 #include <catch2/catch.hpp>
@@ -30,10 +30,10 @@ struct Pic {
 
 int hex_value(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
 
-Pic picture(const char *name) {
-    const std::size_t count = sizeof(image_vectors::kPictures) / sizeof(image_vectors::kPictures[0]);
+Pic image(const char *name) {
+    const std::size_t count = sizeof(image_vectors::kImages) / sizeof(image_vectors::kImages[0]);
     for (std::size_t i = 0; i < count; ++i) {
-        const image_vectors::Picture &p = image_vectors::kPictures[i];
+        const image_vectors::Image &p = image_vectors::kImages[i];
         if (std::strcmp(p.name, name) != 0)
             continue;
         Pic pic;
@@ -46,11 +46,11 @@ Pic picture(const char *name) {
             pic.px[k] = static_cast<std::uint8_t>(hex_value(p.hex[2 * k]) * 16 + hex_value(p.hex[2 * k + 1]));
         return pic;
     }
-    FAIL("no picture named " << name);
+    FAIL("no image named " << name);
     return Pic();
 }
 
-// Compares two pictures: the size, alpha exactly and the colour channels within `tolerance` levels.
+// Compares two images: the size, alpha exactly and the colour channels within `tolerance` levels.
 void check_same(const Pic &got, const Pic &want, int tolerance, const char *what) {
     INFO(what);
     REQUIRE(got.width == want.width);
@@ -130,9 +130,9 @@ int run_adjust_vectors(const char *const *prefixes) {
             wanted = wanted || starts_with(c.name, *p);
         if (!wanted)
             continue;
-        const Pic in = picture(c.input);
+        const Pic in = image(c.input);
         const Pic got = run_adjust(in, c.brightness, c.contrast, c.gamma, c.blur, c.threshold, c.flags);
-        check_same(got, picture(c.expected), c.tolerance, c.name);
+        check_same(got, image(c.expected), c.tolerance, c.name);
         ++ran;
     }
     return ran;
@@ -148,15 +148,15 @@ int run_crop_vectors(const char *const *prefixes) {
             wanted = wanted || starts_with(c.name, *p);
         if (!wanted)
             continue;
-        const Pic got = run_crop(picture(c.input), static_cast<unsigned>(c.flags), c.rotation, c.crop_x, c.crop_y,
+        const Pic got = run_crop(image(c.input), static_cast<unsigned>(c.flags), c.rotation, c.crop_x, c.crop_y,
                                  c.crop_width, c.crop_height);
-        check_same(got, picture(c.expected), 0, c.name);
+        check_same(got, image(c.expected), 0, c.name);
         ++ran;
     }
     return ran;
 }
 
-// A picture filled by a function of the pixel.
+// An image filled by a function of the pixel.
 Pic solid(int w, int h, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) {
     Pic pic;
     pic.width = w;
@@ -213,14 +213,14 @@ TEST_CASE("image_ops.blur_impulse_spreads_to_its_box", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.blur_maximum_flat", "[image_ops]") {
-    // A blur of 100 (box radii near 100) keeps a flat picture as it is.
+    // A blur of 100 (box radii near 100) keeps a flat image as it is.
     const Pic in = solid(5, 4, 200, 100, 50, 255);
     const Pic got = run_adjust(in, 0, 0, 1, 100, 128, 0);
     CHECK(got.px == in.px);
 }
 
 TEST_CASE("image_ops.blur_maximum_narrow", "[image_ops]") {
-    // The box radii exceed the picture: edge pixels repeat, so a flat picture stays flat.
+    // The box radii exceed the image: edge pixels repeat, so a flat image stays flat.
     const Pic in = solid(3, 2, 200, 100, 50, 255);
     const Pic got = run_adjust(in, 0, 0, 1, 100, 128, 0);
     CHECK(got.px == in.px);
@@ -256,13 +256,13 @@ TEST_CASE("image_ops.adjust_combined", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.crop_rectangular", "[image_ops]") {
-    const char *const prefixes[] = {"rectangular crop", "crop beyond", "whole picture", nullptr};
+    const char *const prefixes[] = {"rectangular crop", "crop beyond", "whole image", nullptr};
     CHECK(run_crop_vectors(prefixes) == 4);
 }
 
 TEST_CASE("image_ops.crop_rotate refuses flag 4, which is not a known flag", "[image_ops]") {
     // Flag value 4 is refused, and nothing is written.
-    const Pic a = picture("a 4x3");
+    const Pic a = image("a 4x3");
     Bytes out(48, 0x5A);
     int ow = 0;
     int oh = 0;
@@ -284,7 +284,7 @@ TEST_CASE("image_ops.flip", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.rotate_geometry", "[image_ops]") {
-    // The canvas of a rotation, and a quarter turn of a known 2 x 1 picture: [A B] turns clockwise into [A / B].
+    // The canvas of a rotation, and a quarter turn of a known 2 x 1 image: [A B] turns clockwise into [A / B].
     Pic p;
     p.width = 2;
     p.height = 1;
@@ -303,13 +303,13 @@ TEST_CASE("image_ops.rotate_geometry", "[image_ops]") {
     CHECK(s.height == 4);
 }
 
-// The EXIF orientation of a picture is applied by the UI before the backend sees the pixels (the backend decodes no
-// JPEG or PNG). A file marked orientation 6 stores its pixels sideways: the displayed picture is the stored one turned
-// a quarter turn clockwise. The stored picture is generated (tools/gen_image_vectors.py), 32 x 16: a white top half, a
-// black bottom half and a red marker at the top-left corner; the upright pictures are the reference vectors written
+// The EXIF orientation of an image is applied by the UI before the backend sees the pixels (the backend decodes no
+// JPEG or PNG). A file marked orientation 6 stores its pixels sideways: the displayed image is the stored one turned
+// a quarter turn clockwise. The stored image is generated (tools/gen_image_vectors.py), 32 x 16: a white top half, a
+// black bottom half and a red marker at the top-left corner; the upright images are the reference vectors written
 // from the definition of each tag value.
 TEST_CASE("image_ops.exif_orientation_6", "[image_ops]") {
-    const Pic stored = picture("exif stored 32x16");
+    const Pic stored = image("exif stored 32x16");
     REQUIRE(stored.width == 32);
     REQUIRE(stored.height == 16);
     // The stored pixels, before the correction: the top half is white, the bottom half black.
@@ -322,7 +322,7 @@ TEST_CASE("image_ops.exif_orientation_6", "[image_ops]") {
     // Turned clockwise, the top half becomes the right half: the left half is black, the right half white.
     CHECK(upright.px[(20 * 16 + 3) * 4] == 0);
     CHECK(upright.px[(20 * 16 + 12) * 4] == 255);
-    check_same(upright, picture("expected exif 6"), 0, "orientation 6");
+    check_same(upright, image("expected exif 6"), 0, "orientation 6");
 }
 
 // The eight values of the tag as a flip then a quarter-turn multiple, the two operations of
@@ -343,13 +343,13 @@ TEST_CASE("image_ops.exif_orientation_all", "[image_ops]") {
         {"expected exif 7", LOOMORA_IMAGE_FLIP_H, 90},
         {"expected exif 8", 0, 270},
     };
-    const Pic stored = picture("exif stored 32x16");
+    const Pic stored = image("exif stored 32x16");
     for (std::size_t i = 0; i < sizeof(table) / sizeof(table[0]); ++i) {
         const Pic got = run_crop(stored, table[i].flags, table[i].rotation, 0, 0, 0, 0);
         const bool turned = i >= 4; // the values 5 to 8 swap the width and the height
         CHECK(got.width == (turned ? 16 : 32));
         CHECK(got.height == (turned ? 32 : 16));
-        check_same(got, picture(table[i].expected), 0, table[i].expected);
+        check_same(got, image(table[i].expected), 0, table[i].expected);
     }
 }
 
@@ -358,13 +358,13 @@ TEST_CASE("image_ops.thumbnail_vectors", "[image_ops]") {
     REQUIRE(count == 7);
     for (std::size_t i = 0; i < count; ++i) {
         const image_vectors::ThumbnailCase &c = image_vectors::kThumbnailCases[i];
-        check_same(run_thumbnail(picture(c.input), c.max_side), picture(c.expected), 0, c.name);
+        check_same(run_thumbnail(image(c.input), c.max_side), image(c.expected), 0, c.name);
     }
 }
 
 TEST_CASE("image_ops.thumbnail_within_256", "[image_ops]") {
-    // Within 256 x 256, the longest side exactly 256, the aspect ratio kept to half a pixel, a uniform picture
-    // stays uniform, and a picture that already fits is not enlarged.
+    // Within 256 x 256, the longest side exactly 256, the aspect ratio kept to half a pixel, a uniform image
+    // stays uniform, and an image that already fits is not enlarged.
     const int sizes[][2] = {{600, 300}, {300, 1000}, {257, 256}, {256, 256}, {2000, 1500}, {1000, 3}, {3, 1000},
                             {1, 1}, {255, 100}, {100, 255}, {4096, 4096}};
     for (std::size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
@@ -398,13 +398,13 @@ TEST_CASE("image_ops.thumbnail_within_256", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.detect", "[image_ops]") {
-    // Type (solid shapes or photograph) and suggested mode (gray or colour) on the fixed pictures.
+    // Type (solid shapes or photograph) and suggested mode (gray or colour) on the fixed images.
     const std::size_t count = sizeof(image_vectors::kDetectCases) / sizeof(image_vectors::kDetectCases[0]);
     REQUIRE(count == 15);
     for (std::size_t i = 0; i < count; ++i) {
         const image_vectors::DetectCase &c = image_vectors::kDetectCases[i];
         INFO(c.name);
-        const Pic in = picture(c.input);
+        const Pic in = image(c.input);
         int32_t type = -1;
         int32_t mode = -1;
         REQUIRE(loomora_image_detect(&in.px[0], in.width, in.height, &type, &mode) == 0);
@@ -415,13 +415,13 @@ TEST_CASE("image_ops.detect", "[image_ops]") {
     CHECK(LOOMORA_IMAGE_TYPE_PHOTOGRAPH == 2);
     CHECK(LOOMORA_IMAGE_MODE_GRAY == 1);
     CHECK(LOOMORA_IMAGE_MODE_COLOR == 2);
-    const Pic in = picture("detect checker");
+    const Pic in = image("detect checker");
     CHECK(loomora_image_detect(&in.px[0], in.width, in.height, nullptr, nullptr) == 0);
 }
 
 TEST_CASE("image_ops.deterministic", "[image_ops]") {
     // Twice the same input gives the same bytes, whatever the output and scratch buffers held before.
-    const Pic noise = picture("noise 16x16");
+    const Pic noise = image("noise 16x16");
     const Pic a1 = run_adjust(noise, 10, 20, 1.5, 1.7, 100, LOOMORA_IMAGE_ADJ_GRAYSCALE | LOOMORA_IMAGE_ADJ_INVERT);
     Bytes input = noise.px;
     Bytes out(noise.px.size(), 0x00);
@@ -442,7 +442,7 @@ TEST_CASE("image_ops.deterministic", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.buffer_convention", "[image_ops]") {
-    const Pic a = picture("a 4x3");
+    const Pic a = image("a 4x3");
     const int64_t n = 48;
     Bytes out(64, 0x5A);
     Bytes scratch(48, 0);

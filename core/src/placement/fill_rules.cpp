@@ -8,24 +8,24 @@ bool fill_is_dependent(FillKind fill) {
            fill == FillKind::kMeshContours;
 }
 
-bool fill_allowed(PictureKind picture, FillKind fill) {
+bool fill_allowed(ImageKind image, FillKind fill) {
     if (!fill_is_dependent(fill))
         return true;
-    switch (picture) {
-    case PictureKind::kSolidShapes:
+    switch (image) {
+    case ImageKind::kSolidShapes:
         return true;
-    case PictureKind::kPhotograph:
+    case ImageKind::kPhotograph:
         return fill == FillKind::kEdge || fill == FillKind::kDensity;
-    case PictureKind::kNone:
+    case ImageKind::kNone:
         return false;
     }
     return false;
 }
 
-const char *fill_refusal_reason(PictureKind picture, FillKind fill) {
-    if (fill_allowed(picture, fill))
+const char *fill_refusal_reason(ImageKind image, FillKind fill) {
+    if (fill_allowed(image, fill))
         return nullptr;
-    return picture == PictureKind::kNone ? "a fill needs a picture" : "needs solid shapes";
+    return image == ImageKind::kNone ? "a fill needs an image" : "needs solid shapes";
 }
 
 } // namespace placement

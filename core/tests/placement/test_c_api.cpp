@@ -94,7 +94,7 @@ std::string edge_method(const std::string &detector, const std::string &low, con
            high + "}";
 }
 
-// A valid block for `placement`: 100 nails, a 2 mm minimum distance, the picture of the layout when
+// A valid block for `placement`: 100 nails, a 2 mm minimum distance, the image of the layout when
 // the placement needs one. The nailing areas are those the rules accept for the placement.
 Spec spec_for(const Fixture &f, const std::string &placement) {
     Spec s;
@@ -122,9 +122,9 @@ std::string render(const Spec &s) {
     if (s.image)
         json += ",\"image\":7";
     json += ",\"placement\":\"" + s.placement + "\"";
-    // The picture of the fixture is flat, so it is a Solid shapes picture (spec 008, FR-002).
+    // The image of the fixture is flat, so it is a Solid shapes image (spec 008, FR-002).
     if (s.placement == "edge")
-        json += ",\"picture_type\":\"solid_shapes\"";
+        json += ",\"image_type\":\"solid_shapes\"";
     json += ",\"targets\":{" + s.targets + "}";
     if (!s.method.empty())
         json += "," + s.method;
@@ -175,19 +175,19 @@ struct Call {
     }
 };
 
-// A picture of w by h pixels: its luminance raster, row 0 at the top.
-void with_picture(Call &c, uint32_t w, uint32_t h) {
+// An image of w by h pixels: its luminance raster, row 0 at the top.
+void with_image(Call &c, uint32_t w, uint32_t h) {
     c.gray_width = w;
     c.gray_height = h;
     c.gray.assign(static_cast<size_t>(w) * h, 128);
 }
 
-// The call of a spec: the picture is given for every placement but the outline.
+// The call of a spec: the image is given for every placement but the outline.
 Call call_of(const Spec &s) {
     Call c;
     c.json = render(s);
     if (s.placement != "outline")
-        with_picture(c, 4, 4);
+        with_image(c, 4, 4);
     return c;
 }
 
@@ -241,7 +241,7 @@ std::string report_text(const loomora_placement *h) {
 
 // The report is consistent with the handle: requested is the count asked, placed the number of nails read,
 // and the reason is full_reason exactly when nothing was missing ("none", or "no_detail" for a density run on
-// a flat picture, R7).
+// a flat image, R7).
 void expect_report(const loomora_placement *h, uint32_t requested, const char *full_reason = "none") {
     rapidjson::Document doc;
     doc.Parse(report_text(h).c_str());
@@ -296,7 +296,7 @@ placement::Result line_result() {
 
 } // namespace
 
-TEST_CASE("placement run: each placement with its picture gives a handle", "[placement][c_api]") {
+TEST_CASE("placement run: each placement with its image gives a handle", "[placement][c_api]") {
     Fixture f;
     const char *placements[] = {"outline", "edge", "density", "mesh"};
     for (size_t i = 0; i < 4; ++i) {
@@ -307,14 +307,14 @@ TEST_CASE("placement run: each placement with its picture gives a handle", "[pla
         REQUIRE(o.handle != NULL);
         REQUIRE(probe.calls >= 1);
         REQUIRE(probe.total == 100u);
-        // The picture of the fixture is flat: a density run gives no_detail (R7), the others none.
+        // The image of the fixture is flat: a density run gives no_detail (R7), the others none.
         expect_report(o.handle, 100, std::string(placements[i]) == "density" ? "no_detail" : "none");
         loomora_placement_free(o.handle);
     }
 }
 
-TEST_CASE("placement run: a picture-dependent fill writes no layout to the editor", "[placement][c_api]") {
-    // FR-009: the nails of a picture-dependent fill belong to its composition, so a run stores
+TEST_CASE("placement run: an image-dependent fill writes no layout to the editor", "[placement][c_api]") {
+    // FR-009: the nails of an image-dependent fill belong to its composition, so a run stores
     // nothing in a nailing area.
     Fixture f;
     const char *placements[] = {"edge", "density", "mesh"};
@@ -363,10 +363,10 @@ TEST_CASE("nails import: an imported file is stored as a nailing area with fixed
     REQUIRE(found);
 }
 
-TEST_CASE("placement run: edge and density without a picture are refused with field image",
+TEST_CASE("placement run: edge and density without an image are refused with field image",
           "[placement][c_api]") {
-    // A mesh without contours is the nailing-area-only grid and needs no picture
-    // (test_grid_without_picture.cpp).
+    // A mesh without contours is the nailing-area-only grid and needs no image
+    // (test_grid_without_image.cpp).
     Fixture f;
     const char *placements[] = {"edge", "density"};
     for (size_t i = 0; i < 2; ++i) {
@@ -891,13 +891,13 @@ TEST_CASE("placement read: a NULL handle is refused and free accepts NULL", "[pl
 
 namespace {
 
-int32_t check_call(const loomora_editor *e, const std::string &json, int32_t has_picture, std::string &field,
+int32_t check_call(const loomora_editor *e, const std::string &json, int32_t has_image, std::string &field,
                    std::string &message) {
     char f[128];
     char m[256];
     f[0] = '\0';
     m[0] = '\0';
-    const int32_t rc = loomora_placement_check(e, json.c_str(), has_picture, f, sizeof f, m, sizeof m);
+    const int32_t rc = loomora_placement_check(e, json.c_str(), has_image, f, sizeof f, m, sizeof m);
     field = f;
     message = m;
     return rc;
@@ -936,7 +936,7 @@ TEST_CASE("check: min_distance_mm 0 is refused with min_distance_mm", "[placemen
     REQUIRE(field == "min_distance_mm");
 }
 
-TEST_CASE("check: has_picture 0 with edge or density is refused with image", "[placement][c_api][check]") {
+TEST_CASE("check: has_image 0 with edge or density is refused with image", "[placement][c_api][check]") {
     Fixture f;
     std::string field;
     std::string message;
@@ -948,8 +948,8 @@ TEST_CASE("check: has_picture 0 with edge or density is refused with image", "[p
         REQUIRE(field == "image");
     }
     REQUIRE(check_call(f.editor, render(spec_for(f, "outline")), 0, field, message) == 0);
-    // A mesh without contours is the nailing-area-only grid and needs no picture
-    // (test_grid_without_picture.cpp).
+    // A mesh without contours is the nailing-area-only grid and needs no image
+    // (test_grid_without_image.cpp).
     REQUIRE(check_call(f.editor, render(spec_for(f, "mesh")), 0, field, message) == 0);
 }
 
@@ -1224,14 +1224,14 @@ TEST_CASE("validate: refuses what the run refuses before its computation, with t
     no_distance.min_distance = "0";
     expect_refused_alike(f.editor, call_of(no_distance), "min_distance_mm");
 
-    Call no_picture = call_of(spec_for(f, "edge"));
-    no_picture.gray.clear();
-    no_picture.gray_width = 0;
-    no_picture.gray_height = 0;
-    expect_refused_alike(f.editor, no_picture, "image");
+    Call no_image = call_of(spec_for(f, "edge"));
+    no_image.gray.clear();
+    no_image.gray_width = 0;
+    no_image.gray_height = 0;
+    expect_refused_alike(f.editor, no_image, "image");
 
     Call wide = call_of(spec_for(f, "mesh"));
-    with_picture(wide, 5000, 1);
+    with_image(wide, 5000, 1);
     expect_refused_alike(f.editor, wide, "image");
 
     Call no_width = call_of(spec_for(f, "outline"));

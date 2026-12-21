@@ -414,7 +414,7 @@ struct Block {
 };
 
 #ifdef LOOMORA_XLIB_HAVE_XFT
-// true for the format characters that have no picture and no width of their own (see the top of
+// true for the format characters that have no image and no width of their own (see the top of
 // this file): drawn as nothing instead of a box when no shaping is available.
 bool IsInvisible(unsigned long cp) {
     return (cp >= 0x200B && cp <= 0x200F) || (cp >= 0x202A && cp <= 0x202E) ||

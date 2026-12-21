@@ -1,15 +1,15 @@
-// Benchmark of one singular-point placement run per picture type (spec 008, quickstart.md section 4). It is
+// Benchmark of one singular-point placement run per image type (spec 008, quickstart.md section 4). It is
 // not a test: the optional target loomora_bench_single_run builds it (core/tests/CMakeLists.txt, EXCLUDE_FROM_ALL),
 // and ctest does not run it. Time it in Release only. Usage: loomora_bench_single_run (no argument).
 //
 // Each run calls loomora_placement_run once (the C API of core/include/loomora_placement.h), timed around that
-// call only with the steady clock. The picture is 1,000 by 1,000 pixels of 8-bit luminance, on a 300 mm square
+// call only with the steady clock. The image is 1,000 by 1,000 pixels of 8-bit luminance, on a 300 mm square
 // support; the placement asks for 200 nails, a minimum distance of 2 mm, the singular-point method (edge):
 //   solid_shapes: white background (255) with a black five-point star in the middle;
 //   photograph:   dark background (40) with a disc of radius 350 pixels in the middle, its value going from
-//                 220 at the left edge of the picture to 240 at the right edge (a gradient inside the disc);
+//                 220 at the left edge of the image to 240 at the right edge (a gradient inside the disc);
 //                 black_white_threshold is 128.
-// Each picture is run 5 times: one line per run, then the median of the 5 times per picture.
+// Each image is run 5 times: one line per run, then the median of the 5 times per image.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -27,12 +27,12 @@ namespace {
 
 typedef std::chrono::steady_clock Clock;
 
-const std::uint32_t kSide = 1000;     // the picture side, in pixels
+const std::uint32_t kSide = 1000;     // the image side, in pixels
 const double kSupportMm = 300.0;      // the side of the square support, in millimetres
 const std::uint32_t kCount = 200;     // the nails asked for
 const double kDistanceMm = 2.0;       // the minimum distance between two nails
 const double kNailDiameterMm = 1.0;   // the nail diameter
-const int kRuns = 5;                  // the runs of each picture
+const int kRuns = 5;                  // the runs of each image
 const std::size_t kFieldCap = 256;    // the buffer of the refusal field
 
 struct Point2 {
@@ -55,7 +55,7 @@ bool inside_polygon(const std::vector<Point2> &polygon, double px, double py) {
     return inside;
 }
 
-// The ten vertices of a five-point star centred in the picture, one point up, inner radius 0.381966 of the outer.
+// The ten vertices of a five-point star centred in the image, one point up, inner radius 0.381966 of the outer.
 std::vector<Point2> star_polygon() {
     const double pi = 3.14159265358979323846;
     const double outer = 380.0;
@@ -71,7 +71,7 @@ std::vector<Point2> star_polygon() {
     return star;
 }
 
-// The Solid shapes picture: a black star on a white background.
+// The Solid shapes image: a black star on a white background.
 Gray make_solid_shapes() {
     const std::vector<Point2> star = star_polygon();
     Gray gray(static_cast<std::size_t>(kSide) * kSide, 255);
@@ -84,7 +84,7 @@ Gray make_solid_shapes() {
     return gray;
 }
 
-// The Photograph picture: a dark background of 40 with a bright disc in the middle, graded from 220 to 240.
+// The Photograph image: a dark background of 40 with a bright disc in the middle, graded from 220 to 240.
 // The black and white threshold (128) separates the two, so the fill outline exists (the disc boundary).
 Gray make_photograph() {
     const double radius = 350.0;
@@ -108,13 +108,13 @@ std::string number(double value) {
     return std::string(buffer);
 }
 
-// The params_json of a run: the singular-point placement (edge) of a Solid shapes or a Photograph picture.
-// The edge object holds the detector and its thresholds for both picture types, as the parser requires them;
+// The params_json of a run: the singular-point placement (edge) of a Solid shapes or a Photograph image.
+// The edge object holds the detector and its thresholds for both image types, as the parser requires them;
 // black_white_threshold is written for the Photograph only (FR-011).
 std::string params_json(bool photograph, std::uint32_t frame, std::uint32_t layout) {
     std::string json = "{\"frame\":" + basic_project::num(frame) + ",\"layout\":" + basic_project::num(layout);
     json += ",\"image\":7,\"placement\":\"edge\"";
-    json += photograph ? ",\"picture_type\":\"photograph\"" : ",\"picture_type\":\"solid_shapes\"";
+    json += photograph ? ",\"image_type\":\"photograph\"" : ",\"image_type\":\"solid_shapes\"";
     json += ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150";
     if (photograph)
         json += ",\"black_white_threshold\":128";
@@ -176,7 +176,7 @@ int main() {
 #else
     std::printf("build: NOT optimised (NDEBUG not defined): the timings are not meaningful\n");
 #endif
-    std::printf("picture %u x %u pixels, support %.0f x %.0f mm, %u nails, minimum distance %.1f mm, "
+    std::printf("image %u x %u pixels, support %.0f x %.0f mm, %u nails, minimum distance %.1f mm, "
                 "method edge (singular points)\n",
                 static_cast<unsigned int>(kSide), static_cast<unsigned int>(kSide), kSupportMm, kSupportMm,
                 static_cast<unsigned int>(kCount), kDistanceMm);
@@ -192,16 +192,16 @@ int main() {
     }
 
     const char *const names[2] = {"solid_shapes", "photograph"};
-    const Gray pictures[2] = {make_solid_shapes(), make_photograph()};
+    const Gray images[2] = {make_solid_shapes(), make_photograph()};
     std::vector<double> times[2];
     bool ok = true;
-    std::printf("%-13s %5s %12s %8s\n", "picture", "run", "time (ms)", "nails");
+    std::printf("%-13s %5s %12s %8s\n", "image", "run", "time (ms)", "nails");
     for (int p = 0; p < 2 && ok; ++p) {
         const std::string json = params_json(p == 1, frame, layout);
         for (int run = 1; run <= kRuns && ok; ++run) {
             double ms = 0.0;
             long long nails = 0;
-            if (!run_once(editor, json, pictures[p], ms, nails)) {
+            if (!run_once(editor, json, images[p], ms, nails)) {
                 ok = false;
                 break;
             }

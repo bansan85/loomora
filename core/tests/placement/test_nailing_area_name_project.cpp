@@ -111,7 +111,7 @@ int32_t check_named(const loomora_editor *e, const std::string &json, std::strin
     return rc;
 }
 
-// Validates the whole input of `json` (no picture, the outline of the support) with the editor.
+// Validates the whole input of `json` (no image, the outline of the support) with the editor.
 int32_t validate_named(const loomora_editor *e, const std::string &json, std::string &field) {
     const loomora_point outline[4] = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
     const loomora_placement_input in = outline_input(json, outline);

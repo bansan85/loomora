@@ -573,7 +573,7 @@ def step_screenshots(ctx, ui):
             previous = None
             while time.time() < last and not shot:
                 time.sleep(0.25)
-                if grab_screen(png):  # drawn: take it once the picture has settled (two equal grabs)
+                if grab_screen(png):  # drawn: take it once the image has settled (two equal grabs)
                     data = png.read_bytes()
                     shot, previous = (previous == data), data
         finally:
@@ -582,7 +582,7 @@ def step_screenshots(ctx, ui):
             ctx.shots.append(png)
             ctx.ok(name, str(png))
         else:
-            ctx.fail(name, "no stable window picture within the 2 s life of the UI")
+            ctx.fail(name, "no stable window image within the 2 s life of the UI")
 
 
 def step_sanitizer(ctx):
@@ -903,7 +903,7 @@ def step_ui_double(ctx):
 def field_names(rest):
     """(item kind, kind.field names) read in the rest of a FAIL line of the UI runner: a line of
     gen_field_matrix.py --check (`<entry>: <kind.field>: ...`, `(variant v, kind frames)`), a check of a
-    control (`<kind.field>: expected x, read y`) or of the pictures (images/<n>/source.jpg: image.source)."""
+    control (`<kind.field>: expected x, read y`) or of the images (images/<n>/source.jpg: image.source)."""
     fields = re.findall(r"(?:^|\| )[^\s|:]+: ([A-Za-z_]\w*(?:\.[\w\[\]*<>-]+|\[\d+\])+): ", rest)
     first = re.match(r"([A-Za-z_]\w*(?:\.[\w\[\]*<>-]+)+):", rest)
     if first and not first.group(1).endswith(".loomora"):

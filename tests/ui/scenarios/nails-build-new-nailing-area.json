@@ -1,6 +1,6 @@
 {
   "name": "nails-build-new-nailing-area",
-  "description": "SC-001 of spec 012: a composition with a new nailing area, a picture, a fill and generated nails is built by visiting each tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
+  "description": "SC-001 of spec 012: a composition with a new nailing area, an image, a fill and generated nails is built by visiting each tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "Circle 200 has no stored nailing area, so the Nailing area dropdown of the Nailing area tab lists New nailing area, the separator and the shapes, and shows the new nailing area as Rectangle, its default shape (FR-005, FR-004)",

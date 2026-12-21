@@ -564,7 +564,7 @@ internal sealed partial class ProjectSession : IDisposable
             }
             Path = target;
             RefreshItems();
-            // The thumbnail of the saved picture is written before the recent list is told of the save (Save As adds the
+            // The thumbnail of the saved image is written before the recent list is told of the save (Save As adds the
             // project to it, a plain Save only refreshes the rows that already show it).
             RecentThumbnails.Write(target, FirstImageThumbnail());
             if (saveAs)

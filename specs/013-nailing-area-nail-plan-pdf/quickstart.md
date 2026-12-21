@@ -7,7 +7,7 @@ A guide for the owner to check the feature end to end. Nothing here is run by th
 - The Nails page of the project, with its six tabs, as in `master`.
 - Windows 10 or later, with a PDF reader installed.
 - A printer or a PDF printer, to check the 100 % print.
-- A project with one support, one picture and a nailing area of a rectangle of 200 by 150 mm.
+- A project with one support, one image and a nailing area of a rectangle of 200 by 150 mm.
 
 ## Automated checks (on request)
 
@@ -19,7 +19,7 @@ Expected: all tests pass. The scenario checks the disabled states, the file writ
 ## Manual check
 
 1. Open the project and go to the Nails page.
-2. On the Source tab, pick the support and the picture. On the Nailing area tab, pick the Rectangle shape in the Nailing area dropdown, with a width of 200 mm and a height of 150 mm.
+2. On the Source tab, pick the support and the image. On the Nailing area tab, pick the Rectangle shape in the Nailing area dropdown, with a width of 200 mm and a height of 150 mm.
 3. On the Fill tab, pick the Grid fill. On the Options tab, set 500 nails.
 4. On the Generate tab, type a name in the Name field, then press Generate nails. It saves the composition and runs the fill.
 5. Save the project with the title-bar Save. Generate nails does not write the file. The plan is made from the saved file.
@@ -36,7 +36,7 @@ Expected:
 
 ## Failure checks
 
-- Choose a layout with no nails (a nailing area generated with a picture-dependent fill stores none): the command is disabled, and its help text says the layout has no nail.
+- Choose a layout with no nails (a nailing area generated with an image-dependent fill stores none): the command is disabled, and its help text says the layout has no nail.
 - Generate nails on a new nailing area and do not save the project: the command is disabled, as the project has unsaved changes.
 - Cancel the save dialog: no file is written, and the project is unchanged.
 - Save to a read-only folder: the message gives the reason, what stayed unchanged and the next step.

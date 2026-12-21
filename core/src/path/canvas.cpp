@@ -173,12 +173,12 @@ std::vector<std::uint8_t> box_resample(const std::vector<std::uint8_t> &src, std
     return dst;
 }
 
-PictureWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um) {
+ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um) {
     // A size of zero or less is not a frame: it is read as 1 micrometre, so that no division by zero happens.
     const std::uint64_t w = width_um > 0 ? static_cast<std::uint64_t>(width_um) : 1;
     const std::uint64_t h = height_um > 0 ? static_cast<std::uint64_t>(height_um) : 1;
-    PictureWindow win;
-    // The picture is wider than the box when tw / th > w / h; compared without division.
+    ImageWindow win;
+    // The image is wider than the box when tw / th > w / h; compared without division.
     if (static_cast<std::uint64_t>(tw) * h > static_cast<std::uint64_t>(th) * w) {
         win.h = th;
         win.w = static_cast<std::uint32_t>(std::max<std::uint64_t>(1, static_cast<std::uint64_t>(th) * w / h));

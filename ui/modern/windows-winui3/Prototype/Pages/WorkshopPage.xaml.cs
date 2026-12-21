@@ -30,7 +30,7 @@ public sealed partial class WorkshopPage : Page
     // the result. No result is open at start.
     private ResultRow? _open;
 
-    // The support and the nails of the layout of the open result, as the pictures draw them (the project's own).
+    // The support and the nails of the layout of the open result, as the images draw them (the project's own).
     private Dictionary<uint, NailDot> _nailById = new Dictionary<uint, NailDot>();
     private WorkshopReader? _reader;
     private WorkshopStep? _current;
@@ -176,7 +176,7 @@ public sealed partial class WorkshopPage : Page
         _open = row;
         _openProject = projectId;
 
-        await LoadPicturesAsync(row);
+        await LoadImagesAsync(row);
         if (token != _openToken)
             return; // another open or close came first
 
@@ -210,10 +210,10 @@ public sealed partial class WorkshopPage : Page
         UpdateMode();
     }
 
-    // Reads the support and the nails of the layout the result was computed on, so that the pictures show the project's
+    // Reads the support and the nails of the layout the result was computed on, so that the images show the project's
     // own nails (ReadNailDotsAsync); a result whose layout cannot be read shows
     // no nail drawing (the step text is unchanged).
-    private async Task LoadPicturesAsync(ResultRow row)
+    private async Task LoadImagesAsync(ResultRow row)
     {
         uint layout = row.Record.Raw["layout"] is System.Text.Json.Nodes.JsonValue lv && lv.TryGetValue(out uint l) ? l : 0;
         uint frameId = row.Record.Raw["frame"] is System.Text.Json.Nodes.JsonValue fv && fv.TryGetValue(out uint f) ? f : 0;
@@ -222,12 +222,12 @@ public sealed partial class WorkshopPage : Page
         _nailById = nails;
         var all = nails.Values.ToList();
         string background = support?.Background ?? SupportStore.DefaultBackground;
-        WholePicture.Support = support;
-        WholePicture.SupportBackground = background;
-        WholePicture.Nails = all;
-        ZoomPicture.Support = support;
-        ZoomPicture.SupportBackground = background;
-        ZoomPicture.Nails = all;
+        WholeImage.Support = support;
+        WholeImage.SupportBackground = background;
+        WholeImage.Nails = all;
+        ZoomImage.Support = support;
+        ZoomImage.SupportBackground = background;
+        ZoomImage.Nails = all;
     }
 
     // The nails of a layout as the project holds them now (a layout computed or edited in this session included), read through
@@ -432,17 +432,17 @@ public sealed partial class WorkshopPage : Page
         SpoolHintText.Text = "Spool " + (current.SpoolIndex + 1) + ", "
             + (current.Counterclockwise ? "counter-clockwise (↺)" : "clockwise (↻)") + " seen from the tip.";
 
-        // The pictures draw the nails of the result's layout: the nails with these numbers are marked.
+        // The images draw the nails of the result's layout: the nails with these numbers are marked.
         WorkshopStep? previous = _step > 1 ? _reader.Describe((ulong)(_step - 1), Convention) : null;
         NailDot? currentNail = NailOf(current.Nail);
         NailDot? previousNail = NailOf(previous?.Nail ?? 0);
         NailDot? nextNail = NailOf(current.NextNail);
-        WholePicture.Current = currentNail;
-        WholePicture.Previous = previousNail;
-        WholePicture.Next = nextNail;
-        ZoomPicture.Current = currentNail;
-        ZoomPicture.Previous = previousNail;
-        ZoomPicture.Next = nextNail;
+        WholeImage.Current = currentNail;
+        WholeImage.Previous = previousNail;
+        WholeImage.Next = nextNail;
+        ZoomImage.Current = currentNail;
+        ZoomImage.Previous = previousNail;
+        ZoomImage.Next = nextNail;
         ZoomCaption.Text = "Zoom on nail " + current.Nail;
 
         StepProgress.Maximum = _steps;

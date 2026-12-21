@@ -85,7 +85,7 @@ inline Bytes base64_decode(const std::string &s) {
     return out;
 }
 
-// ---- the picture the generator calls {"format":"png","width","height","channels"} (stored deflate blocks) ----
+// ---- the image the generator calls {"format":"png","width","height","channels"} (stored deflate blocks) ----
 
 inline void be32(Bytes &b, std::uint32_t v) {
     for (int s = 24; s >= 0; s -= 8)
@@ -526,7 +526,7 @@ inline bool is_default(const std::string &key, const Value &v) {
 }
 
 // An entry reference ({"entry", and optionally "format" and "size"}): the writer derives format and size from
-// the picture it stores, so they may be absent; when present they must describe the entry.
+// the image it stores, so they may be absent; when present they must describe the entry.
 inline bool is_entry_ref(const Value &v) { return v.IsObject() && v.HasMember("entry") && v["entry"].IsString(); }
 
 inline const char *sniff_format(const Bytes &b) {

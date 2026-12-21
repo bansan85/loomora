@@ -147,20 +147,20 @@
                                AutomationProperties.AutomationId="workshop.spool-hint-text" />
                 </StackPanel>
 
-                <!-- The whole support, and the same picture zoomed on the current nail. -->
+                <!-- The whole support, and the same image zoomed on the current nail. -->
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <StackPanel Spacing="6">
                         <TextBlock Text="Whole support" Style="{StaticResource Hint}" />
-                        <proto:NailPicture x:Name="WholePicture" Zoom="1"
+                        <proto:NailImage x:Name="WholeImage" Zoom="1"
                                            AutomationProperties.Name="Whole support with the current nail"
-                                           AutomationProperties.AutomationId="workshop.whole-picture" />
+                                           AutomationProperties.AutomationId="workshop.whole-image" />
                     </StackPanel>
                     <StackPanel Spacing="6">
                         <TextBlock x:Name="ZoomCaption" Style="{StaticResource Hint}"
                             AutomationProperties.AutomationId="workshop.zoom-caption-text" />
-                        <proto:NailPicture x:Name="ZoomPicture" Zoom="4"
+                        <proto:NailImage x:Name="ZoomImage" Zoom="4"
                                            AutomationProperties.Name="Zoom on the current nail"
-                                           AutomationProperties.AutomationId="workshop.zoom-picture" />
+                                           AutomationProperties.AutomationId="workshop.zoom-image" />
                     </StackPanel>
                 </StackPanel>
                 <TextBlock Text="Red: the current nail. Line: the string from the previous nail. Arc with an arrow: the way the string wraps around the current nail."

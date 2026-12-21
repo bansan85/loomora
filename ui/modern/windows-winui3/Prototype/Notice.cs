@@ -75,7 +75,7 @@ internal static class Notice
     // The error pattern of the application (FR-037): what failed and why, what stayed unchanged, and
     // the next step, as one message. Shown in the notice bar, whose live setting is polite, so an
     // assistive technology announces it without interrupting. Every operation that can fail (save,
-    // open, validate, export, picture import, nail table import, print, workshop file) uses this
+    // open, validate, export, image import, nail table import, print, workshop file) uses this
     // helper with its own wording of the three parts.
     public static void Error(string operation, string reason, string unchanged, string nextStep)
     {

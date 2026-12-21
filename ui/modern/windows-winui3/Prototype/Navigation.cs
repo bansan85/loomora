@@ -31,7 +31,7 @@ internal enum FirstRunObject
     Composition,
 }
 
-// The first-run flow. A new project shows the Supports page. The first support shows the Images tab, the first picture the
+// The first-run flow. A new project shows the Supports page. The first support shows the Images tab, the first image the
 // Spools tab, the first spool the Nails page and the first composition the Compute path tab. The flow starts no add action:
 // the + button of each page adds the element. The Compute path tab has no add action: it is only shown. An object that is
 // not the first of its kind shows nothing.

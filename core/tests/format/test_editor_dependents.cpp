@@ -1113,7 +1113,7 @@ TEST_CASE("editing an opened project: replace and remove take effect on the next
     n[2].x += 1;
     CHECK(loomora_editor_replace_layout_nails(e, ids.layout_a1, &n[0], n.size(), 0) == LOOMORA_ERR_HAS_DEPENDENTS);
     REQUIRE(loomora_editor_replace_layout_nails(e, ids.layout_a1, &n[0], n.size(), 1) == 0);
-    // a new mesh on the 3D frame, a new picture, a thumbnail
+    // a new mesh on the 3D frame, a new image, a thumbnail
     const Cube moved(70.0f);
     const loomora_mesh_info info = moved.info(true, true);
     REQUIRE(loomora_editor_replace_frame_mesh(e, ids.frame_3d, &info, &moved.xyz[0], &moved.abc[0], &moved.normals[0],

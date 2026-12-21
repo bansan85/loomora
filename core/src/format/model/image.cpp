@@ -48,7 +48,7 @@ void check_image(const Image &img, Profile profile, const std::string &entry, Re
     if (img.has_source)
         check_entry_ref(report, entry, kItemImage, img.id, "source", img.source);
     else if (profile == kProfileFull)
-        add_value_error(report, entry, kItemImage, img.id, "a full project keeps the source picture");
+        add_value_error(report, entry, kItemImage, img.id, "a full project keeps the source image");
     if (img.has_target) {
         check_entry_ref(report, entry, kItemImage, img.id, "target", img.target);
         if (!img.target.format.empty() && img.target.format != "png")

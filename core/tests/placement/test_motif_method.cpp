@@ -1,14 +1,17 @@
-// The method `motif` of Compute nails (spec 010, T051, contracts/motif-layout.md sections 2 and 3), through the public
-// C API: loomora_placement_run with "method":"motif". Written for T098 (coverage of the motif method): before this file
-// the method was reached only through test_vector_run.cpp, which places a motif and does not read the answer.
-// Expected values come from contracts/motif-layout.md and data-model.md section 3, not from the implementation.
+// The method `motif` of Compute nails (spec 010, T051, contracts/motif-layout.md sections 2 and 3),
+// through the public C API: loomora_placement_run with "method":"motif". Written for T098 (coverage
+// of the motif method): before this file the method was reached only through test_vector_run.cpp,
+// which places a motif and does not read the answer. Expected values come from
+// contracts/motif-layout.md and data-model.md section 3, not from the implementation.
 //
-// The request members are method, motif, min_distance_mm and nail_diameter_mm (required, Q17 of the owner's
-// recommendations), and string_diameter_mm, max_nails and picture_type (optional). An accepted motif is the answer
-// {"status":"ok","nail_count","dropped_lines","refused_strings","motif"} in the report of the handle, with the nails of the
-// motif as the records of the handle. A refused motif is an answer too (return 0, no nail): {"status":"refused","code",
-// "reason"} with the code and the text of data-model.md section 3. A member of the request that is missing or has the wrong
-// type is refused with LOOMORA_ERR_INVALID_ITEM and its name in `field`.
+// The request members are method, motif, min_distance_mm and nail_diameter_mm (required, Q17 of the
+// owner's recommendations), and string_diameter_mm, max_nails and image_type (optional). An
+// accepted motif is the answer
+// {"status":"ok","nail_count","dropped_lines","refused_strings","motif"} in the report of the
+// handle, with the nails of the motif as the records of the handle. A refused motif is an answer
+// too (return 0, no nail): {"status":"refused","code", "reason"} with the code and the text of
+// data-model.md section 3. A member of the request that is missing or has the wrong type is refused
+// with LOOMORA_ERR_INVALID_ITEM and its name in `field`.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -59,7 +62,7 @@ const char kHatching45[] = "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\
 const char kHatching0[] = "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}}";
 
 // The side of the gray raster of the tests, in pixels (one pixel per millimetre of the 100 mm frame).
-const std::size_t kPictureSide = 100;
+const std::size_t kImageSide = 100;
 
 // A request of the method motif with `extra` members (each starting with a comma) after the motif.
 std::string request(const std::string &motif, const std::string &extra) {
@@ -84,8 +87,8 @@ void run_ok(Editor &editor, const std::string &params, Answer &answer, const std
     loomora_placement_input in = input.make(params);
     if (gray != NULL) {
         in.gray = &(*gray)[0];
-        in.gray_width = static_cast<uint32_t>(kPictureSide);
-        in.gray_height = static_cast<uint32_t>(kPictureSide);
+        in.gray_width = static_cast<uint32_t>(kImageSide);
+        in.gray_height = static_cast<uint32_t>(kImageSide);
     }
     char field[128];
     std::memset(field, 0, sizeof field);
@@ -120,19 +123,19 @@ std::string text_of(const rapidjson::Value &doc, const char *member) {
     return std::string(doc[member].GetString(), doc[member].GetStringLength());
 }
 
-// The picture as a gray raster of kPictureSide by kPictureSide pixels over the 100 mm frame: one pixel is 1 mm, row 0 at
-// the top. Luma 0 inside the 50 mm square (pixels 25 to 74) and 255 outside it. With `hole`, a 20 mm light square (pixels
-// 40 to 59) is cut out of its centre.
-std::vector<uint8_t> square_picture(bool hole) {
-    std::vector<uint8_t> gray(kPictureSide * kPictureSide, static_cast<uint8_t>(255));
+// The image as a gray raster of kImageSide by kImageSide pixels over the 100 mm frame: one pixel is
+// 1 mm, row 0 at the top. Luma 0 inside the 50 mm square (pixels 25 to 74) and 255 outside it. With
+// `hole`, a 20 mm light square (pixels 40 to 59) is cut out of its centre.
+std::vector<uint8_t> square_image(bool hole) {
+    std::vector<uint8_t> gray(kImageSide * kImageSide, static_cast<uint8_t>(255));
     for (std::size_t y = 25; y < 75; ++y) {
         for (std::size_t x = 25; x < 75; ++x)
-            gray[y * kPictureSide + x] = 0;
+            gray[y * kImageSide + x] = 0;
     }
     if (hole) {
         for (std::size_t y = 40; y < 60; ++y) {
             for (std::size_t x = 40; x < 60; ++x)
-                gray[y * kPictureSide + x] = 255;
+                gray[y * kImageSide + x] = 255;
         }
     }
     return gray;
@@ -224,7 +227,7 @@ TEST_CASE("test_motif_method_ok_answer", "[placement][motif]") {
 TEST_CASE("test_motif_method_ignores_fit_member", "[placement][motif]") {
     // A fit member is not read: the run is the same with it and without it.
     Editor editor;
-    const std::vector<uint8_t> dark(kPictureSide * kPictureSide, 0);
+    const std::vector<uint8_t> dark(kImageSide * kImageSide, 0);
     const std::string members = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
     Answer plain;
     run_ok(editor, request(kHatching0, members), plain, &dark);
@@ -235,17 +238,17 @@ TEST_CASE("test_motif_method_ignores_fit_member", "[placement][motif]") {
 }
 
 TEST_CASE("test_motif_method_refusals_are_answers", "[placement][motif]") {
-    // data-model.md section 3: a refused motif is an answer with the code and the reason, and no nail. The order of the
-    // checks is the picture, the parameters, V1, V2, V4, then V3.
+    // data-model.md section 3: a refused motif is an answer with the code and the reason, and no
+    // nail. The order of the checks is the image, the parameters, V1, V2, V4, then V3.
     Editor editor;
     const std::string base = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
     SECTION("a photograph is refused with not_solid_shapes") {
         Answer answer;
-        run_ok(editor, request(kHatching45, base + ",\"picture_type\":\"photograph\""), answer);
+        run_ok(editor, request(kHatching45, base + ",\"image_type\":\"photograph\""), answer);
         CHECK(answer.nails == 0);
         CHECK(text_of(answer.doc, "status") == "refused");
         CHECK(text_of(answer.doc, "code") == "not_solid_shapes");
-        CHECK(text_of(answer.doc, "reason") == "the picture is not solid shapes");
+        CHECK(text_of(answer.doc, "reason") == "the image is not solid shapes");
     }
     SECTION("V1: a step below the spool string diameter") {
         Answer answer;
@@ -326,14 +329,15 @@ Verdict validate_of(Editor &editor, const std::string &params) {
     return v;
 }
 
-Verdict check_of(Editor &editor, const std::string &params, int32_t has_picture) {
+Verdict check_of(Editor &editor, const std::string &params, int32_t has_image) {
     INFO(params);
     char field[128];
     char message[512];
     std::memset(field, 0, sizeof field);
     std::memset(message, 0, sizeof message);
     Verdict v;
-    v.code = loomora_placement_check(editor.e, params.c_str(), has_picture, field, sizeof field, message, sizeof message);
+    v.code = loomora_placement_check(editor.e, params.c_str(), has_image, field, sizeof field,
+                                     message, sizeof message);
     v.field = field;
     v.message = message;
     return v;
@@ -350,8 +354,9 @@ std::string run_reason(Editor &editor, const std::string &params) {
 } // namespace
 
 TEST_CASE("test_motif_validate_passes_a_valid_request_without_frame", "[placement][motif]") {
-    // A motif request has no "frame" and no picture rule: validate and check answer passed, with no field and no message,
-    // as for a valid layout placement. The picture type solid_shapes is accepted.
+    // A motif request has no "frame" and no image rule: validate and check answer passed, with no
+    // field and no message, as for a valid layout placement. The image type solid_shapes is
+    // accepted.
     Editor editor;
     const std::string base = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
     const std::string ok = request(kHatching45, base);
@@ -359,13 +364,15 @@ TEST_CASE("test_motif_validate_passes_a_valid_request_without_frame", "[placemen
     CHECK(validated.code == 0);
     CHECK(validated.field.empty());
     CHECK(validated.message.empty());
-    for (int32_t has_picture = 0; has_picture < 2; ++has_picture) {
-        const Verdict checked = check_of(editor, ok, has_picture);
+    for (int32_t has_image = 0; has_image < 2; ++has_image) {
+        const Verdict checked = check_of(editor, ok, has_image);
         CHECK(checked.code == 0);
         CHECK(checked.field.empty());
         CHECK(checked.message.empty());
     }
-    CHECK(validate_of(editor, request(kHatching45, base + ",\"picture_type\":\"solid_shapes\",\"string_diameter_mm\":1"))
+    CHECK(validate_of(editor,
+                      request(kHatching45,
+                              base + ",\"image_type\":\"solid_shapes\",\"string_diameter_mm\":1"))
               .code == 0);
 }
 
@@ -384,7 +391,7 @@ TEST_CASE("test_motif_validate_names_the_member_of_the_request", "[placement][mo
         {"{\"method\":\"motif\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}", "motif"},
         {request(kHatching45, two + ",\"string_diameter_mm\":0"), "string_diameter_mm"},
         {request(kHatching45, two + ",\"max_nails\":0"), "max_nails"},
-        {request(kHatching45, two + ",\"picture_type\":\"drawing\""), "picture_type"},
+        {request(kHatching45, two + ",\"image_type\":\"drawing\""), "image_type"},
     };
     for (std::size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         INFO(cases[i].params);
@@ -402,9 +409,10 @@ TEST_CASE("test_motif_validate_names_the_member_of_the_request", "[placement][mo
 }
 
 TEST_CASE("test_motif_validate_gives_the_reason_of_the_run", "[placement][motif]") {
-    // The refusals that the run gives as answers (the picture, the parameters of the motif, V1, V2) are refused by
-    // validate and check with LOOMORA_ERR_INVALID_ITEM, the message equal to the reason of the answer and the field the
-    // member that the reason starts with (picture_type for a photograph).
+    // The refusals that the run gives as answers (the image, the parameters of the motif, V1, V2)
+    // are refused by validate and check with LOOMORA_ERR_INVALID_ITEM, the message equal to the
+    // reason of the answer and the field the member that the reason starts with (image_type for a
+    // photograph).
     Editor editor;
     const std::string base = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
     struct Case {
@@ -412,14 +420,18 @@ TEST_CASE("test_motif_validate_gives_the_reason_of_the_run", "[placement][motif]
         const char *field;
     };
     const Case cases[] = {
-        {request(kHatching45, base + ",\"picture_type\":\"photograph\""), "picture_type"},
-        {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":0.5}}", base),
+        {request(kHatching45, base + ",\"image_type\":\"photograph\""), "image_type"},
+        {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":0.5}}",
+                 base),
          "hatching.step_mm"},
-        {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"spacing_mm\":5}}", base), "spacing_mm"},
+        {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"spacing_mm\":5}}",
+                 base),
+         "spacing_mm"},
         {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":2}}",
                  base + ",\"string_diameter_mm\":3"),
          "hatching.step_mm"},
-        {request("{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":1}}",
+        {request("{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":"
+                 "\"squares\",\"cell_size_mm\":1}}",
                  base),
          "polygonal_patterns.cell_size_mm"},
         {request("{\"pattern\":\"cubes\"}", base), "pattern"},
@@ -462,12 +474,13 @@ TEST_CASE("test_motif_validate_leaves_layout_requests_alone", "[placement][motif
 }
 
 TEST_CASE("test_motif_method_corner_nails_on_the_outline_and_the_hole", "[placement][motif]") {
-    // The sharp corners of the traced picture get one nail each: the four corners of the 50 mm square at (+-25, +-25) mm
-    // are boundary nails, the four corners of the 20 mm hole at (+-10, +-10) mm are exclusion_boundary nails, and each
-    // has bit 2 of flags. The hatching ends (0 degrees, 5 mm step, lines at -22.5 to 22.5 mm) keep kind interior and no
-    // corner bit. The nearest hatching end is 2.5 mm from every corner, so a 2 mm minimum distance keeps all eight.
+    // The sharp corners of the traced image get one nail each: the four corners of the 50 mm square
+    // at (+-25, +-25) mm are boundary nails, the four corners of the 20 mm hole at (+-10, +-10) mm
+    // are exclusion_boundary nails, and each has bit 2 of flags. The hatching ends (0 degrees, 5 mm
+    // step, lines at -22.5 to 22.5 mm) keep kind interior and no corner bit. The nearest hatching
+    // end is 2.5 mm from every corner, so a 2 mm minimum distance keeps all eight.
     Editor editor;
-    const std::vector<uint8_t> gray = square_picture(true);
+    const std::vector<uint8_t> gray = square_image(true);
     Answer answer;
     run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), answer, &gray);
     CHECK(text_of(answer.doc, "status") == "ok");
@@ -493,7 +506,7 @@ TEST_CASE("test_motif_method_corner_nails_on_the_outline_and_the_hole", "[placem
 TEST_CASE("test_motif_method_plain_square_gives_four_corner_nails", "[placement][motif]") {
     // A square without a hole has four corners, all boundary nails with bit 2 of flags.
     Editor editor;
-    const std::vector<uint8_t> gray = square_picture(false);
+    const std::vector<uint8_t> gray = square_image(false);
     Answer answer;
     run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), answer, &gray);
     const std::vector<loomora_nail> nails = records_of(answer);
@@ -508,7 +521,7 @@ TEST_CASE("test_motif_method_corner_nail_closer_than_min_distance_is_dropped", "
     // The nearest hatching end is 2.5 mm from every corner, so a 3 mm minimum distance drops all eight corners. The
     // hatching ends are the same as with a 2 mm minimum distance, and nail_count counts them alone.
     Editor editor;
-    const std::vector<uint8_t> gray = square_picture(true);
+    const std::vector<uint8_t> gray = square_image(true);
     Answer kept;
     run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), kept, &gray);
     Answer dropped;

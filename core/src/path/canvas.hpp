@@ -34,18 +34,18 @@ CanvasSize canvas_size(std::int64_t width_um, std::int64_t height_um, std::int64
 std::vector<std::uint8_t> box_resample(const std::vector<std::uint8_t> &src, std::uint32_t sw, std::uint32_t sh,
                                        std::uint32_t dw, std::uint32_t dh);
 
-// A rectangle of a picture in pixels: its top-left corner (x, y) and its size (w, h).
-struct PictureWindow {
+// A rectangle of an image in pixels: its top-left corner (x, y) and its size (w, h).
+struct ImageWindow {
     std::uint32_t x;
     std::uint32_t y;
     std::uint32_t w;
     std::uint32_t h;
 };
 
-// The part of a picture of tw by th pixels that fills a frame box of width_um by height_um micrometres without
-// distortion: the largest rectangle of the box's proportions, centred on the picture. The rest of the picture lies
+// The part of an image of tw by th pixels that fills a frame box of width_um by height_um micrometres without
+// distortion: the largest rectangle of the box's proportions, centred on the image. The rest of the image lies
 // outside the box, and is ignored as the parts outside the support are. Each side is at least 1 pixel.
-PictureWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um);
+ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um);
 
 // Luma of an RGBA8 pixel (research D2): the integer weights of the grayscale adjustment of the image operations
 // (LOOMORA_IMAGE_ADJ_GRAYSCALE): (2126 r + 7152 g + 722 b + 5000) / 10000.

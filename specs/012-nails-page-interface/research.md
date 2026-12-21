@@ -26,7 +26,7 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 **Thumbnails**:
 - A shape thumbnail is a `Path` built from the polyline that `loomora_shape_resolve` returns. It is vector, so it needs no file.
-- A picture thumbnail is `loomora_image_thumbnail` with a maximum side of 64 pixels, cached per image.
+- An image thumbnail is `loomora_image_thumbnail` with a maximum side of 64 pixels, cached per image.
 - The New nailing area thumbnail is a dashed frame with a plus sign, drawn in XAML.
 
 **Alternatives considered**: custom flyouts with grids of buttons (rejected: more code to keep accessible, and the native control already handles keyboard and selection).
@@ -35,13 +35,13 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 **Status**: withdrawn. The crop to the support is not in the product.
 
-**Decision**: when the fit of a composition is Circular, the core treats the picture outside the ellipse inscribed in the crop as no picture. The UI sends the picture as edited, with the fit value. The UI computes no mask.
+**Decision**: when the fit of a composition is Circular, the core treats the image outside the ellipse inscribed in the crop as no image. The UI sends the image as edited, with the fit value. The UI computes no mask.
 
 **Rationale**:
 - Constitution II says the UIs hold no logic. A pixel mask is logic.
 - The format already stores the fit: `geometry.fit` in `compute.schema.json`.
 - The image operations already define the mask: `LOOMORA_IMAGE_MASK_CIRCLE` in `core/include/loomora_image.h`, which makes the pixels outside the ellipse transparent.
-- The placement reads a luminance raster (`gray`) that has no alpha channel (`core/include/loomora_placement.h`). So the fit must reach the placement as an input, and the placement must set the pixels outside the ellipse to no picture before it computes density, edges or contours.
+- The placement reads a luminance raster (`gray`) that has no alpha channel (`core/include/loomora_placement.h`). So the fit must reach the placement as an input, and the placement must set the pixels outside the ellipse to no image before it computes density, edges or contours.
 
 **Verification before implementation**: the placement input does not read a fit today (checked in `c_api_placement.cpp`). The change is an additive input key, so the C API version stays the same.
 
@@ -51,13 +51,13 @@ Phase 0 output. Each decision was checked against the code of the core and of th
 
 ## R5: Continuous redraw uses a preview copy
 
-**Decision** (answer 4 of the clarification, option B): every slider updates the stage during the drag. The adjustments run on a preview copy of the picture whose longer side is at most 512 pixels. The full-size result is computed only for Generate. The copy is made by `loomora_image_thumbnail` with a max side of 512 (contract §3.3).
+**Decision** (answer 4 of the clarification, option B): every slider updates the stage during the drag. The adjustments run on a preview copy of the image whose longer side is at most 512 pixels. The full-size result is computed only for Generate. The copy is made by `loomora_image_thumbnail` with a max side of 512 (contract §3.3).
 
 **Performance goal**: a slider step redraws the stage in at most 100 ms on the preview size. The goal comes from the need for about ten redraws per second to feel continuous. The measurement runs in iteration 3 (T008 in tasks.md), as the owner ordered it.
 
-**Rationale**: the picture can be up to 4096 pixels on a side for the placement, and `loomora_image_adjust` costs in proportion to the pixel count (blur adds a separable pass). A full-size redraw on each step would miss the goal.
+**Rationale**: the image can be up to 4096 pixels on a side for the placement, and `loomora_image_adjust` costs in proportion to the pixel count (blur adds a separable pass). A full-size redraw on each step would miss the goal.
 
-**Alternatives considered**: full-size live redraw (rejected: it misses the goal on large pictures), redraw on release (rejected by answer 4).
+**Alternatives considered**: full-size live redraw (rejected: it misses the goal on large images), redraw on release (rejected by answer 4).
 
 ## R6: Composition names are unique in the project
 

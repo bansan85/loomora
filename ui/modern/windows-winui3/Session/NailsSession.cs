@@ -1,6 +1,6 @@
 // The session of the Nails page (ADR 0044, contracts/nails-page.md). The page holds no rule: the availability of a fill,
 // its refusals and its storage are decided here and by the core. A nailing-area-only fill (outline, grid) stores its nails in the
-// nailing area. A picture-dependent fill (edge, density, motif, mesh with contours) returns its nails in memory and stores none.
+// nailing area. An image-dependent fill (edge, density, motif, mesh with contours) returns its nails in memory and stores none.
 // Fills are named as in tasks.md section A: a grid is the mesh placement without contours.
 using System;
 using System.Collections.Generic;
@@ -17,12 +17,12 @@ namespace Loomora.WinUI.Session;
 internal sealed record NailingAreaSummary(int Id, string Name, int FrameId, double OffsetXmm, double OffsetYmm, int UseCount);
 
 // A composition of a support. Fill is the UI name of its fill, or empty when it holds none. ImageId is null when the
-// composition has no picture. Count and Seed are null when it holds no fill. DiameterMm and MinDistanceMm come from its nailing area.
+// composition has no image. Count and Seed are null when it holds no fill. DiameterMm and MinDistanceMm come from its nailing area.
 internal sealed record CompositionSummary(int Id, string Name, int FrameId, int LayoutId, int? ImageId, string Fill, bool Dependent,
                                           int? Count, double DiameterMm, double MinDistanceMm, double Brightness, string? Seed,
                                           string? DensityMethod, string? MotifPattern);
 
-// One fill for a picture type. Reason is empty when the fill is allowed, else the refusal shown beside it.
+// One fill for an image type. Reason is empty when the fill is allowed, else the refusal shown beside it.
 internal sealed record FillAvailability(string Fill, bool Allowed, string Reason, bool Dependent);
 
 // The outcome of a run. Report is the text shown to the person (or the refusal). Nails are a copy of the placed nails.
@@ -37,11 +37,11 @@ internal sealed record SaveResult(bool Succeeded, string Message);
 internal sealed record NailingAreaDraft(int? Id, int FrameId, string Name, string Shape, double WidthMm, double HeightMm,
                                  double OffsetXmm, double OffsetYmm, double MinDistanceMm);
 
-// The values of a composition as the page shows them. Fill is the UI name of section A of tasks.md. The picture type is read
+// The values of a composition as the page shows them. Fill is the UI name of section A of tasks.md. The image type is read
 // from the image, not from this draft. DensityMethod follows the names of ComputeNailsParams. MotifPattern and MotifStepMm
 // are read for a motif fill only. Seed is 16 lowercase hexadecimal digits, drawn once by the page when the composition is created.
-// Name is null when the caller keeps the default name. Geometry and Adjustments are the picture of the composition (null when
-// the composition has no picture).
+// Name is null when the caller keeps the default name. Geometry and Adjustments are the image of the composition (null when
+// the composition has no image).
 internal sealed record CompositionDraft(int? Id, int FrameId, int LayoutId, int? ImageId, string Fill, string DensityMethod,
                                         string MotifPattern, double GridSpacingMm, double MotifStepMm, int Count,
                                         double DiameterMm, double MinDistanceMm, double Brightness, string Seed,
@@ -136,13 +136,13 @@ internal sealed class NailsSession
         return list;
     }
 
-    // The six fills for a picture type: "photograph", "solid_shapes" or "none". Throws for any other type (a caller error).
-    public IReadOnlyList<FillAvailability> FillsFor(string pictureType)
+    // The six fills for an image type: "photograph", "solid_shapes" or "none". Throws for any other type (a caller error).
+    public IReadOnlyList<FillAvailability> FillsFor(string imageType)
     {
         var fills = new List<FillAvailability>();
         foreach (string fill in FillNames)
         {
-            (bool allowed, string reason) = CheckFill(pictureType, fill);
+            (bool allowed, string reason) = CheckFill(imageType, fill);
             fills.Add(new FillAvailability(fill, allowed, reason, IsDependent(fill)));
         }
         return fills;
@@ -158,10 +158,10 @@ internal sealed class NailsSession
         ct.ThrowIfCancellationRequested();
         if (!FillNames.Contains(draft.Fill))
             return Refused(NoFillReason);
-        string? picture = PictureTypeOf(draft.ImageId);
-        if (picture == null)
-            return Refused("The picture type of the image cannot be read.");
-        (bool allowed, string reason) = CheckFill(picture, draft.Fill);
+        string? imageType = ImageTypeOf(draft.ImageId);
+        if (imageType == null)
+            return Refused("The image type of the image cannot be read.");
+        (bool allowed, string reason) = CheckFill(imageType, draft.Fill);
         if (!allowed)
             return Refused(reason);
         LayoutInfo? nailingArea = LayoutOf(draft.LayoutId);
@@ -238,10 +238,10 @@ internal sealed class NailsSession
         ct.ThrowIfCancellationRequested();
         if (!FillNames.Contains(draft.Fill))
             return new SaveResult(false, NoFillReason);
-        string? picture = PictureTypeOf(draft.ImageId);
-        if (picture == null)
-            return new SaveResult(false, "The picture type of the image cannot be read.");
-        (bool allowed, string reason) = CheckFill(picture, draft.Fill);
+        string? imageType = ImageTypeOf(draft.ImageId);
+        if (imageType == null)
+            return new SaveResult(false, "The image type of the image cannot be read.");
+        (bool allowed, string reason) = CheckFill(imageType, draft.Fill);
         if (!allowed)
             return new SaveResult(false, reason);
         LayoutInfo? nailingArea = LayoutOf(draft.LayoutId);
@@ -332,14 +332,14 @@ internal sealed class NailsSession
 
     // ---- saved fills (ADR 0044, point 3) ----
 
-    // The request of Compute path for a composition, with the nails of its picture-dependent fill in the `nails` member (spec 011
+    // The request of Compute path for a composition, with the nails of its image-dependent fill in the `nails` member (spec 011
     // Q5, T013). The fill is run again from the project, so no nails are held from an earlier run. The request is unchanged for
-    // a fill that reads no picture. A refused run gives its reason as the refusal.
+    // a fill that reads no image. A refused run gives its reason as the refusal.
     public async Task<(string? Request, string? Refusal)> WithRunNailsAsync(string? request, CompositionParams composition,
                                                                             CancellationToken ct)
     {
         ComputeNailsParams? fill = JobsEntry.CompositionFill(session, composition);
-        if (request == null || fill == null || !JobsEntry.ReadsPicture(fill))
+        if (request == null || fill == null || !JobsEntry.ReadsImage(fill))
             return (request, null);
         FillRunResult? run = await RunSavedFillAsync(composition, ct);
         if (run == null || !run.Succeeded)
@@ -380,19 +380,19 @@ internal sealed class NailsSession
 
     // ---- availability ----
 
-    // The check of a fill for a picture type by the native fill table (loomora_fill_check, spec 011 section G): whether it is
+    // The check of a fill for an image type by the native fill table (loomora_fill_check, spec 011 section G): whether it is
     // allowed, and the reason when it is not. Throws for a name the table does not know (a caller error).
-    private static unsafe (bool Allowed, string Reason) CheckFill(string pictureType, string fill)
+    private static unsafe (bool Allowed, string Reason) CheckFill(string imageType, string fill)
     {
         byte[] buffer = new byte[ReasonCapacity];
         int result;
         fixed (byte* reason = buffer)
-            result = Native.FillCheck(pictureType, fill, reason, (nuint)buffer.Length);
+            result = Native.FillCheck(imageType, fill, reason, (nuint)buffer.Length);
         return result switch
         {
             1 => (true, string.Empty),
             0 => (false, ReasonText(buffer)),
-            _ => throw new ArgumentException($"loomora_fill_check refused the names \"{pictureType}\" and \"{fill}\".", nameof(fill)),
+            _ => throw new ArgumentException($"loomora_fill_check refused the names \"{imageType}\" and \"{fill}\".", nameof(fill)),
         };
     }
 
@@ -403,15 +403,15 @@ internal sealed class NailsSession
         return Encoding.UTF8.GetString(buffer, 0, end < 0 ? buffer.Length : end);
     }
 
-    // Whether a fill reads the picture, so its nails are computed when needed and not stored (ADR 0044, point 3).
+    // Whether a fill reads the image, so its nails are computed when needed and not stored (ADR 0044, point 3).
     private static bool IsDependent(string fill) => fill is "edge" or "density" or "motif" or "mesh";
 
     // The UI name of a saved fill: "mesh" with contours, "grid" without.
     private static string FillOf(ComputeNailsParams saved) =>
         saved.Placement == JobsEntry.PlacementMesh ? (saved.Contours ? "mesh" : "grid") : saved.Placement;
 
-    // The picture type saved with the image: "photograph", "solid_shapes", "none" without an image, or null when unreadable.
-    private string? PictureTypeOf(int? imageId) =>
+    // The image type saved with the image: "photograph", "solid_shapes", "none" without an image, or null when unreadable.
+    private string? ImageTypeOf(int? imageId) =>
         imageId is int image ? JobsEntry.ImageType(session, (uint)image) : "none";
 
     // ---- run input ----
@@ -443,17 +443,17 @@ internal sealed class NailsSession
         _ => (fill, false),
     };
 
-    // The request of a run: the parameters, the support and the picture (read only for a dependent fill).
+    // The request of a run: the parameters, the support and the image (read only for a dependent fill).
     private async Task<PlacementRequest> RequestAsync(CompositionDraft draft, FrameInfo frame, LayoutParams layout, bool dependent)
     {
         ComputeNailsParams parameters = ParametersOf(draft);
         CompositionPoint offset = OffsetOfNailingArea(draft.LayoutId);
         string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, layout, dependent), offset);
         json = WithShape(json, layout.NailingAreaJson);
-        PlacementPicture? picture = dependent
+        PlacementImage? image = dependent
             ? await Prototype.ImageEditPipeline.LuminanceAsync(session, CompositionFor(draft, string.Empty))
             : null;
-        return GeometryOf(frame, json, picture);
+        return GeometryOf(frame, json, image);
     }
 
     // Adds the nailing area as its shape parameter to the placement input. The nailing area is sent as its shape, never as a resolved
@@ -476,14 +476,14 @@ internal sealed class NailsSession
 
     // The box and the outline of the run: the support. The nailing area reaches the core as the shape member of the input (see
     // WithShape), so the run needs no polygon of the nailing area here.
-    private static PlacementRequest GeometryOf(FrameInfo frame, string json, PlacementPicture? picture)
+    private static PlacementRequest GeometryOf(FrameInfo frame, string json, PlacementImage? image)
     {
         (double width, double height) = PlacementGeometry.BoxOf(frame);
-        return new PlacementRequest(json, width, height, frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
+        return new PlacementRequest(json, width, height, frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), image);
     }
 
-    // The composition as the picture and the composition entry read it. The name is the given one. The geometry and the
-    // adjustments are the draft's (the picture of the page), or the stored ones when the draft has none.
+    // The composition as the image and the composition entry read it. The name is the given one. The geometry and the
+    // adjustments are the draft's (the image of the page), or the stored ones when the draft has none.
     private CompositionParams CompositionFor(CompositionDraft draft, string name)
     {
         CompositionParams? existing = ExistingComposition(draft.Id);

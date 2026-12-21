@@ -15,7 +15,7 @@ namespace placement {
 constexpr std::uint32_t kMinCount = 5;
 constexpr std::uint32_t kMaxCount = 100000;
 
-// Side of the luminance raster, in pixels (research R3); the UI downsamples a larger picture.
+// Side of the luminance raster, in pixels (research R3); the UI downsamples a larger image.
 constexpr std::uint32_t kMaxRasterSide = 4096;
 
 // Vertices of the outline and of each exclusion polygon (data-model.md section 3).

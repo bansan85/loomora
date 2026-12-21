@@ -26,8 +26,8 @@ typedef struct {
     double y;
 } loomora_point;
 
-/* The input of loomora_placement_run. `gray` is the adjusted picture as 8-bit luminance, row 0 at the
-   top, gray_width * gray_height bytes, each side from 1 to 4096; NULL when the placement uses no picture
+/* The input of loomora_placement_run. `gray` is the adjusted image as 8-bit luminance, row 0 at the
+   top, gray_width * gray_height bytes, each side from 1 to 4096; NULL when the placement uses no image
    (outline). `outline` is a closed polygon of 3 to 100000 finite vertices with an area above 0, the last
    vertex not repeated. `exclusions` holds the exclusion polygons one after the other, `exclusion_counts`
    the vertex count of each (3 to 100000), `exclusion_total` their number (may be 0). */
@@ -45,20 +45,20 @@ typedef struct {
     uint32_t gray_height;
 } loomora_placement_input;
 
-/* Checks the parameters of params_json, the picture and the name, without any computation and without any
-   output: the rules of data-model.md sections 1 and 2; the picture rule, with has_picture (1 when a picture
+/* Checks the parameters of params_json, the image and the name, without any computation and without any
+   output: the rules of data-model.md sections 1 and 2; the image rule, with has_image (1 when an image
    is selected, 0 otherwise); the name rule through the editor `e` (computed_name is not empty, and no other
    layout of the project has that name). The editor is left unchanged. Returns 0 when every rule
    passes, and then writes nothing to field or message. Otherwise returns LOOMORA_ERR_INVALID_ITEM, writes the
    JSON name of the first refused member into `field` and the English refusal ("<field>: <why>") into
    `message`, both NUL-terminated and truncated to their cap (either may be NULL when its cap is 0).
    LOOMORA_ERR_INVALID for a NULL editor or params_json, or a params_json that is not UTF-8. */
-LOOMORA_API int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_picture,
+LOOMORA_API int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_image,
                                             char *field, size_t field_cap, char *message, size_t message_cap);
 
 /* Checks the whole input of loomora_placement_run before its computation, without any computation and
-   without any change to `e` or `in`: the rules of loomora_placement_check (the parameters, the picture
-   rule with the picture of `in`, the name rule through `e`), then the outline, the exclusions and the
+   without any change to `e` or `in`: the rules of loomora_placement_check (the parameters, the image
+   rule with the image of `in`, the name rule through `e`), then the outline, the exclusions and the
    raster of `in` (the rules of loomora_placement_run), then for a mesh placement the cap of the adaptive
    grid on the requested spacing or, in the Delaunay mode, the checks of the refinement on the same input
    as the run builds. No placement runs and no Triangle call is made. Returns 0 when every rule passes,
@@ -75,7 +75,7 @@ LOOMORA_API int32_t loomora_placement_validate(const loomora_editor *e, const lo
                                                size_t message_cap);
 
 /* Places the nails of the parameters in the frame of `in`, after the rules of data-model.md sections 1 and
-   2, the picture rule and the outline and raster rules are applied, and the name rule through the editor
+   2, the image rule and the outline and raster rules are applied, and the name rule through the editor
    `e`: computed_name is not empty and no other layout of the project has that name. Nothing is written to
    the project. Blocking: the UI calls it off its UI thread.
    Returns 0 and a handle in *out (free it with loomora_placement_free). On failure *out is NULL and:
@@ -91,14 +91,14 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
 
 /* Method "motif" of loomora_placement_run: when the params_json holds "method":"motif", the run places the nails of a
    motif (the object "motif" with its pattern and parameters, "min_distance_mm", "nail_diameter_mm", and optional
-   "string_diameter_mm", "max_nails", "picture_type", "composition_offset_mm") on the solid shapes of the input, and
+   "string_diameter_mm", "max_nails", "image_type", "composition_offset_mm") on the solid shapes of the input, and
    stores no layout. The answer is the report of the handle: {"status":"ok","nail_count",...,"refused_strings",
    "motif"} when the motif is accepted, or {"status":"refused","code","reason"} when it is refused.
-   When `gray` is given, the solid shapes are traced from the picture raster (a pixel below 128 is solid, as the vector
-   run traces them) and the motif is placed on the picture as a whole: one bounding box over all the shapes, one
+   When `gray` is given, the solid shapes are traced from the image raster (a pixel below 128 is solid, as the vector
+   run traces them) and the motif is placed on the image as a whole: one bounding box over all the shapes, one
    hatching family or lattice, and one triangulation. The nails are one list, and dropped_lines and refused_strings
-   count over the whole picture. A picture with no solid shape is refused with "no_solid_shape". When `gray` is NULL, the one outline of the input is the shape and its exclusions are the holes.
-   The sharp corners of the picture's outlines get one nail each: a boundary nail on an outer ring, an
+   count over the whole image. An image with no solid shape is refused with "no_solid_shape". When `gray` is NULL, the one outline of the input is the shape and its exclusions are the holes.
+   The sharp corners of the image's outlines get one nail each: a boundary nail on an outer ring, an
    exclusion_boundary nail on a hole, with the flag LOOMORA_NAIL_FLAG_CORNER. A corner nearer than min_distance_mm
    to a hatching end or to another kept corner is dropped. The corner nails count in nail_count. With `gray` NULL
    there is no corner nail.
@@ -122,21 +122,21 @@ LOOMORA_API int64_t loomora_placement_report(const loomora_placement *p, char *b
 /* Frees a handle of loomora_placement_run. NULL is accepted. */
 LOOMORA_API void loomora_placement_free(loomora_placement *p);
 
-/* The default black-and-white threshold of a picture, from 0 to 255 (spec 008, FR-010, research R10): the Otsu value
+/* The default black-and-white threshold of an image, from 0 to 255 (spec 008, FR-010, research R10): the Otsu value
    of its 8-bit luminance histogram. rgba holds width times height pixels of 4 bytes each (red, green, blue, alpha),
    as loomora_image_detect reads them. Returns 0 for a NULL rgba or a size that is not positive. The function is
    additive: LOOMORA_ABI_VERSION stays 1. */
 LOOMORA_API uint32_t loomora_placement_default_threshold(const uint8_t *rgba, int32_t width, int32_t height);
 
 /* The fill check of the nails wizard (spec 011, Q10, tasks.md section G): whether the fill `fill` is allowed on the
-   picture type `picture_type`, by the fill table of contracts/nails-format.md section 2. The names are case-sensitive.
-   The picture types are "photograph", "solid_shapes" and "none". The fills are "outline", "grid", "edge", "density",
+   image type `image_type`, by the fill table of contracts/nails-format.md section 2. The names are case-sensitive.
+   The image types are "photograph", "solid_shapes" and "none". The fills are "outline", "grid", "edge", "density",
    "motif" and "mesh" (the mesh that follows the contours). Returns 1 when the fill is allowed. Returns 0 when it is
-   refused: the reason, "a fill needs a picture" or "the picture is not solid shapes", is written to `reason`, truncated
+   refused: the reason, "a fill needs an image" or "the image is not solid shapes", is written to `reason`, truncated
    to reason_size and NUL-terminated. Nothing is written to reason when reason_size is 0. Returns -1 for a NULL argument
    or an unknown name, and writes nothing. The function allocates nothing and reads no state. Additive:
    LOOMORA_ABI_VERSION stays 1. */
-LOOMORA_API int loomora_fill_check(const char *picture_type, const char *fill, char *reason, size_t reason_size);
+LOOMORA_API int loomora_fill_check(const char *image_type, const char *fill, char *reason, size_t reason_size);
 
 #ifdef __cplusplus
 }

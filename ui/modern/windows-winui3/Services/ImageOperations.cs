@@ -1,6 +1,6 @@
 // The pixel operations of the image editor, through the backend (spec 004, loomora_image.h): the mirror, the
 // rotation and the crop (loomora_image_crop_rotate) and the colour adjustments (loomora_image_adjust). Each call
-// takes an RGBA8 picture and returns a new one; the input is never changed. The work runs on a worker thread.
+// takes an RGBA8 image and returns a new one; the input is never changed. The work runs on a worker thread.
 //
 // The backend follows the buffer convention of the API: a call with no output buffer only measures the result
 // (the size, and the dimensions for crop_rotate), then the result is written into a buffer of that size.
@@ -23,7 +23,7 @@ internal static class ImageOperations
     // The smallest blur the backend applies. A lower blur is off.
     public const double MinimumBlur = 0.01;
 
-    // The size of the picture after the mirror and the rotation, before any crop.
+    // The size of the image after the mirror and the rotation, before any crop.
     public static Task<(int Width, int Height)> CanvasSizeAsync(RgbaImage source, uint flags, double rotation)
     {
         CheckBuffer(source);
@@ -83,7 +83,7 @@ internal static class ImageOperations
     private static unsafe RgbaImage Adjust(RgbaImage source, double brightness, double contrast, double gamma,
                                            double blur, int threshold, uint flags)
     {
-        // The blur needs a scratch buffer of the picture's size; the backend does not read it when the blur is off.
+        // The blur needs a scratch buffer of the image's size; the backend does not read it when the blur is off.
         byte[]? scratch = blur >= MinimumBlur ? new byte[source.Pixels.Length] : null;
         byte[] output = new byte[source.Pixels.Length];
         long size;
@@ -98,12 +98,12 @@ internal static class ImageOperations
         return new RgbaImage(output, source.Width, source.Height);
     }
 
-    private static PictureException Failure(string verb, long code) =>
-        new PictureException("The picture could not be " + verb + " (code " + code + ").");
+    private static ImageException Failure(string verb, long code) =>
+        new ImageException("The image could not be " + verb + " (code " + code + ").");
 
     private static void CheckBuffer(RgbaImage image)
     {
         if (image.Width < 1 || image.Height < 1 || image.Pixels.LongLength != (long)image.Width * image.Height * 4)
-            throw new ArgumentException("The pixel buffer does not match the picture size.", nameof(image));
+            throw new ArgumentException("The pixel buffer does not match the image size.", nameof(image));
     }
 }

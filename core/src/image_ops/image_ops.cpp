@@ -298,7 +298,7 @@ std::int64_t crop_rotate(const std::uint8_t *rgba, std::int32_t width, std::int3
         quarter = false;
     }
 
-    // The canvas that holds the rotated picture (at most about 1.42 times the limit on a side).
+    // The canvas that holds the rotated image (at most about 1.42 times the limit on a side).
     std::int32_t canvas_w;
     std::int32_t canvas_h;
     if (quarter) {

@@ -10,7 +10,7 @@ writes and checks every generated scenario); it can also be run alone to print t
 Parts of the scenario (every value typed through the controls, saved, restarted, reopened, read back through the
 controls and compared in the saved file with the independent expected content, `expect_file` with `matrix:<kind>`):
   1 Project     the title with every text variant of the matrix, one project per variant
-  2 Images      one picture per name variant and the EXIF picture, imported into a new project; the saved file is
+  2 Images      one image per name variant and the EXIF image, imported into a new project; the saved file is
                 compared with matrix:images (case ui-images) and the checks image-fields and image-upright
   3 Supports    the matrix project: name of every support the controls can select, outline of the heart and the star
   4 Spools      the name of every spool, the length and diameter where no result depends on them
@@ -35,9 +35,9 @@ MAX_ID_FILE = 4294967294       # the identifier the matrix projects written by -
 MATRIX = "matrix/matrix.loomora"
 IGNORE_PROJECT = ["manifest.project_id", "manifest.created_at", "manifest.modified_at", "manifest.generator",
                   "manifest.extensions"]
-ORIENTATION_PICTURE = "pictures/exif-orientation-6.jpg"
+ORIENTATION_IMAGE = "images/exif-orientation-6.jpg"
 ORIENTATION_NAME = "exif-orientation-6"
-UPRIGHT_W, UPRIGHT_H = 16, 32       # the size of every picture once its orientation is applied
+UPRIGHT_W, UPRIGHT_H = 16, 32       # the size of every image once its orientation is applied
 
 
 def load_values(path=VALUES):
@@ -45,9 +45,9 @@ def load_values(path=VALUES):
         return json.load(f)
 
 
-def picture_files(values):
-    """The picture fixtures of the Images part, other than the orientation picture."""
-    return [p["file"] for p in values["images"]["pictures"]]
+def image_files(values):
+    """The image fixtures of the Images part, other than the orientation image."""
+    return [p["file"] for p in values["images"]["images"]]
 
 
 def file_id(item_id):
@@ -89,31 +89,31 @@ def part_project(values):
 
 def part_images(values):
     lst = values["images"]["list"]
-    pictures = [(ORIENTATION_PICTURE, ORIENTATION_NAME)] + [(p["file"], p["name"]) for p in values["images"]["pictures"]]
-    summary = "Solid shapes, 16 \u00d7 32 px"   # what the list shows for a picture: type, size
-    rows = [[name, summary] for _, name in pictures]
-    steps = new_over_saved() + [{"set": "project.title-box", "value": "Pictures"}, {"go": "shell.nav-images"}]
-    for k, (path, name) in enumerate(pictures):
+    imports = [(ORIENTATION_IMAGE, ORIENTATION_NAME)] + [(p["file"], p["name"]) for p in values["images"]["images"]]
+    summary = "Solid shapes, 16 \u00d7 32 px"   # what the list shows for an image: type, size
+    rows = [[name, summary] for _, name in imports]
+    steps = new_over_saved() + [{"set": "project.title-box", "value": "Images"}, {"go": "shell.nav-images"}]
+    for k, (path, name) in enumerate(imports):
         steps += [{"pick": path},
                   {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS}]
         if k == 0:
-            # the first picture opens the Spools tab on its list (FirstRunFlow): the Images tab is shown again
+            # the first image opens the Spools tab on its list (FirstRunFlow): the Images tab is shown again
             steps += [{"expect": "shell.page-title", "value": "Spools", "timeout_ms": OPEN_MS}, {"go": "shell.nav-images"}]
-        steps += [{"expect_list": lst, "rows": [[n, summary] for _, n in pictures[:k + 1]]}]
-    steps += [{"pick": "project-pictures.loomora"},
+        steps += [{"expect_list": lst, "rows": [[n, summary] for _, n in imports[:k + 1]]}]
+    steps += [{"pick": "project-images.loomora"},
               {"invoke": "project.save-as-button", "timeout_ms": OPEN_MS}, {"restart": True},
-              {"pick": "project-pictures.loomora"},
+              {"pick": "project-images.loomora"},
               {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
-              {"expect": "project.title-box", "value": "Pictures", "timeout_ms": OPEN_MS},
+              {"expect": "project.title-box", "value": "Images", "timeout_ms": OPEN_MS},
               {"go": "shell.nav-images"}, {"expect_list": lst, "rows": rows}]
-    # the size the pictures have once the orientation is applied (the stored 32 x 16 px picture is 16 x 32 px upright)
-    images = [{"name": name, "width_px": UPRIGHT_W, "height_px": UPRIGHT_H} for _, name in pictures]
+    # the size the images have once the orientation is applied (the stored 32 x 16 px image is 16 x 32 px upright)
+    images = [{"name": name, "width_px": UPRIGHT_W, "height_px": UPRIGHT_H} for _, name in imports]
     # the expected content of the matrix:images check is the one of the values file: the two must stay the same
     assert images == [dict(e) for e in values["images"]["expected"]], "images.expected of the values file differs"
-    steps += [{"expect_file": "project-pictures.loomora", "check": "validate"},
-              {"expect_file": "project-pictures.loomora", "check": "matrix:images", "case": "ui-images"},
-              {"expect_file": "project-pictures.loomora", "check": "image-fields", "images": images},
-              {"expect_file": "project-pictures.loomora", "check": "image-upright"}]
+    steps += [{"expect_file": "project-images.loomora", "check": "validate"},
+              {"expect_file": "project-images.loomora", "check": "matrix:images", "case": "ui-images"},
+              {"expect_file": "project-images.loomora", "check": "image-fields", "images": images},
+              {"expect_file": "project-images.loomora", "check": "image-upright"}]
     return steps
 
 
@@ -248,10 +248,10 @@ DESCRIPTION = (
     "tools/gen_field_matrix.py --write-values): every value is typed into its control, saved, the application is "
     "restarted, the file is opened again, the value is read back through the control and the saved file is compared "
     "with the independent expected content (expect_file matrix:<kind>). Part 1, Project page (T030): the title with "
-    "every text variant of the matrix, one project per variant. Part 2, Images (T051, T095): a picture with EXIF "
-    "orientation 6 and one picture per name variant of the matrix are imported into a new project, saved, reopened, "
+    "every text variant of the matrix, one project per variant. Part 2, Images (T051, T095): an image with EXIF "
+    "orientation 6 and one image per name variant of the matrix are imported into a new project, saved, reopened, "
     "the name and the size of every image are compared in the saved file (expect_file matrix:images, case ui-images) "
-    "and the pictures are upright with no metadata in the file. Parts 3 and 4 (T051, T095), Supports and "
+    "and the images are upright with no metadata in the file. Parts 3 and 4 (T051, T095), Supports and "
     "Spools: the matrix project (matrix/matrix.loomora) is opened and the fields the controls reach are set to "
     "their matrix values after being set to other values, then Save, restart, Open, expect each control and "
     "expect_file with matrix:<kind> on the file the application saved, so that every field the controls do not reach "
@@ -273,10 +273,10 @@ ASSUMPTIONS = [
     "the star of the matrix (5 points, 300 x 300 mm, inner radius 40 %) is typed as such; the file stores the parameters the application writes (shape, width_mm, height_mm and, for the star, points and inner_percent: no outer or inner diameter) and the polyline the backend shape module resolves from them (192 points for the heart, 10 for the star), compared with the independent values of the matrix",
     "a spool length is typed in metres; the name '  padded  text  ' keeps its leading and trailing spaces in the controls of the editors",
     "no dialog is expected from the editors: no step edits a field that removes a result, so an unexpected dependents dialog leaves the next step on a blocked page and fails it",
-    "Images part: Import image reads the picture from the picker answer and adds it with the type and the mode that the detection gives (no dialog: they are fields of compute.json, not compared, and the person changes the type in the editor of the row); the image is named after the file without its extension, which is why the pictures of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the pictures (16 x 32 px after the orientation is applied, for the 32 x 16 px stored picture) is read from the saved file by image-fields and image-upright, the page has no control that shows it",
-    "matrix:images with the case ui-images (python tools/gen_field_matrix.py --check <file> --variant ui-images --kind images) compares the image.name, image.width_px and image.height_px of every images/<id>/image.json of the saved project with the images.expected member of tests/ui/matrix-values.json (written by --write-values: the EXIF picture first, then one picture per name variant of the matrix, each 16 x 32 px upright, in the order of the import) and names each field that differs in the failure (images/2/image.json: image.name: expected ..., got ...) and a different number of images; the images of the matrix are not the expected ones because each has its own size and mode, and the other fields of image.json are the application's own (image-upright and validate check them)",
-    "image-fields is an expect_file check with an images member (the expected name, width_px and height_px of each image, in the order of the import): python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json> compares image.name, image.width_px and image.height_px of every image.json of the saved project with it and names each field that differs (image.name: expected ..., got ...), so that the lossy-double scenario can tell which field was lost; the values come from the names of the pictures of tests/ui/matrix-values.json and from the 16 x 32 px upright size",
-    "image-upright is an expect_file check: python tools/gen_ui_scenarios.py --check-upright <file> decodes every picture of the saved project, expects image.json to say 16 x 32 px portrait, a target and a thumbnail that are white on top and black below, a source that is a PNG upright or a JPEG of 16 x 32 px with no orientation, and no EXIF, camera make, software or GPS bytes in any entry of the file",
+    "Images part: Import image reads the image from the picker answer and adds it with the type and the mode that the detection gives (no dialog: they are fields of compute.json, not compared, and the person changes the type in the editor of the row); the image is named after the file without its extension, which is why the images of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the images (16 x 32 px after the orientation is applied, for the 32 x 16 px stored image) is read from the saved file by image-fields and image-upright, the page has no control that shows it",
+    "matrix:images with the case ui-images (python tools/gen_field_matrix.py --check <file> --variant ui-images --kind images) compares the image.name, image.width_px and image.height_px of every images/<id>/image.json of the saved project with the images.expected member of tests/ui/matrix-values.json (written by --write-values: the EXIF image first, then one image per name variant of the matrix, each 16 x 32 px upright, in the order of the import) and names each field that differs in the failure (images/2/image.json: image.name: expected ..., got ...) and a different number of images; the images of the matrix are not the expected ones because each has its own size and mode, and the other fields of image.json are the application's own (image-upright and validate check them)",
+    "image-fields is an expect_file check with an images member (the expected name, width_px and height_px of each image, in the order of the import): python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json> compares image.name, image.width_px and image.height_px of every image.json of the saved project with it and names each field that differs (image.name: expected ..., got ...), so that the lossy-double scenario can tell which field was lost; the values come from the names of the images of tests/ui/matrix-values.json and from the 16 x 32 px upright size",
+    "image-upright is an expect_file check: python tools/gen_ui_scenarios.py --check-upright <file> decodes every image of the saved project, expects image.json to say 16 x 32 px portrait, a target and a thumbnail that are white on top and black below, a source that is a PNG upright or a JPEG of 16 x 32 px with no orientation, and no EXIF, camera make, software or GPS bytes in any entry of the file",
     "Results part: no step, because the results list with the rename and delete menu is on the Transfer page and Windows Modern lists the Transfer section as unavailable (requirements-specification.md section 2.3, line 143); matrix:results is therefore not compared",
     "Settings part: a radio is chosen with set true and read back with expect true; the Workshop section is expanded with invoke before its controls are used; Voice and Language are disabled in this version and not typed",
 ]
@@ -285,7 +285,7 @@ ASSUMPTIONS = [
 def build(values=None):
     """(description, assumptions, files, steps) of the scenario."""
     values = values or load_values()
-    files = [MATRIX, ORIENTATION_PICTURE] + picture_files(values)
+    files = [MATRIX, ORIENTATION_IMAGE] + image_files(values)
     steps = []
     for part in (part_project, part_images, part_supports, part_spools, part_results, part_settings):
         steps += part(values)

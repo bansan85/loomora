@@ -16,7 +16,7 @@
 
 - Q: Should the Positioning template (§8.1, spec 004) also get the numbers and the crosshair in this spec? → A: Yes. The Positioning template gets the same numbers and crosshair as the nail plan, and its sheets change.
 - Q: Which number should each nail show on the plan? → A: The number that the manual instructions show for it: its label when it has one, otherwise its identifier. The plan does not renumber the nails.
-- Q: Should the nails that a picture-dependent fill computes be numbered on the plan? → A: Yes. They are numbered with the identifiers of their run, because the string playback along the path needs the same numbers.
+- Q: Should the nails that an image-dependent fill computes be numbered on the plan? → A: Yes. They are numbered with the identifiers of their run, because the string playback along the path needs the same numbers.
 
 ## Scope
 
@@ -174,4 +174,4 @@ A person prints the nail template of a result on the Positioning page. Each nail
 - This spec covers the Windows Modern UI (WinUI 3) only, as the Nails page does. Each other UI gets the plan with its own Nails page.
 - The person prints the saved file with any PDF reader or print dialog. The application does not send the plan to a printer in this version.
 - The display theme does not change the plan (requirements §2.1).
-- The identifiers of a run are the numbers of its nails. The same picture, settings and seed give the same identifiers (spec 005, FR-013), so the numbers of a plan are stable.
+- The identifiers of a run are the numbers of its nails. The same image, settings and seed give the same identifiers (spec 005, FR-013), so the numbers of a plan are stable.

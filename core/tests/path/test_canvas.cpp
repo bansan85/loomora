@@ -23,7 +23,7 @@ namespace lp = loomora::path;
 
 namespace {
 
-// The target of a picture is adjusted by the public image operation, as the job does before the transmittance.
+// The target of an image is adjusted by the public image operation, as the job does before the transmittance.
 std::uint8_t adjusted_luma(std::uint8_t r, std::uint8_t g, std::uint8_t b, double brightness, std::uint32_t flags) {
     const std::uint8_t rgba[4] = {r, g, b, 255};
     std::uint8_t out[4] = {0, 0, 0, 0};
@@ -79,44 +79,44 @@ TEST_CASE("path canvas: box resampling of a 2 by 2 raster to 1 by 1", "[path]") 
     REQUIRE(target[0] == 100);
 }
 
-TEST_CASE("path canvas: the window of a picture has the frame's proportions, centred on the picture", "[path]") {
-    // A square frame on a portrait picture of 480 by 719 pixels: the largest square, centred vertically
+TEST_CASE("path canvas: the window of an image has the frame's proportions, centred on the image", "[path]") {
+    // A square frame on a portrait image of 480 by 719 pixels: the largest square, centred vertically
     // (y = (719 - 480) / 2 = 119).
-    lp::PictureWindow win = lp::frame_window(480, 719, 200000, 200000);
+    lp::ImageWindow win = lp::frame_window(480, 719, 200000, 200000);
     CHECK(win.x == 0u);
     CHECK(win.y == 119u);
     CHECK(win.w == 480u);
     CHECK(win.h == 480u);
 
-    // The crop of a free composition on that picture, 306 by 458 pixels: the square of 306 pixels, centred vertically.
+    // The crop of a free composition on that image, 306 by 458 pixels: the square of 306 pixels, centred vertically.
     win = lp::frame_window(306, 458, 200000, 200000);
     CHECK(win.x == 0u);
     CHECK(win.y == 76u);
     CHECK(win.w == 306u);
     CHECK(win.h == 306u);
 
-    // A square frame on a landscape picture of 600 by 300 pixels: the largest square, centred horizontally.
+    // A square frame on a landscape image of 600 by 300 pixels: the largest square, centred horizontally.
     win = lp::frame_window(600, 300, 200000, 200000);
     CHECK(win.x == 150u);
     CHECK(win.y == 0u);
     CHECK(win.w == 300u);
     CHECK(win.h == 300u);
 
-    // A picture of the frame's proportions (3 by 2) is kept whole.
+    // An image of the frame's proportions (3 by 2) is kept whole.
     win = lp::frame_window(300, 200, 3000, 2000);
     CHECK(win.x == 0u);
     CHECK(win.y == 0u);
     CHECK(win.w == 300u);
     CHECK(win.h == 200u);
 
-    // A 2 by 1 frame on a square picture of 100 pixels: 100 by 50, centred vertically.
+    // A 2 by 1 frame on a square image of 100 pixels: 100 by 50, centred vertically.
     win = lp::frame_window(100, 100, 400000, 200000);
     CHECK(win.x == 0u);
     CHECK(win.y == 25u);
     CHECK(win.w == 100u);
     CHECK(win.h == 50u);
 
-    // A picture far thinner than the frame keeps at least one pixel a side.
+    // An image far thinner than the frame keeps at least one pixel a side.
     win = lp::frame_window(1, 1000, 200000, 200000);
     CHECK(win.x == 0u);
     CHECK(win.y == 499u);

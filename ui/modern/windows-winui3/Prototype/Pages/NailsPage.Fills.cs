@@ -30,7 +30,7 @@ public sealed partial class NailsPage
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
 
-    // The picture types of the Images page, as the core names them.
+    // The image types of the Images page, as the core names them.
     private const string PhotographType = "photograph";
     private const string SolidShapesType = "solid_shapes";
 
@@ -47,41 +47,41 @@ public sealed partial class NailsPage
     // The side of a placement icon in a fill entry, in px (PlacementIcons draws it in a 36 px square).
     private const double FillIconSize = 36;
 
-    // The kind of the chosen picture: a photograph, solid shapes, or none (no image, or an image with no type).
-    private enum PictureKind
+    // The kind of the chosen image: a photograph, solid shapes, or none (no image, or an image with no type).
+    private enum ImageKind
     {
         None,
         Photograph,
         SolidShapes,
     }
 
-    // The picture type of the Images page for an image. An image with no type counts as no picture.
-    private static PictureKind KindOf(ImageItem image) => JobsEntry.ImageType(Session, image.Id) switch
+    // The image type of the Images page for an image. An image with no type counts as no image.
+    private static ImageKind KindOf(ImageItem image) => JobsEntry.ImageType(Session, image.Id) switch
     {
-        PhotographType => PictureKind.Photograph,
-        SolidShapesType => PictureKind.SolidShapes,
-        _ => PictureKind.None,
+        PhotographType => ImageKind.Photograph,
+        SolidShapesType => ImageKind.SolidShapes,
+        _ => ImageKind.None,
     };
 
-    // The picture kind of the chosen image (None without an image).
-    private PictureKind PictureKindNow => ChosenImage is ImageItem image ? KindOf(image) : PictureKind.None;
+    // The image kind of the chosen image (None without an image).
+    private ImageKind ImageKindNow => ChosenImage is ImageItem image ? KindOf(image) : ImageKind.None;
 
-    // The type of a picture as the Images page names it, in the Image dropdown. Empty for no type.
-    private static string TypeLabel(PictureKind kind) => kind switch
+    // The type of an image as the Images page names it, in the Image dropdown. Empty for no type.
+    private static string TypeLabel(ImageKind kind) => kind switch
     {
-        PictureKind.Photograph => "Photograph",
-        PictureKind.SolidShapes => "Solid shapes",
+        ImageKind.Photograph => "Photograph",
+        ImageKind.SolidShapes => "Solid shapes",
         _ => string.Empty,
     };
 
-    private static string TypeOf(PictureKind kind) => kind switch
+    private static string TypeOf(ImageKind kind) => kind switch
     {
-        PictureKind.Photograph => PhotographType,
-        PictureKind.SolidShapes => SolidShapesType,
+        ImageKind.Photograph => PhotographType,
+        ImageKind.SolidShapes => SolidShapesType,
         _ => "none",
     };
 
-    // A fill whose nails depend on the picture: they are recomputed from the composition and never stored.
+    // A fill whose nails depend on the image: they are recomputed from the composition and never stored.
     private static bool IsDependentFill(string fill) => fill is FillEdge or FillDensity or FillMotif or FillMesh;
 
     // The names of the fills as the page shows them (the Fill dropdown and the list of compositions).
@@ -102,17 +102,17 @@ public sealed partial class NailsPage
     // The storage note of the Nailing area tab, for the chosen fill.
     private static string StorageNote(string fill) => IsDependentFill(fill) ? RecomputedNote : StoredNote;
 
-    // The availability of a fill for the chosen picture kind, from the session (the native fill table).
-    private FillAvailability AvailabilityOf(string fill) => Nails.FillsFor(TypeOf(PictureKindNow)).First(entry => entry.Fill == fill);
+    // The availability of a fill for the chosen image kind, from the session (the native fill table).
+    private FillAvailability AvailabilityOf(string fill) => Nails.FillsFor(TypeOf(ImageKindNow)).First(entry => entry.Fill == fill);
 
-    // The reason a fill cannot be chosen for the chosen picture, or null when it can.
+    // The reason a fill cannot be chosen for the chosen image, or null when it can.
     private string? FillRefusal(string fill) => AvailabilityOf(fill) is { Allowed: false } entry ? entry.Reason : null;
 
     // The text of a fill in the Fill dropdown: a disabled fill shows its reason in parentheses after its name.
     internal static string FillShownText(string label, FillAvailability availability) =>
         availability.Allowed ? label : $"{label} ({availability.Reason.TrimEnd('.')})";
 
-    // The Fill dropdown: the six fills, each with its name and its storage. A fill the picture does not allow is disabled with its reason.
+    // The Fill dropdown: the six fills, each with its name and its storage. A fill the image does not allow is disabled with its reason.
     private void ShowFills()
     {
         var entries = new List<ComboBoxItem>();
@@ -254,7 +254,7 @@ public sealed partial class NailsPage
     private async void Generate_Click(object sender, RoutedEventArgs e) => await GenerateAsync();
 
     // Saves the composition, then runs its fill and shows its report. The save comes first on every run: a save that is refused
-    // stops the run, with its reason shown. A nailing-area-only fill stores its nails in the nailing area. A picture-dependent fill keeps its nails
+    // stops the run, with its reason shown. A nailing-area-only fill stores its nails in the nailing area. An image-dependent fill keeps its nails
     // in memory, and the stage draws them until a choice changes. A successful run that creates the first composition of the
     // project opens the Compute path tab (FirstRunFlow), once the run is over.
     private async Task GenerateAsync()
@@ -383,7 +383,7 @@ public sealed partial class NailsPage
         }
     }
 
-    // The draft of the composition as the editor shows it. The picture's geometry and adjustments are read from the stage.
+    // The draft of the composition as the editor shows it. The image's geometry and adjustments are read from the stage.
     private async Task<CompositionDraft> DraftAsync(FrameInfo support)
     {
         Loomora.WinUI.Session.CompositionGeometry geometry = await StoredGeometryAsync();
@@ -408,7 +408,7 @@ public sealed partial class NailsPage
             adjustments);
     }
 
-    // The picture's geometry as the composition stores it: the stage's geometry in stored fractions. Without a picture the
+    // The image's geometry as the composition stores it: the stage's geometry in stored fractions. Without an image the
     // geometry is the default one.
     private async Task<Loomora.WinUI.Session.CompositionGeometry> StoredGeometryAsync()
     {
@@ -417,7 +417,7 @@ public sealed partial class NailsPage
         {
             (int Width, int Height)? canvas = await CompositionStage.CanvasOfAsync(Session, image.Id, stage.Rotation);
             if (canvas != null)
-                stored = CompositionStage.ToStored(stage, canvas.Value, Stage.PictureBox);
+                stored = CompositionStage.ToStored(stage, canvas.Value, Stage.ImageBoxSize);
         }
         return stored;
     }

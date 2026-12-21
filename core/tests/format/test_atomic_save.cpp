@@ -85,7 +85,7 @@ loomora_editor *new_basic() {
     return e;
 }
 
-// A project with a source picture of about 4.5 MiB, so that the progress callback is called before
+// A project with a source image of about 4.5 MiB, so that the progress callback is called before
 // the end of the save.
 loomora_editor *new_big() {
     loomora_editor *e = nullptr;

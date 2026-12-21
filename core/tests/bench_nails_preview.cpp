@@ -3,14 +3,14 @@
 // (core/tests/CMakeLists.txt, EXCLUDE_FROM_ALL), and ctest does not run it. Time it in Release
 // only. Usage: loomora_bench_nails_preview (no argument).
 //
-// The preview copy of a 4096 by 4096 px RGBA picture is made by loomora_image_thumbnail with a
+// The preview copy of a 4096 by 4096 px RGBA image is made by loomora_image_thumbnail with a
 // maximum side of 512 px. Then loomora_image_adjust and loomora_image_crop_rotate run on that copy,
 // as a slider step does. Each of the three steps is timed around its C API call only, with the
 // steady clock, over 20 runs. The median of each step is printed.
 //   adjust:       brightness 10, contrast 20, gamma 1.2, blur 2 px, threshold 128, grayscale and
 //   threshold on. crop_rotate:  rotation 30 degrees, no flip, the whole rotated canvas (crop 0, 0,
 //   0, 0).
-// The picture is a fixed pattern, so the runs are the same on every machine.
+// The image is a fixed pattern, so the runs are the same on every machine.
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -25,7 +25,7 @@ namespace {
 
 typedef std::chrono::steady_clock Clock;
 
-const int32_t kSourceSide = 4096;   // the picture side, in pixels
+const int32_t kSourceSide = 4096;   // the image side, in pixels
 const int32_t kPreviewSide = 512;   // the maximum side of the preview copy, in pixels
 const int kRuns = 20;               // the runs of each step
 
@@ -36,7 +36,7 @@ double median_of(std::vector<double> values) {
     return (values[half - 1] + values[half]) / 2.0;
 }
 
-// The picture of the benchmark: RGBA8, row by row, top to bottom, fully opaque.
+// The image of the benchmark: RGBA8, row by row, top to bottom, fully opaque.
 std::vector<uint8_t> make_source() {
     const std::size_t side = static_cast<std::size_t>(kSourceSide);
     std::vector<uint8_t> rgba(side * side * 4);
@@ -95,7 +95,7 @@ int main() {
 #else
     std::printf("build: NOT optimised (NDEBUG not defined): the timings are not meaningful\n");
 #endif
-    std::printf("picture %d x %d pixels, preview %d pixels a side, %d runs per step\n", kSourceSide, kSourceSide,
+    std::printf("image %d x %d pixels, preview %d pixels a side, %d runs per step\n", kSourceSide, kSourceSide,
                 kPreviewSide, kRuns);
 
     const std::vector<uint8_t> source = make_source();

@@ -15,17 +15,17 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-003 | Support dropdown with the nailing area count of each support | UI: `nails-source-dropdowns` |
 | FR-004 | Nailing area dropdown on the Nailing area tab: New nailing area first, stored nailing areas with shape and use count, separator, shapes | UI: `nails-source-dropdowns`, `nails-stored-nailing-area`. Thumbnail drawing is an **owner** check |
 | FR-005 | Support change resets the nailing area to New nailing area | UI: `nails-source-dropdowns`, `nails-build-new-nailing-area` (new) |
-| FR-006 | Image dropdown: No picture first, name and type | UI: `nails-source-dropdowns` |
+| FR-006 | Image dropdown: No image first, name and type | UI: `nails-source-dropdowns` |
 | FR-007 | Eleven shapes in the order of the picker, CSV disabled | UI: `nails-nailing-area-shapes`. Core: `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
 | FR-008 | Size fields follow the shape | UI: `nails-nailing-area-shapes` |
 | FR-009 | Core accepts a nailing area of each shape, nails inside the outline | Core: `core/tests/shape/test_nailing_area_nails_inside_outline.cpp`, `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
 | FR-010 | Stored nailing area read only, name and use count | UI: `nails-stored-nailing-area` |
-| FR-011 | Picture tab: two groups, collapsed by default, with their controls | UI: `nails-picture-edits` (presence). The collapsed state of the groups is an **owner** check |
-| FR-012 | Rotate left and right by 90 degrees, mirror toggles | UI: `nails-picture-edits` |
+| FR-011 | Image tab: two groups, collapsed by default, with their controls | UI: `nails-image-edits` (presence). The collapsed state of the groups is an **owner** check |
+| FR-012 | Rotate left and right by 90 degrees, mirror toggles | UI: `nails-image-edits` |
 | FR-013, FR-014 | Not used: no crop to the support, no centring | none |
-| FR-015 | Adjustments, and each slider redraws the stage while dragged | UI: `nails-picture-edits` (sliders). The continuous redraw is an **owner** check, and its timing is the benchmark of T008 (not run in this task). **gap** for the drag itself |
-| FR-016 | Reset all edits restores the defaults | UI: `nails-picture-edits` |
-| FR-017 | Picture controls disabled while No picture is chosen | UI: `nails-picture-edits` |
+| FR-015 | Adjustments, and each slider redraws the stage while dragged | UI: `nails-image-edits` (sliders). The continuous redraw is an **owner** check, and its timing is the benchmark of T008 (not run in this task). **gap** for the drag itself |
+| FR-016 | Reset all edits restores the defaults | UI: `nails-image-edits` |
+| FR-017 | Image controls disabled while No image is chosen | UI: `nails-image-edits` |
 | FR-018 | Fill dropdown of six fills, disabled fills show the reason | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp`, `core/tests/placement/test_c_api_fill.cpp` (reason "needs solid shapes"). Thumbnails are letter tiles (deviation Q16, recorded in the report) |
 | FR-019 | Fill falls back to Outline with the notice | UI: `nails-fill-dropdown` (notice "Fill set to Outline. Motif needs solid shapes."). Core: `core/tests/placement/test_fill_rules.cpp` |
 | FR-020 | Sub-options of the chosen fill under the Fill dropdown, on the Nailing area tab | UI: `nails-fill-dropdown` |
@@ -44,18 +44,18 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 |---|---|---|
 | US1-1 | Nailing area dropdown lists New nailing area, then the stored nailing areas with thumbnail and count | UI: `nails-source-dropdowns` |
 | US1-2 | Support B with no stored nailing area shows New nailing area and the shapes, no stored nailing area | UI: `nails-build-new-nailing-area` (new, expects New nailing area on Circle 200) |
-| US1-3 | Image dropdown lists No picture, then the pictures with thumbnail, name and type | UI: `nails-source-dropdowns` |
+| US1-3 | Image dropdown lists No image, then the images with thumbnail, name and type | UI: `nails-source-dropdowns` |
 | US2-1 | Nailing area dropdown lists the eleven shapes after the separator, in order, with accessible names | UI: `nails-nailing-area-shapes`. Core: `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
 | US2-2 | Circle takes only the diameter | UI: `nails-nailing-area-shapes` |
 | US2-3 | CSV coordinates shown disabled with its reason | UI: `nails-nailing-area-shapes` (entry present and disabled) |
-| US3-1 | No picture disables every picture control | UI: `nails-picture-edits` |
-| US3-2 | Rotate left turns the picture 90 degrees and reads -90 | UI: `nails-picture-edits` (value). The turn on the stage is an **owner** check |
-| US3-3 | Brightness 50 makes the picture on the stage brighter | UI: `nails-picture-edits` (value). The stage is an **owner** check |
-| US3-4 | Reset all edits restores the defaults | UI: `nails-picture-edits` |
+| US3-1 | No image disables every image control | UI: `nails-image-edits` |
+| US3-2 | Rotate left turns the image 90 degrees and reads -90 | UI: `nails-image-edits` (value). The turn on the stage is an **owner** check |
+| US3-3 | Brightness 50 makes the image on the stage brighter | UI: `nails-image-edits` (value). The stage is an **owner** check |
+| US3-4 | Reset all edits restores the defaults | UI: `nails-image-edits` |
 | US4-1 | Photograph: Motif and Grid following the contours disabled, reason "Needs solid shapes" | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp` |
 | US4-2 | Motif with solid shapes, then a photograph: fill becomes Outline and the notice reads "Motif needs solid shapes." | UI: `nails-fill-dropdown`. Core: `core/tests/placement/test_fill_rules.cpp` |
-| US5-1 | Picture is the next reachable tab, the later tabs are disabled | UI: `nails-tabs` |
-| US5-2 | Back on Nailing area opens Picture | UI: `nails-tabs` |
+| US5-1 | Image is the next reachable tab, the later tabs are disabled | UI: `nails-tabs` |
+| US5-2 | Back on Nailing area opens Image | UI: `nails-tabs` |
 | US5-3 | A change after Generate clears the report | UI: `nails-name-rename-delete` (count change keeps Generate enabled) |
 | US6-1 | Stored nailing area read only, note names Nailing area 1 and its two compositions | UI: `nails-stored-nailing-area` |
 | US7-1 | Empty name: Generate runs nothing, the page says the name is missing | UI: `nails-name-rename-delete`. Core: `test_composition_name_empty_is_refused` |
@@ -66,10 +66,10 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 
 | Row | Criterion | Proof |
 |---|---|---|
-| SC-001 | A composition with a new nailing area, picture, fill and generated nails, one tab after the other | UI: `nails-build-new-nailing-area` (new) |
+| SC-001 | A composition with a new nailing area, image, fill and generated nails, one tab after the other | UI: `nails-build-new-nailing-area` (new) |
 | SC-002 | Nailing area shape list equals the support picker list | UI: `nails-nailing-area-shapes`. Core: `core/tests/shape/test_nailing_area_shape_tokens.cpp` |
-| SC-003 | Each picture control changes the picture on the stage | UI: `nails-picture-edits` (values). The stage is an **owner** check |
-| SC-004 | Each disabled fill and picture control shows its reason | UI: `nails-fill-dropdown` (fill reasons). Picture reasons: partial, `nails-picture-edits` |
+| SC-003 | Each image control changes the image on the stage | UI: `nails-image-edits` (values). The stage is an **owner** check |
+| SC-004 | Each disabled fill and image control shows its reason | UI: `nails-fill-dropdown` (fill reasons). Image reasons: partial, `nails-image-edits` |
 | SC-005 | Each dropdown entry, radio button and tab has an accessible name | UI: `a11y-names` and `nails-saved-and-names` (the runner checks the controls shown on each tab it reaches). Dropdown entries are checked through the ids of `automation-ids.md` only |
 | SC-006 | A change after Generate clears the report | UI: `nails-name-rename-delete` |
 | SC-007 | Nails of each of the eleven shapes lie inside the outline | Core: `core/tests/shape/test_nailing_area_nails_inside_outline.cpp` |
@@ -79,7 +79,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 
 UI scenarios added through `tools/gen_ui_scenarios.py` (`NAILS_SCENARIOS`): `nails-build-new-nailing-area` (SC-001) and `nails-saved-and-names` (FR-001, SC-005).
 
-The four Q7 scenarios were rewritten by hand to the ids of the contract (`contracts/nails-page.md`, section 2). They use the full dropdown texts (nailing area entries carry the use count, picture entries carry the type).
+The four Q7 scenarios were rewritten by hand to the ids of the contract (`contracts/nails-page.md`, section 2). They use the full dropdown texts (nailing area entries carry the use count, image entries carry the type).
 
 ## Owner checks (quickstart)
 
@@ -93,4 +93,4 @@ Stage content, the nailing area and support outlines and their redraw during a d
 - Known gap, pre-existing (ordered in the coordinator decision on field matrix step (e)): the `jobs.compute_nails` block of `core/tests/format/field_matrix.json` predates the schema commits of 2026-12-11. The matrix has no `compositions` block, and the block was not rewritten.
 - Known gap, not fixed in this spec: `compute.schema.json` and `tools/check_loomora.py` do not constrain `layouts.<id>.shape.shape` to the eleven tokens. The core and the UI enforce them. No schema change in this spec.
 - Known gap: the field matrix describes the name limit as characters (Q5), but the description text of the `text-longest` case at `tools/gen_field_matrix.py` line 1627 still says "256 bytes". The matrix values are ASCII, so the generated file is unchanged.
-- Known gap: the refusal of a motif request on a photograph still reads "the picture is not solid shapes" (`core/src/c_api_placement.cpp`), because it belongs to the motif run and not to the fill check (Q8, Q14 wording is only for the fill notice).
+- Known gap: the refusal of a motif request on a photograph still reads "the image is not solid shapes" (`core/src/c_api_placement.cpp`), because it belongs to the motif run and not to the fill check (Q8, Q14 wording is only for the fill notice).

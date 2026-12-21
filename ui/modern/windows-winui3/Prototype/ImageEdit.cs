@@ -1,7 +1,7 @@
-// Edits of a picture, as chosen in the editor window. Import edits are baked into the imported picture;
-// job edits (placement and adjustments) belong to one computation and never change the picture.
+// Edits of an image, as chosen in the editor window. Import edits are baked into the imported image;
+// job edits (placement and adjustments) belong to one computation and never change the image.
 // The frame and the position are in stage pixels: the frame's left and top are relative to the centre of the stage,
-// and the picture's move is relative to its centred place.
+// and the image's move is relative to its centred place.
 using System.Collections.Generic;
 
 namespace Loomora.WinUI.Prototype;

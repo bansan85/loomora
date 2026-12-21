@@ -54,7 +54,7 @@ separate kind for them. An identifier that is not a result of the matrix exits w
 
 --variant ui-images (with --kind images only) is not a variant of the matrix: it compares the image.name, image.width_px
 and image.height_px of every images/<id>/image.json with the images.expected member of the values file (--values), the
-pictures the Images part of roundtrip-matrix imports (the EXIF picture, then one per name variant, 16 x 32 px upright,
+images the Images part of roundtrip-matrix imports (the EXIF image, then one per name variant, 16 x 32 px upright,
 in the order of the identifiers), because the images of the matrix each have their own size and mode. A failure names
 the entry and the field (images/2/image.json: image.name: expected ..., got ...).
 
@@ -198,7 +198,7 @@ def _present_for(field, value, member):
             {"if": other, "then": {"properties": {member: {"not": {}}}}}]
 
 
-# The picture is required by the placements that use one; outline takes it optionally (ADR 0033, point 2).
+# The image is required by the placements that use one; outline takes it optionally (ADR 0033, point 2).
 _IMAGE_PLACEMENT = {
     "if": {"properties": {"placement": {"enum": ["edge", "density", "mesh"]}}, "required": ["placement"]},
     "then": {"required": ["image"]}}
@@ -1099,7 +1099,7 @@ def build_model():
                 ("text-longest", "color", "portrait", "png", 8, 8, False, False)]
     for case, mode, shp, sfmt, w, h, target, thumbfmt in img_rows:
         i = iid[case]
-        doc = OrderedDict([("id", i), ("name", text_value(case, u"Picture", 256)), ("color_mode", mode),
+        doc = OrderedDict([("id", i), ("name", text_value(case, u"Image", 256)), ("color_mode", mode),
                            ("shape", shp), ("width_px", w), ("height_px", h)])
         ent = dict(case=case, id=i, source=None, target=None)
         if sfmt:
@@ -1325,7 +1325,7 @@ def _layouts():
 
 
 def _images():
-    """Picture "1" is a photograph in grey, picture "2" a solid shape in colour; both give every adjustment member."""
+    """Image "1" is a photograph in grey, image "2" a solid shape in colour; both give every adjustment member."""
     first = _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128, grayscale=True, invert=False,
                  invert_mode="auto", type="photograph", mode="gray")
     second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
@@ -1411,7 +1411,7 @@ def jobs_doc(case):
     if case == "hatching-max":
         path = _path_other(fill_pattern="hatching", hatching=_hatching(180, 100), algorithm="metaheuristic",
                            metaheuristic=_metaheuristic("genetic_algorithm", 1))
-        # an outline without picture: the only placement that takes none (ADR 0033, point 2)
+        # an outline without image: the only placement that takes none (ADR 0033, point 2)
         nails = _nails("outline", u"Computed nails", image=None)
         return _jobs(_layouts(), _images(), nails, path)
     if case == "polygon-squares":
@@ -1796,7 +1796,7 @@ def build_document(schema_dir):
         ("cases", "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, "
                   "text-longest, plus rows for the enumeration values those do not reach"),
         ("exclusive minimum", "the smallest value used is %s" % EPS),
-        ("unbounded", "numbers without upper bound: lengths up to %d mm, string length up to %d mm, pictures up to "
+        ("unbounded", "numbers without upper bound: lengths up to %d mm, string length up to %d mm, images up to "
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
         ("jobs", "compute.json (ADR 0029): its ranges and closed token lists are defined "
@@ -1840,7 +1840,7 @@ def render(doc):
 # field, class, detail); the first rule that matches wins. The classes are
 #   typed        the scenario types the matrix value into the control `detail`, saves, restarts, reopens and reads it back
 #   read         the scenario reads the value back through the control `detail` (the field is derived, not typed)
-#   derived      the application derives the value (from the picture, the shape, the content); expect_file compares it
+#   derived      the application derives the value (from the image, the shape, the content); expect_file compares it
 #   unreachable  no control types it (the reason is the detail); expect_file still checks that the saved file kept it
 #   blocked      left out until an owner decision (the reason is the detail)
 # The nailing area fields of the Nails page (spec 011, ADR 0044) replace the nail layouts page; the matrix does not type them yet.
@@ -1879,12 +1879,12 @@ UI_RULES = [
                               "the 3D fields have no control"),
     ("image.id", "derived", "allocated by the editor"),
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
-    ("image.width_px", "derived", "read from the imported picture after its orientation is applied"),
-    ("image.height_px", "derived", "read from the imported picture after its orientation is applied"),
+    ("image.width_px", "derived", "read from the imported image after its orientation is applied"),
+    ("image.height_px", "derived", "read from the imported image after its orientation is applied"),
     ("image.color_mode", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
     ("image.shape", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
     ("image.source*", "derived", "the imported file, stored as it is (check image-upright)"),
-    ("image.target*", "derived", "the upright picture the application writes (check image-upright)"),
+    ("image.target*", "derived", "the upright image the application writes (check image-upright)"),
     ("image.thumbnail*", "derived", "the 256 px thumbnail the application writes (check image-upright)"),
     ("spool.id", "derived", "allocated by the editor"),
     ("spool.name", "typed", "spools.name-box"),
@@ -1917,15 +1917,15 @@ UI_SPOOL_SKIPPED = OrderedDict([
     ("max", "the editor shows 2 mm and 10000 m (its largest values) for the 100 mm and 1000000 m of the matrix: Save would change values that results depend on"),
     ("text-longest", "its name is the one of the max spool, which a selection by name reaches first, and the max spool cannot be edited")])
 UI_IMAGE_CASES = ["typical", "text-combining", "text-emoji", "text-spaces"]
-# The picture the Images part imports to check the orientation (tools/gen_ui_scenarios.py --fixtures writes it): a
-# 32 x 16 px JPEG with EXIF orientation 6, so 16 x 32 px once upright, like the pictures of the name variants.
-UI_ORIENTATION_FILE = u"pictures/exif-orientation-6.jpg"
+# The image the Images part imports to check the orientation (tools/gen_ui_scenarios.py --fixtures writes it): a
+# 32 x 16 px JPEG with EXIF orientation 6, so 16 x 32 px once upright, like the images of the name variants.
+UI_ORIENTATION_FILE = u"images/exif-orientation-6.jpg"
 UI_ORIENTATION_NAME = u"exif-orientation-6"
-UI_PICTURE_W, UI_PICTURE_H = 16, 32
+UI_IMAGE_W, UI_IMAGE_H = 16, 32
 UI_IMAGE_SKIPPED = OrderedDict([
     ("min", "the name is empty: a file name cannot be empty"),
     ("max", "the name has 256 characters: a file name holds 255"),
-    ("absent", "same name as typical: only the optional members of the picture differ, which the import does not choose"),
+    ("absent", "same name as typical: only the optional members of the image differ, which the import does not choose"),
     ("text-longest", "the name has 256 characters: a file name holds 255")])
 UI_RESULT_RENAMED = ["typical", "max", "absent", "text-combining", "text-emoji", "text-longest", "levels"]
 UI_RESULT_SKIPPED = OrderedDict([
@@ -1994,19 +1994,19 @@ def build_values(model, fields):
         titles[case] = manifest_fields(case)["title"]
     out["project"] = OrderedDict([("title-box", "project.title-box"), ("titles", titles)])
 
-    pictures = []
+    images = []
     for case in UI_IMAGE_CASES:
         doc = [e for e in model.images if e["case"] == case][0]["doc"]
-        # The picture file is named after the image: the application names the image after its file.
-        pictures.append(OrderedDict([("case", case), ("file", u"pictures/%s.jpg" % doc["name"]), ("name", doc["name"])]))
-    out["images"] = OrderedDict([("list", "images.image-list"), ("pictures", pictures), ("skipped", UI_IMAGE_SKIPPED)])
-    # What the saved file holds for the pictures the Images part imports (the case "ui-images" of --check --kind images):
-    # the EXIF picture first, then one picture per name variant, in the order of the import (the order of the
-    # identifiers). Every picture is 16 x 32 px once its orientation is applied.
+        # The image file is named after the image: the application names the image after its file.
+        images.append(OrderedDict([("case", case), ("file", u"images/%s.jpg" % doc["name"]), ("name", doc["name"])]))
+    out["images"] = OrderedDict([("list", "images.image-list"), ("images", images), ("skipped", UI_IMAGE_SKIPPED)])
+    # What the saved file holds for the images the Images part imports (the case "ui-images" of --check --kind images):
+    # the EXIF image first, then one image per name variant, in the order of the import (the order of the
+    # identifiers). Every image is 16 x 32 px once its orientation is applied.
     out["images"]["orientation"] = OrderedDict([("file", UI_ORIENTATION_FILE), ("name", UI_ORIENTATION_NAME)])
-    expected = [OrderedDict([("name", UI_ORIENTATION_NAME), ("width_px", UI_PICTURE_W), ("height_px", UI_PICTURE_H)])]
-    for pic in pictures:
-        expected.append(OrderedDict([("name", pic["name"]), ("width_px", UI_PICTURE_W), ("height_px", UI_PICTURE_H)]))
+    expected = [OrderedDict([("name", UI_ORIENTATION_NAME), ("width_px", UI_IMAGE_W), ("height_px", UI_IMAGE_H)])]
+    for pic in images:
+        expected.append(OrderedDict([("name", pic["name"]), ("width_px", UI_IMAGE_W), ("height_px", UI_IMAGE_H)]))
     out["images"]["expected"] = expected
 
     frames = []
@@ -2396,7 +2396,7 @@ def check_archive(path, matrix, variant, ignore, scope=None, results=None):
 
 
 # The cases of --check that are not a variant of the matrix: what a UI scenario expects of the file it saved, built
-# from the values file (build_values) because the pictures it imports are not the images of the matrix (each image of
+# from the values file (build_values) because the images it imports are not the images of the matrix (each image of
 # the matrix has its own size and mode). "ui-images" goes with --kind images.
 UI_CASES = ("ui-images",)
 

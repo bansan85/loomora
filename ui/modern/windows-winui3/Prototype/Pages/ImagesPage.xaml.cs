@@ -1,8 +1,8 @@
-// The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
-// answer, then Services/Pictures.cs decodes it) and adds the picture with loomora_editor_add_image: the source
+// The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP image (the picker
+// answer, then Services/Images.cs decodes it) and adds the image with loomora_editor_add_image: the source
 // bytes, the upright PNG as target and the 256 px PNG thumbnail. It asks nothing: the type and the mode are the ones
 // loomora_image_detect gives. A click on a row, or the Edit item of its "…" menu, opens the editor in the page
-// (ImagesPage.Edit.cs), where the person changes the name, the type or the picture. The type and the mode are stored
+// (ImagesPage.Edit.cs), where the person changes the name, the type or the image. The type and the mode are stored
 // in compute.json (ADR 0025, the images section); the mode is the detected one, the editor never changes it. The Remove
 // item of the menu asks through the dependents dialog. Every change goes through
 // ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
@@ -27,10 +27,10 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// One picture of the project as the list shows it. ToString is the name, which is what assistive technology reads
+// One image of the project as the list shows it. ToString is the name, which is what assistive technology reads
 // for the row (a record would otherwise read "ImageItem { Id = 1, ... }").
 // The thumbnail (PNG) and the state of the "…" button are not part of the identity of a row: two rows of the same
-// picture are equal.
+// image are equal.
 internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? ThumbnailPng = null)
 {
     private ImageSource? _thumbnail;
@@ -50,7 +50,7 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
 
     public override string ToString() => Name;
 
-    // What the row shows beside the name; null (the placeholder icon stays) when the picture has no thumbnail.
+    // What the row shows beside the name; null (the placeholder icon stays) when the image has no thumbnail.
     public ImageSource? Thumbnail => ThumbnailPng == null ? null : _thumbnail ??= PngSource.FromPng(ThumbnailPng);
 
     public bool Equals(ImageItem? other) =>
@@ -61,7 +61,7 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
 
 public sealed partial class ImagesPage : Page, IEditorTab
 {
-    // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each picture.
+    // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each image.
     private const string JobsEntry = "compute.json";
 
     // The detected type and mode (core/include/loomora_image.h, LOOMORA_IMAGE_TYPE_* and LOOMORA_IMAGE_MODE_*).
@@ -71,7 +71,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
     private const int ModeColor = 2;
 
     private const string ImportHelp =
-        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it, and you click its row to change the type.";
+        "Chooses an image (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it, and you click its row to change the type.";
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Images).
     private const string EditMenuId = "images.edit-menu-item";
@@ -88,7 +88,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
     public ImagesPage()
     {
         InitializeComponent();
-        // The picture of the introduction of the list (ExplodedView).
+        // The image of the introduction of the list (ExplodedView).
         ImagesIntroImage.Source = ExplodedView.Source(ExplodedView.ImageFile);
         InitializeEditor();
         Notice.WireAll(this);
@@ -107,7 +107,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
 
     // ---- the list ----
 
-    // Rebuilds the list from the session, keeping the selected picture (or selecting `select`).
+    // Rebuilds the list from the session, keeping the selected image (or selecting `select`).
     private void Refresh(uint? select)
     {
         uint? keep = select ?? (ImageList.SelectedItem as ImageItem)?.Id;
@@ -121,7 +121,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         CloseEditorIfGone();
     }
 
-    // The pictures of the project in the order of the session, each with the type saved for it.
+    // The images of the project in the order of the session, each with the type saved for it.
     internal static ImageItem[] Rows()
     {
         if (!Session.HasProject)
@@ -130,12 +130,12 @@ public sealed partial class ImagesPage : Page, IEditorTab
         Dictionary<uint, ImageFacts> facts = ReadImageFacts();
         return Session.Items(Native.KindImage).Select(id =>
         {
-            ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Picture " + id, 0, 0);
+            ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Image " + id, 0, 0);
             return new ImageItem(id, known.Name, Summary(jobs, known), Session.ImageThumbnail(id));
         }).ToArray();
     }
 
-    // "Photograph, 2400 × 3000 px": the type saved for the picture, then its size.
+    // "Photograph, 2400 × 3000 px": the type saved for the image, then its size.
     private static string Summary(JsonObject? jobs, ImageFacts facts)
     {
         var parts = new List<string>();
@@ -155,7 +155,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
     {
         string? reason = Blocked();
         ImportImageButton.IsEnabled = reason == null;
-        string importHelp = Pictures.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
+        string importHelp = Images.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
         AutomationProperties.SetHelpText(ImportImageButton, reason ?? importHelp);
         if (_edited != null)
             ApplyEditorState();
@@ -208,10 +208,10 @@ public sealed partial class ImagesPage : Page, IEditorTab
 
     // ---- import ----
 
-    private async void ImportImage_Click(object sender, RoutedEventArgs e) => await AddPictureAsync();
+    private async void ImportImage_Click(object sender, RoutedEventArgs e) => await AddImageAsync();
 
-    // The + button: picks a picture and adds it. The first picture opens the Spools tab.
-    private async Task AddPictureAsync()
+    // The + button: picks an image and adds it. The first image opens the Spools tab.
+    private async Task AddImageAsync()
     {
         if (Blocked() != null)
             return;
@@ -236,43 +236,43 @@ public sealed partial class ImagesPage : Page, IEditorTab
     private static nint WindowHandle() =>
         ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
 
-    // The picture files the picker offers; WebP only when the system decodes it.
-    private static string[] PictureExtensions() =>
-        Pictures.WebpSupported ? new[] { ".png", ".jpg", ".jpeg", ".webp" } : new[] { ".png", ".jpg", ".jpeg" };
+    // The image files the picker offers; WebP only when the system decodes it.
+    private static string[] ImageExtensions() =>
+        Images.WebpSupported ? new[] { ".png", ".jpg", ".jpeg", ".webp" } : new[] { ".png", ".jpg", ".jpeg" };
 
-    // The import of one picture; returns the identifier of the picture added, or null when nothing was added.
+    // The import of one image; returns the identifier of the image added, or null when nothing was added.
     private async Task<uint?> ImportAsync()
     {
-        string? path = await Pickers.PickOpenFileAsync(WindowHandle(), PictureExtensions());
+        string? path = await Pickers.PickOpenFileAsync(WindowHandle(), ImageExtensions());
         if (path == null)
             return null;
 
         string file = Path.GetFileName(path);
         string operation = "Import of \"" + file + "\"";
-        DecodedPicture picture;
+        DecodedImage image;
         try
         {
-            picture = await Pictures.DecodeFileAsync(path);
+            image = await Images.DecodeFileAsync(path);
         }
-        catch (PictureException ex)
+        catch (ImageException ex)
         {
-            Notice.Error(operation, ex.Message, NothingImported, Pictures.WebpSupported
-                ? "Choose another picture." : "Choose a PNG or JPEG picture.");
+            Notice.Error(operation, ex.Message, NothingImported, Images.WebpSupported
+                ? "Choose another image." : "Choose a PNG or JPEG image.");
             return null;
         }
 
         (int Type, int Mode) detected;
         try
         {
-            detected = await Pictures.DetectAsync(picture.Image);
+            detected = await Images.DetectAsync(image.Image);
         }
-        catch (PictureException ex)
+        catch (ImageException ex)
         {
-            Notice.Error(operation, ex.Message, NothingImported, "Choose another picture.");
+            Notice.Error(operation, ex.Message, NothingImported, "Choose another image.");
             return null;
         }
 
-        // The jobs entry is read before the picture is added, so that an entry that cannot be read adds nothing.
+        // The jobs entry is read before the image is added, so that an entry that cannot be read adds nothing.
         JsonObject? before = JobsBase(out string? problem);
         if (before == null)
         {
@@ -285,29 +285,29 @@ public sealed partial class ImagesPage : Page, IEditorTab
         byte[] thumbnail;
         try
         {
-            target = await Pictures.EncodePngAsync(picture.Image);
-            thumbnail = await Pictures.MakeThumbnailPngAsync(picture.Image);
+            target = await Images.EncodePngAsync(image.Image);
+            thumbnail = await Images.MakeThumbnailPngAsync(image.Image);
         }
-        catch (PictureException ex)
+        catch (ImageException ex)
         {
-            Notice.Error(operation, ex.Message, NothingImported, "Choose another picture.");
+            Notice.Error(operation, ex.Message, NothingImported, "Choose another image.");
             return null;
         }
 
         string name = Path.GetFileNameWithoutExtension(path);
         if (name.Length == 0)
-            name = "Picture";
-        string json = ImageJson(name, picture, detected);
+            name = "Image";
+        string json = ImageJson(name, image, detected);
         uint id = 0;
         // The thumbnail is kept inside the edit: the session tells the pages as soon as the edit is done, and the list
         // they rebuild then already finds it.
         SessionResult added = await Session.EditAsync(editor =>
         {
-            int code = AddImage(editor, json, picture.Source, target, thumbnail, out id);
+            int code = AddImage(editor, json, image.Source, target, thumbnail, out id);
             if (code == 0)
             {
                 Session.StageImageThumbnail(id, thumbnail);
-                Session.StageImageSource(id, picture.Source);
+                Session.StageImageSource(id, image.Source);
             }
             return code;
         });
@@ -317,7 +317,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
             return null;
         }
 
-        // The picture has its identifier now: its type and mode go to compute.json with the pictures of the project.
+        // The image has its identifier now: its type and mode go to compute.json with the images of the project.
         string type = TypeToken(detected.Type);
         string mode = ModeToken(detected.Mode);
         JsonObject next = Pruned(before, Session.Items(Native.KindImage));
@@ -325,7 +325,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         SessionResult stored = await StoreJobsAsync(next);
         if (!stored.Succeeded)
         {
-            // An import that cannot keep its type and mode adds nothing: the new picture is taken out again.
+            // An import that cannot keep its type and mode adds nothing: the new image is taken out again.
             await Session.EditAsync(editor => Native.EditorRemoveItem(editor, Native.KindImage, id, 0));
             Notice.Error(operation, stored.Reason, NothingImported, "Try again, or check the project file.");
             return null;
@@ -334,10 +334,10 @@ public sealed partial class ImagesPage : Page, IEditorTab
     }
 
     // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
-    // The colour mode of the picture follows the type and the mode (see ColorModeOf). The shape comes from the
+    // The colour mode of the image follows the type and the mode (see ColorModeOf). The shape comes from the
     // dimensions.
-    private static string ImageJson(string name, DecodedPicture picture, (int Type, int Mode) chosen) =>
-        ImageJson(name, ColorModeOf(chosen), picture.Image.Width, picture.Image.Height);
+    private static string ImageJson(string name, DecodedImage image, (int Type, int Mode) chosen) =>
+        ImageJson(name, ColorModeOf(chosen), image.Image.Width, image.Image.Height);
 
     private static string ImageJson(string name, string colorMode, int width, int height)
     {
@@ -368,7 +368,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
 
     // ---- remove ----
 
-    // Removes the picture after the confirmation of the results that use it (the dependents dialog).
+    // Removes the image after the confirmation of the results that use it (the dependents dialog).
     private async Task RemoveImageAsync(ImageItem image)
     {
         if (Blocked() != null)
@@ -400,12 +400,12 @@ public sealed partial class ImagesPage : Page, IEditorTab
             return;
         }
 
-        // The entry of the removed picture leaves compute.json as well, so that the file does not keep it.
+        // The entry of the removed image leaves compute.json as well, so that the file does not keep it.
         JsonObject? before = JobsBase(out string? problem);
         if (before == null)
         {
             Notice.Error(operation, problem ?? "The compute parameters cannot be read.",
-                "The picture is removed from the project.", "Saving the project prunes its entry.");
+                "The image is removed from the project.", "Saving the project prunes its entry.");
             return;
         }
         JsonObject next = Pruned(before, Session.Items(Native.KindImage));
@@ -413,7 +413,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
             return;
         SessionResult stored = await StoreJobsAsync(next);
         if (!stored.Succeeded)
-            Notice.Error(operation, stored.Reason, "The picture is removed from the project.",
+            Notice.Error(operation, stored.Reason, "The image is removed from the project.",
                 "Saving the project prunes its entry.");
     }
 
@@ -443,7 +443,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
 
     private static JsonObject NewJobs() => new JsonObject { ["version"] = 1 };
 
-    // Stores a jobs entry through the session: loomora_jobs_validate checks it against the pictures of the editor and
+    // Stores a jobs entry through the session: loomora_jobs_validate checks it against the images of the editor and
     // normalises it, then loomora_editor_set_compute stores the normalised text (one edit: the session is Dirty only
     // when it works). Nothing is staged when the check refuses the entry; the reason names the field.
     private static async Task<SessionResult> StoreJobsAsync(JsonObject jobs)
@@ -454,14 +454,14 @@ public sealed partial class ImagesPage : Page, IEditorTab
         return await Session.SetComputeAsync(check.Normalised);
     }
 
-    // A copy of the jobs entry whose images are the pictures in `pictures` only: the entry of a removed picture
+    // A copy of the jobs entry whose images are the images in `imageIds` only: the entry of a removed image
     // goes, as the save would prune it.
-    private static JsonObject Pruned(JsonObject jobs, IEnumerable<uint> pictures)
+    private static JsonObject Pruned(JsonObject jobs, IEnumerable<uint> imageIds)
     {
         JsonObject next = (JsonObject)jobs.DeepClone();
         if (next["images"] is JsonObject images)
         {
-            var keep = new HashSet<string>(pictures.Select(PictureKey));
+            var keep = new HashSet<string>(imageIds.Select(ImageKey));
             foreach (string key in images.Select(pair => pair.Key).ToList())
                 if (!keep.Contains(key))
                     images.Remove(key);
@@ -469,15 +469,15 @@ public sealed partial class ImagesPage : Page, IEditorTab
         return next;
     }
 
-    // Sets the type of a picture in a copy of the jobs entry, and its mode when one is given (its images section is
-    // created when it does not exist yet). The other members of the picture's entry, brightness or contrast for example,
+    // Sets the type of an image in a copy of the jobs entry, and its mode when one is given (its images section is
+    // created when it does not exist yet). The other members of the image's entry, brightness or contrast for example,
     // are kept.
-    private static void SetAdjustments(JsonObject jobs, uint picture, string type, string? mode)
+    private static void SetAdjustments(JsonObject jobs, uint image, string type, string? mode)
     {
         JsonObject images = jobs["images"] as JsonObject ?? new JsonObject();
         jobs["images"] = images;
-        JsonObject entry = images[PictureKey(picture)] as JsonObject ?? new JsonObject();
-        images[PictureKey(picture)] = entry;
+        JsonObject entry = images[ImageKey(image)] as JsonObject ?? new JsonObject();
+        images[ImageKey(image)] = entry;
         JsonObject adjustments = entry["adjustments"] as JsonObject ?? new JsonObject();
         entry["adjustments"] = adjustments;
         adjustments["type"] = type;
@@ -485,11 +485,11 @@ public sealed partial class ImagesPage : Page, IEditorTab
             adjustments["mode"] = mode;
     }
 
-    // The value of one adjustment of a picture in the jobs entry, or null when it is not saved.
-    private static string? Token(JsonObject? jobs, uint picture, string member)
+    // The value of one adjustment of an image in the jobs entry, or null when it is not saved.
+    private static string? Token(JsonObject? jobs, uint image, string member)
     {
         if (jobs?["images"] is JsonObject images
-            && images[PictureKey(picture)] is JsonObject entry
+            && images[ImageKey(image)] is JsonObject entry
             && entry["adjustments"] is JsonObject adjustments
             && adjustments[member] is JsonValue value
             && value.TryGetValue(out string? token))
@@ -497,7 +497,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         return null;
     }
 
-    private static string PictureKey(uint id) => id.ToString(CultureInfo.InvariantCulture);
+    private static string ImageKey(uint id) => id.ToString(CultureInfo.InvariantCulture);
 
     private static string TypeToken(int type) => type == TypeSolidShapes ? "solid_shapes" : "photograph";
 
@@ -505,11 +505,11 @@ public sealed partial class ImagesPage : Page, IEditorTab
 
     private static string TypeText(string token) => token == "solid_shapes" ? "Solid shapes" : "Photograph";
 
-    // ---- reading the pictures ----
+    // ---- reading the images ----
 
     private unsafe delegate long ReadFn(byte* buffer, nuint capacity);
 
-    // The name and the size of each picture: from the editor's items when the editor exists (it holds the staged
+    // The name and the size of each image: from the editor's items when the editor exists (it holds the staged
     // changes), else from the file.
     private static unsafe Dictionary<uint, ImageFacts> ReadImageFacts()
     {
@@ -550,7 +550,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         }
         catch (JsonException)
         {
-            // An unreadable item gives no name and no size: the list then shows "Picture <id>".
+            // An unreadable item gives no name and no size: the list then shows "Image <id>".
         }
     }
 
@@ -571,7 +571,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
                            && modeElement.ValueKind == JsonValueKind.String
             ? modeElement.GetString() ?? string.Empty
             : string.Empty;
-        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Picture " + value, width, height, colorMode);
+        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Image " + value, width, height, colorMode);
     }
 
     // The two-call convention of the C API: the length needed, then the bytes. Null on an error.

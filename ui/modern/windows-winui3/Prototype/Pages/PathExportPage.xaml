@@ -29,7 +29,7 @@
                             AutomationProperties.AutomationId="path-export.text-or-csv-list-button" Tag="window"
                             Click="TextOrCsvListButton_Click" />
                     <Button x:Name="SheetButton" Content="Illustrated data sheet…" AutomationProperties.Name="Illustrated data sheet"
-                            AutomationProperties.HelpText="Makes a data sheet with pictures for the manual work."
+                            AutomationProperties.HelpText="Makes a data sheet with images for the manual work."
                             AutomationProperties.AutomationId="path-export.illustrated-data-sheet-button" Tag="window"
                             Click="SheetButton_Click" />
                 </StackPanel>

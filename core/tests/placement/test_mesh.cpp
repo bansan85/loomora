@@ -1,4 +1,4 @@
-// Adaptive grid of the mesh placement (spec 005, T058 part and T060; research R8): a flat picture gives
+// Adaptive grid of the mesh placement (spec 005, T058 part and T060; research R8): a flat image gives
 // the requested spacing within 10 % (SC-008), the nodes are the cell corners, a cell whose mean edge
 // strength is above 16 is refined once (four cells of half the spacing), the support and the exclusion
 // zones are respected, every nail is of kind interior, the nodes come in row-major order, and an attempt
@@ -64,8 +64,8 @@ std::vector<Point> square(double x0, double y0, double x1, double y1) {
     return std::vector<Point>(corners, corners + 4);
 }
 
-// A picture of width by height pixels whose edge strengths all have the same value.
-EdgeStrength picture(std::uint32_t width, std::uint32_t height, std::uint8_t value) {
+// An image of width by height pixels whose edge strengths all have the same value.
+EdgeStrength image(std::uint32_t width, std::uint32_t height, std::uint8_t value) {
     EdgeStrength edges;
     edges.width = width;
     edges.height = height;
@@ -73,7 +73,7 @@ EdgeStrength picture(std::uint32_t width, std::uint32_t height, std::uint8_t val
     return edges;
 }
 
-// The pixel (column, row) of a 100 by 100 picture of 1 mm pixels, row 0 at the top: its index.
+// The pixel (column, row) of a 100 by 100 image of 1 mm pixels, row 0 at the top: its index.
 std::size_t pixel(std::uint32_t column, std::uint32_t row) {
     return static_cast<std::size_t>(row) * 100u + column;
 }
@@ -104,9 +104,9 @@ bool has_node(const std::vector<PlacedNail> &nails, std::int64_t x_um, std::int6
 
 } // namespace
 
-TEST_CASE("a flat picture gives the requested spacing within 10 percent", "[placement][mesh]") {
+TEST_CASE("a flat image gives the requested spacing within 10 percent", "[placement][mesh]") {
     const Geometry geometry = frame(100.0, 100.0, 0.3);
-    const Outcome out = run_grid(geometry, picture(100, 100, 0), kSpacing);
+    const Outcome out = run_grid(geometry, image(100, 100, 0), kSpacing);
 
     REQUIRE_FALSE(out.run.cancelled);
     // The lattice nodes inside the support: -40 mm to 40 mm in each direction, 9 by 9.
@@ -132,7 +132,7 @@ TEST_CASE("a flat picture gives the requested spacing within 10 percent", "[plac
 TEST_CASE("the exclusion zones and the support are respected", "[placement][mesh]") {
     Geometry geometry = frame(100.0, 100.0, 0.3);
     geometry.exclusions.push_back(square(-25.0, -25.0, 25.0, 25.0));
-    const Outcome out = run_grid(geometry, picture(100, 100, 0), kSpacing);
+    const Outcome out = run_grid(geometry, image(100, 100, 0), kSpacing);
 
     // The 81 nodes of the support less the 25 inside the zone (|x| and |y| at most 20 mm).
     REQUIRE(out.nails.size() == 56u);
@@ -148,7 +148,7 @@ TEST_CASE("the nails are interior, unique and in row-major order", "[placement][
     // The cell in column 5 and row 5 (x from 0 to 10 mm, y from -10 to 0 mm) is refined, so the nodes of
     // the two levels are mixed: the order must hold across both.
     Geometry geometry = frame(100.0, 100.0, 0.3);
-    EdgeStrength edges = picture(100, 100, 0);
+    EdgeStrength edges = image(100, 100, 0);
     for (std::uint32_t row = 50; row < 60; ++row) {
         for (std::uint32_t column = 50; column < 60; ++column)
             edges.values[pixel(column, row)] = 17;
@@ -174,12 +174,12 @@ TEST_CASE("a cell whose mean edge strength is above 16 is refined once", "[place
     const Geometry geometry = frame(100.0, 100.0, 0.3);
 
     // A mean of 16 is not above 16: the plain lattice of 81 nodes.
-    REQUIRE(run_grid(geometry, picture(100, 100, 16), kSpacing).nails.size() == 81u);
+    REQUIRE(run_grid(geometry, image(100, 100, 16), kSpacing).nails.size() == 81u);
     // A mean of 17 refines every cell: the lattice of 5 mm, 19 by 19 nodes inside the support.
-    REQUIRE(run_grid(geometry, picture(100, 100, 17), kSpacing).nails.size() == 361u);
+    REQUIRE(run_grid(geometry, image(100, 100, 17), kSpacing).nails.size() == 361u);
 
     // Only the cell of column 5 and row 5 is refined: its five new nodes are added to the 81 of the lattice.
-    EdgeStrength one_cell = picture(100, 100, 0);
+    EdgeStrength one_cell = image(100, 100, 0);
     for (std::uint32_t row = 50; row < 60; ++row) {
         for (std::uint32_t column = 50; column < 60; ++column)
             one_cell.values[pixel(column, row)] = 17;
@@ -198,7 +198,7 @@ TEST_CASE("the refinement uses the mean of the cell, not its maximum", "[placeme
 
     // Half the pixels of the cell (column 5, row 5) have the value v, the others 0: the mean is v / 2.
     // v = 32 gives a mean of 16 (not refined), v = 34 a mean of 17 (refined).
-    EdgeStrength half = picture(100, 100, 0);
+    EdgeStrength half = image(100, 100, 0);
     for (std::uint32_t row = 50; row < 60; ++row) {
         for (std::uint32_t column = 50; column < 60; column += 2)
             half.values[pixel(column, row)] = 32;
@@ -214,7 +214,7 @@ TEST_CASE("the refinement uses the mean of the cell, not its maximum", "[placeme
 
 TEST_CASE("an attempt that asks to stop ends the grid", "[placement][mesh]") {
     const Geometry geometry = frame(100.0, 100.0, 0.3);
-    const EdgeStrength edges = picture(100, 100, 0);
+    const EdgeStrength edges = image(100, 100, 0);
 
     int calls = 0;
     std::vector<PlacedNail> nails;
@@ -231,7 +231,7 @@ TEST_CASE("an attempt that asks to stop ends the grid", "[placement][mesh]") {
 
 TEST_CASE("a node refused by accepts is not added", "[placement][mesh]") {
     const Geometry geometry = frame(100.0, 100.0, 0.3);
-    const EdgeStrength edges = picture(100, 100, 0);
+    const EdgeStrength edges = image(100, 100, 0);
 
     std::size_t added = 0;
     MeshHooks hooks;
@@ -244,9 +244,9 @@ TEST_CASE("a node refused by accepts is not added", "[placement][mesh]") {
     REQUIRE(added == 0u);
 }
 
-TEST_CASE("an edge map that does not match the picture is refused", "[placement][mesh]") {
+TEST_CASE("an edge map that does not match the image is refused", "[placement][mesh]") {
     const Geometry geometry = frame(100.0, 100.0, 0.3);
-    EdgeStrength edges = picture(100, 100, 0);
+    EdgeStrength edges = image(100, 100, 0);
     edges.values.pop_back();
 
     MeshHooks hooks;
@@ -259,7 +259,7 @@ TEST_CASE("an edge map that does not match the picture is refused", "[placement]
 TEST_CASE("a grid of more than 4096 cells on a side is refused before it is walked", "[placement][mesh]") {
     // 1000 mm at 0.1 mm is 10000 coarse cells on the width: refused, with the field of the message.
     const Geometry geometry = frame(1000.0, 100.0, 0.3);
-    const EdgeStrength edges = picture(100, 100, 0);
+    const EdgeStrength edges = image(100, 100, 0);
     MeshHooks hooks;
     hooks.accepts = [](const PointUm &) -> bool { return true; };
     hooks.add = [](const PlacedNail &) {};
@@ -287,7 +287,7 @@ TEST_CASE("the target size is s over the root of rho, capped at 4 s and floored 
 TEST_CASE(
     "a mesh inside a nailing area keeps to the nailing area and grows its spacing to fit the count",
     "[placement][mesh]") {
-    // A flat white picture over a 500 mm square support; the layout's nailing area is a circle of
+    // A flat white image over a 500 mm square support; the layout's nailing area is a circle of
     // 100 mm radius.
     Geometry g = frame(500.0, 500.0, 0.0);
     g.raster.width = 8;
@@ -326,7 +326,7 @@ TEST_CASE("the mesh keeps the nodes on the outer and the exclusion contours, wit
     // nails. Nodes strictly inside the exclusion are dropped, the others are interior.
     Geometry geometry = frame(100.0, 100.0, 0.0);
     geometry.exclusions.push_back(square(-30.0, -30.0, 30.0, 30.0));
-    const Outcome out = run_grid(geometry, picture(100, 100, 0), kSpacing);
+    const Outcome out = run_grid(geometry, image(100, 100, 0), kSpacing);
     std::size_t on_outer = 0;
     std::size_t on_exclusion = 0;
     for (std::size_t i = 0; i < out.nails.size(); ++i) {
@@ -351,7 +351,7 @@ TEST_CASE("the mesh keeps the nodes on the outer and the exclusion contours, wit
     CHECK(on_exclusion > 0u);
 }
 
-// Contours of the mesh (ADR 0036): a solid shape, dark, of 40 mm (+-20 mm) on a light 100 mm picture of 100 by 100
+// Contours of the mesh (ADR 0036): a solid shape, dark, of 40 mm (+-20 mm) on a light 100 mm image of 100 by 100
 // pixels (1 mm pixels), the layout being the 100 mm square of frame(). The shape's outline lies on pixel corners, so it
 // is exactly at +-20 mm.
 Geometry solid_square() {
@@ -365,13 +365,13 @@ Geometry solid_square() {
     return g;
 }
 
-// Parameters of a mesh of a solid shape picture, with the mesh.contours flag given.
+// Parameters of a mesh of a solid shape image, with the mesh.contours flag given.
 loomora::placement::Params solid_mesh_params(loomora::placement::MeshMethod method, bool contours) {
     loomora::placement::Params p = loomora::placement::Params();
     p.placement = loomora::placement::kMesh;
     p.mesh_method = method;
-    p.has_picture_type = true;
-    p.picture_type = loomora::placement::kSolidShapes;
+    p.has_image_type = true;
+    p.image_type = loomora::placement::kSolidShapes;
     p.has_contours = true;
     p.contours = contours;
     p.count = 100000;
@@ -434,13 +434,13 @@ TEST_CASE("without the contours the mesh covers the layout, the shape or not (ad
     CHECK(outside_shape > 0u);
 }
 
-// Refusals and counts of the contour mode (ADR 0036, owner decisions): a picture with no solid shape in the layout is refused
+// Refusals and counts of the contour mode (ADR 0036, owner decisions): an image with no solid shape in the layout is refused
 // by the check and by the run alike, and the sides of the shape that Delaunay cannot keep as constraints are counted in the
 // report, the count being written only for a mesh with contours.
 namespace {
 
-// A picture of 100 by 100 pixels (1 mm pixels) with no shape: every pixel is light.
-Geometry uniform_picture() {
+// An image of 100 by 100 pixels (1 mm pixels) with no shape: every pixel is light.
+Geometry uniform_image() {
     Geometry g = frame(100.0, 100.0, 0.0);
     g.raster.width = 100;
     g.raster.height = 100;
@@ -448,10 +448,10 @@ Geometry uniform_picture() {
     return g;
 }
 
-// A picture of 100 by 100 pixels with two dark squares of 10 mm that touch at one corner, the pixel corner (30, 30), at
+// An image of 100 by 100 pixels with two dark squares of 10 mm that touch at one corner, the pixel corner (30, 30), at
 // x = -20 mm and y = +20 mm: their outlines touch there, so Delaunay cannot keep both sides at the corner as constraints.
 Geometry two_touching_squares() {
-    Geometry g = uniform_picture();
+    Geometry g = uniform_image();
     for (std::uint32_t r = 20; r < 40; ++r)
         for (std::uint32_t c = 20; c < 40; ++c)
             if ((r < 30 && c < 30) || (r >= 30 && c >= 30))
@@ -480,19 +480,19 @@ std::string refusal_of(Fn fn) {
 
 } // namespace
 
-TEST_CASE("contour mode refuses a picture with no solid shape in the layout, in the check and in the run",
+TEST_CASE("contour mode refuses an image with no solid shape in the layout, in the check and in the run",
           "[placement][mesh][contours]") {
-    const std::string expected = "mesh.contours: no solid shape of the picture lies in the layout";
+    const std::string expected = "mesh.contours: no solid shape of the image lies in the layout";
     const loomora::placement::MeshMethod methods[2] = {loomora::placement::kAdaptiveGrid,
                                                        loomora::placement::kDelaunayTriangulation};
     for (int m = 0; m < 2; ++m) {
         INFO("method " << m);
         const loomora::placement::MeshMethod method = methods[m];
-        // A uniform picture has no shape: the run and the check refuse it with the same message.
+        // A uniform image has no shape: the run and the check refuse it with the same message.
         CHECK(refusal_of([&]() {
-                  loomora::placement::mesh_placement(solid_mesh_params(method, true), uniform_picture(), 10000, 1000, []() { return true; });
+                  loomora::placement::mesh_placement(solid_mesh_params(method, true), uniform_image(), 10000, 1000, []() { return true; });
               }) == expected);
-        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), uniform_picture(), 10000); }) ==
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), uniform_image(), 10000); }) ==
               expected);
         // A nailing area that holds no part of the shape is refused as well.
         loomora::placement::Params far = solid_mesh_params(method, true);
@@ -502,8 +502,8 @@ TEST_CASE("contour mode refuses a picture with no solid shape in the layout, in 
         far.nailing_area.push_back(std::make_pair(30.0, 40.0));
         CHECK(refusal_of([&]() { loomora::placement::mesh_placement(far, solid_square(), 10000, 1000, []() { return true; }); }) == expected);
         CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(far, solid_square(), 10000); }) == expected);
-        // Without the contours the same picture is not refused: the mesh covers the layout, as before.
-        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, false), uniform_picture(), 10000); }).empty());
+        // Without the contours the same image is not refused: the mesh covers the layout, as before.
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, false), uniform_image(), 10000); }).empty());
         // A shape in the layout is not refused.
         CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), solid_square(), 10000); }).empty());
     }

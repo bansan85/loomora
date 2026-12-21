@@ -1,8 +1,8 @@
 # Fixtures written by tools/gen_ui_scenarios.py --fixtures; not committed.
 *.loomora
-# Pictures are generated too.
+# Images are generated too.
 *.jpg
-# Pictures are generated too (WebP).
+# Images are generated too (WebP).
 *.webp
 # The composition of the placement tests is committed: tests/placement/composition/heart.loomora (same file).
 !composition/

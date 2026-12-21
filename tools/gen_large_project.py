@@ -6,10 +6,10 @@ Usage:
   python tools/gen_large_project.py --kind large|usual --check FILE
 
   --kind large   the project of tests/ui/scenarios/large-project.json: one frame, one layout of 100,000 nails, one
-                 picture, one spool and one result of 5,000,000 steps (the warning thresholds of the format, which
+                 image, one spool and one result of 5,000,000 steps (the warning thresholds of the format, which
                  warn above them, so the file opens with no warning)
   --kind usual   the project of tests/ui/scenarios/usual-project-timing.json: one frame, one layout of 200 nails,
-                 three pictures, one spool and one result of 3,000 steps
+                 three images, one spool and one result of 3,000 steps
   --nails, --steps, --images   override the numbers of the kind (the check then expects the same numbers)
   --out FILE     write the project there (the bytes are the same at every run)
   --check FILE   read the project back with the standard library only (zip, CRC-32 of every entry, manifest,
@@ -47,7 +47,7 @@ KINDS = {
 PITCH_MM = 1.5          # distance between two nails of the grid
 NAIL_DIAMETER_MM = 1
 STRIDE = 7919           # prime: step k weaves nail (k * STRIDE) mod N, every nail in turn for any N it does not divide
-PICTURE_SIDE = (640, 480)
+IMAGE_SIDE = (640, 480)
 THUMB_SIDE = (128, 96)
 SPOOL_LENGTH_MM = 1000.5
 
@@ -86,8 +86,8 @@ def sequence_bytes(nails, steps):
     return data + struct.pack("<I", zlib.crc32(data) & 0xFFFFFFFF)
 
 
-def picture(index, side, channels):
-    """A PNG (stored deflate blocks) of a gradient that differs from one picture to the next."""
+def image(index, side, channels):
+    """A PNG (stored deflate blocks) of a gradient that differs from one image to the next."""
     width, height = side
     raw = bytearray()
     for y in range(height):
@@ -106,17 +106,17 @@ def picture(index, side, channels):
 
 
 def image_entry(ident, index):
-    """One picture of the project: a colour source, a grey target and a thumbnail, as the field matrix writes them."""
-    width, height = PICTURE_SIDE
-    source, target = picture(index, PICTURE_SIDE, 3), picture(index, PICTURE_SIDE, 1)
-    thumb = picture(index, THUMB_SIDE, 1)
+    """One image of the project: a colour source, a grey target and a thumbnail, as the field matrix writes them."""
+    width, height = IMAGE_SIDE
+    source, target = image(index, IMAGE_SIDE, 3), image(index, IMAGE_SIDE, 1)
+    thumb = image(index, THUMB_SIDE, 1)
     doc = OrderedDict([
-        ("id", ident), ("name", u"Picture %d" % (index + 1)), ("color_mode", "color"), ("shape", "landscape"),
+        ("id", ident), ("name", u"Image %d" % (index + 1)), ("color_mode", "color"), ("shape", "landscape"),
         ("width_px", width), ("height_px", height),
         ("source", OrderedDict([("entry", "images/%d/source.png" % ident), ("format", "png"), ("size", len(source))])),
         ("target", OrderedDict([("entry", "images/%d/target.png" % ident), ("format", "png"), ("size", len(target))])),
         ("thumbnail", OrderedDict([("entry", "images/%d/thumb.png" % ident), ("format", "png"), ("size", len(thumb))]))])
-    return dict(case="picture%d" % index, id=ident, doc=doc, source=("png", source, None),
+    return dict(case="image%d" % index, id=ident, doc=doc, source=("png", source, None),
                 target=(target, None), thumb=(thumb, None))
 
 
@@ -240,7 +240,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="gen_large_project.py",
         description="Generator of the large (100,000 nails, 5,000,000 steps) and the usual (200 nails, 3,000 steps, "
-                    "3 pictures) .loomora projects of the performance checks. See the module docstring.")
+                    "3 images) .loomora projects of the performance checks. See the module docstring.")
     parser.add_argument("--kind", choices=sorted(KINDS), required=True)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--out", metavar="FILE", help="write the project there")
@@ -260,7 +260,7 @@ def main(argv=None):
             print("wrote %s (%d bytes, %.1f s)" % (args.out, size, time.time() - started))
         else:
             n, s, i = check_project(args.check, args.kind, args.nails, args.steps, args.images)
-            print("ok %s: %d nails, %d steps, %d pictures (%.1f s)" % (args.check, n, s, i, time.time() - started))
+            print("ok %s: %d nails, %d steps, %d images (%.1f s)" % (args.check, n, s, i, time.time() - started))
     except Fail as e:
         print("gen_large_project.py: FAIL: %s" % e, file=sys.stderr)
         return 1

@@ -1,7 +1,7 @@
 // The Nails page (spec 012, contracts/nails-page.md): the list of the nailing areas and the compositions of the project, and the editor of
-// three tabs (Source, Picture, Nailing area). The page holds no rule of placement or storage: the fills, their
+// three tabs (Source, Image, Nailing area). The page holds no rule of placement or storage: the fills, their
 // refusals and their storage come from NailsSession, and the names and the ranges from the core. This file holds the list, the
-// tabs and the state. NailsPage.Source.cs, NailsPage.NailingArea.cs and NailsPage.Picture.cs hold the tabs of their names. NailsPage.Fills.cs
+// tabs and the state. NailsPage.Source.cs, NailsPage.NailingArea.cs and NailsPage.Image.cs hold the tabs of their names. NailsPage.Fills.cs
 // holds the fill, the options, the run (which saves the composition first) and the rename. NailsPage.Stage.cs draws the stage.
 using System;
 using System.Collections.Generic;
@@ -34,7 +34,7 @@ public sealed partial class NailsPage : Page
     internal enum Tab
     {
         Source,
-        Picture,
+        Image,
         NailingArea,
     }
 
@@ -62,7 +62,7 @@ public sealed partial class NailsPage : Page
     private int _generation = -1;
     private string? _projectId;
 
-    // The items of the project: the 2D supports, the pictures, and the nailing areas and compositions of every support.
+    // The items of the project: the 2D supports, the images, and the nailing areas and compositions of every support.
     private List<FrameInfo> _supports = new List<FrameInfo>();
     private ImageItem[] _images = Array.Empty<ImageItem>();
     private List<NailingAreaSummary> _nailingAreas = new List<NailingAreaSummary>();
@@ -83,7 +83,7 @@ public sealed partial class NailsPage : Page
     private string _densityMethod = DensityBlue;
     private string _motifPattern = MotifHatching;
 
-    // The threshold of the picture: null while its check is off.
+    // The threshold of the image: null while its check is off.
     private int? _threshold;
 
     // True when Generate has succeeded for the values shown. Any value change but the name clears it.
@@ -101,7 +101,7 @@ public sealed partial class NailsPage : Page
     public NailsPage()
     {
         InitializeComponent();
-        // The picture of the introduction of the list (ExplodedView).
+        // The image of the introduction of the list (ExplodedView).
         NailsIntroImage.Source = ExplodedView.Source(ExplodedView.NailsFile);
         NavigationCacheMode = NavigationCacheMode.Required;
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
@@ -109,7 +109,7 @@ public sealed partial class NailsPage : Page
         Stage.StageId = "nails.stage";
         Stage.ViewIdPrefix = "nails";
         Stage.PreviewMaxSide = NailsPreviewMaxSide;
-        Stage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, Stage.PictureBox);
+        Stage.StoredOf = (geometry, canvas) => CompositionStage.ToStored(geometry, canvas, Stage.ImageBoxSize);
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
         Loaded += (sender, e) =>
@@ -128,7 +128,7 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
-    // The support, the picture and the nailing area the editor has chosen (null when it has none).
+    // The support, the image and the nailing area the editor has chosen (null when it has none).
     private FrameInfo? ChosenFrame => _supports.FirstOrDefault(frame => frame.Id == _frameId);
     private ImageItem? ChosenImage => _images.FirstOrDefault(image => image.Id == _imageId);
     private NailingAreaSummary? StoredNailingArea => _nailingAreas.FirstOrDefault(nailingArea => nailingArea.Id == _nailingAreaId);
@@ -154,7 +154,7 @@ public sealed partial class NailsPage : Page
             Refresh();
     }
 
-    // Reads the supports, the pictures, the nailing areas and the compositions of the project. A new, opened or saved project replaces
+    // Reads the supports, the images, the nailing areas and the compositions of the project. A new, opened or saved project replaces
     // them: the editor then closes and its choices are cleared.
     private void Refresh()
     {
@@ -168,7 +168,7 @@ public sealed partial class NailsPage : Page
             _wizardOpen = false;
         ShowRefusal(Session.HasProject ? null : NoProjectReason);
         ShowLists();
-        // The Source dropdowns follow the project too: a picture added on the Images page must show in an open editor.
+        // The Source dropdowns follow the project too: an image added on the Images page must show in an open editor.
         if (_wizardOpen)
         {
             ShowSupports();
@@ -219,7 +219,7 @@ public sealed partial class NailsPage : Page
     private string NailingAreaName(int nailingAreaId) => _nailingAreas.FirstOrDefault(nailingArea => nailingArea.Id == nailingAreaId)?.Name ?? "unknown nailing area";
 
     private string ImageName(int? imageId) =>
-        imageId is int id ? _images.FirstOrDefault(image => (int)image.Id == id)?.Name ?? "unknown picture" : "no picture";
+        imageId is int id ? _images.FirstOrDefault(image => (int)image.Id == id)?.Name ?? "unknown image" : "no image";
 
     private void CompositionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -242,7 +242,7 @@ public sealed partial class NailsPage : Page
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
 
-    // A new composition: the first support, no picture, the fill outline, a new nailing area with the default size, and a new seed.
+    // A new composition: the first support, no image, the fill outline, a new nailing area with the default size, and a new seed.
     private void StartNew()
     {
         _compositionId = null;
@@ -260,7 +260,7 @@ public sealed partial class NailsPage : Page
         OpenEditor(saved: false);
     }
 
-    // Edits a saved composition: its support, its nailing area (read only), its picture, its fill, its seed and its numbers.
+    // Edits a saved composition: its support, its nailing area (read only), its image, its fill, its seed and its numbers.
     private void OpenComposition(CompositionSummary composition)
     {
         CompositionParams? stored = JobsEntry.Compositions(Session).FirstOrDefault(c => c.Id == (uint)composition.Id);
@@ -277,7 +277,7 @@ public sealed partial class NailsPage : Page
         ShowNumbers(composition);
         OpenEditor(saved: true);
         if (stored != null)
-            _ = LoadStoredPictureAsync(stored);
+            _ = LoadStoredImageAsync(stored);
     }
 
     // A seed of 16 lower-case hexadecimal digits (ADR 0034). The page draws it once per composition, so each run gives the same nails.
@@ -379,7 +379,7 @@ public sealed partial class NailsPage : Page
         ShowImages();
         ShowFills();
         ShowParameters();
-        ShowPicture();
+        ShowImage();
     }
 
     // A change of a value: the nails of the last run no longer match it, so the report is cleared until the next run.
@@ -427,7 +427,7 @@ public sealed partial class NailsPage : Page
         WizardPanel.Visibility = VisibleIf(_wizardOpen);
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
         NailingAreaPanel.Visibility = VisibleIf(_tab == Tab.NailingArea);
-        PicturePanel.Visibility = VisibleIf(_tab == Tab.Picture);
+        ImagePanel.Visibility = VisibleIf(_tab == Tab.Image);
         ShowTabBar();
         string? problem = RunProblem();
         GenerateButton.IsEnabled = _wizardOpen && !_busy && problem == null;
@@ -447,7 +447,7 @@ public sealed partial class NailsPage : Page
     // gives its reason as help text (SC-004).
     private void ShowTabBar()
     {
-        SelectorBarItem[] tabs = { TabSource, TabPicture, TabNailingArea };
+        SelectorBarItem[] tabs = { TabSource, TabImage, TabNailingArea };
         Quietly(() =>
         {
             for (int i = 0; i < tabs.Length; i++)
@@ -460,7 +460,7 @@ public sealed partial class NailsPage : Page
         });
     }
 
-    private static readonly string[] TabNames = { "Source", "Picture", "Nailing area" };
+    private static readonly string[] TabNames = { "Source", "Image", "Nailing area" };
 
     // The reason a tab is disabled: no composition is open, or the tab before it has not been reached.
     private string TabReason(int index) =>

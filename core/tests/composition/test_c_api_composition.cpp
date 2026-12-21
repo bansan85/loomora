@@ -101,7 +101,7 @@ Outcome check(const loomora_editor *e, uint32_t frame, uint32_t layout) {
 
 // A layout of the size of its support (a 200 mm square, the second frame of the fixture): four nails on the circle of
 // radius 100 mm, which touches the four edges, with a diameter of 1.2 mm. Their centres lie on the edges and their discs
-// cross them, as the nails of the frame of the picture do. Ids 1 to 4; id 1 is at (100, 0) mm.
+// cross them, as the nails of the frame of the image do. Ids 1 to 4; id 1 is at (100, 0) mm.
 int32_t add_same_size_layout(loomora_editor *e, uint32_t frame, double x, double y, uint32_t *layout) {
     const uint32_t ids[4] = {1, 2, 3, 4};
     const double xs[4] = {100.0, 0.0, -100.0, 0.0};

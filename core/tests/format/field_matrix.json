@@ -4,7 +4,7 @@
   "rules": {
     "cases": "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, text-longest, plus rows for the enumeration values those do not reach",
     "exclusive minimum": "the smallest value used is 0.001",
-    "unbounded": "numbers without upper bound: lengths up to 100000 mm, string length up to 1000000000 mm, pictures up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
+    "unbounded": "numbers without upper bound: lengths up to 100000 mm, string length up to 1000000000 mm, images up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
     "text": "free text: maxLength of the schema, 1024 when it sets none",
     "jobs": "compute.json (ADR 0029): its ranges and closed token lists are defined in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 100, line_count 100000)",
     "compare": "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored",
@@ -1927,7 +1927,7 @@
       "sha256": "fa3ae434a51f5e65d4efe355e3811b4cdef2d2af1080eb08a8c3ec0ad1322da7",
       "json": {
         "id": 1,
-        "name": "Picture",
+        "name": "Image",
         "color_mode": "gray",
         "shape": "landscape",
         "width_px": 64,
@@ -1961,7 +1961,7 @@
       "sha256": "14a0a04ef8f8a75363c20bd0a5aa440f70848934b4069f50ddbfb6603c7461bf",
       "json": {
         "id": 2,
-        "name": "Picture",
+        "name": "Image",
         "color_mode": "gray",
         "shape": "portrait",
         "width_px": 12,
@@ -3891,7 +3891,7 @@
           "sha256": "3de5b594d4a7e3fca0f51f2ecf385d75a3ced7cb6e15725c29e20f28dfeb4eee",
           "json": {
             "id": 1,
-            "name": "Picture",
+            "name": "Image",
             "color_mode": "gray",
             "shape": "landscape",
             "width_px": 64,
@@ -3905,7 +3905,7 @@
           "sha256": "447f8ea9b02657eea4565b3e958d6c4e57db4f603a00b117b4e8e625e3d361d2",
           "json": {
             "id": 2,
-            "name": "Picture",
+            "name": "Image",
             "color_mode": "gray",
             "shape": "portrait",
             "width_px": 12,

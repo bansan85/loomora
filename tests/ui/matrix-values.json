@@ -16,36 +16,36 @@
   },
   "images": {
     "list": "images.image-list",
-    "pictures": [
+    "images": [
       {
         "case": "typical",
-        "file": "pictures/Picture.jpg",
-        "name": "Picture"
+        "file": "images/Image.jpg",
+        "name": "Image"
       },
       {
         "case": "text-combining",
-        "file": "pictures/Café résumé Å.jpg",
+        "file": "images/Café résumé Å.jpg",
         "name": "Café résumé Å"
       },
       {
         "case": "text-emoji",
-        "file": "pictures/Loom 🧵 🧶 weave 🧵.jpg",
+        "file": "images/Loom 🧵 🧶 weave 🧵.jpg",
         "name": "Loom 🧵 🧶 weave 🧵"
       },
       {
         "case": "text-spaces",
-        "file": "pictures/  padded  text  .jpg",
+        "file": "images/  padded  text  .jpg",
         "name": "  padded  text  "
       }
     ],
     "skipped": {
       "min": "the name is empty: a file name cannot be empty",
       "max": "the name has 256 characters: a file name holds 255",
-      "absent": "same name as typical: only the optional members of the picture differ, which the import does not choose",
+      "absent": "same name as typical: only the optional members of the image differ, which the import does not choose",
       "text-longest": "the name has 256 characters: a file name holds 255"
     },
     "orientation": {
-      "file": "pictures/exif-orientation-6.jpg",
+      "file": "images/exif-orientation-6.jpg",
       "name": "exif-orientation-6"
     },
     "expected": [
@@ -55,7 +55,7 @@
         "height_px": 32
       },
       {
-        "name": "Picture",
+        "name": "Image",
         "width_px": 16,
         "height_px": 32
       },
@@ -938,11 +938,11 @@
     },
     "image.width_px": {
       "class": "derived",
-      "detail": "read from the imported picture after its orientation is applied"
+      "detail": "read from the imported image after its orientation is applied"
     },
     "image.height_px": {
       "class": "derived",
-      "detail": "read from the imported picture after its orientation is applied"
+      "detail": "read from the imported image after its orientation is applied"
     },
     "image.source": {
       "class": "derived",
@@ -962,19 +962,19 @@
     },
     "image.target": {
       "class": "derived",
-      "detail": "the upright picture the application writes (check image-upright)"
+      "detail": "the upright image the application writes (check image-upright)"
     },
     "image.target.entry": {
       "class": "derived",
-      "detail": "the upright picture the application writes (check image-upright)"
+      "detail": "the upright image the application writes (check image-upright)"
     },
     "image.target.format": {
       "class": "derived",
-      "detail": "the upright picture the application writes (check image-upright)"
+      "detail": "the upright image the application writes (check image-upright)"
     },
     "image.target.size": {
       "class": "derived",
-      "detail": "the upright picture the application writes (check image-upright)"
+      "detail": "the upright image the application writes (check image-upright)"
     },
     "image.thumbnail": {
       "class": "derived",

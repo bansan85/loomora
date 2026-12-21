@@ -8,7 +8,7 @@
 // next to the item.
 //
 // Copy-through (FR-013, SC-013): an editor opened from a file keeps the old archive open. Every part
-// of an item (its JSON, a picture, the sequence, the mesh, the nails) is either staged (new bytes in
+// of an item (its JSON, an image, the sequence, the mesh, the nails) is either staged (new bytes in
 // memory) or still "in the archive" (a Blob naming the old entry, a `json_kept` flag): the writer
 // copies those entries as compressed bytes, so their SHA-256 in the new manifest is the old one.
 // Anything an operation touches becomes staged. Entries the format does not define are kept as they
@@ -210,8 +210,8 @@ class ProjectEditor {
     // Sets the offset of a layout in mm (X to the right, Y down). NOT_FOUND for an unknown layout;
     // LOOMORA_ERR_INVALID_ITEM when x_mm or y_mm is not finite, the message of the error names the field.
     void layout_set_offset(std::uint32_t layout, double x_mm, double y_mm);
-    // `source` is required (a full project keeps the source picture), `target` is optional,
-    // `thumbnail` is required. Metadata is stripped from every picture; the thumbnail must be a PNG
+    // `source` is required (a full project keeps the source image), `target` is optional,
+    // `thumbnail` is required. Metadata is stripped from every image; the thumbnail must be a PNG
     // within 256 x 256 px and 64 KiB.
     std::uint32_t add_image(const model::Image &image, const ByteSpan &source, const ByteSpan &target,
                             const ByteSpan &thumbnail);
@@ -258,7 +258,7 @@ class ProjectEditor {
     // The nails of a layout; the labels of the nails whose identifier remains are kept.
     void replace_layout_nails(std::uint32_t layout, const model::NailTable &nails, bool confirm);
     void replace_frame_mesh(std::uint32_t frame, const MeshInput &mesh, bool confirm);
-    // `json`, and each picture only when present (an absent one is kept as it is).
+    // `json`, and each image only when present (an absent one is kept as it is).
     void replace_image(std::uint32_t image, const std::string &json, const ByteSpan &source, const ByteSpan &target,
                        const ByteSpan &thumbnail, bool confirm);
     // The thumbnail of an image or a result.

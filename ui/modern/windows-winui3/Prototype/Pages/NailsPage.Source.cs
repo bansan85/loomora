@@ -15,13 +15,13 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class NailsPage
 {
-    // The Tag of the entries that are not a project item: New nailing area and No picture.
+    // The Tag of the entries that are not a project item: New nailing area and No image.
     internal const string NewNailingAreaKey = "new";
 
     // The key of the separator of the Nailing area dropdown: a disabled item between the nailing areas and the shapes, never chosen.
     internal const string SeparatorKey = "separator";
-    private const string NoPictureKey = "none";
-    private const string NoPictureName = "No picture";
+    private const string NoImageKey = "none";
+    private const string NoImageName = "No image";
     private const string NewNailingAreaLabel = "New nailing area";
 
     // The dropdown entries of a box, with their thumbnail and their accessible name. A disabled entry gives its reason as help text.
@@ -95,7 +95,7 @@ public sealed partial class NailsPage
     }
 
     // The keys of the Nailing area dropdown in their order: New nailing area, the stored nailing areas (their ids), the separator, then the shapes (their
-    // tokens). No nailing area depends on the picture content, so every stored nailing area of the support is given.
+    // tokens). No nailing area depends on the image content, so every stored nailing area of the support is given.
     internal static IEnumerable<object> NailingAreaBoxKeys(IEnumerable<int> nailingAreaIds)
     {
         yield return NewNailingAreaKey;
@@ -107,14 +107,14 @@ public sealed partial class NailsPage
     }
 
     // The Nailing area dropdown: New nailing area, the stored nailing areas of the chosen support, a separator and the shapes (NailingAreaBoxKeys). The shapes are
-    // rebuilt here, so that their thumbnails show the picture chosen in the Source step. The selection is the nailing area, or the shape of
+    // rebuilt here, so that their thumbnails show the image chosen in the Source step. The selection is the nailing area, or the shape of
     // a new nailing area.
     private void ShowNailingAreas()
     {
         bool supportChosen = ChosenFrame != null;
         List<NailingAreaSummary> nailingAreas = NailingAreasOfSupport(_frameId).ToList();
-        Task<BitmapImage?>? picture = ChosenImage?.ThumbnailPng is byte[] png ? DecodeThumbnailAsync(png) : null;
-        List<ComboBoxItem> entries = NailingAreaBoxKeys(nailingAreas.Select(nailingArea => nailingArea.Id)).Select(key => EntryFor(key, nailingAreas, supportChosen, picture))
+        Task<BitmapImage?>? image = ChosenImage?.ThumbnailPng is byte[] png ? DecodeThumbnailAsync(png) : null;
+        List<ComboBoxItem> entries = NailingAreaBoxKeys(nailingAreas.Select(nailingArea => nailingArea.Id)).Select(key => EntryFor(key, nailingAreas, supportChosen, image))
             .ToList();
         Quietly(() =>
         {
@@ -127,7 +127,7 @@ public sealed partial class NailsPage
     }
 
     // The entry of one key of the Nailing area dropdown (NailingAreaBoxKeys).
-    private ComboBoxItem EntryFor(object key, List<NailingAreaSummary> nailingAreas, bool supportChosen, Task<BitmapImage?>? picture)
+    private ComboBoxItem EntryFor(object key, List<NailingAreaSummary> nailingAreas, bool supportChosen, Task<BitmapImage?>? image)
     {
         if (key is int nailingAreaId)
         {
@@ -140,7 +140,7 @@ public sealed partial class NailsPage
         if (Equals(key, NewNailingAreaKey))
             return EntryOf(NewNailingAreaKey, NewNailingAreaLabel, RowOf(NewNailingAreaThumbnail(), NewNailingAreaLabel), null,
                 supportChosen ? null : "Choose a support first.");
-        return ShapeEntryOf((string)key, picture);
+        return ShapeEntryOf((string)key, image);
     }
 
     // The separator: a disabled item with a line of box-drawing characters (U+2500). Its key is not a nailing area or a shape, so no choice
@@ -185,12 +185,12 @@ public sealed partial class NailsPage
         ResetNailingAreaDefaults();
     }
 
-    // The Image dropdown: No picture first, then each picture of the project with its thumbnail, its name and its type.
+    // The Image dropdown: No image first, then each image of the project with its thumbnail, its name and its type.
     private void ShowImages()
     {
         var entries = new List<ComboBoxItem>
         {
-            EntryOf(NoPictureKey, NoPictureName, RowOf(PlaceholderThumbnail(), NoPictureName), "nails.image-none"),
+            EntryOf(NoImageKey, NoImageName, RowOf(PlaceholderThumbnail(), NoImageName), "nails.image-none"),
         };
         foreach (ImageItem image in _images)
         {
@@ -204,7 +204,7 @@ public sealed partial class NailsPage
             ImageBox.Items.Clear();
             foreach (ComboBoxItem entry in entries)
                 ImageBox.Items.Add(entry);
-            SelectEntry(ImageBox, _imageId is uint imageKey ? (object)imageKey : NoPictureKey);
+            SelectEntry(ImageBox, _imageId is uint imageKey ? (object)imageKey : NoImageKey);
         });
     }
 
@@ -214,11 +214,11 @@ public sealed partial class NailsPage
             return;
         if (key is uint imageId)
             ChooseImage(imageId);
-        else if (Equals(key, NoPictureKey))
+        else if (Equals(key, NoImageKey))
             ChooseImage(null);
     }
 
-    // The image chosen: its picture kind is the type it has on the Images page. A fill the kind does not allow goes back to
+    // The image chosen: its image kind is the type it has on the Images page. A fill the kind does not allow goes back to
     // outline, and the page says so.
     private void ChooseImage(uint? imageId)
     {
@@ -229,14 +229,14 @@ public sealed partial class NailsPage
             _fill = FillOutline;
         ShowFills();
         ShowParameters();
-        ShowPicture();
+        ShowImage();
         ShowNailingAreas();
         Changed();
         if (reason != null)
             ShowRefusal($"Fill set to Outline. {FillLabel(previous)} {NoticeReason()}.");
     }
 
-    // The reason after the fill name in the notice. Without a picture the native reason reads "a fill needs a picture",
+    // The reason after the fill name in the notice. Without an image the native reason reads "a fill needs an image",
     // which is not a sentence after the name, so the notice states the need itself (FR-019).
-    private string NoticeReason() => PictureKindNow == PictureKind.None ? "needs a picture" : "needs solid shapes";
+    private string NoticeReason() => ImageKindNow == ImageKind.None ? "needs an image" : "needs solid shapes";
 }

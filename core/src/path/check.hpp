@@ -35,7 +35,7 @@ struct Checked {
     double offset_y_mm = 0.0;
 };
 
-// Checks the request against the project, in the order of the request table. The picture's size is not checked: any
+// Checks the request against the project, in the order of the request table. The image's size is not checked: any
 // proportions are accepted, and the job takes the part that fits the frame box (frame_window). Returns 0 and fills
 // *out, or LOOMORA_ERR_INVALID_ITEM with "<field>: <reason>" in msg (cap bytes, NUL-terminated). A FormatError raised
 // while reading the project is returned with its own code and message.

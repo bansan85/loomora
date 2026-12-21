@@ -519,7 +519,7 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "loomora_placement_check")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int PlacementCheck(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string paramsJson,
-                                               int hasPicture, byte* field, nuint fieldCap, byte* message, nuint messageCap);
+                                               int hasImage, byte* field, nuint fieldCap, byte* message, nuint messageCap);
 
     // The whole check of a run's input (loomora_placement.h, spec 005): the rules of loomora_placement_check, then the
     // outline, the exclusions and the raster of the input, as loomora_placement_run refuses them. It enables Generate
@@ -585,17 +585,17 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial void PlacementFree(nint placement);
 
-    // loomora_placement_default_threshold (loomora_placement.h, spec 008): the automatic black and white threshold of a picture
+    // loomora_placement_default_threshold (loomora_placement.h, spec 008): the automatic black and white threshold of an image
     // as RGBA, row 0 at the top, from 0 to 255.
     [LibraryImport(Library, EntryPoint = "loomora_placement_default_threshold")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial uint PlacementDefaultThreshold(byte* rgba, int width, int height);
 
-    // loomora_fill_check (loomora_placement.h, spec 011, Q10): 1 when the fill is allowed on the picture type, 0 when it
+    // loomora_fill_check (loomora_placement.h, spec 011, Q10): 1 when the fill is allowed on the image type, 0 when it
     // is refused (reason holds the NUL-terminated text, truncated to reasonSize), -1 for a NULL argument or an unknown name.
     [LibraryImport(Library, EntryPoint = "loomora_fill_check")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-    internal static partial int FillCheck([MarshalAs(UnmanagedType.LPUTF8Str)] string pictureType,
+    internal static partial int FillCheck([MarshalAs(UnmanagedType.LPUTF8Str)] string imageType,
                                           [MarshalAs(UnmanagedType.LPUTF8Str)] string fill, byte* reason, nuint reasonSize);
 
     // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------

@@ -1,7 +1,7 @@
 // Edge placement (spec 005, T053; research R6; data-model.md sections 1 and 4). The integer pipeline of
 // edges.hpp (Gaussian, Sobel, Canny) against the reference values of core/tests/vectors-005.json (sections
 // gaussian, sobel and canny), the outline weight and the quantile positions of outline.hpp against section
-// outline_quantile, and the edge placement run through place(): reason no_edge on a picture without edges,
+// outline_quantile, and the edge placement run through place(): reason no_edge on an image without edges,
 // the thresholds unused by Sobel, no outline mass (SC-007), the minimum distance (FR-006) and
 // the exclusion zones (SC-002). The refusal of a high threshold below the low one is in test_params.cpp.
 #include <catch2/catch.hpp>
@@ -151,7 +151,7 @@ Geometry frame_of(double half_mm, const std::vector<std::vector<Point> > &exclus
 Params edge_params(std::uint32_t count, double min_distance_mm, double diameter_mm, bool exclusions) {
     Params params = Params();
     params.placement = kEdge;
-    params.picture_type = kSolidShapes; // the pictures of these tests are shapes (spec 008, FR-002)
+    params.image_type = kSolidShapes; // the images of these tests are shapes (spec 008, FR-002)
     params.frame = 1;
     params.layout = 2;
     params.has_image = true;
@@ -292,11 +292,11 @@ TEST_CASE("the outline weight and the quantile positions give the reference valu
         const rapidjson::Value &one = cases[c];
         INFO("case " << one["name"].GetString());
         const std::vector<Point> contour = polygon_of(one["polygon_um"]);
-        const rapidjson::Value &picture = one["picture"];
-        const std::uint32_t width = static_cast<std::uint32_t>(picture["width"].GetInt());
-        const std::uint32_t height = static_cast<std::uint32_t>(picture["height"].GetInt());
-        const std::vector<std::uint8_t> luma = flatten<std::uint8_t>(picture["input"]);
-        // The weights read the floored Sobel strength of the blurred picture (R6).
+        const rapidjson::Value &image = one["image"];
+        const std::uint32_t width = static_cast<std::uint32_t>(image["width"].GetInt());
+        const std::uint32_t height = static_cast<std::uint32_t>(image["height"].GetInt());
+        const std::vector<std::uint8_t> luma = flatten<std::uint8_t>(image["input"]);
+        // The weights read the floored Sobel strength of the blurred image (R6).
         const std::vector<std::uint8_t> blur = gaussian_blur(luma, width, height);
         const std::vector<std::uint8_t> edges =
             sobel_detector_edges(sobel_strength(sobel_gradients(blur, width, height)));
@@ -323,7 +323,7 @@ TEST_CASE("the outline weight and the quantile positions give the reference valu
     }
 }
 
-TEST_CASE("a picture without edge gives reason no_singular and no nail", "[placement][edges]") {
+TEST_CASE("an image without edge gives reason no_singular and no nail", "[placement][edges]") {
     const std::uint32_t side = 16;
     const Raster raster = raster_of(side, side, std::vector<std::uint8_t>(side * side, 77));
     const Geometry geometry = frame_of(8.0, std::vector<std::vector<Point> >(), raster);

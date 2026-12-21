@@ -10,7 +10,7 @@
 //          (1,200 mm / 0.1 mm is 12,000 nails at most). The mesh spacing is 9 mm, so the count cap of
 //          research R8 acts on the mesh.
 //   small: 200 nails on a 300 mm square support, minimum distance 2 mm: the case of SC-004.
-// Both use the same synthetic picture of 1,000 by 1,000 pixels: a black and white checkerboard of 40 pixel
+// Both use the same synthetic image of 1,000 by 1,000 pixels: a black and white checkerboard of 40 pixel
 // squares (every boundary is a strong edge, so the Canny thresholds of the benchmark find edges), with a
 // diagonal ramp inside a disc (so the density field varies). The edge and outline methods
 // place nails on the outer contour, the density and mesh methods in the interior only (data-model.md
@@ -50,7 +50,7 @@ const double kSmallSideMm = 300.0;
 const double kSmallDistanceMm = 2.0;
 const double kSmallSpacingMm = 20.0;
 const double kNailDiameterMm = 1.0;
-const std::uint32_t kPictureSide = 1000;
+const std::uint32_t kImageSide = 1000;
 const double kStopDelayS = 0.2;
 const double kSc004LimitS = 5.0;
 const double kSc005LimitS = 1.0;
@@ -85,23 +85,23 @@ std::string number(double value) {
     return std::string(buffer);
 }
 
-// The synthetic picture: a black and white checkerboard of 40 pixel squares, with a diagonal ramp inside a disc.
-placement::Raster make_picture() {
-    placement::Raster picture;
-    picture.width = kPictureSide;
-    picture.height = kPictureSide;
-    picture.luma.resize(static_cast<std::size_t>(kPictureSide) * kPictureSide);
-    for (std::uint32_t y = 0; y < kPictureSide; ++y) {
-        for (std::uint32_t x = 0; x < kPictureSide; ++x) {
+// The synthetic image: a black and white checkerboard of 40 pixel squares, with a diagonal ramp inside a disc.
+placement::Raster make_image() {
+    placement::Raster image;
+    image.width = kImageSide;
+    image.height = kImageSide;
+    image.luma.resize(static_cast<std::size_t>(kImageSide) * kImageSide);
+    for (std::uint32_t y = 0; y < kImageSide; ++y) {
+        for (std::uint32_t x = 0; x < kImageSide; ++x) {
             std::uint32_t value = ((x / 40 + y / 40) % 2 == 0) ? 0 : 255;
             const std::int64_t dx = static_cast<std::int64_t>(x) - 500;
             const std::int64_t dy = static_cast<std::int64_t>(y) - 500;
             if (dx * dx + dy * dy < 300 * 300)
-                value = (x + y) * 255 / (2 * (kPictureSide - 1));
-            picture.luma[static_cast<std::size_t>(y) * kPictureSide + x] = static_cast<std::uint8_t>(value);
+                value = (x + y) * 255 / (2 * (kImageSide - 1));
+            image.luma[static_cast<std::size_t>(y) * kImageSide + x] = static_cast<std::uint8_t>(value);
         }
     }
-    return picture;
+    return image;
 }
 
 // The params_json text of a method (the same members the UI sends; parse_params checks them).
@@ -114,8 +114,8 @@ std::string params_json(const Method &method, std::uint32_t count, double distan
     json += method.interior ? ",\"targets\":{\"outer\":false,\"exclusions\":false,\"interior\":true}"
                             : ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
     if (kind == "edge") {
-        // The benchmark picture is a checkerboard of squares: a Solid shapes picture (spec 008, FR-002).
-        json += ",\"picture_type\":\"solid_shapes\"";
+        // The benchmark image is a checkerboard of squares: a Solid shapes image (spec 008, FR-002).
+        json += ",\"image_type\":\"solid_shapes\"";
         json += std::string(",\"edge\":{\"detector\":\"") + method.sub +
                 "\",\"low_threshold\":50,\"high_threshold\":150}";
     } else if (kind == "density") {
@@ -130,9 +130,9 @@ std::string params_json(const Method &method, std::uint32_t count, double distan
     return json;
 }
 
-// The frame of a scenario: a square support centred on the origin, with the picture for every method but the
+// The frame of a scenario: a square support centred on the origin, with the image for every method but the
 // outline (which takes none, as the UI does).
-placement::Geometry geometry_of(const Method &method, double side_mm, const placement::Raster &picture) {
+placement::Geometry geometry_of(const Method &method, double side_mm, const placement::Raster &image) {
     placement::Geometry geometry = placement::Geometry();
     geometry.width_mm = side_mm;
     geometry.height_mm = side_mm;
@@ -142,7 +142,7 @@ placement::Geometry geometry_of(const Method &method, double side_mm, const plac
     geometry.outline.push_back(placement::Point{h, h});
     geometry.outline.push_back(placement::Point{-h, h});
     if (std::string(method.placement) != "outline")
-        geometry.raster = picture;
+        geometry.raster = image;
     return geometry;
 }
 
@@ -223,7 +223,7 @@ void print_header() {
 }
 
 // Runs the seven methods of the large scenario and prints them. worst_gap_s is the longest max gap, in seconds.
-void run_large(std::uint32_t count, const placement::Raster &picture, double &worst_gap_s) {
+void run_large(std::uint32_t count, const placement::Raster &image, double &worst_gap_s) {
     std::printf("\nlarge scenario: %u nails, support %.0f x %.0f mm, minimum distance %.1f mm, "
                 "mesh spacing %.1f mm\n",
                 static_cast<unsigned int>(count), kLargeSideMm, kLargeSideMm, kLargeDistanceMm,
@@ -233,7 +233,7 @@ void run_large(std::uint32_t count, const placement::Raster &picture, double &wo
     for (std::size_t i = 0; i < kMethodCount; ++i) {
         Probe probe;
         const std::string json = params_json(kMethods[i], count, kLargeDistanceMm, kLargeSpacingMm);
-        const Timed timed = timed_run(json, geometry_of(kMethods[i], kLargeSideMm, picture), probe);
+        const Timed timed = timed_run(json, geometry_of(kMethods[i], kLargeSideMm, image), probe);
         print_row(kMethods[i].label, timed);
         if (timed.max_gap_s > worst_gap_s)
             worst_gap_s = timed.max_gap_s;
@@ -242,7 +242,7 @@ void run_large(std::uint32_t count, const placement::Raster &picture, double &wo
 
 // Runs each method of the large scenario with a stop request after kStopDelayS. Returns false when a stopped
 // run kept nails or answered after kSc005LimitS; worst_latency_s is the longest latency of the stopped runs.
-bool run_stops(std::uint32_t count, const placement::Raster &picture, double &worst_latency_s) {
+bool run_stops(std::uint32_t count, const placement::Raster &image, double &worst_latency_s) {
     std::printf("\nstop latency (SC-005): stop requested %.1f s after the start, large scenario\n", kStopDelayS);
     std::printf("%-22s %-10s %10s %10s %14s\n", "method", "outcome", "time (s)", "nails", "latency (s)");
     bool ok = true;
@@ -252,7 +252,7 @@ bool run_stops(std::uint32_t count, const placement::Raster &picture, double &wo
         StopState state;
         std::thread watcher(request_stop, &probe, &state, kStopDelayS);
         const std::string json = params_json(kMethods[i], count, kLargeDistanceMm, kLargeSpacingMm);
-        const Timed timed = timed_run(json, geometry_of(kMethods[i], kLargeSideMm, picture), probe);
+        const Timed timed = timed_run(json, geometry_of(kMethods[i], kLargeSideMm, image), probe);
         state.finished.store(true);
         watcher.join();
         const std::size_t nails = timed.result.nails.size();
@@ -274,9 +274,9 @@ bool run_stops(std::uint32_t count, const placement::Raster &picture, double &wo
 
 // Runs the seven methods of the small scenario (SC-004). Returns false when a method takes more than
 // kSc004LimitS; worst_s is the longest time. A method that places fewer than kSmallCount nails is printed
-// in the table (its reason says why: the count cap, the minimum distance or the picture) and sets
+// in the table (its reason says why: the count cap, the minimum distance or the image) and sets
 // short_count; that is not a timing failure.
-bool run_small(const placement::Raster &picture, double &worst_s, bool &short_count) {
+bool run_small(const placement::Raster &image, double &worst_s, bool &short_count) {
     std::printf("\nsmall scenario (SC-004): %u nails, support %.0f x %.0f mm, minimum distance %.1f mm, "
                 "mesh spacing %.1f mm\n",
                 static_cast<unsigned int>(kSmallCount), kSmallSideMm, kSmallSideMm, kSmallDistanceMm,
@@ -288,7 +288,7 @@ bool run_small(const placement::Raster &picture, double &worst_s, bool &short_co
     for (std::size_t i = 0; i < kMethodCount; ++i) {
         Probe probe;
         const std::string json = params_json(kMethods[i], kSmallCount, kSmallDistanceMm, kSmallSpacingMm);
-        const Timed timed = timed_run(json, geometry_of(kMethods[i], kSmallSideMm, picture), probe);
+        const Timed timed = timed_run(json, geometry_of(kMethods[i], kSmallSideMm, image), probe);
         print_row(kMethods[i].label, timed);
         if (timed.seconds > worst_s)
             worst_s = timed.seconds;
@@ -323,14 +323,14 @@ int main(int argc, char **argv) {
     std::printf("build: NOT optimised (NDEBUG not defined): the timings are not meaningful\n");
 #endif
     try {
-        const placement::Raster picture = make_picture();
+        const placement::Raster image = make_image();
         double large_gap_s = 0.0;
-        run_large(large_count, picture, large_gap_s);
+        run_large(large_count, image, large_gap_s);
         double stop_latency_s = 0.0;
-        const bool stop_ok = run_stops(large_count, picture, stop_latency_s);
+        const bool stop_ok = run_stops(large_count, image, stop_latency_s);
         double small_worst_s = 0.0;
         bool short_count = false;
-        const bool small_ok = run_small(picture, small_worst_s, short_count);
+        const bool small_ok = run_small(image, small_worst_s, short_count);
 
         std::printf("\nSC-004 time (%u nails in %.0f s or less, all methods): %s (slowest %.3f s)\n",
                     static_cast<unsigned int>(kSmallCount), kSc004LimitS, small_ok ? "PASS" : "FAIL",

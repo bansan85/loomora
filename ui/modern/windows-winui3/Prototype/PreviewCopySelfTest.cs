@@ -1,5 +1,5 @@
-// The checks of the preview copy's blur scale that need no UI: the scale is the ratio of the copy's longer side to the picture's,
-// it is 1 when the copy has the picture's size, a blur is scaled by it and the other settings of the edit are kept. Called by
+// The checks of the preview copy's blur scale that need no UI: the scale is the ratio of the copy's longer side to the image's,
+// it is 1 when the copy has the image's size, a blur is scaled by it and the other settings of the edit are kept. Called by
 // Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -10,7 +10,7 @@ internal static class PreviewCopySelfTest
 {
     internal static void Run(List<string> failures)
     {
-        CheckScaleOfLargerPicture(failures);
+        CheckScaleOfLargerImage(failures);
         CheckScaleIsOneWithinLimit(failures);
         CheckScaleUsesLongerSidePortrait(failures);
         CheckScaleRefusesEmptySide(failures);
@@ -19,34 +19,34 @@ internal static class PreviewCopySelfTest
         CheckOtherSettingsKept(failures);
     }
 
-    // A 4000 by 3000 picture copied to 512 by 384 scales the blur by 512 / 4000.
-    private static void CheckScaleOfLargerPicture(List<string> failures)
+    // A 4000 by 3000 image copied to 512 by 384 scales the blur by 512 / 4000.
+    private static void CheckScaleOfLargerImage(List<string> failures)
     {
         Expect(failures, Near(ImageEditPipeline.PreviewBlurScale(4000, 3000, 512, 384), 0.128),
-               "a 4000 by 3000 picture copied to 512 by 384 must scale the blur by 0.128");
+               "a 4000 by 3000 image copied to 512 by 384 must scale the blur by 0.128");
     }
 
-    // A picture within the limit has a copy of its own size, so the scale is exactly 1, also at the limit itself.
+    // An image within the limit has a copy of its own size, so the scale is exactly 1, also at the limit itself.
     private static void CheckScaleIsOneWithinLimit(List<string> failures)
     {
         Expect(failures, ImageEditPipeline.PreviewBlurScale(400, 300, 400, 300) == 1,
-               "a picture within the limit must keep a blur scale of 1");
+               "an image within the limit must keep a blur scale of 1");
         Expect(failures, ImageEditPipeline.PreviewBlurScale(512, 384, 512, 384) == 1,
-               "a picture of exactly the limit must keep a blur scale of 1");
+               "an image of exactly the limit must keep a blur scale of 1");
     }
 
-    // The longer side decides for a portrait picture too: 3000 by 4000 copied to 384 by 512 scales by 512 / 4000.
+    // The longer side decides for a portrait image too: 3000 by 4000 copied to 384 by 512 scales by 512 / 4000.
     private static void CheckScaleUsesLongerSidePortrait(List<string> failures)
     {
         Expect(failures, Near(ImageEditPipeline.PreviewBlurScale(3000, 4000, 384, 512), 0.128),
-               "a portrait picture must scale the blur by the ratio of its longer side");
+               "a portrait image must scale the blur by the ratio of its longer side");
     }
 
-    // A picture or a copy with an empty side has no scale to give.
+    // An image or a copy with an empty side has no scale to give.
     private static void CheckScaleRefusesEmptySide(List<string> failures)
     {
         Expect(failures, Throws<ArgumentOutOfRangeException>(() => ImageEditPipeline.PreviewBlurScale(0, 3000, 512, 384)),
-               "a picture with an empty side must be refused");
+               "an image with an empty side must be refused");
         Expect(failures, Throws<ArgumentOutOfRangeException>(() => ImageEditPipeline.PreviewBlurScale(4000, 3000, 0, 384)),
                "a copy with an empty side must be refused");
     }

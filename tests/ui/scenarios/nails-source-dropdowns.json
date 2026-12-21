@@ -1,12 +1,12 @@
 {
   "name": "nails-source-dropdowns",
-  "description": "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, the Nailing area dropdown of the Nailing area tab, the nailing areas of each support with their number of compositions, the reset of the nailing area when the support changes, and the picture entries. Nothing is saved: the file keeps its bytes.",
+  "description": "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, the Nailing area dropdown of the Nailing area tab, the nailing areas of each support with their number of compositions, the reset of the nailing area when the support changes, and the image entries. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows the number of nailing areas stored on it (2 for Square 50, 0 for Circle 200). The runner does not read the entries of a combo box, so the owner checks these counts (quickstart 1)",
     "quickstart 1 and FR-004: the Nailing area dropdown of Square 50 lists New nailing area first, then Nailing area 1 and Nailing area 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Nailing area 1, used by 2 compositions\" and \"Nailing area 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
     "FR-005 and quickstart 1: choosing Support B resets the nailing area to a new nailing area shown as Rectangle, and the Nailing area dropdown lists New nailing area, the separator and the shapes, with no stored nailing area (its entries are checked by the owner)",
-    "FR-006 and quickstart 1: the Image dropdown lists No picture first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
+    "FR-006 and quickstart 1: the Image dropdown lists No image first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
     "expect_file same-bytes: no value is saved, so the project keeps its bytes"
   ],
   "files": [
@@ -20,7 +20,7 @@
     {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
     {"set": "nails.support-combo", "value": "Square 50"},
     {"expect": "nails.support-combo", "value": "Square 50"},
-    {"go": "nails.tab-picture"},
+    {"go": "nails.tab-image"},
     {"go": "nails.tab-nailing-area"},
     {"expect": "nails.nailing-area-combo", "value": "Rectangle"},
     {"set": "nails.nailing-area-combo", "value": "Nailing area 1, used by 2 compositions"},
@@ -31,23 +31,23 @@
     {"go": "nails.tab-source"},
     {"set": "nails.support-combo", "value": "Circle 200"},
     {"expect": "nails.support-combo", "value": "Circle 200"},
-    {"go": "nails.tab-picture"},
+    {"go": "nails.tab-image"},
     {"go": "nails.tab-nailing-area"},
     {"expect": "nails.nailing-area-combo", "value": "Rectangle"},
     {"go": "nails.tab-source"},
     {"set": "nails.support-combo", "value": "Square 50"},
-    {"go": "nails.tab-picture"},
+    {"go": "nails.tab-image"},
     {"go": "nails.tab-nailing-area"},
     {"set": "nails.nailing-area-combo", "value": "Nailing area 1, used by 2 compositions"},
     {"expect": "nails.nailing-area-combo", "value": "Nailing area 1, used by 2 compositions"},
     {"go": "nails.tab-source"},
-    {"expect": "nails.image-combo", "value": "No picture"},
+    {"expect": "nails.image-combo", "value": "No image"},
     {"set": "nails.image-combo", "value": "Portrait, Photograph"},
     {"expect": "nails.image-combo", "value": "Portrait, Photograph"},
     {"set": "nails.image-combo", "value": "Shapes, Solid shapes"},
     {"expect": "nails.image-combo", "value": "Shapes, Solid shapes"},
-    {"set": "nails.image-combo", "value": "No picture"},
-    {"expect": "nails.image-combo", "value": "No picture"},
+    {"set": "nails.image-combo", "value": "No image"},
+    {"expect": "nails.image-combo", "value": "No image"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]
 }

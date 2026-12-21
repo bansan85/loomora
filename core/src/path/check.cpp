@@ -61,7 +61,7 @@ void read_compute(const format::ProjectReader &project, json::Document &doc) {
     ids.images.insert(images.begin(), images.end());
     ids.spools.insert(spools.begin(), spools.end());
     // What the compositions are checked against (spec 007): the 3D frames, the frame of each layout, the size of each
-    // picture. Without them the composition checks of jobs::validate would be incomplete.
+    // image. Without them the composition checks of jobs::validate would be incomplete.
     for (std::size_t i = 0; i < frames.size(); ++i) {
         const format::FrameRecord *f = project.frame(frames[i]);
         if (f != nullptr && f->frame.kind == format::model::kFrame3D)
@@ -75,7 +75,7 @@ void read_compute(const format::ProjectReader &project, json::Document &doc) {
     for (std::size_t i = 0; i < images.size(); ++i) {
         const format::ImageRecord *im = project.image(images[i]);
         if (im != nullptr) {
-            jobs::PictureSize size;
+            jobs::ImageSize size;
             size.width = im->image.width_px;
             size.height = im->image.height_px;
             ids.image_size[images[i]] = size;
@@ -204,7 +204,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         }
 
         // The image: it has a target. Its proportions are not checked: the job takes the part that fits the frame box
-        // (frame_window), so a picture of any shape is accepted, and what lies outside the box is ignored.
+        // (frame_window), so an image of any shape is accepted, and what lies outside the box is ignored.
         const format::ImageRecord *image = project.image(out->image);
         if (image == nullptr)
             return refuse(msg, cap, "image", "no such image in the project");

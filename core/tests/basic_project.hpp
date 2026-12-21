@@ -4,7 +4,7 @@
 // only, plain C++11, no framework: used by core/tests/refgen.cpp and by the Catch2 tests.
 //
 // Everything is deterministic and platform independent: the project identifier, the times, the
-// coordinates (rounded to 0.001 mm), the pictures (PNG with stored deflate blocks, written here) and
+// coordinates (rounded to 0.001 mm), the images (PNG with stored deflate blocks, written here) and
 // the steps are fixed, so the archive has the same bytes on every host.
 #ifndef LOOMORA_TESTS_BASIC_PROJECT_HPP
 #define LOOMORA_TESTS_BASIC_PROJECT_HPP
@@ -157,7 +157,7 @@ inline int32_t add_frame_and_layout(loomora_editor *e, uint32_t *frame_id, uint3
 }
 
 // The Portrait is `side` x `side` px: 8 for the core tests; loomora_refgen asks for a larger one (a composition
-// crops at least 16 px of its picture, so 8 x 8 px cannot take one).
+// crops at least 16 px of its image, so 8 x 8 px cannot take one).
 inline int32_t add_image(loomora_editor *e, uint32_t *image_id, std::uint32_t side = 8) {
     const Bytes source = make_png(side, side, 40);
     const Bytes target = make_png(side, side, 90);

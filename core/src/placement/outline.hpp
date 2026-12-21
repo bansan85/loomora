@@ -64,7 +64,7 @@ std::int64_t sample_step_um(std::int64_t length_um, std::int64_t d_min_um, std::
 // The edge weight w of each sample of a contour (research R6): sample j sits at arc length j * step from the
 // first vertex, and its weight is the largest edge value (0 to 255) within Euclidean distance 2 px of the
 // pixel of its point. The pixel of a point is taken on the bounding box of `outline` (the frame), row 0 at
-// the top edge, clamped to the picture; the pixels outside the picture are not counted. `edges` holds
+// the top edge, clamped to the image; the pixels outside the image are not counted. `edges` holds
 // width times height values, row-major. The result has ceil(length / step) weights, empty when the contour
 // has no length.
 std::vector<std::uint32_t> sample_weights(const std::vector<Point> &contour, const std::vector<Point> &outline,

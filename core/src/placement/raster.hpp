@@ -1,7 +1,7 @@
-// Luminance raster of the placement (spec 005, research R3 and R4): the adjusted picture as 8-bit
+// Luminance raster of the placement (spec 005, research R3 and R4): the adjusted image as 8-bit
 // luma (Y), row 0 at the top, its working grid (box filter, at most 1024 by 1024 cells), the
 // darkness of a luma value, and the mapping of a cell to its centre in the frame bounding box. The
-// raster is used as the caller gives it: nothing here rotates, moves or resizes the picture. The
+// raster is used as the caller gives it: nothing here rotates, moves or resizes the image. The
 // working grid is integer arithmetic. The darkness is a real number, used by the density field
 // only. Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_RASTER_HPP

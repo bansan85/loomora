@@ -471,31 +471,31 @@ TEST_CASE("version skew: compositions in compute.json are read and rewritten wit
     fstest::ScratchDir dir("compositions");
     const std::string path = dir.file("compositions.loomora");
 
-    // A project whose compute.json holds two compositions: a complete one, whose picture is 64 x 64 px (the crop
-    // minimum of 16 px is checked against it), and one whose picture is missing.
+    // A project whose compute.json holds two compositions: a complete one, whose image is 64 x 64 px (the crop
+    // minimum of 16 px is checked against it), and one whose image is missing.
     multi_project::Ids ids;
     loomora_editor *e = nullptr;
     REQUIRE(multi_project::build_small(&e, &ids) == 0);
     const Bytes source = basic_project::make_png(64, 64, 30);
     const Bytes target = basic_project::make_png(64, 64, 80);
     const Bytes thumb = basic_project::make_png(8, 8, 10);
-    const std::string picture = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\",\"width_px\":64,"
+    const std::string image = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\",\"width_px\":64,"
                                 "\"height_px\":64}";
     std::uint32_t big = 0;
-    REQUIRE(loomora_editor_add_image(e, picture.c_str(), &source[0], source.size(), &target[0], target.size(),
+    REQUIRE(loomora_editor_add_image(e, image.c_str(), &source[0], source.size(), &target[0], target.size(),
                                      &thumb[0], thumb.size(), &big) == 0);
     const std::string frame = std::to_string(ids.frame_a);
     const std::string layout = std::to_string(ids.layout_a1);
     const std::string text = "{\"version\":1,\"next_composition_id\":3,\"compositions\":{\"1\":" +
                              composition_text("Portrait", frame, layout, std::to_string(big)) + ",\"2\":" +
-                             composition_text("Lost picture", frame, layout, "4000") + "}}";
+                             composition_text("Lost image", frame, layout, "4000") + "}}";
     REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const std::uint8_t *>(text.data()), text.size()) == 0);
     const Bytes made = save_bytes(e);
     loomora_editor_close(e);
     REQUIRE(fstest::write_file(path, made));
 
     // Read as the page reads it: the editor of the file validates its compute.json. The report names the composition
-    // whose picture is missing, and nothing is refused.
+    // whose image is missing, and nothing is refused.
     Opened before(made);
     const Bytes compute_before = read_entry(before.p, "compute.json");
     const std::string compute_text(compute_before.begin(), compute_before.end());
@@ -521,7 +521,7 @@ TEST_CASE("version skew: compositions in compute.json are read and rewritten wit
     const Bytes rewritten = save_bytes(reader, "2026-11-27T10:00:00Z");
     loomora_editor_close(reader);
 
-    // The compositions are the same in the rewritten file (FR-033), the one whose picture is missing is not pruned.
+    // The compositions are the same in the rewritten file (FR-033), the one whose image is missing is not pruned.
     Opened after(rewritten);
     rapidjson::Document mb, ma;
     parse(compute_before, mb);

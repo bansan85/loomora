@@ -30,7 +30,7 @@ internal sealed partial class PathViewer : UserControl
     {
         _download = download;
         _centreWhenSized = true;
-        Picture.Source = PngSource.FromPng(png);
+        ImageView.Source = PngSource.FromPng(png);
         Visibility = Visibility.Visible;
         CloseButton.Focus(FocusState.Programmatic);
     }
@@ -39,7 +39,7 @@ internal sealed partial class PathViewer : UserControl
     internal void Hide()
     {
         Visibility = Visibility.Collapsed;
-        Picture.Source = null;
+        ImageView.Source = null;
         _download = null;
     }
 
@@ -51,25 +51,25 @@ internal sealed partial class PathViewer : UserControl
         return Math.Clamp(fraction * extent - viewport / 2, 0, largest);
     }
 
-    private void Picture_ImageOpened(object sender, RoutedEventArgs e)
+    private void ImageView_ImageOpened(object sender, RoutedEventArgs e)
     {
-        if (Picture.Source is not BitmapImage bitmap)
+        if (ImageView.Source is not BitmapImage bitmap)
             return;
         // One drawing pixel is one canvas pixel: its size in device pixels is the canvas size (RasterizationScale turns px into DIPs).
         double scale = XamlRoot?.RasterizationScale ?? 1.0;
-        Picture.Width = bitmap.PixelWidth / scale;
-        Picture.Height = bitmap.PixelHeight / scale;
-        AutomationProperties.SetName(Picture, "Path drawing at computation size, " + bitmap.PixelWidth + " x " + bitmap.PixelHeight + " px");
+        ImageView.Width = bitmap.PixelWidth / scale;
+        ImageView.Height = bitmap.PixelHeight / scale;
+        AutomationProperties.SetName(ImageView, "Path drawing at computation size, " + bitmap.PixelWidth + " x " + bitmap.PixelHeight + " px");
     }
 
-    private void Picture_ImageFailed(object sender, ExceptionRoutedEventArgs e)
+    private void ImageView_ImageFailed(object sender, ExceptionRoutedEventArgs e)
     {
         ShellWindow.Current?.Notify("The drawing at computation size could not be shown: " + e.ErrorMessage);
         Hide();
     }
 
-    // The drawing is centred once its size is laid out: the scroll offsets depend on the extent of the picture.
-    private void Picture_SizeChanged(object sender, SizeChangedEventArgs e)
+    // The drawing is centred once its size is laid out: the scroll offsets depend on the extent of the image.
+    private void ImageView_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (!_centreWhenSized || Scroller.ExtentWidth <= 0)
             return;
