@@ -41,8 +41,6 @@
                             <TextBlock Text="Press + to create your first composition." Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="A nail set is a nailing area with a fill. A nailing area that a fill stores is shared by every composition that uses it."
-                               Style="{StaticResource Lead}" TextWrapping="Wrap" />
                     <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
                             HorizontalAlignment="Left" Click="Add_Click"
                             AutomationProperties.Name="Add composition"
@@ -96,9 +94,6 @@
                             AutomationProperties.AutomationId="nails.back-to-the-nails-button">
                         <SymbolIcon Symbol="Back" />
                     </Button>
-                    <TextBlock Text="A nail set is a nailing area with a fill. A nailing area that a fill stores is shared by every composition that uses it."
-                               Style="{StaticResource Lead}" TextWrapping="Wrap" />
-
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

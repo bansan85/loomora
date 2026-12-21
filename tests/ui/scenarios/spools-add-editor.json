@@ -1,6 +1,6 @@
 {
   "name": "spools-add-editor",
-  "description": "The Spools page shows one lead sentence (spools.lead-text). The Add spool button of the list (spools.add-spool-button) keeps the accessible name \"Add spool\"; its label is \"+\". A new spool opens an editor with no title (spools.editor-title-text is empty) and the default name \"Spool\" in the name box; its save button (spools.save-spool-button) is named \"Add spool\" and shows \"+\". The editor of an existing spool shows the name of the spool as its title, and its save button is named \"Save spool\".",
+  "description": "The Add spool button of the list (spools.add-spool-button) keeps the accessible name \"Add spool\"; its label is \"+\". A new spool opens an editor with no title (spools.editor-title-text is empty) and the default name \"Spool\" in the name box; its save button (spools.save-spool-button) is named \"Add spool\" and shows \"+\". The editor of an existing spool shows the name of the spool as its title, and its save button is named \"Save spool\".",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, Portrait on circle, as in spools-row-menu",
     "a button reads back as its accessible name (AutomationProperties.Name), so the scenario checks the names \"Add spool\" and \"Save spool\"; the \"OK\" label and the tooltip \"Add spool\" are not read by the runner and are checked on the page",
@@ -16,7 +16,6 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
     {"go": "shell.nav-spools"},
-    {"expect": "spools.lead-text", "value": "The spools are the strings that weave the pictures.", "timeout_ms": 10000},
     {"expect": "spools.add-spool-button", "value": "Add spool", "timeout_ms": 10000},
 
     {"invoke": "spools.add-spool-button"},
