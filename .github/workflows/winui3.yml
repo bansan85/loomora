@@ -17,7 +17,7 @@
 # GitHub-hosted runners only; never add a self-hosted runner (both repositories are public).
 # Windows 10 1809 (the net8 fallback target) has no hosted runner: it stays a local run.
 # Not run here: the scenarios that need the test-double build (lossy-double and the scenarios with a "double_env"
-# key: the double is a net10 build) and large-project (a 30-minute scenario). They are run by hand by
+# key: they run on the test-double build) and large-project (a 30-minute scenario). They are run by hand by
 # winui3-long.yml.
 #
 # Same rules as ci.yml (T129): actions pinned by full commit SHA with the tag in a comment, a

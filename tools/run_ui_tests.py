@@ -14,7 +14,7 @@ Usage:
   --fixtures DIR    the folder of the fixtures the scenarios list in "files" (default: tests/ui/fixtures)
   --double-exe PATH the executable of the test-double build (python tools/build.py windows modern --ui-test-double),
                     which runs the scenarios that need the double: the lossy-double scenario and the scenarios with
-                    a "double_env" key (default: build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe)
+                    a "double_env" key (default: build/windows-modern-testdouble/net11-x64/Loomora.WinUI.exe)
   --log-dir DIR     where the logs go (default: build/windows-modern/ui-tests): per scenario
                     <name>.log (standard output and standard error of the run), <name>.report.txt
                     (the report file written by the executable) and <name>/work (its work directory)
@@ -68,7 +68,7 @@ DEFAULT_SCENARIOS = os.path.join(REPOSITORY, "tests", "ui", "scenarios")
 DEFAULT_FIXTURES = os.path.join(REPOSITORY, "tests", "ui", "fixtures")
 DEFAULT_EXE = os.path.join(REPOSITORY, "build", "windows-modern", "net10-x64", "Loomora.WinUI.exe")
 DEFAULT_LOG_DIR = os.path.join(REPOSITORY, "build", "windows-modern", "ui-tests")
-DEFAULT_DOUBLE_EXE = os.path.join(REPOSITORY, "build", "windows-modern-testdouble", "net10-x64", "Loomora.WinUI.exe")
+DEFAULT_DOUBLE_EXE = os.path.join(REPOSITORY, "build", "windows-modern-testdouble", "net11-x64", "Loomora.WinUI.exe")
 LOSSY_ERROR_MARKER = "LOSSY-DOUBLE-ERROR"  # UiTest/LossyDouble.cs
 FIXTURE_GENERATOR = os.path.join(REPOSITORY, "tools", "gen_ui_scenarios.py")
 

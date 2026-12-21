@@ -2,7 +2,7 @@
 #
 # What runs here: `python tools/build.py windows modern --net net11 --arch x64` (the executable that the
 # scenarios drive) and `python tools/build.py windows modern --ui-test-double` (the test-double build, the same
-# sources with the symbol LOOMORA_UI_TEST_DOUBLE: it is a net10 x64 build by design of tools/build.py), then
+# sources with the symbol LOOMORA_UI_TEST_DOUBLE: it is an x64 build of the net11 target by design of tools/build.py), then
 #   large-project                     a project of 100,000 nails and 5,000,000 steps, 30 minutes allowed
 #   lossy-double                      the roundtrip matrix once per field, on the double
 #   fallbacks, compute-engine-auto-cpu, compute-engine-forced-gpu-refused
@@ -62,14 +62,14 @@ jobs:
         run: ./.github/scripts/install-windows-app-runtime.ps1 -Arch x64
       - name: Build the regular executable (net11, x64)
         run: python tools/build.py windows modern --net net11 --arch x64
-      - name: Build the test double (net10, x64)
+      - name: Build the test double (net11, x64)
         run: python tools/build.py windows modern --ui-test-double
       # The runner starts each scenario on the executable it needs: the regular one, or the double for a scenario
       # with a "double_env" or "lossy_double" key. Its status is the worst of the scenarios; a skipped one counts.
       - name: Run the scenarios
         run: |
           exe="build/windows-modern/net11-x64/Loomora.WinUI.exe"
-          double="build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe"
+          double="build/windows-modern-testdouble/net11-x64/Loomora.WinUI.exe"
           test -f "$exe" || { echo "::error::$exe was not built"; exit 1; }
           test -f "$double" || { echo "::error::$double was not built"; exit 1; }
           logs="$RUNNER_TEMP/ui-tests-long"

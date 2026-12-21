@@ -35,7 +35,7 @@ full             all plus the graphical checks (Linux, under a private Xvfb disp
 ui-full          ONLY the long UI scenarios of spec 004, on a Windows host with an interactive desktop (over an
                  hour): ui-test-large-project (--timeout 1800) and ui-test-lossy-double, which first builds the
                  test-double build (python tools/build.py windows modern --ui-test-double) and runs the scenario with
-                 --double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe. When a UI step needs the
+                 --double-exe build/windows-modern-testdouble/net11-x64/Loomora.WinUI.exe. When a UI step needs the
                  regular executable build/windows-modern/net10-x64/Loomora.WinUI.exe and it does not exist, the mode
                  first runs `python tools/build.py windows modern` (ONE build for all such steps, its own line
                  `build windows modern` with its time and exit code); if that build fails, each of those UI steps
@@ -810,7 +810,7 @@ LONG_SCENARIOS = ("large-project", "lossy-double")  # ui-full
 ALL_SCENARIOS = ("usual-project-timing", "a11y-names", "roundtrip-matrix")  # all
 WINUI_EXE = ROOT / "build" / "windows-modern" / "net10-x64" / "Loomora.WinUI.exe"
 WINUI_HINT = "python tools/build.py windows modern builds it; verify.py builds it first when a UI step needs it"
-DOUBLE_EXE = ROOT / "build" / "windows-modern-testdouble" / "net10-x64" / "Loomora.WinUI.exe"
+DOUBLE_EXE = ROOT / "build" / "windows-modern-testdouble" / "net11-x64" / "Loomora.WinUI.exe"
 UI_LABEL = "ui test windows modern"
 MAX_NAMED = 8  # items named in a failing line; the rest is counted
 

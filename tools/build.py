@@ -66,7 +66,7 @@ Implemented targets:
                  zip per architecture and .NET target in out/windows-modern/. --arch x64|arm64|all,
                  --net net8|net10|net11|all and --target all|app choose a part of it (all: every target; app: the backend
                  and the UI, without the backend's C++ test executables). A part is built and zipped, but
-                 no deliverable record is written. --ui-test-double takes none of them (x64, net10, tests).
+                 no deliverable record is written. --ui-test-double takes none of them (x64, net11, tests).
 
   web legacy     CMake + Ninja with Emscripten on ui/legacy/web (T085, T086), WSL / Linux only (on a
                  Windows host the tool re-runs itself in WSL): the C++11 backend built twice, as
@@ -1443,7 +1443,7 @@ def winui_package_versions(assets):
 # UI battery, the fallback switches), published to its own folder and never zipped or recorded as a deliverable.
 # tools/check_ui_double.py proves that the default build holds none of it.
 WINUI_TEST_DOUBLE_FOLDER = "windows-modern-testdouble"
-WINUI_TEST_DOUBLE_TARGET = "net10"
+WINUI_TEST_DOUBLE_TARGET = "net11"
 WINUI_TEST_DOUBLE_ARCH = "x64"
 
 
@@ -2429,7 +2429,7 @@ def build_parser():
                         "arm64, the CI runner; x86_64 runs on an Intel Mac, e.g. the iOS simulator of a "
                         "macOS virtual machine)")
     parser.add_argument("--ui-test-double", action="store_true",
-                        help="windows modern only: build the test double (net10, x64) into "
+                        help="windows modern only: build the test double (net11, x64) into "
                         "build/windows-modern-testdouble/ for the UI battery (the lossy double, the fallback "
                         "switches); it is not zipped or recorded and is never a deliverable")
     parser.add_argument("--net", choices=WINUI_NET_NAMES + ("all",), default="all",
@@ -2447,7 +2447,7 @@ def check_options(parser, args):
     if args.ui_test_double and not winui:
         parser.error("--ui-test-double goes with windows modern only")
     if args.ui_test_double and (args.arch, args.net, args.target) != ("all", "all", "all"):
-        parser.error("--ui-test-double takes none of --arch, --net and --target (it is x64, net10, with the tests)")
+        parser.error("--ui-test-double takes none of --arch, --net and --target (it is x64, net11, with the tests)")
     if not winui and (args.net, args.target) != ("all", "all"):
         parser.error("--net and --target go with windows modern only")
     if args.arch != "all":
