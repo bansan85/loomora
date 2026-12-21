@@ -277,10 +277,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | NumberBox (Nailing area) | `nails.nailing-area-diameter-number`, `nails.nailing-area-side-number`, `nails.nailing-area-width-number`, `nails.nailing-area-height-number` | NumberBox | Diameter (Circle), Side (Square), Width and Height (the other shapes), in millimetres. Only the fields of the chosen shape are shown |
 | NumberBox (Nailing area) | `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
 | TextBlock (Nailing area) | `nails.nailing-area-note-text` | Text | Note on the nailing area: no text for a new nailing area (the note is hidden), or "Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored nailing area (the names are those of the nailing area and its compositions) |
-| Expander "Position and size" | `nails.image-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls) |
-| Expander "Orientation" | `nails.image-orientation-section` | Group | Orientation (collapsed by default: invoke it to show the controls) |
-| Expander "Tone" | `nails.image-tone-section` | Group | Tone (collapsed by default: invoke it to show the controls) |
-| Expander "Filters" | `nails.image-filters-section` | Group | Filters (collapsed by default: invoke it to show the controls) |
+| Expander "Position and size" | `nails.image-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
+| Expander "Orientation" | `nails.image-orientation-section` | Group | Orientation (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
+| Expander "Tone" | `nails.image-tone-section` | Group | Tone (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
+| Expander "Filters" | `nails.image-filters-section` | Group | Filters (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
 | NumberBox (Image) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
 | Button (Image) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
 | ToggleButton (Image) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |

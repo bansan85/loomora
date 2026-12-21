@@ -60,6 +60,16 @@ public sealed partial class NailsPage
         });
     }
 
+    // Opening one image group closes the others, so the list stays short.
+    private void ImageGroup_Expanding(Expander sender, ExpanderExpandingEventArgs args)
+    {
+        foreach (Expander group in new[] { PositionSection, OrientationSection, ToneSection, FiltersSection })
+        {
+            if (group != sender)
+                group.IsExpanded = false;
+        }
+    }
+
     // The degrees of a rotation in (-180, 180], as the Rotation slider shows them.
     private static double NormalizedDegrees(double degrees)
     {

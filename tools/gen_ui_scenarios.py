@@ -1944,13 +1944,6 @@ NAILS_SHAPE_FIELDS = (("Circle", ("nails.nailing-area-diameter-number",)),
                       ("Crescent moon", ("nails.nailing-area-width-number", "nails.nailing-area-height-number")))
 NAILS_SIZE_FIELDS = ("nails.nailing-area-diameter-number", "nails.nailing-area-side-number", "nails.nailing-area-width-number",
                      "nails.nailing-area-height-number")
-NAILS_IMAGE_CONTROLS = ("nails.image-x-number", "nails.image-y-number", "nails.rotate-left-button",
-                          "nails.rotate-right-button", "nails.mirror-horizontal-toggle", "nails.mirror-vertical-toggle",
-                          "nails.rotation-slider", "nails.size-slider", "nails.brightness-slider", "nails.contrast-slider",
-                          "nails.gamma-slider", "nails.blur-slider", "nails.threshold-check", "nails.threshold-slider",
-                          "nails.grayscale-check", "nails.invert-check", "nails.reset-edits-button")
-NAILS_IMAGE_SECTIONS = ("nails.image-position-section", "nails.image-orientation-section", "nails.image-tone-section",
-                        "nails.image-filters-section")
 NAILS_NOTE_STORED_NAILING_AREA = ("Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
                           "Its shape and size are read only.")
 NAILS_MESSAGE_USED = "The name is already used in the project."
@@ -1968,11 +1961,6 @@ def nails_next(count):
 def nails_back(count):
     return [{"invoke": "nails.back-button"} for _ in range(count)]
 
-
-def nails_open_image_sections():
-    """Opens the collapsed expanders of the Image tab, each once: their controls are not in the tree until they are opened,
-    and an invoke flips an expander (UiTest/Peers.cs), so a second invoke would close it."""
-    return [{"invoke": section} for section in NAILS_IMAGE_SECTIONS]
 
 
 # The nail plan is exported from the Nail positioning page, from the nails stored in a layout: the field matrix project has a
@@ -2133,7 +2121,7 @@ NAILS_SCENARIOS = (
         [
             "fixture nails/nails-project.loomora, as in nails-tabs",
             "quickstart 3 and FR-017: with No image, every image control of the Image tab is disabled (the controls listed by the scenario)",
-            "the expanders of the Image tab (Position and size, Orientation, Tone and Filters) are collapsed by default, so the scenario invokes each one once, before its first check (a collapsed expander hides its controls from the runner). Reset all edits is outside the groups, so it needs no invoke",
+            "the expanders of the Image tab (Position and size, Orientation, Tone and Filters) are collapsed by default, and opening one closes the others: the scenario opens a group right before the checks of its controls, and checks that the controls of the group closed by it are absent (expect_absent, after a short wait, as the collapse takes a moment). An invoke flips an expander (UiTest/Peers.cs), so it is never invoked on the open group. Reset all edits is outside the groups, so it needs no invoke",
             "FR-012 and quickstart 3: Rotate left turns the image 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
             "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
             "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 100, default 0\" and Threshold \"0 to 255\", off until its check (nails.threshold-check) is on, the slider then sets the value. Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
@@ -2145,10 +2133,40 @@ NAILS_SCENARIOS = (
         nails_open() + [
             {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
             {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
-        ] + nails_next(1) + nails_open_image_sections() + [{"expect_disabled": field} for field in NAILS_IMAGE_CONTROLS] + nails_back(1) + [
+        ] + nails_next(1) + [
+            # The groups are closed at first. Opening one closes the group open before it, so each group is opened before its checks.
+            {"invoke": "nails.image-position-section"},
+            {"expect_disabled": "nails.image-x-number"},
+            {"expect_disabled": "nails.image-y-number"},
+            {"expect_disabled": "nails.size-slider"},
+            {"invoke": "nails.image-orientation-section"},
+            {"wait": 500},
+            {"expect_absent": "nails.image-x-number", "timeout_ms": 1000},
+            {"expect_disabled": "nails.rotate-left-button"},
+            {"expect_disabled": "nails.rotate-right-button"},
+            {"expect_disabled": "nails.mirror-horizontal-toggle"},
+            {"expect_disabled": "nails.mirror-vertical-toggle"},
+            {"expect_disabled": "nails.rotation-slider"},
+            {"invoke": "nails.image-tone-section"},
+            {"wait": 500},
+            {"expect_absent": "nails.rotate-left-button", "timeout_ms": 1000},
+            {"expect_disabled": "nails.brightness-slider"},
+            {"expect_disabled": "nails.contrast-slider"},
+            {"expect_disabled": "nails.gamma-slider"},
+            {"invoke": "nails.image-filters-section"},
+            {"wait": 500},
+            {"expect_absent": "nails.brightness-slider", "timeout_ms": 1000},
+            {"expect_disabled": "nails.blur-slider"},
+            {"expect_disabled": "nails.threshold-check"},
+            {"expect_disabled": "nails.threshold-slider"},
+            {"expect_disabled": "nails.grayscale-check"},
+            {"expect_disabled": "nails.invert-check"},
+            {"expect_disabled": "nails.reset-edits-button"},
+        ] + nails_back(1) + [
             {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
             {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
         ] + nails_next(1) + [
+            {"invoke": "nails.image-orientation-section"},
             {"expect_enabled": "nails.rotate-left-button", "timeout_ms": 10000},
             {"invoke": "nails.rotate-left-button"},
             {"expect": "nails.rotation-slider", "value": -90},
@@ -2156,14 +2174,17 @@ NAILS_SCENARIOS = (
             {"expect": "nails.rotation-slider", "value": 0},
             {"set": "nails.rotation-slider", "value": 45},
             {"expect": "nails.rotation-slider", "value": 45},
+            {"invoke": "nails.image-position-section"},
             {"set": "nails.size-slider", "value": 150},
             {"expect": "nails.size-slider", "value": 150},
+            {"invoke": "nails.image-tone-section"},
             {"set": "nails.brightness-slider", "value": 50},
             {"expect": "nails.brightness-slider", "value": 50},
             {"set": "nails.contrast-slider", "value": -20},
             {"expect": "nails.contrast-slider", "value": -20},
             {"set": "nails.gamma-slider", "value": 1.5},
             {"expect": "nails.gamma-slider", "value": 1.5},
+            {"invoke": "nails.image-filters-section"},
             {"set": "nails.blur-slider", "value": 2},
             {"expect": "nails.blur-slider", "value": 2},
             {"expect": "nails.threshold-check", "value": False},
@@ -2176,8 +2197,10 @@ NAILS_SCENARIOS = (
             {"expect": "nails.grayscale-check", "value": True},
             {"set": "nails.invert-check", "value": True},
             {"expect": "nails.invert-check", "value": True},
+            {"invoke": "nails.image-orientation-section"},
             {"set": "nails.mirror-horizontal-toggle", "value": True},
             {"expect": "nails.mirror-horizontal-toggle", "value": True},
+            {"invoke": "nails.image-position-section"},
             {"set": "nails.image-x-number", "value": 5},
             {"expect": "nails.image-x-number", "value": 5},
             {"set": "nails.image-y-number", "value": -3},
@@ -2185,14 +2208,17 @@ NAILS_SCENARIOS = (
             {"invoke": "nails.reset-edits-button"},
             {"expect": "nails.image-x-number", "value": 0},
             {"expect": "nails.image-y-number", "value": 0},
-            {"expect": "nails.rotation-slider", "value": 0},
             {"expect": "nails.size-slider", "value": 100},
+            {"invoke": "nails.image-orientation-section"},
+            {"expect": "nails.rotation-slider", "value": 0},
+            {"expect": "nails.mirror-horizontal-toggle", "value": False},
+            {"invoke": "nails.image-tone-section"},
             {"expect": "nails.brightness-slider", "value": 0},
             {"expect": "nails.contrast-slider", "value": 0},
             {"expect": "nails.gamma-slider", "value": 1},
+            {"invoke": "nails.image-filters-section"},
             {"expect": "nails.blur-slider", "value": 0},
             {"expect": "nails.threshold-check", "value": False},
-            {"expect": "nails.mirror-horizontal-toggle", "value": False},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -2370,7 +2396,7 @@ NAILS_SCENARIOS = (
             "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
             "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in "
             "tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
-            "the expanders of the Image tab are opened, each once, before its check, so that their controls are named too (as in a11y-names)",
+            "the expanders of the Image tab are opened one after the other, each before its check, so that their controls are named too (as in a11y-names). Opening one closes the others, so only the open group is checked at a time",
             "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved",
         ],
         [NAILS_PATH],
@@ -2385,8 +2411,11 @@ NAILS_SCENARIOS = (
             {"expect_named": "window"},
             {"go": "nails.tab-image"},
             {"invoke": "nails.image-position-section"},
+            {"expect_named": "window"},
             {"invoke": "nails.image-orientation-section"},
+            {"expect_named": "window"},
             {"invoke": "nails.image-tone-section"},
+            {"expect_named": "window"},
             {"invoke": "nails.image-filters-section"},
             {"expect_named": "window"},
             {"go": "nails.tab-source"},
