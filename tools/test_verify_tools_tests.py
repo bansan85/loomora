@@ -36,8 +36,15 @@ class ToolsTestsTest(unittest.TestCase):
 
     def test_every_test_file_of_tools_is_run(self):
         run = {t.label for t in self.tests}
-        expected = {p.stem for p in TOOLS.glob("test_*.py")}
+        expected = {p.stem for p in TOOLS.glob("test_*.py")} - set(verify.TEST_ELSEWHERE)
         self.assertEqual(sorted(expected - run), [])
+
+    def test_a_test_file_with_a_check_of_its_own_is_not_run_twice(self):
+        run = {t.label for t in self.tests}
+        for stem, check in verify.TEST_ELSEWHERE.items():
+            self.assertNotIn(stem, run)
+            self.assertTrue((TOOLS / (stem + ".py")).is_file(), stem + " does not exist")
+            self.assertIn(stem, (TOOLS / "verify.py").read_text(encoding="utf-8"), "no check " + check + " runs " + stem)
 
     def test_the_test_of_the_exploded_view_is_run_from_its_folder(self):
         matching = [t for t in self.tests if t.label == "test_gen_overview"]
