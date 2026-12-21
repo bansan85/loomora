@@ -139,8 +139,8 @@ const std::int64_t kMaxId = 4294967295LL;
 const char *const kCompositionIncomplete = "jobs.composition_incomplete";
 // The longest composition name, in Unicode characters (code points).
 const std::size_t kMaxNameCharacters = 256;
-// The tolerance of the comparisons of a crop with the edges of its image (fractions), and the
-// minimum size of a crop in pixels of the source image (spec 007, FR-013).
+// The tolerance of the comparisons of a crop with the edges of its image (fractions), and the minimum size of a crop
+// in pixels of the source image (spec 007, FR-013).
 const double kEpsilon = 1e-9;
 const double kMinCropPx = 16.0;
 
@@ -453,11 +453,10 @@ void check_xy(const Value &v, const std::string &path) {
     finite_at(*find(v, "y"), join(path, "y"));
 }
 
-// The crop, as fractions of the image: left and top from 0 to 1, width and height above 0 and at
-// most 1. Their size in pixels and their place in the image are checked against the image by
-// check_crop_in_image. The crop is a fraction of its image. Its origin may lie outside the image,
-// and so may its frame: the part of the frame that is not on the image is transparent, and gives no
-// nail (the image is then shorter than the frame, spec 007).
+// The crop, as fractions of the image: left and top from 0 to 1, width and height above 0 and at most 1. Their size in
+// pixels and their place in the image are checked against the image by check_crop_in_image.
+// The crop is a fraction of its image. Its origin may lie outside the image, and so may its frame: the part of the frame
+// that is not on the image is transparent, and gives no nail (the image is then shorter than the frame, spec 007).
 constexpr double kMaxCropFraction = 10.0;
 
 void check_crop(const Value &c, const std::string &path) {
@@ -470,9 +469,8 @@ void check_crop(const Value &c, const std::string &path) {
     number_in(*find(c, "height"), join(path, "height"), 0, kMaxCropFraction, true);
 }
 
-// The crop against its image: width and height at least 16 px of the source image. Only checked
-// when the image exists (a composition that names no image is kept, not checked). The crop may
-// extend beyond the image.
+// The crop against its image: width and height at least 16 px of the source image. Only checked when the image exists
+// (a composition that names no image is kept, not checked). The crop may extend beyond the image.
 void check_crop_in_image(const Value &c, const std::string &path, const ImageSize &size) {
     const double width = find(c, "width")->GetDouble();
     const double height = find(c, "height")->GetDouble();
@@ -557,10 +555,9 @@ void check_layout(std::uint32_t id, std::uint32_t frame, bool frame_known, const
                                        format::json::dec(frame));
 }
 
-// The image: the id of an image of the project, or a missing image (kept with a warning). Returns
-// true when it exists.
-bool check_image(std::uint32_t id, const std::string &path, const ItemIds &items,
-                 std::string &missing) {
+// The image: the id of an image of the project, or a missing image (kept with a warning). Returns true when it
+// exists.
+bool check_image(std::uint32_t id, const std::string &path, const ItemIds &items, std::string &missing) {
     if (items.images.count(id) != 0)
         return true;
     note_missing(missing, path, "image", id);
@@ -582,8 +579,7 @@ void check_composition(const Value &c, const std::string &path, const ItemIds &i
     if (check_image(image, join(path, "image"), items, missing)) {
         std::map<std::uint32_t, ImageSize>::const_iterator size = items.image_size.find(image);
         if (size != items.image_size.end())
-            check_crop_in_image(*find(*find(c, "geometry"), "crop"),
-                                join(join(path, "geometry"), "crop"), size->second);
+            check_crop_in_image(*find(*find(c, "geometry"), "crop"), join(join(path, "geometry"), "crop"), size->second);
     }
 }
 
@@ -614,9 +610,9 @@ void check_compositions(const Value &list, const ItemIds &items, std::set<std::u
     }
 }
 
-// The image kind of each complete composition whose image has a type (ADR 0044): the type of its
-// image, in images.<id>.adjustments.type (ADR 0025). A composition in `incomplete_ids` (ADR 0035,
-// point 3), or one whose image has no type, has no entry.
+// The image kind of each complete composition whose image has a type (ADR 0044): the type of its image, in
+// images.<id>.adjustments.type (ADR 0025). A composition in `incomplete_ids` (ADR 0035, point 3), or one whose image
+// has no type, has no entry.
 typedef std::map<std::uint32_t, loomora::placement::ImageKind> ImageKinds;
 
 // The member of `table` keyed by the canonical decimal id `id`, or null.
@@ -637,8 +633,7 @@ ImageKinds image_kinds(const Value &doc, const std::set<std::uint32_t> &incomple
         const std::uint32_t id = id_key(it->name, "compositions");
         if (incomplete_ids.count(id) != 0)
             continue;
-        // The image of a complete composition is an image of the project (checked by
-        // check_composition).
+        // The image of a complete composition is an image of the project (checked by check_composition).
         const std::uint64_t image = static_cast<std::uint64_t>(find(it->value, "image")->GetInt64());
         const Value *entry = member_of_id(find(doc, "images"), image);
         const Value *adjustments = entry == nullptr ? nullptr : find(*entry, "adjustments");
@@ -651,9 +646,8 @@ ImageKinds image_kinds(const Value &doc, const std::set<std::uint32_t> &incomple
     return kinds;
 }
 
-// The fill of a composition (spec 011, section H): its placement against the image type. An absent
-// `contours` member means yes on a solid shape and no on a photograph (ADR 0033, point 6). Without
-// an image the mesh is the grid.
+// The fill of a composition (spec 011, section H): its placement against the image type. An absent `contours` member
+// means yes on a solid shape and no on a photograph (ADR 0033, point 6). Without an image the mesh is the grid.
 loomora::placement::FillKind fill_of(const Value &f, const std::string &placement,
                                      loomora::placement::ImageKind image) {
     using loomora::placement::FillKind;
@@ -667,8 +661,7 @@ loomora::placement::FillKind fill_of(const Value &f, const std::string &placemen
         return FillKind::kMotif;
     const Value *mesh = find(f, "mesh");
     const Value *contours = mesh == nullptr ? nullptr : find(*mesh, "contours");
-    const bool on = contours != nullptr ? contours->GetBool()
-                                        : image == loomora::placement::ImageKind::kSolidShapes;
+    const bool on = contours != nullptr ? contours->GetBool() : image == loomora::placement::ImageKind::kSolidShapes;
     return on ? FillKind::kMeshContours : FillKind::kGrid;
 }
 
@@ -711,9 +704,9 @@ void check_placement_objects(const Value &f, const std::string &placement, const
     }
 }
 
-// One fill `f` of the composition at `path` (spec 011, section H), checked against the image kind
-// of its composition (ADR 0044, contracts/nails-format.md section 2): the placement, the count and
-// the seed, the object the placement needs, no nails member, and a fill the image kind allows.
+// One fill `f` of the composition at `path` (spec 011, section H), checked against the image kind of its composition
+// (ADR 0044, contracts/nails-format.md section 2): the placement, the count and the seed, the object the placement
+// needs, no nails member, and a fill the image kind allows.
 void check_fill(const Value &f, const std::string &path, loomora::placement::ImageKind image) {
     object_at(f, path);
     const std::string placement = token_in(required(f, "placement", path), join(path, "placement"), kPlacements);
@@ -731,9 +724,8 @@ void check_fill(const Value &f, const std::string &path, loomora::placement::Ima
         refuse("jobs.fill_not_allowed", join(path, placement), reason);
 }
 
-// The fill of each composition whose image has a type (spec 011, section H). A composition without
-// a fill, or one that is incomplete or has no image type (not in `kinds`), is not checked here (ADR
-// 0035).
+// The fill of each composition whose image has a type (spec 011, section H). A composition without a fill, or one
+// that is incomplete or has no image type (not in `kinds`), is not checked here (ADR 0035).
 void check_fills(const Value &compositions, const ImageKinds &kinds) {
     for (Value::ConstMemberIterator it = compositions.MemberBegin(); it != compositions.MemberEnd(); ++it) {
         const std::uint32_t id = id_key(it->name, "compositions");

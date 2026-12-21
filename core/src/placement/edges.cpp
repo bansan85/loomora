@@ -30,8 +30,7 @@ std::size_t index_of(std::int64_t x, std::int64_t y, std::uint32_t width) {
     return static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x);
 }
 
-// Edge strength of the pixel (x, y), 0 outside the image (research R6: a neighbour outside counts
-// as 0).
+// Edge strength of the pixel (x, y), 0 outside the image (research R6: a neighbour outside counts as 0).
 std::uint32_t strength_at(const std::vector<std::uint8_t> &strength, std::uint32_t width,
                           std::uint32_t height, std::int64_t x, std::int64_t y) {
     if (x < 0 || y < 0 || x >= static_cast<std::int64_t>(width) || y >= static_cast<std::int64_t>(height))

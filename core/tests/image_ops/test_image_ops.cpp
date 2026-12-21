@@ -148,8 +148,8 @@ int run_crop_vectors(const char *const *prefixes) {
             wanted = wanted || starts_with(c.name, *p);
         if (!wanted)
             continue;
-        const Pic got = run_crop(image(c.input), static_cast<unsigned>(c.flags), c.rotation,
-                                 c.crop_x, c.crop_y, c.crop_width, c.crop_height);
+        const Pic got = run_crop(image(c.input), static_cast<unsigned>(c.flags), c.rotation, c.crop_x, c.crop_y,
+                                 c.crop_width, c.crop_height);
         check_same(got, image(c.expected), 0, c.name);
         ++ran;
     }
@@ -284,8 +284,7 @@ TEST_CASE("image_ops.flip", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.rotate_geometry", "[image_ops]") {
-    // The canvas of a rotation, and a quarter turn of a known 2 x 1 image: [A B] turns clockwise
-    // into [A / B].
+    // The canvas of a rotation, and a quarter turn of a known 2 x 1 image: [A B] turns clockwise into [A / B].
     Pic p;
     p.width = 2;
     p.height = 1;
@@ -304,12 +303,11 @@ TEST_CASE("image_ops.rotate_geometry", "[image_ops]") {
     CHECK(s.height == 4);
 }
 
-// The EXIF orientation of an image is applied by the UI before the backend sees the pixels (the
-// backend decodes no JPEG or PNG). A file marked orientation 6 stores its pixels sideways: the
-// displayed image is the stored one turned a quarter turn clockwise. The stored image is generated
-// (tools/gen_image_vectors.py), 32 x 16: a white top half, a black bottom half and a red marker at
-// the top-left corner; the upright images are the reference vectors written from the definition of
-// each tag value.
+// The EXIF orientation of an image is applied by the UI before the backend sees the pixels (the backend decodes no
+// JPEG or PNG). A file marked orientation 6 stores its pixels sideways: the displayed image is the stored one turned
+// a quarter turn clockwise. The stored image is generated (tools/gen_image_vectors.py), 32 x 16: a white top half, a
+// black bottom half and a red marker at the top-left corner; the upright images are the reference vectors written
+// from the definition of each tag value.
 TEST_CASE("image_ops.exif_orientation_6", "[image_ops]") {
     const Pic stored = image("exif stored 32x16");
     REQUIRE(stored.width == 32);
@@ -365,8 +363,8 @@ TEST_CASE("image_ops.thumbnail_vectors", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.thumbnail_within_256", "[image_ops]") {
-    // Within 256 x 256, the longest side exactly 256, the aspect ratio kept to half a pixel, a
-    // uniform image stays uniform, and an image that already fits is not enlarged.
+    // Within 256 x 256, the longest side exactly 256, the aspect ratio kept to half a pixel, a uniform image
+    // stays uniform, and an image that already fits is not enlarged.
     const int sizes[][2] = {{600, 300}, {300, 1000}, {257, 256}, {256, 256}, {2000, 1500}, {1000, 3}, {3, 1000},
                             {1, 1}, {255, 100}, {100, 255}, {4096, 4096}};
     for (std::size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {

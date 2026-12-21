@@ -16,8 +16,7 @@ namespace {
 
 const std::uint8_t kShapeLuma = 128; // an adjusted luma below this is a pixel of a solid shape
 
-// Twice the signed area of a ring, counter-clockwise positive. In double, because only the sign
-// matters.
+// Twice the signed area of a ring, counter-clockwise positive. In double, because only the sign matters.
 double twice_area_of(const Polygon &ring) {
     double sum = 0.0;
     for (std::size_t k = 0; k < ring.size(); ++k) {
@@ -32,8 +31,7 @@ double twice_area_of(const Polygon &ring) {
 // Rounds num / den to the nearest integer, half up, for num >= 0 and den > 0.
 std::int64_t round_div(std::int64_t num, std::int64_t den) { return (2 * num + den) / (2 * den); }
 
-// The vertex that the edge from vertex v in direction dir (0 east, 1 north, 2 west, 3 south) ends
-// on.
+// The vertex that the edge from vertex v in direction dir (0 east, 1 north, 2 west, 3 south) ends on.
 std::size_t next_vertex(std::size_t v, std::size_t stride, int dir) {
     switch (dir) {
     case 0:
@@ -47,8 +45,8 @@ std::size_t next_vertex(std::size_t v, std::size_t stride, int dir) {
     }
 }
 
-// The box of the image in micrometres: the pixel grid of w by h pixels laid over width_um by
-// height_um, with its lower left corner at (origin_x, origin_y).
+// The box of the image in micrometres: the pixel grid of w by h pixels laid over width_um by height_um, with its lower
+// left corner at (origin_x, origin_y).
 struct ImageBox {
     std::uint32_t w;
     std::uint32_t h;
@@ -58,8 +56,8 @@ struct ImageBox {
     std::int64_t origin_y;
 };
 
-// One closed loop of the walk around the dark pixels: its corners in order, as vertex ids (y *
-// stride + x, the stride being w + 1), and the direction of the edge that leaves each corner.
+// One closed loop of the walk around the dark pixels: its corners in order, as vertex ids (y * stride + x, the stride
+// being w + 1), and the direction of the edge that leaves each corner.
 struct PixelLoop {
     std::vector<std::size_t> vertices;
     std::vector<int> dirs;
@@ -76,19 +74,17 @@ placement::PixelPoint pixel_of(std::size_t vertex, std::size_t stride) {
 // The micrometre position of a pixel corner on the box.
 Point corner_um(const ImageBox &box, const placement::PixelPoint &corner) {
     Point p;
-    p.x = box.origin_x + round_div(static_cast<std::int64_t>(corner.x) * box.width_um,
-                                   static_cast<std::int64_t>(box.w));
-    p.y = box.origin_y + round_div(static_cast<std::int64_t>(corner.y) * box.height_um,
-                                   static_cast<std::int64_t>(box.h));
+    p.x = box.origin_x +
+          round_div(static_cast<std::int64_t>(corner.x) * box.width_um, static_cast<std::int64_t>(box.w));
+    p.y = box.origin_y +
+          round_div(static_cast<std::int64_t>(corner.y) * box.height_um, static_cast<std::int64_t>(box.h));
     return p;
 }
 
-// The closed loops of the walk around the dark pixels (luma below kShapeLuma): each side between a
-// dark and a light pixel is walked with the dark pixel on the left. At a vertex the walk turns left
-// first, so pixels that touch by a corner are two loops (4 connectivity). The loops come in the
-// order of their first side.
-std::vector<PixelLoop> walk_loops(const std::vector<std::uint8_t> &luma, std::uint32_t w,
-                                  std::uint32_t h) {
+// The closed loops of the walk around the dark pixels (luma below kShapeLuma): each side between a dark and a light
+// pixel is walked with the dark pixel on the left. At a vertex the walk turns left first, so pixels that touch by a corner
+// are two loops (4 connectivity). The loops come in the order of their first side.
+std::vector<PixelLoop> walk_loops(const std::vector<std::uint8_t> &luma, std::uint32_t w, std::uint32_t h) {
     const std::size_t stride = static_cast<std::size_t>(w) + 1;
     // Bit d of a vertex: an edge leaves it in direction d.
     std::vector<std::uint8_t> sides(stride * (static_cast<std::size_t>(h) + 1), 0);
@@ -125,8 +121,7 @@ std::vector<PixelLoop> walk_loops(const std::vector<std::uint8_t> &luma, std::ui
                 loop.vertices.push_back(cur);
                 loop.dirs.push_back(dir);
                 const std::size_t nxt = next_vertex(cur, stride, dir);
-                const int order[3] = {(dir + 1) % 4, dir,
-                                      (dir + 3) % 4}; // turn left, go straight, turn right
+                const int order[3] = {(dir + 1) % 4, dir, (dir + 3) % 4}; // turn left, go straight, turn right
                 int nd = -1;
                 for (int k = 0; k < 3; ++k) {
                     if (((sides[nxt] >> order[k]) & 1u) != 0) {
@@ -147,8 +142,7 @@ std::vector<PixelLoop> walk_loops(const std::vector<std::uint8_t> &luma, std::ui
     return loops;
 }
 
-// The ring of a loop in micrometres: its corners where the direction changes, collinear points
-// dropped.
+// The ring of a loop in micrometres: its corners where the direction changes, collinear points dropped.
 Polygon ring_of(const ImageBox &box, const PixelLoop &loop, std::size_t stride) {
     Polygon ring;
     const std::size_t n = loop.vertices.size();
@@ -169,10 +163,8 @@ placement::Outline outline_of(const PixelLoop &loop, std::size_t stride) {
     return outline;
 }
 
-// Appends to `out` the sharp corners of a closed pixel outline, in micrometres, in the order of the
-// outline.
-void append_corners(const ImageBox &box, const placement::Outline &outline,
-                    std::vector<Point> &out) {
+// Appends to `out` the sharp corners of a closed pixel outline, in micrometres, in the order of the outline.
+void append_corners(const ImageBox &box, const placement::Outline &outline, std::vector<Point> &out) {
     const std::vector<placement::PixelPoint> corners = placement::sharp_corners(outline);
     for (std::size_t k = 0; k < corners.size(); ++k)
         out.push_back(corner_um(box, corners[k]));
@@ -195,18 +187,16 @@ bool inside_ring(const Polygon &ring, double x, double y) {
     return inside;
 }
 
-// The solid shapes of the image (research R-04) and the corners of their outlines: the dark pixels
-// of the adjusted luma (luma below kShapeLuma, row 0 at the bottom, w by h pixels laid over the
-// frame box), as outer rings and holes. The sides between a dark pixel and a light one are walked
-// with the dark pixel on the left, so an outer ring is counter-clockwise and a hole is clockwise.
-// At a vertex where two dark pixels touch by a corner, the walk turns left first, so such pixels
-// are two shapes (4 connectivity). Collinear points are dropped. A hole belongs to the smallest
-// outer ring that holds it, and a hole that no outer ring holds is in no shape and has no corner.
-// The order of the shapes is the order of the lowest, then leftmost, vertex of their rings, so the
-// result is deterministic.
+// The solid shapes of the image (research R-04) and the corners of their outlines: the dark pixels of the adjusted luma
+// (luma below kShapeLuma, row 0 at the bottom, w by h pixels laid over the frame box), as outer rings and holes. The sides
+// between a dark pixel and a light one are walked with the dark pixel on the left, so an outer ring is counter-clockwise
+// and a hole is clockwise. At a vertex where two dark pixels touch by a corner, the walk turns left first, so such pixels
+// are two shapes (4 connectivity). Collinear points are dropped. A hole belongs to the smallest outer ring that holds it,
+// and a hole that no outer ring holds is in no shape and has no corner. The order of the shapes is the order of the
+// lowest, then leftmost, vertex of their rings, so the result is deterministic.
 TracedImage trace_image(const std::vector<std::uint8_t> &luma, std::uint32_t w, std::uint32_t h,
-                        std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x,
-                        std::int64_t origin_y) {
+                            std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x,
+                            std::int64_t origin_y) {
     TracedImage image;
     if (w == 0 || h == 0 || luma.size() != static_cast<std::size_t>(w) * h)
         return image;
@@ -238,14 +228,12 @@ TracedImage trace_image(const std::vector<std::uint8_t> &luma, std::uint32_t w, 
     }
     for (std::size_t k = 0; k < holes.size(); ++k) {
         const Polygon &hole = holes[k];
-        // A point of a side of the hole is on no other ring, so the test of the containing outer
-        // ring is exact.
+        // A point of a side of the hole is on no other ring, so the test of the containing outer ring is exact.
         const double px = (static_cast<double>(hole[0].x) + static_cast<double>(hole[1].x)) / 2.0;
         const double py = (static_cast<double>(hole[0].y) + static_cast<double>(hole[1].y)) / 2.0;
         std::size_t best = outers.size();
         for (std::size_t o = 0; o < outers.size(); ++o) {
-            if (inside_ring(outers[o], px, py) &&
-                (best == outers.size() || outer_area[o] < outer_area[best]))
+            if (inside_ring(outers[o], px, py) && (best == outers.size() || outer_area[o] < outer_area[best]))
                 best = o;
         }
         if (best < outers.size()) {
@@ -257,9 +245,8 @@ TracedImage trace_image(const std::vector<std::uint8_t> &luma, std::uint32_t w, 
 }
 
 // The solid shapes of the image (research R-04): see image_shapes.hpp.
-std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std::uint32_t w,
-                                      std::uint32_t h, std::int64_t width_um,
-                                      std::int64_t height_um, std::int64_t origin_x,
+std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std::uint32_t w, std::uint32_t h,
+                                      std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x,
                                       std::int64_t origin_y) {
     return trace_image(luma, w, h, width_um, height_um, origin_x, origin_y).shapes;
 }
@@ -288,8 +275,7 @@ double ring_distance(const Polygon &ring, double x, double y) {
 std::vector<placement::Point> millimetres_of(const Polygon &ring) {
     std::vector<placement::Point> out;
     for (std::size_t k = 0; k < ring.size(); ++k) {
-        const placement::Point p = {static_cast<double>(ring[k].x) / 1000.0,
-                                    static_cast<double>(ring[k].y) / 1000.0};
+        const placement::Point p = {static_cast<double>(ring[k].x) / 1000.0, static_cast<double>(ring[k].y) / 1000.0};
         out.push_back(p);
     }
     return out;
@@ -304,8 +290,7 @@ std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, doub
             continue;
         bool in_hole = false;
         for (std::size_t h = 0; h < shape.holes.size() && !in_hole; ++h)
-            in_hole =
-                inside_ring(shape.holes[h], x, y) && ring_distance(shape.holes[h], x, y) > kNearUm;
+            in_hole = inside_ring(shape.holes[h], x, y) && ring_distance(shape.holes[h], x, y) > kNearUm;
         if (!in_hole)
             return k;
     }

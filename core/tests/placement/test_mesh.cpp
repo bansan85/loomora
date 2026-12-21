@@ -1,9 +1,8 @@
-// Adaptive grid of the mesh placement (spec 005, T058 part and T060; research R8): a flat image
-// gives the requested spacing within 10 % (SC-008), the nodes are the cell corners, a cell whose
-// mean edge strength is above 16 is refined once (four cells of half the spacing), the support and
-// the exclusion zones are respected, every nail is of kind interior, the nodes come in row-major
-// order, and an attempt that asks to stop ends the grid. The count cap and the minimum distance are
-// tested with the wiring (T064).
+// Adaptive grid of the mesh placement (spec 005, T058 part and T060; research R8): a flat image gives
+// the requested spacing within 10 % (SC-008), the nodes are the cell corners, a cell whose mean edge
+// strength is above 16 is refined once (four cells of half the spacing), the support and the exclusion
+// zones are respected, every nail is of kind interior, the nodes come in row-major order, and an attempt
+// that asks to stop ends the grid. The count cap and the minimum distance are tested with the wiring (T064).
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -352,9 +351,9 @@ TEST_CASE("the mesh keeps the nodes on the outer and the exclusion contours, wit
     CHECK(on_exclusion > 0u);
 }
 
-// Contours of the mesh (ADR 0036): a solid shape, dark, of 40 mm (+-20 mm) on a light 100 mm image
-// of 100 by 100 pixels (1 mm pixels), the layout being the 100 mm square of frame(). The shape's
-// outline lies on pixel corners, so it is exactly at +-20 mm.
+// Contours of the mesh (ADR 0036): a solid shape, dark, of 40 mm (+-20 mm) on a light 100 mm image of 100 by 100
+// pixels (1 mm pixels), the layout being the 100 mm square of frame(). The shape's outline lies on pixel corners, so it
+// is exactly at +-20 mm.
 Geometry solid_square() {
     Geometry g = frame(100.0, 100.0, 0.0);
     g.raster.width = 100;
@@ -435,10 +434,9 @@ TEST_CASE("without the contours the mesh covers the layout, the shape or not (ad
     CHECK(outside_shape > 0u);
 }
 
-// Refusals and counts of the contour mode (ADR 0036, owner decisions): an image with no solid shape
-// in the layout is refused by the check and by the run alike, and the sides of the shape that
-// Delaunay cannot keep as constraints are counted in the report, the count being written only for a
-// mesh with contours.
+// Refusals and counts of the contour mode (ADR 0036, owner decisions): an image with no solid shape in the layout is refused
+// by the check and by the run alike, and the sides of the shape that Delaunay cannot keep as constraints are counted in the
+// report, the count being written only for a mesh with contours.
 namespace {
 
 // An image of 100 by 100 pixels (1 mm pixels) with no shape: every pixel is light.
@@ -450,9 +448,8 @@ Geometry uniform_image() {
     return g;
 }
 
-// An image of 100 by 100 pixels with two dark squares of 10 mm that touch at one corner, the pixel
-// corner (30, 30), at x = -20 mm and y = +20 mm: their outlines touch there, so Delaunay cannot
-// keep both sides at the corner as constraints.
+// An image of 100 by 100 pixels with two dark squares of 10 mm that touch at one corner, the pixel corner (30, 30), at
+// x = -20 mm and y = +20 mm: their outlines touch there, so Delaunay cannot keep both sides at the corner as constraints.
 Geometry two_touching_squares() {
     Geometry g = uniform_image();
     for (std::uint32_t r = 20; r < 40; ++r)
@@ -483,9 +480,8 @@ std::string refusal_of(Fn fn) {
 
 } // namespace
 
-TEST_CASE(
-    "contour mode refuses an image with no solid shape in the layout, in the check and in the run",
-    "[placement][mesh][contours]") {
+TEST_CASE("contour mode refuses an image with no solid shape in the layout, in the check and in the run",
+          "[placement][mesh][contours]") {
     const std::string expected = "mesh.contours: no solid shape of the image lies in the layout";
     const loomora::placement::MeshMethod methods[2] = {loomora::placement::kAdaptiveGrid,
                                                        loomora::placement::kDelaunayTriangulation};
@@ -494,14 +490,10 @@ TEST_CASE(
         const loomora::placement::MeshMethod method = methods[m];
         // A uniform image has no shape: the run and the check refuse it with the same message.
         CHECK(refusal_of([&]() {
-                  loomora::placement::mesh_placement(solid_mesh_params(method, true),
-                                                     uniform_image(), 10000, 1000,
-                                                     []() { return true; });
+                  loomora::placement::mesh_placement(solid_mesh_params(method, true), uniform_image(), 10000, 1000, []() { return true; });
               }) == expected);
-        CHECK(refusal_of([&]() {
-                  loomora::placement::check_mesh_input(solid_mesh_params(method, true),
-                                                       uniform_image(), 10000);
-              }) == expected);
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), uniform_image(), 10000); }) ==
+              expected);
         // A nailing area that holds no part of the shape is refused as well.
         loomora::placement::Params far = solid_mesh_params(method, true);
         far.nailing_area.push_back(std::make_pair(30.0, 30.0));
@@ -510,12 +502,8 @@ TEST_CASE(
         far.nailing_area.push_back(std::make_pair(30.0, 40.0));
         CHECK(refusal_of([&]() { loomora::placement::mesh_placement(far, solid_square(), 10000, 1000, []() { return true; }); }) == expected);
         CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(far, solid_square(), 10000); }) == expected);
-        // Without the contours the same image is not refused: the mesh covers the layout, as
-        // before.
-        CHECK(refusal_of([&]() {
-                  loomora::placement::check_mesh_input(solid_mesh_params(method, false),
-                                                       uniform_image(), 10000);
-              }).empty());
+        // Without the contours the same image is not refused: the mesh covers the layout, as before.
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, false), uniform_image(), 10000); }).empty());
         // A shape in the layout is not refused.
         CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), solid_square(), 10000); }).empty());
     }

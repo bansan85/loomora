@@ -108,8 +108,8 @@ double interior_mean_rho(const DensityField &field, const Geometry &support) {
 Reason place_density(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
-    // The outline, the exclusions and the frame of the image at the composition offset (research
-    // D7); the image itself is the one of the context.
+    // The outline, the exclusions and the frame of the image at the composition offset (research D7); the image
+    // itself is the one of the context.
     const Geometry support = geometry_at_offset(geometry, params);
 
     std::vector<const std::vector<Point> *> selected;
@@ -185,8 +185,8 @@ Reason place_density(Context &ctx) {
         interior_end = result.end;
     }
 
-    // An image with no variation (a flat image, or a white one at 100 %): rho is uniform and the
-    // nails are spread evenly (research R7).
+    // An image with no variation (a flat image, or a white one at 100 %): rho is uniform and the nails are
+    // spread evenly (research R7).
     if (field.no_detail)
         return kNoDetail;
     if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
@@ -459,9 +459,8 @@ Reason place_singular(Context &ctx) {
     if (min_um < 1)
         min_um = 1;
 
-    // The candidates of the image type (FR-002): the edge map of the chosen detector for a
-    // Photograph (the thresholds are used by Canny only), the outlines of the flat shapes
-    // otherwise.
+    // The candidates of the image type (FR-002): the edge map of the chosen detector for a Photograph (the thresholds
+    // are used by Canny only), the outlines of the flat shapes otherwise.
     const std::vector<SingularPoint> candidates =
         photograph ? photograph_singular_candidates(
                          geometry.raster, edge_map(geometry.raster, params.detector, params.low_threshold,
@@ -491,10 +490,9 @@ Reason place_singular(Context &ctx) {
     }
     const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
 
-    // The outline fill (FR-007a, research R9): the missing nails are shared between the closed
-    // loops of the fill (an open chain on the image border is closed along the border) by length,
-    // and each loop spreads its share between the nails already placed (fill_positions). A pass
-    // that leaves nails missing is followed by another, which fills the gaps.
+    // The outline fill (FR-007a, research R9): the missing nails are shared between the closed loops of the fill (an open
+    // chain on the image border is closed along the border) by length, and each loop spreads its share between the nails
+    // already placed (fill_positions). A pass that leaves nails missing is followed by another, which fills the gaps.
     std::uint32_t outline_count = 0;
     const std::vector<Outline> fills = closed_fill_outlines(outlines, frame.columns, frame.rows);
     std::vector<std::vector<Point> > contours;

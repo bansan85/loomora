@@ -32,8 +32,7 @@ std::vector<Point> square(double h) {
     return p;
 }
 
-// A square frame of side size_mm with a 64 by 64 image of one grey level, and the support inside
-// it.
+// A square frame of side size_mm with a 64 by 64 image of one grey level, and the support inside it.
 Geometry flat_geometry(double size_mm, double support_half_mm, std::uint8_t luma) {
     Geometry g = Geometry();
     g.width_mm = size_mm;
@@ -200,10 +199,9 @@ TEST_CASE("a Delaunay outline that crosses itself is refused as outline", "[mesh
 }
 
 TEST_CASE("the composition offset shifts the mesh nails by minus the offset", "[mesh-run][placement][composition]") {
-    // An image dark on its left half and white on its right half: the grid is refined along the
-    // edge in the middle. The offset (10, -5) mm moves the outline, the exclusions and the box of
-    // the grid by (-10, 5) mm, so every nail of the run with the offset is the nail of the run
-    // without it, shifted by (-10, 5) mm.
+    // An image dark on its left half and white on its right half: the grid is refined along the edge in the middle.
+    // The offset (10, -5) mm moves the outline, the exclusions and the box of the grid by (-10, 5) mm, so every nail
+    // of the run with the offset is the nail of the run without it, shifted by (-10, 5) mm.
     Geometry g = flat_geometry(100.0, 45.0, 0);
     for (std::uint32_t row = 0; row < 64; ++row)
         for (std::uint32_t column = 32; column < 64; ++column)

@@ -1,7 +1,7 @@
-// The reference projects of spec 002 built through the PUBLIC C API only (loomora.h): `basic` (one
-// 2D frame, one layout of 200 nails, one image with a PNG, 3 spools, one result of 5,000 steps),
-// `empty` (no item) and `escape` (a result selecting 40 spools, steps using the indexes 31 to 39).
-// Header only, plain C++11, no framework: used by core/tests/refgen.cpp and by the Catch2 tests.
+// The reference projects of spec 002 built through the PUBLIC C API only (loomora.h): `basic` (one 2D
+// frame, one layout of 200 nails, one image with a PNG, 3 spools, one result of 5,000 steps), `empty`
+// (no item) and `escape` (a result selecting 40 spools, steps using the indexes 31 to 39). Header
+// only, plain C++11, no framework: used by core/tests/refgen.cpp and by the Catch2 tests.
 //
 // Everything is deterministic and platform independent: the project identifier, the times, the
 // coordinates (rounded to 0.001 mm), the images (PNG with stored deflate blocks, written here) and
@@ -156,8 +156,8 @@ inline int32_t add_frame_and_layout(loomora_editor *e, uint32_t *frame_id, uint3
     return loomora_editor_layout_set_label(e, *layout_id, 0, "first");
 }
 
-// The Portrait is `side` x `side` px: 8 for the core tests; loomora_refgen asks for a larger one (a
-// composition crops at least 16 px of its image, so 8 x 8 px cannot take one).
+// The Portrait is `side` x `side` px: 8 for the core tests; loomora_refgen asks for a larger one (a composition
+// crops at least 16 px of its image, so 8 x 8 px cannot take one).
 inline int32_t add_image(loomora_editor *e, uint32_t *image_id, std::uint32_t side = 8) {
     const Bytes source = make_png(side, side, 40);
     const Bytes target = make_png(side, side, 90);

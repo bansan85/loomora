@@ -1,17 +1,14 @@
-// Benchmark of one singular-point placement run per image type (spec 008, quickstart.md section 4).
-// It is not a test: the optional target loomora_bench_single_run builds it
-// (core/tests/CMakeLists.txt, EXCLUDE_FROM_ALL), and ctest does not run it. Time it in Release
-// only. Usage: loomora_bench_single_run (no argument).
+// Benchmark of one singular-point placement run per image type (spec 008, quickstart.md section 4). It is
+// not a test: the optional target loomora_bench_single_run builds it (core/tests/CMakeLists.txt, EXCLUDE_FROM_ALL),
+// and ctest does not run it. Time it in Release only. Usage: loomora_bench_single_run (no argument).
 //
-// Each run calls loomora_placement_run once (the C API of core/include/loomora_placement.h), timed
-// around that call only with the steady clock. The image is 1,000 by 1,000 pixels of 8-bit
-// luminance, on a 300 mm square support; the placement asks for 200 nails, a minimum distance of 2
-// mm, the singular-point method (edge):
+// Each run calls loomora_placement_run once (the C API of core/include/loomora_placement.h), timed around that
+// call only with the steady clock. The image is 1,000 by 1,000 pixels of 8-bit luminance, on a 300 mm square
+// support; the placement asks for 200 nails, a minimum distance of 2 mm, the singular-point method (edge):
 //   solid_shapes: white background (255) with a black five-point star in the middle;
-//   photograph:   dark background (40) with a disc of radius 350 pixels in the middle, its value
-//   going from
-//                 220 at the left edge of the image to 240 at the right edge (a gradient inside the
-//                 disc); black_white_threshold is 128.
+//   photograph:   dark background (40) with a disc of radius 350 pixels in the middle, its value going from
+//                 220 at the left edge of the image to 240 at the right edge (a gradient inside the disc);
+//                 black_white_threshold is 128.
 // Each image is run 5 times: one line per run, then the median of the 5 times per image.
 #include <algorithm>
 #include <chrono>
@@ -58,8 +55,7 @@ bool inside_polygon(const std::vector<Point2> &polygon, double px, double py) {
     return inside;
 }
 
-// The ten vertices of a five-point star centred in the image, one point up, inner radius 0.381966
-// of the outer.
+// The ten vertices of a five-point star centred in the image, one point up, inner radius 0.381966 of the outer.
 std::vector<Point2> star_polygon() {
     const double pi = 3.14159265358979323846;
     const double outer = 380.0;
@@ -88,9 +84,8 @@ Gray make_solid_shapes() {
     return gray;
 }
 
-// The Photograph image: a dark background of 40 with a bright disc in the middle, graded from 220
-// to 240. The black and white threshold (128) separates the two, so the fill outline exists (the
-// disc boundary).
+// The Photograph image: a dark background of 40 with a bright disc in the middle, graded from 220 to 240.
+// The black and white threshold (128) separates the two, so the fill outline exists (the disc boundary).
 Gray make_photograph() {
     const double radius = 350.0;
     const double centre = kSide / 2.0;
@@ -113,9 +108,9 @@ std::string number(double value) {
     return std::string(buffer);
 }
 
-// The params_json of a run: the singular-point placement (edge) of a Solid shapes or a Photograph
-// image. The edge object holds the detector and its thresholds for both image types, as the parser
-// requires them; black_white_threshold is written for the Photograph only (FR-011).
+// The params_json of a run: the singular-point placement (edge) of a Solid shapes or a Photograph image.
+// The edge object holds the detector and its thresholds for both image types, as the parser requires them;
+// black_white_threshold is written for the Photograph only (FR-011).
 std::string params_json(bool photograph, std::uint32_t frame, std::uint32_t layout) {
     std::string json = "{\"frame\":" + basic_project::num(frame) + ",\"layout\":" + basic_project::num(layout);
     json += ",\"image\":7,\"placement\":\"edge\"";
@@ -183,8 +178,8 @@ int main() {
 #endif
     std::printf("image %u x %u pixels, support %.0f x %.0f mm, %u nails, minimum distance %.1f mm, "
                 "method edge (singular points)\n",
-                static_cast<unsigned int>(kSide), static_cast<unsigned int>(kSide), kSupportMm,
-                kSupportMm, static_cast<unsigned int>(kCount), kDistanceMm);
+                static_cast<unsigned int>(kSide), static_cast<unsigned int>(kSide), kSupportMm, kSupportMm,
+                static_cast<unsigned int>(kCount), kDistanceMm);
 
     loomora_editor *editor = NULL;
     uint32_t frame = 0;

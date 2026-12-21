@@ -1,11 +1,10 @@
-// The fill check of the nails wizard (spec 011, tasks.md section G, ADR 0044, Q10), through the
-// public C API: loomora_fill_check. The expected values come from the fill table of
-// contracts/nails-format.md section 2, not from the implementation.
+// The fill check of the nails wizard (spec 011, tasks.md section G, ADR 0044, Q10), through the public C API:
+// loomora_fill_check. The expected values come from the fill table of contracts/nails-format.md section 2, not from
+// the implementation.
 //
-// The image types are "photograph", "solid_shapes" and "none". The fills are "outline", "grid",
-// "edge", "density", "motif" and "mesh" (the mesh following the contours). The function returns 1
-// when the fill is allowed, 0 when it is refused (the reason is written to the buffer), and -1 for
-// a NULL argument or an unknown name.
+// The image types are "photograph", "solid_shapes" and "none". The fills are "outline", "grid", "edge", "density",
+// "motif" and "mesh" (the mesh following the contours). The function returns 1 when the fill is allowed, 0 when it is
+// refused (the reason is written to the buffer), and -1 for a NULL argument or an unknown name.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -20,8 +19,7 @@ namespace {
 const char *const kImages[] = {"photograph", "solid_shapes", "none"};
 const char *const kFills[] = {"outline", "grid", "edge", "density", "motif", "mesh"};
 
-// Rows are the images of kImages, columns the fills of kFills. 1 when the fill is allowed, 0 when
-// refused.
+// Rows are the images of kImages, columns the fills of kFills. 1 when the fill is allowed, 0 when refused.
 const int kExpected[3][6] = {
     {1, 1, 1, 1, 0, 0}, // photograph
     {1, 1, 1, 1, 1, 1}, // solid_shapes
@@ -41,14 +39,12 @@ TEST_CASE("c_api_fill: outline is allowed on every image", "[placement][c_api_fi
     }
 }
 
-TEST_CASE("c_api_fill: the allowed fills of every image match the fill table",
-          "[placement][c_api_fill]") {
+TEST_CASE("c_api_fill: the allowed fills of every image match the fill table", "[placement][c_api_fill]") {
     char reason[64] = {0};
     for (std::size_t p = 0; p < sizeof kImages / sizeof kImages[0]; ++p) {
         for (std::size_t f = 0; f < sizeof kFills / sizeof kFills[0]; ++f) {
             INFO("image " << kImages[p] << ", fill " << kFills[f]);
-            CHECK(loomora_fill_check(kImages[p], kFills[f], reason, sizeof reason) ==
-                  kExpected[p][f]);
+            CHECK(loomora_fill_check(kImages[p], kFills[f], reason, sizeof reason) == kExpected[p][f]);
         }
     }
 }

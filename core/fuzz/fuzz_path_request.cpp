@@ -22,8 +22,7 @@
 
 namespace {
 
-// The head of a vector-mode request: the page values and the image ids of contracts/vector-run.md,
-// section 1.
+// The head of a vector-mode request: the page values and the image ids of contracts/vector-run.md, section 1.
 const char kVectorHead[] = "{\"mode\":\"vector\",\"engine\":\"cpu\",\"frame\":0,\"layout\":0,\"image\":0,"
                            "\"spools\":[0],\"line_count\":100,\"max_length_m\":300,\"error_threshold_pct\":1,"
                            "\"resolution\":\"standard\",\"start_nail\":null,";

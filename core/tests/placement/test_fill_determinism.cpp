@@ -1,7 +1,7 @@
-// Determinism of the image-dependent nails (spec 011, ADR 0044 point 3, ADR 0034): a density run
-// through loomora_placement_run, the call the Nails page makes for an image-dependent fill. The
-// same image, settings and seed give the same nails on two runs. An image whose pixels differ gives
-// other nails, and a seed that differs gives other nails too. Tagged [placement][determinism].
+// Determinism of the image-dependent nails (spec 011, ADR 0044 point 3, ADR 0034): a density run through
+// loomora_placement_run, the call the Nails page makes for an image-dependent fill. The same image, settings and
+// seed give the same nails on two runs. An image whose pixels differ gives other nails, and a seed that differs
+// gives other nails too. Tagged [placement][determinism].
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -66,8 +66,8 @@ std::vector<loomora_point> square_outline() {
     return outline;
 }
 
-// A 64 by 64 image of the support, row 0 at the top. Its left half is black and its right half
-// white when `dark_left` is true, and the other way round otherwise.
+// A 64 by 64 image of the support, row 0 at the top. Its left half is black and its right half white when
+// `dark_left` is true, and the other way round otherwise.
 std::vector<uint8_t> halves(bool dark_left) {
     std::vector<uint8_t> gray(64 * 64);
     for (std::size_t row = 0; row < 64; ++row) {
@@ -79,9 +79,8 @@ std::vector<uint8_t> halves(bool dark_left) {
     return gray;
 }
 
-// The nails of one density run of the fixture on the image `gray` with `seed`: the run, then the
-// read of its handle. The run must succeed and place more than 60 nails, so that the checks on the
-// nails are not vacuous.
+// The nails of one density run of the fixture on the image `gray` with `seed`: the run, then the read of its handle.
+// The run must succeed and place more than 60 nails, so that the checks on the nails are not vacuous.
 std::vector<loomora_nail> density_nails(const Fixture &f, const std::string &seed, const std::vector<uint8_t> &gray) {
     const std::string json = density_json(f, seed);
     const std::vector<loomora_point> outline = square_outline();
@@ -112,8 +111,7 @@ std::vector<loomora_nail> density_nails(const Fixture &f, const std::string &see
 
 } // namespace
 
-TEST_CASE("a density run with the same image, settings and seed gives the same nails",
-          "[placement][determinism]") {
+TEST_CASE("a density run with the same image, settings and seed gives the same nails", "[placement][determinism]") {
     Fixture f;
     const std::vector<uint8_t> gray = halves(true);
     const std::vector<loomora_nail> first = density_nails(f, "0123456789abcdef", gray);
@@ -128,12 +126,10 @@ TEST_CASE("a density run with the same image, settings and seed gives the same n
     }
 }
 
-TEST_CASE("a density run gives nails on the dark half of an image whose pixels differ",
-          "[placement][determinism]") {
+TEST_CASE("a density run gives nails on the dark half of an image whose pixels differ", "[placement][determinism]") {
     Fixture f;
-    // At density 100 % the nails lie on the dark half only. The dark half is on the left for the
-    // first image and on the right for the second, so the same settings give other nails once the
-    // pixels differ.
+    // At density 100 % the nails lie on the dark half only. The dark half is on the left for the first image and on
+    // the right for the second, so the same settings give other nails once the pixels differ.
     const std::vector<loomora_nail> left = density_nails(f, "0123456789abcdef", halves(true));
     const std::vector<loomora_nail> right = density_nails(f, "0123456789abcdef", halves(false));
     std::size_t negative_left = 0;

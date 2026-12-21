@@ -135,8 +135,8 @@ BoxUm box_of(const std::vector<Point> &polygon) {
     return box;
 }
 
-// The pixel (column, row) of a point of the box on an image of width by height pixels (research
-// R3): column from the left edge, row from the top edge, clamped to the image.
+// The pixel (column, row) of a point of the box on an image of width by height pixels (research R3): column
+// from the left edge, row from the top edge, clamped to the image.
 void pixel_of(double x, double y, const BoxUm &box, std::uint32_t width, std::uint32_t height,
               std::int64_t &column, std::int64_t &row) {
     const double fx = (x - box.x0) * static_cast<double>(width) / (box.x1 - box.x0);
@@ -155,8 +155,8 @@ void pixel_of(double x, double y, const BoxUm &box, std::uint32_t width, std::ui
         row = static_cast<std::int64_t>(fy);
 }
 
-// The largest edge value within Euclidean distance 2 px of the pixel (column, row). The pixels
-// outside the image are not counted.
+// The largest edge value within Euclidean distance 2 px of the pixel (column, row). The pixels outside the
+// image are not counted.
 std::uint32_t weight_at(const std::vector<std::uint8_t> &edges, std::uint32_t width, std::uint32_t height,
                         std::int64_t column, std::int64_t row) {
     std::uint32_t best = 0;

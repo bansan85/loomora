@@ -35,30 +35,24 @@ struct Project {
 
 // The member of the mesh object of an adaptive grid, and the same with contours false.
 const char kGridMethod[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20}";
-const char kGridContoursOff[] =
-    "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":false}";
-const char kDelaunayMethod[] =
-    "\"mesh\":{\"method\":\"delaunay_triangulation\",\"grid_spacing_mm\":20}";
-const char kGridContoursOn[] =
-    "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":true}";
-const char kEdgeMethod[] =
-    "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
+const char kGridContoursOff[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":false}";
+const char kDelaunayMethod[] = "\"mesh\":{\"method\":\"delaunay_triangulation\",\"grid_spacing_mm\":20}";
+const char kGridContoursOn[] = "\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":20,\"contours\":true}";
+const char kEdgeMethod[] = "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
 const char kDensityMethod[] = "\"density\":{\"method\":\"blue_noise\",\"percent\":50}";
 
 // The members that close every params object: 100 nails and a nailing area of 200 by 100 mm around
 // the centre of the frame.
-const char kCommonMembers[] =
-    ",\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Grid\","
-    "\"min_distance_mm\":2,\"nail_diameter_mm\":2,"
-    "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}}";
+const char kCommonMembers[] = ",\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Grid\","
+                              "\"min_distance_mm\":2,\"nail_diameter_mm\":2,"
+                              "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}}";
 
-// The params of `placement` on the layout of `p`. `top` holds the members of the params object,
-// each one starting with a comma, and `method` the member of the placement object.
+// The params of `placement` on the layout of `p`. `top` holds the members of the params object, each one starting with
+// a comma, and `method` the member of the placement object.
 std::string params_of(const Project &p, const std::string &placement, const std::string &top,
                       const std::string &method) {
-    return "{\"frame\":" + basic_project::num(p.frame) +
-           ",\"layout\":" + basic_project::num(p.layout) + ",\"placement\":\"" + placement + "\"" +
-           top + "," + method + kCommonMembers;
+    return "{\"frame\":" + basic_project::num(p.frame) + ",\"layout\":" + basic_project::num(p.layout) +
+           ",\"placement\":\"" + placement + "\"" + top + "," + method + kCommonMembers;
 }
 
 // The outcome of loomora_placement_run on the 200 mm square outline, with no image (gray NULL).
@@ -69,8 +63,7 @@ struct Outcome {
 };
 
 Outcome run_no_image(loomora_editor *e, const std::string &params) {
-    const loomora_point square[4] = {
-        {-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
+    const loomora_point square[4] = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
     loomora_placement_input in = loomora_placement_input();
     in.params_json = params.c_str();
     in.width_mm = 200.0;
@@ -85,13 +78,11 @@ Outcome run_no_image(loomora_editor *e, const std::string &params) {
     return o;
 }
 
-// The code of loomora_placement_check for `params` with no image. Its refusal message goes to
-// `message`.
+// The code of loomora_placement_check for `params` with no image. Its refusal message goes to `message`.
 int32_t check_no_image(loomora_editor *e, const std::string &params, std::string &message) {
     char field[64] = {0};
     char text[256] = {0};
-    const int32_t rc =
-        loomora_placement_check(e, params.c_str(), 0, field, sizeof field, text, sizeof text);
+    const int32_t rc = loomora_placement_check(e, params.c_str(), 0, field, sizeof field, text, sizeof text);
     message = text;
     return rc;
 }
@@ -113,8 +104,7 @@ TEST_CASE("nailing-area-only grid: a mesh without contours runs without an image
     // No contours member, contours false, and a photograph (a photograph never takes the contours).
     const std::string plain = params_of(p, "mesh", "", kGridMethod);
     const std::string contours_off = params_of(p, "mesh", "", kGridContoursOff);
-    const std::string photograph =
-        params_of(p, "mesh", ",\"image_type\":\"photograph\"", kGridMethod);
+    const std::string photograph = params_of(p, "mesh", ",\"image_type\":\"photograph\"", kGridMethod);
     const std::string *const cases[] = {&plain, &contours_off, &photograph};
     for (size_t i = 0; i < 3; ++i) {
         INFO("case " << i);
@@ -157,8 +147,7 @@ TEST_CASE("nailing-area-only grid: a mesh with contours is refused without an im
           "[placement][c_api][grid]") {
     Project p;
     const std::string solid = ",\"image_type\":\"solid_shapes\"";
-    // Contours by default on a solid shape, and mesh.contours true. The first one names the image,
-    // but without data.
+    // Contours by default on a solid shape, and mesh.contours true. The first one names the image, but without data.
     const std::string named = params_of(p, "mesh", solid + ",\"image\":3", kGridMethod);
     const std::string absent = params_of(p, "mesh", solid, kGridMethod);
     const std::string on = params_of(p, "mesh", solid, kGridContoursOn);

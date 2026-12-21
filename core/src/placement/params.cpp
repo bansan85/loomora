@@ -209,9 +209,8 @@ Params parse_params(const char *json, std::size_t len) {
     // nor refused (FR-013).
     p.targets = nailing_areas_of(p.placement);
 
-    // The image type (spec 008, FR-002): solid_shapes or photograph. It is checked for every
-    // placement when present, and required for edge, the placement of the singular points (the
-    // image of edge is required as well).
+    // The image type (spec 008, FR-002): solid_shapes or photograph. It is checked for every placement when present,
+    // and required for edge, the placement of the singular points (the image of edge is required as well).
     static const char *const kImageTypes[] = {"solid_shapes", "photograph", nullptr};
     if (const Value *image_type = optional(doc, "image_type")) {
         p.has_image_type = true;
@@ -261,8 +260,7 @@ Params parse_params(const char *json, std::size_t len) {
             p.has_contours = true;
             p.contours = contours->GetBool();
         }
-        // Yes needs the image type to tell a solid shape from a photograph: a photograph is refused
-        // (owner decision).
+        // Yes needs the image type to tell a solid shape from a photograph: a photograph is refused (owner decision).
         if (p.has_contours && p.contours) {
             if (!p.has_image_type)
                 refuse("params.missing", "image_type", "is required for mesh.contours");

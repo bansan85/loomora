@@ -42,12 +42,10 @@ struct ImageWindow {
     std::uint32_t h;
 };
 
-// The part of an image of tw by th pixels that fills a frame box of width_um by height_um
-// micrometres without distortion: the largest rectangle of the box's proportions, centred on the
-// image. The rest of the image lies outside the box, and is ignored as the parts outside the
-// support are. Each side is at least 1 pixel.
-ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um,
-                         std::int64_t height_um);
+// The part of an image of tw by th pixels that fills a frame box of width_um by height_um micrometres without
+// distortion: the largest rectangle of the box's proportions, centred on the image. The rest of the image lies
+// outside the box, and is ignored as the parts outside the support are. Each side is at least 1 pixel.
+ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um);
 
 // Luma of an RGBA8 pixel (research D2): the integer weights of the grayscale adjustment of the image operations
 // (LOOMORA_IMAGE_ADJ_GRAYSCALE): (2126 r + 7152 g + 722 b + 5000) / 10000.

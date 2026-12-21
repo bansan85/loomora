@@ -1,5 +1,5 @@
-// The fill rules of the nails wizard (spec 011, contracts/nails-format.md section 2, ADR 0044): the
-// fills an image type allows, the fills that read the image, and the reason of a refusal, in
+// The fill rules of the nails wizard (spec 011, contracts/nails-format.md section 2, ADR 0044): the fills an
+// image type allows, the fills that read the image, and the reason of a refusal, in
 // core/src/placement/fill_rules.hpp. Written before that code (test first), not run yet.
 #include <catch2/catch.hpp>
 
@@ -10,9 +10,7 @@
 
 using loomora::placement::fill_allowed;
 using loomora::placement::fill_is_dependent;
-using loomora::placement::fill_refusal_reason;
-using loomora::placement::FillKind;
-using loomora::placement::ImageKind;
+using loomora::placement::fill_refusal_reason; using loomora::placement::FillKind; using loomora::placement::ImageKind;
 
 namespace {
 
@@ -47,9 +45,8 @@ TEST_CASE("fill_rules: no image allows outline and grid only", "[placement][fill
     CHECK_FALSE(fill_allowed(ImageKind::kNone, FillKind::kMeshContours));
 }
 
-TEST_CASE(
-    "fill_rules: edge, density, motif and mesh with contours are the fills that read the image",
-    "[placement][fill_rules]") {
+TEST_CASE("fill_rules: edge, density, motif and mesh with contours are the fills that read the image",
+          "[placement][fill_rules]") {
     CHECK_FALSE(fill_is_dependent(FillKind::kOutline));
     CHECK_FALSE(fill_is_dependent(FillKind::kGrid));
     CHECK(fill_is_dependent(FillKind::kEdge));
@@ -61,8 +58,7 @@ TEST_CASE(
 TEST_CASE("fill_rules: a refusal has a reason and an allowed fill has none", "[placement][fill_rules]") {
     for (std::size_t p = 0; p < sizeof kImages / sizeof kImages[0]; ++p) {
         for (std::size_t f = 0; f < sizeof kFills / sizeof kFills[0]; ++f) {
-            INFO("image " << static_cast<int>(kImages[p]) << ", fill "
-                          << static_cast<int>(kFills[f]));
+            INFO("image " << static_cast<int>(kImages[p]) << ", fill " << static_cast<int>(kFills[f]));
             const char *reason = fill_refusal_reason(kImages[p], kFills[f]);
             if (fill_allowed(kImages[p], kFills[f]))
                 CHECK(reason == nullptr);
@@ -75,17 +71,13 @@ TEST_CASE("fill_rules: a refusal has a reason and an allowed fill has none", "[p
 TEST_CASE("fill_rules: a dependent fill with no image gives the reason 'a fill needs an image'",
           "[placement][fill_rules]") {
     REQUIRE(fill_refusal_reason(ImageKind::kNone, FillKind::kEdge) != nullptr);
-    CHECK(std::string(fill_refusal_reason(ImageKind::kNone, FillKind::kEdge)) ==
-          "a fill needs an image");
-    CHECK(std::string(fill_refusal_reason(ImageKind::kNone, FillKind::kMeshContours)) ==
-          "a fill needs an image");
+    CHECK(std::string(fill_refusal_reason(ImageKind::kNone, FillKind::kEdge)) == "a fill needs an image");
+    CHECK(std::string(fill_refusal_reason(ImageKind::kNone, FillKind::kMeshContours)) == "a fill needs an image");
 }
 
 TEST_CASE("fill_rules: a photograph refused for solid shapes gives 'needs solid shapes'",
           "[placement][fill_rules]") {
     REQUIRE(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMotif) != nullptr);
-    CHECK(std::string(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMotif)) ==
-          "needs solid shapes");
-    CHECK(std::string(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMeshContours)) ==
-          "needs solid shapes");
+    CHECK(std::string(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMotif)) == "needs solid shapes");
+    CHECK(std::string(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMeshContours)) == "needs solid shapes");
 }

@@ -38,9 +38,8 @@ void give(loomora_report **out, const loomora::format::Report &report) {
     *out = r;
 }
 
-// The ids of the items the editor holds, in every kind a compute.json id may name, and what the
-// compositions need of them: the 3D frames, the layout of each frame and the size of each image
-// (spec 007).
+// The ids of the items the editor holds, in every kind a compute.json id may name, and what the compositions need of
+// them: the 3D frames, the layout of each frame and the size of each image (spec 007).
 loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
     const loomora::format::model::IdLists &order = e->editor.manifest().order;
     loomora::jobs::ItemIds ids;

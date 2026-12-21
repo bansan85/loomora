@@ -321,9 +321,8 @@ bool run_motif_of(const char *text, std::string *token, bool *has_motif, placeme
     return true;
 }
 
-// True when the image of the job is of the type solid_shapes: images.<id>.adjustments.type of
-// compute.json (ADR 0037). checked.image is the image of the request or of the composition. An
-// absent type is not solid shapes.
+// True when the image of the job is of the type solid_shapes: images.<id>.adjustments.type of compute.json (ADR 0037).
+// checked.image is the image of the request or of the composition. An absent type is not solid shapes.
 bool image_is_solid(const loomora::path::Checked &checked) {
     const rapidjson::Value *images = member_of(checked.compute, "images");
     const std::string id = loomora::format::json::dec(checked.image);
@@ -342,13 +341,12 @@ std::size_t layout_nail_cap(const loomora::path::Checked &checked) {
     return cap != nullptr && cap->IsUint() ? static_cast<std::size_t>(cap->GetUint()) : 0;
 }
 
-// The checks of a vector request that need the project, in the order of data-model.md section 3:
-// V1, the image, V5 and V5b, V6 and the nail cap. The checks of the request alone (the parameters,
-// the engine, the pattern token) have run in parse_request, and the checks that read the traced
-// shapes of the image run in Job::create. The checks of check_project run first, with the start
-// nail left out, so that a missing start nail is the refusal start_nail_missing and not the
-// photographic one. On success *checked is what check_project gives, with the start nail found.
-// Returns 0, the code of check_project, or LOOMORA_ERR_INVALID_ITEM with the refusal in msg.
+// The checks of a vector request that need the project, in the order of data-model.md section 3: V1, the image,
+// V5 and V5b, V6 and the nail cap. The checks of the request alone (the parameters, the engine, the pattern token)
+// have run in parse_request, and the checks that read the traced shapes of the image run in Job::create. The checks
+// of check_project run first, with the start nail left out, so that a missing start nail is the refusal
+// start_nail_missing and not the photographic one. On success *checked is what check_project gives, with the start
+// nail found. Returns 0, the code of check_project, or LOOMORA_ERR_INVALID_ITEM with the refusal in msg.
 int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
                          const char *text, loomora::path::Checked *checked, char *msg, std::size_t cap) {
     loomora::path::Request probe = rq;
@@ -375,8 +373,7 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
 
     // The image is solid shapes (FR-013).
     if (!image_is_solid(*checked))
-        return refuse_vector(placement::RefusalCode::kNotSolidShapes,
-                             "the image is not solid shapes", msg, cap);
+        return refuse_vector(placement::RefusalCode::kNotSolidShapes, "the image is not solid shapes", msg, cap);
 
     // V5b and V5: a layout that holds a motif accepts its own pattern and parameters only. The Eulerian path has no
     // motif, so it is always another pattern than the one of a motif layout.
@@ -624,8 +621,9 @@ int32_t no_progress(void *user, uint64_t done, uint64_t total) {
 
 // The frame and the layout of the job of `rq`: the request's, or the composition's (research D8). A
 // composition is read by check_project. Returns 0 or the refusal code.
-int32_t image_ids_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
-                     std::uint32_t *frame_id, std::uint32_t *layout_id) {
+int32_t image_ids_of(const loomora::format::ProjectReader &reader,
+                       const loomora::path::Request &rq, std::uint32_t *frame_id,
+                       std::uint32_t *layout_id) {
     *frame_id = rq.frame;
     *layout_id = rq.layout;
     if (!rq.has_composition)
@@ -652,9 +650,8 @@ struct JobGeometry {
     std::uint64_t layers;
 };
 
-// The geometry of the job of `rq`. The frame and the layout are the ids of the job (image_ids_of).
-// Unknown items are LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
-// LOOMORA_ERR_INVALID_ITEM.
+// The geometry of the job of `rq`. The frame and the layout are the ids of the job (image_ids_of). Unknown items are
+// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is LOOMORA_ERR_INVALID_ITEM.
 int32_t job_geometry_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
                         std::uint32_t frame_id, std::uint32_t layout_id, JobGeometry *geometry) {
     const loomora::format::FrameRecord *frame = reader.frame(frame_id);

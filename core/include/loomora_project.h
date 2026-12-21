@@ -212,8 +212,8 @@ LOOMORA_API int32_t loomora_editor_layout_set_label(loomora_editor *e, uint32_t 
    A layout is read back with loomora_project_item_json (the members x_mm and y_mm). */
 LOOMORA_API int32_t loomora_editor_layout_set_offset(loomora_editor *e, uint32_t layout, double x_mm, double y_mm);
 /* `json` holds name, color_mode, shape, width_px, height_px; the images are PNG, JPEG or WebP
-   bytes whose metadata is stripped: `source` is required, `target_png` optional (NULL, 0),
-   `thumb_png` required (PNG within 256 x 256 px and 64 KiB). */
+   bytes whose metadata is stripped: `source` is required, `target_png` optional (NULL, 0), `thumb_png`
+   required (PNG within 256 x 256 px and 64 KiB). */
 LOOMORA_API int32_t loomora_editor_add_image(loomora_editor *e, const char *json,
                                              const uint8_t *source, size_t source_len,
                                              const uint8_t *target_png, size_t target_len,

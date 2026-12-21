@@ -38,9 +38,9 @@ DensityField density_field(const Raster &image, double density_percent) {
         highest = std::max(highest, grid.luma[i]);
     }
 
-    // No-detail rule (R7): the field has no variation, its minimum equals its maximum (a flat
-    // image, at any density). The darkness falls as the luma rises, so the test on the luma is the
-    // same. rho is uniform then, and the nails are spread evenly.
+    // No-detail rule (R7): the field has no variation, its minimum equals its maximum (a flat image, at any
+    // density). The darkness falls as the luma rises, so the test on the luma is the same. rho is uniform then,
+    // and the nails are spread evenly.
     field.no_detail = lowest == highest;
 
     // All-zero rule (R7): zero everywhere (a white image at 100 %) gives rho 1 on every cell.

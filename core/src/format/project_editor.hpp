@@ -1,18 +1,18 @@
-// The project editor (spec 002, edit mode): the staged content of a project in memory, built item
-// by item (or loaded from an existing file) and written by the project writer (project_writer.hpp).
-// It covers creation (a new project, spools, 2D and 3D frames with their mesh, layouts with their
+// The project editor (spec 002, edit mode): the staged content of a project in memory, built item by
+// item (or loaded from an existing file) and written by the project writer (project_writer.hpp). It
+// covers creation (a new project, spools, 2D and 3D frames with their mesh, layouts with their
 // nails, images, results with their weaving sequence and, on a 3D frame, their views), editing
 // (replace, remove, dependents, order) and opening an existing project for edit. Every kind of
 // item is held in its own `std::map` keyed by identifier (so increasing identifier order, the
 // canonical entry order of project-format.md section 2, is the iteration order), with the bulk data
 // next to the item.
 //
-// Copy-through (FR-013, SC-013): an editor opened from a file keeps the old archive open. Every
-// part of an item (its JSON, an image, the sequence, the mesh, the nails) is either staged (new
-// bytes in memory) or still "in the archive" (a Blob naming the old entry, a `json_kept` flag): the
-// writer copies those entries as compressed bytes, so their SHA-256 in the new manifest is the old
-// one. Anything an operation touches becomes staged. Entries the format does not define are kept as
-// they are (the same bytes, after the known entries, in their original relative order).
+// Copy-through (FR-013, SC-013): an editor opened from a file keeps the old archive open. Every part
+// of an item (its JSON, an image, the sequence, the mesh, the nails) is either staged (new bytes in
+// memory) or still "in the archive" (a Blob naming the old entry, a `json_kept` flag): the writer
+// copies those entries as compressed bytes, so their SHA-256 in the new manifest is the old one.
+// Anything an operation touches becomes staged. Entries the format does not define are kept as they
+// are (the same bytes, after the known entries, in their original relative order).
 //
 // Dependency rules (data-model.md): `dependents` tells what an operation removes; `replace_*` and
 // `remove_item` change the item and remove its dependents in the same call, only when `confirm` is

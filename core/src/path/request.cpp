@@ -108,7 +108,7 @@ std::uint32_t id_of(const json::Value &v, const char *field) {
 // optional otherwise, since the composition gives it (research D8). Returns whether the member is
 // given; *out is set in that case.
 bool image_id(const json::Fields &root, const char *field, bool has_composition,
-              std::uint32_t *out) {
+                std::uint32_t *out) {
     const json::Value *v = root.find(field);
     if (v == nullptr) {
         if (!has_composition)
@@ -225,18 +225,16 @@ std::string motif_text(const std::string &token, const json::Value *object) {
     return std::string(out.GetString(), out.GetSize());
 }
 
-// Checks the members that only a vector request reads: fill_pattern and its object, and pairing.
-// Then the engine: the vector run is CPU only, so "gpu" is refused and "auto" reads as "cpu" in
-// r.engine. The order is the one of data-model.md section 3: the parameter checks (parse_motif,
-// foreign member, unknown token), the engine, the pattern. The page values (line_count,
-// max_length_m, error_threshold_pct, resolution, start_nail, spool) are the photographic ones and
-// are read above. "transparency" is not read, as in a photographic request: the opacity of the run
-// is the spool's. The values are only checked here: the run reads the motif of the request again to
-// compare it with the motif of the layout (V5), and the pairing again at the creation of the job.
-// The checks of the run that need the project (V1, the image, V5, V5b, V6 and the nail cap) are in
-// c_api_path.cpp, after check_project, because the request holds no project. The GPU refusal is
-// here, so that a vector request with the engine gpu is refused before the GPU choice of
-// c_api_path.cpp is reached.
+// Checks the members that only a vector request reads: fill_pattern and its object, and pairing. Then the engine: the
+// vector run is CPU only, so "gpu" is refused and "auto" reads as "cpu" in r.engine. The order is the one of
+// data-model.md section 3: the parameter checks (parse_motif, foreign member, unknown token), the engine, the pattern.
+// The page values (line_count, max_length_m, error_threshold_pct, resolution, start_nail, spool) are the
+// photographic ones and are read above. "transparency" is not read, as in a photographic request: the opacity of the
+// run is the spool's. The values are only checked here: the run reads the motif of the request again to compare it
+// with the motif of the layout (V5), and the pairing again at the creation of the job.
+// The checks of the run that need the project (V1, the image, V5, V5b, V6 and the nail cap) are in c_api_path.cpp,
+// after check_project, because the request holds no project. The GPU refusal is here, so that a vector request with the
+// engine gpu is refused before the GPU choice of c_api_path.cpp is reached.
 void check_vector(const json::Fields &root, Request &r) {
     const std::string fill = token_of(root, "fill_pattern", "none", kFillPatternList);
     const bool none = fill == "none";

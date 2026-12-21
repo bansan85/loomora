@@ -207,8 +207,8 @@ void build_project(const std::string &file, Project *project) {
     project->target = image_rgba();
     const Bytes image = png_of(kSidePx, kSidePx, project->target);
     const Bytes thumb = fx::make_gradient_png(64, 64);
-    REQUIRE(loomora_editor_add_image(editor.get(), kImageText, &image[0], image.size(), &image[0],
-                                     image.size(), &thumb[0], thumb.size(),
+    REQUIRE(loomora_editor_add_image(editor.get(), kImageText, &image[0], image.size(),
+                                     &image[0], image.size(), &thumb[0], thumb.size(),
                                      &project->ids.image) == 0);
     REQUIRE(fx::set_compute_text(editor.get(), compute_text(project->ids)) == 0);
     REQUIRE(fx::save_project(editor.get(), file.c_str()) == 0);

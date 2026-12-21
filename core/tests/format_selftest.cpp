@@ -210,10 +210,8 @@ void test_basic() {
                     "\"added_nails\":[],\"added_strings\":0,\"duplicated_strings\":0,\"left_out_strings\":0}"),
           "basic: result JSON");
     check(check_nails_steps(p, 3, basic_project::kStepCount), "basic: 200 nails and 5,000 steps, field by field");
-    check(same_bytes(p, "images/1/source.png", basic_project::make_png(8, 8, 40)),
-          "basic: source image");
-    check(same_bytes(p, "images/1/target.png", basic_project::make_png(8, 8, 90)),
-          "basic: target image");
+    check(same_bytes(p, "images/1/source.png", basic_project::make_png(8, 8, 40)), "basic: source image");
+    check(same_bytes(p, "images/1/target.png", basic_project::make_png(8, 8, 90)), "basic: target image");
     check(same_bytes(p, "images/1/thumb.png", basic_project::make_png(4, 4, 10)), "basic: image thumbnail");
     check(same_bytes(p, "results/1/thumb.png", basic_project::make_png(4, 4, 200)), "basic: result thumbnail");
     check(same_text(p, "results/1/settings.json", "{\"algorithm\":\"greedy\",\"seed\":1}"), "basic: result settings");

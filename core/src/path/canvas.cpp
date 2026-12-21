@@ -173,8 +173,7 @@ std::vector<std::uint8_t> box_resample(const std::vector<std::uint8_t> &src, std
     return dst;
 }
 
-ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um,
-                         std::int64_t height_um) {
+ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um) {
     // A size of zero or less is not a frame: it is read as 1 micrometre, so that no division by zero happens.
     const std::uint64_t w = width_um > 0 ? static_cast<std::uint64_t>(width_um) : 1;
     const std::uint64_t h = height_um > 0 ? static_cast<std::uint64_t>(height_um) : 1;

@@ -133,8 +133,7 @@ struct Adjustments {
     double blur;
     std::int32_t threshold;
     std::uint32_t flags;
-    bool solid; // the image type is solid_shapes (the layer model, canvas.hpp); a photograph
-                // otherwise
+    bool solid; // the image type is solid_shapes (the layer model, canvas.hpp); a photograph otherwise
     Adjustments() : brightness(0.0), contrast(0.0), gamma(1.0), blur(0.0), threshold(0), flags(0), solid(false) {}
 };
 
@@ -162,8 +161,8 @@ const json::Value *entry_of(const json::Document &doc, const char *section, std:
 }
 
 // True when the image entry `image` (images.<id> of compute.json) is of the type solid_shapes
-// (images.<id>.adjustments.type, ADR 0037). A composition has no type member, so the job reads its
-// image's type. An absent type is not solid shapes.
+// (images.<id>.adjustments.type, ADR 0037). A composition has no type member, so the job reads its image's type.
+// An absent type is not solid shapes.
 bool image_type_is_solid(const json::Value *image) {
     const json::Value *adj = image != nullptr ? member(*image, "adjustments") : nullptr;
     const json::Value *type = adj != nullptr ? member(*adj, "type") : nullptr;
@@ -235,12 +234,11 @@ Polygon polygon_um(const format::model::Shape &shape) {
     return out;
 }
 
-// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
-// the frame's proportions (frame_window, so that the image is not stretched), as luma with the rows
-// turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h entries.
-std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
-                                         std::uint32_t th, const ImageWindow &win,
-                                         const Adjustments &adj) {
+// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
+// proportions (frame_window, so that the image is not stretched), as luma with the rows turned upside down:
+// row 0 is the bottom of the frame. The result has win.w by win.h entries.
+std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
+                                         const ImageWindow &win, const Adjustments &adj) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
     std::vector<std::uint8_t> adjusted(bytes);
     std::vector<std::uint8_t> scratch(adj.blur >= kMinBlur ? bytes : 0);
@@ -264,9 +262,8 @@ std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t
 
 // The luma of luma_of_target, box-resampled to nx by ny pixels, then converted to the Q8 number of string layers each
 // pixel needs at the transparency of one layer (canvas.hpp: luma_layers_q8). The page contrast is not part of it.
-std::vector<std::int64_t> layers_of_luma(const std::vector<std::uint8_t> &luma,
-                                         const ImageWindow &win, bool solid, std::uint32_t nx,
-                                         std::uint32_t ny, double transparency) {
+std::vector<std::int64_t> layers_of_luma(const std::vector<std::uint8_t> &luma, const ImageWindow &win, bool solid,
+                                         std::uint32_t nx, std::uint32_t ny, double transparency) {
     const std::vector<std::uint8_t> small = box_resample(luma, win.w, win.h, nx, ny);
     // One count per adjusted luma (256 integer logarithms), then a lookup for each pixel.
     const std::vector<std::int64_t> table = luma_layers_q8(transparency, solid);
@@ -439,21 +436,18 @@ bool motif_pattern_of(VectorPattern pattern, placement::MotifPattern *out) {
 // layout nail, so it is not added (FR-019 b).
 const std::size_t kNoNail = static_cast<std::size_t>(-1);
 
-// The candidate nails and strings of the pattern on a contour layout (spec 010, FR-019 b, research
-// O-5 option A), placed by one call of placement::place_motif on the image as a whole (every solid
-// shape, one bounding box and one lattice or hatching family) with the parameters of the run.
-// Contract: `nails` holds every candidate in generator order (the order of the placement), and
-// `nails[k].index` is k. `nail_of[k]` is the index of the nail of the run that candidate k stands
-// for: a layout nail at the same coordinates, an earlier added nail at the same coordinates, the
-// candidate itself when it was added, or kNoNail when it was refused for lying closer than the
-// layout minimum distance to a layout nail. `edges` are the candidate strings of the pattern,
-// between candidate indices, and `edge_shape[e]` is the shape that holds edge e (the one that holds
-// its middle, else one of its ends, else the first shape). `added` are the nails the run adds, in
-// candidate order, and the nail at position k has the index (layout nail count
-// + k). `has_refusal` is true when place_motif refused the image for a reason other than
-// `no_string_fits` (such as a motif that needs more nails than the placement allows), and `refusal`
-// is that refusal, so that a run with no candidate can report it instead of a misleading
-// `no_string_fits`.
+// The candidate nails and strings of the pattern on a contour layout (spec 010, FR-019 b, research O-5 option A),
+// placed by one call of placement::place_motif on the image as a whole (every solid shape, one bounding box and one
+// lattice or hatching family) with the parameters of the run. Contract: `nails` holds every candidate in generator order
+// (the order of the placement), and `nails[k].index` is k. `nail_of[k]` is the index of the nail of the run that candidate k stands for: a layout nail at
+// the same coordinates, an earlier added nail at the same coordinates, the candidate itself when it was added, or
+// kNoNail when it was refused for lying closer than the layout minimum distance to a layout nail. `edges` are the
+// candidate strings of the pattern, between candidate indices, and `edge_shape[e]` is the shape that holds edge e (the
+// one that holds its middle, else one of its ends, else the first shape).
+// `added` are the nails the run adds, in candidate order, and the nail at position k has the index (layout nail count
+// + k). `has_refusal` is true when place_motif refused the image for a reason other than `no_string_fits` (such as a
+// motif that needs more nails than the placement allows), and `refusal` is that refusal, so that a run with no candidate
+// can report it instead of a misleading `no_string_fits`.
 struct ContourCandidates {
     ContourCandidates() : has_refusal(false) {}
     std::vector<placement::Nail> nails;
@@ -465,10 +459,9 @@ struct ContourCandidates {
     placement::Refusal refusal;
 };
 
-// What plan_vector_route reads (spec 010, research R-05, R-09, R-10). `nails` and `table` are the
-// nails of the layout (and, for a contour layout, the nails the run added) and the admissibility
-// table built on them, and `shapes` the solid shapes of the image. `contour` is null unless the run
-// is a contour run (FR-019 b).
+// What plan_vector_route reads (spec 010, research R-05, R-09, R-10). `nails` and `table` are the nails of the layout
+// (and, for a contour layout, the nails the run added) and the admissibility table built on them, and `shapes` the
+// solid shapes of the image. `contour` is null unless the run is a contour run (FR-019 b).
 struct PlanInput {
     VectorPattern pattern;
     bool use_motif;                   // the layout holds the motif of this pattern, in `motif`
@@ -527,15 +520,13 @@ std::size_t edge_shape_of(const std::vector<VectorShape> &shapes, const placemen
     return s < shapes.size() ? s : 0;
 }
 
-// Places the candidate nails of the pattern of `motif` on the image as a whole and keeps the ones
-// that may be added (FR-019 b, research O-5 option A). An image that place_motif refuses gives no
-// candidate. The candidates are taken in generator order and each one is treated alone: it stands
-// for the layout nail at its exact coordinates when there is one (nails at equal coordinates are
-// one nail, research R-13), else it is refused when a layout nail lies closer than
-// `min_distance_um` (the distance rounded to whole micrometres, as the check of the strings reads
-// it), else it is added, or it stands for the added nail at its coordinates. `layout` holds the
-// nails of the layout, which are never changed. Deterministic: the layout is searched by x then
-// index, with no hash container and no pointer value.
+// Places the candidate nails of the pattern of `motif` on the image as a whole and keeps the ones that may be added
+// (FR-019 b, research O-5 option A). An image that place_motif refuses gives no candidate. The candidates are taken in
+// generator order and each one is treated alone: it stands for the layout nail at its exact coordinates when there is one (nails
+// at equal coordinates are one nail, research R-13), else it is refused when a layout nail lies closer than
+// `min_distance_um` (the distance rounded to whole micrometres, as the check of the strings reads it), else it is
+// added, or it stands for the added nail at its coordinates. `layout` holds the nails of the layout, which are never
+// changed. Deterministic: the layout is searched by x then index, with no hash container and no pointer value.
 ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shapes, const placement::Motif &motif,
                                            std::int64_t min_distance_um, const std::vector<NailGeometry> &layout) {
     ContourCandidates result;
@@ -614,11 +605,10 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
     return result;
 }
 
-// V4 `no_string_fits` for the candidates of a contour run (data-model.md section 3): the pattern
-// has at least one string in the shapes of the image. The count that matters is the pattern's: the
-// hatching parts, the lattice edges, or for the triangulation the nails (it needs 3 at least). When
-// the candidates are empty because place_motif refused the image for another reason, that refusal
-// is reported instead. Returns true when the rule holds and leaves `refusal` unchanged.
+// V4 `no_string_fits` for the candidates of a contour run (data-model.md section 3): the pattern has at least one string
+// in the shapes of the image. The count that matters is the pattern's: the hatching parts, the lattice edges, or for
+// the triangulation the nails (it needs 3 at least). When the candidates are empty because place_motif refused the image
+// for another reason, that refusal is reported instead. Returns true when the rule holds and leaves `refusal` unchanged.
 bool check_contour_fits(VectorPattern pattern, const ContourCandidates &candidates, placement::Refusal &refusal) {
     bool fits = true;
     placement::Refusal found;
@@ -1319,12 +1309,10 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const std::vector<std::uint8_t> luma = luma_of_target(target, tw, th, window, adjustments);
         canvas.residual = layers_of_luma(luma, window, adjustments.solid, size.nx, size.ny, opacity);
         if (s.vector_mode) {
-            // The solid shapes of the image and their pixels on the canvas. The residual error of
-            // the run counts these pixels only (FR-011), and a string takes its layers from them
-            // only.
+            // The solid shapes of the image and their pixels on the canvas. The residual error of the run counts
+            // these pixels only (FR-011), and a string takes its layers from them only.
             s.v_shapes = trace_shapes(luma, window.w, window.h, width_um, height_um, origin_x, origin_y);
-            // `no_solid_shape`: the image holds no solid shape for the run (data-model.md section
-            // 3).
+            // `no_solid_shape`: the image holds no solid shape for the run (data-model.md section 3).
             if (s.v_shapes.empty())
                 return refuse_vector(placement::RefusalCode::kNoSolidShape, "no solid shape lies in the layout", msg,
                                      cap);
@@ -1353,9 +1341,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             nails.push_back(n);
             s.nail_ids.push_back(nails_table.id[i]);
         }
-        // `no_nail_in_shape`: no nail of the job lies in a shape of the image (data-model.md
-        // section 3), checked before the nails of a contour run are placed, so that a run with
-        // nothing to join is refused at once.
+        // `no_nail_in_shape`: no nail of the job lies in a shape of the image (data-model.md section 3), checked
+        // before the nails of a contour run are placed, so that a run with nothing to join is refused at once.
         if (s.vector_mode) {
             bool any_in_shape = false;
             for (std::size_t i = 0; i < nails.size() && !any_in_shape; ++i)
@@ -1365,12 +1352,11 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
                 return refuse_vector(placement::RefusalCode::kNoNailInShape, placement::kNoNailInShapeReason, msg,
                                      cap);
         }
-        // A contour layout run (FR-019 b, research O-5 option A): the run places the nails of the
-        // pattern on the shapes of the image with the parameters of the request, keeps every layout
-        // nail and adds the candidates that lie at least the minimum distance from every nail of
-        // the job. The added nails follow the nails of the job in the nail list of the run, so the
-        // admissibility table covers them, and they have no nail identifier: the layout is never
-        // written. They take the largest nail diameter of the layout.
+        // A contour layout run (FR-019 b, research O-5 option A): the run places the nails of the pattern on the shapes
+        // of the image with the parameters of the request, keeps every layout nail and adds the candidates that lie
+        // at least the minimum distance from every nail of the job. The added nails follow the nails of the job in the
+        // nail list of the run, so the admissibility table covers them, and they have no nail identifier: the layout is
+        // never written. They take the largest nail diameter of the layout.
         s.v_contour_run = s.vector_mode && is_contour_run(s.v_pattern, s.vector_input.has_motif);
         if (s.v_contour_run) {
             s.v_contour = place_contour_candidates(s.v_shapes, s.v_motif, mm_to_um(min_distance_mm), nails);

@@ -28,9 +28,8 @@ std::int64_t round_half_um(std::int64_t twice_um) {
     return twice_um >= 0 ? (twice_um + 1) / 2 : -((-twice_um + 1) / 2);
 }
 
-// The distance, in millimetres, under which a node lies on a contour: half a pixel of the image,
-// the tolerance of the singular points (layout_kind, research R5). Zero when the image has no
-// pixel.
+// The distance, in millimetres, under which a node lies on a contour: half a pixel of the image, the tolerance of
+// the singular points (layout_kind, research R5). Zero when the image has no pixel.
 double contour_tolerance_mm(const Geometry &g) {
     if (g.raster.width == 0 || g.raster.height == 0)
         return 0.0;
@@ -38,8 +37,7 @@ double contour_tolerance_mm(const Geometry &g) {
     return pixel_mm / 2.0;
 }
 
-// The raster, or a single white pixel when the geometry has no image: a white pixel has no edge and
-// no darkness.
+// The raster, or a single white pixel when the geometry has no image: a white pixel has no edge and no darkness.
 Raster blank_if_empty(const Raster &raster) {
     if (raster.width != 0 && raster.height != 0)
         return raster;
@@ -50,10 +48,9 @@ Raster blank_if_empty(const Raster &raster) {
     return blank;
 }
 
-// The solid shape of the contour mode (ADR 0036), at the frame of the support: the closed outlines
-// of the shape in micrometres (the fill outlines of the image, closed along its border, as
-// place_singular takes them) and the shape mask of the image (1 for a pixel of the shape), with its
-// columns and rows. Empty when the image is not valid.
+// The solid shape of the contour mode (ADR 0036), at the frame of the support: the closed outlines of the shape in
+// micrometres (the fill outlines of the image, closed along its border, as place_singular takes them) and the shape mask
+// of the image (1 for a pixel of the shape), with its columns and rows. Empty when the image is not valid.
 struct ShapeDomain {
     std::vector<std::vector<PointUm> > loops;
     std::vector<std::uint8_t> mask;
@@ -61,8 +58,7 @@ struct ShapeDomain {
     std::uint32_t rows;
 };
 
-// The solid shape of the image at the frame of the support (the geometry at the composition
-// offset).
+// The solid shape of the image at the frame of the support (the geometry at the composition offset).
 ShapeDomain solid_shape(const Geometry &geometry, const Geometry &support) {
     ShapeDomain shape;
     shape.columns = 0;
@@ -135,13 +131,11 @@ bool shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
     return false;
 }
 
-// The refusal of the contour mode without a shape in the layout (ADR 0036, owner decision). The
-// check and the run both call it, so they refuse the same images. Throws std::invalid_argument,
-// "mesh.contours: ...".
+// The refusal of the contour mode without a shape in the layout (ADR 0036, owner decision). The check and the run both call
+// it, so they refuse the same images. Throws std::invalid_argument, "mesh.contours: ...".
 void check_shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
     if (!shape_in_layout(shape, support))
-        throw std::invalid_argument(
-            "mesh.contours: no solid shape of the image lies in the layout");
+        throw std::invalid_argument("mesh.contours: no solid shape of the image lies in the layout");
 }
 
 // The nearest micrometre of a position given in micrometres, ties away from zero.
@@ -430,12 +424,11 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     out.dropped_min_distance = 0;
     out.dropped_constraint_sides = 0;
 
-    // The outline, the exclusions and the frame of the grid at the composition offset (research
-    // D7); the image is the one of the geometry given.
+    // The outline, the exclusions and the frame of the grid at the composition offset (research D7); the image
+    // is the one of the geometry given.
     const Geometry support = geometry_at_offset(geometry, params);
-    // The floored Sobel strength of the image is the edge strength of the adaptive grid (decision
-    // D3). The density field at 100 % is the darkness of the image (research R8), for the sizes of
-    // the Delaunay mode.
+    // The floored Sobel strength of the image is the edge strength of the adaptive grid (decision D3). The
+    // density field at 100 % is the darkness of the image (research R8), for the sizes of the Delaunay mode.
     const bool adaptive = params.mesh_method == kAdaptiveGrid;
     // Without an image (the nailing-area-only grid) the image is one white pixel: no edge and a
     // uniform field.

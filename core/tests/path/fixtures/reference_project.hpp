@@ -286,8 +286,8 @@ inline int32_t add_items(loomora_editor *e, std::uint32_t nail_count, Ids *ids,
     // 256 px and 64 KiB).
     const Bytes image = make_gradient_png(kImageSide, kImageSide);
     const Bytes thumb = make_gradient_png(kThumbSide, kThumbSide);
-    rc = loomora_editor_add_image(e, image_json().c_str(), &image[0], image.size(), &image[0],
-                                  image.size(), &thumb[0], thumb.size(), &ids->image);
+    rc = loomora_editor_add_image(e, image_json().c_str(), &image[0], image.size(), &image[0], image.size(),
+                                  &thumb[0], thumb.size(), &ids->image);
     if (rc != 0)
         return rc;
 

@@ -17,8 +17,8 @@ namespace placement {
 
 namespace {
 
-// Unsigned integers of 32-bit limbs, least significant first: exact products for the Otsu
-// criterion, which can exceed 64 bits for a large image.
+// Unsigned integers of 32-bit limbs, least significant first: exact products for the Otsu criterion, which can
+// exceed 64 bits for a large image.
 typedef std::vector<std::uint32_t> Limbs;
 
 void trim(Limbs &value) {
@@ -79,11 +79,10 @@ PixelPoint point_of(VertexId id, std::uint64_t stride) {
     return p;
 }
 
-// Traces the outlines of a shape mask (1 for the shape, row-major, width by height pixels). A step
-// is made for every side between a shape pixel and a background pixel of the image; the sides on
-// the image border are not made, so a shape that meets the border gives open chains. Chains that
-// start at a corner no step enters are walked first; the closed loops come after. At a corner where
-// two shape pixels touch diagonally, the first unused step is taken.
+// Traces the outlines of a shape mask (1 for the shape, row-major, width by height pixels). A step is made for every
+// side between a shape pixel and a background pixel of the image; the sides on the image border are not made, so
+// a shape that meets the border gives open chains. Chains that start at a corner no step enters are walked first; the
+// closed loops come after. At a corner where two shape pixels touch diagonally, the first unused step is taken.
 std::vector<Outline> trace_shape(const std::vector<std::uint8_t> &shape, std::uint32_t width, std::uint32_t height) {
     const std::uint64_t stride = static_cast<std::uint64_t>(width) + 1u;
     std::vector<Step> steps;
@@ -276,9 +275,9 @@ void collect_extrema(const Outline &outline, std::vector<Candidate> &extrema) {
     }
 }
 
-// The order of the selection: the strongest first, then the reading order of the image (top row
-// first, then left column first), the raster order that the non-maximum suppression also uses for
-// its ties (research R3, R4). The layout y grows upwards, so the top row has the larger y_um.
+// The order of the selection: the strongest first, then the reading order of the image (top row first, then
+// left column first), the raster order that the non-maximum suppression also uses for its ties (research R3, R4).
+// The layout y grows upwards, so the top row has the larger y_um.
 bool ranks_before(const SingularPoint &a, const SingularPoint &b) {
     if (a.strength != b.strength)
         return a.strength > b.strength;
@@ -473,9 +472,8 @@ std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, 
     // The Sobel gradients of the blurred image (research R3, step 2).
     const Gradients gradients = sobel_gradients(gaussian_blur(raster.luma, width, height), width, height);
 
-    // The response R = 25 det - trace^2 on the edge pixels, 0 elsewhere (research R3, steps 1, 3
-    // and 4). The 5x5 window is clipped at the border of the image. Each gradient is at most 1020
-    // in absolute value, so the sums fit easily.
+    // The response R = 25 det - trace^2 on the edge pixels, 0 elsewhere (research R3, steps 1, 3 and 4). The 5x5 window
+    // is clipped at the border of the image. Each gradient is at most 1020 in absolute value, so the sums fit easily.
     std::vector<std::int64_t> response(count, 0);
     for (std::uint32_t y = 0; y < height; ++y) {
         const std::uint32_t y0 = y >= 2 ? y - 2 : 0;
@@ -546,9 +544,9 @@ std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &fr
 
 namespace {
 
-// The perimeter position of a corner on the image border: 0 at the top-left corner, width at the
-// top-right corner, width + height at the bottom-right corner, 2 * width + height at the
-// bottom-left corner, clockwise as seen on the image (y downwards).
+// The perimeter position of a corner on the image border: 0 at the top-left corner, width at the top-right corner,
+// width + height at the bottom-right corner, 2 * width + height at the bottom-left corner, clockwise as seen on the
+// image (y downwards).
 std::int64_t border_position(const PixelPoint &p, std::int64_t width, std::int64_t height) {
     if (p.y == 0)
         return p.x;
@@ -582,10 +580,9 @@ bool on_border(const PixelPoint &p, std::int64_t width, std::int64_t height) {
     return p.x == 0 || p.x == width || p.y == 0 || p.y == height;
 }
 
-// The closed loop of an open chain: the chain, then the walk along the image border from its last
-// corner back to its first corner. The walk is the shorter of the two (by its length in pixels);
-// when both are equal, the clockwise one. The corners strictly inside the walk are added; the first
-// corner closes the loop.
+// The closed loop of an open chain: the chain, then the walk along the image border from its last corner back to
+// its first corner. The walk is the shorter of the two (by its length in pixels); when both are equal, the clockwise
+// one. The corners strictly inside the walk are added; the first corner closes the loop.
 Outline close_on_border(const Outline &chain, std::int64_t width, std::int64_t height) {
     const std::int64_t perimeter = 2 * (width + height);
     const std::int64_t last = border_position(chain.points.back(), width, height);
@@ -605,10 +602,9 @@ Outline close_on_border(const Outline &chain, std::int64_t width, std::int64_t h
 
 } // namespace
 
-// The loops of the outline fill (FR-007a, FR-002b): a closed outline is kept as it is, and an open
-// chain whose two ends lie on the image border is closed along the border (close_on_border). The
-// chains that do not end on the border are left out. The singular points keep the outlines as they
-// are: the border corners never become singular points.
+// The loops of the outline fill (FR-007a, FR-002b): a closed outline is kept as it is, and an open chain whose two ends
+// lie on the image border is closed along the border (close_on_border). The chains that do not end on the border are
+// left out. The singular points keep the outlines as they are: the border corners never become singular points.
 std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, std::uint32_t width,
                                           std::uint32_t height) {
     const std::int64_t w = static_cast<std::int64_t>(width);
@@ -673,11 +669,10 @@ std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::i
 } // namespace placement
 } // namespace loomora
 
-// The default black-and-white threshold of an image (spec 008, FR-010, research R10): the Otsu
-// value of its 8-bit luminance histogram. The luminance is the one of the image adjustment
-// (image_ops.cpp, the grey image of the UI), so the default matches the grey image; a pixel with a
-// luminance at or above the threshold is white. Returns 0 for a NULL image or a size that is not
-// positive, and when the luminance cannot be allocated (no exception crosses C).
+// The default black-and-white threshold of an image (spec 008, FR-010, research R10): the Otsu value of its 8-bit
+// luminance histogram. The luminance is the one of the image adjustment (image_ops.cpp, the grey image of the UI),
+// so the default matches the grey image; a pixel with a luminance at or above the threshold is white. Returns 0 for
+// a NULL image or a size that is not positive, and when the luminance cannot be allocated (no exception crosses C).
 extern "C" uint32_t loomora_placement_default_threshold(const uint8_t *rgba, int32_t width, int32_t height) {
     if (rgba == nullptr || width < 1 || height < 1)
         return 0;

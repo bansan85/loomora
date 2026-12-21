@@ -32,24 +32,23 @@ extern "C" {
 /* Adjusts the colours of an image: width * height pixels at `rgba`, result into `out` (the same
    size: width * height * 4 bytes, which is the return value). The steps run in this order, each on
    the result of the previous one; a neutral value skips its step; alpha is never changed.
-     1. blur, 0 to 100 (below 0.01 = off): three passes, each a horizontal then a vertical box blur
-   of the red, green and blue channels, approximating a Gaussian of sigma = blur pixels. Each mean
-   is rounded half up, edge pixels repeated. Needs `scratch`: width * height * 4 bytes (otherwise
-   LOOMORA_ERR_CAPACITY when the result is written; unused, and may be NULL with scratch_cap 0, when
-   blur is off and in a length query).
+     1. blur, 0 to 100 (below 0.01 = off): three passes, each a horizontal then a vertical box blur of the
+        red, green and blue channels, approximating a Gaussian of sigma = blur pixels. Each mean is rounded
+        half up, edge pixels repeated. Needs `scratch`:
+        width * height * 4 bytes (otherwise LOOMORA_ERR_CAPACITY when the result is written; unused,
+        and may be NULL with scratch_cap 0, when blur is off and in a length query).
      2. LOOMORA_IMAGE_ADJ_GRAYSCALE: red = green = blue = (2126 r + 7152 g + 722 b + 5000) / 10000
         (integer division, the Rec. 709 luma).
-     3. brightness, -100 to 100 (0 = off), contrast, -100 to 100 (0 = off), gamma, 0.1 to 3 (1 =
-   off), applied as one table of 256 levels per channel, v in 0..255: v = v + brightness * 2.55;
-        clamp; v = f * (v - 128) + 128 with c = contrast * 2.55 and f = 259 (c + 255) / (255 (259 -
-   c)); clamp; v = 255 * (v / 255) ^ (1 / gamma); rounded to nearest, clamped. A gamma above 1
-   lightens the dark tones.
-     4. LOOMORA_IMAGE_ADJ_THRESHOLD, threshold 0 to 255: red = green = blue = 255 when the luma of
-   the pixel (as in step 2) is at least `threshold`, else 0.
+     3. brightness, -100 to 100 (0 = off), contrast, -100 to 100 (0 = off), gamma, 0.1 to 3 (1 = off),
+        applied as one table of 256 levels per channel, v in 0..255: v = v + brightness * 2.55;
+        clamp; v = f * (v - 128) + 128 with c = contrast * 2.55 and f = 259 (c + 255) / (255 (259 - c));
+        clamp; v = 255 * (v / 255) ^ (1 / gamma); rounded to nearest, clamped. A gamma above 1 lightens
+        the dark tones.
+     4. LOOMORA_IMAGE_ADJ_THRESHOLD, threshold 0 to 255: red = green = blue = 255 when the luma of the
+        pixel (as in step 2) is at least `threshold`, else 0.
      5. LOOMORA_IMAGE_ADJ_INVERT: each of red, green, blue becomes 255 minus its value.
-   The blur is exact integer arithmetic once its radii are known; the floating-point steps (the
-   radii of the blur, brightness, contrast, gamma) agree between platforms to one level of a
-   channel. */
+   The blur is exact integer arithmetic once its radii are known; the floating-point steps (the radii of the
+   blur, brightness, contrast, gamma) agree between platforms to one level of a channel. */
 LOOMORA_API int64_t loomora_image_adjust(const uint8_t *rgba, int32_t width, int32_t height,
                                          double brightness, double contrast, double gamma,
                                          double blur, int32_t threshold, uint32_t flags,
@@ -79,15 +78,14 @@ LOOMORA_API int64_t loomora_image_crop_rotate(const uint8_t *rgba, int32_t width
                                               int32_t crop_height, int32_t *out_width,
                                               int32_t *out_height, uint8_t *out, size_t cap);
 
-/* Scales an image down to fit in max_side x max_side pixels (max_side 1 to 4096), keeping the
-   aspect ratio: when the longest side is above max_side it becomes max_side and the other one (side
-   * max_side + longest / 2) / longest, at least 1 (integer division); an image that already fits is
-   copied unchanged (never enlarged). Each pixel of the result is the average of the source pixels
-   its area covers (the source columns x * width / out_width up to ceil((x + 1) * width /
+/* Scales an image down to fit in max_side x max_side pixels (max_side 1 to 4096), keeping the aspect
+   ratio: when the longest side is above max_side it becomes max_side and the other one
+   (side * max_side + longest / 2) / longest, at least 1 (integer division); an image that already
+   fits is copied unchanged (never enlarged). Each pixel of the result is the average of the source
+   pixels its area covers (the source columns x * width / out_width up to ceil((x + 1) * width /
    out_width), the same for rows), weighted by alpha for the colour channels, so a transparent
    pixel does not darken its neighbours; integer arithmetic only. The size of the result is written
-   as for loomora_image_crop_rotate. The thumbnail of an image is loomora_image_thumbnail(..., 256).
- */
+   as for loomora_image_crop_rotate. The thumbnail of an image is loomora_image_thumbnail(..., 256). */
 LOOMORA_API int64_t loomora_image_thumbnail(const uint8_t *rgba, int32_t width, int32_t height,
                                             int32_t max_side, int32_t *out_width,
                                             int32_t *out_height, uint8_t *out, size_t cap);
@@ -100,14 +98,13 @@ LOOMORA_API int64_t loomora_image_thumbnail(const uint8_t *rgba, int32_t width, 
 #define LOOMORA_IMAGE_MODE_COLOR 2
 
 /* Detects the type of an image and the computation mode to suggest, writing them to *type and *mode
-   (each may be NULL). Only the pixels with an alpha of at least 128 count (the others are
-   background); an image with none is solid shapes in gray. A pixel's colour is its 24-bit RGB
-   value. The type is solid shapes when the 8 most frequent colours cover at least 95 % of the
-   counted pixels (a solid shape uses few colours, a photograph many), photograph otherwise. The
-   mode is color when more than 5 % of the counted pixels have a spread (largest minus smallest
-   channel) above 32, gray otherwise. Returns 0, LOOMORA_ERR_INVALID (NULL rgba, a dimension out of
-   range) or LOOMORA_ERR_NO_MEMORY (the 64 MiB colour table cannot be allocated; *type and *mode are
-   then left unchanged). */
+   (each may be NULL). Only the pixels with an alpha of at least 128 count (the others are background);
+   an image with none is solid shapes in gray. A pixel's colour is its 24-bit RGB value. The type is
+   solid shapes when the 8 most frequent colours cover at least 95 % of the counted pixels (a solid shape
+   uses few colours, a photograph many), photograph otherwise. The mode is color when more than 5 % of the
+   counted pixels have a spread (largest minus smallest channel) above 32, gray otherwise. Returns 0,
+   LOOMORA_ERR_INVALID (NULL rgba, a dimension out of range) or LOOMORA_ERR_NO_MEMORY (the 64 MiB colour
+   table cannot be allocated; *type and *mode are then left unchanged). */
 LOOMORA_API int32_t loomora_image_detect(const uint8_t *rgba, int32_t width, int32_t height,
                                          int32_t *type, int32_t *mode);
 

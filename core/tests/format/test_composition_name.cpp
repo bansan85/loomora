@@ -20,9 +20,8 @@
 
 namespace {
 
-// The geometry and the adjustments of a complete composition, as the valid composition of
-// test_jobs.cpp, and a fill of the outline (a complete composition holds its fill, spec 011,
-// section H). The image is 64 x 64 px.
+// The geometry and the adjustments of a complete composition, as the valid composition of test_jobs.cpp, and a fill
+// of the outline (a complete composition holds its fill, spec 011, section H). The image is 64 x 64 px.
 const char kGeometry[] =
     "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
     "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
@@ -32,8 +31,7 @@ const char kAdjustments[] =
     "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
 const char kFill[] = "\"fill\":{\"placement\":\"outline\",\"count\":200,\"seed\":\"0123456789abcdef\"}";
 
-// A project of basic_project: one 500 mm support with its layout "Circle 200", and a 64 x 64 px
-// image.
+// A project of basic_project: one 500 mm support with its layout "Circle 200", and a 64 x 64 px image.
 struct Project {
     loomora_editor *editor;
     uint32_t frame;
@@ -47,8 +45,7 @@ struct Project {
     }
     ~Project() { loomora_editor_close(editor); }
 
-    // A complete composition named by the JSON string `name_json`, over the support, the layout and
-    // the image.
+    // A complete composition named by the JSON string `name_json`, over the support, the layout and the image.
     std::string composition(const std::string &name_json) const {
         return "{\"name\":" + name_json + ",\"frame\":" + basic_project::num(frame) +
                ",\"layout\":" + basic_project::num(layout) + ",\"image\":" + basic_project::num(image) + "," +

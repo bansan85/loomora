@@ -386,12 +386,10 @@ std::uint32_t ProjectEditor::add_image(const model::Image &image, const ByteSpan
     const std::string entry = image_entry(img.id);
 
     if (!source.present())
-        invalid_item("schema.missing", entry, kItemImage, img.id,
-                     "a full project keeps the source image");
+        invalid_item("schema.missing", entry, kItemImage, img.id, "a full project keeps the source image");
     const ImageFormat fmt = detect_image_format(source.data, source.len);
     if (fmt == kImageUnknown)
-        invalid_item("schema.value", entry, kItemImage, img.id,
-                     "the source is not a PNG, JPEG or WebP image");
+        invalid_item("schema.value", entry, kItemImage, img.id, "the source is not a PNG, JPEG or WebP image");
     staged.source.bytes = strip_image_metadata(source.data, source.len, fmt);
     staged.source_ext = fmt == kImageJpeg ? "jpg" : image_format_name(fmt);
     if (target.present())
@@ -1118,8 +1116,7 @@ void ProjectEditor::replace_image(std::uint32_t id, const std::string &json, con
     if (source.present()) {
         const ImageFormat fmt = detect_image_format(source.data, source.len);
         if (fmt == kImageUnknown)
-            invalid_item("schema.value", entry, kItemImage, id,
-                         "the source is not a PNG, JPEG or WebP image");
+            invalid_item("schema.value", entry, kItemImage, id, "the source is not a PNG, JPEG or WebP image");
         nsource = strip_image_metadata(source.data, source.len, fmt);
         next = fmt == kImageJpeg ? "jpg" : image_format_name(fmt);
         if (!blob_equals(si.source, nsource) || next != si.source_ext) {

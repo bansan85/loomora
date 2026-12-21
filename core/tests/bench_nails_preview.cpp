@@ -95,8 +95,8 @@ int main() {
 #else
     std::printf("build: NOT optimised (NDEBUG not defined): the timings are not meaningful\n");
 #endif
-    std::printf("image %d x %d pixels, preview %d pixels a side, %d runs per step\n", kSourceSide,
-                kSourceSide, kPreviewSide, kRuns);
+    std::printf("image %d x %d pixels, preview %d pixels a side, %d runs per step\n", kSourceSide, kSourceSide,
+                kPreviewSide, kRuns);
 
     const std::vector<uint8_t> source = make_source();
     const std::size_t preview_bytes = static_cast<std::size_t>(kPreviewSide) * kPreviewSide * 4;

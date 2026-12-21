@@ -129,8 +129,8 @@ int32_t build_editor(const Variant &v, loomora_editor **out, Built *b) {
         const path_reference::Bytes thumb =
             path_reference::make_gradient_png(path_reference::kThumbSide, path_reference::kThumbSide);
         rc = loomora_editor_add_image(e, image_json(v).c_str(), &image[0], image.size(),
-                                      v.target ? &image[0] : nullptr, v.target ? image.size() : 0,
-                                      &thumb[0], thumb.size(), &b->ids.image);
+                                      v.target ? &image[0] : nullptr, v.target ? image.size() : 0, &thumb[0],
+                                      thumb.size(), &b->ids.image);
     }
     for (unsigned i = 0; rc == 0 && i < v.spools; ++i) {
         std::uint32_t id = 0;

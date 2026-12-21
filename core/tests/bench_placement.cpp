@@ -1,27 +1,25 @@
-// Benchmark of the placement (spec 005, T066; quickstart.md; SC-004 and SC-005). It is not a test:
-// the optional target loomora_bench_placement builds it (core/tests/CMakeLists.txt,
-// EXCLUDE_FROM_ALL), and ctest does not run it. Usage: loomora_bench_placement [count], the number
-// of nails of the large scenario (5 to 100000, default 100000). Time it in Release only.
+// Benchmark of the placement (spec 005, T066; quickstart.md; SC-004 and SC-005). It is not a test: the
+// optional target loomora_bench_placement builds it (core/tests/CMakeLists.txt, EXCLUDE_FROM_ALL), and
+// ctest does not run it. Usage: loomora_bench_placement [count], the number of nails of the large scenario
+// (5 to 100000, default 100000). Time it in Release only.
 //
 // The seven methods (outline, edge with Canny, density with blue noise, Poisson disk and Voronoi
-// halftoning, mesh with the adaptive grid and with the Delaunay triangulation) run in two
-// scenarios:
-//   large: count nails on a 3,000 mm square support, minimum distance 0.1 mm. The outline of that
-//   support
+// halftoning, mesh with the adaptive grid and with the Delaunay triangulation) run in two scenarios:
+//   large: count nails on a 3,000 mm square support, minimum distance 0.1 mm. The outline of that support
 //          is 12,000 mm long, so the outline can reach 100,000 nails; a 300 mm support could not
-//          (1,200 mm / 0.1 mm is 12,000 nails at most). The mesh spacing is 9 mm, so the count cap
-//          of research R8 acts on the mesh.
+//          (1,200 mm / 0.1 mm is 12,000 nails at most). The mesh spacing is 9 mm, so the count cap of
+//          research R8 acts on the mesh.
 //   small: 200 nails on a 300 mm square support, minimum distance 2 mm: the case of SC-004.
-// Both use the same synthetic image of 1,000 by 1,000 pixels: a black and white checkerboard of 40
-// pixel squares (every boundary is a strong edge, so the Canny thresholds of the benchmark find
-// edges), with a diagonal ramp inside a disc (so the density field varies). The edge and outline
-// methods place nails on the outer contour, the density and mesh methods in the interior only
-// (data-model.md section 1).
+// Both use the same synthetic image of 1,000 by 1,000 pixels: a black and white checkerboard of 40 pixel
+// squares (every boundary is a strong edge, so the Canny thresholds of the benchmark find edges), with a
+// diagonal ramp inside a disc (so the density field varies). The edge and outline methods
+// place nails on the outer contour, the density and mesh methods in the interior only (data-model.md
+// section 1).
 //
-// Stop latency (SC-005): a run of the large scenario is asked to stop 0.2 s after its start, from
-// another thread. The latency is the time from that request to the return of place(), which must
-// hold no nail. Max gap: the longest time between two calls of the progress callback, the start and
-// the end of the run included. It is the longest time the run goes without answering its caller.
+// Stop latency (SC-005): a run of the large scenario is asked to stop 0.2 s after its start, from another
+// thread. The latency is the time from that request to the return of place(), which must hold no nail.
+// Max gap: the longest time between two calls of the progress callback, the start and the end of the run
+// included. It is the longest time the run goes without answering its caller.
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -87,8 +85,7 @@ std::string number(double value) {
     return std::string(buffer);
 }
 
-// The synthetic image: a black and white checkerboard of 40 pixel squares, with a diagonal ramp
-// inside a disc.
+// The synthetic image: a black and white checkerboard of 40 pixel squares, with a diagonal ramp inside a disc.
 placement::Raster make_image() {
     placement::Raster image;
     image.width = kImageSide;
@@ -101,8 +98,7 @@ placement::Raster make_image() {
             const std::int64_t dy = static_cast<std::int64_t>(y) - 500;
             if (dx * dx + dy * dy < 300 * 300)
                 value = (x + y) * 255 / (2 * (kImageSide - 1));
-            image.luma[static_cast<std::size_t>(y) * kImageSide + x] =
-                static_cast<std::uint8_t>(value);
+            image.luma[static_cast<std::size_t>(y) * kImageSide + x] = static_cast<std::uint8_t>(value);
         }
     }
     return image;
@@ -118,8 +114,7 @@ std::string params_json(const Method &method, std::uint32_t count, double distan
     json += method.interior ? ",\"targets\":{\"outer\":false,\"exclusions\":false,\"interior\":true}"
                             : ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
     if (kind == "edge") {
-        // The benchmark image is a checkerboard of squares: a Solid shapes image (spec 008,
-        // FR-002).
+        // The benchmark image is a checkerboard of squares: a Solid shapes image (spec 008, FR-002).
         json += ",\"image_type\":\"solid_shapes\"";
         json += std::string(",\"edge\":{\"detector\":\"") + method.sub +
                 "\",\"low_threshold\":50,\"high_threshold\":150}";
@@ -135,10 +130,9 @@ std::string params_json(const Method &method, std::uint32_t count, double distan
     return json;
 }
 
-// The frame of a scenario: a square support centred on the origin, with the image for every method
-// but the outline (which takes none, as the UI does).
-placement::Geometry geometry_of(const Method &method, double side_mm,
-                                const placement::Raster &image) {
+// The frame of a scenario: a square support centred on the origin, with the image for every method but the
+// outline (which takes none, as the UI does).
+placement::Geometry geometry_of(const Method &method, double side_mm, const placement::Raster &image) {
     placement::Geometry geometry = placement::Geometry();
     geometry.width_mm = side_mm;
     geometry.height_mm = side_mm;
@@ -278,10 +272,10 @@ bool run_stops(std::uint32_t count, const placement::Raster &image, double &wors
     return ok;
 }
 
-// Runs the seven methods of the small scenario (SC-004). Returns false when a method takes more
-// than kSc004LimitS; worst_s is the longest time. A method that places fewer than kSmallCount nails
-// is printed in the table (its reason says why: the count cap, the minimum distance or the image)
-// and sets short_count; that is not a timing failure.
+// Runs the seven methods of the small scenario (SC-004). Returns false when a method takes more than
+// kSc004LimitS; worst_s is the longest time. A method that places fewer than kSmallCount nails is printed
+// in the table (its reason says why: the count cap, the minimum distance or the image) and sets
+// short_count; that is not a timing failure.
 bool run_small(const placement::Raster &image, double &worst_s, bool &short_count) {
     std::printf("\nsmall scenario (SC-004): %u nails, support %.0f x %.0f mm, minimum distance %.1f mm, "
                 "mesh spacing %.1f mm\n",

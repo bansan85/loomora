@@ -56,8 +56,8 @@ std::string mesh(const std::string &method, const std::string &spacing) {
     return "{\"method\":\"" + method + "\",\"grid_spacing_mm\":" + spacing + "}";
 }
 
-// A valid compute_nails block with the layout parameters of data-model.md section 2, for
-// `placement`. The outline has no image; the other placements have the image with id 3.
+// A valid compute_nails block with the layout parameters of data-model.md section 2, for `placement`.
+// The outline has no image; the other placements have the image with id 3.
 Members valid(const std::string &placement) {
     Members m;
     m["frame"] = "1";
@@ -435,8 +435,7 @@ TEST_CASE("params: edge.black_white_threshold is read when present, and absent m
     CHECK(high.has_black_white_threshold);
     CHECK(high.black_white_threshold == 255u);
 
-    // An older file has no member: the automatic threshold of the image is used (computed by the
-    // core).
+    // An older file has no member: the automatic threshold of the image is used (computed by the core).
     m["edge"] = edge("canny", "50", "150");
     const Params absent = accepted(text_of(m));
     CHECK_FALSE(absent.has_black_white_threshold);
@@ -450,9 +449,8 @@ TEST_CASE("params: edge.black_white_threshold outside 0 to 255 is refused", "[pl
     refused(text_of(m), "edge.black_white_threshold");
 }
 
-TEST_CASE(
-    "params: image_type is required for edge and is solid_shapes or photograph (spec 008, FR-002)",
-    "[placement][params]") {
+TEST_CASE("params: image_type is required for edge and is solid_shapes or photograph (spec 008, FR-002)",
+          "[placement][params]") {
     Members m = valid("edge");
     m.erase("image_type");
     refused(text_of(m), "image_type");
@@ -468,9 +466,8 @@ TEST_CASE(
     CHECK(accepted(text_of(m)).image_type == kPhotograph);
 }
 
-TEST_CASE(
-    "params: image_type is not needed by outline, density or mesh, and is checked when present",
-    "[placement][params]") {
+TEST_CASE("params: image_type is not needed by outline, density or mesh, and is checked when present",
+          "[placement][params]") {
     accepted(text_of(valid("outline")));
     accepted(text_of(valid("density")));
     accepted(text_of(valid("mesh")));
@@ -584,9 +581,8 @@ std::string outline_params(uint32_t frame, uint32_t layout, const std::string &o
     return text_of(m);
 }
 
-// Runs the outline placement of `params` on `editor`, with no image: the square of 200 mm of
-// test_c_api.cpp, from -100 to 100 mm on both axes. Returns the nails of the result; the run must
-// succeed.
+// Runs the outline placement of `params` on `editor`, with no image: the square of 200 mm of test_c_api.cpp, from
+// -100 to 100 mm on both axes. Returns the nails of the result; the run must succeed.
 std::vector<loomora_nail> run_outline(const loomora_editor *editor, const std::string &params) {
     std::vector<loomora_point> outline;
     const double corners[4][2] = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
@@ -681,9 +677,8 @@ std::string mesh_contours(const std::string &method, const std::string &spacing,
 
 } // namespace
 
-// mesh.contours (ADR 0036, owner decision): an optional boolean of the mesh object. Absent on a
-// solid shape image means yes; absent on a photograph, or with no image type, means no and is never
-// refused. yes on a photograph is refused.
+// mesh.contours (ADR 0036, owner decision): an optional boolean of the mesh object. Absent on a solid shape image means
+// yes; absent on a photograph, or with no image type, means no and is never refused. yes on a photograph is refused.
 TEST_CASE("params: mesh.contours is an optional boolean, absent on a solid shape means yes",
           "[placement][params][contours]") {
     Members m = valid("mesh");

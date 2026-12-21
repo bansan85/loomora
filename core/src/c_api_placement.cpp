@@ -129,8 +129,8 @@ bool params_of(const char *params_json, lp::Params &params) {
     return true;
 }
 
-// The image rule (data-model.md section 1): edge, density and a mesh with contours need an image
-// (lp::needs_image). Shared by run and check.
+// The image rule (data-model.md section 1): edge, density and a mesh with contours need an image (lp::needs_image).
+// Shared by run and check.
 void image_rule(const lp::Params &params, bool has_image) {
     if (lp::needs_image(params) && !has_image)
         refuse("image", "is required for edge, density and mesh");
@@ -452,17 +452,15 @@ loomora_placement *motif_handle(const std::vector<lp::Nail> &nails, const std::v
     return handle.release();
 }
 
-// The count of strings of the motif that the engine would refuse (FR-002, FR-020), before any run.
-// The candidate strings are the edges of the placement for hatching and polygonal_patterns and the
-// Delaunay mesh of the nails for triangulation. The table of admissible pairs is built on the nails
-// with the nail diameter of the request (0 when absent) and the spool string diameter (0 when
-// absent), in steps, and `progress` is called after each step (done and total are unordered nail
-// pairs). Sets `cancelled` and returns 0 when the callback returns non-zero. A layout of more than
-// kRefusedCountMaxNails nails is counted without the table: the strings shorter than the minimum
-// distance. The placement is the one of the image as a whole. The region of a string rule is one
-// outline with its holes, so the strings are counted on the placed nails and edges that each
-// component of the image holds (the vector run reads the strings the same way), and the counts are
-// added.
+// The count of strings of the motif that the engine would refuse (FR-002, FR-020), before any run. The candidate
+// strings are the edges of the placement for hatching and polygonal_patterns and the Delaunay mesh of the nails
+// for triangulation. The table of admissible pairs is built on the nails with the nail diameter of the request
+// (0 when absent) and the spool string diameter (0 when absent), in steps, and `progress` is called after each step
+// (done and total are unordered nail pairs). Sets `cancelled` and returns 0 when the callback returns non-zero.
+// A layout of more than kRefusedCountMaxNails nails is counted without the table: the strings shorter than the
+// minimum distance. The placement is the one of the image as a whole. The region of a string rule is one outline
+// with its holes, so the strings are counted on the placed nails and edges that each component of the image holds
+// (the vector run reads the strings the same way), and the counts are added.
 size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::Motif &motif,
                                 const lp::MotifPlacement &placed, const MotifRequest &request,
                                 std::int64_t min_distance_um, loomora_progress_fn progress, void *user,
@@ -516,12 +514,11 @@ size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::M
     return lpath::refused_strings(candidates, rules);
 }
 
-// The count of strings that the engine would refuse on the placement of a whole image. The nails of
-// the placement are shared among the components (solid shapes) of the image: a nail belongs to the
-// first component that holds it (inside its outer ring or within 1 um of it, and outside its
-// holes), and an edge belongs to the component of its first end. The count is the sum over the
-// components of count_refused_strings_in. A candidate nail that no component holds is in none of
-// them. Sets `cancelled` and returns 0 when the progress callback returns non-zero.
+// The count of strings that the engine would refuse on the placement of a whole image. The nails of the placement are
+// shared among the components (solid shapes) of the image: a nail belongs to the first component that holds it (inside
+// its outer ring or within 1 um of it, and outside its holes), and an edge belongs to the component of its first end.
+// The count is the sum over the components of count_refused_strings_in. A candidate nail that no component holds is in
+// none of them. Sets `cancelled` and returns 0 when the progress callback returns non-zero.
 size_t count_refused_strings(const std::vector<lpath::VectorShape> &components, const lp::Motif &motif,
                              const lp::MotifPlacement &placed, const MotifRequest &request,
                              std::int64_t min_distance_um, loomora_progress_fn progress, void *user,
@@ -572,29 +569,25 @@ lpath::TracedImage traced_image_of(const loomora_placement_input &in) {
         std::memcpy(&luma[(h - 1 - y) * w], in.gray + y * w, w);
     const std::int64_t width_um = lpath::mm_to_um(in.width_mm);
     const std::int64_t height_um = lpath::mm_to_um(in.height_mm);
-    return lpath::trace_image(luma, in.gray_width, in.gray_height, width_um, height_um,
-                              -(width_um / 2), -(height_um / 2));
+    return lpath::trace_image(luma, in.gray_width, in.gray_height, width_um, height_um, -(width_um / 2),
+                                -(height_um / 2));
 }
 
-// The corners of a traced image as corner points of the layout: those of the outer rings, then
-// those of the holes.
+// The corners of a traced image as corner points of the layout: those of the outer rings, then those of the holes.
 std::vector<lp::CornerPoint> corner_points_of(const lpath::TracedImage &image) {
     std::vector<lp::CornerPoint> points;
     for (size_t k = 0; k < image.outer_corners.size(); ++k) {
-        const lp::CornerPoint p = {image.outer_corners[k].x, image.outer_corners[k].y,
-                                   lp::ContourSide::kOuter};
+        const lp::CornerPoint p = {image.outer_corners[k].x, image.outer_corners[k].y, lp::ContourSide::kOuter};
         points.push_back(p);
     }
     for (size_t k = 0; k < image.hole_corners.size(); ++k) {
-        const lp::CornerPoint p = {image.hole_corners[k].x, image.hole_corners[k].y,
-                                   lp::ContourSide::kHole};
+        const lp::CornerPoint p = {image.hole_corners[k].x, image.hole_corners[k].y, lp::ContourSide::kHole};
         points.push_back(p);
     }
     return points;
 }
 
-// The one outline of the input (the holes as exclusions) as a component of an image, in
-// micrometres.
+// The one outline of the input (the holes as exclusions) as a component of an image, in micrometres.
 lpath::VectorShape outline_shape_of(const lp::Geometry &geometry) {
     lpath::VectorShape shape;
     for (size_t i = 0; i < geometry.outline.size(); ++i) {
@@ -613,10 +606,10 @@ lpath::VectorShape outline_shape_of(const lp::Geometry &geometry) {
     return shape;
 }
 
-// The checks of a motif request that need no nail, in the order of FR-020: the image is not a
-// photograph, the parameter checks of parse_motif, then V1 when the spool string diameter is given,
-// then V2. Returns false with the refusal set at the first one that fails. Shared by
-// loomora_placement_run and loomora_placement_validate, so both give the same reason.
+// The checks of a motif request that need no nail, in the order of FR-020: the image is not a photograph, the
+// parameter checks of parse_motif, then V1 when the spool string diameter is given, then V2. Returns false with the
+// refusal set at the first one that fails. Shared by loomora_placement_run and loomora_placement_validate, so both
+// give the same reason.
 bool check_motif_request(const MotifRequest &request, lp::Motif &motif, lp::Refusal &refusal) {
     if (request.photograph) {
         refusal.code = lp::RefusalCode::kNotSolidShapes;
@@ -631,10 +624,9 @@ bool check_motif_request(const MotifRequest &request, lp::Motif &motif, lp::Refu
     return lp::check_min_distance(motif, lp::round_to_um(request.min_distance_mm), refusal);
 }
 
-// The member that a refusal of check_motif_request is about, for the `field` of validate and check:
-// image_type for a photograph, the member that the reason starts with ("hatching.step_mm (0.5 mm)
-// is outside ..."), and motif when the reason starts with the word "the" (the motif is not a JSON
-// object).
+// The member that a refusal of check_motif_request is about, for the `field` of validate and check: image_type for a
+// photograph, the member that the reason starts with ("hatching.step_mm (0.5 mm) is outside ..."), and motif when the
+// reason starts with the word "the" (the motif is not a JSON object).
 std::string motif_refusal_field(const lp::Refusal &refusal) {
     if (refusal.code == lp::RefusalCode::kNotSolidShapes)
         return "image_type";
@@ -642,19 +634,17 @@ std::string motif_refusal_field(const lp::Refusal &refusal) {
     return word == "the" ? std::string("motif") : word;
 }
 
-// Answers a motif request (the method `motif` of loomora_placement_run), after the checks of FR-020
-// in this order: the image is not a photograph, the parameter checks of parse_motif, V1 when the
-// spool string diameter is given, V2, V4 with its detail (both inside place_motif, which places the
-// nails), then V3 with the cap of the layout's max_nails. The first refusal is the answer. Returns
-// 0 with a handle in *out, or LOOMORA_ERR_CANCELLED. The placement is made on the image as a whole:
-// the solid shapes of the gray raster, traced as the vector run does, when the input has one, and
-// the one outline of the input (the holes as exclusions) otherwise. One bounding box, one hatching
-// family or lattice and one triangulation cover all the shapes, and the nails are one list. An
-// image that holds no solid shape is refused with no_solid_shape. The sharp corners of the outlines
-// of the traced image get one corner nail each (boundary on an outer ring, exclusion_boundary on a
-// hole), kept by keep_corners. The corner nails count in nail_count and in the cap of V3. Without a
-// gray raster the outline has no traced corner, so there is none. Throws the refusal of a member of
-// the geometry (the rules of loomora_placement_run).
+// Answers a motif request (the method `motif` of loomora_placement_run), after the checks of FR-020 in this
+// order: the image is not a photograph, the parameter checks of parse_motif, V1 when the spool string diameter
+// is given, V2, V4 with its detail (both inside place_motif, which places the nails), then V3 with the cap of the
+// layout's max_nails. The first refusal is the answer. Returns 0 with a handle in *out, or LOOMORA_ERR_CANCELLED.
+// The placement is made on the image as a whole: the solid shapes of the gray raster, traced as the vector run does,
+// when the input has one, and the one outline of the input (the holes as exclusions) otherwise. One bounding box, one
+// hatching family or lattice and one triangulation cover all the shapes, and the nails are one list. An image that holds
+// no solid shape is refused with no_solid_shape. The sharp corners of the outlines of the traced image get one corner
+// nail each (boundary on an outer ring, exclusion_boundary on a hole), kept by keep_corners. The corner nails count in
+// nail_count and in the cap of V3. Without a gray raster the outline has no traced corner, so there is none.
+// Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
 int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in, loomora_progress_fn progress,
                   void *user, loomora_placement **out) {
     const lp::Geometry geometry = geometry_of(in);
@@ -675,8 +665,8 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
             refusal.reason = "no solid shape lies in the image";
             accepted = false;
         } else {
-            accepted = lp::place_motif(lpath::solid_image_of(image.shapes), motif, min_distance_um,
-                                       placement, refusal);
+            accepted = lp::place_motif(lpath::solid_image_of(image.shapes), motif, min_distance_um, placement,
+                                       refusal);
         }
     }
 
@@ -696,8 +686,8 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
     }
 
     bool cancelled = false;
-    const size_t refused = count_refused_strings(image.shapes, motif, placement, request,
-                                                 min_distance_um, progress, user, cancelled);
+    const size_t refused =
+        count_refused_strings(image.shapes, motif, placement, request, min_distance_um, progress, user, cancelled);
     if (cancelled)
         return LOOMORA_ERR_CANCELLED;
     *out = motif_handle(placement.nails, corners, request.nail_diameter_mm,
@@ -762,8 +752,8 @@ loomora_placement *new_placement_handle(const lp::Result &result, double diamete
 
 extern "C" {
 
-int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_image,
-                                char *field, size_t field_cap, char *message, size_t message_cap) {
+int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_image, char *field,
+                                size_t field_cap, char *message, size_t message_cap) {
     if (LOOMORA_UNLIKELY(e == NULL || params_json == NULL))
         return LOOMORA_ERR_INVALID;
     try {
@@ -902,10 +892,9 @@ int64_t loomora_placement_report(const loomora_placement *p, char *buf, size_t c
 
 void loomora_placement_free(loomora_placement *p) { delete p; }
 
-// The fill check of the nails wizard (spec 011, Q10, tasks.md section G): the rule of
-// placement/fill_rules.hpp for the names of an image type and a fill. The reason is written only on
-// a refusal, truncated to reason_size and NUL-terminated. Allocates nothing, so no exception can
-// leave it.
+// The fill check of the nails wizard (spec 011, Q10, tasks.md section G): the rule of placement/fill_rules.hpp for the
+// names of an image type and a fill. The reason is written only on a refusal, truncated to reason_size and
+// NUL-terminated. Allocates nothing, so no exception can leave it.
 int loomora_fill_check(const char *image_type, const char *fill, char *reason, size_t reason_size) {
     if (image_type == NULL || fill == NULL || reason == NULL)
         return -1;

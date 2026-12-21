@@ -79,8 +79,7 @@ TEST_CASE("path canvas: box resampling of a 2 by 2 raster to 1 by 1", "[path]") 
     REQUIRE(target[0] == 100);
 }
 
-TEST_CASE("path canvas: the window of an image has the frame's proportions, centred on the image",
-          "[path]") {
+TEST_CASE("path canvas: the window of an image has the frame's proportions, centred on the image", "[path]") {
     // A square frame on a portrait image of 480 by 719 pixels: the largest square, centred vertically
     // (y = (719 - 480) / 2 = 119).
     lp::ImageWindow win = lp::frame_window(480, 719, 200000, 200000);

@@ -650,9 +650,8 @@ TEST_CASE("test_motif_is_deterministic", "[placement][motif]") {
 
 // ---- An image of several outer rings is placed as a whole (R-03, R-07) ----
 
-// Two 20 mm squares, one at the origin and one at (30, 30), in mm: the image two_squares of the
-// reference vectors. Its bounding box over both outer rings is [0, 50] by [0, 50], so its centre is
-// (25, 25).
+// Two 20 mm squares, one at the origin and one at (30, 30), in mm: the image two_squares of the reference vectors.
+// Its bounding box over both outer rings is [0, 50] by [0, 50], so its centre is (25, 25).
 placement::SolidShape two_squares() {
     placement::SolidShape shape;
     shape.outers.push_back(rectangle(0.0, 0.0, 20.0, 20.0));

@@ -149,10 +149,9 @@ TEST_CASE("a white image at 100 % gives reason no_detail", "[density-run][placem
     REQUIRE(r.report.reason == placement::kNoDetail);
 }
 
-TEST_CASE("a flat grey image gives reason no_detail, and the nails are placed",
-          "[density-run][placement]") {
-    // Edge case of spec 005 (research R7): a 64 by 64 image of one grey level has no variation, so
-    // the reason is no_detail; the nails are still placed, spread at the minimum distance.
+TEST_CASE("a flat grey image gives reason no_detail, and the nails are placed", "[density-run][placement]") {
+    // Edge case of spec 005 (research R7): a 64 by 64 image of one grey level has no variation, so the reason
+    // is no_detail; the nails are still placed, spread at the minimum distance.
     Params p = density_params();
     p.density_percent = 100.0;
     const placement::Result r = placement::place(p, flat_geometry(128), NULL, NULL);
@@ -199,8 +198,7 @@ TEST_CASE("no selected nailing area gives reason no_nailing_area", "[density-run
 }
 
 TEST_CASE("an interior covered by its exclusion zones gives reason no_room", "[density-run][placement]") {
-    // Black left half, white right half: a flat image would give no_detail first (the edge case of
-    // R7).
+    // Black left half, white right half: a flat image would give no_detail first (the edge case of R7).
     Geometry g = flat_geometry(0);
     for (std::uint32_t row = 0; row < 64; ++row)
         for (std::uint32_t column = 32; column < 64; ++column)
@@ -256,10 +254,9 @@ TEST_CASE("a cancel of the Voronoi method is seen inside its first Lloyd step",
 
 TEST_CASE("the composition offset shifts the density nails by minus the offset",
           "[density-run][placement][composition]") {
-    // An image dark on its left half and white on its right half, at density 100 %: the nails lie
-    // on the dark half. The offset (10, -5) mm moves the outline, the exclusions and the mapping of
-    // the image by (-10, 5) mm, so every nail of the run with the offset is the nail of the run
-    // without it, shifted by (-10, 5) mm.
+    // An image dark on its left half and white on its right half, at density 100 %: the nails lie on the dark half.
+    // The offset (10, -5) mm moves the outline, the exclusions and the mapping of the image by (-10, 5) mm, so
+    // every nail of the run with the offset is the nail of the run without it, shifted by (-10, 5) mm.
     Geometry g = flat_geometry(0);
     for (std::uint32_t row = 0; row < 64; ++row)
         for (std::uint32_t column = 32; column < 64; ++column)
@@ -291,8 +288,7 @@ TEST_CASE("the composition offset shifts the density nails by minus the offset",
 
 namespace {
 
-// A 100 mm square support over a 64 by 64 image whose left half is black and whose right half is
-// white.
+// A 100 mm square support over a 64 by 64 image whose left half is black and whose right half is white.
 Geometry two_halves_geometry() {
     Geometry g = flat_geometry(255);
     for (std::uint32_t row = 0; row < 64; ++row)
@@ -344,8 +340,7 @@ TEST_CASE("at density 0 % the Poisson disk nails ignore the image", "[density-ru
 
 TEST_CASE("the Poisson disk nails of a density run cover the four quarters of the frame",
           "[density-run][placement]") {
-    // A flat grey image: the nails spread over the whole support, not over one cluster around their
-    // first nail.
+    // A flat grey image: the nails spread over the whole support, not over one cluster around their first nail.
     Params p = density_params();
     p.targets.outer = false;
     p.density_method = placement::kPoissonDiskSampling;

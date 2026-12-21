@@ -1,10 +1,9 @@
-// Edge placement (spec 005, T053; research R6; data-model.md sections 1 and 4). The integer
-// pipeline of edges.hpp (Gaussian, Sobel, Canny) against the reference values of
-// core/tests/vectors-005.json (sections gaussian, sobel and canny), the outline weight and the
-// quantile positions of outline.hpp against section outline_quantile, and the edge placement run
-// through place(): reason no_edge on an image without edges, the thresholds unused by Sobel, no
-// outline mass (SC-007), the minimum distance (FR-006) and the exclusion zones (SC-002). The
-// refusal of a high threshold below the low one is in test_params.cpp.
+// Edge placement (spec 005, T053; research R6; data-model.md sections 1 and 4). The integer pipeline of
+// edges.hpp (Gaussian, Sobel, Canny) against the reference values of core/tests/vectors-005.json (sections
+// gaussian, sobel and canny), the outline weight and the quantile positions of outline.hpp against section
+// outline_quantile, and the edge placement run through place(): reason no_edge on an image without edges,
+// the thresholds unused by Sobel, no outline mass (SC-007), the minimum distance (FR-006) and
+// the exclusion zones (SC-002). The refusal of a high threshold below the low one is in test_params.cpp.
 #include <catch2/catch.hpp>
 
 #include <cmath>

@@ -172,8 +172,8 @@ std::vector<Point> cat_tips() {
     return tips;
 }
 
-// The image of a shape at a raster side: inside_luma where the shape is, outside_luma elsewhere.
-// The pixel centres are sampled in frame millimetres (row 0 at the top, y up).
+// The image of a shape at a raster side: inside_luma where the shape is, outside_luma elsewhere. The pixel
+// centres are sampled in frame millimetres (row 0 at the top, y up).
 Raster raster_of(const Shape &inside, std::uint32_t side, std::uint8_t inside_luma, std::uint8_t outside_luma) {
     Raster raster = Raster();
     raster.width = side;
@@ -206,8 +206,7 @@ Geometry geometry_of(const Raster &raster, double layout_mm) {
 // Parameters of the singular-point placement: all three nailing areas (the nailing areas of kEdge),
 // the image type given by the caller (image_type of params_json), the Sobel detector, which the
 // Solid shapes do not use, and the Otsu threshold of the fill outline (no threshold member).
-Params singular_params(std::uint32_t count, placement::ImageType image_type,
-                       double min_distance_mm = 1.0) {
+Params singular_params(std::uint32_t count, placement::ImageType image_type, double min_distance_mm = 1.0) {
     Params p = Params();
     p.frame = 1;
     p.layout = 1;
@@ -473,8 +472,7 @@ TEST_CASE("singular: a black cat gets a nail on each ear tip", "[placement][sing
     CHECK(every_nail_near_outline(result, shape, 0.75));
 }
 
-TEST_CASE("singular: a uniform image gives no nail and the reason no_singular",
-          "[placement][singular]") {
+TEST_CASE("singular: a uniform image gives no nail and the reason no_singular", "[placement][singular]") {
     const Raster white = raster_of(box(-100, -100, 100, 100), kSolidSide, 255, 255);
     const Result solid = run(singular_params(10, placement::kSolidShapes), geometry_of(white, kLayoutMm));
     CHECK(solid.nails.empty());
@@ -608,8 +606,7 @@ TEST_CASE("singular: the luminance of a colour image and of its grey twin give t
           "[placement][singular]") {
     const Shape shape = box(-6, -6, 6, 6);
     const Raster grey = raster_of(shape, kPhotoSide, 200, 40);
-    // A colour image whose adjusted luminance is the grey level: (G + 10, G, G - 29) has the Rec.
-    // 709 luma G.
+    // A colour image whose adjusted luminance is the grey level: (G + 10, G, G - 29) has the Rec. 709 luma G.
     std::vector<std::uint8_t> colour(static_cast<std::size_t>(kPhotoSide) * kPhotoSide * 4, 255);
     for (std::size_t i = 0; i < grey.luma.size(); ++i) {
         const int g = grey.luma[i];
@@ -801,9 +798,8 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
     }
 }
 
-TEST_CASE(
-    "singular: a disc cut by the image border is filled along the border too (FR-007a, FR-002b)",
-    "[placement][singular]") {
+TEST_CASE("singular: a disc cut by the image border is filled along the border too (FR-007a, FR-002b)",
+          "[placement][singular]") {
     // The disc is centred on the top edge: its outline is an open chain ending on the border. The fill closes it along
     // the border, so the 40 nails spread over the loop include nails on the top edge.
     const Shape shape = disc(0.0, kFrameMm / 2.0, 8.0);

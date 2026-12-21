@@ -1,9 +1,8 @@
-// T012, spec 004 (FR-002, FR-004, SC-002, SC-003, SC-006): the files of the field matrix. The
-// reference files are written by Python (tools/gen_field_matrix.py --build, into the build
-// directory, FMT_FIELD_MATRIX_DIR), so they carry what the editor cannot allocate (the identifiers
-// 0 and 4294967295, a mesh without vertices, an image without source) and are independent of the
-// C++ writer. The corpus of tools/gen_invalid_corpus.py (FMT_CORPUS_DIR) gives the invalid files.
-// The saves of the matrix project built through the editor are used for the rest.
+// T012, spec 004 (FR-002, FR-004, SC-002, SC-003, SC-006): the files of the field matrix. The reference files are
+// written by Python (tools/gen_field_matrix.py --build, into the build directory, FMT_FIELD_MATRIX_DIR), so they
+// carry what the editor cannot allocate (the identifiers 0 and 4294967295, a mesh without vertices, an image
+// without source) and are independent of the C++ writer. The corpus of tools/gen_invalid_corpus.py (FMT_CORPUS_DIR)
+// gives the invalid files. The saves of the matrix project built through the editor are used for the rest.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif

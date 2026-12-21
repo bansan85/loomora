@@ -772,8 +772,8 @@ void add_side_crossings(double sa, double sb, double ta, double tb, double c, do
     }
 }
 
-bool place_hatching(const Image &image, const HatchingParams &params, std::int64_t min_distance_um,
-                    MotifPlacement &out, Refusal &refusal) {
+bool place_hatching(const Image &image, const HatchingParams &params,
+                    std::int64_t min_distance_um, MotifPlacement &out, Refusal &refusal) {
     double dx = 0.0;
     double dy = 0.0;
     line_direction(params.angle_deg, dx, dy);
@@ -948,8 +948,8 @@ std::vector<PointUm> loop_um(const Cycle &cycle, double spacing_um) {
     return loop;
 }
 
-bool place_triangulation(const Image &image, const TriangulationParams &params, MotifPlacement &out,
-                         Refusal &refusal) {
+bool place_triangulation(const Image &image, const TriangulationParams &params,
+                         MotifPlacement &out, Refusal &refusal) {
     const std::vector<Cycle> &cycles = image.cycles;
     const double spacing = static_cast<double>(params.spacing_um);
     const Box box = outer_box_of(image);
@@ -1037,26 +1037,26 @@ bool place_triangulation(const Image &image, const TriangulationParams &params, 
 // and every hole) or on an outline within 1 um.
 class ShapeTest {
 public:
-  explicit ShapeTest(const Image &image)
-      : cycles_(image.cycles), image_(image), box_(outer_box_of(image)) {}
+    explicit ShapeTest(const Image &image)
+        : cycles_(image.cycles), image_(image), box_(outer_box_of(image)) {}
 
-  bool fits(double x, double y) const {
-      if (x < box_.min_x - kOutlineToleranceUm || x > box_.max_x + kOutlineToleranceUm ||
-          y < box_.min_y - kOutlineToleranceUm || y > box_.max_y + kOutlineToleranceUm)
-          return false;
-      if (inside_image(image_, x, y))
-          return true;
-      for (std::size_t c = 0; c < cycles_.size(); ++c) {
-          const Cycle &cycle = cycles_[c];
-          for (std::size_t i = 0; i < cycle.size(); ++i) {
-              double along = 0.0;
-              if (distance_to_side(x, y, cycle[i], cycle[(i + 1) % cycle.size()], along) <=
-                  kOutlineToleranceUm)
-                  return true;
-          }
-      }
-      return false;
-  }
+    bool fits(double x, double y) const {
+        if (x < box_.min_x - kOutlineToleranceUm || x > box_.max_x + kOutlineToleranceUm ||
+            y < box_.min_y - kOutlineToleranceUm || y > box_.max_y + kOutlineToleranceUm)
+            return false;
+        if (inside_image(image_, x, y))
+            return true;
+        for (std::size_t c = 0; c < cycles_.size(); ++c) {
+            const Cycle &cycle = cycles_[c];
+            for (std::size_t i = 0; i < cycle.size(); ++i) {
+                double along = 0.0;
+                if (distance_to_side(x, y, cycle[i], cycle[(i + 1) % cycle.size()], along) <=
+                    kOutlineToleranceUm)
+                    return true;
+            }
+        }
+        return false;
+    }
 
 private:
     const std::vector<Cycle> &cycles_;
@@ -1184,8 +1184,8 @@ void build_honeycomb(const Box &box, double cx, double cy, double s, LatticeBuil
     }
 }
 
-bool place_polygonal(const Image &image, const PolygonalParams &params, MotifPlacement &out,
-                     Refusal &refusal) {
+bool place_polygonal(const Image &image, const PolygonalParams &params,
+                     MotifPlacement &out, Refusal &refusal) {
     const double s = static_cast<double>(params.cell_size_um);
     const Box box = outer_box_of(image);
     const double cx = (box.min_x + box.max_x) / 2.0;
@@ -1302,8 +1302,8 @@ std::vector<CornerPoint> keep_corners(const std::vector<CornerPoint> &corners, c
                                       std::int64_t min_distance_um) {
     std::vector<CornerPoint> kept;
     for (std::size_t c = 0; c < corners.size(); ++c) {
-        // shortcut: every corner is compared with every end, O(corners x ends). A grid of the ends
-        // is the upgrade when an image has thousands of corners.
+        // shortcut: every corner is compared with every end, O(corners x ends). A grid of the ends is the upgrade when an
+        // image has thousands of corners.
         bool near = false;
         for (std::size_t e = 0; e < ends.size() && !near; ++e)
             near = nearer_than(corners[c].x_um, corners[c].y_um, ends[e].x_um, ends[e].y_um, min_distance_um);

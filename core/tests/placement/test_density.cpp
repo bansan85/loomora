@@ -1,8 +1,8 @@
-// Density field (spec 005, T045; research R7): rho = (1 - s) + s * d on the working grid. Checked
-// here: the dependence on the darkness at 100 % (SC-006: the dark half gets at least twice the rho
-// of the light half), the uniform field at 0 %, the formula between the two ends, the all-zero rule
-// (a white image at 100 % gives rho 1 everywhere), the floor 0.02 for the radii, and the grid size
-// of the box rule.
+// Density field (spec 005, T045; research R7): rho = (1 - s) + s * d on the working grid. Checked here:
+// the dependence on the darkness at 100 % (SC-006: the dark half gets at least twice the rho of the
+// light half), the uniform field at 0 %, the formula between the two ends, the all-zero rule (a white
+// image at 100 % gives rho 1 everywhere), the floor 0.02 for the radii, and the grid size of the box
+// rule.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -54,8 +54,7 @@ double mean_over_columns(const DensityField &field, std::uint32_t first, std::ui
 
 } // namespace
 
-TEST_CASE("at density 100 % a dark image has a higher rho than a light one",
-          "[placement][density]") {
+TEST_CASE("at density 100 % a dark image has a higher rho than a light one", "[placement][density]") {
     const DensityField dark = density_field(make_raster(4, 4, 0), 100.0);
     const DensityField light = density_field(make_raster(4, 4, 200), 100.0);
     // Both images are flat: no variation, so no_detail (R7 edge case); their rho values are kept.
