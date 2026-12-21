@@ -128,6 +128,13 @@ public sealed partial class NailsPage : Page
         ApplyState();
     }
 
+    // Each time the tab is opened, the introduction image blinks.
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ExplodedView.Blink(NailsIntroImage);
+    }
+
     // The support, the image and the nailing area the editor has chosen (null when it has none).
     private FrameInfo? ChosenFrame => _supports.FirstOrDefault(frame => frame.Id == _frameId);
     private ImageItem? ChosenImage => _images.FirstOrDefault(image => image.Id == _imageId);

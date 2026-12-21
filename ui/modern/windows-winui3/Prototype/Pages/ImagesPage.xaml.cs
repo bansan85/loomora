@@ -24,6 +24,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -101,6 +102,13 @@ public sealed partial class ImagesPage : Page, IEditorTab
         };
         Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         Refresh(null);
+    }
+
+    // Each time the tab is opened, the introduction image blinks.
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ExplodedView.Blink(ImagesIntroImage);
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => Refresh(null);

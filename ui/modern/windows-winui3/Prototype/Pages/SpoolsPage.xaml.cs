@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -123,6 +124,13 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         ProjectState.Changed += ProjectState_Changed;
         ShowList();
         RefreshAll();
+    }
+
+    // Each time the tab is opened, the introduction image blinks.
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ExplodedView.Blink(SpoolsIntroImage);
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => RefreshAll();
