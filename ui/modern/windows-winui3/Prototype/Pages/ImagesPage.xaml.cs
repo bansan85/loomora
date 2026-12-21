@@ -1,7 +1,7 @@
 // The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP image (the picker
 // answer, then Services/Images.cs decodes it) and adds the image with loomora_editor_add_image: the source
-// bytes, the upright PNG as target and the 256 px PNG thumbnail. It asks nothing: the type and the mode are the ones
-// loomora_image_detect gives. A click on a row, or the Edit item of its "…" menu, opens the editor in the page
+// bytes, the upright PNG as target and the PNG thumbnail (256 px at most, smaller when it would pass 64 KiB). It asks
+// nothing: the type and the mode are the ones loomora_image_detect gives. A click on a row, or the Edit item of its "…" menu, opens the editor in the page
 // (ImagesPage.Edit.cs), where the person changes the name, the type or the image. The type and the mode are stored
 // in compute.json (ADR 0025, the images section); the mode is the detected one, the editor never changes it. The Remove
 // item of the menu asks through the dependents dialog. Every change goes through
@@ -286,7 +286,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         try
         {
             target = await Images.EncodePngAsync(image.Image);
-            thumbnail = await Images.MakeThumbnailPngAsync(image.Image);
+            thumbnail = await Images.MakeStoredThumbnailPngAsync(image.Image);
         }
         catch (ImageException ex)
         {

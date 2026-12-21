@@ -58,6 +58,10 @@ internal static class Images
 {
     // The longest side of a thumbnail, and the limits of the backend's image functions.
     public const int ThumbnailMaxSide = 256;
+    // The project format keeps a thumbnail PNG within 64 KiB (LOOMORA_LIMIT_THUMB_MAX_BYTES); a stored thumbnail is made
+    // smaller, down to ThumbnailMinSide, until it fits.
+    public const int ThumbnailMaxBytes = 64 * 1024;
+    public const int ThumbnailMinSide = 64;
     public const int MaxSide = 32768;
     public const long MaxPixels = 268_435_456;
 
@@ -219,6 +223,20 @@ internal static class Images
     {
         RgbaImage thumb = await MakeThumbnailAsync(image, maxSide).ConfigureAwait(false);
         return await EncodePngAsync(thumb).ConfigureAwait(false);
+    }
+
+    // The PNG thumbnail that is stored with an image: 256 px on the longest side, then 3/4 of the side again while the PNG is
+    // above ThumbnailMaxBytes. Throws ImageException when even ThumbnailMinSide px is above it.
+    public static async Task<byte[]> MakeStoredThumbnailPngAsync(RgbaImage image)
+    {
+        for (int side = ThumbnailMaxSide; side >= ThumbnailMinSide; side = side * 3 / 4)
+        {
+            byte[] png = await MakeThumbnailPngAsync(image, side).ConfigureAwait(false);
+            if (png.Length <= ThumbnailMaxBytes)
+                return png;
+        }
+        throw new ImageException("The thumbnail is larger than " + ThumbnailMaxBytes / 1024 + " KiB even at "
+            + ThumbnailMinSide + " px.");
     }
 
     // The detected type (LOOMORA_IMAGE_TYPE_*) and the suggested computation mode (LOOMORA_IMAGE_MODE_*)

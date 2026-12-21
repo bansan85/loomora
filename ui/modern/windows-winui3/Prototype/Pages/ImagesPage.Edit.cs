@@ -359,7 +359,7 @@ public sealed partial class ImagesPage
         }
 
         byte[] target = await Images.EncodePngAsync(image.Image);
-        byte[] thumbnail = await Images.MakeThumbnailPngAsync(image.Image);
+        byte[] thumbnail = await Images.MakeStoredThumbnailPngAsync(image.Image);
         string json = ImageJson(facts.Name, colorMode, image.Image.Width, image.Image.Height);
         // The thumbnail and the source are kept inside the edit, before the session tells the pages that it changed.
         return await DependentsDialog.EditAsync(XamlRoot, Session,
