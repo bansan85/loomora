@@ -165,11 +165,12 @@
                             </StackPanel>
 
                             <!-- Image: the position and the size, the orientation, the tone and the filters, each in a group collapsed at first.
-                                 Reset all edits is outside the groups: it resets all the image settings. -->
+                                 Opening one group closes the others. Reset all edits is outside the groups: it resets all the image settings. -->
                             <StackPanel x:Name="ImagePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Image" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
-                                <Expander Header="Position and size" HorizontalAlignment="Stretch" IsExpanded="False"
+                                <Expander x:Name="PositionSection" Header="Position and size" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          Expanding="ImageGroup_Expanding"
                                           AutomationProperties.Name="Position and size"
                                           AutomationProperties.AutomationId="nails.image-position-section">
                                     <StackPanel Spacing="8">
@@ -189,7 +190,8 @@
                                                 AutomationProperties.AutomationId="nails.size-slider" />
                                     </StackPanel>
                                 </Expander>
-                                <Expander Header="Orientation" HorizontalAlignment="Stretch" IsExpanded="False"
+                                <Expander x:Name="OrientationSection" Header="Orientation" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          Expanding="ImageGroup_Expanding"
                                           AutomationProperties.Name="Orientation"
                                           AutomationProperties.AutomationId="nails.image-orientation-section">
                                     <StackPanel Spacing="8">
@@ -225,7 +227,8 @@
                                                 AutomationProperties.AutomationId="nails.rotation-slider" />
                                     </StackPanel>
                                 </Expander>
-                                <Expander Header="Tone" HorizontalAlignment="Stretch" IsExpanded="False"
+                                <Expander x:Name="ToneSection" Header="Tone" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          Expanding="ImageGroup_Expanding"
                                           AutomationProperties.Name="Tone"
                                           AutomationProperties.AutomationId="nails.image-tone-section">
                                     <StackPanel Spacing="8">
@@ -243,7 +246,8 @@
                                                 AutomationProperties.AutomationId="nails.gamma-slider" />
                                     </StackPanel>
                                 </Expander>
-                                <Expander Header="Filters" HorizontalAlignment="Stretch" IsExpanded="False"
+                                <Expander x:Name="FiltersSection" Header="Filters" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          Expanding="ImageGroup_Expanding"
                                           AutomationProperties.Name="Filters"
                                           AutomationProperties.AutomationId="nails.image-filters-section">
                                     <StackPanel Spacing="8">

@@ -25,7 +25,7 @@ A saved composition opens on Source, with every tab enabled (spec FR-001, clarif
 | Source | Support ComboBox | `nails.support-combo` | Supports of the project, each with its thumbnail and its name. With exactly one support, a new composition selects it |
 | Source | Image ComboBox (No image first) | `nails.image-combo` | Images of the project. Thumbnail by `loomora_image_thumbnail`, 64 px. With exactly one image, a new composition selects it. |
 | Source | Name | `nails.name-box` | name rule of section 3 |
-| Image | Groups Position and size, Orientation, Tone and Filters (Expanders, collapsed by default). Reset all edits sits outside the groups | `nails.image-position-section`, `nails.image-orientation-section`, `nails.image-tone-section`, `nails.image-filters-section` | none |
+| Image | Groups Position and size, Orientation, Tone and Filters (Expanders, collapsed by default; opening one closes the others). Reset all edits sits outside the groups | `nails.image-position-section`, `nails.image-orientation-section`, `nails.image-tone-section`, `nails.image-filters-section` | none |
 | Image, Position and size | Image x, Image y | `nails.image-x-number`, `nails.image-y-number` | none until Generate |
 | Image, Position and size | Size slider | `nails.size-slider` | preview by `loomora_image_crop_rotate` on the 512 px copy (§3.3) |
 | Image, Orientation | Rotate left, Rotate right | `nails.rotate-left-button`, `nails.rotate-right-button` | none (preview only) |
