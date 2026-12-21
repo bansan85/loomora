@@ -164,7 +164,8 @@
                                          AutomationProperties.AutomationId="nails.name-box" />
                             </StackPanel>
 
-                            <!-- Image: the position and the size in one section, the orientation and the adjustments in another. Both are collapsed at first. -->
+                            <!-- Image: the position and the size, the orientation, the tone and the filters, each in a group collapsed at first.
+                                 Reset all edits is outside the groups: it resets all the image settings. -->
                             <StackPanel x:Name="ImagePanel" Spacing="8" Visibility="Collapsed">
                                 <TextBlock Text="Image" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
@@ -188,11 +189,10 @@
                                                 AutomationProperties.AutomationId="nails.size-slider" />
                                     </StackPanel>
                                 </Expander>
-                                <Expander Header="Orientation and adjustments" HorizontalAlignment="Stretch" IsExpanded="False"
-                                          AutomationProperties.Name="Orientation and adjustments"
-                                          AutomationProperties.AutomationId="nails.image-adjustments-section">
+                                <Expander Header="Orientation" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          AutomationProperties.Name="Orientation"
+                                          AutomationProperties.AutomationId="nails.image-orientation-section">
                                     <StackPanel Spacing="8">
-                                        <TextBlock Text="Orientation" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                         <Grid ColumnSpacing="8" RowSpacing="8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -223,7 +223,12 @@
                                                 Value="0" ValueChanged="Rotation_ValueChanged"
                                                 AutomationProperties.Name="Rotation in degrees"
                                                 AutomationProperties.AutomationId="nails.rotation-slider" />
-                                        <TextBlock Text="Adjustments" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    </StackPanel>
+                                </Expander>
+                                <Expander Header="Tone" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          AutomationProperties.Name="Tone"
+                                          AutomationProperties.AutomationId="nails.image-tone-section">
+                                    <StackPanel Spacing="8">
                                         <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
                                                 Value="0" ValueChanged="Adjustment_ValueChanged"
                                                 AutomationProperties.Name="Brightness"
@@ -236,6 +241,12 @@
                                                 Value="1" ValueChanged="Adjustment_ValueChanged"
                                                 AutomationProperties.Name="Gamma"
                                                 AutomationProperties.AutomationId="nails.gamma-slider" />
+                                    </StackPanel>
+                                </Expander>
+                                <Expander Header="Filters" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          AutomationProperties.Name="Filters"
+                                          AutomationProperties.AutomationId="nails.image-filters-section">
+                                    <StackPanel Spacing="8">
                                         <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
                                                 Value="0" ValueChanged="Adjustment_ValueChanged"
                                                 AutomationProperties.Name="Blur"
@@ -250,11 +261,11 @@
                                                   AutomationProperties.AutomationId="nails.grayscale-check" />
                                         <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click"
                                                   AutomationProperties.AutomationId="nails.invert-check" />
-                                        <Button x:Name="ResetEditsButton" Content="Reset all edits" Click="ResetEdits_Click"
-                                                AutomationProperties.Name="Reset all edits"
-                                                AutomationProperties.AutomationId="nails.reset-edits-button" />
                                     </StackPanel>
                                 </Expander>
+                                <Button x:Name="ResetEditsButton" Content="Reset all edits" Click="ResetEdits_Click"
+                                        AutomationProperties.Name="Reset all edits"
+                                        AutomationProperties.AutomationId="nails.reset-edits-button" />
                             </StackPanel>
 
                             <!-- Nailing area: the nailing area chosen in one dropdown (New nailing area, the stored nailing areas, a separator and the shapes), the stored nailing area note, and the sizes and the

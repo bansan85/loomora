@@ -94,7 +94,7 @@ On the Image tab, the person places the image under the nailing area and adjusts
 
 **Why this priority**: the image-dependent fills read the image as edited, so the adjustments decide the nails.
 
-**Independent Test**: pick an image, open both groups, move each control in turn, check the stage after each change, then choose Reset all edits and check the defaults.
+**Independent Test**: pick an image, open the groups, move each control in turn, check the stage after each change, then choose Reset all edits and check the defaults.
 
 **Acceptance Scenarios**:
 
@@ -187,7 +187,7 @@ The Source tab has a Name field. The name is required before Generate, which sav
 
 **Source tab**
 
-- **FR-003**: The Source tab has two dropdowns, Support and Image, and the Name field of the composition (FR-022). The Support dropdown lists the supports of the project. Each entry shows the number of nailing areas stored on that support. The nailing area is chosen on the Nailing area tab (FR-004).
+- **FR-003**: The Source tab has two dropdowns, Support and Image, and the Name field of the composition (FR-022). The Support dropdown lists the supports of the project. When the project has exactly one support, or exactly one image, a new composition selects that support or that image. The nailing area is chosen on the Nailing area tab (FR-004).
 - **FR-004**: The Nailing area dropdown is on the Nailing area tab. It lists New nailing area first, then the stored nailing areas of the chosen support, a separator that cannot be chosen, and the eleven shapes (FR-007). Each stored nailing area has a thumbnail of its shape and shows the number of compositions that use it.
 - **FR-005**: Choosing a support resets the nailing area to New nailing area (spec 011, contract section 5).
 - **FR-006**: The Image dropdown lists No image first, then every imported image. Each image has a thumbnail, its name and its type (Photograph or Solid shapes). The type is set on the Images page and is not edited on the Nails page (spec 011, FR-004).
@@ -202,7 +202,7 @@ The Source tab has a Name field. The name is required before Generate, which sav
 
 **Image tab**
 
-- **FR-011**: The Image tab holds two groups, collapsed by default. Position and size holds Image x and Image y (mm, from the centre of the crop frame) and Size (10 to 300 percent, default 100). Orientation and adjustments holds Orientation (rotate left, rotate right, mirror horizontal, mirror vertical), Rotation (-180 to 180 degrees), the Adjustments and Reset all edits.
+- **FR-011**: The Image tab holds these groups, collapsed by default. Position and size holds Image x and Image y (mm, from the centre of the crop frame) and Size (10 to 300 percent, default 100). Orientation holds rotate left, rotate right, mirror horizontal, mirror vertical and Rotation (from -180 to 180 degrees). Tone holds Brightness, Contrast and Gamma. Filters holds Blur, Threshold, Grayscale and Invert. Reset all edits sits outside the groups.
 - **FR-012**: Rotate left and rotate right turn the image by 90 degrees. Mirror horizontal and mirror vertical are toggles.
 - FR-013 and FR-014 are not used: the image has no crop to the support and no centring.
 - **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 100, default 0), Threshold (0 to 255, off until its check is on, the slider then sets the value) and two checkboxes, Grayscale and Invert. Each adjustment changes the image on the stage continuously while its slider is dragged.

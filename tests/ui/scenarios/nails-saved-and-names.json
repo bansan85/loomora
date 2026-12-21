@@ -5,7 +5,7 @@
     "fixture nails/nails-project.loomora, as in nails-tabs",
     "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
     "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
-    "the two expanders of the Image tab are opened before its check, so that their controls are named too (as in a11y-names)",
+    "the expanders of the Image tab are opened, each once, before its check, so that their controls are named too (as in a11y-names)",
     "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved"
   ],
   "files": [
@@ -24,7 +24,9 @@
     {"expect_named": "window"},
     {"go": "nails.tab-image"},
     {"invoke": "nails.image-position-section"},
-    {"invoke": "nails.image-adjustments-section"},
+    {"invoke": "nails.image-orientation-section"},
+    {"invoke": "nails.image-tone-section"},
+    {"invoke": "nails.image-filters-section"},
     {"expect_named": "window"},
     {"go": "nails.tab-source"},
     {"expect_named": "window"},

@@ -278,14 +278,16 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPa
 | NumberBox (Nailing area) | `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
 | TextBlock (Nailing area) | `nails.nailing-area-note-text` | Text | Note on the nailing area: no text for a new nailing area (the note is hidden), or "Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored nailing area (the names are those of the nailing area and its compositions) |
 | Expander "Position and size" | `nails.image-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls) |
-| Expander "Orientation and adjustments" | `nails.image-adjustments-section` | Group | Orientation and adjustments (collapsed by default: invoke it to show the controls) |
+| Expander "Orientation" | `nails.image-orientation-section` | Group | Orientation (collapsed by default: invoke it to show the controls) |
+| Expander "Tone" | `nails.image-tone-section` | Group | Tone (collapsed by default: invoke it to show the controls) |
+| Expander "Filters" | `nails.image-filters-section` | Group | Filters (collapsed by default: invoke it to show the controls) |
 | NumberBox (Image) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
 | Button (Image) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
 | ToggleButton (Image) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
 | Slider (Image) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
 | Slider (Image) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
 | CheckBox (Image) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
-| Button (Image) | `nails.reset-edits-button` | Button | Reset all edits |
+| Button (Image) | `nails.reset-edits-button` | Button | Reset all edits, outside the groups (visible without expanding any of them) |
 | ComboBox (Nailing area, Fill) | `nails.fill-combo` | ComboBox | Fill: Outline, Grid, Edge, Density, Motif, Grid following the contours, each with its thumbnail and its name. A disabled fill gives its reason as help text |
 | ComboBoxItem entries (Nailing area, Fill) | `nails.fill-outline`, `nails.fill-grid`, `nails.fill-edge`, `nails.fill-density`, `nails.fill-motif`, `nails.fill-mesh` (Grid following the contours) | ComboBoxItem | The fill's name. A disabled fill gives its reason as help text |
 | RadioButtons (Nailing area, Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
