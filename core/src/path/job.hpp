@@ -173,10 +173,12 @@ public:
     // The refusal of the placement step, "string: <reason>" (fewer than 2 nails placed). Empty when there is none.
     const std::string &placement_failure() const;
 
-    // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes; the job must be finished or
-    // stopped with at least one line. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with msg. A vector run
-    // adds the members of contracts/vector-run.md section 3 (mode, line_count, string_length_m, residual_error_pct,
-    // stop_reason, duplicated_strings, added_strings, left_out_strings, added_nails and steps).
+    // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes. The job
+    // must be finished or stopped with at least one line. A job whose placement step failed refuses
+    // with placement_failure in msg. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with
+    // msg. A vector run adds the members of contracts/vector-run.md section 3 (mode, line_count,
+    // string_length_m, residual_error_pct, stop_reason, duplicated_strings, added_strings,
+    // left_out_strings, added_nails and steps).
     std::int32_t result_json(const std::string &name, const std::string &created_at, std::string *out, char *msg,
                              std::size_t cap) const;
 

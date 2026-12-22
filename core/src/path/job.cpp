@@ -195,35 +195,54 @@ Adjustments adjustments_of(const json::Value *adj) {
     return a;
 }
 
-// The snapshot of the composition of the job, as JSON text (FR-030, data-model.md "Result"):
-// {id, offset, geometry, adjustments}. The geometry and the adjustments are copied as they are in
-// compute.json when the job is created, so a later edit of the composition does not change the
-// result.
-std::string composition_snapshot_of(const Checked &c) {
-    const json::Value *entry = entry_of(c.compute, "compositions", c.composition);
-    const json::Value *geometry = entry != nullptr ? member(*entry, "geometry") : nullptr;
-    const json::Value *adjustments = entry != nullptr ? member(*entry, "adjustments") : nullptr;
-    if (geometry == nullptr || adjustments == nullptr)
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
-                                  "composition: the geometry or the adjustments are missing");
+// The snapshot of the String of the job, as JSON text: {id, name, placement, geometry, adjustments,
+// anchored}. The geometry, the adjustments and the anchored rules are those of the image. The
+// snapshot is copied when the job is created, so later edits leave it unchanged.
+std::string string_snapshot_of(const Checked &c) {
+    const json::Value *entry = entry_of(c.compute, "strings", c.string_id);
+    const json::Value *image = entry_of(c.compute, "images", c.image);
+    const json::Value *name = entry != nullptr ? member(*entry, "name") : nullptr;
+    const json::Value *placement = entry != nullptr ? member(*entry, "placement") : nullptr;
+    const json::Value *geometry = image != nullptr ? member(*image, "geometry") : nullptr;
+    const json::Value *adjustments = image != nullptr ? member(*image, "adjustments") : nullptr;
+    const json::Value *anchored = image != nullptr ? member(*image, "anchored") : nullptr;
+    if (name == nullptr || placement == nullptr || geometry == nullptr || adjustments == nullptr ||
+        (c.anchored && anchored == nullptr))
+        throw format::FormatError(
+            LOOMORA_ERR_INVALID_ITEM,
+            "string: the name, placement, geometry, adjustments or anchored rules are missing");
     rapidjson::StringBuffer buffer;
     rapidjson::Writer<rapidjson::StringBuffer> w(buffer);
     w.StartObject();
     w.Key("id");
-    w.Uint(c.composition);
-    w.Key("offset");
-    w.StartObject();
-    w.Key("x");
-    w.Double(c.offset_x_mm);
-    w.Key("y");
-    w.Double(c.offset_y_mm);
-    w.EndObject();
+    w.Uint(c.string_id);
+    w.Key("name");
+    name->Accept(w);
+    w.Key("placement");
+    placement->Accept(w);
     w.Key("geometry");
     geometry->Accept(w);
     w.Key("adjustments");
     adjustments->Accept(w);
+    if (c.anchored) {
+        w.Key("anchored");
+        anchored->Accept(w);
+    }
     w.EndObject();
     return std::string(buffer.GetString(), buffer.GetSize());
+}
+
+// The name of a nail kind in nails.json (format/model/layout.hpp). The anchored fill places
+// boundary, exclusion boundary and interior nails.
+const char *kind_name_of(placement::NailKind kind) {
+    switch (kind) {
+    case placement::kKindExclusionBoundary:
+        return "exclusion_boundary";
+    case placement::kKindInterior:
+        return "interior";
+    default:
+        return "boundary";
+    }
 }
 
 // The outline or an exclusion of the frame, in integer micrometres.
@@ -1285,7 +1304,7 @@ struct Job::Impl {
     double length_um;
     double error_percent;
     std::vector<JobStep> steps;
-    std::string composition_snapshot; // the composition snapshot, empty without a composition
+    std::string string_snapshot;      // the String snapshot, empty without a String
     gpu::GpuRuntime *runtime;         // the GPU runtime of the job, null when it has none. The GPU search keeps it
     gpu::AdapterKind adapter_kind;    // the adapter of the GPU search (the request's gpu_adapter)
     gpu::ClockSeam clock;             // times the advance calls
@@ -1683,8 +1702,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.adapter_kind = kind;
         s.clock = clock_for(runtime);
 
-        if (checked.has_composition)
-            s.composition_snapshot = composition_snapshot_of(checked);
+        if (checked.has_string)
+            s.string_snapshot = string_snapshot_of(checked);
         *out = std::move(job);
         return 0;
     } catch (const format::FormatError &e) {
@@ -1989,6 +2008,12 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
         return refuse(msg, cap, "name", "the name must have 1 to 256 bytes");
     if (s.phase != kJobFinished && s.phase != kJobStopped)
         return refuse(msg, cap, "phase", "the computation is not finished");
+    // The refusal of the placement step is the message of the job (placement_failure), returned
+    // here as its refusal path: the job has no line then.
+    if (!s.failure.empty()) {
+        set_message(msg, cap, s.failure);
+        return LOOMORA_ERR_INVALID_ITEM;
+    }
     if (s.lines == 0)
         return refuse(msg, cap, "lines", "a computation with no line cannot be saved");
 
@@ -2003,8 +2028,30 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     w.String(created_at.c_str(), static_cast<rapidjson::SizeType>(created_at.size()));
     w.Key("frame");
     w.Uint(s.frame_id);
-    w.Key("layout");
-    w.Uint(s.layout_id);
+    if (s.anchored) {
+        // The nails the run placed, in the form of a layout nails.json (spec 014, research R8).
+        w.Key("nails");
+        w.StartArray();
+        for (std::size_t i = 0; i < s.placed_nails.size(); ++i) {
+            const JobNail &nail = s.placed_nails[i];
+            w.StartObject();
+            w.Key("id");
+            w.Uint(nail.id);
+            w.Key("x");
+            w.Double(nail.x_mm);
+            w.Key("y");
+            w.Double(nail.y_mm);
+            w.Key("diameter");
+            w.Double(nail.diameter_mm);
+            w.Key("kind");
+            w.String(kind_name_of(nail.kind));
+            w.EndObject();
+        }
+        w.EndArray();
+    } else {
+        w.Key("layout");
+        w.Uint(s.layout_id);
+    }
     w.Key("images");
     w.StartArray();
     w.StartObject();
@@ -2023,10 +2070,9 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     w.EndArray();
     w.Key("levels");
     w.Bool(false);
-    if (!s.composition_snapshot.empty()) {
-        w.Key("composition");
-        w.RawValue(s.composition_snapshot.data(), s.composition_snapshot.size(),
-                   rapidjson::kObjectType);
+    if (!s.string_snapshot.empty()) {
+        w.Key("string");
+        w.RawValue(s.string_snapshot.data(), s.string_snapshot.size(), rapidjson::kObjectType);
     }
     if (s.vector_mode) {
         // The members of a vector result (data-model.md E-9, contracts/vector-run.md section 3). The counts are those

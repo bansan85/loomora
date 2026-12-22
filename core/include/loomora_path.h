@@ -91,7 +91,9 @@ LOOMORA_API int64_t loomora_path_job_canvas_png(const loomora_path_job *job, uin
 LOOMORA_API int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t cap);
 /* The result object. A request that names a String adds the member "string" (its snapshot). An
    anchored run adds the member "nails" (the placed nails, in the form of nails.json) and has no
-   "layout" (contracts/c-api.md section 2). */
+   "layout" (contracts/c-api.md section 2). A job whose placement step placed fewer than 2 nails
+   has no result: the refusal is written to msg, "string: image <name>: <n> anchored nails placed,
+   at least 2 are needed". */
 LOOMORA_API int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name,
                                                  const char *created_at, char *buf, size_t cap,
                                                  char *msg, size_t msg_cap);
