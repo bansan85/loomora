@@ -429,6 +429,17 @@ struct Doc {
         return replaced(with("\"placement\":\"edge\"", std::string("\"placement\":\"") + placement + "\""), kEdge,
                         objects);
     }
+    // valid() as a String on the fixed nail set of frame_a. Its image keeps no anchored rules: a String never has
+    // both (contracts/compute-json.md section 1.2).
+    std::string fixed() const {
+        const std::string text = valid();
+        const std::size_t at = text.find(",\"anchored\":{");
+        // The rules end with the "}}}" that closes the anchored object, the image and the images object.
+        const std::size_t close = text.find("}}},\"next_string_id\"", at);
+        const std::string unanchored = text.substr(0, at) + text.substr(close + 1);
+        return replaced(unanchored, "\"frame\":" + frame() + ",\"image\":",
+                        "\"frame\":" + std::to_string(ids.frame_a) + ",\"layout\":" + layout() + ",\"image\":");
+    }
     // Checks that `text` is refused with LOOMORA_ERR_INVALID_ITEM and that the error names `field`.
     void refuse(const std::string &text, const std::string &field) const {
         INFO("expected a refusal naming '" << field << "' for " << text);
@@ -729,9 +740,10 @@ TEST_CASE("jobs_validate: edge, density and mesh follow the placement", "[jobs]"
     d.refuse(d.placed("edge", ""), "images.1.anchored.edge");
     d.refuse(d.placed("density", ""), "images.1.anchored.density");
     d.refuse(d.solid_placed("mesh", ""), "images.1.anchored.mesh");
-    d.refuse(d.placed("outline", edge), "images.1.anchored.edge");
-    d.refuse(d.placed("outline", density), "images.1.anchored.density");
-    d.refuse(d.placed("outline", mesh), "images.1.anchored.mesh");
+    // outline is not an anchored placement, so the placement is refused before the objects.
+    d.refuse(d.placed("outline", edge), "images.1.anchored.placement");
+    d.refuse(d.placed("outline", density), "images.1.anchored.placement");
+    d.refuse(d.placed("outline", mesh), "images.1.anchored.placement");
     d.refuse(d.placed("edge", edge + density), "images.1.anchored.density");
     d.refuse(d.placed("density", density + mesh), "images.1.anchored.mesh");
     d.refuse(d.solid_placed("mesh", edge + mesh), "images.1.anchored.edge");
@@ -857,11 +869,11 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
 
 TEST_CASE("jobs_validate: String compute start_nail, and a nail_count member", "[jobs]") {
     Doc d;
-    // start_nail: null and an integer from 0 to 4294967295 are accepted and never pruned, even when no nail
+    // On a fixed String, start_nail: null and an integer from 0 to 4294967295 are accepted and never pruned, even when no nail
     // or layout of the project has that id (it is checked when a computation starts, not here).
     const char *const good[] = {"null", "0", "1", "7", "4294967295"};
     for (std::size_t i = 0; i < sizeof good / sizeof good[0]; ++i) {
-        const std::string text = d.with("\"start_nail\":null", std::string("\"start_nail\":") + good[i]);
+        const std::string text = replaced(d.fixed(), "\"start_nail\":null", std::string("\"start_nail\":") + good[i]);
         const Validated v = validate(d.e, text);
         INFO("start_nail " << good[i]);
         REQUIRE(v.status >= 0);
@@ -869,6 +881,8 @@ TEST_CASE("jobs_validate: String compute start_nail, and a nail_count member", "
         CHECK(v.warnings == 0);
         CHECK(v.json == text);
     }
+    // On an anchored String start_nail is null (contracts/compute-json.md section 1.2): an integer is refused.
+    d.refuse(d.with("\"start_nail\":null", "\"start_nail\":0"), "strings.1.compute.start_nail");
     const char *const bad[] = {"-1", "4294967296", "1.5", "\"3\"", "true", "[1]", "1e2"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         d.refuse(d.with("\"start_nail\":null", std::string("\"start_nail\":") + bad[i]), "strings.1.compute.start_nail");
@@ -883,7 +897,7 @@ TEST_CASE("jobs_validate: String compute start_nail, and a nail_count member", "
     d.accept(d.with("\"line_count\":3000", "\"nail_count\":0,\"line_count\":3000"));
     d.accept(d.with("\"line_count\":3000", "\"nail_count\":\"many\",\"line_count\":3000"));
     // start_nail survives validate, store, save and reopen unchanged.
-    const std::string text = d.with("\"start_nail\":null", "\"start_nail\":12");
+    const std::string text = replaced(d.fixed(), "\"start_nail\":null", "\"start_nail\":12");
     REQUIRE(set_compute(d.e, validate(d.e, text).json.c_str()) == 0);
     const Opened s(save_memory(d.e));
     CHECK(s.text(kCompute) == text);
@@ -1901,7 +1915,7 @@ TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-mode
     d.accept(placed_on(solid, "motif", kMotifObject));
     d.refuse(placed_on(solid, "motif", ""), "images.1.anchored.motif");
     d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "images.1.anchored.motif");
-    d.refuse(placed_on(solid, "outline", kMotifObject), "images.1.anchored.motif");
+    d.refuse(placed_on(solid, "outline", kMotifObject), "images.1.anchored.placement");
     d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "images.1.anchored.motif");
 }
 
