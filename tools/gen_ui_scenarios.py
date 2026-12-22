@@ -207,7 +207,7 @@ PATH_IMAGE_PX = 32
 PERF_FIXTURES = (("large/large-project.loomora", "large"), ("usual/usual-project.loomora", "usual"))
 
 # The fixture of composition/ is committed, not written here (tests/ui/fixtures/.gitignore keeps it). It copies the
-# input of tools/gen_composition_placements.py and must stay identical to it.
+# input of tools/gen_string_placements.py and must stay identical to it.
 COMMITTED_FIXTURE = "composition/heart.loomora"
 COMMITTED_SOURCE = os.path.join(ROOT, "tests", "placement", "composition", "heart.loomora")
 
@@ -2897,7 +2897,7 @@ def check_fixture_names(cases):
 
 
 def check_committed_fixture():
-    """The committed composition exists and is byte-identical to the input of tools/gen_composition_placements.py."""
+    """The committed composition exists and is byte-identical to the input of tools/gen_string_placements.py."""
     path = os.path.join(FIXTURES, *COMMITTED_FIXTURE.split("/"))
     try:
         with open(path, "rb") as f:
@@ -2907,7 +2907,7 @@ def check_committed_fixture():
     except OSError as e:
         raise Fail("cannot read %s or %s: %s" % (path, COMMITTED_SOURCE, e))
     if have != source:
-        raise Fail("%s differs from %s, the input of tools/gen_composition_placements.py" % (path, COMMITTED_SOURCE))
+        raise Fail("%s differs from %s, the input of tools/gen_string_placements.py" % (path, COMMITTED_SOURCE))
     return len(have)
 
 
