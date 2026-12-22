@@ -1,0 +1,150 @@
+// The checks of the String page that need no UI: the sub-tabs, the default name of a new String, the reason Start is
+// disabled, the fixed nail set chosen when the support changes, the support and the image a new String starts with, the
+// anchored count text, and the orientation of the String stage. Called by Settings.SelfTest. Each failing check is added to
+// the list as a sentence.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Loomora.WinUI.Prototype.Pages;
+
+internal static class StringPageSelfTest
+{
+    private const string NameReason = "Enter a name for the String first.";
+    private const string SupportReason = "Choose a support first.";
+    private const string ImageReason = "Choose an image first.";
+    private const string SpoolReason = "Choose a spool first.";
+    private const string NailSourceReason = "Choose a fixed nail set, or an image with anchored nails.";
+    private const string RefusedParameters = "The line count is out of range.";
+
+    internal static void Run(List<string> failures)
+    {
+        CheckTabs(failures);
+        CheckDefaultName(failures);
+        CheckStartRefusal(failures);
+        CheckFixedSetAfterSupportChange(failures);
+        CheckSoleSupportAndImage(failures);
+        CheckAnchoredCountText(failures);
+        CheckStageOrientation(failures);
+    }
+
+    // The sub-tabs of the String editor are Data, Parameters and Run, in this order.
+    private static void CheckTabs(List<string> failures)
+    {
+        StringPage.Tab[] tabs = Enum.GetValues<StringPage.Tab>();
+        Expect(failures, tabs.SequenceEqual(new[] { StringPage.Tab.Data, StringPage.Tab.Parameters, StringPage.Tab.Run }),
+               "the sub-tabs of the String editor must be Data, Parameters and Run, in this order");
+    }
+
+    // A new String takes the first "String <n>" that no String of the project has, so a free number is reused.
+    private static void CheckDefaultName(List<string> failures)
+    {
+        Expect(failures, StringPage.DefaultStringName(Array.Empty<string>()) == "String 1",
+            "a new String in an empty project must be named String 1");
+        Expect(failures, StringPage.DefaultStringName(new[] { "String 1" }) == "String 2",
+            "a new String must skip the name String 1 when it is taken");
+        Expect(failures, StringPage.DefaultStringName(new[] { "String 2" }) == "String 1",
+            "a new String must reuse the free name String 1");
+        Expect(failures, StringPage.DefaultStringName(new[] { "String 1", "String 2", "String 4" }) == "String 3",
+            "a new String must take the first free number after the taken ones");
+    }
+
+    // Start is refused with the reason of the first missing item, in the order name, support, image, spool, parameters and
+    // nail source. A complete String has no reason.
+    private static void CheckStartRefusal(List<string> failures)
+    {
+        var complete = new StringPage.StartState(Name: "Warp", HasSupport: true, HasImage: true, HasSpool: true,
+            ParametersRefusal: null, HasNailSource: true);
+        Expect(failures, StringPage.StartRefusalOf(complete) == null, "a complete String must not be refused");
+        Expect(failures, StringPage.StartRefusalOf(complete with { Name = string.Empty, HasSupport = false, HasImage = false,
+            HasSpool = false, ParametersRefusal = RefusedParameters, HasNailSource = false }) == NameReason,
+            "a String with no name must give the reason of the name first");
+        Expect(failures, StringPage.StartRefusalOf(complete with { HasSupport = false, HasImage = false, HasSpool = false,
+            ParametersRefusal = RefusedParameters, HasNailSource = false }) == SupportReason,
+            "a String with no support must give the reason of the support before the image");
+        Expect(failures, StringPage.StartRefusalOf(complete with { HasImage = false, HasSpool = false,
+            ParametersRefusal = RefusedParameters, HasNailSource = false }) == ImageReason,
+            "a String with no image must give the reason of the image before the spool");
+        Expect(failures, StringPage.StartRefusalOf(complete with { HasSpool = false, ParametersRefusal = RefusedParameters,
+            HasNailSource = false }) == SpoolReason,
+            "a String with no spool must give the reason of the spool before the parameters");
+        Expect(failures, StringPage.StartRefusalOf(complete with { ParametersRefusal = RefusedParameters, HasNailSource = false })
+            == RefusedParameters, "a String with refused parameters must give the refusal verbatim before the nail source");
+        Expect(failures, StringPage.StartRefusalOf(complete with { HasNailSource = false }) == NailSourceReason,
+            "a String with no nail source must give the reason of the nail source");
+    }
+
+    // A support change clears the fixed nail set of the String. The new support selects its set when it has exactly one.
+    private static void CheckFixedSetAfterSupportChange(List<string> failures)
+    {
+        Expect(failures, StringPage.FixedSetAfterSupportChange(Array.Empty<int>()) == null,
+            "a support with no fixed nail set must leave the Fixed nail set choice empty");
+        Expect(failures, StringPage.FixedSetAfterSupportChange(new[] { 7 }) == 7,
+            "a support with exactly one fixed nail set must select it");
+        Expect(failures, StringPage.FixedSetAfterSupportChange(new[] { 7, 9 }) == null,
+            "a support with several fixed nail sets must leave the choice empty, so the user picks one");
+    }
+
+    // A new String starts with the support or the image of the project when the project has exactly one of them.
+    private static void CheckSoleSupportAndImage(List<string> failures)
+    {
+        var circle = new SupportItem(5, "Circle", false, new ShapeSpec("Circle", 200, 200, new ShapeDetails()), null,
+            Array.Empty<ZoneItem>(), "{}", string.Empty, Array.Empty<double>());
+        var square = new SupportItem(6, "Square", false, new ShapeSpec("Square", 200, 200, new ShapeDetails()), null,
+            Array.Empty<ZoneItem>(), "{}", string.Empty, Array.Empty<double>());
+        Expect(failures, StringPage.SoleSupportId(new[] { circle }) == 5,
+            "a new String must start with the support of a project that has one support");
+        Expect(failures, StringPage.SoleSupportId(Array.Empty<SupportItem>()) == null,
+            "a new String must start with no support when the project has none");
+        Expect(failures, StringPage.SoleSupportId(new[] { circle, square }) == null,
+            "a new String must start with no support when the project has two");
+        var photo = new ImageItem(7, "Photo", "PNG");
+        var scan = new ImageItem(9, "Scan", "PNG");
+        Expect(failures, StringPage.SoleImageId(new[] { photo }) == 7,
+            "a new String must start with the image of a project that has one image");
+        Expect(failures, StringPage.SoleImageId(Array.Empty<ImageItem>()) == null,
+            "a new String must start with no image when the project has none");
+        Expect(failures, StringPage.SoleImageId(new[] { photo, scan }) == null,
+            "a new String must start with no image when the project has two images");
+    }
+
+    // The anchored count reads "Anchored nails placed: <n> of <max>", with the numbers as they are (no digit grouping).
+    private static void CheckAnchoredCountText(List<string> failures)
+    {
+        Expect(failures, StringPage.AnchoredCountText(3, 10) == "Anchored nails placed: 3 of 10",
+            "the anchored count must read Anchored nails placed: 3 of 10");
+        Expect(failures, StringPage.AnchoredCountText(0, 500) == "Anchored nails placed: 0 of 500",
+            "a count of 0 must read Anchored nails placed: 0 of 500");
+        Expect(failures, StringPage.AnchoredCountText(100000, 100000) == "Anchored nails placed: 100000 of 100000",
+            "the anchored count must not group the digits of a large count");
+    }
+
+    // The tip of a heart (the point lowest on the support picker) is drawn below the centre on the picker, in a layout thumbnail
+    // and on the String stage. The core is y down. The stage takes y up (its nails are in the placement frame) and draws
+    // y as centre - y * scale, so the stage outline is the negated one.
+    private static void CheckStageOrientation(List<string> failures)
+    {
+        double[] heart = SupportStore.Resolve(new ShapeSpec("Heart", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
+        int tip = 0;
+        for (int i = 0; i + 1 < heart.Length; i += 2)
+        {
+            if (heart[i + 1] > heart[2 * tip + 1])
+                tip = i / 2;
+        }
+        double lowest = heart[2 * tip + 1];
+        Expect(failures, lowest > 0, "the tip of the heart must lie below the centre in the core (y down)");
+        Expect(failures, Near(LayoutDrawing.PolylinePoints(heart, 1, 0)[tip].Y, lowest),
+               "a layout thumbnail must draw the heart tip where the picker does");
+        SupportOutlineMm stage = StringStage.StagePointsOf(heart);
+        Expect(failures, Near(0 - stage.Points[tip].Y, lowest), "the String stage must draw the heart tip where the picker does");
+        Expect(failures, Near(stage.Points[tip].Y, -lowest), "the String stage outline must be the core outline with y negated");
+    }
+
+    private static bool Near(double read, double expected) => Math.Abs(read - expected) < 1e-9;
+
+    private static void Expect(List<string> failures, bool condition, string what)
+    {
+        if (!condition)
+            failures.Add("string page, " + what);
+    }
+}
