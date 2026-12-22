@@ -1,6 +1,6 @@
 # Design: fixed nails, anchored nails and the String tab
 
-- **Status**: draft, waiting for owner approval
+- **Status**: draft, waiting for owner approval. [spec.md](spec.md) replaces the mixed nail sources of 6.2, 7.3 item 3 and 9 call 5: the owner chose exclusive sources on 2026-12-22.
 - **Date**: 2026-12-22
 - **Branch**: `claude/string-tab-design`
 - **Records to add**: ADR 0046, `docs/implementation/adr/0046-strings-fixed-and-anchored-nails.md`
