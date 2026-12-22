@@ -14,7 +14,6 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
-using Windows.Graphics;
 using Windows.Storage.Streams;
 using Windows.System;
 using Windows.UI.Core;
@@ -159,11 +158,7 @@ public sealed partial class JobStage : UserControl
         InitializeComponent();
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
         _preview = new LatestRunner(ShowPreviewAsync);
-        Unloaded += (sender, e) =>
-        {
-            ClearBlurs();
-            CursorClaim.Release(this);
-        };
+        Unloaded += (sender, e) => ClearBlurs();
         _view.Changed += (sender, e) => Render();
         ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageMiddle(), StageView.StepFactor);
         ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageMiddle(), 1 / StageView.StepFactor);
@@ -271,10 +266,7 @@ public sealed partial class JobStage : UserControl
             if (!value)
                 CancelDrag();
             if (!value)
-            {
                 Stage.StageCursor = null;
-                CursorClaim.Release(this);
-            }
             _layoutMode = value;
             UpdateStageClip();
             StageFocus.IsTabStop = value && !_readOnly;
@@ -1043,7 +1035,6 @@ public sealed partial class JobStage : UserControl
     private void BeginDrag(StageDrag drag, Point p)
     {
         _drag = drag;
-        CursorClaim.SetCaptured(this, true);
         switch (drag)
         {
             case StageDrag.Layout:
@@ -1192,40 +1183,10 @@ public sealed partial class JobStage : UserControl
         return InputSystemCursorShape.Arrow;
     }
 
-    // Sets the stage cursor for the shape under the pointer, and claims it (CursorClaim) so that a render does not put the
-    // arrow back. Called on each move, with no cache of the last shape.
+    // Sets the stage cursor for the shape under the pointer. Called on each move, with no cache of the last shape.
     private void SetCursor(InputSystemCursorShape shape)
     {
         Stage.StageCursor = InputSystemCursor.Create(shape);
-        if (shape != InputSystemCursorShape.Arrow && ClaimArea(shape) is { } area)
-            CursorClaim.Claim(area);
-        else
-            CursorClaim.Release(this);
-    }
-
-    // The claim of the cursor of `shape` over the stage: the stage's rectangle in client pixels of its window. Null while the
-    // stage is not shown in a window.
-    private CursorClaim.Area? ClaimArea(InputSystemCursorShape shape)
-    {
-        if (Stage.XamlRoot is not { } root || root.ContentIslandEnvironment is not { } environment)
-            return null;
-        nint window = Microsoft.UI.Win32Interop.GetWindowFromWindowId(environment.AppWindowId);
-        if (window == 0)
-            return null;
-        double scale = root.RasterizationScale;
-        Rect bounds = Stage.TransformToVisual(null).TransformBounds(new Rect(0, 0, Stage.ActualWidth, Stage.ActualHeight));
-        int left = (int)Math.Floor(bounds.Left * scale);
-        int top = (int)Math.Floor(bounds.Top * scale);
-        var client = new RectInt32(left, top, (int)Math.Ceiling(bounds.Right * scale) - left,
-            (int)Math.Ceiling(bounds.Bottom * scale) - top);
-        return new CursorClaim.Area(this, CursorClaim.SystemCursor(shape), window, client, _drag != StageDrag.None);
-    }
-
-    // The pointer left the stage: its claim of the cursor ends, unless a drag captures the pointer (EndDrag ends the capture).
-    private void Stage_PointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (_drag == StageDrag.None)
-            CursorClaim.Release(this);
     }
 
     // The wheel zooms the view around the pointer (LayoutMode, not during a drag): the whole scene, rulers included, not the size
@@ -1269,7 +1230,6 @@ public sealed partial class JobStage : UserControl
     {
         StageDrag drag = _drag;
         _drag = StageDrag.None;
-        CursorClaim.SetCaptured(this, false);
         _view.EndPan();
         Stage.ReleasePointerCaptures();
         if (drag != StageDrag.Layout)
@@ -1301,7 +1261,6 @@ public sealed partial class JobStage : UserControl
             RefreshPreview();
         }
         _drag = StageDrag.None;
-        CursorClaim.SetCaptured(this, false);
         _view.EndPan();
         Stage.ReleasePointerCaptures();
     }

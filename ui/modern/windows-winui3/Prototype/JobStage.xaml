@@ -22,7 +22,7 @@
         <local:StageCanvas x:Name="Stage" Background="{ThemeResource LayerFillColorDefaultBrush}"
                 SizeChanged="Stage_SizeChanged" Tapped="Stage_Tapped"
                 PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
-                PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost" PointerExited="Stage_PointerExited"
+                PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
                 PointerWheelChanged="Stage_PointerWheelChanged">
             <!-- The support fill (LayoutMode only): the support's outline filled with its colour (SetSupportColour). It is the first
                  child, so the image is drawn over it. -->
