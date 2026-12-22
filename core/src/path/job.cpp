@@ -1383,8 +1383,8 @@ void Job::Impl::set_run_nails(const std::vector<NailGeometry> &nails,
 }
 
 std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
-    placement::FpPrecisionGuard
-        guard; // 53-bit doubles on 32-bit x86 without SSE2, as the layout run
+    // 53-bit doubles on 32-bit x86 without SSE2, as the layout run.
+    placement::FpPrecisionGuard guard;
     const placement::Result result =
         placement::place(placement_params, placement_geometry, cb, user);
     if (result.cancelled) {
