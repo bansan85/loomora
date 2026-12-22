@@ -1,0 +1,317 @@
+// The Anchored nails sub-tab of the image editor (spec 014 FR-013 to FR-016): the fill of the anchored rules of the image, its
+// options, the nail diameter, the minimum distance and the maximum number of nails. "No anchored nails" removes the rules.
+// The Fill list follows the image type, and the Strings that use the image on fixed nails (FR-014, FR-014a). Nothing is
+// placed on this tab: the String runs place the nails. The rules are stored on leaving the editor (SaveAnchoredAsync).
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Loomora.WinUI.Prototype.Pages;
+
+// One choice of the Fill list: its token, its text, and whether the person can pick it.
+internal sealed record AnchoredChoice(string Fill, string Text, bool Allowed);
+
+public sealed partial class ImagesPage
+{
+    // The choice that removes the anchored rules of the image. It is listed first.
+    internal const string NoAnchoredFill = "none";
+
+    // The range and the default of the maximum number of nails of a set of anchored rules (spec FR-015).
+    internal const int MaxNailsMinimum = 5;
+    internal const int MaxNailsMaximum = 100000;
+    internal const int MaxNailsDefault = 500;
+    internal const string MaxNailsHint = "Required, 5 to 100,000, default 500";
+
+    // The defaults of the options of a picked fill (spec 012 FR-020, the values of the Nailing area tab).
+    private const string DensityBlue = "blue_noise";
+    private const string DensityVoronoi = "voronoi_halftoning";
+    private const string DensityPoisson = "poisson_disk_sampling";
+    private const string MotifHatching = "hatching";
+    private const string MotifTriangulation = "triangulation";
+    private const double DefaultDiameterMm = 1;
+    private const double DefaultMinDistanceMm = 1;
+    private const double DefaultGridSpacingMm = 5;
+    private const double DefaultMotifStepMm = 5;
+
+    private const string NumbersNeeded = "The anchored nails need a value in each number box.";
+    private const string RecomputedOnUse = "Recomputed on use";
+
+    // The side of the placement icon of a fill, and the square it is centred in, in px (PlacementIcons draws in 36 px).
+    private const double FillIconSize = 36;
+    private const double FillThumbnailSize = 40;
+
+    // The fills of the Fill list after "No anchored nails", in their order.
+    private static readonly string[] AnchoredOrder =
+    {
+        JobsEntry.PlacementEdge, JobsEntry.PlacementDensity, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh,
+    };
+
+    // The anchored rules of the editor: the rules the image holds, or those of a fill just picked. Null for no rules.
+    private AnchoredRules? _rules;
+
+    // The name of a fill as the page shows it: in the Fill list, and in the notice of a reset.
+    internal static string AnchoredLabel(string fill) => fill switch
+    {
+        NoAnchoredFill => "No anchored nails",
+        JobsEntry.PlacementEdge => "Edge",
+        JobsEntry.PlacementDensity => "Density",
+        JobsEntry.PlacementMotif => "Motif",
+        JobsEntry.PlacementMesh => "Grid following the contours",
+        _ => fill,
+    };
+
+    // The Fill list: "No anchored nails" first, then Edge, Density, Motif and Grid following the contours. A fill that the image
+    // type forbids is disabled with its reason. A fill that Strings with fixed nails block is disabled with the names of those
+    // Strings. "No anchored nails" stays available.
+    internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills,
+                                                                  IReadOnlyList<string> blockedBy)
+    {
+        var choices = new List<AnchoredChoice> { new AnchoredChoice(NoAnchoredFill, AnchoredLabel(NoAnchoredFill), true) };
+        foreach (string fill in AnchoredOrder)
+        {
+            FillAvailability availability = fills.First(entry => entry.Fill == fill);
+            string? reason = !availability.Allowed ? availability.Reason
+                : blockedBy.Count > 0 ? BlockedReason(blockedBy)
+                : null;
+            string text = reason == null ? AnchoredLabel(fill) : AnchoredLabel(fill) + " (" + reason.TrimEnd('.') + ")";
+            choices.Add(new AnchoredChoice(fill, text, reason == null));
+        }
+        return choices;
+    }
+
+    // The placement index of a fill, as PlacementIcons.Fill numbers them.
+    private static int IconIndexOf(string fill) => fill switch
+    {
+        JobsEntry.PlacementEdge => 1,
+        JobsEntry.PlacementDensity => 2,
+        JobsEntry.PlacementMotif => 4,
+        JobsEntry.PlacementMesh => 5,
+        _ => throw new ArgumentOutOfRangeException(nameof(fill), fill, "There is no icon for this fill."),
+    };
+
+    // A Fill entry: the icon of an anchored fill, its text, and the line that says the fill is recomputed on use. The text is
+    // the name of the entry for assistive technology, and holds the reason of a disabled fill.
+    private static ComboBoxItem FillEntry(AnchoredChoice choice)
+    {
+        var labels = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
+        labels.Children.Add(new TextBlock { Text = choice.Text, TextTrimming = TextTrimming.CharacterEllipsis });
+        var row = new Grid { ColumnSpacing = 12 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(FillThumbnailSize) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (choice.Fill != NoAnchoredFill)
+        {
+            labels.Children.Add(new TextBlock { Text = RecomputedOnUse, Opacity = 0.7 });
+            row.Children.Add(FillIcon(choice.Fill));
+        }
+        Grid.SetColumn(labels, 1);
+        row.Children.Add(labels);
+        var item = new ComboBoxItem { Tag = choice.Fill, Content = row, IsEnabled = choice.Allowed };
+        AutomationProperties.SetName(item, choice.Text);
+        return item;
+    }
+
+    // The placement icon of a fill (PlacementIcons.Fill), centred in its square, on white.
+    private static UIElement FillIcon(string fill)
+    {
+        var icon = new Canvas
+        {
+            Width = FillIconSize,
+            Height = FillIconSize,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White),
+        };
+        PlacementIcons.Fill(icon, IconIndexOf(fill));
+        var frame = new Canvas { Width = FillThumbnailSize, Height = FillThumbnailSize };
+        Canvas.SetLeft(icon, (FillThumbnailSize - FillIconSize) / 2);
+        Canvas.SetTop(icon, (FillThumbnailSize - FillIconSize) / 2);
+        frame.Children.Add(icon);
+        return frame;
+    }
+
+    // The reason of a fill that Strings with fixed nails block: they use the support of this image with fixed nails.
+    private static string BlockedReason(IReadOnlyList<string> names) =>
+        "blocked by the fixed nails of " + string.Join(", ", names.Select(name => "\"" + name + "\""));
+
+    // The notice of a type change that reset the anchored fill: the core reason of the fill, and the fill the rules now hold.
+    // Null when the type change reset nothing. The core reason is used as it is, without its last full stop.
+    internal static string? FillResetNotice(string? resetFrom, string storedFill, string reason)
+    {
+        if (resetFrom == null)
+            return null;
+        string cause = reason.EndsWith('.') ? reason[..^1] : reason;
+        return "Fill set to " + AnchoredLabel(storedFill) + ". " + AnchoredLabel(resetFrom) + " " + cause + ".";
+    }
+
+    // The notice of a type change that reset the anchored fill: the rules now hold the fill the core set.
+    private void ShowFillReset(uint id, string type, string resetFrom)
+    {
+        _rules = JobsEntry.AnchoredRulesOf(Session, id);
+        string reason = JobsEntry.AnchoredFillsFor(type).FirstOrDefault(entry => entry.Fill == resetFrom)?.Reason ?? string.Empty;
+        _resetNotice = FillResetNotice(resetFrom, _rules?.Fill.Placement ?? JobsEntry.PlacementEdge, reason);
+    }
+
+    // The controls of the anchored rules, the Fill list first. They are off with the reason while editing is blocked.
+    private Control[] AnchoredControls() => new Control[]
+    {
+        AnchoredFillBox, DensityRadio, MotifRadio, MotifStepBox, GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox,
+    };
+
+    // The token of the fill the Fill list shows, or null while no choice is made (a new image).
+    private string? CurrentFill() => AnchoredFillBox.SelectedItem is ComboBoxItem { Tag: string fill } ? fill : null;
+
+    // The Fill list of the image `id` under the type `type`, with `select` chosen (null for none).
+    private void ShowAnchoredChoices(uint id, string type, string? select)
+    {
+        IReadOnlyList<AnchoredChoice> choices = AnchoredChoices(JobsEntry.AnchoredFillsFor(type), BlockedNamesOf(id));
+        Quietly(() =>
+        {
+            AnchoredFillBox.Items.Clear();
+            foreach (AnchoredChoice choice in choices)
+                AnchoredFillBox.Items.Add(FillEntry(choice));
+            AnchoredFillBox.SelectedItem = AnchoredFillBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (item.Tag as string) == select);
+        });
+    }
+
+    // The names of the Strings that block the anchored fills of the image `id`: those on fixed nails with its support.
+    private IReadOnlyList<string> BlockedNamesOf(uint id) =>
+        JobsEntry.NailSourcesOf(Session).Images.TryGetValue(id, out ImageSource? source)
+            ? source.BlockedBy.Select(block => block.Name).ToArray()
+            : Array.Empty<string>();
+
+    // The controls show `_rules`, or the defaults of a fill when the image holds none.
+    private void ShowAnchored()
+    {
+        AnchoredRules? rules = _rules;
+        Quietly(() =>
+        {
+            MaxNailsBox.Value = rules?.Fill.Count ?? MaxNailsDefault;
+            DiameterBox.Value = rules?.NailDiameterMm ?? DefaultDiameterMm;
+            MinDistanceBox.Value = rules?.MinDistanceMm ?? DefaultMinDistanceMm;
+            GridSpacingBox.Value = rules?.Fill.GridSpacingMm ?? DefaultGridSpacingMm;
+            MotifStepBox.Value = MotifStepOf(rules?.Fill.Motif) ?? DefaultMotifStepMm;
+            DensityRadio.SelectedIndex = rules?.Fill.DensityMethod switch
+            {
+                DensityVoronoi => 1,
+                DensityPoisson => 2,
+                _ => 0,
+            };
+            MotifRadio.SelectedIndex = MotifPatternOf(rules?.Fill.Motif) == MotifTriangulation ? 1 : 0;
+        });
+        ShowAnchoredFields();
+    }
+
+    // The fields of a chosen fill, and the options of the fill: none while no fill is chosen (FR-014).
+    private void ShowAnchoredFields()
+    {
+        string? fill = CurrentFill();
+        AnchoredFields.Visibility = VisibleIf(fill != null && fill != NoAnchoredFill);
+        DensityOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementDensity);
+        MotifOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementMotif);
+        GridSpacingBox.Visibility = VisibleIf(fill == JobsEntry.PlacementMesh);
+    }
+
+    // The default rules of a fill picked on the page: its defaults, a new seed (research R16), and the maximum and the sizes of
+    // spec FR-015.
+    private static AnchoredRules DefaultRules(string fill) => new AnchoredRules(
+        ComputeNailsParams.Default with
+        {
+            Placement = fill,
+            Count = MaxNailsDefault,
+            Seed = JobsEntry.NewSeed(),
+            DensityMethod = DensityBlue,
+            GridSpacingMm = DefaultGridSpacingMm,
+            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifHatching, DefaultMotifStepMm) : null,
+        },
+        DefaultMinDistanceMm,
+        DefaultDiameterMm);
+
+    // The pattern of a motif object (JobsEntry.MotifObject), hatching when it holds none.
+    private static string MotifPatternOf(JsonObject? motif) =>
+        motif?["pattern"] is JsonValue pattern && pattern.TryGetValue(out string? name) && name != null ? name : MotifHatching;
+
+    // The step of a motif object in millimetres, or null when it holds none.
+    private static double? MotifStepOf(JsonObject? motif)
+    {
+        if (motif?["hatching"] is JsonObject hatching && hatching["step_mm"] is JsonValue step && step.TryGetValue(out double stepMm))
+            return stepMm;
+        if (motif?["triangulation"] is JsonObject triangulation && triangulation["spacing_mm"] is JsonValue spacing
+            && spacing.TryGetValue(out double spacingMm))
+            return spacingMm;
+        return null;
+    }
+
+    // The rules the controls hold. The members the controls do not show come from `basis`.
+    private AnchoredRules ReadRules(AnchoredRules basis)
+    {
+        string fill = basis.Fill.Placement;
+        ComputeNailsParams parameters = basis.Fill with
+        {
+            Count = Whole(MaxNailsBox),
+            DensityMethod = DensityRadio.SelectedItem is RadioButton { Tag: string method } ? method : basis.Fill.DensityMethod,
+            GridSpacingMm = GridSpacingBox.Value,
+            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifToken(), MotifStepBox.Value) : null,
+        };
+        return new AnchoredRules(parameters, MinDistanceBox.Value, DiameterBox.Value);
+    }
+
+    private string MotifToken() => MotifRadio.SelectedItem is RadioButton { Tag: string pattern } ? pattern : MotifHatching;
+
+    // A whole number of a number box, clamped to the int range (the core refuses the values out of its range).
+    private static int Whole(NumberBox box) => (int)Math.Round(Math.Clamp(box.Value, int.MinValue, int.MaxValue));
+
+    // Whether every number box of the anchored rules holds a number. An empty box reads as NaN.
+    private bool NumbersFilled() =>
+        new[] { MaxNailsBox.Value, DiameterBox.Value, MinDistanceBox.Value, GridSpacingBox.Value, MotifStepBox.Value }
+            .All(value => !double.IsNaN(value));
+
+    // The reason the anchored rules cannot be stored, or null. The number boxes count only while a fill is chosen.
+    private string? AnchoredProblem()
+    {
+        string? fill = CurrentFill();
+        return fill == null || fill == NoAnchoredFill || NumbersFilled() ? null : NumbersNeeded;
+    }
+
+    // Stores the anchored rules of the controls: none for "No anchored nails". True when stored.
+    private async Task<bool> SaveAnchoredAsync(uint id, string operation)
+    {
+        string fill = CurrentFill() ?? throw new InvalidOperationException("The anchored choice is made before the editor is saved.");
+        AnchoredRules? rules = fill == NoAnchoredFill
+            ? null
+            : ReadRules(_rules ?? throw new InvalidOperationException("A fill chosen on the page has its rules."));
+        (SessionResult result, string? problem) = await JobsEntry.SetAnchoredRulesAsync(Session, id, rules);
+        if (result.Succeeded)
+            return true;
+        return Refused(result, problem, operation, result.Unchanged, "Correct the anchored nails, then try again.");
+    }
+
+    // ---- events ----
+
+    // A fill is picked: its rules take the defaults of the fill, and a new seed. "No anchored nails" removes the rules.
+    private void AnchoredFill_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_quiet || _edited == null || CurrentFill() is not { } fill)
+            return;
+        _dirty = true;
+        _rules = fill == NoAnchoredFill ? null : DefaultRules(fill);
+        ShowAnchored();
+        ApplyEditorState();
+    }
+
+    private void Anchored_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => AnchoredChanged();
+
+    private void Anchored_SelectionChanged(object sender, SelectionChangedEventArgs e) => AnchoredChanged();
+
+    // An option or a number changed: the rules are read from the controls when the editor is left.
+    private void AnchoredChanged()
+    {
+        if (_quiet || _edited == null)
+            return;
+        _dirty = true;
+        ApplyEditorState();
+    }
+}
