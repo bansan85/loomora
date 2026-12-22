@@ -1,5 +1,5 @@
 // The dependents dialog (FR-017): a ContentDialog that lists the items a change or a removal takes with
-// it (the layouts and the results that depend on the item) and asks "Remove the results" or "Cancel".
+// it (the fixed nail sets, the Strings and the results that depend on the item) and asks "Remove all" or "Cancel".
 // The rules (when to ask, what happens on each answer) are ProjectSession.EditWithDependentsAsync; this
 // file only shows the dialog. Pages call EditAsync below, never the dialog directly.
 // Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T059, data-model.md "Session".
@@ -25,16 +25,18 @@ internal static class DependentsDialog
 
     // Runs `call` (the editor call, which gets the editor handle and confirm_dependents) on the session
     // with the confirmation: nothing is asked when no result depends on the change. `description` is the
-    // change in words, for example "Removing the frame \"Heart\"". A result that is Cancelled was
-    // refused by the person: nothing changed and nothing is to be reported.
+    // change in words, for example "Removing the frame \"Heart\"", and `title` the dialog title (null for
+    // "Remove the dependent results?"). A result that is Cancelled was refused by the person: nothing changed
+    // and nothing is to be reported.
     internal static Task<SessionResult> EditAsync(XamlRoot root, ProjectSession session, Func<nint, int, int> call,
-                                                  int kind, uint id, DependentsChange change, string description)
+                                                  int kind, uint id, DependentsChange change, string description, string? title = null)
     {
         // The removal of an item a running computation uses asks first (FR-015), after the dependents dialog.
         Func<Task<bool>>? stopRun = change == DependentsChange.Remove && PathComputationSession.Shared.Uses(kind, id)
             ? () => ConfirmStopRunAsync(root, description)
             : null;
-        return session.EditWithDependentsAsync(call, kind, id, change, items => AskAsync(root, description, items), stopRun);
+        return session.EditWithDependentsAsync(call, kind, id, change,
+                                               items => AskAsync(root, description, items, title: title), stopRun);
     }
 
     // The prompt of a removal during a run: confirmed, the run is stopped and nothing from it is saved.
@@ -51,8 +53,8 @@ internal static class DependentsDialog
     // default to the removal wording: `bodyText` replaces the default body ("<description>. These will be removed
     // with it:"), `title`, `primaryText` and `cancelText` replace the title and the button texts.
     internal static async Task<bool> AskAsync(XamlRoot root, string description, IReadOnlyList<DependentItem> items,
-                                              string title = "Remove the dependent results?", string? bodyText = null,
-                                              string primaryText = "Remove the results", string cancelText = "Cancel")
+                                              string? title = null, string? bodyText = null,
+                                              string primaryText = "Remove all", string cancelText = "Cancel")
     {
         if (open)
             return false;
@@ -72,7 +74,7 @@ internal static class DependentsDialog
         ContentDialog dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = title,
+            Title = title ?? "Remove the dependent results?",
             Content = body,
             PrimaryButtonText = primaryText,
             CloseButtonText = cancelText,
