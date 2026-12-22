@@ -411,12 +411,13 @@ Priorities: the complete feature is **[P2]**, after the MVP. However, the **data
 - **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the type and the suitable computation mode (§5). The images page changes the type only; the mode is the one detected at import, or the one detected for a replaced image.
 - Images never leave the device by default (§13).
 
-### 4.2 Editing for a job **[P0]**
+### 4.2 Editing the image **[P0]**
 
-- The computation (§12) opens, for the chosen image, a dedicated window. It offers the same minimal edit as the import (rotation, mirror, zoom, crop), plus the settings that adapt the image to the wish of the person:
+- The image is edited on its Customisation sub-tab of the Images tab (§12), outside any String. It offers the rotation and the mirrors, plus the settings that adapt the image to the wish of the person:
   - adjustments: brightness, contrast, gamma curve (to emphasize key dark areas), light Gaussian blur (noise), grayscale conversion, thresholding;
   - automatic grayscale inversion: a dark string on a light support darkens; the error target image is therefore the inverse of the visual image (depending on the support color).
-- These settings belong to the job. They are kept with the job until it is computed, then with the parameters of the result (§9.1). They never change the imported image.
+- The image settings belong to the image, not to a String. Every String that uses the image shares them, and they are stored with the image in the project (§9.1). They never change the imported image.
+- The position, the size and the crop window of the image on the support belong to the String (§12, Data sub-tab).
 
 ### 4.3 Decoding and orientation per platform **[P0]**
 
@@ -521,7 +522,7 @@ Voice prompts adapt their vocabulary so that they are immediately understandable
 
 The rendering differs significantly between the two: the user must be able to **compare the simulations** before choosing. Each instruction carries a spool identifier.
 
-**Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Compute path and Spools tabs offer no weaving strategy choice; the path is computed sequentially (the only strategy the backend computes, `compute_path.strategy` is saved as `sequential`).
+**Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Parameters sub-tab of the String tab and the Spools tab offer no weaving strategy choice. The path is computed sequentially, the only strategy the backend computes.
 
 ---
 
