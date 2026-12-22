@@ -1112,6 +1112,8 @@ struct Job::Impl {
     std::uint32_t canvas_h;
     std::vector<std::uint32_t> nail_ids; // identifier of each nail index
     std::unique_ptr<AdmissibilityTable> table;
+    RegionGeometry region; // the frame outline and exclusions, micrometres (research D6)
+    Grid grid;             // the canvas grid of the run
     GreedyInput input;                     // canvas, table, nails and string of the run, moved into search at the first run
     std::unique_ptr<LineSearch> search;    // the run, kept between the advance calls (research D8)
     JobSource source;
@@ -1150,6 +1152,12 @@ struct Job::Impl {
     bool v_contour_run = false;             // a contour layout run, which adds the nails the pattern needs (FR-019 b)
     ContourCandidates v_contour;            // its candidates and the nails it added, empty unless v_contour_run
 
+    // Sets the admissibility table and the run input from the nails of the run (research D6, D7).
+    // `centres` are the layout nails, for the canvas mask. `nails` also holds the nails a contour
+    // run adds.
+    void set_run_nails(const std::vector<NailGeometry> &nails, const std::vector<Point> &centres,
+                       std::size_t start);
+
     Impl()
         : frame_id(0), layout_id(0), image_id(0), spool_id(0), line_count(0), level(0), canvas_w(0), canvas_h(0),
           phase(kJobPrepare), stop_reason(0), lines(0), length_um(0.0), error_percent(100.0),
@@ -1171,6 +1179,29 @@ struct Job::Impl {
         engine.batches = 0;
     }
 };
+
+void Job::Impl::set_run_nails(const std::vector<NailGeometry> &nails,
+                              const std::vector<Point> &centres, std::size_t start) {
+    // The frame mask of the canvas. A vector run reads v_mask instead.
+    if (!vector_mode) {
+        const std::vector<bool> inside =
+            region_mask(allowed_region(region.outline, region.exclusions), grid);
+        const std::vector<bool> outline = outline_mask(centres, input.string_diameter, grid);
+        input.canvas.mask.resize(inside.size());
+        for (std::size_t p = 0; p < inside.size(); ++p)
+            input.canvas.mask[p] = (inside[p] && outline[p]) ? 1 : 0;
+    }
+    AdmissibilityInput admissibility;
+    admissibility.region = region;
+    admissibility.nails = nails;
+    admissibility.string_diameter = input.string_diameter;
+    admissibility.min_step = v_min_distance_um;
+    table.reset(new AdmissibilityTable(admissibility));
+
+    input.nails = nails;
+    input.admissibility = table.get();
+    input.start_nail = start;
+}
 
 Job::Job() : impl_(new Impl()) {}
 
@@ -1276,18 +1307,16 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const std::int64_t origin_x = -(width_um / 2);
         const std::int64_t origin_y = -(height_um / 2);
 
-        RegionGeometry region;
+        RegionGeometry &region = s.region;
         region.outline = polygon_um(frame->frame.outline);
         for (std::size_t i = 0; i < frame->frame.exclusions.size(); ++i)
             region.exclusions.push_back(polygon_um(frame->frame.exclusions[i]));
-        const Region allowed = allowed_region(region.outline, region.exclusions);
-        Grid grid;
+        Grid &grid = s.grid;
         grid.left_um = origin_x;
         grid.top_um = origin_y;
         grid.pixel_um = size.pixel_um;
         grid.nx = size.nx;
         grid.ny = size.ny;
-        const std::vector<bool> inside = region_mask(allowed, grid);
 
         GreedyCanvas &canvas = s.input.canvas;
         canvas.width = size.nx;
@@ -1295,16 +1324,6 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         canvas.pixel_um = size.pixel_um;
         canvas.origin_x = origin_x;
         canvas.origin_y = origin_y;
-        std::vector<Point> centres;
-        centres.reserve(nails_table.size());
-        for (std::size_t i = 0; i < nails_table.size(); ++i) {
-            const Point centre = {mm_to_um(nails_table.x[i]), mm_to_um(nails_table.y[i])};
-            centres.push_back(centre);
-        }
-        const std::vector<bool> outline = outline_mask(centres, e_um, grid);
-        canvas.mask.resize(inside.size());
-        for (std::size_t p = 0; p < inside.size(); ++p)
-            canvas.mask[p] = (inside[p] && outline[p]) ? 1 : 0;
         const ImageWindow window = frame_window(tw, th, width_um, height_um);
         const std::vector<std::uint8_t> luma = luma_of_target(target, tw, th, window, adjustments);
         canvas.residual = layers_of_luma(luma, window, adjustments.solid, size.nx, size.ny, opacity);
@@ -1325,12 +1344,13 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             s.v_mask = region_mask(shape_region, grid);
             s.v_target = canvas.residual;
             s.v_residual = std::move(canvas.residual);
-            std::vector<std::uint8_t>().swap(canvas.mask); // the vector run reads v_mask, not the frame mask
         }
 
-        // The nails in micrometres: the admissibility input (research D6) and the run input (research D7).
+        // The nails of the layout in micrometres (research D6, D7).
         std::vector<NailGeometry> nails;
+        std::vector<Point> centres;
         nails.reserve(nails_table.size());
+        centres.reserve(nails_table.size());
         s.nail_ids.reserve(nails_table.size());
         for (std::size_t i = 0; i < nails_table.size(); ++i) {
             NailGeometry n;
@@ -1339,6 +1359,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             n.radius = mm_to_um(nails_table.diameter[i] / 2.0);
             n.corner = nails_table.corner[i] != 0;
             nails.push_back(n);
+            centres.push_back(n.centre);
             s.nail_ids.push_back(nails_table.id[i]);
         }
         // `no_nail_in_shape`: no nail of the job lies in a shape of the image (data-model.md section 3), checked
@@ -1385,22 +1406,13 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
                 nails.push_back(n);
             }
         }
-        AdmissibilityInput admissibility;
-        admissibility.region = region;
-        admissibility.nails = nails;
-        admissibility.string_diameter = e_um;
-        admissibility.min_step = mm_to_um(min_distance_mm);
-        s.table.reset(new AdmissibilityTable(admissibility));
-
-        s.input.nails = nails;
         s.input.string_diameter = e_um;
         s.input.transparency = opacity;
-        s.input.admissibility = s.table.get();
-        s.input.start_nail = start;
         s.input.max_length = max_length_um;
         s.input.error_threshold_percent = rq.error_threshold_pct;
-
         s.v_min_distance_um = mm_to_um(min_distance_mm);
+        s.set_run_nails(nails, centres, start);
+
         s.level = level;
         s.canvas_w = static_cast<std::uint32_t>(size.nx);
         s.canvas_h = static_cast<std::uint32_t>(size.ny);
