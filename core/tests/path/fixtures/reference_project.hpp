@@ -170,6 +170,25 @@ inline std::string square_polyline(double cx, double cy, double half) {
 }
 
 // The frame of `side_mm` (default: the 500 mm of the reference project): the square support and its inscribed circle.
+// A black disk of 30 % of the side on white, RGBA8, top row first: its edge gives the Edge placement its nails.
+inline std::vector<std::uint8_t> disk_rgba(std::uint32_t side) {
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(side) * side * 4u, 255);
+    const double half = side / 2.0;
+    const double radius = 0.3 * side;
+    for (std::uint32_t y = 0; y < side; ++y)
+        for (std::uint32_t x = 0; x < side; ++x) {
+            const double dx = x + 0.5 - half;
+            const double dy = y + 0.5 - half;
+            if (dx * dx + dy * dy < radius * radius) {
+                const std::size_t i = (static_cast<std::size_t>(y) * side + x) * 4u;
+                px[i] = 0;
+                px[i + 1] = 0;
+                px[i + 2] = 0;
+            }
+        }
+    return px;
+}
+
 inline std::string frame_json(double side_mm = 2.0 * kFrameRadiusMm) {
     const std::string square_a = square_polyline(-110.0, 60.0, 30.0);
     const std::string square_b = square_polyline(110.0, -60.0, 30.0);
