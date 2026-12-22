@@ -5,10 +5,10 @@
 // The loomora_jobs_validate cases (T016: the frozen schema of ADR 0025, ranges, closed token lists, edge /
 // density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API, then the cases of
 // ADR 0028 (targets, the pattern and algorithm objects, seed, compare_strategies, the item ids, spools and
-// result_name of compute_path, and the defaults for the members a file lacks), then the cases of ADR 0033 (count and
-// seed of a fill, the threshold rule for both detectors, the minimum distance).
-// Then the cases of spec 007 (compositions in compute.json, T006 and T035), then the cases of spec 010 (the pairing
-// member of compute_path, and a layout motif seen by a vector request, T009), at the end of the file.
+// result_name of the compute of a String, and the defaults for the members a file lacks), then the cases of ADR
+// 0033 (the anchored rules of an image, the threshold rule for both detectors, the minimum distance). Then the
+// cases of spec 014 (Strings in compute.json, image geometry, the anchored rules and the nail sources), then the
+// cases of spec 010 (the pairing member of the compute, and a layout motif seen by a vector request, T009).
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -348,16 +348,16 @@ std::string replaced(std::string text, const std::string &from, const std::strin
     return text;
 }
 
-// `text` with the first occurrence of `from` after the compute_path object replaced by `to`.
+// `text` with the first occurrence of `from` after the compute object replaced by `to`.
 std::string in_path(const std::string &text, const std::string &from, const std::string &to) {
-    const std::size_t start = text.find("\"compute_path\"");
+    const std::size_t start = text.find("\"compute\":{");
     REQUIRE(start != std::string::npos);
     const std::size_t at = text.find(from, start);
     REQUIRE(at != std::string::npos);
     return text.substr(0, at) + to + text.substr(at + from.size());
 }
 
-// `text` with the member `object` (`"name":{...}`) added at the end of compute_path.
+// `text` with the member `object` (`"name":{...}`) added at the end of compute.
 std::string add_to_path(const std::string &text, const std::string &object) {
     return in_path(text, "\"strategy\":\"sequential\"", "\"strategy\":\"sequential\"," + object);
 }
@@ -379,34 +379,24 @@ const char kMesh[] = ",\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\
 const char kTargets[] = ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
 const char kSeedCompare[] = ",\"seed\":42,\"compare_strategies\":false";
 // The count and seed of a fill (ADR 0033, point 1; spec 011, section H): both required.
-const char kCountSeed[] = ",\"count\":200,\"seed\":\"0123456789abcdef\"";
+const char kCountSeed[] = ",\"max_nails\":200,\"seed\":\"0123456789abcdef\"";
 // The motif object of a motif fill (spec 011, data-model.md): a member of its own, beside edge.
 const char kMotifObject[] = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}";
 
-// The composition of the valid document (spec 007, ADR 0035), over the image `image` of
-// build_small. An image of build_small is 8 x 8 px and a crop is at least 16 px of it, so the crop
-// is 2.5 times the image (20 px).
-std::string valid_composition(const std::string &frame, const std::string &layout, const std::string &image) {
-    return "{\"name\":\"Portrait\",\"frame\":" + frame + ",\"layout\":" + layout +
-           ",\"image\":" + image +
-           ",\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
-           "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}},"
-           "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
-           "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"},"
-           "\"fill\":{\"placement\":\"edge\"" +
-           std::string(kCountSeed) + kEdge + "}}";
-}
-
-// A complete valid document over the items of build_small: every member of the schema. Its
-// composition 1 holds the fill of the document, placement "edge" (spec 011, section H): the edge
-// fill reads the image (ADR 0044).
+// The valid document: an anchored String over the bare frame (no layout) and the image 1 (a photograph), with the
+// Edge rules of the tests (spec 014, data-model.md). Its compute holds the members of a String's compute
+// (contracts/compute-json.md section 1.1).
 struct Doc {
     multi_project::Ids ids;
     loomora_editor *e;
-    Doc() : e(nullptr) { REQUIRE(multi_project::build_small(&e, &ids) == 0); }
+    std::uint32_t bare;
+    Doc() : e(nullptr), bare(0) {
+        REQUIRE(multi_project::build_small(&e, &ids) == 0);
+        const std::string frame = multi_project::rect_json("Bare", 500, 500);
+        REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
+    }
     ~Doc() { loomora_editor_close(e); }
-    std::string frame() const { return std::to_string(ids.frame_a); }
+    std::string frame() const { return std::to_string(bare); }
     std::string layout() const { return std::to_string(ids.layout_a1); }
     std::string image() const { return std::to_string(ids.image[0]); }
     std::string spool(int i) const { return std::to_string(ids.spool[i]); }
@@ -415,14 +405,22 @@ struct Doc {
                "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2}},\"images\":{\"" + image() +
                "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
-               "\"mode\":\"gray\"}}},\"compute_path\":{\"mode\":\"photo\","
-               "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
-               "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
+               "\"mode\":\"gray\"},\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false},"
+               "\"anchored\":{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+               "\"min_distance_mm\":5,\"nail_diameter_mm\":2" + std::string(kEdge) + "}}},"
+               "\"next_string_id\":2,\"strings\":{\"1\":{\"name\":\"Portrait\",\"frame\":" + frame() +
+               ",\"image\":" + image() + ",\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+               "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}},\"spools\":[" + spool(0) + "," +
+               spool(1) + "],\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+               "\"max_length_m\":500,\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
                "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
-               "\"strategy\":\"sequential\",\"frame\":" + frame() + ",\"layout\":" + layout() + ",\"image\":" +
-               image() + ",\"spools\":[" + spool(0) + "," + spool(1) + "],\"result_name\":\"Run 1\"" + kSeedCompare +
-               "},\"next_composition_id\":2,\"compositions\":{\"1\":" + valid_composition(frame(), layout(), image()) +
-               "}}";
+               "\"strategy\":\"sequential\",\"result_name\":\"Run 1\"" + std::string(kSeedCompare) + "}}}}";
+    }
+    // `placed` on a solid shape: the grid and the motif need one (ADR 0044).
+    std::string solid_placed(const char *placement, const std::string &objects) const {
+        const std::string solid = replaced(valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+        return replaced(replaced(solid, "\"placement\":\"edge\"", std::string("\"placement\":\"") + placement + "\""),
+                        kEdge, objects);
     }
     // `valid()` with the first occurrence of `from` replaced by `to`.
     std::string with(const std::string &from, const std::string &to) const { return replaced(valid(), from, to); }
@@ -510,16 +508,10 @@ TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
     d.refuse("{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"nail_diameter_mm\":2}}}", "min_distance_mm");
     d.refuse("{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5}}}", "nail_diameter_mm");
     d.refuse("{\"version\":1,\"images\":{\"" + d.image() + "\":{}}}", "adjustments");
-    // The references of composition 1 (compute_path has the same text before it, so the geometry member anchors them).
-    d.refuse(replaced(d.valid(), "\"frame\":" + d.frame() + ",\"layout\":" + d.layout() + ",\"image\":" + d.image() +
-                                     ",\"geometry\"",
-                      "\"layout\":" + d.layout() + ",\"image\":" + d.image() + ",\"geometry\""),
-             "compositions.1.frame");
-    d.refuse(replaced(d.valid(), "\"layout\":" + d.layout() + ",\"image\":" + d.image() + ",\"geometry\"",
-                      "\"image\":" + d.image() + ",\"geometry\""),
-             "compositions.1.layout");
-    d.refuse(replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"geometry\""), "compositions.1.image");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "compositions.1.fill.placement");
+    // The frame and the image of the String are required.
+    d.refuse(replaced(d.valid(), "\"frame\":" + d.frame() + ",", ""), "strings.1.frame");
+    d.refuse(replaced(d.valid(), "\"image\":" + d.image() + ",\"placement\"", "\"placement\""), "strings.1.image");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "images.1.anchored.placement");
     const char *const members[] = {"\"mode\":\"photo\",",
                                    "\"algorithm\":\"greedy\",",
                                    "\"fill_pattern\":\"none\",",
@@ -533,32 +525,32 @@ TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
                                  "error_threshold_pct", "start_nail", "line_count",   "resolution",
                                  "engine"};
     for (std::size_t i = 0; i < sizeof members / sizeof members[0]; ++i)
-        d.refuse(d.with(members[i], ""), std::string("compute_path.") + names[i]);
-    d.refuse(d.with(",\"strategy\":\"sequential\"", ""), "compute_path.strategy");
+        d.refuse(d.with(members[i], ""), std::string("strings.1.compute.") + names[i]);
+    d.refuse(d.with(",\"strategy\":\"sequential\"", ""), "strings.1.compute.strategy");
 }
 
-TEST_CASE("jobs_validate: compute_path string_diameter_mm is optional, and checked when present", "[jobs]") {
+TEST_CASE("jobs_validate: String compute string_diameter_mm is optional, and checked when present", "[jobs]") {
     // The string is the diameter of the spool of the job (research D15): a file without the member is accepted, and a
     // file that still holds it keeps the range of more than 0 up to 100 mm.
     Doc d;
     d.accept(d.with("\"string_diameter_mm\":0.5,", ""));
-    d.refuse(d.with("\"string_diameter_mm\":0.5", "\"string_diameter_mm\":0"), "compute_path.string_diameter_mm");
-    d.refuse(d.with("\"string_diameter_mm\":0.5", "\"string_diameter_mm\":100.5"), "compute_path.string_diameter_mm");
+    d.refuse(d.with("\"string_diameter_mm\":0.5", "\"string_diameter_mm\":0"), "strings.1.compute.string_diameter_mm");
+    d.refuse(d.with("\"string_diameter_mm\":0.5", "\"string_diameter_mm\":100.5"), "strings.1.compute.string_diameter_mm");
 }
 
-TEST_CASE("jobs_validate: compute_path contrast is optional, and checked when present", "[jobs]") {
+TEST_CASE("jobs_validate: String compute contrast is optional, and checked when present", "[jobs]") {
     // The Compute path page does not write the contrast, and the computation does not use it (ADR 0039): a file
     // without the member is accepted, and a file that holds it is checked against the range from -100 to 100.
     Doc d;
     d.accept(d.with("\"contrast\":0,", ""));
     d.accept(d.with("\"contrast\":0", "\"contrast\":-100"));
     d.accept(d.with("\"contrast\":0", "\"contrast\":100"));
-    d.refuse(d.with("\"contrast\":0", "\"contrast\":-100.5"), "compute_path.contrast");
-    d.refuse(d.with("\"contrast\":0", "\"contrast\":100.5"), "compute_path.contrast");
+    d.refuse(d.with("\"contrast\":0", "\"contrast\":-100.5"), "strings.1.compute.contrast");
+    d.refuse(d.with("\"contrast\":0", "\"contrast\":100.5"), "strings.1.compute.contrast");
 }
 
-TEST_CASE("jobs_validate: a compute_path without transparency is accepted", "[jobs]") {
-    // The opacity of a job is the spool's: compute_path has no transparency member.
+TEST_CASE("jobs_validate: a String compute without transparency is accepted", "[jobs]") {
+    // The opacity of a job is the spool's: String compute has no transparency member.
     Doc d;
     CHECK(d.valid().find("\"transparency\"") == std::string::npos);
     const Validated v = validate(d.e, d.valid());
@@ -568,7 +560,7 @@ TEST_CASE("jobs_validate: a compute_path without transparency is accepted", "[jo
     CHECK(v.json == d.valid());
 }
 
-TEST_CASE("jobs_validate: a compute_path transparency is kept as an unknown member, never read", "[jobs]") {
+TEST_CASE("jobs_validate: a String compute transparency is kept as an unknown member, never read", "[jobs]") {
     // A file written before the rule still holds the member: it is kept as it is, and none of its values is refused.
     Doc d;
     const char *const values[] = {"0.2", "0.0005", "1.5", "\"none\""};
@@ -605,12 +597,12 @@ TEST_CASE("jobs_validate: engine and strategy are closed lists", "[jobs]") {
         d.accept(d.with("\"engine\":\"auto\"", std::string("\"engine\":\"") + engines[i] + "\""));
     const char *const bad_engines[] = {"\"CPU\"", "\"npu\"", "\"\"", "\"cpu \"", "1", "true", "null"};
     for (int i = 0; i < 7; ++i)
-        d.refuse(d.with("\"engine\":\"auto\"", std::string("\"engine\":") + bad_engines[i]), "compute_path.engine");
+        d.refuse(d.with("\"engine\":\"auto\"", std::string("\"engine\":") + bad_engines[i]), "strings.1.compute.engine");
     d.accept(d.with("\"sequential\"", "\"interleaved\""));
     const char *const bad_strategies[] = {"\"parallel\"", "\"Sequential\"", "\"\"", "0", "null"};
     for (int i = 0; i < 5; ++i)
         d.refuse(d.with("\"strategy\":\"sequential\"", std::string("\"strategy\":") + bad_strategies[i]),
-                 "compute_path.strategy");
+                 "strings.1.compute.strategy");
 }
 
 TEST_CASE("jobs_validate: every other token list is closed", "[jobs]") {
@@ -629,22 +621,22 @@ TEST_CASE("jobs_validate: every other token list is closed", "[jobs]") {
          {"grey", "colour", "zzzz"}},
         {"\"invert_mode\":", "\"auto\"", "adjustments.invert_mode", {"auto", "manual", nullptr, nullptr, nullptr},
          {"on", "Auto", ""}},
-        {"\"mode\":", "\"photo\"", "compute_path.mode", {"photo", "vector", nullptr, nullptr, nullptr},
+        {"\"mode\":", "\"photo\"", "strings.1.compute.mode", {"photo", "vector", nullptr, nullptr, nullptr},
          {"greedy", "Photo", "a"}},
-        {"\"algorithm\":", "\"greedy\"", "compute_path.algorithm",
+        {"\"algorithm\":", "\"greedy\"", "strings.1.compute.algorithm",
          {"greedy", "least_squares", "metaheuristic", nullptr, nullptr}, {"genetic", "Greedy", "photo"}},
-        {"\"fill_pattern\":", "\"none\"", "compute_path.fill_pattern",
+        {"\"fill_pattern\":", "\"none\"", "strings.1.compute.fill_pattern",
          {"none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path"}, {"dots", "polygonal patterns", "a"}},
-        {"\"resolution\":", "\"standard\"", "compute_path.resolution",
+        {"\"resolution\":", "\"standard\"", "strings.1.compute.resolution",
          {"standard", "high_quality", "low_memory", nullptr, nullptr}, {"ultra", "High_Quality", "1px"}},
     };
     for (std::size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
         const std::string from = std::string(rows[r].key) + rows[r].current;
-        // "mode" is two fields: the second row of it is the one of compute_path, found after the first.
-        const bool path_mode = std::string(rows[r].field) == "compute_path.mode";
+        // "mode" is two fields: the second row of it is the one of String compute, found after the first.
+        const bool path_mode = std::string(rows[r].field) == "strings.1.compute.mode";
         auto swap = [&](const std::string &value) {
             const std::string text = d.valid();
-            const std::size_t at = text.find(from, path_mode ? text.find("\"compute_path\"") : 0);
+            const std::size_t at = text.find(from, path_mode ? text.find("\"compute\":{") : 0);
             REQUIRE(at != std::string::npos);
             return text.substr(0, at) + rows[r].key + value + text.substr(at + from.size());
         };
@@ -655,11 +647,11 @@ TEST_CASE("jobs_validate: every other token list is closed", "[jobs]") {
         d.refuse(swap("5"), rows[r].field);
         d.refuse(swap("null"), rows[r].field);
     }
-    // placement: each value of the closed list (the objects it needs are in the placement test), no other.
-    d.accept(d.placed("outline", ""));
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"random\""), "compositions.1.fill.placement");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"Edge\""), "compositions.1.fill.placement");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":3"), "compositions.1.fill.placement");
+    // placement: the closed list of anchored placements; outline is a fixed nail fill and is refused.
+    d.refuse(d.placed("outline", ""), "images.1.anchored.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"random\""), "images.1.anchored.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"Edge\""), "images.1.anchored.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":3"), "images.1.anchored.placement");
 }
 
 TEST_CASE("jobs_validate: a number out of its range is refused and never repaired", "[jobs]") {
@@ -679,14 +671,14 @@ TEST_CASE("jobs_validate: a number out of its range is refused and never repaire
         {"\"gamma\":", "1.5", "adjustments.gamma", {"0.1", "3", "1"}, {"0.09", "0", "3.01", "10"}},
         {"\"blur\":", "2", "adjustments.blur", {"0", "100", "0.5"}, {"-0.1", "100.5", "101", "1000"}},
         {"\"threshold\":", "128", "adjustments.threshold", {"0", "255", "1"}, {"-1", "256", "12.5", "300"}},
-        {"\"string_diameter_mm\":", "0.5", "compute_path.string_diameter_mm", {"0.01", "100", "1"},
+        {"\"string_diameter_mm\":", "0.5", "strings.1.compute.string_diameter_mm", {"0.01", "100", "1"},
          {"0", "-1", "100.1", "500"}},
-        {"\"contrast\":", "0", "compute_path.contrast", {"-100", "100", "30.5"}, {"-101", "100.1", "1000", "-100.1"}},
-        {"\"max_length_m\":", "500", "compute_path.max_length_m", {"0.001", "100000", "12.5"},
+        {"\"contrast\":", "0", "strings.1.compute.contrast", {"-100", "100", "30.5"}, {"-101", "100.1", "1000", "-100.1"}},
+        {"\"max_length_m\":", "500", "strings.1.compute.max_length_m", {"0.001", "100000", "12.5"},
          {"0", "-1", "100000.5", "1000000"}},
-        {"\"error_threshold_pct\":", "5", "compute_path.error_threshold_pct", {"0", "100", "0.5"},
+        {"\"error_threshold_pct\":", "5", "strings.1.compute.error_threshold_pct", {"0", "100", "0.5"},
          {"-0.1", "100.1", "-1", "1000"}},
-        {"\"line_count\":", "3000", "compute_path.line_count", {"1", "100000", "3000"},
+        {"\"line_count\":", "3000", "strings.1.compute.line_count", {"1", "100000", "3000"},
          {"0", "-1", "100001", "10000000"}},
     };
     for (std::size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
@@ -698,14 +690,14 @@ TEST_CASE("jobs_validate: a number out of its range is refused and never repaire
     }
     // An id is an integer from 0 to 4294967295 (an id that names no item is pruned: see the pruning test).
     const char *const bad_ids[] = {"-1", "4294967296", "1.5", "99999999999", "\"1\"", "null"};
-    const char *const id_members[] = {"frame", "layout", "image"};
-    for (int m = 0; m < 3; ++m)
+    const char *const id_members[] = {"frame", "image"};
+    for (int m = 0; m < 2; ++m)
         for (int i = 0; i < 6; ++i) {
             const std::string text = d.valid();
             const std::string key = std::string("\"") + id_members[m] + "\":";
-            const std::size_t at = text.find(key, text.find("\"compositions\"")) + key.size();
+            const std::size_t at = text.find(key, text.find("\"strings\"")) + key.size();
             const std::size_t end = text.find_first_of(",}", at);
-            d.refuse(text.substr(0, at) + bad_ids[i] + text.substr(end), std::string("compositions.1.") + id_members[m]);
+            d.refuse(text.substr(0, at) + bad_ids[i] + text.substr(end), std::string("strings.1.") + id_members[m]);
         }
     // A wrong type is refused too.
     d.refuse(d.with("\"gamma\":1.5", "\"gamma\":\"1.5\""), "adjustments.gamma");
@@ -729,54 +721,54 @@ TEST_CASE("jobs_validate: edge, density and mesh follow the placement", "[jobs]"
     Doc d;
     const std::string edge = kEdge, density = kDensity, mesh = kMesh;
     // Each placement takes exactly its own object.
-    d.accept(d.placed("outline", ""));
+    d.refuse(d.placed("outline", ""), "images.1.anchored.placement");
     d.accept(d.placed("edge", edge));
     d.accept(d.placed("density", density));
-    d.accept(d.placed("mesh", mesh));
+    d.accept(d.solid_placed("mesh", mesh));
     // A missing object, or an object for another placement, is refused.
-    d.refuse(d.placed("edge", ""), "compositions.1.fill.edge");
-    d.refuse(d.placed("density", ""), "compositions.1.fill.density");
-    d.refuse(d.placed("mesh", ""), "compositions.1.fill.mesh");
-    d.refuse(d.placed("outline", edge), "compositions.1.fill.edge");
-    d.refuse(d.placed("outline", density), "compositions.1.fill.density");
-    d.refuse(d.placed("outline", mesh), "compositions.1.fill.mesh");
-    d.refuse(d.placed("edge", edge + density), "compositions.1.fill.density");
-    d.refuse(d.placed("density", density + mesh), "compositions.1.fill.mesh");
-    d.refuse(d.placed("mesh", edge + mesh), "compositions.1.fill.edge");
-    d.refuse(d.with(edge, ",\"edge\":5"), "compositions.1.fill.edge");
+    d.refuse(d.placed("edge", ""), "images.1.anchored.edge");
+    d.refuse(d.placed("density", ""), "images.1.anchored.density");
+    d.refuse(d.solid_placed("mesh", ""), "images.1.anchored.mesh");
+    d.refuse(d.placed("outline", edge), "images.1.anchored.edge");
+    d.refuse(d.placed("outline", density), "images.1.anchored.density");
+    d.refuse(d.placed("outline", mesh), "images.1.anchored.mesh");
+    d.refuse(d.placed("edge", edge + density), "images.1.anchored.density");
+    d.refuse(d.placed("density", density + mesh), "images.1.anchored.mesh");
+    d.refuse(d.solid_placed("mesh", edge + mesh), "images.1.anchored.edge");
+    d.refuse(d.with(edge, ",\"edge\":5"), "images.1.anchored.edge");
     // edge members.
-    d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""), "compositions.1.fill.edge.detector");
+    d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""), "images.1.anchored.edge.detector");
     d.accept(d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\""));
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":-1"), "compositions.1.fill.edge.low_threshold");
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":256"), "compositions.1.fill.edge.low_threshold");
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":50.5"), "compositions.1.fill.edge.low_threshold");
-    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":256"), "compositions.1.fill.edge.high_threshold");
-    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":49"), "compositions.1.fill.edge.high_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":-1"), "images.1.anchored.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":256"), "images.1.anchored.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":50.5"), "images.1.anchored.edge.low_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":256"), "images.1.anchored.edge.high_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":49"), "images.1.anchored.edge.high_threshold");
     d.accept(d.with("\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
     d.accept(d.with("\"low_threshold\":50", "\"low_threshold\":0"));
-    d.refuse(d.with("\"low_threshold\":50,", ""), "compositions.1.fill.edge.low_threshold");
-    d.refuse(d.with("\"detector\":\"canny\",", ""), "compositions.1.fill.edge.detector");
-    d.refuse(d.with("\"high_threshold\":150}", "\"high_threshold\":150,\"extra\":1}"), "compositions.1.fill.edge.extra");
+    d.refuse(d.with("\"low_threshold\":50,", ""), "images.1.anchored.edge.low_threshold");
+    d.refuse(d.with("\"detector\":\"canny\",", ""), "images.1.anchored.edge.detector");
+    d.refuse(d.with("\"high_threshold\":150}", "\"high_threshold\":150,\"extra\":1}"), "images.1.anchored.edge.extra");
     // density members.
     const char *const methods[] = {"blue_noise", "voronoi_halftoning", "poisson_disk_sampling"};
     for (int i = 0; i < 3; ++i)
         d.accept(d.placed("density", replaced(density, "blue_noise", methods[i])));
-    d.refuse(d.placed("density", replaced(density, "blue_noise", "white_noise")), "compositions.1.fill.density.method");
+    d.refuse(d.placed("density", replaced(density, "blue_noise", "white_noise")), "images.1.anchored.density.method");
     d.accept(d.placed("density", replaced(density, "40", "0")));
     d.accept(d.placed("density", replaced(density, "40", "100")));
-    d.refuse(d.placed("density", replaced(density, "40", "100.5")), "compositions.1.fill.density.percent");
-    d.refuse(d.placed("density", replaced(density, "40", "-1")), "compositions.1.fill.density.percent");
-    d.refuse(d.placed("density", replaced(density, ",\"percent\":40", "")), "compositions.1.fill.density.percent");
-    d.refuse(d.placed("density", replaced(density, "}", ",\"levels\":3}")), "compositions.1.fill.density.levels");
+    d.refuse(d.placed("density", replaced(density, "40", "100.5")), "images.1.anchored.density.percent");
+    d.refuse(d.placed("density", replaced(density, "40", "-1")), "images.1.anchored.density.percent");
+    d.refuse(d.placed("density", replaced(density, ",\"percent\":40", "")), "images.1.anchored.density.percent");
+    d.refuse(d.placed("density", replaced(density, "}", ",\"levels\":3}")), "images.1.anchored.density.levels");
     // mesh members.
-    d.accept(d.placed("mesh", replaced(mesh, "adaptive_grid", "delaunay_triangulation")));
-    d.refuse(d.placed("mesh", replaced(mesh, "adaptive_grid", "quad")), "compositions.1.fill.mesh.method");
-    d.accept(d.placed("mesh", replaced(mesh, "10", "1")));
-    d.accept(d.placed("mesh", replaced(mesh, "10", "100")));
-    d.refuse(d.placed("mesh", replaced(mesh, "10", "0.99")), "compositions.1.fill.mesh.grid_spacing_mm");
-    d.refuse(d.placed("mesh", replaced(mesh, "10", "100.1")), "compositions.1.fill.mesh.grid_spacing_mm");
-    d.refuse(d.placed("mesh", replaced(mesh, ",\"grid_spacing_mm\":10", "")), "compositions.1.fill.mesh.grid_spacing_mm");
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"subdivisions\":2}")), "compositions.1.fill.mesh.subdivisions");
+    d.accept(d.solid_placed("mesh", replaced(mesh, "adaptive_grid", "delaunay_triangulation")));
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "adaptive_grid", "quad")), "images.1.anchored.mesh.method");
+    d.accept(d.solid_placed("mesh", replaced(mesh, "10", "1")));
+    d.accept(d.solid_placed("mesh", replaced(mesh, "10", "100")));
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "10", "0.99")), "images.1.anchored.mesh.grid_spacing_mm");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "10", "100.1")), "images.1.anchored.mesh.grid_spacing_mm");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, ",\"grid_spacing_mm\":10", "")), "images.1.anchored.mesh.grid_spacing_mm");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "}", ",\"subdivisions\":2}")), "images.1.anchored.mesh.subdivisions");
 }
 
 TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[jobs]") {
@@ -806,13 +798,13 @@ TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[
         CHECK(v.warnings == 1);
         CHECK(v.mentions("images." + gone));
     }
-    // A composition with a dangling frame, layout or image is kept incomplete (ADR 0035): its fill and its members stay,
-    // and the one warning names the missing item. compute_path keeps its own ids as they are.
-    const char *const members[] = {"frame", "layout", "image"};
-    for (int i = 0; i < 3; ++i) {
+    // A String with a dangling frame or image is kept incomplete (ADR 0035): its members stay, and the one warning
+    // names the missing item.
+    const char *const members[] = {"frame", "image"};
+    for (int i = 0; i < 2; ++i) {
         std::string text = d.valid();
         const std::string key = std::string("\"") + members[i] + "\":";
-        const std::size_t at = text.find(key, text.find("\"compositions\"")) + key.size();
+        const std::size_t at = text.find(key, text.find("\"strings\"")) + key.size();
         const std::size_t end = text.find_first_of(",}", at);
         text = text.substr(0, at) + gone + text.substr(end);
         const Validated v = validate(d.e, text);
@@ -820,11 +812,10 @@ TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[
         REQUIRE(v.status >= 0);
         CHECK(v.errors == 0);
         CHECK(v.warnings == 1);
-        CHECK(v.mentions("jobs.composition_incomplete"));
-        const char *const what[] = {"frame", "layout", "image"};
-        CHECK(v.mentions(std::string("compositions.1.") + members[i] + ": no " + what[i] + " " + gone));
-        CHECK(v.json.find("\"fill\"") != std::string::npos);
-        CHECK(v.json.find("compute_path") != std::string::npos);
+        CHECK(v.mentions("jobs.string_incomplete"));
+        const std::string what = i == 0 ? "frame " : "image ";
+        CHECK(v.mentions(std::string("strings.1.") + members[i] + ": no " + what + gone));
+        CHECK(v.json.find("\"compute\"") != std::string::npos);
     }
     // id 0 never names an item.
     {
@@ -856,18 +847,15 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.ids.image[0], 1) == 0);
     const Validated v = validate(d.e, d.valid());
     REQUIRE(v.status >= 0);
-    // images.<id> and compute_path.image are pruned. The composition 1 names the removed image, so
-    // it is kept incomplete (one warning), and its fill is kept with it, unchecked.
-    CHECK(v.warnings == 3);
+    // The images entry of the image is pruned, and the String that names it is kept incomplete: two warnings.
+    CHECK(v.warnings == 2);
     CHECK(v.mentions("images." + d.image()));
-    CHECK(v.mentions("compositions.1.image: no image " + d.image()));
-    CHECK(v.mentions("compute_path.image"));
-    CHECK(v.json.find("\"images\"") != std::string::npos);
-    CHECK(v.json.find("\"placement\":\"edge\"") != std::string::npos);
-    CHECK(v.json.find("\"compute_path\"") != std::string::npos);
+    CHECK(v.mentions("strings.1.image: no image " + d.image()));
+    CHECK(v.json.find("\"strings\"") != std::string::npos);
+    CHECK(v.json.find("\"compute\"") != std::string::npos);
 }
 
-TEST_CASE("jobs_validate: compute_path start_nail, and a nail_count member", "[jobs]") {
+TEST_CASE("jobs_validate: String compute start_nail, and a nail_count member", "[jobs]") {
     Doc d;
     // start_nail: null and an integer from 0 to 4294967295 are accepted and never pruned, even when no nail
     // or layout of the project has that id (it is checked when a computation starts, not here).
@@ -883,7 +871,7 @@ TEST_CASE("jobs_validate: compute_path start_nail, and a nail_count member", "[j
     }
     const char *const bad[] = {"-1", "4294967296", "1.5", "\"3\"", "true", "[1]", "1e2"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
-        d.refuse(d.with("\"start_nail\":null", std::string("\"start_nail\":") + bad[i]), "compute_path.start_nail");
+        d.refuse(d.with("\"start_nail\":null", std::string("\"start_nail\":") + bad[i]), "strings.1.compute.start_nail");
     // A file that holds nail_count: it is read and ignored (kept as an unknown member, never checked), and
     // it is not required.
     const std::string old = d.with("\"line_count\":3000", "\"nail_count\":200,\"line_count\":3000");
@@ -910,7 +898,6 @@ TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
         d.with("\"nail_diameter_mm\":2", "\"nail_diameter_mm\":2,\"note\":\"n\""),
         d.with("\"gamma\":1.5", "\"gamma\":1.5,\"sharpen\":3"),
         d.with("\"engine\":\"auto\"", "\"engine\":\"auto\",\"device\":\"x\""),
-        d.with("\"placement\":\"edge\"", "\"placement\":\"edge\",\"hint\":false"),
         d.with("\"" + d.image() + "\":{\"adjustments\"", "\"" + d.image() + "\":{\"label\":\"a\",\"adjustments\""),
     };
     for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
@@ -921,6 +908,8 @@ TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
         CHECK(v.warnings == 0);
         CHECK(v.json == texts[i]);
     }
+    // The anchored object is closed: an unknown member is refused.
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"edge\",\"hint\":false"), "images.1.anchored.hint");
     // They survive the whole path: validate, store, save, reopen.
     const Validated v = validate(d.e, texts[0]);
     REQUIRE(set_compute(d.e, v.json.c_str()) == 0);
@@ -943,13 +932,13 @@ const char kMetaheuristic[] = "\"metaheuristic\":{\"variant\":\"genetic_algorith
 TEST_CASE("jobs_validate: a targets member opens, is ignored and is not written back (FR-013)", "[jobs]") {
     Doc d;
     // A file that holds targets opens whatever the value, and the member is dropped.
-    const Validated v = validate(d.e, d.with(kCountSeed, std::string(kCountSeed) + kTargets));
+    const Validated v = validate(d.e, d.with(kSeedCompare, std::string(kSeedCompare) + kTargets));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.json.find("\"targets\"") == std::string::npos);
     CHECK(v.json == d.valid());
-    d.accept(d.with(kCountSeed, std::string(kCountSeed) + ",\"targets\":[1]"));
-    d.accept(d.with(kCountSeed, std::string(kCountSeed) + ",\"targets\":{\"outer\":1}"));
+    d.accept(d.with(kSeedCompare, std::string(kSeedCompare) + ",\"targets\":[1]"));
+    d.accept(d.with(kSeedCompare, std::string(kSeedCompare) + ",\"targets\":{\"outer\":1}"));
 }
 
 TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, from 0 to 255 (FR-010)", "[jobs]") {
@@ -966,10 +955,10 @@ TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, f
                               "\"black_white_threshold\":255}"));
     d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
                               "\"black_white_threshold\":256}"),
-             "compositions.1.fill.edge.black_white_threshold");
+             "images.1.anchored.edge.black_white_threshold");
     d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
                               "\"black_white_threshold\":-1}"),
-             "compositions.1.fill.edge.black_white_threshold");
+             "images.1.anchored.edge.black_white_threshold");
     // An absent member is not added: the placement then uses the automatic threshold of the image.
     const Validated absent = validate(d.e, d.valid());
     REQUIRE(absent.status >= 0);
@@ -979,15 +968,15 @@ TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, f
 TEST_CASE("jobs_validate: hatching is present exactly when fill_pattern is hatching", "[jobs]") {
     Doc d;
     const std::string hatch_base = replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\"");
-    d.refuse(add_to_path(d.valid(), kHatching), "compute_path.hatching"); // fill_pattern none
+    d.refuse(add_to_path(d.valid(), kHatching), "strings.1.compute.hatching"); // fill_pattern none
     d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\""),
                          kHatching),
-             "compute_path.hatching");
+             "strings.1.compute.hatching");
     d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\""),
                          kHatching),
-             "compute_path.hatching");
+             "strings.1.compute.hatching");
     d.accept(add_to_path(hatch_base, kHatching));
-    d.refuse(add_to_path(hatch_base, kPolygonal), "compute_path.polygonal_patterns");
+    d.refuse(add_to_path(hatch_base, kPolygonal), "strings.1.compute.polygonal_patterns");
 }
 
 TEST_CASE("jobs_validate: hatching angle_deg from 0 to 180, step_mm from 1 to 100, both required", "[jobs]") {
@@ -1001,18 +990,18 @@ TEST_CASE("jobs_validate: hatching angle_deg from 0 to 180, step_mm from 1 to 10
     d.accept(add_to_path(base, Hatch::make("0", "1")));
     d.accept(add_to_path(base, Hatch::make("180", "100")));
     d.accept(add_to_path(base, Hatch::make("12.5", "2.5")));
-    d.refuse(add_to_path(base, Hatch::make("-0.1", "5")), "compute_path.hatching.angle_deg");
-    d.refuse(add_to_path(base, Hatch::make("180.1", "5")), "compute_path.hatching.angle_deg");
-    d.refuse(add_to_path(base, Hatch::make("\"45\"", "5")), "compute_path.hatching.angle_deg");
-    d.refuse(add_to_path(base, Hatch::make("45", "0.99")), "compute_path.hatching.step_mm");
-    d.refuse(add_to_path(base, Hatch::make("45", "100.1")), "compute_path.hatching.step_mm");
-    d.refuse(add_to_path(base, Hatch::make("45", "null")), "compute_path.hatching.step_mm");
-    d.refuse(add_to_path(base, "\"hatching\":{\"angle_deg\":45}"), "compute_path.hatching.step_mm");
-    d.refuse(add_to_path(base, "\"hatching\":{\"step_mm\":5}"), "compute_path.hatching.angle_deg");
+    d.refuse(add_to_path(base, Hatch::make("-0.1", "5")), "strings.1.compute.hatching.angle_deg");
+    d.refuse(add_to_path(base, Hatch::make("180.1", "5")), "strings.1.compute.hatching.angle_deg");
+    d.refuse(add_to_path(base, Hatch::make("\"45\"", "5")), "strings.1.compute.hatching.angle_deg");
+    d.refuse(add_to_path(base, Hatch::make("45", "0.99")), "strings.1.compute.hatching.step_mm");
+    d.refuse(add_to_path(base, Hatch::make("45", "100.1")), "strings.1.compute.hatching.step_mm");
+    d.refuse(add_to_path(base, Hatch::make("45", "null")), "strings.1.compute.hatching.step_mm");
+    d.refuse(add_to_path(base, "\"hatching\":{\"angle_deg\":45}"), "strings.1.compute.hatching.step_mm");
+    d.refuse(add_to_path(base, "\"hatching\":{\"step_mm\":5}"), "strings.1.compute.hatching.angle_deg");
     d.refuse(add_to_path(base, "\"hatching\":{\"angle_deg\":45,\"step_mm\":5,\"offset\":1}"),
-             "compute_path.hatching.offset");
-    d.refuse(add_to_path(base, "\"hatching\":5"), "compute_path.hatching");
-    d.refuse(add_to_path(base, "\"hatching\":[45,5]"), "compute_path.hatching");
+             "strings.1.compute.hatching.offset");
+    d.refuse(add_to_path(base, "\"hatching\":5"), "strings.1.compute.hatching");
+    d.refuse(add_to_path(base, "\"hatching\":[45,5]"), "strings.1.compute.hatching");
 }
 
 TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_pattern is polygonal_patterns", "[jobs]") {
@@ -1027,18 +1016,18 @@ TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_patter
     d.accept(add_to_path(base, Poly::make("\"squares\"", "10")));
     d.accept(add_to_path(base, Poly::make("\"diamonds\"", "1")));
     d.accept(add_to_path(base, Poly::make("\"honeycomb\"", "100")));
-    d.refuse(add_to_path(base, Poly::make("\"hexagons\"", "10")), "compute_path.polygonal_patterns.shape");
-    d.refuse(add_to_path(base, Poly::make("\"Squares\"", "10")), "compute_path.polygonal_patterns.shape");
-    d.refuse(add_to_path(base, Poly::make("1", "10")), "compute_path.polygonal_patterns.shape");
-    d.refuse(add_to_path(base, Poly::make("\"squares\"", "0.5")), "compute_path.polygonal_patterns.cell_size_mm");
-    d.refuse(add_to_path(base, Poly::make("\"squares\"", "100.5")), "compute_path.polygonal_patterns.cell_size_mm");
+    d.refuse(add_to_path(base, Poly::make("\"hexagons\"", "10")), "strings.1.compute.polygonal_patterns.shape");
+    d.refuse(add_to_path(base, Poly::make("\"Squares\"", "10")), "strings.1.compute.polygonal_patterns.shape");
+    d.refuse(add_to_path(base, Poly::make("1", "10")), "strings.1.compute.polygonal_patterns.shape");
+    d.refuse(add_to_path(base, Poly::make("\"squares\"", "0.5")), "strings.1.compute.polygonal_patterns.cell_size_mm");
+    d.refuse(add_to_path(base, Poly::make("\"squares\"", "100.5")), "strings.1.compute.polygonal_patterns.cell_size_mm");
     d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"shape\":\"squares\"}"),
-             "compute_path.polygonal_patterns.cell_size_mm");
+             "strings.1.compute.polygonal_patterns.cell_size_mm");
     d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"cell_size_mm\":10}"),
-             "compute_path.polygonal_patterns.shape");
+             "strings.1.compute.polygonal_patterns.shape");
     d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10,\"angle\":1}"),
-             "compute_path.polygonal_patterns.angle");
-    d.refuse(add_to_path(d.valid(), kPolygonal), "compute_path.polygonal_patterns"); // fill_pattern none
+             "strings.1.compute.polygonal_patterns.angle");
+    d.refuse(add_to_path(d.valid(), kPolygonal), "strings.1.compute.polygonal_patterns"); // fill_pattern none
 }
 
 TEST_CASE("jobs_validate: least_squares is present exactly when algorithm is least_squares", "[jobs]") {
@@ -1052,17 +1041,17 @@ TEST_CASE("jobs_validate: least_squares is present exactly when algorithm is lea
     d.accept(add_to_path(base, Ls::make("0", "true")));
     d.accept(add_to_path(base, Ls::make("1000", "false")));
     d.accept(add_to_path(base, Ls::make("0.1", "false")));
-    d.refuse(add_to_path(base, Ls::make("-0.1", "false")), "compute_path.least_squares.regularisation_lambda");
-    d.refuse(add_to_path(base, Ls::make("1000.1", "false")), "compute_path.least_squares.regularisation_lambda");
-    d.refuse(add_to_path(base, Ls::make("1", "\"yes\"")), "compute_path.least_squares.non_negative");
+    d.refuse(add_to_path(base, Ls::make("-0.1", "false")), "strings.1.compute.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(base, Ls::make("1000.1", "false")), "strings.1.compute.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(base, Ls::make("1", "\"yes\"")), "strings.1.compute.least_squares.non_negative");
     d.refuse(add_to_path(base, "\"least_squares\":{\"regularisation_lambda\":1}"),
-             "compute_path.least_squares.non_negative");
+             "strings.1.compute.least_squares.non_negative");
     d.refuse(add_to_path(base, "\"least_squares\":{\"non_negative\":true}"),
-             "compute_path.least_squares.regularisation_lambda");
-    d.refuse(add_to_path(d.valid(), Ls::make("1", "true")), "compute_path.least_squares"); // greedy takes none
+             "strings.1.compute.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(d.valid(), Ls::make("1", "true")), "strings.1.compute.least_squares"); // greedy takes none
     d.refuse(add_to_path(replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\""),
                          Ls::make("1", "true")),
-             "compute_path.least_squares");
+             "strings.1.compute.least_squares");
 }
 
 TEST_CASE("jobs_validate: metaheuristic is present exactly when algorithm is metaheuristic", "[jobs]") {
@@ -1075,133 +1064,107 @@ TEST_CASE("jobs_validate: metaheuristic is present exactly when algorithm is met
     };
     d.accept(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1")));
     d.accept(add_to_path(base, Mh::make("\"simulated_annealing\"", "1000000")));
-    d.refuse(add_to_path(base, Mh::make("\"tabu\"", "10")), "compute_path.metaheuristic.variant");
-    d.refuse(add_to_path(base, Mh::make("\"Genetic_algorithm\"", "10")), "compute_path.metaheuristic.variant");
-    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "0")), "compute_path.metaheuristic.iterations");
-    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1000001")), "compute_path.metaheuristic.iterations");
-    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1.5")), "compute_path.metaheuristic.iterations");
-    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "\"10\"")), "compute_path.metaheuristic.iterations");
-    d.refuse(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")), "compute_path.metaheuristic");
+    d.refuse(add_to_path(base, Mh::make("\"tabu\"", "10")), "strings.1.compute.metaheuristic.variant");
+    d.refuse(add_to_path(base, Mh::make("\"Genetic_algorithm\"", "10")), "strings.1.compute.metaheuristic.variant");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "0")), "strings.1.compute.metaheuristic.iterations");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1000001")), "strings.1.compute.metaheuristic.iterations");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1.5")), "strings.1.compute.metaheuristic.iterations");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "\"10\"")), "strings.1.compute.metaheuristic.iterations");
+    d.refuse(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")), "strings.1.compute.metaheuristic");
 }
 
 TEST_CASE("jobs_validate: seed and compare_strategies", "[jobs]") {
     Doc d;
     d.accept(d.with("\"seed\":42", "\"seed\":0"));
     d.accept(d.with("\"seed\":42", "\"seed\":2147483647"));
-    d.refuse(d.with("\"seed\":42", "\"seed\":-1"), "compute_path.seed");
-    d.refuse(d.with("\"seed\":42", "\"seed\":2147483648"), "compute_path.seed");
-    d.refuse(d.with("\"seed\":42", "\"seed\":1.5"), "compute_path.seed");
-    d.refuse(d.with("\"seed\":42", "\"seed\":\"42\""), "compute_path.seed");
-    d.refuse(d.with("\"seed\":42", "\"seed\":null"), "compute_path.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":-1"), "strings.1.compute.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":2147483648"), "strings.1.compute.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":1.5"), "strings.1.compute.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":\"42\""), "strings.1.compute.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":null"), "strings.1.compute.seed");
     d.accept(d.with("\"compare_strategies\":false", "\"compare_strategies\":true"));
     d.refuse(d.with("\"compare_strategies\":false", "\"compare_strategies\":\"true\""),
-             "compute_path.compare_strategies");
-    d.refuse(d.with("\"compare_strategies\":false", "\"compare_strategies\":1"), "compute_path.compare_strategies");
+             "strings.1.compute.compare_strategies");
+    d.refuse(d.with("\"compare_strategies\":false", "\"compare_strategies\":1"), "strings.1.compute.compare_strategies");
 }
 
-TEST_CASE("jobs_validate: compute_path frame, layout and image are pruned when they name no item", "[jobs]") {
+TEST_CASE("jobs_validate: the frame and the image of a String are ids, refused when they are not", "[jobs]") {
     Doc d;
-    const std::string gone = "4000";
-    const char *const members[3] = {"frame", "layout", "image"};
-    const std::string kept[3] = {d.frame(), d.layout(), d.image()};
-    for (int i = 0; i < 3; ++i) {
-        INFO(members[i]);
-        const std::string key = std::string("\"") + members[i] + "\":" + kept[i];
-        const Validated v = validate(d.e, in_path(d.valid(), key, std::string("\"") + members[i] + "\":" + gone));
-        REQUIRE(v.status >= 0);
-        CHECK(v.errors == 0);
-        CHECK(v.warnings == 1);
-        CHECK(v.mentions("jobs.pruned"));
-        CHECK(v.mentions(std::string("compute_path.") + members[i]));
-        // Only that member goes: the other members of compute_path stay.
-        CHECK(v.json == in_path(d.valid(), key + ",", ""));
-    }
-    // A refusal wins over the pruning: nothing is pruned when another member of compute_path is wrong.
-    const Validated w =
-        validate(d.e, in_path(in_path(d.valid(), "\"frame\":" + d.frame(), "\"frame\":" + gone), "\"seed\":42",
-                              "\"seed\":-1"));
-    CHECK(w.status == LOOMORA_ERR_INVALID_ITEM);
-    CHECK(w.warnings == 0);
-    CHECK(w.mentions("compute_path.seed"));
-    // An id of the wrong type is refused, not pruned; null is not an id.
-    d.refuse(in_path(d.valid(), "\"frame\":" + d.frame(), "\"frame\":null"), "compute_path.frame");
-    d.refuse(in_path(d.valid(), "\"layout\":" + d.layout(), "\"layout\":-1"), "compute_path.layout");
-    d.refuse(in_path(d.valid(), "\"image\":" + d.image(), "\"image\":4294967296"), "compute_path.image");
-    // The three are optional: absent, nothing is chosen and nothing is pruned.
-    d.accept(in_path(d.valid(),
-                     "\"frame\":" + d.frame() + ",\"layout\":" + d.layout() + ",\"image\":" + d.image() + ",", ""));
+    d.refuse(d.with("\"frame\":" + d.frame(), "\"frame\":null"), "strings.1.frame");
+    d.refuse(d.with("\"image\":" + d.image(), "\"image\":4294967296"), "strings.1.image");
+    d.refuse(d.with("\"image\":" + d.image(), "\"image\":-1"), "strings.1.image");
 }
 
-TEST_CASE("jobs_validate: compute_path spools is an array of distinct ids, kept in order", "[jobs]") {
+TEST_CASE("jobs_validate: String compute spools is an array of distinct ids, kept in order", "[jobs]") {
     Doc d;
     const std::string s0 = d.spool(0), s1 = d.spool(1);
     const std::string from = "\"spools\":[" + s0 + "," + s1 + "]";
-    d.accept(in_path(d.valid(), from, "\"spools\":[]")); // present and empty: none
-    d.accept(in_path(d.valid(), from, "\"spools\":[0,4294967295]"));
-    const std::string reversed = in_path(d.valid(), from, "\"spools\":[" + s1 + "," + s0 + "]");
+    d.accept(replaced(d.valid(), from, "\"spools\":[]")); // present and empty: none
+    d.accept(replaced(d.valid(), from, "\"spools\":[0,4294967295]"));
+    const std::string reversed = replaced(d.valid(), from, "\"spools\":[" + s1 + "," + s0 + "]");
     CHECK(validate(d.e, reversed).json == reversed);
-    d.refuse(in_path(d.valid(), from, "\"spools\":[" + s0 + "," + s0 + "]"), "compute_path.spools");
-    d.refuse(in_path(d.valid(), from, "\"spools\":[-1]"), "compute_path.spools[0]");
-    d.refuse(in_path(d.valid(), from, "\"spools\":[4294967296]"), "compute_path.spools[0]");
-    d.refuse(in_path(d.valid(), from, "\"spools\":[1.5]"), "compute_path.spools[0]");
-    d.refuse(in_path(d.valid(), from, "\"spools\":[\"1\"]"), "compute_path.spools[0]");
-    d.refuse(in_path(d.valid(), from, "\"spools\":[" + s0 + ",null]"), "compute_path.spools[1]");
-    d.refuse(in_path(d.valid(), from, "\"spools\":5"), "compute_path.spools");
-    d.refuse(in_path(d.valid(), from, "\"spools\":{}"), "compute_path.spools");
+    d.refuse(replaced(d.valid(), from, "\"spools\":[" + s0 + "," + s0 + "]"), "strings.1.spools");
+    d.refuse(replaced(d.valid(), from, "\"spools\":[-1]"), "strings.1.spools[0]");
+    d.refuse(replaced(d.valid(), from, "\"spools\":[4294967296]"), "strings.1.spools[0]");
+    d.refuse(replaced(d.valid(), from, "\"spools\":[1.5]"), "strings.1.spools[0]");
+    d.refuse(replaced(d.valid(), from, "\"spools\":[\"1\"]"), "strings.1.spools[0]");
+    d.refuse(replaced(d.valid(), from, "\"spools\":[" + s0 + ",null]"), "strings.1.spools[1]");
+    d.refuse(replaced(d.valid(), from, "\"spools\":5"), "strings.1.spools");
+    d.refuse(replaced(d.valid(), from, "\"spools\":{}"), "strings.1.spools");
     // Absent: the page chooses every spool, so nothing is written.
-    const Validated v = validate(d.e, in_path(d.valid(), from + ",", ""));
+    const Validated v = validate(d.e, replaced(d.valid(), from + ",", ""));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.json.find("spools") == std::string::npos);
 }
 
-TEST_CASE("jobs_validate: compute_path spools names no spool is pruned, the others keep their order", "[jobs]") {
+TEST_CASE("jobs_validate: String compute spools names no spool is pruned, the others keep their order", "[jobs]") {
     Doc d;
     const std::string s0 = d.spool(0), s1 = d.spool(1);
     const std::string from = "\"spools\":[" + s0 + "," + s1 + "]";
     // A dangling entry is removed from the array, with one warning of kind spool and its id (ADR 0028, point 3).
-    const Validated v = validate(d.e, in_path(d.valid(), from, "\"spools\":[" + s0 + ",4000," + s1 + "]"));
+    const Validated v = validate(d.e, replaced(d.valid(), from, "\"spools\":[" + s0 + ",4000," + s1 + "]"));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.warnings == 1);
     REQUIRE(v.issues.size() == 1);
     CHECK(v.issues[0].find("1|jobs.pruned|4|4000|") == 0);
-    CHECK(v.mentions("compute_path.spools[1]"));
+    CHECK(v.mentions("strings.1.spools[1]"));
     // The two others are spools of the project: they are kept, in their order.
     CHECK(v.json == d.valid());
     // Several dangling entries, first, between and last: one warning each, the others keep their order.
-    const Validated w = validate(d.e, in_path(d.valid(), from, "\"spools\":[4000," + s1 + ",4001," + s0 + ",4002]"));
+    const Validated w = validate(d.e, replaced(d.valid(), from, "\"spools\":[4000," + s1 + ",4001," + s0 + ",4002]"));
     REQUIRE(w.status >= 0);
     CHECK(w.errors == 0);
     CHECK(w.warnings == 3);
-    CHECK(w.json == in_path(d.valid(), from, "\"spools\":[" + s1 + "," + s0 + "]"));
+    CHECK(w.json == replaced(d.valid(), from, "\"spools\":[" + s1 + "," + s0 + "]"));
     // Every entry dangling: the array is kept, and empty (present and empty: none).
-    const Validated x = validate(d.e, in_path(d.valid(), from, "\"spools\":[4000]"));
+    const Validated x = validate(d.e, replaced(d.valid(), from, "\"spools\":[4000]"));
     REQUIRE(x.status >= 0);
     CHECK(x.warnings == 1);
-    CHECK(x.json == in_path(d.valid(), from, "\"spools\":[]"));
+    CHECK(x.json == replaced(d.valid(), from, "\"spools\":[]"));
     // An empty array has nothing to prune: it is kept, with no warning.
-    const Validated y = validate(d.e, in_path(d.valid(), from, "\"spools\":[]"));
+    const Validated y = validate(d.e, replaced(d.valid(), from, "\"spools\":[]"));
     REQUIRE(y.status >= 0);
     CHECK(y.warnings == 0);
-    CHECK(y.json == in_path(d.valid(), from, "\"spools\":[]"));
+    CHECK(y.json == replaced(d.valid(), from, "\"spools\":[]"));
     // A repeat is refused before anything is pruned, the dangling ids included.
-    const Validated z = validate(d.e, in_path(d.valid(), from, "\"spools\":[" + s0 + ",4000," + s0 + "]"));
+    const Validated z = validate(d.e, replaced(d.valid(), from, "\"spools\":[" + s0 + ",4000," + s0 + "]"));
     CHECK(z.status == LOOMORA_ERR_INVALID_ITEM);
     CHECK(z.warnings == 0);
-    CHECK(z.mentions("compute_path.spools"));
+    CHECK(z.mentions("strings.1.spools"));
 }
 
-TEST_CASE("jobs_validate: compute_path result_name is 1 to 256 bytes of UTF-8", "[jobs]") {
+TEST_CASE("jobs_validate: String compute result_name is 1 to 256 bytes of UTF-8", "[jobs]") {
     Doc d;
     const std::string from = "\"result_name\":\"Run 1\"";
     d.accept(d.with(from, "\"result_name\":" + quoted(ascii(256))));
-    d.refuse(d.with(from, "\"result_name\":" + quoted(ascii(257))), "compute_path.result_name");
+    d.refuse(d.with(from, "\"result_name\":" + quoted(ascii(257))), "strings.1.compute.result_name");
     d.accept(d.with(from, "\"result_name\":" + quoted(utf8_e(128)))); // 256 bytes
-    d.refuse(d.with(from, "\"result_name\":" + quoted(utf8_e(129))), "compute_path.result_name"); // 258 bytes
-    d.refuse(d.with(from, "\"result_name\":\"\""), "compute_path.result_name");
-    d.refuse(d.with(from, "\"result_name\":3"), "compute_path.result_name");
-    d.refuse(d.with(from, "\"result_name\":null"), "compute_path.result_name");
+    d.refuse(d.with(from, "\"result_name\":" + quoted(utf8_e(129))), "strings.1.compute.result_name"); // 258 bytes
+    d.refuse(d.with(from, "\"result_name\":\"\""), "strings.1.compute.result_name");
+    d.refuse(d.with(from, "\"result_name\":3"), "strings.1.compute.result_name");
+    d.refuse(d.with(from, "\"result_name\":null"), "strings.1.compute.result_name");
     // Absent: an empty name, which is not stored.
     const std::string text = d.with(",\"result_name\":\"Run 1\"", "");
     const Validated v = validate(d.e, text);
@@ -1211,7 +1174,7 @@ TEST_CASE("jobs_validate: compute_path result_name is 1 to 256 bytes of UTF-8", 
 
 TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaults of the page", "[jobs]") {
     Doc d;
-    // compute_path without seed and compare_strategies: the defaults are written at the end of each object, in this
+    // String compute without seed and compare_strategies: the defaults are written at the end of each object, in this
     // order, so the normalised text is the complete one.
     const Validated v = validate(d.e, replaced(d.valid(), kSeedCompare, ""));
     REQUIRE(v.status >= 0);
@@ -1244,22 +1207,22 @@ TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaul
     // An object of the old entry that is present is checked as usual: a member missing from it is refused.
     d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
                          "\"hatching\":{\"angle_deg\":45}"),
-             "compute_path.hatching.step_mm");
+             "strings.1.compute.hatching.step_mm");
 }
 
 // ---- loomora_jobs_validate, ADR 0033 ---------------------------------------------------------------------------
 
 TEST_CASE("jobs_validate: fill count is an integer from 5 to 100000, required", "[jobs]") {
     Doc d;
-    d.accept(d.with("\"count\":200", "\"count\":5"));
-    d.accept(d.with("\"count\":200", "\"count\":100000"));
-    d.accept(d.with("\"count\":200", "\"count\":200"));
+    d.accept(d.with("\"max_nails\":200", "\"max_nails\":5"));
+    d.accept(d.with("\"max_nails\":200", "\"max_nails\":100000"));
+    d.accept(d.with("\"max_nails\":200", "\"max_nails\":200"));
     const char *const bad[] = {"4", "0", "-1", "100001", "200.5", "1e2", "\"200\"", "null", "true"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("count " << bad[i]);
-        d.refuse(d.with("\"count\":200", std::string("\"count\":") + bad[i]), "compositions.1.fill.count");
+        d.refuse(d.with("\"max_nails\":200", std::string("\"max_nails\":") + bad[i]), "images.1.anchored.max_nails");
     }
-    d.refuse(d.with("\"count\":200,", ""), "compositions.1.fill.count");
+    d.refuse(d.with("\"max_nails\":200,", ""), "images.1.anchored.max_nails");
 }
 
 TEST_CASE("jobs_validate: fill seed is a string of 16 lowercase hex digits, required", "[jobs]") {
@@ -1271,30 +1234,25 @@ TEST_CASE("jobs_validate: fill seed is a string of 16 lowercase hex digits, requ
                                "",                 " 0123456789abcde", "0x123456789abcdef"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("seed " << bad[i]);
-        d.refuse(d.with(from, std::string("\"seed\":\"") + bad[i] + "\""), "compositions.1.fill.seed");
+        d.refuse(d.with(from, std::string("\"seed\":\"") + bad[i] + "\""), "images.1.anchored.seed");
     }
-    d.refuse(d.with(from, "\"seed\":1234567890123456"), "compositions.1.fill.seed"); // a number, not a string
-    d.refuse(d.with(from, "\"seed\":null"), "compositions.1.fill.seed");
-    d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "compositions.1.fill.seed");
+    d.refuse(d.with(from, "\"seed\":1234567890123456"), "images.1.anchored.seed"); // a number, not a string
+    d.refuse(d.with(from, "\"seed\":null"), "images.1.anchored.seed");
+    d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "images.1.anchored.seed");
 }
 
-TEST_CASE("jobs_validate: the image of a fill is the image of its composition, required for every "
-          "placement",
-          "[jobs]") {
+TEST_CASE("jobs_validate: the image of a String is required, whatever its nail source", "[jobs]") {
     Doc d;
-    // The image is a member of composition 1 (spec 011, section H), so every fill needs it, outline
-    // included.
-    const std::string no_image = "\"image\":" + d.image() + ",\"geometry\"";
-    d.refuse(replaced(d.valid(), no_image, "\"geometry\""), "compositions.1.image");
-    d.refuse(replaced(d.placed("outline", ""), no_image, "\"geometry\""), "compositions.1.image");
-    d.refuse(replaced(d.placed("density", kDensity), no_image, "\"geometry\""), "compositions.1.image");
+    const std::string no_image = "\"image\":" + d.image() + ",\"placement\"";
+    d.refuse(replaced(d.valid(), no_image, "\"placement\""), "strings.1.image");
+    d.refuse(replaced(d.placed("density", kDensity), no_image, "\"placement\""), "strings.1.image");
 }
 
 TEST_CASE("jobs_validate: high_threshold below low_threshold is refused for sobel too", "[jobs]") {
     Doc d;
     const std::string sobel = d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\"");
     d.accept(sobel);
-    d.refuse(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":49"), "compositions.1.fill.edge.high_threshold");
+    d.refuse(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":49"), "images.1.anchored.edge.high_threshold");
     d.accept(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
 }
 
@@ -1325,67 +1283,35 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
              "layouts." + d.layout() + ".shape.width_mm");
 }
 
-// ---- compositions (spec 007, T006 and T035; data-model.md, research.md D2 to D4)
-// -----------------------------------
-//
-// A composition is an object of compute.json keyed by its decimal id, next_composition_id beside
-// them. The cases below go through loomora_jobs_validate, as the cases above do: a refusal names
-// its field at the start of its message (data-model.md, rule 4), and a missing reference is a
-// warning (jobs.composition_incomplete) that keeps the composition. The image of the compositions
-// is 64 x 64 px: the 16 px minimum of a crop is checked against the source image, and the images of
-// build_small (8 x 8 px) are too small for any crop.
+// ---- Strings (spec 014; data-model.md String, Image, Anchored rules; contracts/compute-json.md section 1) -------
+// A String is an object of compute.json keyed by its decimal id, next_string_id beside them. The image of the
+// Strings is 64 x 64 px (`big`): the 16 px minimum of a crop is checked against the source image. A fixed String
+// names the layout of its frame; an anchored String names the bare frame (no layout) and the anchored rules of its
+// image (data-model.md, Nail source).
 
 namespace {
 
-const char kCompGeometry[] =
-    "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
-    "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-    "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}}";
-const char kCompAdjustments[] = "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
-                                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
+const char kPlacement[] = "\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+                          "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}}";
+const char kStringCompute[] = "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+                              "\"max_length_m\":500,\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
+                              "\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
+                              "\"result_name\":\"Run 1\",\"seed\":42,\"compare_strategies\":false}";
+const char kImageAdjustments[] = "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
+                                 "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\","
+                                 "\"type\":\"photograph\",\"mode\":\"gray\"}";
+const char kImageGeometry[] = "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false}";
+const char kAnchored[] = "\"anchored\":{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+                         "\"min_distance_mm\":5,\"nail_diameter_mm\":2,"
+                         "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}";
 
-// A complete composition named by the JSON value `name_json`, over the three references given as text, with an outline
-// fill (the fill is a member of a complete composition, spec 011, section H).
-std::string composition(const std::string &name_json, const std::string &frame, const std::string &layout,
-                        const std::string &image) {
-    return "{\"name\":" + name_json + ",\"frame\":" + frame + ",\"layout\":" + layout + ",\"image\":" + image + "," +
-           kCompGeometry + "," + kCompAdjustments + ",\"fill\":{\"placement\":\"outline\"" + kCountSeed + "}}";
-}
-
-// The number written after the first occurrence of `key` in `json`; NaN when there is none.
-double number_after(const std::string &json, const std::string &key) {
-    const std::size_t at = json.find(key);
-    if (at == std::string::npos)
-        return std::nan("");
-    return std::strtod(json.c_str() + at + key.size(), nullptr);
-}
-
-// The message of an issue line "severity|code|kind|id|message" (the lines that validate builds).
-std::string message_of(const std::string &issue) {
-    std::size_t at = 0;
-    for (int i = 0; i < 4; ++i) {
-        at = issue.find('|', at);
-        if (at == std::string::npos)
-            return std::string();
-        ++at;
-    }
-    return issue.substr(at);
-}
-
-// True when an error (severity 2) of the report has a message that begins with `field` (data-model.md, rule 4).
-bool error_starts_with(const Validated &v, const std::string &field) {
-    for (std::size_t i = 0; i < v.issues.size(); ++i)
-        if (v.issues[i].compare(0, 2, "2|") == 0 && message_of(v.issues[i]).compare(0, field.size(), field) == 0)
-            return true;
-    return false;
-}
-
-// build_small plus one image of 64 x 64 px (its id is `big`), for the compositions.
-struct CompDoc {
+// build_small plus one image of 64 x 64 px (`big`) and a 2D frame with no layout (`bare`).
+struct StrDoc {
     multi_project::Ids ids;
     loomora_editor *e;
     std::uint32_t big;
-    CompDoc() : e(nullptr), big(0) {
+    std::uint32_t bare;
+    StrDoc() : e(nullptr), big(0), bare(0) {
         REQUIRE(multi_project::build_small(&e, &ids) == 0);
         const Bytes source = basic_project::make_png(64, 64, 30);
         const Bytes target = basic_project::make_png(64, 64, 80);
@@ -1394,17 +1320,38 @@ struct CompDoc {
                                  "\"height_px\":64}";
         REQUIRE(loomora_editor_add_image(e, json.c_str(), &source[0], source.size(), &target[0], target.size(),
                                          &thumb[0], thumb.size(), &big) == 0);
+        const std::string frame = multi_project::rect_json("Bare", 500, 500);
+        REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
     }
-    ~CompDoc() { loomora_editor_close(e); }
+    ~StrDoc() { loomora_editor_close(e); }
     std::string frame() const { return std::to_string(ids.frame_a); }
+    std::string bare_frame() const { return std::to_string(bare); }
     std::string layout() const { return std::to_string(ids.layout_a1); }
     std::string image() const { return std::to_string(big); }
-    // The composition "Portrait", complete over the support, the layout and the image of the
-    // fixture.
-    std::string one() const { return composition("\"Portrait\"", frame(), layout(), image()); }
-    // compute.json with the compositions `members` (the text between their braces) and next_composition_id `next`.
-    static std::string doc(const std::string &members, const std::string &next) {
-        return "{\"version\":1,\"next_composition_id\":" + next + ",\"compositions\":{" + members + "}}";
+    std::string spool(int i) const { return std::to_string(ids.spool[i]); }
+    // A String named by `name_json`, over the references given as text (`layout_ref` empty: no layout), with the
+    // placement and the compute of the valid String.
+    std::string make(const std::string &name_json, const std::string &frame_ref, const std::string &layout_ref,
+                     const std::string &image_ref) const {
+        return "{\"name\":" + name_json + ",\"frame\":" + frame_ref +
+               (layout_ref.empty() ? std::string() : ",\"layout\":" + layout_ref) + ",\"image\":" + image_ref + "," +
+               kPlacement + ",\"spools\":[" + spool(0) + "]," + kStringCompute + "}";
+    }
+    // The fixed String: the layout of frame_a, over the image `big` (no anchored rules).
+    std::string fixed() const { return make("\"Portrait\"", frame(), layout(), image()); }
+    // The anchored String: the bare frame, over the image `big`.
+    std::string anchored() const { return make("\"Portrait\"", bare_frame(), std::string(), image()); }
+    // The image record of `big` without anchored rules, and with them.
+    std::string plain_images() const { return "\"" + image() + "\":{" + kImageAdjustments + "," + kImageGeometry + "}"; }
+    std::string anchored_images() const {
+        return "\"" + image() + "\":{" + kImageAdjustments + "," + kImageGeometry + "," + kAnchored + "}";
+    }
+    // compute.json with the Strings `members` (the text between the braces of "strings"), next_string_id `next`, and
+    // the image records `images` (the text between the braces of "images", empty: none).
+    static std::string doc(const std::string &members, const std::string &next,
+                           const std::string &images = std::string()) {
+        return "{\"version\":1,\"next_string_id\":" + next + ",\"strings\":{" + members + "}" +
+               (images.empty() ? std::string() : ",\"images\":{" + images + "}") + "}";
     }
     // Refused with LOOMORA_ERR_INVALID_ITEM, and an error whose message begins with `field`.
     void refuse_at(const std::string &text, const std::string &field) const {
@@ -1412,6 +1359,13 @@ struct CompDoc {
         const Validated v = validate(e, text);
         CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
         CHECK(error_starts_with(v, field));
+    }
+    // Refused with LOOMORA_ERR_INVALID_ITEM, and a report that carries the code `code`.
+    void refuse_with_code(const std::string &text, const char *code) const {
+        INFO("expected a refusal with code " << code << " for " << text);
+        const Validated v = validate(e, text);
+        CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(v.mentions(code));
     }
     // Accepted without error.
     void accept(const std::string &text) const {
@@ -1424,208 +1378,134 @@ struct CompDoc {
 
 } // namespace
 
-TEST_CASE("compositions: ids are decimal strings without leading zero, at most 10 digits", "[jobs][composition]") {
-    CompDoc d;
-    const std::string c = d.one();
-    d.accept(CompDoc::doc("\"1\":" + c, "2"));
-    d.accept(CompDoc::doc("\"9\":" + c, "10"));
-    d.accept(CompDoc::doc("\"1234567890\":" + c, "1234567891"));
-    d.accept(CompDoc::doc("\"4294967295\":" + c, "4294967296"));
+TEST_CASE("strings: keys are decimal ids without leading zero, at most 10 digits", "[string]") {
+    StrDoc d;
+    const std::string s = d.fixed();
+    d.accept(StrDoc::doc("\"1\":" + s, "2"));
+    d.accept(StrDoc::doc("\"9\":" + s, "10"));
+    d.accept(StrDoc::doc("\"1234567890\":" + s, "1234567891"));
+    d.accept(StrDoc::doc("\"4294967295\":" + s, "4294967296"));
     const char *const bad[] = {"007", "01", "00", "+7", "-1", "7 ", " 7", "7a", "", "12345678901", "4294967296"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("key " << bad[i]);
-        d.refuse_at(CompDoc::doc("\"" + std::string(bad[i]) + "\":" + c, "1"), std::string("compositions.") + bad[i]);
+        d.refuse_at(StrDoc::doc("\"" + std::string(bad[i]) + "\":" + s, "1"), std::string("strings.") + bad[i]);
     }
 }
 
-TEST_CASE("compositions: next_composition_id is greater than every id and never decreases", "[jobs][composition]") {
-    CompDoc d;
-    const std::string c = d.one();
-    const std::string second = composition("\"Landscape\"", d.frame(), d.layout(), d.image());
-    d.accept(CompDoc::doc("\"1\":" + c, "2"));
-    d.accept(CompDoc::doc("\"1\":" + c, "100"));
-    d.accept(CompDoc::doc("\"1\":" + c + ",\"5\":" + second, "6"));
-    d.refuse_at(CompDoc::doc("\"1\":" + c, "1"), "next_composition_id");
-    d.refuse_at(CompDoc::doc("\"1\":" + c + ",\"5\":" + second, "5"), "next_composition_id");
+TEST_CASE("strings: next_string_id is greater than every id and never decreases", "[string]") {
+    StrDoc d;
+    const std::string s = d.fixed();
+    const std::string second = d.make("\"Landscape\"", d.frame(), d.layout(), d.image());
+    d.accept(StrDoc::doc("\"1\":" + s, "2"));
+    d.accept(StrDoc::doc("\"1\":" + s, "100"));
+    d.accept(StrDoc::doc("\"1\":" + s + ",\"5\":" + second, "6"));
+    d.refuse_at(StrDoc::doc("\"1\":" + s, "1"), "next_string_id");
+    d.refuse_at(StrDoc::doc("\"1\":" + s + ",\"5\":" + second, "5"), "next_string_id");
     const char *const bad[] = {"0", "-1", "1.5", "\"2\"", "null", "18446744073709551616"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
-        INFO("next_composition_id " << bad[i]);
-        d.refuse_at(CompDoc::doc("\"1\":" + c, bad[i]), "next_composition_id");
+        INFO("next_string_id " << bad[i]);
+        d.refuse_at(StrDoc::doc("\"1\":" + s, bad[i]), "next_string_id");
     }
-    // The member is required when compositions is present (contracts/compute-json.md).
-    d.refuse_at("{\"version\":1,\"compositions\":{\"1\":" + c + "}}", "next_composition_id");
+    // The member is required when strings is present (contracts/compute-json.md).
+    d.refuse_at("{\"version\":1,\"strings\":{\"1\":" + s + "}}", "next_string_id");
     // A value once saved is never lowered (data-model.md, rule 2): the saved value stays 7.
-    const Validated high = validate(d.e, CompDoc::doc("\"1\":" + c, "7"));
+    const Validated high = validate(d.e, StrDoc::doc("\"1\":" + s, "7"));
     REQUIRE(high.status >= 0);
-    CHECK(high.json.find("\"next_composition_id\":7") != std::string::npos);
+    CHECK(high.json.find("\"next_string_id\":7") != std::string::npos);
     REQUIRE(set_compute(d.e, high.json.c_str()) == 0);
-    (void)set_compute(d.e, CompDoc::doc("\"1\":" + c, "2").c_str()); // refused, or stored and never saved lower
-    const Opened s(save_memory(d.e));
-    CHECK(s.text(kCompute).find("\"next_composition_id\":7") != std::string::npos);
-    CHECK(s.text(kCompute).find("\"next_composition_id\":2") == std::string::npos);
+    (void)set_compute(d.e, StrDoc::doc("\"1\":" + s, "2").c_str()); // refused, or stored and never saved lower
+    const Opened saved(save_memory(d.e));
+    CHECK(saved.text(kCompute).find("\"next_string_id\":7") != std::string::npos);
+    CHECK(saved.text(kCompute).find("\"next_string_id\":2") == std::string::npos);
 }
 
-TEST_CASE("compositions: next_composition_id is at most 2^32", "[jobs][composition]") {
-    // The counter is compatible with 32-bit and 64-bit platforms: 4294967296 (2^32), the highest value usable on
-    // 32-bit platforms, is accepted; above it the member is refused (research.md D2, as ADR 0030 next_id).
-    CompDoc d;
-    const std::string c = d.one();
-    d.accept(CompDoc::doc("\"1\":" + c, "4294967296"));
-    d.accept(CompDoc::doc("\"4294967295\":" + c, "4294967296"));
-    d.refuse_at(CompDoc::doc("\"1\":" + c, "4294967297"), "next_composition_id");
-    d.refuse_at(CompDoc::doc("\"1\":" + c, "18446744073709551615"), "next_composition_id");
+TEST_CASE("strings: next_string_id is at most 2^32", "[string]") {
+    // 4294967296 (2^32) is accepted, the highest value usable on 32-bit platforms (research.md D2, as ADR 0030).
+    StrDoc d;
+    const std::string s = d.fixed();
+    d.accept(StrDoc::doc("\"1\":" + s, "4294967296"));
+    d.accept(StrDoc::doc("\"4294967295\":" + s, "4294967296"));
+    d.refuse_at(StrDoc::doc("\"1\":" + s, "4294967297"), "next_string_id");
+    d.refuse_at(StrDoc::doc("\"1\":" + s, "18446744073709551615"), "next_string_id");
 }
 
-TEST_CASE("compositions: a name is 1 to 256 bytes of UTF-8 and unique in the project", "[jobs][composition]") {
-    CompDoc d;
-    const std::string c = d.one();
+TEST_CASE("strings: a name is 1 to 256 code points and unique in the project", "[string]") {
+    StrDoc d;
+    const std::string s = d.fixed();
     const std::string name = "\"name\":\"Portrait\"";
-    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":\"a\""), "2"));
-    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(ascii(256))), "2"));
-    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(utf8_e(128))), "2")); // 256 bytes
-    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(utf8_e(129))), "2")); // 129 characters
+    d.accept(StrDoc::doc("\"1\":" + replaced(s, name, "\"name\":\"a\""), "2"));
+    d.accept(StrDoc::doc("\"1\":" + replaced(s, name, "\"name\":" + quoted(ascii(256))), "2"));
+    d.accept(StrDoc::doc("\"1\":" + replaced(s, name, "\"name\":" + quoted(utf8_e(256))), "2")); // 256 code points
     const std::string bad[] = {quoted(""), quoted(ascii(257)), quoted(utf8_e(257)), "1", "null", "[\"Portrait\"]"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("name " << bad[i]);
-        d.refuse_at(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + bad[i]), "2"), "compositions.1.name");
+        d.refuse_at(StrDoc::doc("\"1\":" + replaced(s, name, "\"name\":" + bad[i]), "2"), "strings.1.name");
     }
-    // Two compositions of one name: refused with the code composition.duplicate_name, at a name of compositions.
-    const Validated dup = validate(d.e, CompDoc::doc("\"1\":" + c + ",\"2\":" + c, "3"));
+    // Two Strings of one name: refused with the code string.duplicate_name, at a name of strings.
+    const Validated dup = validate(d.e, StrDoc::doc("\"1\":" + s + ",\"2\":" + s, "3"));
     CHECK(dup.status == LOOMORA_ERR_INVALID_ITEM);
-    CHECK(error_starts_with(dup, "compositions."));
-    CHECK(dup.mentions("2|composition.duplicate_name|"));
-    d.accept(CompDoc::doc("\"1\":" + c + ",\"2\":" + replaced(c, name, "\"name\":\"Landscape\""), "3"));
+    CHECK(error_starts_with(dup, "strings."));
+    CHECK(dup.mentions("2|string.duplicate_name|"));
+    d.accept(StrDoc::doc("\"1\":" + s + ",\"2\":" + replaced(s, name, "\"name\":\"Landscape\""), "3"));
 }
 
-TEST_CASE("compositions: a missing reference keeps the composition with a warning", "[jobs][composition]") {
-    CompDoc d;
+TEST_CASE("strings: a missing reference keeps the String with a warning", "[string]") {
+    StrDoc d;
     const std::string gone = "4000"; // no item of the project has this id
     const std::string texts[] = {
-        CompDoc::doc("\"1\":" + composition("\"Portrait\"", gone, d.layout(), d.image()), "2"),
-        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), gone, d.image()), "2"),
-        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), d.layout(), gone), "2"),
+        StrDoc::doc("\"1\":" + d.make("\"Portrait\"", gone, d.layout(), d.image()), "2"),
+        StrDoc::doc("\"1\":" + d.make("\"Portrait\"", d.frame(), gone, d.image()), "2"),
+        StrDoc::doc("\"1\":" + d.make("\"Portrait\"", d.frame(), d.layout(), gone), "2"),
     };
+    const char *const fields[] = {"strings.1.frame", "strings.1.layout", "strings.1.image"};
     for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
         INFO("missing reference " << i);
         const Validated v = validate(d.e, texts[i]);
         REQUIRE(v.status >= 0);
         CHECK(v.errors == 0);
         CHECK(v.warnings == 1);
-        CHECK(v.mentions("jobs.composition_incomplete"));
+        CHECK(v.mentions("jobs.string_incomplete"));
+        CHECK(v.mentions(std::string(fields[i]) + ": no "));
         CHECK(v.json == texts[i]); // kept as it is: nothing is pruned (research D4)
     }
-    // Ids are numbered per kind, so a number that exists as another kind is no refusal (decision
-    // A). The image 5 as the support names no frame (there is no frame 5): kept with the warning. A
-    // 3D frame as the support and a layout of another frame stay refused.
+    // A number that names an item of another kind is no refusal: the image 5 as the support names no frame.
     REQUIRE(d.big != d.ids.frame_a);
-    REQUIRE(d.big != d.ids.frame_b);
-    REQUIRE(d.big != d.ids.frame_3d);
-    const std::string image_as_support =
-        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.image(), d.layout(), d.image()), "2");
-    const Validated missing_frame = validate(d.e, image_as_support);
+    const Validated missing_frame = validate(d.e, StrDoc::doc("\"1\":" + d.make("\"Portrait\"", d.image(), d.layout(), d.image()), "2"));
     REQUIRE(missing_frame.status >= 0);
     CHECK(missing_frame.errors == 0);
     CHECK(missing_frame.warnings == 1);
-    CHECK(missing_frame.mentions("compositions.1.frame: no frame " + d.image()));
-    CHECK(missing_frame.json == image_as_support);
-    // The frame 1 as the image names the image 1, which exists: accepted. The image 1 of
-    // build_small is 8 px, too small for a crop of 16 px (FR-013), so this case is made on a
-    // project of its own, with a frame 1 and an image 1 of 64 px.
-    loomora_editor *own = nullptr;
-    REQUIRE(basic_project::create(&own) == 0);
-    std::uint32_t own_frame = 0, own_layout = 0, own_image = 0;
-    REQUIRE(basic_project::add_frame_and_layout(own, &own_frame, &own_layout) == 0);
-    REQUIRE(own_frame == 1);
-    const Bytes source = basic_project::make_png(64, 64, 30);
-    const Bytes target = basic_project::make_png(64, 64, 80);
-    const Bytes thumb = basic_project::make_png(8, 8, 10);
-    const std::string image_json =
-        "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\","
-        "\"width_px\":64,\"height_px\":64}";
-    REQUIRE(loomora_editor_add_image(own, image_json.c_str(), &source[0], source.size(), &target[0],
-                                     target.size(), &thumb[0], thumb.size(), &own_image) == 0);
-    REQUIRE(own_image == 1);
-    const Validated image_one =
-        validate(own, CompDoc::doc("\"1\":" + composition("\"Portrait\"", "1", "1", "1"), "2"));
-    loomora_editor_close(own);
-    REQUIRE(image_one.status >= 0);
-    CHECK(image_one.errors == 0);
-    CHECK(image_one.warnings == 0);
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", std::to_string(d.ids.frame_3d),
-                                                    d.layout(), d.image()),
-                             "2"),
-                "compositions.1.frame");
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(),
-                                                    std::to_string(d.ids.layout_b), d.image()),
-                             "2"),
-                "compositions.1.layout");
-    // An image removed from the project: the composition that names it is kept, with the warning.
-    REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.big, 1) == 0);
-    const Validated gone_image = validate(d.e, CompDoc::doc("\"1\":" + d.one(), "2"));
-    REQUIRE(gone_image.status >= 0);
-    CHECK(gone_image.errors == 0);
-    CHECK(gone_image.warnings == 1);
-    CHECK(gone_image.mentions("jobs.composition_incomplete"));
-    CHECK(gone_image.json.find("\"image\":" + d.image()) != std::string::npos);
+    CHECK(missing_frame.mentions("strings.1.frame: no frame " + d.image()));
 }
 
-TEST_CASE("compositions: closed objects refuse unknown members, a composition keeps them", "[jobs][composition]") {
-    CompDoc d;
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    // An unknown member of the composition itself is kept on rewrite (data-model.md, rule 3).
+TEST_CASE("strings: a layout must belong to the frame of the String", "[string]") {
+    StrDoc d;
+    d.refuse_at(StrDoc::doc("\"1\":" + d.make("\"Portrait\"", d.frame(), std::to_string(d.ids.layout_b), d.image()), "2"),
+                "strings.1.layout");
+    d.accept(StrDoc::doc("\"1\":" + d.fixed(), "2"));
+}
+
+TEST_CASE("strings: closed objects refuse unknown members, a String keeps its own", "[string]") {
+    StrDoc d;
+    const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2", d.plain_images());
+    // An unknown member of the String itself is kept on rewrite (data-model.md, rule 3).
     const std::string kept = replaced(base, "\"name\":\"Portrait\",", "\"name\":\"Portrait\",\"label\":\"a\",");
     const Validated v = validate(d.e, kept);
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.warnings == 0);
     CHECK(v.json == kept);
-    // The closed objects refuse them: the geometry and the adjustments.
-    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"sharpen\":1,"), "compositions.1.geometry.sharpen");
+    // The closed objects refuse them: the placement, the image geometry and the image adjustments.
+    d.refuse_at(replaced(base, "\"placement\":{", "\"placement\":{\"sharpen\":1,"), "strings.1.placement.sharpen");
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"sharpen\":1,"), "images." + d.image() + ".geometry.sharpen");
     d.refuse_at(replaced(base, "\"adjustments\":{", "\"adjustments\":{\"sharpen\":3,"),
-                "compositions.1.adjustments.sharpen");
+                "images." + d.image() + ".adjustments.sharpen");
     // The name is required.
-    d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "compositions.1.name");
+    d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "strings.1.name");
 }
 
-TEST_CASE("compositions: no offset is written, and an older offset is ignored", "[jobs][composition]") {
-    CompDoc d;
-    // The position belongs to the layout (x_mm and y_mm of layout.json): a composition stores no offset.
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    CHECK(validate(d.e, base).json.find("\"offset\"") == std::string::npos);
-    // A file saved before that change may still carry one: it is never read, so its value is not checked.
-    d.accept(replaced(base, "\"geometry\":{", "\"offset\":{\"x\":0,\"y\":0},\"geometry\":{"));
-    d.accept(replaced(base, "\"geometry\":{", "\"offset\":{\"z\":0},\"geometry\":{"));
-    d.accept(replaced(base, "\"geometry\":{", "\"offset\":\"not a point\",\"geometry\":{"));
-}
-
-TEST_CASE("compositions: a number that is not finite refuses the whole document", "[jobs][composition]") {
-    CompDoc d;
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    // The JSON reader refuses the document before any field is read (decision B): INVALID_ITEM with a message, and no
-    // field name in front of it.
-    // The offset is the layout's (x_mm and y_mm, format tests): a composition has none to check here.
-    const std::string texts[] = {
-        replaced(base, "\"x\":0.05", "\"x\":1e400"),
-        replaced(base, "\"rotation\":90", "\"rotation\":1e999"),
-        replaced(base, "\"zoom\":120", "\"zoom\":-1e999"),
-        replaced(base, "\"left\":0.1", "\"left\":1e999"),
-        replaced(base, "\"gamma\":1,", "\"gamma\":1e999,"),
-    };
-    for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
-        INFO("not finite number " << i);
-        const Validated v = validate(d.e, texts[i]);
-        CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
-        CHECK(v.errors >= 1);
-        REQUIRE(!v.issues.empty());
-        CHECK(!message_of(v.issues[0]).empty());
-    }
-}
-
-// ---- compositions, geometry and adjustments (spec 007, T035; data-model.md, ADR 0025) --------------------------
-
-TEST_CASE("compositions: zoom is from 5 to 2000 percent", "[jobs][composition]") {
-    CompDoc d;
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+TEST_CASE("strings: zoom is from 5 to 2000 percent", "[string]") {
+    StrDoc d;
+    const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2");
     const char *const good[] = {"5", "2000", "120.5", "1000"};
     const char *const bad[] = {"4.9", "2000.1", "0", "-10", "5000"};
     for (std::size_t i = 0; i < sizeof good / sizeof good[0]; ++i) {
@@ -1634,17 +1514,15 @@ TEST_CASE("compositions: zoom is from 5 to 2000 percent", "[jobs][composition]")
     }
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("zoom " << bad[i]);
-        d.refuse_at(replaced(base, "\"zoom\":120", std::string("\"zoom\":") + bad[i]), "compositions.1.geometry.zoom");
+        d.refuse_at(replaced(base, "\"zoom\":120", std::string("\"zoom\":") + bad[i]), "strings.1.placement.zoom");
     }
 }
 
-TEST_CASE(
-    "compositions: crop width and height are at least 16 px; the crop may lie outside the image",
-    "[jobs][composition]") {
-    CompDoc d; // the image is 64 x 64 px: 16 px is a quarter of it
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+TEST_CASE("strings: crop width and height are at least 16 px; the crop may lie outside the image", "[string]") {
+    StrDoc d; // the image is 64 x 64 px: 16 px is a quarter of it
+    const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2");
     const std::string crop = "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}";
-    const std::string field = "compositions.1.geometry.crop";
+    const std::string field = "strings.1.placement.crop";
     d.accept(replaced(base, crop, "\"crop\":{\"left\":0,\"top\":0,\"width\":0.25,\"height\":0.25}"));
     d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0.25,\"width\":0.5,\"height\":0.75}"));
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.2,\"height\":0.8}"),
@@ -1655,8 +1533,7 @@ TEST_CASE(
                 field + ".width");
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.125}"),
                 field + ".height"); // 8 px
-    // Outside the image: the right, the bottom, the left and the top edges. The frame is accepted;
-    // its uncovered part is transparent.
+    // Outside the image: the right, the bottom, the left and the top edges. The frame is accepted.
     d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0,\"width\":0.6,\"height\":0.5}"));
     d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0.8,\"width\":0.25,\"height\":0.25}"));
     d.accept(replaced(base, crop, "\"crop\":{\"left\":-0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}"));
@@ -1665,9 +1542,9 @@ TEST_CASE(
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":-11,\"top\":0.1,\"width\":0.8,\"height\":0.8}"), field + ".left");
 }
 
-TEST_CASE("compositions: rotation is finite and normalised to [0, 360) when saved", "[jobs][composition]") {
-    CompDoc d;
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+TEST_CASE("images: rotation is finite and normalised to [0, 360) when saved", "[string]") {
+    StrDoc d;
+    const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2", d.plain_images());
     struct Row {
         const char *in;
         double out;
@@ -1683,27 +1560,23 @@ TEST_CASE("compositions: rotation is finite and normalised to [0, 360) when save
     }
 }
 
-TEST_CASE("compositions: the members fit and centring are refused by name",
-          "[jobs][composition]") {
-    // A file that holds the fit or the centring member is refused.
-    CompDoc d;
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"fit\":\"rectangular\","),
-                "compositions.1.geometry.fit");
-    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"fit\":\"circular\","),
-                "compositions.1.geometry.fit");
-    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"centring\":\"subject\","),
-                "compositions.1.geometry.centring");
-    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"centring\":\"frame\","),
-                "compositions.1.geometry.centring");
+TEST_CASE("images: flips are booleans, and absent geometry members take their defaults", "[string]") {
+    StrDoc d;
+    const std::string strings = "\"1\":" + d.fixed();
+    d.refuse_at(StrDoc::doc(strings, "2", replaced(d.plain_images(), "\"flip_horizontal\":false", "\"flip_horizontal\":1")),
+                "images." + d.image() + ".geometry.flip_horizontal");
+    const std::string absent = "\"" + d.image() + "\":{" + kImageAdjustments + ",\"geometry\":{}}";
+    const Validated v = validate(d.e, StrDoc::doc(strings, "2", absent));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find("\"rotation\":0") != std::string::npos);
+    CHECK(v.json.find("\"flip_vertical\":false") != std::string::npos);
 }
 
-TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][composition]") {
-    CompDoc d;
-    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    // A number of the adjustments: its member, the value it has in the composition, the values
-    // accepted and the values refused (the ranges of the image adjustments, ADR 0025 with the
-    // maxima of ADR 0026).
+TEST_CASE("images: adjustments keep the ranges of ADR 0025", "[string]") {
+    StrDoc d;
+    const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2", d.plain_images());
+    // A number of the adjustments: its member, the value it has in the image, the values accepted and refused.
     struct Row {
         const char *key;
         const char *current;
@@ -1719,11 +1592,11 @@ TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][compo
     };
     for (std::size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
         const std::string from = std::string(rows[r].key) + rows[r].current;
+        const std::string field = "images." + d.image() + "." + rows[r].field;
         for (int g = 0; g < 3; ++g)
             d.accept(replaced(base, from, rows[r].key + std::string(rows[r].good[g])));
         for (int b = 0; b < 4; ++b)
-            d.refuse_at(replaced(base, from, rows[r].key + std::string(rows[r].bad[b])),
-                        "compositions.1." + std::string(rows[r].field));
+            d.refuse_at(replaced(base, from, rows[r].key + std::string(rows[r].bad[b])), field);
     }
     // threshold is present only while its step is on: when it is present, an integer from 0 to 255.
     const std::string thresh = replaced(base, "\"grayscale\":true", "\"threshold\":128,\"grayscale\":true");
@@ -1734,81 +1607,97 @@ TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][compo
     for (std::size_t i = 0; i < sizeof thresholds / sizeof thresholds[0]; ++i) {
         INFO("threshold " << thresholds[i]);
         d.refuse_at(replaced(thresh, "\"threshold\":128", std::string("\"threshold\":") + thresholds[i]),
-                    "compositions.1.adjustments.threshold");
+                    "images." + d.image() + ".adjustments.threshold");
     }
     // Booleans and the closed list of invert_mode.
-    d.refuse_at(replaced(base, "\"grayscale\":true", "\"grayscale\":1"), "compositions.1.adjustments.grayscale");
-    d.refuse_at(replaced(base, "\"invert\":false", "\"invert\":\"false\""), "compositions.1.adjustments.invert");
+    d.refuse_at(replaced(base, "\"grayscale\":true", "\"grayscale\":1"), "images." + d.image() + ".adjustments.grayscale");
+    d.refuse_at(replaced(base, "\"invert\":false", "\"invert\":\"false\""), "images." + d.image() + ".adjustments.invert");
     d.accept(replaced(base, "\"invert_mode\":\"auto\"", "\"invert_mode\":\"manual\""));
     d.refuse_at(replaced(base, "\"invert_mode\":\"auto\"", "\"invert_mode\":\"none\""),
-                "compositions.1.adjustments.invert_mode");
+                "images." + d.image() + ".adjustments.invert_mode");
 }
 
-TEST_CASE("compositions: a job member pointing to a missing composition is pruned with a warning",
-          "[jobs][composition]") {
-    Doc d;
-    // compute_path names the composition 4, which does not exist (decision C): the member is removed with one warning,
-    // and the job is kept. The valid document has no such member, so its text is unchanged. A fill has no composition
-    // member: the composition that holds it is its composition (spec 011, section H).
-    const Validated kept = validate(d.e, d.valid());
-    REQUIRE(kept.status >= 0);
-    CHECK(kept.errors == 0);
-    CHECK(kept.warnings == 0);
-    const Validated path = validate(d.e, add_to_path(d.valid(), "\"composition\":4"));
-    REQUIRE(path.status >= 0);
-    CHECK(path.errors == 0);
-    CHECK(path.warnings == 1);
-    CHECK(path.mentions("compute_path.composition: no composition 4, pruned"));
-    CHECK(path.json == kept.json);
+TEST_CASE("strings: a number that is not finite refuses the whole document", "[string]") {
+    StrDoc d;
+    const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2", d.plain_images());
+    // The JSON reader refuses the document before any field is read: INVALID_ITEM with a message.
+    const std::string texts[] = {
+        replaced(base, "\"rotation\":90", "\"rotation\":1e999"),
+        replaced(base, "\"zoom\":120", "\"zoom\":-1e999"),
+        replaced(base, "\"left\":0.1", "\"left\":1e999"),
+        replaced(base, "\"gamma\":1,", "\"gamma\":1e999,"),
+    };
+    for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
+        INFO("not finite number " << i);
+        const Validated v = validate(d.e, texts[i]);
+        CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(v.errors >= 1);
+        REQUIRE(!v.issues.empty());
+        CHECK(!message_of(v.issues[0]).empty());
+    }
 }
 
-TEST_CASE("compositions: a job on an incomplete composition is kept with a warning", "[jobs][composition]") {
-    Doc d;
-    // Composition 1 names an image that the project does not have: it is kept and incomplete (D4).
-    // A job that names it takes its support, layout and image (ADR 0035, point 1), so the image of
-    // the job is the missing one too.
-    const std::string gone = "4000";
-    const std::string base =
-        replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"image\":" + gone + ",\"geometry\"");
-    // The fill of the incomplete composition is kept as it is and not checked against the image
-    // (ADR 0035, point 3).
-    const Validated fill = validate(d.e, base);
-    REQUIRE(fill.status >= 0);
-    CHECK(fill.errors == 0);
-    CHECK(fill.warnings == 1);
-    CHECK(fill.mentions("jobs.composition_incomplete"));
-    CHECK(fill.mentions("compositions.1.image: no image " + gone));
-    CHECK(fill.json == base); // the composition and its fill are kept as they are
-    // compute_path names the composition 1 and the missing image: both are kept.
-    const std::string path_text =
-        add_to_path(in_path(base, "\"image\":" + d.image() + ",", "\"image\":" + gone + ","), "\"composition\":1");
-    const Validated path = validate(d.e, path_text);
-    REQUIRE(path.status >= 0);
-    CHECK(path.errors == 0);
-    CHECK(path.warnings == 1);
-    CHECK(path.mentions("jobs.composition_incomplete"));
-    CHECK(path.json == path_text);
+TEST_CASE("strings: spools is an array of spool ids with at least one id", "[string]") {
+    StrDoc d;
+    const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2");
+    const std::string spools = "\"spools\":[" + d.spool(0) + "]";
+    d.refuse_at(replaced(base, spools, "\"spools\":[]"), "strings.1.spools");
+    d.refuse_at(replaced(base, spools, "\"spools\":[-1]"), "strings.1.spools[0]");
+    d.refuse_at(replaced(base, spools, "\"spools\":5"), "strings.1.spools");
 }
 
-TEST_CASE("jobs_validate: mesh.contours is an optional boolean of the mesh object (ADR 0036)", "[jobs][contours]") {
+TEST_CASE("strings: a frame with fixed nails and an image with anchored rules are refused together", "[string]") {
+    StrDoc d;
+    // The String on frame_a (layout_a1) over the image with anchored rules: string.nail_source_conflict.
+    d.refuse_with_code(StrDoc::doc("\"1\":" + d.fixed(), "2", d.anchored_images()), "string.nail_source_conflict");
+    // The same image on the bare frame holds anchored nails: accepted.
+    d.accept(StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images()));
+}
+
+TEST_CASE("strings: an anchored String takes no start nail", "[string]") {
+    StrDoc d;
+    const std::string text = StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images());
+    d.accept(text);
+    d.refuse_at(replaced(text, "\"start_nail\":null", "\"start_nail\":3"), "strings.1.compute.start_nail");
+}
+
+TEST_CASE("strings: removing a layout that a String names needs the confirmation", "[string]") {
+    StrDoc d;
+    REQUIRE(set_compute(d.e, StrDoc::doc("\"1\":" + d.fixed(), "2").c_str()) == 0);
+    // Without the confirmation nothing changes: the layout and the String stay.
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a1, 0) == LOOMORA_ERR_HAS_DEPENDENTS);
+    {
+        const Opened s(save_memory(d.e));
+        const std::vector<std::uint32_t> layouts = s.ids(LOOMORA_KIND_LAYOUT);
+        CHECK(std::find(layouts.begin(), layouts.end(), d.ids.layout_a1) != layouts.end());
+        CHECK(s.text(kCompute).find("\"Portrait\"") != std::string::npos);
+    }
+    // With it, the layout and the String it names are removed.
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a1, 1) == 0);
+    const Opened s(save_memory(d.e));
+    CHECK(!s.has(kCompute) || s.text(kCompute).find("\"Portrait\"") == std::string::npos);
+}
+
+TEST_CASE("strings: a layout cannot be added to a frame that an anchored String uses", "[string]") {
+    StrDoc d;
+    REQUIRE(set_compute(d.e, StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images()).c_str()) == 0);
+    const std::size_t before = Opened(save_memory(d.e)).ids(LOOMORA_KIND_LAYOUT).size();
+    const std::vector<loomora_nail> nails = multi_project::ring_2d(24, 100.0);
+    std::uint32_t layout = 0;
+    CHECK(loomora_editor_add_layout(d.e, d.bare, "{\"name\":\"Ring\"}", &nails[0], nails.size(), &layout) ==
+          LOOMORA_ERR_INVALID_ITEM);
+    const Opened s(save_memory(d.e));
+    CHECK(s.ids(LOOMORA_KIND_LAYOUT).size() == before);
+}
+
+TEST_CASE("jobs_validate: an anchored mesh has no contours member (ADR 0044)", "[anchored]") {
     Doc d;
-    const std::string mesh = kMesh;
-    // Absent is accepted (an older file, read as yes on a solid shape by the placement), and false
-    // is accepted on the photograph of the valid document (a grid, nailing area only).
-    d.accept(d.placed("mesh", mesh));
-    d.accept(d.placed("mesh", replaced(mesh, "}", ",\"contours\":false}")));
-    // true is the grid following the contours, a fill of solid shapes only (ADR 0044): refused on the photograph,
-    // accepted on a solid shape, where an absent member means the same fill.
-    refuse_code(d, d.placed("mesh", replaced(mesh, "}", ",\"contours\":true}")), "jobs.fill_not_allowed");
-    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    d.accept(placed_on(solid, "mesh", replaced(mesh, "}", ",\"contours\":true}")));
-    d.accept(placed_on(solid, "mesh", mesh));
-    // Any other value is refused with its path.
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":1}")), "compositions.1.fill.mesh.contours");
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":\"yes\"}")), "compositions.1.fill.mesh.contours");
-    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":null}")), "compositions.1.fill.mesh.contours");
-    // The member belongs to the mesh object only: a density object with it is an unknown member (ADR 0025).
-    d.refuse(d.placed("density", replaced(kDensity, "}", ",\"contours\":true}")), "compositions.1.fill.density.contours");
+    // The mesh always follows the contours: the object holds no contours member, whatever its value.
+    d.refuse(d.solid_placed("mesh", replaced(kMesh, "}", ",\"contours\":false}")), "images.1.anchored.mesh.contours");
+    d.refuse(d.solid_placed("mesh", replaced(kMesh, "}", ",\"contours\":true}")), "images.1.anchored.mesh.contours");
+    // A grid is a fill of solid shapes only: refused on the photograph of the valid document.
+    refuse_code(d, d.placed("mesh", kMesh), "jobs.fill_not_allowed");
+    d.accept(d.solid_placed("mesh", kMesh));
 }
 
 // ---- spec 010, vector path mode (T009, data-model.md sections 2 and 3, contracts/vector-run.md, motif-layout.md) ----
@@ -1865,10 +1754,10 @@ TEST_CASE("test_pairing_rejects_unknown_token", "[jobs][vector]") {
     const char *const bad[] = {"\"Exact\"", "\"greedy\"", "\"two_opt\"", "\"\"", "1", "null"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         d.refuse(replaced(tri, "\"pairing\":\"greedy_local\"", std::string("\"pairing\":") + bad[i]),
-                 "compute_path.pairing");
+                 "strings.1.compute.pairing");
     const std::string poly = add_to_path(add_to_path(with_fill(d, "polygonal_patterns"), kPolygonal),
                                          "\"pairing\":\"exact_pairing\"");
-    d.refuse(poly, "compute_path.pairing");
+    d.refuse(poly, "strings.1.compute.pairing");
 }
 
 TEST_CASE("test_pairing_on_hatching_refused_foreign_member", "[jobs][vector]") {
@@ -1876,8 +1765,8 @@ TEST_CASE("test_pairing_on_hatching_refused_foreign_member", "[jobs][vector]") {
     // Hatching reads no pairing: a pairing in its request is a member of another pattern (D3, ADR 0028).
     const std::string hatch = add_to_path(with_fill(d, "hatching"), kHatching);
     d.accept(hatch);
-    d.refuse(add_to_path(hatch, "\"pairing\":\"greedy_local\""), "compute_path.pairing");
-    d.refuse(add_to_path(hatch, "\"pairing\":\"exact\""), "compute_path.pairing");
+    d.refuse(add_to_path(hatch, "\"pairing\":\"greedy_local\""), "strings.1.compute.pairing");
+    d.refuse(add_to_path(hatch, "\"pairing\":\"exact\""), "strings.1.compute.pairing");
 }
 
 TEST_CASE("test_pairing_on_eulerian_path_refused_foreign_member", "[jobs][vector]") {
@@ -1885,9 +1774,9 @@ TEST_CASE("test_pairing_on_eulerian_path_refused_foreign_member", "[jobs][vector
     // The Eulerian path and the absence of a pattern read no pairing either (D3).
     const std::string euler = with_fill(d, "eulerian_path");
     d.accept(euler);
-    d.refuse(add_to_path(euler, "\"pairing\":\"greedy_local\""), "compute_path.pairing");
-    d.refuse(add_to_path(euler, "\"pairing\":\"exact\""), "compute_path.pairing");
-    d.refuse(add_to_path(d.valid(), "\"pairing\":\"exact\""), "compute_path.pairing");
+    d.refuse(add_to_path(euler, "\"pairing\":\"greedy_local\""), "strings.1.compute.pairing");
+    d.refuse(add_to_path(euler, "\"pairing\":\"exact\""), "strings.1.compute.pairing");
+    d.refuse(add_to_path(d.valid(), "\"pairing\":\"exact\""), "strings.1.compute.pairing");
 }
 
 TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
@@ -1930,57 +1819,56 @@ TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
     CHECK(std::strstr(msg, "angle_deg") != nullptr);
 }
 
-// ---- spec 011, the nails wizard: the fill of each composition (ADR 0044, section H) -----------------------------------
+// ---- spec 011, the nails wizard: the fill of each String (ADR 0044, section H) -----------------------------------
 
-TEST_CASE("fill: every placement the image type allows is accepted in its composition",
-          "[jobs][nails]") {
+TEST_CASE("fill: every placement the image type allows is accepted in its image", "[anchored]") {
     Doc d;
-    // The composition holds its fill: no member of the fill names a composition (the composition is its composition).
+    // A photograph allows the edge and the density placements (spec 014, data-model.md, ADR 0044 point 4).
     d.accept(d.valid());
-    d.accept(d.placed("outline", ""));
     d.accept(d.placed("density", kDensity));
-    d.accept(d.placed("mesh", kMesh)); // the grid, nailing area only, is allowed on a photograph
+    // A solid shape allows all four anchored placements.
+    d.accept(d.solid_placed("edge", kEdge));
+    d.accept(d.solid_placed("density", kDensity));
+    d.accept(d.solid_placed("mesh", kMesh));
+    d.accept(d.solid_placed("motif", kMotifObject));
+    // The outline is a fixed nail fill, not an anchored placement: refused on both.
+    d.refuse(d.placed("outline", ""), "images.1.anchored.placement");
 }
 
-TEST_CASE("fill: a nails member is refused on every fill (jobs.nails_not_allowed)", "[jobs][nails]") {
+TEST_CASE("fill: a nails member is refused on every fill (jobs.nails_not_allowed)", "[anchored]") {
     Doc d;
-    const std::string nails = "\"nails\":[],\"count\":200";
-    refuse_code(d, replaced(d.valid(), "\"count\":200", nails), "jobs.nails_not_allowed");
-    refuse_code(d, replaced(d.placed("density", kDensity), "\"count\":200", nails), "jobs.nails_not_allowed");
-    // A nailing-area-only fill holds no nails member either: its nails are stored in the layout
-    // (ADR 0044, Q14).
-    refuse_code(d, replaced(d.placed("outline", ""), "\"count\":200", nails), "jobs.nails_not_allowed");
-    refuse_code(d, replaced(d.placed("mesh", kMesh), "\"count\":200", nails), "jobs.nails_not_allowed");
+    const std::string nails = "\"nails\":[],\"max_nails\":200";
+    refuse_code(d, replaced(d.valid(), "\"max_nails\":200", nails), "jobs.nails_not_allowed");
+    refuse_code(d, replaced(d.placed("density", kDensity), "\"max_nails\":200", nails), "jobs.nails_not_allowed");
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    refuse_code(d, replaced(placed_on(solid, "motif", kMotifObject), "\"count\":200", nails), "jobs.nails_not_allowed");
+    refuse_code(d, replaced(placed_on(solid, "motif", kMotifObject), "\"max_nails\":200", nails), "jobs.nails_not_allowed");
 }
 
-TEST_CASE("fill: a fill the image type does not allow is refused (jobs.fill_not_allowed)",
-          "[jobs][nails]") {
+TEST_CASE("fill: a placement the image type does not allow is refused (jobs.fill_not_allowed)", "[anchored]") {
     Doc d;
-    // The motif and the grid following the contours are the fills of solid shapes: on the photograph they are refused.
+    // The motif and the grid are the fills of solid shapes: on the photograph they are refused.
     refuse_code(d, placed_on(d.valid(), "motif", kMotifObject), "jobs.fill_not_allowed");
-    refuse_code(d, d.placed("mesh", replaced(kMesh, "}", ",\"contours\":true}")), "jobs.fill_not_allowed");
-    // The same fills on a solid shape are accepted, and so is every other fill of the photograph.
+    refuse_code(d, d.placed("mesh", kMesh), "jobs.fill_not_allowed");
+    // The same fills on a solid shape are accepted, and so is every placement of the photograph that it allows.
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
     d.accept(placed_on(solid, "motif", kMotifObject));
     d.accept(placed_on(solid, "edge", kEdge));
+    d.accept(placed_on(solid, "mesh", kMesh));
     d.accept(d.placed("density", kDensity));
-    d.accept(d.placed("mesh", kMesh));
 }
 
-TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-model.md)", "[jobs][nails]") {
+TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-model.md)", "[anchored]") {
     Doc d;
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
     // The motif object is required by the placement and refused for any other placement.
     d.accept(placed_on(solid, "motif", kMotifObject));
-    d.refuse(placed_on(solid, "motif", ""), "compositions.1.fill.motif");
-    d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "compositions.1.fill.motif");
-    d.refuse(placed_on(solid, "outline", kMotifObject), "compositions.1.fill.motif");
-    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "compositions.1.fill.motif");
+    d.refuse(placed_on(solid, "motif", ""), "images.1.anchored.motif");
+    d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "images.1.anchored.motif");
+    d.refuse(placed_on(solid, "outline", kMotifObject), "images.1.anchored.motif");
+    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "images.1.anchored.motif");
 }
 
-TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)", "[jobs][nails]") {
+TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)", "[anchored]") {
     Doc d;
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
     // A hatching step is from 1 to 100 mm (spec 010, placement::parse_motif): the bounds are accepted, the others not.
@@ -1990,56 +1878,34 @@ TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)",
     const std::string step_1 = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":1}}";
     refuse_code(d, placed_on(solid, "motif", step_0), "jobs.value");
     refuse_code(d, placed_on(solid, "motif", step_101), "jobs.value");
-    d.refuse(placed_on(solid, "motif", step_101), "compositions.1.fill.motif");
+    d.refuse(placed_on(solid, "motif", step_101), "images.1.anchored.motif");
     d.accept(placed_on(solid, "motif", step_1));
     d.accept(placed_on(solid, "motif", step_100));
 }
 
-TEST_CASE("fill: a composition without its fill is incomplete (ADR 0035)", "[jobs][nails]") {
+TEST_CASE("fill: a String whose image loses its anchored rules is kept incomplete (ADR 0035)", "[anchored]") {
     Doc d;
-    // The fill of composition 1 is removed: the composition is kept with one warning, and nothing is refused.
-    const std::string fill = std::string(",\"fill\":{\"placement\":\"edge\"") + kCountSeed + kEdge + "}";
-    const Validated v = validate(d.e, replaced(d.valid(), fill, ""));
+    // The anchored rules of the image are removed: the String has no nail source, and is kept with one warning.
+    const std::string rules =
+        std::string(",\"anchored\":{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+                    "\"min_distance_mm\":5,\"nail_diameter_mm\":2") +
+        kEdge + "}";
+    const Validated v = validate(d.e, replaced(d.valid(), rules, ""));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.warnings == 1);
-    CHECK(v.mentions("jobs.composition_incomplete"));
-    CHECK(v.mentions("compositions.1.fill"));
+    CHECK(v.mentions("jobs.string_incomplete"));
 }
 
-TEST_CASE("fill: a job on an incomplete composition is not checked against the image",
-          "[jobs][nails]") {
+TEST_CASE("fill: a String on a missing image is kept incomplete and its rules are not checked", "[anchored]") {
     Doc d;
-    // An edge fill over a composition that names no image is not checked against the image (the
-    // composition is incomplete, ADR 0035): the warning reports it, and the fill is not refused.
+    // The image of the String is missing: the anchored rules of the image that is left are not checked against it.
     const std::string gone = "4000";
     const std::string text =
-        replaced(d.valid(), "\"image\":" + d.image() + ",\"geometry\"", "\"image\":" + gone + ",\"geometry\"");
+        replaced(d.valid(), "\"image\":" + d.image() + ",\"placement\"", "\"image\":" + gone + ",\"placement\"");
     const Validated v = validate(d.e, text);
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
-    CHECK(v.mentions("jobs.composition_incomplete"));
-}
-
-TEST_CASE(
-    "compute.json: a layout used by a composition cannot be removed (jobs.nailing_area_in_use)",
-    "[jobs][composition]") {
-    Doc d;
-    // Composition 1 uses layout_a1 of frame_a: the layout and the frame that holds it are refused, with or without the
-    // confirmation of their results.
-    const std::string text = "{\"version\":1,\"next_composition_id\":2,\"compositions\":{\"1\":" +
-                             valid_composition(d.frame(), d.layout(), d.image()) + "}}";
-    REQUIRE(set_compute(d.e, text.c_str()) == 0);
-    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a1, 0) == LOOMORA_ERR_INVALID_ITEM);
-    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a1, 1) == LOOMORA_ERR_INVALID_ITEM);
-    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_FRAME, d.ids.frame_a, 1) == LOOMORA_ERR_INVALID_ITEM);
-    {
-        const Opened s(save_memory(d.e));
-        const std::vector<std::uint32_t> layouts = s.ids(LOOMORA_KIND_LAYOUT);
-        CHECK(std::find(layouts.begin(), layouts.end(), d.ids.layout_a1) != layouts.end());
-        const std::vector<std::uint32_t> frames = s.ids(LOOMORA_KIND_FRAME);
-        CHECK(std::find(frames.begin(), frames.end(), d.ids.frame_a) != frames.end());
-    }
-    // A layout that no composition uses is removed, with its results when they are confirmed.
-    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a2, 1) == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.string_incomplete"));
 }
