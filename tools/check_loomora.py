@@ -2078,43 +2078,78 @@ def selftest():
         obj = json.loads(buf.getvalue())
         check(st == 0 and obj["valid"] and obj["warnings"] == 1 and obj["issues"][0]["code"] == "warn.light_project",
               "--json output: %s" % buf.getvalue())
-    # compute.json (ADR 0029): an official entry, checked against its schema; the keys are item identifiers
-    # fills of the compositions (ADR 0044, spec 011 section H): count and seed required, a nails member refused on
-    # every fill, a fill allowed by the image kind of the image it reads; the codes are the reader's (jobs.*)
-    fill = {"placement": "outline", "count": 200, "seed": "a3f19c07e5b2d468"}
+    # compute.json (spec 014, contracts/compute-json.md): Strings and the anchored rules of the images; the codes are the
+    # reader's (jobs.*, string.*). Frame 1 of the basic project has layout 1, so a String on it takes fixed nails. The
+    # bare project has no layout on frame 1, so a String on it takes anchored nails.
     edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
     mesh = {"method": "adaptive_grid", "grid_spacing_mm": 5}
-    geometry = {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
-                "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1}}
-    adjustments = {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True, "invert": False,
-                   "invert_mode": "auto"}
-    image_adjustments = dict(adjustments, threshold=128, mode="gray")
-    composition = {"name": "P", "frame": 0, "layout": 0, "image": 0, "geometry": geometry, "adjustments": adjustments}
+    motif = {"pattern": "hatching", "hatching": {"angle_deg": 45, "step_mm": 5}}
+    rules = {"placement": "edge", "max_nails": 300, "seed": "a3f19c07e5b2d468", "min_distance_mm": 2,
+             "nail_diameter_mm": 1, "edge": edge}
+    place = {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1}}
+    compute = {"mode": "photo", "fill_pattern": "none", "line_count": 3000, "resolution": "standard",
+               "engine": "auto", "strategy": "sequential", "algorithm": "greedy", "max_length_m": 300,
+               "error_threshold_pct": 5, "start_nail": None, "seed": 42, "compare_strategies": False,
+               "result_name": "Portrait"}
+    geometry = {"rotation": 0, "flip_horizontal": False, "flip_vertical": False}
+    adjustments = {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "threshold": 128, "grayscale": True,
+                   "invert": False, "invert_mode": "auto", "mode": "gray"}
 
-    def jobs(member, image="photograph"):
-        return {"version": 1, "compositions": {"0": dict(composition, fill=member)}, "next_composition_id": 1,
-                "images": {"0": {"adjustments": dict(image_adjustments, type=image)}}}
+    def jobs(rules=None, kind="photograph", layout=None, **members):
+        """compute.json with String 1 (frame 1, image 1) and images.1 of the image kind `kind`. `members` replace
+        members of the String."""
+        string = {"name": "Portrait", "frame": 1, "image": 1, "placement": place, "spools": [1], "compute": compute}
+        if layout is not None:
+            string["layout"] = layout
+        string.update(members)
+        image = {"adjustments": dict(adjustments, type=kind), "geometry": geometry}
+        if rules is not None:
+            image["anchored"] = rules
+        return {"version": 1, "strings": {"1": string}, "next_string_id": 2, "images": {"1": image}}
 
     def without(doc, member):
         return dict((k, v) for k, v in doc.items() if k != member)
+
+    def compute_codes(doc, bare=False):
+        """The report of the checker on the basic project with compute.json `doc`, without its layout when `bare`."""
+        cp = pf.basic_project()
+        if bare:
+            for name in [n for n in cp.entries if n.startswith(("frames/1/layouts/", "results/"))]:
+                cp.remove(name)
+        cp.set("compute.json", doc)
+        return cl.check_bytes(cp.build(), "compute")
+
     for doc, want in (({"version": 1}, []), ({"version": 2}, ["jobs.value"]),
                       ({"version": 1, "layouts": {"4294967295": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, []),
                       ({"version": 1, "layouts": {"4294967296": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, ["jobs.key"]),
                       ({"version": 1, "layouts": {"0": {"min_distance_mm": 0, "nail_diameter_mm": 1}}}, ["jobs.value"]),
-                      (jobs(fill), []),
-                      (jobs(dict(fill, placement="edge", edge=edge)), []),
-                      (jobs(dict(fill, placement="mesh", mesh=dict(mesh, contours=True))), ["jobs.fill_not_allowed"]),
-                      (jobs(dict(fill, placement="mesh", mesh=dict(mesh, contours=True)), "solid_shapes"), []),
-                      (jobs(dict(fill, nails=[])), ["jobs.nails_not_allowed"]),
-                      (jobs(without(fill, "count")), ["jobs.missing"]),
-                      (jobs(dict(fill, count=4)), ["jobs.value"]),
-                      (jobs(dict(fill, count=100001)), ["jobs.value"]),
-                      (jobs(without(fill, "seed")), ["jobs.missing"]),
-                      (jobs(dict(fill, seed="A3F19C07E5B2D468")), ["jobs.value"]),
-                      (jobs(dict(fill, seed="a3f19c07e5b2d46")), ["jobs.value"])):
-        cp = pf.basic_project()
-        cp.set("compute.json", doc)
-        rep = check_bytes(cp.build(), "compute")
+                      (jobs(layout=1), []),
+                      (jobs(layout=1, kind="solid_shapes"), []),
+                      (jobs(layout=1, compute=dict(compute, start_nail=3)), []),
+                      (jobs(rules, layout=1), ["string.nail_source_conflict"]),
+                      (jobs(rules, layout=1, compute=dict(compute, start_nail=3)), ["string.nail_source_conflict"])):
+        rep = compute_codes(doc)
+        check(rep.codes("error") == want and not rep.warnings, "compute.json %r: %s" % (doc, rep.codes()))
+    rep = compute_codes(jobs(layout=None))
+    check(rep.codes() == ["jobs.string_incomplete"], "String without its layout on a frame with layouts: %s" % rep.codes())
+    for doc, want in ((jobs(rules), []),
+                      (jobs(rules, kind="solid_shapes"), []),
+                      (jobs(dict(rules, placement="mesh", mesh=mesh), "solid_shapes"), []),
+                      (jobs(dict(rules, placement="motif", motif=motif), "solid_shapes"), []),
+                      (jobs(dict(rules, placement="mesh", mesh=mesh)), ["jobs.fill_not_allowed"]),
+                      (jobs(dict(rules, placement="motif", motif=motif)), ["jobs.fill_not_allowed"]),
+                      (jobs(dict(rules, placement="mesh", mesh=dict(mesh, contours=True)), "solid_shapes"), ["jobs.unknown"]),
+                      (jobs(dict(rules, nails=[])), ["jobs.unknown"]),
+                      (jobs(without(rules, "max_nails")), ["jobs.missing"]),
+                      (jobs(dict(rules, max_nails=4)), ["jobs.value"]),
+                      (jobs(dict(rules, max_nails=100001)), ["jobs.value"]),
+                      (jobs(dict(rules, max_nails=5)), []),
+                      (jobs(dict(rules, max_nails=100000)), []),
+                      (jobs(without(rules, "seed")), ["jobs.missing"]),
+                      (jobs(dict(rules, seed="A3F19C07E5B2D468")), ["jobs.value"]),
+                      (jobs(dict(rules, seed="a3f19c07e5b2d46")), ["jobs.value"]),
+                      (jobs(rules, compute=dict(compute, start_nail=3)), ["jobs.value"])):
+        rep = compute_codes(doc, bare=True)
         check(rep.codes("error") == want and not rep.warnings, "compute.json %r: %s" % (doc, rep.codes()))
     # the built-in validator enforces anyOf (the compute schema uses it)
     check(schema_errors({"anyOf": [{"type": "integer"}, {"type": "null"}]}, "x", "mini") != []
