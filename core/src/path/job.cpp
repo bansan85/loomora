@@ -259,8 +259,8 @@ Polygon polygon_um(const format::model::Shape &shape) {
 }
 
 // The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
-// proportions (frame_window, so that the image is not stretched), as luma with the rows turned upside down:
-// row 0 is the bottom of the frame. The result has win.w by win.h entries.
+// proportions (frame_window, so that the image is not stretched), as luma over white with the rows turned upside
+// down: row 0 is the bottom of the frame. The result has win.w by win.h entries.
 std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
                                          const ImageWindow &win, const Adjustments &adj) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
@@ -278,7 +278,7 @@ std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t
         const std::size_t row = static_cast<std::size_t>(win.h - 1 - y) * win.w;
         for (std::uint32_t x = 0; x < win.w; ++x) {
             const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(win.y + y) * tw + win.x + x) * 4];
-            luma[row + x] = luma_of(p[0], p[1], p[2]);
+            luma[row + x] = luma_over_white(p);
         }
     }
     return luma;

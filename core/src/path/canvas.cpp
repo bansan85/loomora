@@ -197,6 +197,17 @@ std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     return static_cast<std::uint8_t>(sum / 10000);
 }
 
+std::uint8_t luma_over_white(const std::uint8_t *rgba) {
+    // (c a + 255 (255 - a)) / 255 rounded: +127 gives the nearest integer, since 255 is odd and no value is a tie.
+    const std::uint32_t a = rgba[3];
+    std::uint8_t over[3];
+    for (std::size_t k = 0; k < 3; ++k) {
+        const std::uint32_t c = rgba[k];
+        over[k] = static_cast<std::uint8_t>((c * a + 255u * (255u - a) + 127u) / 255u);
+    }
+    return luma_of(over[0], over[1], over[2]);
+}
+
 void background_rgb_of(const std::string &background, std::uint8_t rgb[3]) {
     // "#rrggbb" only. A value that is not one is read as white.
     rgb[0] = rgb[1] = rgb[2] = 255;
