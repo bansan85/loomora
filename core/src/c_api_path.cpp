@@ -60,7 +60,7 @@ struct loomora_path_job {
     std::unique_ptr<loomora::path::Job> job;
     loomora::path::Request request;                              // the request as parsed at create (D14)
     bool vector_mode;                                            // the request names "mode":"vector" (spec 010)
-    std::uint32_t start_nail;                                    // the request's start nail, else the first nail
+    std::uint32_t start_nail = 0; // the request's start nail, else the first nail
     double frame_half_width_mm;                                  // the frame box, centre at the origin
     double frame_half_height_mm;
     double opacity;                                              // the spool's opacity (D15)
@@ -756,6 +756,27 @@ int32_t request_of(const loomora::format::ProjectReader &reader, const char *req
     return loomora::path::parse_request(text->data(), text->size(), rq, msg, cap);
 }
 
+// Copies the nails that the anchored fill placed into the handle, once the placement step has ended
+// (spec 014, research R1): the nails of the run, and the start nail, which is the first placed
+// nail. Does nothing while the handle holds nails or the job has placed none.
+void sync_placed_nails(loomora_path_job &h) {
+    const std::vector<loomora::path::JobNail> &placed = h.job->placed_nails();
+    if (placed.empty() || !h.layout_nails.empty())
+        return;
+    double largest_diameter_mm = 0.0;
+    for (std::size_t i = 0; i < placed.size(); ++i) {
+        loomora::path::PreviewPoint at;
+        at.x = placed[i].x_mm;
+        at.y = placed[i].y_mm;
+        at.radius = placed[i].diameter_mm / 2.0;
+        h.nails[placed[i].id] = at;
+        h.layout_nails.push_back(at);
+        largest_diameter_mm = std::max(largest_diameter_mm, placed[i].diameter_mm);
+    }
+    h.start_nail = placed[0].id;
+    h.added_nail_radius_mm = largest_diameter_mm / 2.0;
+}
+
 } // namespace
 
 extern "C" {
@@ -861,31 +882,36 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
         if (frame == nullptr || spool == nullptr)
             return LOOMORA_ERR_NOT_FOUND;
+        // The nails of an anchored String are placed by the job's first advance call (spec 014,
+        // research R1), so the handle takes them from there.
         const loomora::format::model::NailTable &table = checked.nails;
-        if (table.size() == 0)
+        if (!checked.anchored && table.size() == 0)
             return LOOMORA_ERR_NOT_FOUND;
 
         std::unique_ptr<loomora_path_job> h(new loomora_path_job);
         h->job = std::move(created);
         h->request = rq;
         h->vector_mode = is_vector_request(text.c_str());
-        h->start_nail = table.id[checked.start];
         h->frame_half_width_mm = frame->frame.width_mm / 2.0;
         h->frame_half_height_mm = frame->frame.height_mm / 2.0;
         h->opacity = spool->spool.opacity;
         rgb_of(h->job->source().spool_color, h->spool_rgb);
         loomora::path::background_rgb_of(frame->frame.background, h->background_rgb);
-        double largest_diameter_mm = 0.0;
-        for (std::size_t i = 0; i < table.size(); ++i) {
-            loomora::path::PreviewPoint at;
-            at.x = table.x[i];
-            at.y = table.y[i];
-            at.radius = table.diameter[i] / 2.0;
-            h->nails[table.id[i]] = at;
-            h->layout_nails.push_back(at);
-            largest_diameter_mm = std::max(largest_diameter_mm, table.diameter[i]);
+        if (!checked.anchored) {
+            h->start_nail = table.id[checked.start];
+            double largest_diameter_mm = 0.0;
+            for (std::size_t i = 0; i < table.size(); ++i) {
+                loomora::path::PreviewPoint at;
+                at.x = table.x[i];
+                at.y = table.y[i];
+                at.radius = table.diameter[i] / 2.0;
+                h->nails[table.id[i]] = at;
+                h->layout_nails.push_back(at);
+                largest_diameter_mm = std::max(largest_diameter_mm, table.diameter[i]);
+            }
+            // The run sizes the nails it adds as the largest nail of the layout.
+            h->added_nail_radius_mm = largest_diameter_mm / 2.0;
         }
-        h->added_nail_radius_mm = largest_diameter_mm / 2.0; // as the run sizes the nails it adds
         *job = h.release();
         return 0;
     } catch (...) {
@@ -899,7 +925,9 @@ int32_t loomora_path_job_advance(loomora_path_job *job, uint32_t max_lines, loom
     if (job == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        return job->job->advance(max_lines, cb != nullptr ? cb : no_progress, user);
+        const int32_t rc = job->job->advance(max_lines, cb != nullptr ? cb : no_progress, user);
+        sync_placed_nails(*job);
+        return rc;
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
@@ -920,6 +948,16 @@ int32_t loomora_path_job_progress(const loomora_path_job *job, loomora_path_prog
         out->canvas_h = p.canvas_h;
         out->reserved = 0;
         return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int64_t loomora_path_job_nail_count(const loomora_path_job *job) {
+    if (job == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        return static_cast<int64_t>(job->job->nail_count());
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
