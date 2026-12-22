@@ -85,6 +85,9 @@ public sealed partial class ShellWindow : Window
             ProjectState.Session.ReportChanged -= Session_ReportChanged;
         };
         AppWindow.Closing += AppWindow_Closing;
+        // Install filters the input thread windows of Windows App SDK: the ones that exist once the window is shown, and the
+        // popup windows made later (its first call sets the hook for them). It runs at each activation.
+        Activated += (sender, args) => InputThreadMouseMoveFilter.Install();
         UpdateTitle();
     }
 
