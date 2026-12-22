@@ -1099,7 +1099,10 @@ TEST_CASE("jobs_validate: String compute spools is an array of distinct ids, kep
     Doc d;
     const std::string s0 = d.spool(0), s1 = d.spool(1);
     const std::string from = "\"spools\":[" + s0 + "," + s1 + "]";
-    d.accept(replaced(d.valid(), from, "\"spools\":[]")); // present and empty: none
+    // Present and empty: refused, at least one spool is required (contracts/compute-json.md).
+    const std::string empty = replaced(d.valid(), from, "\"spools\":[]");
+    d.refuse(empty, "strings.1.spools");
+    refuse_code(d, empty, "jobs.value");
     d.accept(replaced(d.valid(), from, "\"spools\":[0,4294967295]"));
     const std::string reversed = replaced(d.valid(), from, "\"spools\":[" + s1 + "," + s0 + "]");
     CHECK(validate(d.e, reversed).json == reversed);
@@ -1143,11 +1146,10 @@ TEST_CASE("jobs_validate: String compute spools names no spool is pruned, the ot
     REQUIRE(x.status >= 0);
     CHECK(x.warnings == 1);
     CHECK(x.json == replaced(d.valid(), from, "\"spools\":[]"));
-    // An empty array has nothing to prune: it is kept, with no warning.
-    const Validated y = validate(d.e, replaced(d.valid(), from, "\"spools\":[]"));
-    REQUIRE(y.status >= 0);
-    CHECK(y.warnings == 0);
-    CHECK(y.json == replaced(d.valid(), from, "\"spools\":[]"));
+    // An explicit empty array is refused before any pruning: at least one spool is required.
+    const std::string empty = replaced(d.valid(), from, "\"spools\":[]");
+    d.refuse(empty, "strings.1.spools");
+    refuse_code(d, empty, "jobs.value");
     // A repeat is refused before anything is pruned, the dangling ids included.
     const Validated z = validate(d.e, replaced(d.valid(), from, "\"spools\":[" + s0 + ",4000," + s0 + "]"));
     CHECK(z.status == LOOMORA_ERR_INVALID_ITEM);
@@ -1526,11 +1528,14 @@ TEST_CASE("strings: closed objects refuse unknown members, a String keeps its ow
     CHECK(v.errors == 0);
     CHECK(v.warnings == 0);
     CHECK(v.json == kept);
-    // The closed objects refuse them: the placement, the image geometry and the image adjustments.
+    // The closed objects refuse them: the placement, the image geometry and the anchored rules.
     d.refuse_at(replaced(base, "\"placement\":{", "\"placement\":{\"sharpen\":1,"), "strings.1.placement.sharpen");
     d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"sharpen\":1,"), "images." + d.image() + ".geometry.sharpen");
-    d.refuse_at(replaced(base, "\"adjustments\":{", "\"adjustments\":{\"sharpen\":3,"),
-                "images." + d.image() + ".adjustments.sharpen");
+    // The image adjustments stay open (ADR 0025), so the closed anchored rules are checked instead.
+    const std::string anchored_base =
+        StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images());
+    d.refuse_at(replaced(anchored_base, "\"anchored\":{", "\"anchored\":{\"sharpen\":1,"),
+                "images." + d.image() + ".anchored.sharpen");
     // The name is required.
     d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "strings.1.name");
 }
