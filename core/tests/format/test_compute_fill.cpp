@@ -229,7 +229,6 @@ TEST_CASE("compute.json: a top-level compute_nails member is kept as an unknown 
     Project p;
     const std::string top =
         "\"compute_nails\":{\"frame\":" + std::to_string(p.frame) +
-        ",\"layout\":" + std::to_string(p.layout) +
         ",\"placement\":\"outline\",\"computed_name\":\"Nails\",\"max_nails\":200,"
         "\"seed\":\"0123456789abcdef\"},";
     const std::string normalised = validate(p, p.compute("photograph", kEdgeFill, top));
