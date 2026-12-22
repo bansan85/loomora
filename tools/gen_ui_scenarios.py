@@ -1974,7 +1974,7 @@ NAILS_SCENARIOS = (
 def gen_nails():
     """The Support, Images and String scenarios (spec 014), as {file name: (file count, text)}."""
     out = {}
-    for name, description, assumptions, files, steps in NAILS_SCENARIOS:
+    for name, description, assumptions, files, steps in NAILS_SCENARIOS + COVERAGE_SCENARIOS:
         out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps))
     return out
 
@@ -2019,8 +2019,25 @@ def check_engine_time():
 # They replace the Compute path scenarios (compute-*.json, deleted) and the engine scenarios of spec 009
 # (compute-engine-*.json, deleted). The engine line (GPU or CPU) is on the Parameters sub-tab of the String tab.
 # The ids that the scenarios name are those of contracts/ui.md, section 4, and of tests/ui/automation-ids.md (String section).
-# string.progress-phase, string.progress-reason and string.path-strings are the renamed ids of the Compute path page
-# (its progress phase, its reason and the name of its stage). They are not in contracts/ui.md yet (open point).
+# The run state is read from the controls of contracts/ui.md (run_finished_steps, run_running_steps, run_stopped_steps):
+# a finished run has Save computation enabled and Stop disabled, a running one has Stop enabled, a stopped one has Start
+# enabled and Stop disabled. The lines shown and the support fill are read from the name of string.path-stage.
+# Open point (T014): contracts/ui.md has no id for the progress text, the stop reason, the lines shown or the support fill.
+def run_finished_steps(timeout_ms):
+    """A finished run: Save computation enabled (a computation is done), then Stop disabled (no run in progress)."""
+    return [{"expect_enabled": "string.save-result-button", "timeout_ms": timeout_ms}, {"expect_disabled": "string.stop-button"}]
+
+
+def run_running_steps(timeout_ms):
+    """A run in progress: Stop enabled."""
+    return [{"expect_enabled": "string.stop-button", "timeout_ms": timeout_ms}]
+
+
+def run_stopped_steps(timeout_ms):
+    """A stopped run: Start enabled again, then Stop disabled."""
+    return [{"expect_enabled": "string.start-button", "timeout_ms": timeout_ms}, {"expect_disabled": "string.stop-button"}]
+
+
 ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
                      "string-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
 # The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
@@ -2066,7 +2083,7 @@ def string_engine_gpu_usable():
         {"go": "string.tab-run"},
         {"expect_enabled": "string.start-button"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        *run_finished_steps(60000),
         {"go": "string.tab-parameters"},
         {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
         {"expect": "string.engine-text", "contains": "), ", "timeout_ms": 10000},
@@ -2101,7 +2118,7 @@ def string_engine_gpu_unusable():
         {"expect": "string.engine-text", "value": "Engine: CPU."},
         {"go": "string.tab-run"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        *run_finished_steps(60000),
         {"go": "string.tab-parameters"},
         {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
     ]
@@ -2127,7 +2144,7 @@ def string_engine_auto_cpu():
         {"expect": "string.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
         {"go": "string.tab-run"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        *run_finished_steps(60000),
         {"go": "string.tab-parameters"},
         {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
     ]
@@ -2168,7 +2185,7 @@ def string_engine_forced_gpu_refused():
         {"set": "string.engine-combo", "value": "CPU"},
         {"go": "string.tab-run"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 180000},
+        *run_finished_steps(180000),
     ]
     return "string-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
 
@@ -2191,7 +2208,7 @@ STRING_SCENARIOS = (
             "the String Test is opened on the String list. The job reads the saved project, and the page saves the String before "
             "the run starts (Start saves the String, contracts/ui.md, section 4), so the run needs no separate save step.",
             "the name is typed in string.result-name-box with set (text value). Save computation needs a non-empty name.",
-            "the progress phase of a finished run is Finished (string.progress-phase). The run of the fixture is short, and the 60 s "
+            "A finished run has Stop disabled and Save computation enabled (run_finished_steps). The run of the fixture is short, and the 60 s "
             "timeout covers a slow machine.",
             "the saved result is the first result of the project (id 1), its Workshop start button name contains the name typed on "
             "the page. The step count of the saved result is not asserted: it is checked by tools/check_path_sequence.py.",
@@ -2202,9 +2219,9 @@ STRING_SCENARIOS = (
             "Keep button of the prompt keeps the stopped computation (answer Keep before the invoke, as dependents.json does).",
             "not in this file, for lack of a runner step: the second window of T068, Save refused with zero lines, the "
             "close-window and removal prompts, and the lower-resolution notice under limited memory (no memory simulation step).",
-            "the Compare sequential and interleaved check (string.compare-check) is disabled with its reason, as on the Compute path "
+            "the Compare sequential and interleaved check (string.compare-check) is disabled with its reason, as on the former Compute path "
             "page. The weaving group is not on the String tab.",
-            "open point: string.progress-phase, string.progress-reason and string.path-strings are not in contracts/ui.md yet.",
+            "open point: contracts/ui.md has no id for the progress text or the stop reason: a stop is read from Start and Stop, and the reason is not checked.",
         ],
         [PATH_FIXTURES[0]],
         open_steps(PATH_FIXTURES[0]) + [
@@ -2212,7 +2229,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Path test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"invoke": "string.save-result-button", "timeout_ms": 10000},
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "Path test", "timeout_ms": 10000},
@@ -2224,15 +2241,14 @@ STRING_SCENARIOS = (
             {"set": "string.result-name-box", "value": "Path stopped"},
             {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "contains": "Drawing", "timeout_ms": 30000},
+            *run_running_steps(30000),
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            {"expect": "string.progress-phase", "value": "Stopped", "timeout_ms": 1000},
-            {"expect": "string.progress-reason", "value": "Stopped by you", "timeout_ms": 1000},
+            *run_stopped_steps(1000),
             {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
             {"answer": "Keep"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Stopped", "timeout_ms": 1000},
+            *run_stopped_steps(1000),
             {"invoke": "string.save-result-button", "timeout_ms": 10000},
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result2-start-button", "contains": "Path stopped", "timeout_ms": 10000},
@@ -2241,7 +2257,7 @@ STRING_SCENARIOS = (
             {"set": "string.lines-number", "value": 100000},
             {"go": "string.tab-run"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "contains": "Drawing", "timeout_ms": 30000},
+            *run_running_steps(30000),
             {"go": "string.tab-parameters"},
             {"expect_disabled": "string.lines-number", "reason": "A computation is running"},
             {"expect_disabled": "string.start-nail-number", "reason": "A computation is running"},
@@ -2250,12 +2266,12 @@ STRING_SCENARIOS = (
             {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            {"expect": "string.progress-phase", "value": "Stopped", "timeout_ms": 1000},
+            *run_stopped_steps(1000),
         ],
     ),
     (
         "string-run-unsaved",
-        "String tab run on a project saved with a compute.json that holds the image type only (no String, no compute_path): "
+        "String tab run on a project saved with a compute.json that holds the image type only (no String): "
         "the String is added on the String tab and saved in the project as it stands, and it selects the one support, the one "
         "fixed nail set and the one image of the project. Its run reads what the editor holds, not the saved file, so it finishes. "
         "The result name starts with New path when the project holds no result name.",
@@ -2270,12 +2286,19 @@ STRING_SCENARIOS = (
             "selected by default.",
             "Start saves the String into the editor and runs on the project as it stands: no save of the file between the String "
             "and the run, so the file on disk still has no String.",
+            "the support Circle 200 is checked first in its editor: its colour is #ffffff, and the outlines of the player "
+            "read fill #ffffff (the colour picker is not driven by the runner)",
             "the name box of the result shows New path: the page sets the default when the project holds no result name.",
-            "the progress phase of a finished run is Finished (string.progress-phase, an open point of contracts/ui.md). The saved "
+            "A finished run has Stop disabled and Save computation enabled (run_finished_steps). The saved "
             "result is the first result of the project and is listed in the Workshop under its name.",
         ],
         [PATH_UNSAVED_FIXTURES[0]],
         open_steps(PATH_UNSAVED_FIXTURES[0]) + [
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.colour-hex-text", "value": "#ffffff", "timeout_ms": 10000},
+            {"invoke": "supports.back-to-the-supports-button"},
             {"go": "shell.nav-string"},
             {"invoke": "string.add-button", "timeout_ms": 10000},
             {"set": "string.name-box", "value": "Ring outline"},
@@ -2287,10 +2310,15 @@ STRING_SCENARIOS = (
             {"expect": "string.result-name-box", "value": "New path", "timeout_ms": 10000},
             {"expect_enabled": "string.start-button", "timeout_ms": 10000},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"invoke": "string.save-result-button", "timeout_ms": 10000},
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "New path", "timeout_ms": 10000},
+            {"invoke": "workshop.result1-start-button", "timeout_ms": 10000},
+            {"expect": "workshop.path-title-text", "contains": "New path", "timeout_ms": 10000},
+            {"expect": "workshop.step-text", "contains": "Step 1 of", "timeout_ms": 10000},
+            {"expect": "workshop.whole-image.support-outline", "contains": "fill #ffffff", "timeout_ms": 10000},
+            {"expect": "workshop.zoom-image.support-outline", "contains": "fill #ffffff", "timeout_ms": 10000},
         ],
     ),
     (
@@ -2325,7 +2353,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Vector test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"invoke": "string.save-result-button", "timeout_ms": 10000},
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "Vector test", "timeout_ms": 10000},
@@ -2351,7 +2379,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Viewer test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"expect_absent": "string.path-viewer"},
             {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
@@ -2372,11 +2400,11 @@ STRING_SCENARIOS = (
         [
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished "
             "run holds 500 lines, and the canvas is 2500 by 2500 px.",
-            "the support fill is imgedit.support-fill, a Path of the job stage (id not in tests/ui/automation-ids.md yet, open "
+            "the support fill is read from string.path-stage, a Path of the job stage (open "
             "point). Its colour is not checked: the page gives the support background in a later change.",
             "the image is imgedit.preview-image, inside the Image border, collapsed in the normal view: expect_absent expects "
             "the runner not to find it there.",
-            "the strings are string.path-strings, read through their name (lines shown N), as in string-preview-layer.json.",
+            "the strings are string.path-stage, read through their name (lines shown N), as in string-preview-layer.json.",
         ],
         [PATH_FIXTURES[0]],
         string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
@@ -2385,10 +2413,10 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Result view"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "imgedit.support-fill", "contains": "Support fill", "timeout_ms": 10000},
-            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "Support fill", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
             {"expect_absent": "imgedit.preview-image"},
             {"expect_absent": "string.path-viewer"},
             {"tap": "string.path-stage", "timeout_ms": 10000},
@@ -2396,7 +2424,7 @@ STRING_SCENARIOS = (
             {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
             {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
-            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
             {"expect_absent": "imgedit.preview-image"},
         ],
     ),
@@ -2409,7 +2437,7 @@ STRING_SCENARIOS = (
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json. The page asks for 500 lines "
             "(string.lines-number, on Parameters), a count the run reaches: with the fixture's 3000 lines it stops at its maximum "
             "length of 300 m, after 893 lines, and the slider's maximum is the number of lines of the path.",
-            "the number of strings is read from the stage's name (string.path-strings reads lines shown N, an open point of "
+            "the number of strings is read from the stage's name (string.path-stage reads lines shown N, an open point of "
             "contracts/ui.md). Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
             "range, which string.layer-text does not show here.",
             "the run is short and finishes (progress phase Finished). The 60 s timeout covers a slow machine.",
@@ -2421,21 +2449,21 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Layer test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 250},
-            {"expect": "string.path-strings", "contains": "lines shown 250", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 250", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 2},
-            {"expect": "string.path-strings", "contains": "lines shown 2", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 2", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 1},
-            {"expect": "string.path-strings", "contains": "lines shown 1", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 1", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 7},
-            {"expect": "string.path-strings", "contains": "lines shown 7", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 7", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 0},
-            {"expect": "string.path-strings", "contains": "lines shown 0", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 0", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
         ],
     ),
     (
@@ -2449,7 +2477,7 @@ STRING_SCENARIOS = (
             "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved "
             "like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog "
             "is asked.",
-            "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. "
+            "the strings are string.path-stage, whose name carries the colour, the opacity and the number of lines shown. "
             "The name must be read by the runner (open point, as in string-preview-layer.json).",
         ],
         [PATH_FIXTURES[0]],
@@ -2461,10 +2489,10 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Colour test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
-            {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "#101010", "timeout_ms": 10000},
+            {"expect": "string.path-stage", "contains": "opacity 0.5", "timeout_ms": 10000},
         ],
     ),
     (
@@ -2547,8 +2575,8 @@ STRING_SCENARIOS = (
             "the Quality and engine section is collapsed by default: invoke on its id opens it.",
             "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control "
             "string.resolution-combo: the absence is then not a page that did not load.",
-            "string.contrast-number is absent: tests/ui/automation-ids.md lists it, but the Compute path page had no such box "
-            "(open point for the next run of T012).",
+            "string.contrast-number is absent: the Compute path page had no contrast box, and the String tab has none, so the id is not in "
+            "tests/ui/automation-ids.md.",
             "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it.",
         ],
         [PATH_UNSAVED_FIXTURES[0]],
@@ -2592,7 +2620,7 @@ STRING_SCENARIOS = (
             {"expect_enabled": "string.start-button", "timeout_ms": 10000},
             {"set": "string.result-name-box", "value": "Anchored test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            *run_finished_steps(60000),
             {"expect": "string.anchored-count-text", "contains": "of %d" % NAILS_ANCHORED["max_nails"], "timeout_ms": 10000},
             {"invoke": "string.save-result-button", "timeout_ms": 10000},
             {"go": "shell.nav-workshop"},
@@ -2613,6 +2641,136 @@ def gen_string():
 
 
 # ---- the Positioning page (spec 013, T015) ----------------------------------------------------------
+# ---- coverage of the Support and String tabs (spec 014, FR-005 to FR-008, FR-019, FR-036, FR-043, SC-001) ----------
+COVERAGE_SCENARIOS = (
+    (
+        "support-fixed-nails-generate",
+        "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is generated on a support, and Generate is disabled on a support "
+        "that a String uses with an image that has anchored rules. Once generated, the set is read only. Nothing is saved.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "FR-007: Square 50 is used by the Strings Portrait rectangle and Portrait circle with the photograph Portrait, which has no "
+            "anchored rules, so Generate is enabled for a new set named Square fresh",
+            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so Generate is "
+            "disabled for a new set named Circle fresh (the reason is not read: its text is not in contracts/ui.md)",
+            "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
+            "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
+            "expect_file same-bytes: Generate changes the project in memory only",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
+            {"go": "supports.tab-fixed-nails"},
+            {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+            {"set": "supports.fixed-set-name-box", "value": "Square fresh"},
+            {"set": "supports.fixed-area-combo", "value": "Circle"},
+            {"expect": "supports.fixed-area-combo", "value": "Circle"},
+            {"set": "supports.fixed-area-diameter-number", "value": 150},
+            {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"set": "supports.fixed-count-number", "value": 12},
+            {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
+            {"expect": "supports.fixed-set-name-box", "value": "Square fresh", "timeout_ms": 60000},
+            {"expect_disabled": "supports.fixed-area-combo"},
+            {"expect_live": "supports.fixed-report-text", "setting": "polite"},
+            {"invoke": "supports.back-to-the-supports-button"},
+        ] + edit_support(2) + [
+            {"go": "supports.tab-fixed-nails"},
+            {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+            {"set": "supports.fixed-set-name-box", "value": "Circle fresh"},
+            {"set": "supports.fixed-area-combo", "value": "Circle"},
+            {"expect_disabled": "supports.fixed-generate-button"},
+            {"expect_live": "supports.fixed-refusal-text", "setting": "assertive"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "support-fixed-nails-rename-delete",
+        "FR-008 and FR-043 of spec 014: a fixed nail set is renamed from its name box and Rename. Delete asks through the dependents "
+        "dialog: Cancel keeps the set, and Remove all removes it with the String that uses it. Nothing is saved.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "FR-008: Rename (supports.fixed-rename-button) stores the name typed in supports.fixed-set-name-box, and the set is then "
+            "selected under its new name",
+            "FR-044: Nailing area 2 is used by the String Portrait circle, so Delete (supports.fixed-delete-button) lists it in "
+            "dependents.results-list, and Cancel (dependents.cancel-button) keeps the set",
+            "Remove all (dependents.confirm-button) removes the set and the String in memory only",
+            "expect_file same-bytes: the removal is not saved",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
+            {"go": "supports.tab-fixed-nails"},
+            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_RECT},
+            {"set": "supports.fixed-set-name-box", "value": "Rectangle nails"},
+            {"invoke": "supports.fixed-rename-button", "timeout_ms": 10000},
+            {"set": "supports.fixed-set-list", "value": "Rectangle nails", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-name-box", "value": "Rectangle nails", "timeout_ms": 10000},
+            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_CIRCLE},
+            {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+            {"expect": "dependents.results-list", "contains": "\"Portrait circle\"", "timeout_ms": 10000},
+            {"invoke": "dependents.cancel-button"},
+            {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_CIRCLE, "timeout_ms": 10000},
+            {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+            {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "positioning-nail-plan-fixed-set",
+        "FR-036 of spec 014 and spec 013: the nail plan of a fixed nail set is exported as a PDF file from the Nail positioning page. "
+        "The export is enabled for a set with nails. Nothing is saved: the file keeps its bytes.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "The plan is on the Nail positioning page: positioning.nail-plan-button opens its view, which holds "
+            "positioning.plan-paper-combo (A4 by default) and positioning.export-plan-button",
+            "Nailing area 2 has 6 nails, so positioning.export-plan-button is enabled once the layout is chosen in "
+            "nails-positioning-layout-combo",
+            "expect_file plan.pdf without a check passes when the file exists: the structure of the plan is not checked here",
+            "expect_file same-bytes at the end: the export changes nothing in the project",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [
+            {"go": "shell.nav-positioning"},
+            {"set": "nails-positioning-layout-combo", "value": NAILS_NAILING_AREA_CIRCLE, "timeout_ms": 10000},
+            {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
+            {"expect_enabled": "positioning.export-plan-button", "timeout_ms": 60000},
+            {"expect": "positioning.plan-paper-combo", "value": "A4"},
+            {"pick": "plan.pdf"},
+            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
+            {"expect_file": "plan.pdf"},
+            {"expect_live": "positioning.export-plan-status-text", "setting": "polite"},
+            {"invoke": "positioning.plan-back-button", "timeout_ms": 10000},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "string-dropdown-entries",
+        "FR-019 and FR-020 of spec 014: the dropdowns of the Data sub-tab offer the supports, the fixed nail sets of the chosen support "
+        "and the images of the project. A change of support clears the fixed nail set, and the set is then chosen again. "
+        "Nothing is saved: the file keeps its bytes.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "FR-019: the String Portrait circle takes Square 50 with its fixed nail set Nailing area 2 and the photograph Portrait",
+            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty "
+            "after the support change, and the set is chosen again after the change back to Square 50",
+            "the disabled entries of the Support and Image dropdowns (a support with fixed nails for a Shapes image) have no step "
+            "that reads one entry, so they are not checked here (open point, T014)",
+        ],
+        [NAILS_PATH],
+        string_open_steps(NAILS_PATH, "Portrait circle") + [
+            {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
+            {"set": "string.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect_disabled": "string.fixed-set-combo"},
+            {"set": "string.support-combo", "value": NAILS_SUPPORT_A},
+            {"expect_enabled": "string.fixed-set-combo"},
+            {"set": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
+            {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
+            {"set": "string.image-combo", "value": "%s, Photograph" % NAILS_IMAGE},
+            {"expect": "string.image-combo", "value": "%s, Photograph" % NAILS_IMAGE},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+)
+
+
 POSITIONING_FIXTURE = "matrix/matrix.loomora"   # the field matrix project: its layout typical has nails with labels
 POSITIONING_LAYOUT = "Layout typical"           # the layout of the case typical (tools/gen_field_matrix.py)
 POSITIONING_LABEL = "N1"                        # the label of nail 1 of that layout (its rows2d entry)

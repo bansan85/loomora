@@ -32,6 +32,7 @@
     {"set": "string.engine-combo", "value": "CPU"},
     {"go": "string.tab-run"},
     {"invoke": "string.start-button", "timeout_ms": 10000},
-    {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 180000}
+    {"expect_enabled": "string.save-result-button", "timeout_ms": 180000},
+    {"expect_disabled": "string.stop-button"}
   ]
 }

@@ -28,7 +28,8 @@
     {"go": "string.tab-run"},
     {"set": "string.result-name-box", "value": "Vector test"},
     {"invoke": "string.start-button", "timeout_ms": 10000},
-    {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
+    {"expect_disabled": "string.stop-button"},
     {"invoke": "string.save-result-button", "timeout_ms": 10000},
     {"go": "shell.nav-workshop"},
     {"expect": "workshop.result1-start-button", "contains": "Vector test", "timeout_ms": 10000}

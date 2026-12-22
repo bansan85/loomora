@@ -3,7 +3,7 @@
   "description": "String tab preview, layer slider (spec 006, FR-025): the Layer slider of the Run sub-tab draws the first N lines of the job, and 0 shows none. The stage gives the slider's value to its strings (JobStage.SetStringLines), so every value of the slider changes the drawn lines.",
   "assumptions": [
     "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json. The page asks for 500 lines (string.lines-number, on Parameters), a count the run reaches: with the fixture's 3000 lines it stops at its maximum length of 300 m, after 893 lines, and the slider's maximum is the number of lines of the path.",
-    "the number of strings is read from the stage's name (string.path-strings reads lines shown N, an open point of contracts/ui.md). Each value is set with the set verb, so the scenario covers the wiring of the slider and not its range, which string.layer-text does not show here.",
+    "the number of strings is read from the stage's name (string.path-stage reads lines shown N, an open point of contracts/ui.md). Each value is set with the set verb, so the scenario covers the wiring of the slider and not its range, which string.layer-text does not show here.",
     "the run is short and finishes (progress phase Finished). The 60 s timeout covers a slow machine."
   ],
   "files": [
@@ -20,20 +20,21 @@
     {"go": "string.tab-run"},
     {"set": "string.result-name-box", "value": "Layer test"},
     {"invoke": "string.start-button", "timeout_ms": 10000},
-    {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
+    {"expect_disabled": "string.stop-button"},
     {"set": "string.layer-slider", "value": 250},
-    {"expect": "string.path-strings", "contains": "lines shown 250", "timeout_ms": 10000},
+    {"expect": "string.path-stage", "contains": "lines shown 250", "timeout_ms": 10000},
     {"set": "string.layer-slider", "value": 500},
-    {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+    {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
     {"set": "string.layer-slider", "value": 2},
-    {"expect": "string.path-strings", "contains": "lines shown 2", "timeout_ms": 10000},
+    {"expect": "string.path-stage", "contains": "lines shown 2", "timeout_ms": 10000},
     {"set": "string.layer-slider", "value": 1},
-    {"expect": "string.path-strings", "contains": "lines shown 1", "timeout_ms": 10000},
+    {"expect": "string.path-stage", "contains": "lines shown 1", "timeout_ms": 10000},
     {"set": "string.layer-slider", "value": 7},
-    {"expect": "string.path-strings", "contains": "lines shown 7", "timeout_ms": 10000},
+    {"expect": "string.path-stage", "contains": "lines shown 7", "timeout_ms": 10000},
     {"set": "string.layer-slider", "value": 0},
-    {"expect": "string.path-strings", "contains": "lines shown 0", "timeout_ms": 10000},
+    {"expect": "string.path-stage", "contains": "lines shown 0", "timeout_ms": 10000},
     {"set": "string.layer-slider", "value": 500},
-    {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000}
+    {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000}
   ]
 }
