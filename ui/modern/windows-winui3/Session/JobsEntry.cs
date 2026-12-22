@@ -421,6 +421,17 @@ internal static class JobsEntry
         return (result, problem);
     }
 
+    // The containment of a layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`
+    // (CompositionFitBackend.CheckAt). Synchronous, as the stage asks it on each move: it is refused while another operation
+    // runs, since a save reads the editor on a worker thread. The editor must exist (EnsureEditorAsync).
+    public static CompositionFitAnswer CheckOffset(ProjectSession session, uint frame, uint layout, (double X, double Y) stored,
+                                                   (double X, double Y) candidate)
+    {
+        if (session.IsBusy || session.State == SessionState.Saving)
+            return new CompositionFitAnswer(false, string.Empty, "Another operation is in progress.");
+        return CompositionFitBackend.CheckAt(session.EditorHandle, frame, layout, stored, candidate);
+    }
+
     // ---- images (spec 014, data-model.md) ----
 
     // The image type of an image (images.<id>.adjustments.type: "solid_shapes" or "photograph"), or null.
