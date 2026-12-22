@@ -539,7 +539,7 @@ internal static unsafe partial class Native
                                                            byte* buffer, nuint capacity);
 
     // Sets the type of an image in the compute.json text and resets an anchored fill it forbids (contracts/c-api.md section 7.2).
-    // The report holds the warnings (jobs.fill_reset); free it with ProjectBackend.TakeReport. Pure.
+    // The report holds the warnings (jobs.fill_reset). Free it with ProjectBackend.TakeReport. Pure.
     [LibraryImport(Library, EntryPoint = "loomora_jobs_set_image_type")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long JobsSetImageType([MarshalAs(UnmanagedType.LPUTF8Str)] string json, uint image,
