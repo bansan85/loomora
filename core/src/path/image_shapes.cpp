@@ -5,8 +5,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
+#include "path/geometry.hpp"
 #include "placement/singular.hpp"
 
 namespace loomora {
@@ -305,6 +307,62 @@ placement::SolidShape solid_image_of(const std::vector<VectorShape> &shapes) {
             solid.holes.push_back(millimetres_of(shapes[s].holes[h]));
     }
     return solid;
+}
+
+namespace {
+
+// The outline of a geometry as one shape, its exclusions as the holes, in micrometres.
+VectorShape outline_shape_of(const placement::Geometry &geometry) {
+    VectorShape shape;
+    for (std::size_t i = 0; i < geometry.outline.size(); ++i) {
+        const Point p = {mm_to_um(geometry.outline[i].x), mm_to_um(geometry.outline[i].y)};
+        shape.outer.push_back(p);
+    }
+    for (std::size_t h = 0; h < geometry.exclusions.size(); ++h) {
+        Polygon hole;
+        for (std::size_t i = 0; i < geometry.exclusions[h].size(); ++i) {
+            const Point p = {mm_to_um(geometry.exclusions[h][i].x),
+                             mm_to_um(geometry.exclusions[h][i].y)};
+            hole.push_back(p);
+        }
+        shape.holes.push_back(hole);
+    }
+    return shape;
+}
+
+} // namespace
+
+TracedImage trace_geometry(const placement::Geometry &geometry) {
+    if (geometry.raster.luma.empty()) {
+        TracedImage image;
+        image.shapes.push_back(outline_shape_of(geometry));
+        return image;
+    }
+    // The tracer reads row 0 at the bottom, so the rows of the raster are turned over.
+    const std::uint32_t w = geometry.raster.width;
+    const std::uint32_t h = geometry.raster.height;
+    const std::size_t stride = static_cast<std::size_t>(w);
+    std::vector<std::uint8_t> luma(stride * h);
+    for (std::uint32_t y = 0; y < h; ++y)
+        std::memcpy(&luma[(h - 1 - y) * stride], &geometry.raster.luma[y * stride], stride);
+    const std::int64_t width_um = mm_to_um(geometry.width_mm);
+    const std::int64_t height_um = mm_to_um(geometry.height_mm);
+    return trace_image(luma, w, h, width_um, height_um, -(width_um / 2), -(height_um / 2));
+}
+
+std::vector<placement::CornerPoint> corner_points_of(const TracedImage &image) {
+    std::vector<placement::CornerPoint> points;
+    for (std::size_t k = 0; k < image.outer_corners.size(); ++k) {
+        const placement::CornerPoint p = {image.outer_corners[k].x, image.outer_corners[k].y,
+                                          placement::ContourSide::kOuter};
+        points.push_back(p);
+    }
+    for (std::size_t k = 0; k < image.hole_corners.size(); ++k) {
+        const placement::CornerPoint p = {image.hole_corners[k].x, image.hole_corners[k].y,
+                                          placement::ContourSide::kHole};
+        points.push_back(p);
+    }
+    return points;
 }
 
 } // namespace path
