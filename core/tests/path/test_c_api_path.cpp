@@ -558,7 +558,7 @@ std::string string_object(const path_reference::Ids &ids, const std::string &nam
            "\"spools\":[" +
            path_reference::uint_text(ids.spool) +
            "],"
-           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
+           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"line_count\":" +
            path_reference::uint_text(line_count) +
            ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
            "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":"

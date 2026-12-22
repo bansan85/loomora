@@ -227,7 +227,7 @@ inline std::string string_member(std::uint32_t id, const char *name, std::uint32
            ",\"placement\":{\"zoom\":100,\"pan\":{\"x\":0,\"y\":0},\"crop\":{\"left\":0,\"top\":0,"
            "\"width\":1," +
            "\"height\":1}},\"spools\":[" + num(spool) +
-           "],\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\"," +
+           "],\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\"," +
            "\"line_count\":" + num(line_count) +
            ",\"max_length_m\":300,\"error_threshold_pct\":1," +
            "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"engine\":"

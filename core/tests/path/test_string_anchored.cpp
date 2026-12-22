@@ -94,7 +94,8 @@ std::string anchored_compute(const path_reference::Ids &ids, unsigned max_nails,
            "\"spools\":[" +
            path_reference::uint_text(ids.spool) +
            "],"
-           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":10,\"max_"
+           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+           "\"line_count\":10,\"max_"
            "length_m\":300,"
            "\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":"
            "\"standard\","
