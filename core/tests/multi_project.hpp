@@ -267,7 +267,7 @@ inline std::string string_snapshot(std::uint32_t string_id, const char *name) {
            "\"placement\":\"edge\"," +
            "\"max_nails\":300,\"seed\":\"0123456789abcdef\",\"min_distance_mm\":2,\"nail_diameter_"
            "mm\":1," +
-           "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}}}";
+           "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}}";
 }
 
 // The result.json of an anchored run (no layout): `nail_count` nails with the identifiers first_id
