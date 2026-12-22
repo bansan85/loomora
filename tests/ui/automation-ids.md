@@ -409,7 +409,6 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | CheckBox `CompareCheck` | `string.compare-check` | CheckBox | Compare sequential and interleaved |
 | Expander "Quality and engine" | `string.quality-and-engine-section` | Group | Quality and engine |
 | TextBlock `StringDiameterText` | `string.string-diameter-text` | Text | The diameter of each chosen spool, as "name: diameter mm" (its text is its accessible name) |
-| NumberBox `ContrastBox` | `string.contrast-number` | Spinner/Edit | Contrast |
 | ComboBox `ResolutionBox` | `string.resolution-combo` | ComboBox | Resolution |
 | ComboBox `EngineBox` | `string.engine-combo` | ComboBox | Engine |
 | TextBlock `EngineText` | `string.engine-text` | Text | The engine line it shows (its text is its accessible name) |
@@ -678,4 +677,4 @@ Source: `ui/modern/windows-winui3/Session/OperationProgress.cs`. The ContentDial
 | ProgressBar | `progress.operation-progress` | ProgressBar | Opening the file, or Validating the file |
 | Button (close) "Cancel" | `progress.cancel-button` | Button | Cancel |
 
-Total: 454 ids.
+Total: 453 ids.
