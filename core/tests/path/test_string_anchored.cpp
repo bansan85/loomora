@@ -47,6 +47,23 @@ std::vector<std::uint8_t> flat_rgba() {
     return std::vector<std::uint8_t>(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 128);
 }
 
+// A solid black disk of radius 30 % of the side, centred, on a transparent background: every pixel
+// outside the disk is RGBA8 (0, 0, 0, 0), so the border of the image is transparent and its centre is
+// solid black.
+std::vector<std::uint8_t> transparent_border_rgba() {
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 0);
+    const double half = kTargetSide / 2.0;
+    const double radius = 0.3 * kTargetSide;
+    for (std::uint32_t y = 0; y < kTargetSide; ++y)
+        for (std::uint32_t x = 0; x < kTargetSide; ++x) {
+            const double dx = x + 0.5 - half;
+            const double dy = y + 0.5 - half;
+            if (dx * dx + dy * dy < radius * radius)
+                px[(static_cast<std::size_t>(y) * kTargetSide + x) * 4u + 3u] = 255;
+        }
+    return px;
+}
+
 // Adds the items of an anchored String: a 500 mm support with no layout (the exclusive rule, spec
 // 014 FR-007), the image and the spool.
 int32_t add_anchored_items(loomora_editor *e, path_reference::Ids *ids) {
@@ -467,6 +484,31 @@ TEST_CASE("anchored String: the result holds the String with its anchored rules 
         CHECK(first.HasMember("id"));
         CHECK(first.HasMember("diameter"));
         CHECK(first.HasMember("kind"));
+    }
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("anchored String: a transparent border counts as white, no nail on the border",
+          "[anchored]") {
+    fstest::ScratchDir dir("anchored-transparent");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("transparent.loomora"), 120, 2, &ids, &project));
+    const std::vector<std::uint8_t> target = transparent_border_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    // The image covers the frame: its border is the square of kOutlineRadiusMm around the centre.
+    // Over white the black disk is the only edge, so no nail lands on the transparent border.
+    const std::vector<Nail> nails = result_nails(job);
+    REQUIRE(nails.size() >= 2u);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(kOutlineRadiusMm - std::max(std::fabs(nails[i].x), std::fabs(nails[i].y)) > 1.0);
     }
 
     loomora_path_job_free(job);
