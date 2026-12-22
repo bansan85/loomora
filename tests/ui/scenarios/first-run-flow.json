@@ -1,12 +1,12 @@
 {
   "name": "first-run-flow",
-  "description": "The first-run flow of a new project, step by step. New project opens the Supports page on its list. OK on the first support opens the Images tab on its list. The + of the Images tab imports the image, and the first image opens the Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the Nails page on its list, with no composition and no Source tab. The flow starts no add action itself, and nothing is saved.",
+  "description": "The first-run flow of a new project, step by step. New project opens the Supports page on its list. OK on the first support opens the Images tab on its list. The + of the Images tab imports the image, its editor opens on Anchored nails, No anchored nails is chosen and Back closes it, and the first image opens the Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the String tab on its list, with no String started. The flow starts no add action itself, and nothing is saved.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
     "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file picker that the + of the Images tab opens (pick)",
     "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
     "the Spools tab is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty",
-    "the Nails page opens on its list: nails.composition-list is empty (no composition is created), nails.add-button is enabled, and the Source tab is not opened, so nails.support-combo is absent"
+    "the String tab opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and no editor is opened, so string.support-combo is absent"
   ],
   "files": [
     "images/exif-orientation-6.jpg"
@@ -24,15 +24,18 @@
     {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
     {"pick": "images/exif-orientation-6.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
+    {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
+    {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+    {"invoke": "images.back-to-the-images-button"},
     {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
     {"expect_absent": "spools.name-box", "timeout_ms": 1000},
     {"expect_list": "spools.spool-list", "rows": [], "timeout_ms": 10000},
     {"invoke": "spools.add-spool-button", "timeout_ms": 10000},
     {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
     {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
-    {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
-    {"expect_list": "nails.composition-list", "rows": [], "timeout_ms": 10000},
-    {"expect_enabled": "nails.add-button", "timeout_ms": 10000},
-    {"expect_absent": "nails.support-combo", "timeout_ms": 1000}
+    {"expect": "shell.page-title", "value": "String", "timeout_ms": 10000},
+    {"expect_list": "string.string-list", "rows": [], "timeout_ms": 10000},
+    {"expect_enabled": "string.add-button", "timeout_ms": 10000},
+    {"expect_absent": "string.support-combo", "timeout_ms": 1000}
   ]
 }
