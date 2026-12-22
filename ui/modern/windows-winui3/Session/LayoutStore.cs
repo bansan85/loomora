@@ -76,7 +76,7 @@ internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
     public string SupportName { get; init; } = string.Empty;
 
     // The offset of the layout on its support, in mm (X to the right, Y down), as layout.json stores it: 0 and 0 when absent.
-    public CompositionPoint Offset { get; init; } = new CompositionPoint(0, 0);
+    public (double X, double Y) Offset { get; init; } = (0, 0);
 
     // The outline of its support and its nails in a 32 px square, for a combo box: the nails are set when they are read.
     public Microsoft.UI.Xaml.Media.Geometry? Thumbnail { get; init; }
@@ -107,14 +107,10 @@ internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm,
                                     string? NailingAreaJson = null);
 
 // What the page asks to save: Existing is null for a layout that is not in the project yet.
-// MotifJson is the object of the layout member `motif` (spec 010, contracts/motif-layout.md section 1: the pattern token and the
-// one parameter object of that pattern), stored with the nails. Null keeps the motif the layout holds. ClearsMotif removes it
-// (the nails were placed by a method that has no motif) and is ignored when MotifJson is set.
 // WritesNails false keeps the nails of the layout: the nails of the edit are ignored and nothing is staged for them. Only a
-// nailing-area-only fill writes nails (ADR 0044).
+// save of a fixed nail set with a new run writes nails (spec 014).
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
-                                  double NailDiameterMm, int MaxNails = 0, string? NailingAreaJson = null, string? MotifJson = null,
-                                  bool ClearsMotif = false, bool WritesNails = true);
+                                  double NailDiameterMm, int MaxNails = 0, string? NailingAreaJson = null, bool WritesNails = true);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
 // line, then warnings) and, on a refusal, the reason in one sentence.
@@ -209,7 +205,7 @@ internal sealed class LayoutStore
                 {
                     Thumbnail = support == null ? null : Prototype.LayoutDrawing.Outline(support, 32),
                     SupportName = support?.Name ?? "unknown",
-                    Offset = new CompositionPoint(x, y),
+                    Offset = (x, y),
                 });
             }
             catch (JsonException)
@@ -335,14 +331,12 @@ internal sealed class LayoutStore
         string? outside = ImportBackend.CheckLimits(edit.Nails, edit.NailingAreaJson, grows ? edit.MaxNails : 0);
         if (outside != null)
             return SessionResult.Fail(Native.ErrInvalidItem, outside, Untouched);
-        if (edit.MotifJson != null && !IsObject(edit.MotifJson))
-            return SessionResult.Fail(Native.ErrInvalidItem, "The motif of the layout is not a JSON object.", Untouched);
         return edit.Existing == null ? await AddAsync(edit) : await SaveExistingAsync(root, edit, edit.Existing);
     }
 
     private async Task<SessionResult> AddAsync(LayoutEdit edit)
     {
-        string json = WithMotif(new JsonObject { ["name"] = edit.Name }.ToJsonString(), edit);
+        string json = new JsonObject { ["name"] = edit.Name }.ToJsonString();
         uint id = 0;
         NailSet nails = edit.Nails;
         SessionResult added = await session.EditAsync(handle =>
@@ -413,7 +407,7 @@ internal sealed class LayoutStore
             SessionResult named = await DependentsDialog.EditAsync(root, session,
                 (handle, confirm) => Native.EditorReplaceItem(handle, Native.KindLayout, existing.Id, renamed, confirm),
                 Native.KindLayout, existing.Id, DependentsChange.Change,
-                "Renaming the layout \"" + existing.Name + "\"");
+                "Renaming fixed nail set \"" + existing.Name + "\"");
             if (!named.Succeeded)
                 return WithUnchanged(named, Untouched);
         }
@@ -448,21 +442,8 @@ internal sealed class LayoutStore
             }
         }
 
-        // 3b. The motif: after the nails, because replacing the nails already removed the results that used the layout, so the
-        // dependents dialog rarely asks twice. A refusal here keeps the nails (as step 4 does).
         const string NailsKept = "The nails were saved, but the rest of the layout was not.";
         SessionResult? failure = null;
-        string afterRename = nameChanged ? WithName(existing.Json, edit.Name) : existing.Json;
-        string withMotif = WithMotif(afterRename, edit);
-        if (!SameNailingArea(afterRename, withMotif)) // SameNailingArea compares any two JSON texts
-        {
-            SessionResult motifSaved = await DependentsDialog.EditAsync(root, session,
-                (handle, confirm) => Native.EditorReplaceItem(handle, Native.KindLayout, existing.Id, withMotif, confirm),
-                Native.KindLayout, existing.Id, DependentsChange.Change,
-                "Changing the motif of the layout \"" + edit.Name + "\"");
-            if (!motifSaved.Succeeded)
-                failure = motifSaved;
-        }
 
         // 4. The labels and the parameters: the nails are in the project now, so a refusal here keeps them.
         if (failure == null)
@@ -482,12 +463,13 @@ internal sealed class LayoutStore
         return failure == null ? SessionResult.Ok() : WithUnchanged(failure, NailsKept);
     }
 
-    // Removes a layout; the dependents dialog lists the results that go with it.
+    // Removes a fixed nail set (a layout); the dependents dialog lists the Strings and the results that go with it.
     internal async Task<SessionResult> RemoveAsync(XamlRoot root, LayoutInfo layout)
     {
+        string name = "fixed nail set \"" + layout.Name + "\"";
         SessionResult removed = await DependentsDialog.EditAsync(root, session,
             (handle, confirm) => Native.EditorRemoveItem(handle, Native.KindLayout, layout.Id, confirm),
-            Native.KindLayout, layout.Id, DependentsChange.Remove, "Removing the layout \"" + layout.Name + "\"");
+            Native.KindLayout, layout.Id, DependentsChange.Remove, "Removing " + name, "Remove " + name + "?");
         if (removed.Succeeded)
             session.DropNails(layout.Id);
         return removed;
@@ -616,33 +598,6 @@ internal sealed class LayoutStore
         JsonObject item = JsonNode.Parse(json) as JsonObject ?? new JsonObject();
         item["name"] = name;
         return item.ToJsonString();
-    }
-
-    // The layout JSON with the member `motif` set from the edit: the motif of the edit, removed when the edit clears it, and the
-    // JSON as it is when the edit says nothing about the motif.
-    private static string WithMotif(string json, LayoutEdit edit)
-    {
-        if (edit.MotifJson == null && !edit.ClearsMotif)
-            return json;
-        JsonObject item = JsonNode.Parse(json) as JsonObject ?? new JsonObject();
-        if (edit.MotifJson != null)
-            item["motif"] = JsonNode.Parse(edit.MotifJson);
-        else
-            item.Remove("motif");
-        return item.ToJsonString();
-    }
-
-    // Whether the text is a JSON object.
-    private static bool IsObject(string json)
-    {
-        try
-        {
-            return JsonNode.Parse(json) is JsonObject;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
     }
 
     private static SessionResult WithUnchanged(SessionResult result, string unchanged) =>
