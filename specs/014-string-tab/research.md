@@ -46,13 +46,13 @@ Phase 0 output. Each decision was checked against the core, the WinUI 3 UI, the 
 - `images.<id>` keeps its `adjustments` (tones, filters, `type`, `mode`, `jobs.cpp:326-349`) and gains `geometry` (rotation and flips) and the optional `anchored` rules.
 - `layouts.<id>` does not change (`jobs.cpp:927-946`).
 - `next_string_id` is capped at 2^32, the limit the code applies to `next_composition_id` today (`jobs.cpp:435-445`). The schema says 2^64-1 today (`compute.schema.json:121-125`). The new schema states 2^32, so code and schema agree.
-- Retired members (`compositions`, `next_composition_id`, `compute_path`) are dropped with the warning `jobs.retired` naming them. A file saved before this change then opens with its supports, images, layouts and results, and loses only its compositions (spec FR-038).
+- No code reads, converts or reports the old members (`compositions`, `next_composition_id`, `compute_path`). They fall under the existing rule for unknown top-level members. The owner does not need files saved before this change (2026-12-22, no backward compatibility).
 
-**Rationale**: per-String parameters follow the owner's decision. Dropping the retired members with a warning keeps the rest of an old project readable, as `check_loomora.py` already does for `compute_nails` (`tools/check_loomora.py:1137-1138`).
+**Rationale**: per-String parameters and the absence of compatibility code follow the owner's decisions.
 
 **Tools**: `tools/check_loomora.py` reads the schema and maps its errors (`check_loomora.py:47-52`, `:384-387`, `:1341-1354`). The field matrix generator holds its own copy of the compute.json members (`JOBS_SCHEMA`, `tools/gen_field_matrix.py:206-307`), with `compute_path` and `images`. Both change with the schema, and `core/tests/format/field_matrix.json` is regenerated.
 
-**Alternatives considered**: refusing a file with retired members (rejected: an old project would not open at all), keeping `compute_path` as the last-used values (rejected by the owner).
+**Alternatives considered**: keeping `compute_path` as the last-used values (rejected by the owner), dropping the old members with a warning (rejected: compatibility code the owner does not want).
 
 ## R6: The String placement keeps today's zoom, pan and crop
 
@@ -114,7 +114,7 @@ Phase 0 output. Each decision was checked against the core, the WinUI 3 UI, the 
 
 ## R12: ABI and breaking changes
 
-**Decision**: `LOOMORA_ABI_VERSION` stays 1 (`core/include/loomora.h:15`). The new functions (`loomora_jobs_nail_sources`, `loomora_result_read_nails`), the new kind constant and the new result members are additive. These JSON contracts break, as the spec accepts: the compute.json members of R5, the request member of R4, and the refusal `jobs.nailing_area_in_use`, which disappears. The final report lists them.
+**Decision**: `LOOMORA_ABI_VERSION` stays 1 (`core/include/loomora.h:15`). The new functions (`loomora_jobs_nail_sources`, `loomora_result_nail_count`, `loomora_result_read_nails`), the new kind constant and the new result members are additive. These JSON contracts break, as the spec accepts: the compute.json members of R5, the request member of R4, and the refusal `jobs.nailing_area_in_use`, which disappears. The final report lists them.
 
 ## R13: Documents changed in the same work
 
@@ -137,7 +137,7 @@ Reported, not fixed by this plan:
 
 ## R16: Checks run before any code
 
-The first task records these in `research-checks.md`:
+Each check is done at the start of the task that needs it (named below) and noted in its commit message. None blocks another task:
 
 1. The job's frame window (`job.cpp`, `frame_window`) covers the same millimetre box as the placement input `width_mm` and `height_mm`, so a nail and its pixel agree.
 2. The return value of the progress callback stops a path job during the placement step, as it does for the table.

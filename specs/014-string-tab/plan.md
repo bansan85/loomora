@@ -1,6 +1,6 @@
 # Implementation Plan: Fixed nails, anchored nails and the String tab
 
-**Branch**: `feat/string-tab` (worktree `../loomora-string-tab`, created by the first task) | **Date**: 2026-12-22 | **Spec**: [spec.md](spec.md)
+**Branch**: `claude/string-tab-design`, in the current checkout (owner, 2026-12-22) | **Date**: 2026-12-22 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/014-string-tab/spec.md`, with the clarifications of 2026-12-22 and the plan decision on parameters.
 
@@ -10,7 +10,7 @@ Fixed nails move to the support and anchored nails to the image. The Nails page 
 
 The technical approach (research.md):
 
-1. **Format** (R5, R6, R8). In compute.json, compositions become Strings. Each String holds its support, optional fixed nail set, image, placement, spools and its own compute parameters. The project-wide `compute_path` is retired. Images gain their geometry (rotation, flips) and optional anchored rules. A result stores its String snapshot and, for an anchored run, its nails in a `results/<id>/nails.json` entry.
+1. **Format** (R5, R6, R8). In compute.json, compositions become Strings. Each String holds its support, optional fixed nail set, image, placement, spools and its own compute parameters. The project-wide `compute_path` is removed. Images gain their geometry (rotation, flips) and optional anchored rules. A result stores its String snapshot and, for an anchored run, its nails in a `results/<id>/nails.json` entry.
 2. **Core** (R1 to R4, R7, R9). The path job places the anchored nails itself, in its prepare phase, from the request member `string`. The UI no longer runs the placement or builds the raster for a path job. The exclusive rule is enforced by the validation, by the layout add, and exposed by a new query `loomora_jobs_nail_sources`. Removing a support, a layout or an image also removes its Strings.
 3. **UI** (R10). A new `StringPage` replaces `NailsPage` and `ComputePage`. The Supports and Images editors gain sub-tab bars, with code moved from the Nails page.
 4. **Documents** (R13). New ADR 0046, spec 002 format contracts and schemas, requirements §2.2, §2.3, §9.1 and §12.
@@ -45,8 +45,8 @@ The technical approach (research.md):
 | II. One boundary: the C API | Pass | The placement of anchored nails moves from the UI into the path job (R1). The exclusive rule and the deletion cascade are core rules (R7, R9). The UI reads `loomora_jobs_nail_sources` and shows the reasons. The C changes are additive. |
 | III. Fallbacks per case | Pass | No fallback (R14). |
 | IV. Tests first | Pass | Test tasks come first in `tasks.md`. No test runs in this phase. |
-| V. Sober evidence | Pass | No evidence is stored by this plan. The benchmark result goes in `validation/results/014-string-tab/` only when the owner orders the run. |
-| VI. Git flow | Pass | Code on `feat/string-tab` in its own worktree. Docs on a docs branch of `../loomora-docs`, merged under the CLAUDE.md agreement. The main branch merges only after the owner's approval. |
+| V. Sober evidence | Pass | No evidence is stored by this plan. The benchmark result goes in `validation/results/014-string-tab/`, written by the last task group. |
+| VI. Git flow | Pass | Code on `claude/string-tab-design` in the current checkout, as the owner asked. Docs on a docs branch of `../loomora-docs`, merged under the CLAUDE.md agreement. The main branch merges only after the owner's approval. |
 | VII. Commits | Pass | Conventional Commits in English, at implementation. |
 | VIII. Implementation documentation | Pass | ADR 0046 and the spec 002 contracts live in the docs submodule. This spec moves to `docs/implementation/specs/014-string-tab/` when implemented. |
 | IX. Builds | Pass | The Modern UI is built with Visual Studio, the core as before. |
@@ -86,7 +86,7 @@ core/
 │   └── loomora_path.h           # request member string (documentation)
 ├── src/
 │   ├── jobs/jobs.cpp, jobs.hpp  # strings, next_string_id, compute per String, images.geometry and anchored,
-│   │                            # exclusive rule, retired members, nail sources query
+│   │                            # exclusive rule, nail sources query
 │   ├── c_api_jobs.cpp           # loomora_jobs_nail_sources
 │   ├── path/request.cpp, check.cpp, job.cpp
 │   │                            # string member, resolve_string, anchored placement in prepare, result nails and snapshot
@@ -135,7 +135,7 @@ tests/ui/
 
 ## Phase 0: Research
 
-See [research.md](research.md). Decisions R1 to R14 are final. R15 lists issues found outside the scope. R16 lists four checks that the first task runs and records in `research-checks.md` before any code.
+See [research.md](research.md). Decisions R1 to R14 are final. R15 lists issues found outside the scope. R16 lists four checks, each done by the task that needs it. None blocks another task.
 
 ## Phase 1: Design and contracts
 
@@ -152,13 +152,14 @@ See [research.md](research.md). Decisions R1 to R14 are final. R15 lists issues 
 3. **Conflicting edits**: refused, naming the Strings (spec clarification, R7).
 4. **Speed**: 2 seconds to the first string at 10,000 nails (spec clarification, R11).
 5. **Deletion**: cascades to the linked items after one confirmation (spec clarification, R9).
-6. **Parameters**: per String. The project-wide `compute_path` is retired (plan question, R5).
+6. **Parameters**: per String. The project-wide `compute_path` is removed (plan question, R5).
+7. **No backward compatibility**: no code reads, converts or reports the old members, and files saved before this change are not supported (tasks request, R5).
 
 ## Risks
 
-- **SC-009 may fail because of the admissibility table** (R11). The table build grows with the square of the nail count. The first benchmark run, early in the tasks, tells whether 2 seconds holds at 10,000 nails.
+- **SC-009 may fail because of the admissibility table** (R11). The table build grows with the square of the nail count. The benchmark run of the last task group tells whether 2 seconds holds at 10,000 nails.
 - **Size of the rename**: about 1,500 occurrences across core, UI and tools. The tasks split it by module, with the tests of each module first.
-- **Breaking changes**: old files lose their compositions (dropped with a warning), the request member `composition` is refused, and three report codes change (c-api.md §6).
+- **Breaking changes**: files saved before this change are not supported, the request member `composition` is refused, and three report codes change (c-api.md §6).
 
 ## Complexity Tracking
 

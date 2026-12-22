@@ -80,10 +80,10 @@ Output:
 |---|---|
 | `loomora_workshop_open` (`core/src/c_api_workshop.cpp:32-80`) | Reads `results/<id>/nails.json` when the result has `nails`, else the layout nails and the added nails as today |
 | Machine export and instructions (`core/src/exports/machine.cpp:37-42`, `instructions.cpp:156`, `:333-334`) | Same rule |
-| `loomora_layout_read_nails` | Unchanged. A new `loomora_result_read_nails(p, result, buf, cap)` with the same output form returns the nails of a result (stored nails, or its layout nails), for the Nail positioning page |
+| `loomora_layout_read_nails` | Unchanged. New `loomora_result_nail_count(p, result)` and `loomora_result_read_nails(p, result, first, count, out)`, with the signatures and output of `loomora_layout_nail_count` and `loomora_layout_read_nails` (`core/include/loomora_project.h:151-153`), return the nails of a result: its stored nails, or its layout nails. The Nail positioning page uses them |
 
 ## 6. Breaking JSON contracts
 
-1. compute.json: `compositions`, `next_composition_id` and `compute_path` are retired (contracts/compute-json.md §1.1).
+1. compute.json: `compositions`, `next_composition_id` and `compute_path` are removed (contracts/compute-json.md §1.1).
 2. Path request: `composition` is refused as an unknown member.
 3. Report code `jobs.nailing_area_in_use` disappears. `composition.duplicate_name` becomes `string.duplicate_name`, and `jobs.composition_incomplete` becomes `jobs.string_incomplete`.

@@ -44,8 +44,8 @@ The `compute` objects above are shortened. They hold every member that `compute_
 | `strings.<id>.compute` | moved from `compute_path` | Today's members without `frame`, `layout`, `image`, `composition`, `spools`. `start_nail` is null with anchored nails |
 | `images.<id>.geometry` | new | Closed. `rotation` finite, normalised to [0, 360). `flip_horizontal`, `flip_vertical` boolean. Defaults 0, false, false |
 | `images.<id>.anchored` | new, optional | Closed. See data-model.md, Anchored rules |
-| `compositions`, `next_composition_id`, `compute_path` | retired | Dropped with the warning `jobs.retired` naming the member (research R5) |
-| `compositions.<id>.adjustments` | retired | The image adjustments `images.<id>.adjustments` are the only ones used |
+| `compositions`, `next_composition_id`, `compute_path` | removed | Not read. No compatibility code (research R5) |
+| `compositions.<id>.adjustments` | removed | The image adjustments `images.<id>.adjustments` are the only ones used |
 
 ### 1.2 Refusals and warnings of `loomora_jobs_validate`
 
@@ -58,7 +58,6 @@ Refusals keep the form of today (`FormatError(LOOMORA_ERR_INVALID_ITEM)`, entry 
 | `jobs.fill_not_allowed` | refusal | `anchored.placement` not allowed by the image type | the image, the placement |
 | `jobs.missing`, `jobs.value` | refusal | `max_nails` missing or out of range, `start_nail` not null with anchored nails, a value out of range | the field |
 | `jobs.string_incomplete` | warning | Missing frame, layout or image, or no nail source (data-model.md) | the String and the reason |
-| `jobs.retired` | warning | A retired member is present | the member |
 | `jobs.pruned` | warning | As today, for `layouts` and `images` keys that name no item | the key |
 
 ## 2. result.json
@@ -80,7 +79,7 @@ Refusals keep the form of today (`FormatError(LOOMORA_ERR_INVALID_ITEM)`, entry 
 
 | Member | Rule |
 |---|---|
-| `string` | Optional (a result saved before this change, or without a String, has none). Never edited after the save |
+| `string` | Present when the run named a String. Never edited after the save |
 | `nails` | Present only for an anchored run. The entry has the form of a layout `nails.json` (spec 002 §4.3) and is written in the `full` and `light` profiles |
 | `layout` | Optional. Exactly one of `layout` and `nails` is present |
 
