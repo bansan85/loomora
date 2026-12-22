@@ -220,7 +220,7 @@ inline std::string two_views(std::uint32_t first, std::uint32_t second) {
 // Complete: a save accepts it.
 inline std::string string_member(std::uint32_t id, const char *name, std::uint32_t frame,
                                  std::uint32_t layout, std::uint32_t image, std::uint32_t spool,
-                                 unsigned line_count = 3000) {
+                                 unsigned line_count = 3000, unsigned error_threshold_pct = 1) {
     return "\"" + num(id) + "\":{\"name\":\"" + name + "\",\"frame\":" + num(frame) +
            (layout != 0 ? ",\"layout\":" + num(layout) : std::string()) +
            ",\"image\":" + num(image) +
@@ -229,10 +229,19 @@ inline std::string string_member(std::uint32_t id, const char *name, std::uint32
            "\"height\":1}},\"spools\":[" + num(spool) +
            "],\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\"," +
            "\"line_count\":" + num(line_count) +
-           ",\"max_length_m\":300,\"error_threshold_pct\":1," +
+           ",\"max_length_m\":300,\"error_threshold_pct\":" + num(error_threshold_pct) + "," +
            "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"engine\":"
            "\"auto\"," +
            "\"strategy\":\"sequential\",\"start_nail\":null}}";
+}
+
+// The member of compute.json `images` of `image`: a photograph with the adjustments and the geometry of a String
+// that has no anchored rules.
+inline std::string photo_image_member(std::uint32_t image) {
+    return "\"" + num(image) +
+           "\":{\"adjustments\":{\"type\":\"photograph\",\"mode\":\"gray\",\"brightness\":0," +
+           "\"contrast\":0,\"gamma\":1},\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,"
+           "\"flip_vertical\":false}}";
 }
 
 // The member of compute.json `images` of `image`: a photograph with the anchored rules of an Edge
