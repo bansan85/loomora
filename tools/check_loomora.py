@@ -2167,7 +2167,7 @@ def selftest():
             for name in [n for n in cp.entries if n.startswith(("frames/1/layouts/", "results/"))]:
                 cp.remove(name)
         cp.set("compute.json", doc)
-        return cl.check_bytes(cp.build(), "compute")
+        return check_bytes(cp.build(), "compute")
 
     for doc, want in (({"version": 1}, []), ({"version": 2}, ["jobs.value"]),
                       ({"version": 1, "layouts": {"4294967295": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, []),
