@@ -109,7 +109,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # an empty glob.
   file(GLOB LOOMORA_PLACEMENT_TESTS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/placement/test_*.cpp")
-  # The tests of the composition (spec 007) are every composition/test_*.cpp, picked up by glob
+  # The fit check tests (spec 007) are every composition/test_*.cpp, picked up by glob
   # (CONFIGURE_DEPENDS) like the placement tests: a new test file needs no edit here.
   file(GLOB LOOMORA_COMPOSITION_TESTS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/composition/test_*.cpp")
@@ -162,6 +162,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_settings.cpp
     path/test_preview.cpp
     path/test_c_api_path.cpp
+    path/test_string_anchored.cpp
     path/test_path_nails_member.cpp
     path/test_path_size_nails.cpp
     path/test_result_round_trip.cpp
