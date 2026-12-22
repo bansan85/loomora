@@ -204,17 +204,21 @@ bool within(const std::string &field, const std::string &prefix) {
 // that choice (ADR 0025 decision 6 for the placement objects; the same for the fill pattern, the algorithm and the
 // optional result name, which the typical project does not hold): the density object in "matrix-density", the mesh
 // object in "matrix-mesh", the polygonal patterns in "jobs-polygon-squares", the metaheuristic in "jobs-hatching-max",
-// the result name in "max". Every other field (the edge and outline objects included) is in the typical "matrix".
+// the result name in "max". The edge and motif objects of an anchored image are in their own variants, and every other field (the outline included) is in the typical "matrix".
 std::string project_of(const std::string &field) {
-    if (within(field, "jobs.compute_nails.density"))
+    if (within(field, "jobs.images.*.anchored.density"))
         return "matrix-density";
-    if (within(field, "jobs.compute_nails.mesh"))
-        return "matrix-mesh";
-    if (within(field, "jobs.compute_path.polygonal_patterns"))
+        if (within(field, "jobs.images.*.anchored.edge"))
+        return "anchored-edge-typical";
+    if (within(field, "jobs.images.*.anchored.motif"))
+        return "anchored-motif";
+    if (within(field, "jobs.images.*.anchored.mesh"))
+        return "anchored-mesh-typical";
+    if (within(field, "jobs.strings.*.compute.polygonal_patterns"))
         return "jobs-polygon-squares";
-    if (within(field, "jobs.compute_path.metaheuristic"))
+    if (within(field, "jobs.strings.*.compute.metaheuristic"))
         return "jobs-hatching-max";
-    if (field == "jobs.compute_path.result_name")
+    if (field == "jobs.strings.*.compute.result_name")
         return "max";
     return "matrix";
 }
@@ -227,7 +231,9 @@ void check_project(const std::string &project, const std::vector<std::string> &f
     Builder builder(buildable_entries(project));
     builder.build_all();
     const std::string path = dir.file("a.loomora");
-    save_editor(builder.editor(), path);
+    // The save keeps the time stamp of the entries (the manifest of the variant), as the reader compares it.
+    const std::string modified = (*builder.entries().at("manifest.json").doc)["modified_at"].GetString();
+    save_editor(builder.editor(), path, modified.c_str());
     const Entries expected = remap(builder.entries(), builder.ids());
 
     Opened o(path);
@@ -241,7 +247,8 @@ void check_project(const std::string &project, const std::vector<std::string> &f
 
     for (std::size_t fi = 0; fi < fields.size(); ++fi) {
         const std::string &field = fields[fi];
-        if (project_of(field) != project)
+        // spec 014 removes the top-level compute_nails member: it is an unknown member now, not a field.
+        if (within(field, "jobs.compute_nails") || project_of(field) != project)
             continue;
         if (ig.count(field)) // set by the producer, not compared (see producer_ignore)
             continue;
@@ -348,7 +355,7 @@ TEST_CASE("field_matrix.lossy_double", "[field_matrix]") {
     const Ignore ig = producer_ignore();
     std::size_t checked = 0;
     std::vector<std::string> not_applicable;
-    for (const char *project : {"matrix", "matrix-density", "matrix-mesh"})
+    for (const char *project : {"matrix", "matrix-density", "anchored-mesh-typical", "anchored-edge-typical", "anchored-motif", "jobs-polygon-squares", "jobs-hatching-max", "max"})
         check_project(project, fields, ig, checked, not_applicable);
     CAPTURE(checked, not_applicable.size());
     CHECK(checked > 3 * fields.size() / 2);
