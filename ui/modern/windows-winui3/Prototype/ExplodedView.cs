@@ -14,7 +14,6 @@ internal static class ExplodedView
 {
     internal const string SupportFile = "overview-support.svg";
     internal const string ImageFile = "overview-image.svg";
-    internal const string NailsFile = "overview-nails.svg";
     internal const string StringsFile = "overview-strings.svg";
     internal const string SpoolFile = "overview-spool.svg";
     internal const string PlainFile = "overview-plain.svg";
