@@ -59,7 +59,7 @@ int32_t collect(void *user, const std::uint8_t *data, std::size_t len) {
     return 0;
 }
 
-// A project with one 2D frame that has no layout, one spool and one image of 8 x 8 px (the image of
+// A project with one 2D frame that has no layout, one spool and one image of 64 x 64 px (the image of
 // the String).
 struct Project {
     loomora_editor *e;
@@ -70,7 +70,7 @@ struct Project {
         const std::string json = multi_project::rect_json("Bare", 500, 500);
         REQUIRE(loomora_editor_add_frame(e, json.c_str(), &frame) == 0);
         REQUIRE(basic_project::add_spools(e, 1) == 0);
-        REQUIRE(basic_project::add_image(e, &image) == 0);
+        REQUIRE(basic_project::add_image(e, &image, 64) == 0);
     }
     ~Project() { loomora_editor_close(e); }
     Project(const Project &) = delete;
@@ -238,7 +238,7 @@ TEST_CASE("compute.json: a top-level compute_nails member is kept as an unknown 
     REQUIRE(d.HasMember("compute_nails"));
     REQUIRE(d["compute_nails"].HasMember("placement"));
     CHECK(std::string(d["compute_nails"]["placement"].GetString()) == "outline");
-    CHECK(d["compute_nails"]["count"].GetInt() == 200);
+    CHECK(d["compute_nails"]["max_nails"].GetInt() == 200);
     // The fill of the String is kept beside the unknown member.
     CHECK(std::string(fill_of(d)["placement"].GetString()) == "edge");
 }
