@@ -1,10 +1,10 @@
-// The fill of a composition in compute.json (spec 011, ADR 0044, section H of tasks.md), through the
-// PUBLIC C API only (loomora.h). A composition keeps its fill in the member `fill`: the placement, the
-// count, the seed and the object of the placement. The fill never names the members that the composition
-// already holds (frame, layout, image, composition, computed_name). A top-level compute_nails member is no
-// longer a known member: it is kept as an unknown member, neither refused nor pruned.
-// loomora_jobs_validate gives the normalised text, and a save with a reopen keeps it. The expectations
-// are literals written here. Written before the code (test first), not run yet.
+// The anchored rules of an image in compute.json (spec 014, ADR 0044, section H), through the
+// PUBLIC C API only (loomora.h). The rules sit in images.<id>.anchored: the placement, max_nails,
+// the seed and the object of the placement. They never name the members that a String holds (frame,
+// layout, image, strings, computed_name). A top-level compute_nails member is no longer a known
+// member: it is kept as an unknown member, neither refused nor pruned. loomora_jobs_validate gives
+// the normalised text, and a save with a reopen keeps it. The expectations are literals written
+// here.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -16,32 +16,37 @@
 
 #include "../../include/loomora.h"
 #include "../basic_project.hpp"
+#include "../multi_project.hpp"
 
 using basic_project::Bytes;
 
 namespace {
 
-// The geometry and the adjustments of the composition: the values of the valid composition of
-// test_jobs.cpp.
+// The placement and the compute of the String: the values of the valid String of test_jobs.cpp.
+const char kPlacement[] = "\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+                          "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}}";
+const char kCompute[] =
+    "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+    "\"max_length_m\":500,\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
+    "\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
+    "\"result_name\":\"Run 1\",\"seed\":42,\"compare_strategies\":false}";
 const char kGeometry[] =
-    "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
-    "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-    "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}}";
+    "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false}";
 const char kAdjustments[] =
     "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
     "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
 
 // An edge fill and a motif fill. Both read the image, so both have their seed (ADR 0044).
 const char kEdgeFill[] =
-    "{\"placement\":\"edge\",\"count\":200,\"seed\":\"0123456789abcdef\","
+    "{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
     "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}";
 const char kMotifFill[] =
-    "{\"placement\":\"motif\",\"count\":200,\"seed\":\"fedcba9876543210\","
+    "{\"placement\":\"motif\",\"max_nails\":200,\"seed\":\"fedcba9876543210\","
     "\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}}";
 
-// The members of the composition and of the layout that a fill must not hold (section H).
-const char *const kForbiddenInFill[] = {"frame", "layout", "image", "composition", "computed_name",
-                                        nullptr};
+// The members of the String and of the layout that a fill must not hold (section H).
+const char *const kForbiddenInFill[] = {"frame",  "layout",        "image",
+                                        "String", "computed_name", nullptr};
 
 int32_t collect(void *user, const std::uint8_t *data, std::size_t len) {
     Bytes *out = static_cast<Bytes *>(user);
@@ -49,25 +54,28 @@ int32_t collect(void *user, const std::uint8_t *data, std::size_t len) {
     return 0;
 }
 
-// A project with one 2D frame, its layout and one image of 8 x 8 px (the image of the composition).
+// A project with one 2D frame that has no layout, one spool and one image of 8 x 8 px (the image of
+// the String).
 struct Project {
     loomora_editor *e;
     uint32_t frame;
-    uint32_t layout;
     uint32_t image;
-    Project() : e(nullptr), frame(0), layout(0), image(0) {
+    Project() : e(nullptr), frame(0), image(0) {
         REQUIRE(basic_project::create(&e) == 0);
-        REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+        const std::string json = multi_project::rect_json("Bare", 500, 500);
+        REQUIRE(loomora_editor_add_frame(e, json.c_str(), &frame) == 0);
+        REQUIRE(basic_project::add_spools(e, 1) == 0);
         REQUIRE(basic_project::add_image(e, &image) == 0);
     }
     ~Project() { loomora_editor_close(e); }
     Project(const Project &) = delete;
     Project &operator=(const Project &) = delete;
 
-    // compute.json with composition 1 over the image of this project. `kind` is the image type
-    // ("photograph" or "solid_shapes"), `fill` the fill of the composition and `top` a text of
-    // top-level members, each one ending with a comma, or empty.
-    std::string compute(const char *kind, const std::string &fill,
+    // compute.json with String 1 over the image of this project, on the frame with no layout.
+    // `kind` is the image type
+    // ("photograph" or "solid_shapes"), `anchored` the anchored rules of the image and `top` a text
+    // of top-level members, each one ending with a comma, or empty.
+    std::string compute(const char *kind, const std::string &anchored,
                         const std::string &top = std::string()) const {
         const std::string id = std::to_string(image);
         const std::string adjustments =
@@ -75,12 +83,12 @@ struct Project {
             "\"threshold\":128,\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\","
             "\"type\":\"" +
             std::string(kind) + "\",\"mode\":\"gray\"}";
-        const std::string composition =
-            "{\"name\":\"Portrait\",\"frame\":" + std::to_string(frame) +
-            ",\"layout\":" + std::to_string(layout) + ",\"image\":" + id + "," + kGeometry + "," +
-            kAdjustments + ",\"fill\":" + fill + "}";
-        return "{\"version\":1," + top + "\"images\":{\"" + id + "\":{" + adjustments +
-               "}},\"next_composition_id\":2,\"compositions\":{\"1\":" + composition + "}}";
+        const std::string string_text =
+            "{\"name\":\"Portrait\",\"frame\":" + std::to_string(frame) + ",\"image\":" + id + "," +
+            kPlacement + ",\"spools\":[1]," + kCompute + "}";
+        return "{\"version\":1," + top + "\"images\":{\"" + id + "\":{" + adjustments + "," +
+               kGeometry + ",\"anchored\":" + anchored +
+               "}},\"next_string_id\":2,\"strings\":{\"1\":" + string_text + "}}";
     }
 };
 
@@ -106,18 +114,18 @@ void parse_into(const std::string &text, rapidjson::Document &d) {
     REQUIRE_FALSE(d.HasParseError());
 }
 
-// The fill of composition 1 of the parsed compute.json `d`.
+// The fill of String 1 of the parsed compute.json `d`.
 const rapidjson::Value &fill_of(const rapidjson::Document &d) {
-    REQUIRE(d.HasMember("compositions"));
-    REQUIRE(d["compositions"].HasMember("1"));
-    REQUIRE(d["compositions"]["1"].HasMember("fill"));
-    return d["compositions"]["1"]["fill"];
+    REQUIRE(d.HasMember("images"));
+    REQUIRE(d["images"].HasMember("1"));
+    REQUIRE(d["images"]["1"].HasMember("anchored"));
+    return d["images"]["1"]["anchored"];
 }
 
 std::set<std::string> member_names(const rapidjson::Value &object) {
     std::set<std::string> names;
-    for (rapidjson::Value::ConstMemberIterator m = object.MemberBegin();
-         m != object.MemberEnd(); ++m)
+    for (rapidjson::Value::ConstMemberIterator m = object.MemberBegin(); m != object.MemberEnd();
+         ++m)
         names.insert(std::string(m->name.GetString(), m->name.GetStringLength()));
     return names;
 }
@@ -154,7 +162,7 @@ Bytes read_compute(const Bytes &file) {
 
 } // namespace
 
-TEST_CASE("compute.json: a composition fill keeps its members", "[format][fill]") {
+TEST_CASE("compute.json: a String fill keeps its members", "[format][fill]") {
     Project p;
     const std::string normalised = validate(p, p.compute("photograph", kEdgeFill));
     rapidjson::Document d;
@@ -164,8 +172,8 @@ TEST_CASE("compute.json: a composition fill keeps its members", "[format][fill]"
     REQUIRE(fill.IsObject());
     REQUIRE(fill.HasMember("placement"));
     CHECK(std::string(fill["placement"].GetString()) == "edge");
-    REQUIRE(fill.HasMember("count"));
-    CHECK(fill["count"].GetInt() == 200);
+    REQUIRE(fill.HasMember("max_nails"));
+    CHECK(fill["max_nails"].GetInt() == 200);
     REQUIRE(fill.HasMember("seed"));
     CHECK(std::string(fill["seed"].GetString()) == "0123456789abcdef");
     REQUIRE(fill.HasMember("edge"));
@@ -173,7 +181,7 @@ TEST_CASE("compute.json: a composition fill keeps its members", "[format][fill]"
     CHECK(fill["edge"]["low_threshold"].GetInt() == 50);
     CHECK(fill["edge"]["high_threshold"].GetInt() == 150);
 
-    // The fill names no member of the composition or of the layout: those stay beside it.
+    // The fill names no member of the String or of the layout: those stay beside it.
     const std::set<std::string> names = member_names(fill);
     for (std::size_t i = 0; kForbiddenInFill[i] != nullptr; ++i) {
         INFO("member " << kForbiddenInFill[i]);
@@ -197,7 +205,7 @@ TEST_CASE("compute.json: a motif fill keeps its motif object", "[format][fill]")
     CHECK(fill["motif"]["hatching"]["step_mm"].GetInt() == 5);
 }
 
-TEST_CASE("compute.json: a composition fill is stored and read back unchanged", "[format][fill]") {
+TEST_CASE("compute.json: a String fill is stored and read back unchanged", "[format][fill]") {
     Project p;
     const std::string normalised = validate(p, p.compute("photograph", kEdgeFill));
     REQUIRE(loomora_editor_set_compute(p.e,
@@ -217,7 +225,7 @@ TEST_CASE("compute.json: a top-level compute_nails member is kept as an unknown 
     const std::string top =
         "\"compute_nails\":{\"frame\":" + std::to_string(p.frame) +
         ",\"layout\":" + std::to_string(p.layout) +
-        ",\"placement\":\"outline\",\"computed_name\":\"Nails\",\"count\":200,"
+        ",\"placement\":\"outline\",\"computed_name\":\"Nails\",\"max_nails\":200,"
         "\"seed\":\"0123456789abcdef\"},";
     const std::string normalised = validate(p, p.compute("photograph", kEdgeFill, top));
     rapidjson::Document d;
@@ -227,6 +235,6 @@ TEST_CASE("compute.json: a top-level compute_nails member is kept as an unknown 
     REQUIRE(d["compute_nails"].HasMember("placement"));
     CHECK(std::string(d["compute_nails"]["placement"].GetString()) == "outline");
     CHECK(d["compute_nails"]["count"].GetInt() == 200);
-    // The fill of the composition is kept beside the unknown member.
+    // The fill of the String is kept beside the unknown member.
     CHECK(std::string(fill_of(d)["placement"].GetString()) == "edge");
 }

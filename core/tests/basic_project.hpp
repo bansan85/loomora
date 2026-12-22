@@ -156,7 +156,7 @@ inline int32_t add_frame_and_layout(loomora_editor *e, uint32_t *frame_id, uint3
     return loomora_editor_layout_set_label(e, *layout_id, 0, "first");
 }
 
-// The Portrait is `side` x `side` px: 8 for the core tests; loomora_refgen asks for a larger one (a composition
+// The Portrait is `side` x `side` px: 8 for the core tests; loomora_refgen asks for a larger one (a String
 // crops at least 16 px of its image, so 8 x 8 px cannot take one).
 inline int32_t add_image(loomora_editor *e, uint32_t *image_id, std::uint32_t side = 8) {
     const Bytes source = make_png(side, side, 40);
