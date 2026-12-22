@@ -2,9 +2,10 @@
 """Regression tests of the nails computed for the first String of tests/placement/composition/heart.loomora.
 
 The first String of the project is anchored: its nails come from the anchored rules of its image (spec 014,
-data-model.md, Anchored rules). The expected results are written by tools/gen_string_placements.py: one CSV per case
-(the nails, as the product exports them) and the report of each run, both in tests/placement/composition/ (cases.json
-indexes them). Each case is computed again through the core (loomora.dll, C API) and compared with them. Checks that do
+data-model.md, Anchored rules), placed by the path job of the String (research R1). The expected results are written by
+tools/gen_string_placements.py: one CSV per case (the nails, as the product exports them) and the report of each run,
+both in tests/placement/composition/ (cases.json indexes them). Each case is computed again through the path job
+(loomora.dll, C API) and compared with them. Checks that do
 not depend on the core's own output are made on top: the minimum distance between nails, the nails inside the support
 outline, the count against max_nails, and spec 008 FR-011 (on solid shapes the edge detector and its thresholds do not
 change the result).
