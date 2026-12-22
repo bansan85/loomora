@@ -1282,6 +1282,22 @@ TEST_CASE("jobs_validate: layouts min_distance_mm is greater than 0 and at most 
     d.refuse(d.with(from, "\"min_distance_mm\":1000.5"), "min_distance_mm");
 }
 
+TEST_CASE("jobs_validate: a layouts entry without min_distance_mm names its field", "[jobs]") {
+    Doc d;
+    d.refuse(d.with("\"min_distance_mm\":5,", ""), "layouts." + d.layout() + ".min_distance_mm");
+}
+
+TEST_CASE("compute.json: a layouts entry without min_distance_mm is refused at save", "[jobs]") {
+    Doc d;
+    const std::string valid = d.valid();
+    REQUIRE(set_compute(d.e, valid.c_str()) == 0);
+    CHECK(set_compute(d.e, d.with("\"min_distance_mm\":5,", "").c_str()) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(set_compute(d.e, d.with("\"min_distance_mm\":5", "\"min_distance_mm\":0").c_str()) ==
+          LOOMORA_ERR_INVALID_ITEM);
+    const Opened s(save_memory(d.e));
+    CHECK(s.text(kCompute) == valid); // the refused texts staged nothing: the earlier entry is still there
+}
+
 TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of nails", "[jobs]") {
     Doc d;
     const std::string head = "{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2";
