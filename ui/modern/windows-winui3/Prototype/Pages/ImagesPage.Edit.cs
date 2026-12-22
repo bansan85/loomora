@@ -1,13 +1,14 @@
 // The editor of an image of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
-// the editor, in the page itself (as the Supports page does): the name, the image, its type. The person renames the
-// image, changes the type, or replaces the image with another file (Replace image: the new image is decoded and
-// detected at once; its detected type fills the type field, and its detected mode is stored with it). OK stores what
-// changed and goes back to the list: the replacement goes through loomora_editor_replace_image, a new name or colour
-// mode through loomora_editor_replace_item, both through the dependents dialog (a new name never asks; results that use
-// the image are removed after the person confirms a new colour mode or image); the type goes to compute.json
-// (ADR 0025), and the mode only with a replacement. Back changes nothing. Leaving the tab stores the same changes, and the
-// editor then shows the image again.
+// the editor, in the page itself (as the Supports page does). The editor has three sub-tabs: Source (the name, the image
+// file, the type, Remove image), Customisation (ImagesPage.Customisation.cs) and Anchored nails (ImagesPage.Anchored.cs).
+// "+" opens the editor of the new image on Anchored nails with no fill chosen. The editor is left only once a fill or
+// "No anchored nails" is chosen (spec 014 FR-010), so the refusal shows until then.
+// OK and leaving the tab store what changed, in this order: the name and the file (through the dependents dialog), the
+// anchored rules, the type (through the core, which resets a fill the new type forbids), then the geometry and the
+// adjustments. A reset keeps the editor open on Anchored nails with its notice. Back changes nothing. Leaving the tab
+// stores the same changes, and the editor then shows the image again.
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -26,6 +27,14 @@ public sealed partial class ImagesPage
 
     // The limit of the core for the name of an item (kMaxNameBytes, core/src/format/model/common.hpp), in UTF-8 bytes.
     private const int MaxNameBytes = 256;
+
+    // The sub-tabs of the editor, in their order. The number is the Tag of the SelectorBarItem.
+    internal enum Tab
+    {
+        Source,
+        Customisation,
+        Anchored,
+    }
 
     // The image chosen with Replace image: the decoded image, its file name, and the mode detected for it.
     private sealed record ChosenImage(DecodedImage Image, string FileName, int Mode);
@@ -47,6 +56,22 @@ public sealed partial class ImagesPage
     private string? _replaceProblem;
     private bool _choosing;
 
+    // The sub-tab shown.
+    private Tab _tab = Tab.Source;
+
+    // True while the page sets the controls from the editor's state: the events of the controls change nothing.
+    private bool _quiet;
+
+    // True once the person changed the editor since it was shown.
+    private bool _dirty;
+
+    // The notice of a type change that reset the anchored fill. Null when there is none.
+    private string? _resetNotice;
+
+    // The number of images before the "+" that added the image of the editor. Set while the first-run flow waits for
+    // the editor to be done. Null otherwise.
+    private int? _firstRunCount;
+
     // Why a name cannot be kept for an image; null when it can. The name is compared trimmed.
     private static string? NameProblem(string text)
     {
@@ -66,6 +91,10 @@ public sealed partial class ImagesPage
         var photographIcon = (DataTemplate)Resources["PhotographIconTemplate"];
         EditTypeBox.Items.Add(TypeItem("Solid shapes", solidShapesIcon, TypeSolidShapes));
         EditTypeBox.Items.Add(TypeItem("Photograph", photographIcon, TypePhotograph));
+        // The range and the help text of the maximum number of nails (spec FR-015).
+        MaxNailsBox.Minimum = MaxNailsMinimum;
+        MaxNailsBox.Maximum = MaxNailsMaximum;
+        AutomationProperties.SetHelpText(MaxNailsBox, MaxNailsHint);
     }
 
     // An image type of the list: its icon before its text. The automation name is the text, so a test finds the
@@ -90,6 +119,38 @@ public sealed partial class ImagesPage
         return item;
     }
 
+    // Runs `change` with the events of the controls ignored: they set the controls from the editor's state.
+    private void Quietly(Action change)
+    {
+        bool was = _quiet;
+        _quiet = true;
+        try
+        {
+            change();
+        }
+        finally
+        {
+            _quiet = was;
+        }
+    }
+
+    // The reason the editor of a new image cannot be left: its anchored choice is still unset. Null when the choice is made.
+    // The reason names the way out: a choice, or Remove image on Source.
+    internal static string? ChoiceRefusal(bool choiceUnset) => choiceUnset
+        ? "Choose a fill of anchored nails, or No anchored nails, first. To drop this image, use Remove image on Source."
+        : null;
+
+    // Remove image is enabled unless the page cannot edit. It stays enabled for a new image with no choice: that is its way out.
+    internal static bool RemoveImageEnabled(bool busy) => !busy;
+
+    // A new image opens on Anchored nails, an image of the list on Source.
+    internal static Tab StartTab(bool newImage) => newImage ? Tab.Anchored : Tab.Source;
+
+    // True while the editor shows an image whose anchored choice is not made yet (a new image, after "+").
+    private bool ChoiceUnset => _edited != null && CurrentFill() == null;
+
+    private static Visibility VisibleIf(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
     // ---- the two views ----
 
     // Opens the editor on an image of the list. Nothing opens while editing is blocked.
@@ -97,18 +158,22 @@ public sealed partial class ImagesPage
     {
         if (Blocked() != null)
             return;
-        ShowEditorOf(image.Id, "Edit of \"" + image.Name + "\"");
+        _resetNotice = null;
+        _firstRunCount = null;
+        ShowEditorOf(image.Id, StartTab(newImage: false), newImage: false);
     }
 
-    // Fills the editor with the image `id` as the project holds it now, and shows the editor. False, with the reason shown,
-    // when the image or the compute parameters of the project cannot be read: the editor is then unchanged.
-    private bool ShowEditorOf(uint id, string operation)
+    // Fills the editor with the image `id` as the project holds it now, and shows the `tab`. A new image has no anchored
+    // choice yet. False, with the reason shown, when the image or the compute parameters of the project cannot be read: the
+    // editor is then unchanged.
+    private bool ShowEditorOf(uint id, Tab tab, bool newImage)
     {
         if (!ReadImageFacts().TryGetValue(id, out ImageFacts? facts))
         {
-            Notice.Error(operation, "This image is not in the project.", NothingChanged, "Select another image.");
+            Notice.Error("Edit of the image", "This image is not in the project.", NothingChanged, "Select another image.");
             return false;
         }
+        string operation = "Edit of \"" + facts.Name + "\"";
         JsonObject? jobs = JobsBase(out string? problem);
         if (jobs == null)
         {
@@ -122,12 +187,32 @@ public sealed partial class ImagesPage
         _replacement = null;
         _replaceProblem = null;
         _choosing = false;
-        EditNameBox.Text = facts.Name;
-        EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
-        ApplyEditorState();
+        _dirty = false;
+        _tab = tab;
+        _previewSource = null;
+        _rules = JobsEntry.AnchoredRulesOf(Session, id);
+        _geometry = JobsEntry.ImageGeometryOf(Session, id);
+        _adjustments = JobsEntry.ImageAdjustmentsOf(Session, id);
+        Quietly(() =>
+        {
+            EditNameBox.Text = facts.Name;
+            EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
+        });
+        ShowAnchoredChoices(id, TypeToken(current.Type), newImage ? null : (_rules?.Fill.Placement ?? NoAnchoredFill));
+        ShowCustomisation();
+        ShowAnchored();
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
+        ApplyEditorState();
+        RefreshPreview();
         return true;
+    }
+
+    // Shows the editor of the image `id` as the project holds it now: its name may have changed.
+    private void ReopenEditor(uint id, Tab tab)
+    {
+        if (!ShowEditorOf(id, tab, newImage: false))
+            ShowList();
     }
 
     // The list is the first view; the editor replaces it.
@@ -136,6 +221,10 @@ public sealed partial class ImagesPage
         _edited = null;
         _replacement = null;
         _replaceProblem = null;
+        _resetNotice = null;
+        _firstRunCount = null;
+        _previewSource = null;
+        _dirty = false;
         EditorScroll.Visibility = Visibility.Collapsed;
         ListScroll.Visibility = Visibility.Visible;
     }
@@ -148,26 +237,63 @@ public sealed partial class ImagesPage
             ShowList();
     }
 
+    // Back leaves the editor without saving. A new image with no anchored choice keeps the editor open: its reason is shown.
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (!_working)
+        if (!_working && ChoiceRefusal(ChoiceUnset) == null)
             ShowList();
     }
 
-    // The problem shown (the name's first, then the replacement's), and the state of the controls: they follow the
-    // reason editing is blocked (read-only project, another operation). OK stays disabled while the name is refused or
-    // an image is being chosen.
+    // The state of the controls follows the reason editing is blocked (read-only project, another operation), and the
+    // problem shown is the first reason the editor cannot be saved. OK stays disabled while a problem holds.
     private void ApplyEditorState()
     {
         string? reason = Blocked();
         string? nameProblem = NameProblem(EditNameBox.Text);
-        SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? string.Empty);
+        string? choiceProblem = ChoiceRefusal(ChoiceUnset) ?? AnchoredProblem();
+        string? saveProblem = nameProblem ?? choiceProblem;
+        SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? choiceProblem ?? string.Empty);
+        SetTextOrCollapse(EditNoticeText, _resetNotice ?? string.Empty);
         SetTextOrCollapse(EditImageText, _replacement == null ? string.Empty : "New image: " + _replacement.FileName);
+
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
         EditReplaceButton.IsEnabled = reason == null && !_choosing;
-        EditSaveButton.IsEnabled = reason == null && nameProblem == null && !_choosing;
-        AutomationProperties.SetHelpText(EditSaveButton, reason ?? string.Empty);
+        RemoveImageButton.IsEnabled = RemoveImageEnabled(reason != null);
+        AutomationProperties.SetHelpText(RemoveImageButton, reason ?? string.Empty);
+        foreach (Control control in CustomisationControls())
+            control.IsEnabled = reason == null;
+        ThresholdSlider.IsEnabled = reason == null && ThresholdCheck.IsChecked == true;
+        foreach (Control control in AnchoredControls())
+            control.IsEnabled = reason == null;
+
+        EditSaveButton.IsEnabled = reason == null && !_choosing && saveProblem == null;
+        AutomationProperties.SetHelpText(EditSaveButton, reason ?? saveProblem ?? string.Empty);
+        ShowSubTab();
+    }
+
+    // The sub-tab shown: its panel is visible and its tab is selected.
+    private void ShowSubTab()
+    {
+        SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
+        CustomisationPanel.Visibility = VisibleIf(_tab == Tab.Customisation);
+        AnchoredPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
+        Quietly(() => EditTabBar.SelectedItem = _tab switch
+        {
+            Tab.Customisation => TabCustomisation,
+            Tab.Anchored => TabAnchored,
+            _ => TabSource,
+        });
+    }
+
+    private void EditTabBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (!_quiet && _edited != null && sender.SelectedItem is SelectorBarItem { Tag: string tag }
+            && int.TryParse(tag, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+        {
+            _tab = (Tab)number;
+            ApplyEditorState();
+        }
     }
 
     // Shows the text, or collapses the block when the text is empty, so that an empty block takes no space.
@@ -179,8 +305,20 @@ public sealed partial class ImagesPage
 
     private void EditName_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_edited != null)
-            ApplyEditorState();
+        if (_quiet || _edited == null)
+            return;
+        _dirty = true;
+        ApplyEditorState();
+    }
+
+    // The type decides which anchored fills are allowed: the fill list follows the type in the box, not the saved one.
+    private void EditType_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_quiet || _edited is not { } edited)
+            return;
+        _dirty = true;
+        ShowAnchoredChoices(edited.Facts.Id, TypeToken(TagOf(EditTypeBox)), CurrentFill());
+        ApplyEditorState();
     }
 
     // ---- replacing the image ----
@@ -205,8 +343,10 @@ public sealed partial class ImagesPage
                 if (!ReferenceEquals(_edited, edited))
                     return;
                 _replacement = new ChosenImage(image, file, detected.Mode);
-                EditTypeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
+                _dirty = true;
                 _replaceProblem = null;
+                EditTypeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
+                RefreshPreview();
             }
             catch (ImageException ex)
             {
@@ -222,18 +362,39 @@ public sealed partial class ImagesPage
         }
     }
 
+    // Removes the image of the editor. The dependents dialog asks first. The editor closes with the image.
+    private async void RemoveImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_edited is { } edited)
+            await RemoveImageAsync(edited.Facts.Id, edited.Facts.Name);
+    }
+
     // ---- saving ----
 
+    // OK stores what the person changed. The editor closes, unless a type change reset the anchored fill: then it stays open
+    // on Anchored nails with the notice. The first-run flow of a new image continues once its editor closes.
     private async void EditSave_Click(object sender, RoutedEventArgs e)
     {
-        if (_edited is { } edited && !_choosing && Blocked() == null && await StoreEditorAsync(edited))
-            ShowList();
+        if (_edited is not { } edited || _choosing || Blocked() != null || ChoiceUnset)
+            return;
+        if (!await StoreEditorAsync(edited))
+            return;
+        if (_resetNotice != null)
+        {
+            ReopenEditor(edited.Facts.Id, Tab.Anchored);
+            return;
+        }
+        int? firstRun = _firstRunCount;
+        ShowList();
+        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
+            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
     }
 
     // Stores what the person changed in the editor of `edited`, with the page busy. True when the editor can close.
     private async Task<bool> StoreEditorAsync(EditedImage edited)
     {
         _working = true;
+        _resetNotice = null;
         Refresh(null);
         try
         {
@@ -250,51 +411,92 @@ public sealed partial class ImagesPage
 
     private static int TagOf(ComboBox box) => (int)((ComboBoxItem)box.SelectedItem).Tag;
 
-    // True when the choice differs from what the project holds for the image: its name, its type, or a replaced image.
-    private static bool HasChanges(EditedImage edited, EditChoice choice) =>
-        choice.Replacement != null || choice.Type != edited.Current.Type || choice.Name != edited.Facts.Name;
-
-    // Stores what the person changed. True when the editor can close (done, nothing to change, or the image is
-    // changed and only its compute.json entry failed, which is reported); false when nothing was changed, so that the
-    // person can correct the choice and save again.
+    // Stores the changes of the editor in the order of the class comment. True when the editor can close (nothing to store,
+    // or stored). False keeps the editor open, with the reason shown.
     private async Task<bool> SaveEditAsync(EditedImage edited, EditChoice choice)
     {
-        ImageFacts facts = edited.Facts;
-        string operation = "Edit of \"" + facts.Name + "\"";
-        bool renamed = choice.Name != facts.Name;
-        if (!HasChanges(edited, choice))
+        if (!_dirty)
             return true;
+        string operation = "Edit of \"" + edited.Facts.Name + "\"";
+        return await SaveImageAsync(edited, choice, operation)
+            && await SaveAnchoredAsync(edited.Facts.Id, operation)
+            && await SaveTypeAsync(edited, choice, operation)
+            && await SaveCustomisationAsync(edited.Facts.Id, operation);
+    }
 
-        // From here on the image is known by its new name: the item the core stores carries it. The mode is the detected
-        // one of a replacement, else the one the project holds.
-        ImageFacts target = facts with { Name = choice.Name };
+    // Stores the name, the file and the colour mode of the image. True when they are stored, or nothing of them changed.
+    private async Task<bool> SaveImageAsync(EditedImage edited, EditChoice choice, string operation)
+    {
+        ImageFacts facts = edited.Facts;
+        bool renamed = choice.Name != facts.Name;
         int mode = choice.Replacement?.Mode ?? edited.Current.Mode;
         string colorMode = ColorModeOf((choice.Type, mode));
-        if (choice.Replacement != null || colorMode != facts.ColorMode || renamed)
+        if (choice.Replacement == null && !renamed && colorMode == facts.ColorMode)
+            return true;
+
+        // From here on the image is known by its new name: the item the core stores carries it.
+        ImageFacts target = facts with { Name = choice.Name };
+        SessionResult changed;
+        try
         {
-            SessionResult changed;
-            try
-            {
-                changed = await ChangeImageAsync(target, choice, colorMode, "Change \"" + facts.Name + "\"");
-            }
-            catch (ImageException ex)
-            {
-                Notice.Error(operation, ex.Message, NothingChanged, "Choose another image.");
-                return false;
-            }
-            if (changed.Cancelled)
-                return false;
-            if (!changed.Succeeded)
-            {
-                Notice.Error(operation, changed.Reason, changed.Unchanged, "Try again.");
-                return false;
-            }
+            changed = await ChangeImageAsync(target, choice, colorMode, "Change \"" + facts.Name + "\"");
         }
-        await StoreChoiceAsync(target, choice, operation);
+        catch (ImageException ex)
+        {
+            Notice.Error(operation, ex.Message, NothingChanged, "Choose another image.");
+            return false;
+        }
+        if (changed.Cancelled)
+            return false;
+        if (!changed.Succeeded)
+            return Refused(changed, null, operation, changed.Unchanged, "Try again.");
+        return choice.Replacement == null || await StoreModeAsync(facts.Id, mode, operation);
+    }
+
+    // Stores the colour mode of a replaced image in compute.json. The type stored stays as it is: the type is set by the core
+    // (SaveTypeAsync), after the anchored rules.
+    private static async Task<bool> StoreModeAsync(uint id, int mode, string operation)
+    {
+        JsonObject? jobs = JobsBase(out string? problem);
+        if (jobs == null)
+        {
+            Notice.Error(operation, problem ?? "The compute parameters cannot be read.",
+                "The image is changed, but its compute parameters are not.", "Fix the project file, then edit again.");
+            return false;
+        }
+        JsonObject next = (JsonObject)jobs.DeepClone();
+        SetAdjustments(next, id, null, ModeToken(mode));
+        if (next.ToJsonString() == jobs.ToJsonString())
+            return true;
+        SessionResult stored = await StoreJobsAsync(next);
+        return stored.Succeeded
+            || Refused(stored, null, operation, "The image is changed, but its compute parameters are not.", "Try again.");
+    }
+
+    // Stores the type of the image through the core, which sets a fill the new type forbids to Edge. The reset is shown on
+    // Anchored nails. True when the type is stored, or unchanged.
+    private async Task<bool> SaveTypeAsync(EditedImage edited, EditChoice choice, string operation)
+    {
+        if (choice.Type == edited.Current.Type)
+            return true;
+        uint id = edited.Facts.Id;
+        string type = TypeToken(choice.Type);
+        (SessionResult result, string? problem, string? resetFrom) = await JobsEntry.SetImageTypeAsync(Session, id, type);
+        if (!result.Succeeded)
+            return Refused(result, problem, operation, result.Unchanged, "Try again.");
+        if (resetFrom != null)
+            ShowFillReset(id, type, resetFrom);
         return true;
     }
 
-    // ---- the editor as a tab (IEditorTab, Navigation.cs) ----
+    // Shows why a store failed, and returns false: the editor stays open.
+    private static bool Refused(SessionResult result, string? problem, string operation, string unchanged, string nextStep)
+    {
+        Notice.Error(operation, problem ?? result.Reason, unchanged, nextStep);
+        return false;
+    }
+
+    // ---- leaving the tab (IEditorTab, Navigation.cs) ----
 
     // The tab is left with the editor open: what was changed is stored first, and the editor then shows the image as the
     // project holds it. True when the tab can be left: nothing to store, or stored. False keeps the editor and its input, and the
@@ -306,26 +508,19 @@ public sealed partial class ImagesPage
         EditedImage? edited = _edited;
         if (edited == null)
             return true;
-        EditChoice choice = CurrentEditChoice();
-        string? refusal = EditorLeave.RefusalOf(HasChanges(edited, choice), NameProblem(choice.Name),
-                                                Blocked() ?? (_choosing ? BusyReason : null));
+        string? refusal = ChoiceRefusal(ChoiceUnset) ?? EditorLeave.RefusalOf(_dirty, NameProblem(EditNameBox.Text) ?? AnchoredProblem(),
+                                                                              Blocked() ?? (_choosing ? BusyReason : null));
         if (refusal != null)
         {
             Notice.Error("Edit of \"" + edited.Facts.Name + "\"", refusal, NothingChanged,
-                         "Correct the value, or wait for the operation to end, then select the tab again.");
+                         "Correct the value or the choice, or wait for the operation to end, then leave the tab again.");
             return false;
         }
         if (!await StoreEditorAsync(edited))
             return false;
-        ReopenEditor(edited.Facts.Id);
+        _firstRunCount = null;
+        ReopenEditor(edited.Facts.Id, _resetNotice == null ? _tab : Tab.Anchored);
         return true;
-    }
-
-    // Shows the editor of the image `id` as the project holds it now: its name may have changed.
-    private void ReopenEditor(uint id)
-    {
-        if (!ShowEditorOf(id, "Edit of the image"))
-            ShowList();
     }
 
     // The type and the mode the project keeps for the image. When compute.json has none (a project made elsewhere),
@@ -374,34 +569,6 @@ public sealed partial class ImagesPage
                 return code;
             },
             Native.KindImage, id, DependentsChange.Change, description);
-    }
-
-    // Keeps the type in compute.json, read again now: the image change above has pruned nothing, but the entry is the
-    // one the project holds after it. The mode is written only for a replaced image (its detected mode); otherwise the
-    // mode the project holds stays as it is.
-    private async Task StoreChoiceAsync(ImageFacts facts, EditChoice choice, string operation)
-    {
-        JsonObject? jobs = JobsBase(out string? problem);
-        if (jobs == null)
-        {
-            Notice.Error(operation, problem ?? "The compute parameters cannot be read.",
-                "The image is changed, but its compute parameters are not.", "Fix the project file, then edit again.");
-            return;
-        }
-        string type = TypeToken(choice.Type);
-        string? mode = choice.Replacement == null ? null : ModeToken(choice.Replacement.Mode);
-        JsonObject next = Pruned(jobs, Session.Items(Native.KindImage));
-        SetAdjustments(next, facts.Id, type, mode);
-        if (next.ToJsonString() != jobs.ToJsonString())
-        {
-            SessionResult stored = await StoreJobsAsync(next);
-            if (!stored.Succeeded)
-            {
-                Notice.Error(operation, stored.Reason, "The image is changed, but its compute parameters are not.",
-                    "Try again.");
-                return;
-            }
-        }
     }
 
     private static unsafe int ReplaceImage(nint editor, uint id, string json, byte[] source, byte[] target,

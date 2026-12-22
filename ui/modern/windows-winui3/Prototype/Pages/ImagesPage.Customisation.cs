@@ -1,0 +1,223 @@
+// The Customisation sub-tab of the image editor (spec 014 FR-011, FR-012, FR-015, User Story 4): the orientation (rotation
+// and mirrors), the tone (brightness, contrast, gamma) and the filters (blur, threshold, grayscale, invert). Each group is
+// collapsed at first. The preview shows the image as customised, on a copy of at most PreviewMaxSide px, and follows each
+// change. ResetEdits gives the reset values, and the controls then show them. The geometry and the adjustments are stored
+// on leaving the editor (SaveCustomisationAsync).
+using System;
+using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+
+namespace Loomora.WinUI.Prototype.Pages;
+
+public sealed partial class ImagesPage
+{
+    // The longest side of the preview copy, in px (spec 012 research R5).
+    private const int PreviewMaxSide = 512;
+
+    // The threshold a threshold slider starts at (spec 012 FR-015).
+    private const int DefaultThreshold = 128;
+
+    // The turn of one Rotate button, in degrees.
+    private const double QuarterTurn = 90;
+
+    // The geometry and the adjustments of the image as the editor holds them: loaded when the editor opens, stored when it
+    // is left.
+    private ImageGeometry _geometry = new ImageGeometry(0, false, false);
+    private ImageAdjustments _adjustments = new ImageAdjustments(0, 0, 1, 0, null, false, false, "auto");
+
+    // The copy of the image the preview runs on, with the factor that scales its blur to the copy, and the image it is of.
+    private sealed record PreviewSource(RgbaImage Copy, double BlurScale, uint Id);
+
+    // The copy of the stored image, kept while the editor is open. Null until the preview needs it.
+    private PreviewSource? _previewSource;
+
+    // The number of the last preview request: an answer that a newer request overtook is dropped.
+    private int _previewTicket;
+
+    // The controls of the Customisation tab. The threshold slider follows its check, so it is set apart.
+    private Control[] CustomisationControls() => new Control[]
+    {
+        RotationSlider, RotateLeftButton, RotateRightButton, MirrorHorizontalToggle, MirrorVerticalToggle,
+        BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdCheck, GrayscaleCheck, InvertCheck, ResetEditsButton,
+    };
+
+    // Opening one group closes the others, so the list stays short.
+    private void ImageGroup_Expanding(Expander sender, ExpanderExpandingEventArgs args)
+    {
+        foreach (Expander group in new[] { OrientationSection, ToneSection, FiltersSection })
+        {
+            if (group != sender)
+                group.IsExpanded = false;
+        }
+    }
+
+    private void RotateLeft_Click(object sender, RoutedEventArgs e) => Rotate(-QuarterTurn);
+
+    private void RotateRight_Click(object sender, RoutedEventArgs e) => Rotate(QuarterTurn);
+
+    // Turns the image by `degrees`. The slider shows the turn in (-180, 180].
+    private void Rotate(double degrees)
+    {
+        Quietly(() => RotationSlider.Value = NormalizedDegrees(RotationSlider.Value + degrees));
+        CustomisationChanged();
+    }
+
+    // The degrees of a turn in (-180, 180], as the Rotation slider shows them.
+    private static double NormalizedDegrees(double degrees)
+    {
+        double turned = ((degrees % 360) + 360) % 360;
+        return turned > 180 ? turned - 360 : turned;
+    }
+
+    private void Customisation_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => CustomisationChanged();
+
+    private void Customisation_Click(object sender, RoutedEventArgs e) => CustomisationChanged();
+
+    // A control changed: the geometry and the adjustments follow the controls, and the preview follows them.
+    private void CustomisationChanged()
+    {
+        if (_quiet || _edited == null)
+            return;
+        _geometry = new ImageGeometry(RotationSlider.Value, MirrorHorizontalToggle.IsChecked == true,
+                                      MirrorVerticalToggle.IsChecked == true);
+        _adjustments = _adjustments with
+        {
+            Brightness = BrightnessSlider.Value,
+            Contrast = ContrastSlider.Value,
+            Gamma = GammaSlider.Value,
+            Blur = BlurSlider.Value,
+            Threshold = ThresholdOf(ThresholdCheck.IsChecked == true, ThresholdSlider.Value),
+            Grayscale = GrayscaleCheck.IsChecked == true,
+            Invert = InvertCheck.IsChecked == true,
+        };
+        _dirty = true;
+        ApplyEditorState();
+        RefreshPreview();
+    }
+
+    // The threshold while its check is on: the slider value rounded to a whole number (Math.Round rounds a half to the even
+    // neighbour), null (off) otherwise.
+    internal static int? ThresholdOf(bool enabled, double slider) => enabled ? (int)Math.Round(slider) : null;
+
+    // The values of Reset all edits: the rotation, the mirrors, the tones and the filters return to their defaults. The
+    // other values are kept as they are.
+    internal static (ImageGeometry Geometry, ImageAdjustments Adjustments) ResetEdits(ImageGeometry geometry,
+                                                                                    ImageAdjustments adjustments) =>
+        (geometry with { RotationDeg = 0, FlipHorizontal = false, FlipVertical = false },
+         adjustments with
+         {
+             Brightness = 0, Contrast = 0, Gamma = 1, Blur = 0, Threshold = null, Grayscale = false, Invert = false,
+             InvertMode = "auto",
+         });
+
+    private void ResetEdits_Click(object sender, RoutedEventArgs e)
+    {
+        (_geometry, _adjustments) = ResetEdits(_geometry, _adjustments);
+        _dirty = true;
+        ShowCustomisation();
+        ApplyEditorState();
+        RefreshPreview();
+    }
+
+    // The controls of the Customisation tab show the geometry and the adjustments of the editor.
+    private void ShowCustomisation()
+    {
+        Quietly(() =>
+        {
+            RotationSlider.Value = NormalizedDegrees(_geometry.RotationDeg);
+            MirrorHorizontalToggle.IsChecked = _geometry.FlipHorizontal;
+            MirrorVerticalToggle.IsChecked = _geometry.FlipVertical;
+            BrightnessSlider.Value = _adjustments.Brightness;
+            ContrastSlider.Value = _adjustments.Contrast;
+            GammaSlider.Value = _adjustments.Gamma;
+            BlurSlider.Value = _adjustments.Blur;
+            ThresholdCheck.IsChecked = _adjustments.Threshold != null;
+            ThresholdSlider.Value = _adjustments.Threshold ?? DefaultThreshold;
+            GrayscaleCheck.IsChecked = _adjustments.Grayscale;
+            InvertCheck.IsChecked = _adjustments.Invert;
+        });
+    }
+
+    // Stores the geometry and the adjustments when they differ from the stored ones. True when they are stored, or unchanged.
+    private async Task<bool> SaveCustomisationAsync(uint id, string operation)
+    {
+        if (JobsEntry.ImageGeometryOf(Session, id) != _geometry)
+        {
+            (SessionResult result, string? problem) = await JobsEntry.SetImageGeometryAsync(Session, id, _geometry);
+            if (!result.Succeeded)
+                return Refused(result, problem, operation, result.Unchanged, "Try again.");
+        }
+        if (JobsEntry.ImageAdjustmentsOf(Session, id) != _adjustments)
+        {
+            (SessionResult result, string? problem) = await JobsEntry.SetImageAdjustmentsAsync(Session, id, _adjustments);
+            if (!result.Succeeded)
+                return Refused(result, problem, operation, result.Unchanged, "Try again.");
+        }
+        return true;
+    }
+
+    // ---- the preview ----
+
+    // Shows the image as customised. A request that a newer one overtakes shows nothing.
+    private void RefreshPreview() => _ = UpdatePreviewAsync();
+
+    private async Task UpdatePreviewAsync()
+    {
+        if (_edited is not { } edited)
+            return;
+        int ticket = ++_previewTicket;
+        ImageGeometry geometry = _geometry;
+        ImageAdjustments adjustments = _adjustments;
+        try
+        {
+            PreviewSource source = await PreviewSourceAsync(edited.Facts.Id);
+            RgbaImage shown = await CustomisedAsync(source, geometry, adjustments);
+            byte[] png = await Images.EncodePngAsync(shown);
+            if (ticket == _previewTicket && ReferenceEquals(_edited, edited))
+                CustomisationPreview.Source = PngSource.FromPng(png);
+        }
+        catch (ImageException ex)
+        {
+            Notice.Error("Preview of \"" + edited.Facts.Name + "\"", ex.Message, NothingChanged, "Choose another image.");
+        }
+    }
+
+    // The source of the preview: the image chosen with Replace image, else the stored image, decoded once per editor.
+    private async Task<PreviewSource> PreviewSourceAsync(uint id)
+    {
+        if (_replacement is { } chosen)
+            return await CopyOfAsync(chosen.Image.Image, id);
+        if (_previewSource is { } kept && kept.Id == id)
+            return kept;
+        DecodedImage full = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, id));
+        PreviewSource source = await CopyOfAsync(full.Image, id);
+        _previewSource = source;
+        return source;
+    }
+
+    // A copy of the image of at most PreviewMaxSide px. Its blur is scaled to the copy, as the job preview scales it.
+    private static async Task<PreviewSource> CopyOfAsync(RgbaImage full, uint id)
+    {
+        RgbaImage copy = await Images.MakeThumbnailAsync(full, PreviewMaxSide);
+        double scale = Math.Max(copy.Width, copy.Height) / (double)Math.Max(full.Width, full.Height);
+        return new PreviewSource(copy, scale, id);
+    }
+
+    // The image as the settings make it: turned and mirrored over the whole canvas (loomora_image_crop_rotate), then adjusted
+    // (loomora_image_adjust).
+    private static async Task<RgbaImage> CustomisedAsync(PreviewSource source, ImageGeometry geometry, ImageAdjustments adjustments)
+    {
+        uint flips = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
+                     | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
+        RgbaImage turned = await ImageOperations.CropRotateAsync(source.Copy, flips, geometry.RotationDeg, 0, 0, 0, 0);
+        uint levels = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
+                      | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
+                      | (adjustments.Invert ? ImageOperations.Invert : 0u);
+        return await ImageOperations.AdjustAsync(turned, adjustments.Brightness, adjustments.Contrast, adjustments.Gamma,
+                                                 adjustments.Blur * source.BlurScale, adjustments.Threshold ?? DefaultThreshold, levels);
+    }
+}
