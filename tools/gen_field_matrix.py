@@ -130,7 +130,7 @@ WEBP_1X1 = base64.b64decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 KNOWN_KEYWORDS = set(["$schema", "title", "type", "enum", "const", "pattern", "minimum", "maximum",
                       "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "maxBytes", "minItems", "maxItems",
                       "uniqueItems", "required", "properties", "items", "additionalProperties", "propertyNames",
-                      "allOf", "if", "then", "not", "definitions", "oneOf", "$ref", "description"])
+                      "allOf", "if", "then", "not", "definitions", "oneOf", "anyOf", "$ref", "description"])
 # "description" is an annotation: it documents a rule (for example the byte limits of ADR 0030) and adds
 # no value to the matrix.
 
@@ -157,7 +157,7 @@ for _k in ("frame", "layout", "image", "spool", "result"):
     EXEMPT_VALUES["manifest.next_id." + _k] = _DERIVED
 # Entry names are references to archive entries, not free text.
 TEXT_EXEMPT = set(["image.source.entry", "image.target.entry", "image.thumbnail.entry", "result.thumbnail.entry",
-                   "result.settings.entry", "frame.mesh.attached_source"])
+                   "result.settings.entry", "result.nails.entry", "frame.mesh.attached_source"])
 # Enumerations restricted by the entry they describe: the target and the thumbnails are always PNG files.
 CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"],
                 "result.thumbnail.format": ["png"]}
@@ -408,7 +408,7 @@ def check_keywords(node, where, problems):
     for key in ("items", "additionalProperties", "if", "then", "not"):
         if isinstance(node.get(key), dict):
             check_keywords(node[key], where + "/" + key, problems)
-    for key in ("allOf", "oneOf"):
+    for key in ("allOf", "oneOf", "anyOf"):
         for k, sub in enumerate(node.get(key, [])):
             check_keywords(sub, "%s/%s[%d]" % (where, key, k), problems)
 
@@ -547,16 +547,31 @@ def validate(node, inst, path, rec, errs, partial=False):
             for value in inst:
                 validate(node["items"], value, path + "[]", rec, errs)
     for part in node.get("allOf", []):
-        if "if" in part:
-            cond = []
-            validate(part["if"], inst, path, None, cond, True)
-            if not cond and "then" in part:
-                validate(part["then"], inst, path, None, errs, True)
+        if "if" not in part:
+            validate(part, inst, path, None, errs, True)
+            continue
+        cond = []
+        validate(part["if"], inst, path, None, cond, True)
+        if not cond and "then" in part:
+            validate(part["then"], inst, path, None, errs, True)
     if isinstance(node.get("not"), dict):
         sub = []
         validate(node["not"], inst, path, None, sub, True)
         if not sub:
             errs.append("%s: violates a `not` constraint" % path)
+    if isinstance(node.get("anyOf"), list) and not any(not _branch_errors(b, inst, path) for b in node["anyOf"]):
+        errs.append("%s: matches none of the anyOf branches" % (path or "<root>"))
+    if isinstance(node.get("oneOf"), list):
+        hits = sum(1 for b in node["oneOf"] if not _branch_errors(b, inst, path))
+        if hits != 1:
+            errs.append("%s: matches %d of the oneOf branches, expected one" % (path or "<root>", hits))
+
+
+def _branch_errors(branch, inst, path):
+    """Errors of `inst` against one branch of an anyOf or oneOf: the constraints only, nothing is recorded."""
+    errs = []
+    validate(branch, inst, path, None, errs, True)
+    return errs
 
 
 def _distinct_numbers(vals):
@@ -931,10 +946,33 @@ class Model(object):
     def __init__(self):
         self.frames = []     # dict(case, id, doc, mesh, mesh_light, mesh_src, layouts=[dict(case, id, doc, nails)])
         self.images = []     # dict(case, id, doc, source=(ext, bytes, gen), target, thumb)
-        self.results = []    # dict(case, id, doc, seq, thumb, settings)
+        self.results = []    # dict(case, id, doc, seq, thumb, settings, nails: the nails.json of an anchored run or None)
         self.spools = []     # spool docs in row order
         self.spool_cases = []
         self.unknown = OrderedDict()
+
+
+def _result_string(case, rules):
+    """The String snapshot of a result (ADR 0046): id, name, placement, geometry and adjustments of its String, and the
+    anchored rules when the run is anchored (`rules`, the kwargs of _anchored). The min and max cases take the min and
+    max images of compute.json, an anchored run takes image "2" (the one that holds the anchored rules), and the other
+    cases take image "1". anchored-motif leaves the optional geometry and adjustments members out (their defaults)."""
+    if case == "min":
+        image = _min_image()
+    elif case == "max":
+        image = _max_image()
+    else:
+        image = _images()["2" if rules is not None else "1"]
+    geometry, adjustments = image["geometry"], image["adjustments"]
+    if case == "anchored-motif":
+        geometry, adjustments = OrderedDict(), OrderedDict()
+    string = _od(("id", {"min": 0, "max": U32}.get(case, 1)),
+                 ("name", {"min": u"x", "max": longest(256)}.get(case, JOBS_TEXT.get(case, STRING_NAME))),
+                 ("placement", {"min": PLACEMENT_MIN, "max": PLACEMENT_MAX}.get(case, STRING_PLACEMENT)),
+                 ("geometry", geometry), ("adjustments", adjustments))
+    if rules is not None:
+        string["anchored"] = _anchored(**rules)
+    return string
 
 
 def build_model():
@@ -947,7 +985,7 @@ def build_model():
     lid = ids_for(layout_cases)
     iid = ids_for(BASE)
     sid = ids_for(BASE)
-    result_cases = BASE + ["levels", "view-typical", "view-min", "view-max"]
+    result_cases = BASE + ["levels", "view-typical", "view-min", "view-max"] + list(RESULT_ANCHORED)
     rid = ids_for(result_cases)
 
     # --- spools
@@ -1196,11 +1234,17 @@ def build_model():
                "max": "9999-12-31T23:59:59.999999999Z"}
     for case in result_cases:
         three = case.startswith("view-")
-        fcase = "3d-typical" if three else ("typical" if case == "levels" else case)
+        anchored = case in RESULT_ANCHORED
+        # an anchored run has no layout: its String takes the anchored rules of image "2" on the support without layouts
+        fcase = "outline-heart" if anchored else ("3d-typical" if three else ("typical" if case == "levels" else case))
         lcase = "3d" if three else ("typical" if case == "levels" else case)
-        fe, le = frames_by_case[fcase], layouts_by_case[lcase]
+        fe = frames_by_case[fcase]
+        le = None if anchored else layouts_by_case[lcase]
         levels = case == "levels"
-        if case in ("typical", "levels"):
+        if anchored:
+            spools, seq = [spool_ref("typical", 100)], short(small_nails)
+            images = [OrderedDict([("image", iid["absent"])])]
+        elif case in ("typical", "levels"):
             spools, seq = [spool_ref("typical", 1000.5), spool_ref("absent", 250)], combos(typ_nails, 2, levels)
             images = [OrderedDict([("image", iid["typical"])])]
         elif case == "min":
@@ -1218,9 +1262,15 @@ def build_model():
             spools, seq = [spool_ref("typical", 100)], short(small_nails)
             images = [OrderedDict([("image", iid[case])])]
         doc = OrderedDict([("id", rid[case]), ("name", text_value(case, u"Result " + case, 256)),
-                           ("created_at", created.get(case, "2026-11-17T09:30:00.5Z")), ("frame", fe["id"]),
-                           ("layout", le["id"]), ("images", images), ("spools", spools), ("steps", len(seq)),
-                           ("levels", levels)])
+                           ("created_at", created.get(case, "2026-11-17T09:30:00.5Z")), ("frame", fe["id"])])
+        # exactly one of layout and nails (result.schema.json): a fixed run names its layout, an anchored run its nails
+        if anchored:
+            doc["nails"] = OrderedDict([("entry", "results/%d/nails.json" % rid[case])])
+        else:
+            doc["layout"] = le["id"]
+        doc.update([("images", images), ("spools", spools), ("steps", len(seq)), ("levels", levels)])
+        if case != "absent":           # the String snapshot is optional: the absent case leaves it out
+            doc["string"] = _result_string(case, RESULT_ANCHORED.get(case))
         tdata = png_bytes(32, 32, 1)
         thumb = OrderedDict([("entry", "results/%d/thumb.png" % rid[case])])
         if case in ("typical", "max", "levels"):
@@ -1264,9 +1314,11 @@ def build_model():
             if case in ("typical", "max"):
                 st["size"] = len(canon(settings))
             doc["settings"] = st
+        # an anchored run writes the typical 2D nails in results/<rid>/nails.json. Its sequence names some of them.
+        nails = OrderedDict([("nails", layouts_by_case["typical"]["nails"]["nails"])]) if anchored else None
         m.results.append(dict(case=case, id=rid[case], doc=doc, seq=sequence_bin(seq, levels, case in ("typical", "min", "max")),
                               thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
-                              settings=settings))
+                              settings=settings, nails=nails))
     m.unknown["x-acme/notes.txt"] = b"Unknown entry, kept as it is.\n"
     return m
 
@@ -1361,12 +1413,31 @@ def _images():
                          ("anchored", _anchored()))))
 
 
+def _min_image():
+    """The image of the min case: every adjustment at its smallest value, the geometry at 0 without flip."""
+    return _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0, grayscale=False,
+                                    invert=False, invert_mode="auto", type="solid_shapes", mode="gray")),
+               ("geometry", _geometry(0, False, False)))
+
+
+def _max_image():
+    """The image of the max case: every adjustment at its largest value, the rotation just below 360 with both flips."""
+    return _od(("adjustments", _adj(brightness=100, contrast=100, gamma=3, blur=100, threshold=255, grayscale=True,
+                                    invert=True, invert_mode="manual", type="photograph", mode="color")),
+               ("geometry", _geometry(360 - EPS, True, True)))
+
+
 # The String members of the path (spec 014, contracts/compute-json.md, section 1.1), and the placement and name that
 # every case gives its String.
 STRING_MEMBERS = ("frame", "layout", "image", "spools")
 STRING_NAME = "Portrait"
 STRING_PLACEMENT = _od(("zoom", 100), ("pan", _od(("x", 0), ("y", 0))),
                        ("crop", _od(("left", 0.1), ("top", 0.1), ("width", 0.8), ("height", 0.8))))
+# The placements of the smallest and of the largest String: the min and max cases of compute.json and of the results.
+PLACEMENT_MIN = _od(("zoom", 5), ("pan", _od(("x", -1000), ("y", -1000))),
+                    ("crop", _od(("left", -10), ("top", -10), ("width", EPS), ("height", EPS))))
+PLACEMENT_MAX = _od(("zoom", 2000), ("pan", _od(("x", 1000), ("y", 1000))),
+                    ("crop", _od(("left", 10), ("top", 10), ("width", 10), ("height", 10))))
 # A String takes fixed nails or anchored nails, never both (contracts/compute-json.md, Nail source). An anchored String
 # takes the support without layouts (id 7, the outline-heart case) and image "2", which holds the anchored rules.
 ANCHORED_FRAME = 7
@@ -1414,6 +1485,30 @@ ANCHORED_VARIANTS = {
     "anchored-mesh-max": dict(obj=("mesh", _od(("method", "delaunay_triangulation"), ("grid_spacing_mm", 100)))),
     "anchored-motif": dict(obj=("motif", _od(("pattern", "hatching"), ("hatching", _hatching(45, 5))))),
 }
+# The smallest and the largest anchored rules (ADR 0033): the min and max cases of compute.json take them, and the
+# results of anchored runs take them too.
+ANCHORED_MIN = dict(obj=("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 1))), max_nails=5,
+                    min_distance=EPS, nail_diameter=EPS, seed="0000000000000000")
+ANCHORED_MAX = dict(obj=("edge", _od(("detector", "canny"), ("low_threshold", 255), ("high_threshold", 255),
+                                     ("black_white_threshold", 255))),
+                    max_nails=100000, min_distance=1000, nail_diameter=100, seed="ffffffffffffffff")
+# The results of anchored runs (spec 014, ADR 0046): no layout, the nails in results/<rid>/nails.json, and the anchored
+# rules in the String snapshot. Each case holds one object of the placement. Together they reach every member of the
+# anchored rules of the result schema: the smallest and largest values, each enumeration value, and the optional
+# members left out (the black and white threshold of anchored-edge-optional, the objects of the other placements).
+RESULT_ANCHORED = OrderedDict([
+    ("anchored-typical", {}),
+    ("anchored-min", ANCHORED_MIN),
+    ("anchored-density-min", ANCHORED_VARIANTS["anchored-density-min"]),
+    ("anchored-density-max", ANCHORED_VARIANTS["anchored-density-max"]),
+    ("anchored-edge-min", ANCHORED_VARIANTS["anchored-edge-min"]),
+    ("anchored-edge-optional", ANCHORED_VARIANTS["anchored-edge-optional"]),
+    ("anchored-edge-typical", ANCHORED_VARIANTS["anchored-edge-typical"]),
+    ("anchored-max", ANCHORED_MAX),
+    ("anchored-mesh-typical", ANCHORED_VARIANTS["anchored-mesh-typical"]),
+    ("anchored-mesh-max", ANCHORED_VARIANTS["anchored-mesh-max"]),
+    ("anchored-motif", ANCHORED_VARIANTS["anchored-motif"]),
+])
 
 
 def jobs_doc(case):
@@ -1429,15 +1524,11 @@ def jobs_doc(case):
         return _typical(case)
     if case == "min":
         layouts = _od(("0", _od(("min_distance_mm", EPS), ("nail_diameter_mm", EPS))))
-        images = _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
-                                                    grayscale=False, invert=False, invert_mode="auto",
-                                                    type="solid_shapes", mode="gray")),
-                               ("geometry", _geometry(0, False, False)))))
+        images = _od(("0", _min_image()))
         # the smallest anchored rules (ADR 0033): image "2" holds them, and no String takes it, so the String of image
         # "0" keeps the fixed nails of layout 0 (a String cannot take both)
         image2 = _images()["2"]
-        image2["anchored"] = _anchored(("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 1))),
-                                       max_nails=5, min_distance=EPS, nail_diameter=EPS, seed="0000000000000000")
+        image2["anchored"] = _anchored(**ANCHORED_MIN)
         images["2"] = image2
         # the smallest mesh spacing (1 mm) and count (5): the smallest values the object takes (ADR 0033)
         path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
@@ -1445,30 +1536,20 @@ def jobs_doc(case):
                             string_diameter_mm=EPS, contrast=-100, resolution="standard", engine="cpu",
                             strategy="interleaved", seed=0, compare_strategies=True, frame=0, layout=0, image=0,
                             spools=[0], result_name=u"x"))
-        placement = _od(("zoom", 5), ("pan", _od(("x", -1000), ("y", -1000))),
-                        ("crop", _od(("left", -10), ("top", -10), ("width", EPS), ("height", EPS))))
-        return _jobs(layouts, images, path, placement=placement, next_id=1, key="0")
+        return _jobs(layouts, images, path, placement=PLACEMENT_MIN, next_id=1, key="0")
     if case == "max":
         layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))
-        big = _adj(brightness=100, contrast=100, gamma=3, blur=100, threshold=255, grayscale=True, invert=True,
-                   invert_mode="manual", type="photograph", mode="color")
         # the largest anchored rules (ADR 0033): image "1", the photograph, which no String takes here
         image1 = _images()["1"]
-        image1["anchored"] = _anchored(("edge", _od(("detector", "canny"), ("low_threshold", 255),
-                                                    ("high_threshold", 255), ("black_white_threshold", 255))),
-                                       max_nails=100000, min_distance=1000, nail_diameter=100,
-                                       seed="ffffffffffffffff")
-        images = _od(("1", image1),
-                     (str(U32), _od(("adjustments", big), ("geometry", _geometry(360 - EPS, True, True)))))
+        image1["anchored"] = _anchored(**ANCHORED_MAX)
+        images = _od(("1", image1), (str(U32), _max_image()))
         path = _path(**dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
                             metaheuristic=_metaheuristic("simulated_annealing", 1000000), max_length_m=100000,
                             error_threshold_pct=100, start_nail=U32, line_count=100000,
                             string_diameter_mm=100, contrast=100, resolution="low_memory", engine="gpu",
                             strategy="sequential", seed=2147483647, compare_strategies=True, frame=U32,
                             layout=U32, image=U32, spools=[0, 1, U32], result_name=longest(256)))
-        placement = _od(("zoom", 2000), ("pan", _od(("x", 1000), ("y", 1000))),
-                        ("crop", _od(("left", 10), ("top", 10), ("width", 10), ("height", 10))))
-        return _jobs(layouts, images, path, placement=placement, next_id=U32 + 1)
+        return _jobs(layouts, images, path, placement=PLACEMENT_MAX, next_id=U32 + 1)
     if case == "triangulation":
         return _jobs(_layouts(), _images(), _path_other(fill_pattern="triangulation", algorithm="greedy"))
     if case == "hatching-min":
@@ -1613,6 +1694,8 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
         if len(doc["images"]) > 1:
             features.add("multi_view_target")
         E[base + "result.json"] = spec_json(doc)
+        if re_["nails"] is not None:
+            E[base + "nails.json"] = spec_json(copy.deepcopy(re_["nails"]))
         E[base + "sequence.bin"] = spec_bytes(re_["seq"])
         E[base + "thumb.png"] = spec_bytes(re_["thumb"][0], re_["thumb"][1], "thumbnail")
         if re_["settings"] is not None and not light:
@@ -1749,7 +1832,8 @@ _ENTRY_KINDS = [(re.compile(r"^manifest\.json$"), "manifest"), (re.compile(r"^fr
                 (re.compile(r"^images/\d+/image\.json$"), "image"),
                 (re.compile(r"^results/\d+/result\.json$"), "result"),
                 (re.compile(r"^compute\.json$"), "jobs"), (re.compile(r"^spools\.json$"), "spools"),
-                (re.compile(r"^frames/\d+/layouts/\d+/nails\.json$"), "nails")]
+                (re.compile(r"^frames/\d+/layouts/\d+/nails\.json$"), "nails"),
+                (re.compile(r"^results/\d+/nails\.json$"), "nails")]
 
 
 def entry_kind(name):
@@ -1866,7 +1950,8 @@ def build_document(schema_dir):
     doc["generator"] = "tools/gen_field_matrix.py --write (do not edit by hand)"
     doc["rules"] = OrderedDict([
         ("cases", "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, "
-                  "text-longest, plus rows for the enumeration values those do not reach"),
+                  "text-longest, levels and view-* (fixed nails), plus rows for the enumeration values those do not reach. "
+                  "anchored-* results: anchored String, no layout, nails in results/<id>/nails.json"),
         ("exclusive minimum", "the smallest value used is %s" % EPS),
         ("unbounded", "numbers without upper bound: lengths up to %d mm, string length up to %d mm, images up to "
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
@@ -2369,6 +2454,8 @@ def scope_of(name):
         return "spools"
     if name == "compute.json":
         return "jobs"
+    if name.startswith("results/"):              # including results/<id>/nails.json of an anchored run
+        return "results"
     if name.endswith("/nails.json"):
         return "nails"
     if re.match(r"^frames/\d+/layouts/", name):
@@ -2377,8 +2464,6 @@ def scope_of(name):
         return "frames"
     if name.startswith("images/"):
         return "images"
-    if name.startswith("results/"):
-        return "results"
     return "extensions"
 
 
