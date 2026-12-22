@@ -43,8 +43,8 @@ void selected_contours(const Params &params, const Geometry &geometry,
 // outer contour first, then the exclusion polygons by index. The nails are shared by length, and
 // each contour gets at most floor(L / d_min) nails (the count above is dropped). On each contour,
 // the sharp corners come first: a vertex where the contour turns by more than 30 degrees, tested as
-// singular.cpp does, on the contour as it is placed (after the composition offset and the nailing
-// area clip, so a corner made by the clip counts). Each corner takes a nail. When there are more
+// singular.cpp does, on the contour as it is placed (after the nailing area clip, so a corner made
+// by the clip counts). Each corner takes a nail. When there are more
 // corners than nails, the strongest corners keep the nails (strength -dot of the two segments, ties
 // to the first along the contour) and the contour gets no other nail. Otherwise the nails left
 // after the corners are shared between the stretches from a corner to the next one, by length

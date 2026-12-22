@@ -58,7 +58,7 @@ struct ShapeDomain {
     std::uint32_t rows;
 };
 
-// The solid shape of the image at the frame of the support (the geometry at the composition offset).
+// The solid shape of the image at the frame of the support (the geometry of the nailing area).
 ShapeDomain solid_shape(const Geometry &geometry, const Geometry &support) {
     ShapeDomain shape;
     shape.columns = 0;
@@ -187,7 +187,7 @@ struct Walk {
     DistanceGrid grid;    // the minimum distance among the nodes kept by this run
     MeshRun run;
 
-    // The left and top edges of the box, which its centre sets (the origin without a composition offset).
+    // The left and top edges of the box, which its centre sets.
     Walk(const Geometry &g, const MeshHooks &h, std::int64_t s, std::int64_t d_min_um)
         : geometry(g), hooks(h), spacing_um(s), left_um(round_to_um(g.centre_x_mm - g.width_mm / 2.0)),
           top_um(round_to_um(g.centre_y_mm + g.height_mm / 2.0)), half_pixel_mm(contour_tolerance_mm(g)),
@@ -403,7 +403,7 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
 
 void check_mesh_input(const Params &params, const Geometry &geometry, std::int64_t spacing_um) {
     if (contours_on(params)) {
-        const Geometry support = geometry_at_offset(geometry, params);
+        const Geometry support = geometry_in_nailing_area(geometry, params);
         check_shape_in_layout(solid_shape(geometry, support), support);
     }
     if (params.mesh_method == kAdaptiveGrid) {
@@ -424,9 +424,9 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     out.dropped_min_distance = 0;
     out.dropped_constraint_sides = 0;
 
-    // The outline, the exclusions and the frame of the grid at the composition offset (research D7); the image
-    // is the one of the geometry given.
-    const Geometry support = geometry_at_offset(geometry, params);
+    // The outline, the exclusions and the frame of the grid in the nailing area; the image is the
+    // one of the geometry given.
+    const Geometry support = geometry_in_nailing_area(geometry, params);
     // The floored Sobel strength of the image is the edge strength of the adaptive grid (decision D3). The
     // density field at 100 % is the darkness of the image (research R8), for the sizes of the Delaunay mode.
     const bool adaptive = params.mesh_method == kAdaptiveGrid;

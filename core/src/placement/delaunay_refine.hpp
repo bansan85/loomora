@@ -25,7 +25,7 @@ namespace loomora {
 namespace placement {
 
 // The input of the refinement. The frame is the bounding box of the frame, in millimetres, centred on its centre
-// (the origin without a composition offset, as for the density placement). The outline is a closed polygon and
+// (the origin, as for the density placement). The outline is a closed polygon and
 // the exclusions are closed polygons inside it (the frame validator of spec 002 checks it; the checks here repeat
 // what Triangle needs).
 struct DelaunayInput {
