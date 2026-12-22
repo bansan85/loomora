@@ -1,7 +1,8 @@
 // The checks of the Images page that need no UI: the sub-tabs of the editor and the tab a new image opens on, the anchored
 // fill list with its disabled fills (the fill checks read the core), the range of the maximum number of nails, the refusal to
-// leave a new image with no anchored choice, the enabling of Remove image, the reset of the customisation, and the notice of a
-// fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+// leave a new image with no anchored choice, the enabling of Remove image, the reset of the customisation, the threshold of
+// the image, and the notice of a fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added
+// to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,6 +26,7 @@ internal static class ImagesPageSelfTest
         CheckRemoveEnabled(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
+        CheckThreshold(failures);
     }
 
     // The sub-tabs of the image editor are Source, Customisation and Anchored nails, in this order.
@@ -178,6 +180,19 @@ internal static class ImagesPageSelfTest
                "the notice must name the fill that the stored rules hold, not a fixed one");
         Expect(failures, ImagesPage.FillResetNotice("motif", "edge", "needs solid shapes.") == "Fill set to Edge. Motif needs solid shapes.",
                "the notice must end with one full stop");
+    }
+
+    // The threshold is off (null) while its check is off, whatever the slider shows. While the check is on, it is the slider
+    // value rounded to a whole number (Math.Round rounds a half to the even neighbour: 127.5 gives 128).
+    private static void CheckThreshold(List<string> failures)
+    {
+        Expect(failures, ImagesPage.ThresholdOf(true, 128) == 128, "an enabled threshold at 128 must be 128");
+        Expect(failures, ImagesPage.ThresholdOf(true, 127.5) == 128, "an enabled threshold at 127.5 must round to 128");
+        Expect(failures, ImagesPage.ThresholdOf(true, 0) == 0, "an enabled threshold at the bottom of the slider must be 0");
+        Expect(failures, ImagesPage.ThresholdOf(true, 255) == 255, "an enabled threshold at the top of the slider must be 255");
+        Expect(failures, ImagesPage.ThresholdOf(false, 128) == null, "a disabled threshold must be off whatever the slider");
+        Expect(failures, ImagesPage.ThresholdOf(false, 0) == null, "a disabled threshold must be off at 0");
+        Expect(failures, ImagesPage.ThresholdOf(false, 255) == null, "a disabled threshold must be off at 255");
     }
 
     private static AnchoredChoice? Choice(IReadOnlyList<AnchoredChoice> choices, string fill) =>
