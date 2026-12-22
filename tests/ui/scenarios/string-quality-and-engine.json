@@ -1,0 +1,28 @@
+{
+  "name": "string-quality-and-engine",
+  "description": "String tab Quality and engine section (spec 009, spec 014 FR-024): the string diameter is not typed, a read-only line gives the diameter of each chosen spool, and the section has no contrast and no transparency box. The resolution and engine controls stay.",
+  "assumptions": [
+    "tests/ui/fixtures/path/path-unsaved.loomora holds one spool, Cotton string, of 0.3 mm, and one image named Photo, and no String. A new String is added on the String tab, and its spool is chosen on the Data sub-tab (string.spool-list).",
+    "the Quality and engine section is collapsed by default: invoke on its id opens it.",
+    "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control string.resolution-combo: the absence is then not a page that did not load.",
+    "string.contrast-number is absent: tests/ui/automation-ids.md lists it, but the Compute path page had no such box (open point for the next run of T012).",
+    "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it."
+  ],
+  "files": [
+    "path/path-unsaved.loomora"
+  ],
+  "steps": [
+    {"pick": "path/path-unsaved.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-string"},
+    {"invoke": "string.add-button", "timeout_ms": 10000},
+    {"set": "string.spool-list", "value": "Cotton string"},
+    {"go": "string.tab-parameters"},
+    {"invoke": "string.quality-and-engine-section"},
+    {"expect_enabled": "string.resolution-combo", "timeout_ms": 10000},
+    {"expect": "string.string-diameter-text", "value": "Cotton string: 0.3 mm", "timeout_ms": 10000},
+    {"expect_absent": "string.string-diameter-number"},
+    {"expect_absent": "string.contrast-number"},
+    {"expect_absent": "string.transparency-number"}
+  ]
+}

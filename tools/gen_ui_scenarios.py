@@ -6,7 +6,8 @@ Usage:
   python tools/gen_ui_scenarios.py --check               fail when a committed scenario differs from the
                                                          generated one, when a scenario names a fixture
                                                          that the corpus or refgen no longer produces, or
-                                                         when the committed composition differs from its source
+                                                         when the committed copy of composition/heart.loomora
+                                                         differs from its source
   python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE] [--path-fixture EXE]
                                                          write the fixtures into DIR (default
                                                          tests/ui/fixtures, git ignores them except the committed
@@ -23,9 +24,9 @@ Usage:
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (nails-project.loomora, see nails_project_bytes; refgen/basic.loomora gets the
-                         composition Test, see add_basic_composition), path/ (path-unsaved.loomora, see
+                         String Test, see add_basic_string), path/ (path-unsaved.loomora, see
                          path_unsaved_bytes, path-gpu-refused.loomora, see path_project_bytes, solid-vector.loomora, see vector_project_bytes), and with --path-fixture, the
-                         path-reference.loomora of spec 006, with the composition Test (the outputs of the host
+                         path-reference.loomora of spec 006, with the String Test (the outputs of the host
                          program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
                          scenario)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
@@ -58,8 +59,8 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-The Support, Images and String scenarios (spec 014, NAILS_SCENARIOS), the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
-reference of the time rule of the Compute path page (seconds with one decimal below one minute, else minutes and seconds):
+The Support, Images and String scenarios (spec 014, NAILS_SCENARIOS), the String Run, Parameters and Data scenarios (string-*.json, spec 014, STRING_SCENARIOS and STRING_ENGINE_SCENARIOS) and the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) are written by the same command. engine_time_text is the
+reference of the time rule of the engine line (seconds with one decimal below one minute, else minutes and seconds, spec 009):
 the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
 
 Standard library only. Nothing generated is committed except the scenario files.
@@ -119,15 +120,16 @@ WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
 LONG_RESULT = "Long result"
 LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few steps beyond 1,200
 
-# The fixture of nails/ (the nails-* scenarios, spec 012): written by nails_project_bytes(), checked by check_nails_project().
+# The fixture of nails/ (the Support, Images and String scenarios, spec 014): written by nails_project_bytes(), checked by
+# check_nails_project().
 NAILS_FIXTURES = ("nails/nails-project.loomora",)
 NAILS_PATH = NAILS_FIXTURES[0]
 NAILS_TITLE = "Nails project"
 NAILS_SUPPORT_A = "Square 50"           # frame 1: a 2D square of NAILS_SUPPORT_MM, with the two stored nailing areas
 NAILS_SUPPORT_B = "Circle 200"          # frame 2: a 2D circle of CIRCLE_DIAMETER_MM, with no stored nailing area
 NAILS_SUPPORT_MM = 50
-NAILS_NAILING_AREA_RECT = "Nailing area 1"              # layout 1 of frame 1: the four corners of a 20 x 10 mm rectangle, used by 2 compositions
-NAILS_NAILING_AREA_CIRCLE = "Nailing area 2"            # layout 2 of frame 1: NAILS_CIRCLE_NAILS nails on a circle, used by 1 composition
+NAILS_NAILING_AREA_RECT = "Nailing area 1"              # layout 1 of frame 1: the four corners of a 20 x 10 mm rectangle, used by 1 String
+NAILS_NAILING_AREA_CIRCLE = "Nailing area 2"            # layout 2 of frame 1: NAILS_CIRCLE_NAILS nails on a circle, used by 1 String
 NAILS_RECT_NAILS_MM = ((-10, -5), (10, -5), (10, 5), (-10, 5))
 NAILS_CIRCLE_NAILS = 6
 NAILS_CIRCLE_RADIUS_MM = 12
@@ -135,7 +137,7 @@ NAILS_MIN_DISTANCE_MM = 5               # the layout settings of compute.json, t
 NAILS_NAIL_DIAMETER_MM = 2
 NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
-NAILS_IMAGE_PX = 32                   # both images are grey squares of this size
+NAILS_IMAGE_PX = 32                   # both images are squares of this size: a grey gradient, and a black centred square (Shapes)
 NAILS_IMAGE_TYPES = {1: "photograph", 2: "solid_shapes"}
 # The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set.
 NAILS_STRINGS = (("Portrait rectangle", 1, 1, 1), ("Portrait circle", 1, 2, 1), ("Shapes on circle", 2, None, 2))
@@ -146,30 +148,29 @@ NAILS_ANCHORED = OrderedDict([("placement", "edge"), ("max_nails", 300), ("seed"
 # The one spool of the nails project, chosen by every String.
 NAILS_SPOOL = OrderedDict([("id", 1), ("name", "Spool 1"), ("color", "#336699"), ("opacity", 0.5), ("diameter_mm", 0.3),
                            ("available_length_mm", 200000)])
-NAILS_IMAGE_ENTRY = "Portrait, Photograph"
 NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
 
 # The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
 
-# The composition of refgen/basic.loomora, used by the scenarios that open that reference.
-# loomora_refgen writes no composition, so add_basic_composition adds compute.json with it: complete,
+# The String of refgen/basic.loomora, used by the scenarios that open that reference.
+# loomora_refgen writes no String, so add_basic_string adds compute.json with it: complete,
 # on the support 1 (Square 50), the layout 1 (Circle 200) and the image 1 (Portrait) of the project.
-BASIC_COMPOSITION = "Test"
+BASIC_STRING = "Test"
 REFGEN_BASIC = "refgen/basic.loomora"
-# The image type of the Portrait, saved with the composition (images.1.adjustments.type, as the application saves it at
+# The image type of the Portrait, saved with the String (images.1.adjustments.type, as the application saves it at
 # import): a photograph, which the Images page shows before the size (ImagesPage.Summary, TypeText).
 BASIC_IMAGE_TYPE = "photograph"
 BASIC_IMAGE_TEXT = "Photograph"
 
 
-# The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
+# The fixture of string-run-save-stop.json (spec 006 T045): written by the host program loomora_path_fixture, given with
 # --path-fixture (built by CMake on the host: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
 # that a scenario that lists it passes --check.
 PATH_FIXTURES = ("path-reference.loomora",)
 
-# The fixture of compute-path-unsaved.json (Compute path page): written by path_unsaved_bytes() into path/, checked by
-# check_path_unsaved(). Its compute.json holds the image type only (ADR 0025), no composition and no compute_path: the path must read what the editor holds.
+# The fixture of string-run-unsaved.json (String tab): written by path_unsaved_bytes() into path/, checked by
+# check_path_unsaved(). Its compute.json holds the image type only (ADR 0025), no String: the run must read what the editor holds.
 PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
 
@@ -180,14 +181,17 @@ WARNED_SPOOLS_FIXTURES = ("save/spools-over-threshold.loomora",)
 WARN_ITEMS_PER_KIND = 1000
 SPOOLS_OVER_THRESHOLD = WARN_ITEMS_PER_KIND + 1
 
-# The engine scenarios of spec 009 (compute-engine-*.json). The first three open ENGINE_FIXTURE (the project of
-# compute-path). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU refuses on every adapter: written by
-# path_project_bytes(ENGINE_REFUSED_SPEC), checked by check_engine_refused().
+# The String of the path projects that the scenarios open (path_project_bytes, path_compute): the one the fixtures hold.
+PATH_STRING = "Test"
+# The engine scenarios of spec 009, on the String tab (string-engine-*.json). The first three open ENGINE_FIXTURE (the
+# project of path-reference, with the String PATH_STRING). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU
+# refuses on every adapter: written by path_project_bytes(ENGINE_REFUSED_SPEC), checked by check_engine_refused().
 ENGINE_FIXTURE = PATH_FIXTURES[0]
 ENGINE_REFUSED_FIXTURE = "path/path-gpu-refused.loomora"
 ENGINE_FIXTURES = (ENGINE_REFUSED_FIXTURE,)
+# The fixture of string-run-vector.json: a solid-shapes image, the String PATH_STRING and one spool (vector_project_bytes).
 VECTOR_FIXTURES = ("path/solid-vector.loomora",)
-# Edge values of the time rule of the Compute path page: elapsed_ms, then the text the rule gives.
+# Edge values of the time rule of the engine line (spec 009): elapsed_ms, then the text the rule gives.
 ENGINE_TIME_CASES = ((0, "0.0 s"), (59940, "59.9 s"), (59999, "59.9 s"), (60000, "1 min 0 s"),
                      (61500, "1 min 1 s"), (3600000, "60 min 0 s"))
 PATH_SUPPORT = "Circle 200"            # the support the scenario selects: the circle of CIRCLE_DIAMETER_MM
@@ -219,7 +223,7 @@ _MULTI_LAYOUTS = ["Circle 200", "Heart 190", "Ring 100", "Ring 50", "Top ring"]
 _MULTI_IMAGES = ["Portrait", "Landscape", "Color", "Square"]
 _MULTI_RESULTS = [("Heart", False), ("Circle", False), ("Ring", False), ("Cube", True), ("Circle again", False)]
 # The side in pixels of the Portrait of the references that have one (core/tests/refgen.cpp, kPortraitSide): a
-# composition crops at least 16 px of its image. The other images of the references keep 8 x 8 px.
+# String crops at least 16 px of its image. The other images of the references keep 8 x 8 px.
 REFGEN_SIZE = 64
 _PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
@@ -1012,24 +1016,11 @@ def check_workshop(data):
     return named[0]
 
 
-# ---- compositions of compute.json (nails and path projects) -----------------------------------------------------
-def composition(name, frame, layout, image):
-    """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, at the
-    centre of the support, the image passed as `image`, as it is (no rotation, no crop, the whole image)."""
-    return OrderedDict([("name", name), ("frame", frame), ("layout", layout),
-                        ("offset", OrderedDict([("x", 0.0), ("y", 0.0)])), ("image", image),
-                        ("geometry", OrderedDict([("rotation", 0.0), ("flip_horizontal", False), ("flip_vertical", False),
-                                                  ("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
-                                                  ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0),
-                                                                        ("height", 1.0)]))])),
-                        ("adjustments", OrderedDict([("brightness", 0), ("contrast", 0), ("gamma", 1.0), ("blur", 0),
-                                                     ("grayscale", True), ("invert", False), ("invert_mode", "auto")]))])
-
-
-def add_basic_composition(data):
-    """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the composition BASIC_COMPOSITION on the
-    support 1, the layout 1 and the image 1 of the project, the whole image. loomora_refgen writes
-    no composition (its host program is not changed for it), so the entry is added to the archive here, and the manifest
+# ---- Strings of compute.json (nails, path and vector projects) -------------------------------------------------
+def add_basic_string(data):
+    """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the String BASIC_STRING on the
+    support 1, the layout 1 and the image 1 of the project, placed whole (string_record). loomora_refgen writes
+    no String (its host program is not changed for it), so the entry is added to the archive here, and the manifest
     lists it with its size and SHA-256, as the entries of gen_field_matrix.assemble do. Returns the new bytes."""
     import gen_field_matrix as gfm
     src = zipfile.ZipFile(io.BytesIO(data))
@@ -1038,8 +1029,8 @@ def add_basic_composition(data):
         raise Fail("%s already holds a compute.json" % REFGEN_BASIC)
     # The image type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
     # point placement requires it (spec 008, FR-002; params.cpp).
-    jobs = OrderedDict([("version", 1), ("next_composition_id", 2),
-                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1))])),
+    jobs = OrderedDict([("version", 1), ("next_string_id", 2),
+                        ("strings", OrderedDict([("1", string_record(BASIC_STRING, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
@@ -1052,9 +1043,9 @@ def add_basic_composition(data):
     return buf.getvalue()
 
 
-def check_basic_composition(data):
+def check_basic_string(data):
     """refgen/basic.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest's entries (size
-    and SHA-256 of each), and the composition BASIC_COMPOSITION of compute.json with its complete geometry. It is complete
+    and SHA-256 of each), and the String BASIC_STRING of compute.json with its complete placement. It is complete
     when its support, its layout and its image are in the project (frames/1, frames/1/layouts/1, images/1)."""
     label = REFGEN_BASIC
     basic = REFGEN["basic"]
@@ -1076,7 +1067,7 @@ def check_basic_composition(data):
                 raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
         for part in ("frames/1/frame.json", "frames/1/layouts/1/layout.json", "images/1/image.json"):
             if part not in names:
-                raise Fail("%s: %s is missing, so the composition would be incomplete" % (label, part))
+                raise Fail("%s: %s is missing, so the String would be incomplete" % (label, part))
         if j("frames/1/frame.json")["name"] != frame_name or j("frames/1/layouts/1/layout.json")["name"] != layout_name:
             raise Fail("%s: the support or the layout is not %r and %r" % (label, frame_name, layout_name))
         image = j("images/1/image.json")
@@ -1084,19 +1075,14 @@ def check_basic_composition(data):
             raise Fail("%s: the image is %r of %r x %r px, expected %r of %d x %d px" % (
                 label, image["name"], image["width_px"], image["height_px"], image_name, REFGEN_SIZE, REFGEN_SIZE))
         jobs = j("compute.json")
-        if jobs.get("version") != 1 or jobs.get("next_composition_id") != 2:
-            raise Fail("%s: compute.json has the version %r and next_composition_id %r" % (label, jobs.get("version"),
-                                                                                       jobs.get("next_composition_id")))
-        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
-        if found != {"1": (BASIC_COMPOSITION, 1, 1, 1)}:
-            raise Fail("%s: the compositions are %r" % (label, found))
-        want = {"name": BASIC_COMPOSITION, "frame": 1, "layout": 1, "image": 1, "offset": {"x": 0, "y": 0},
-                "geometry": {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
-                             "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1}},
-                "adjustments": {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True,
-                                "invert": False, "invert_mode": "auto"}}
-        if jobs["compositions"]["1"] != want:
-            raise Fail("%s: the composition %s is not the default one: %r" % (label, BASIC_COMPOSITION, jobs["compositions"]["1"]))
+        if jobs.get("version") != 1 or jobs.get("next_string_id") != 2:
+            raise Fail("%s: compute.json has the version %r and next_string_id %r" % (label, jobs.get("version"),
+                                                                                 jobs.get("next_string_id")))
+        found = {k: (s["name"], s["frame"], s["layout"], s["image"]) for k, s in jobs["strings"].items()}
+        if found != {"1": (BASIC_STRING, 1, 1, 1)}:
+            raise Fail("%s: the Strings are %r" % (label, found))
+        if jobs["strings"]["1"] != string_record(BASIC_STRING, 1, 1, 1):
+            raise Fail("%s: the String %s is not the default one: %r" % (label, BASIC_STRING, jobs["strings"]["1"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
 
@@ -1107,11 +1093,12 @@ def nails_circle_points():
              NAILS_CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / NAILS_CIRCLE_NAILS)) for k in range(NAILS_CIRCLE_NAILS)]
 
 
-def nails_image(k, name):
-    """Image k of the nails project: a grey square PNG of NAILS_IMAGE_PX px, with its image.json, source and thumbnail."""
+def nails_image(k, name, black=False):
+    """Image k of the nails project: a square PNG of NAILS_IMAGE_PX px, with its image.json, source and thumbnail. It is a grey
+    gradient, or with black, a black square of half the side on white, whose edges the Edge fill finds (Shapes)."""
     import gen_field_matrix as gfm
     side = NAILS_IMAGE_PX
-    png = gfm.png_bytes(side, side, 1)
+    png = vector_png(side, side // 2) if black else gfm.png_bytes(side, side, 1)
     gen = {"format": "png", "width": side, "height": side, "channels": 1}
     return dict(case="nails", id=k, source=("png", png, gen), target=None, thumb=(png, gen),
                 doc=OrderedDict([("id", k), ("name", name), ("color_mode", "gray"), ("shape", "square"),
@@ -1154,7 +1141,7 @@ def nails_project_bytes():
     import gen_field_matrix as gfm
     model = gfm.Model()
     model.spools = [NAILS_SPOOL]
-    model.images = [nails_image(1, NAILS_IMAGE), nails_image(2, NAILS_SOLID)]
+    model.images = [nails_image(1, NAILS_IMAGE), nails_image(2, NAILS_SOLID, black=True)]
     rect_layout = nails_layout(1, 1, NAILS_NAILING_AREA_RECT, NAILS_RECT_NAILS_MM)
     circle_layout = nails_layout(1, 2, NAILS_NAILING_AREA_CIRCLE, nails_circle_points())
     model.frames = [
@@ -1250,29 +1237,29 @@ def check_nails_project(data):
     return len(expected[1]) + len(expected[2])
 
 
-# ---- the path projects (compute-path-unsaved, compute-engine-forced-gpu-refused) -----------------
+# ---- the path projects (string-run-unsaved, string-engine-forced-gpu-refused) -----------------
 # A GPU buffer holds at most 2048 MB (max_buffer_mb, data-model.md) and a canvas pixel takes 4 bytes, so no usable
 # adapter takes more than GPU_MAX_PIXELS canvas pixels: a standard canvas above it is refused on every GPU (engine_choice.cpp).
 GPU_MAX_PIXELS = 2048 * 1024 * 1024 // 4
 # A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, the
-# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the composition
-# that compute.json holds (None: its compute.json holds the image type only, no composition).
-PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm composition")
+# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the String
+# that compute.json holds (None: its compute.json holds the image type only, no String).
+PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm string_name")
 PathSpec.__new__.__defaults__ = (None,)
-PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a composition
+PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a String
 PATH_UNSAVED_SPEC = PathSpec(PATH_UNSAVED_TITLE, PATH_SUPPORT, CIRCLE_DIAMETER_MM, RING_RADIUS_MM, None)
 # 2320 mm at 0.1 mm per pixel: 23,200 px per side, 538,240,000 px, above GPU_MAX_PIXELS.
-# The composition makes Start computation enabled.
-ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1, "Test")
+# The String makes Start computation enabled.
+ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1, PATH_STRING)
 
 
 def path_project_bytes(spec):
     """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
     nails on a circle of spec.ring_mm, numbered from 1, one image PATH_IMAGE (a square grey PNG of PATH_IMAGE_PX px:
     its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
-    diameter spec.string_mm when it is set). Without spec.composition the compute.json holds the image type only (ADR 0025).
-    With it, a compute.json holds that composition (support 1, layout 1, image 1), the settings of the
-    layout and the image type, as add_basic_composition does. Built with the entries of
+    diameter spec.string_mm when it is set). Without spec.string_name the compute.json holds the image type only (ADR 0025).
+    With it, a compute.json holds that String (support 1, layout 1, image 1), the settings of the
+    layout and the image type, as add_basic_string does. Built with the entries of
     the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
     bytes at every run."""
     import gen_field_matrix as gfm
@@ -1318,15 +1305,15 @@ def path_project_bytes(spec):
 
 
 def path_compute(spec):
-    """The compute.json document of a path project of spec: the composition on the support 1, the layout 1 and the
-    image 1, the settings of the layout and the type of the image. Without spec.composition only the type of the image."""
-    if spec.composition is None:
+    """The compute.json document of a path project of spec: the String on the support 1, the layout 1 and the image 1,
+    the settings of the layout and the type of the image. Without spec.string_name only the type of the image."""
+    if spec.string_name is None:
         return OrderedDict([("version", 1), ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
             [("type", BASIC_IMAGE_TYPE)]))]))]))])
-    return OrderedDict([("version", 1), ("next_composition_id", 2),
+    return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
-                        ("compositions", OrderedDict([("1", composition(spec.composition, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", string_record(spec.string_name, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
 
@@ -1351,7 +1338,7 @@ def check_path_project(data, label, spec):
         if "compute.json" not in names:
             raise Fail("%s: compute.json is absent" % label)
         if j("compute.json") != json.loads(json.dumps(path_compute(spec))):
-            raise Fail("%s: compute.json is not the one of path_compute (the composition %s)" % (label, spec.composition))
+            raise Fail("%s: compute.json is not the one of path_compute (the String %s)" % (label, spec.string_name))
         if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
             raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
         for name, entry in man["entries"].items():
@@ -1387,7 +1374,7 @@ def check_path_project(data, label, spec):
 
 
 def path_unsaved_bytes():
-    """path/path-unsaved.loomora, the project of the compute-path-unsaved scenario (see path_project_bytes)."""
+    """path/path-unsaved.loomora, the project of the string-run-unsaved scenario (see path_project_bytes)."""
     return path_project_bytes(PATH_UNSAVED_SPEC)
 
 
@@ -1416,9 +1403,9 @@ def check_engine_refused(data):
     return side
 
 
-# ---- the solid vector project (compute-path-vector) ---------------------------------------------
+# ---- the solid vector project (string-run-vector) ---------------------------------------------
 # A square support of 100 mm with a solid shapes image of 64 x 64 px, black in its centred square of 50 mm (32 px) and
-# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the composition VECTOR_COMPOSITION and one
+# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the String PATH_STRING and one
 # spool of 0.2 mm. Written by vector_project_bytes(), checked by check_vector_project().
 VECTOR_TITLE = "Solid vector"
 VECTOR_SUPPORT = "Square 100"
@@ -1431,7 +1418,6 @@ VECTOR_NAILS_MM = ((-25, 0), (25, 0), (0, -25), (0, 25))
 VECTOR_NAIL_MM = 2
 VECTOR_MIN_DISTANCE_MM = 2
 VECTOR_STRING_MM = 0.2
-VECTOR_COMPOSITION = "Test"
 VECTOR_IMAGE_TYPE = "solid_shapes"
 
 
@@ -1453,18 +1439,18 @@ def vector_png(side, black):
 
 
 def vector_compute():
-    """The compute.json of the solid vector project: the layout settings, the composition on the support 1, the layout 1
-    and the image 1, and the image type solid shapes."""
-    return OrderedDict([("version", 1), ("next_composition_id", 2),
+    """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the support 1, the
+    layout 1 and the image 1, and the image type solid shapes."""
+    return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
-                        ("compositions", OrderedDict([("1", composition(VECTOR_COMPOSITION, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", string_record(PATH_STRING, 1, 1, 1))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", VECTOR_IMAGE_TYPE)]))]))]))])
 
 
 def vector_project_bytes():
-    """path/solid-vector.loomora, the project of compute-path-vector (see the block above). Built with the entries of the
+    """path/solid-vector.loomora, the project of string-run-vector (see the block above). Built with the entries of the
     field matrix (gen_field_matrix.assemble) and written by its write_loomora: the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
@@ -1502,7 +1488,7 @@ def check_vector_project(data):
     """path/solid-vector.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
     counts, size and SHA-256 of every entry), the 2D square support with no exclusion zone, the layout and its nails
     (inside the support, at least the minimum distance apart), the image (VECTOR_PX px, its target holds the black centre
-    square and white around it), one spool of VECTOR_STRING_MM and the composition of compute.json. Returns the number of nails."""
+    square and white around it), one spool of VECTOR_STRING_MM and the String of compute.json. Returns the number of nails."""
     label = VECTOR_FIXTURES[0]
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -1678,7 +1664,7 @@ def gen_open_valid(cases):
         path = "refgen/%s.loomora" % name
         files.append(path)
         exp = REFGEN[name]
-        if name == "basic":  # the composed file (add_basic_composition) holds the image type of its Portrait
+        if name == "basic":  # the composed file (add_basic_string) holds the image type of its Portrait
             exp = dict(exp, image_details=[BASIC_IMAGE_TEXT + ", " + d for d in exp["image_details"]])
         steps += expected_pages(path, exp, clean=name == "basic", close_report=not exp["editable"])
         count += 1
@@ -1763,187 +1749,6 @@ def gen_roundtrip_matrix():
     import gen_roundtrip_scenario as grs
     description, assumptions, files, steps = grs.build()
     return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
-
-
-# ---- the compute engine scenarios (spec 009, contracts/ui-compute-path-engine.md) ---------------
-def engine_time_text(elapsed_ms):
-    """The time after a run: seconds with one decimal below one minute ("59.9 s"), else minutes and seconds
-    ("1 min 1 s"). Digits past the shown ones are cut, not rounded. Raises ValueError unless elapsed_ms is a
-    whole, non-negative number of milliseconds."""
-    if type(elapsed_ms) is not int or elapsed_ms < 0:
-        raise ValueError("elapsed_ms must be a whole number of milliseconds, not %r" % (elapsed_ms,))
-    if elapsed_ms < 60000:
-        tenths = elapsed_ms // 100
-        return "%d.%d s" % (tenths // 10, tenths % 10)
-    minutes, seconds = divmod(elapsed_ms // 1000, 60)
-    return "%d min %d s" % (minutes, seconds)
-
-
-def engine_time_refused(value):
-    """True when engine_time_text refuses the value."""
-    try:
-        engine_time_text(value)
-    except ValueError:
-        return True
-    return False
-
-
-def check_engine_time():
-    """engine_time_text gives the expected text on every edge value and refuses a float, a negative and a bool.
-    Returns the number of edge values."""
-    for elapsed_ms, text in ENGINE_TIME_CASES:
-        got = engine_time_text(elapsed_ms)
-        if got != text:
-            raise Fail("engine_time_text(%d) is %r, expected %r" % (elapsed_ms, got, text))
-    for bad in (59.94, -1, True):
-        if not engine_time_refused(bad):
-            raise Fail("engine_time_text accepts %r" % (bad,))
-    return len(ENGINE_TIME_CASES)
-
-
-def engine_open_steps(path):
-    """The steps that open the project and show the engine control of the Compute path page."""
-    return [{"pick": path}, {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
-            {"go": "shell.nav-compute"}, {"invoke": "compute.quality-and-engine-section"}]
-
-
-def engine_gpu_usable():
-    description = ("Compute path engine control with a usable GPU (spec 009, US2): Auto chooses the GPU, the text before "
-                   "the run names it, GPU can be chosen, and the text after the run names the GPU and the time.")
-    assumptions = [
-        "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item "
-        "is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
-        "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to "
-        "this tool: each expect checks the fixed part of the text with contains.",
-        "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s "
-        "timeout covers the shader compile (0.1 to 1 s).",
-        "contract ui-compute-path-engine.md adds no automation id for the items. The GPU item is checked by setting it: "
-        "the set must succeed and the text must then name the GPU.",
-        "after the run the text is Engine: GPU (<adapter>), <time>. The time is not known to this tool: the time rule "
-        "is checked by engine_time_text, not by this scenario.",
-        "Engine requested and Engine used in the parameters of the saved result are not checked: the parameters view has "
-        "no automation id yet (open point), so no step names it.",
-    ]
-    steps = engine_open_steps(ENGINE_FIXTURE) + [
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"expect": "compute.engine-combo", "value": "Auto"},
-        {"set": "compute.engine-combo", "value": "GPU"},
-        {"expect": "compute.engine-combo", "value": "GPU"},
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"expect_enabled": "compute.start-computation-button"},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"expect": "compute.engine-text", "contains": "), ", "timeout_ms": 10000},
-    ]
-    return "compute-engine-gpu-usable", description, assumptions, [ENGINE_FIXTURE], steps
-
-
-def engine_gpu_unusable():
-    description = ("Compute path engine control with no usable GPU (spec 009, US2): Auto falls back to the CPU and the text "
-                   "gives the reason, CPU can be chosen with its exact text, and the run goes on the CPU.")
-    assumptions = [
-        "the scenario key gpu_report is unusable: before the first step the test runner replaces the report of "
-        "loomora_path_gpu_info that the page reads by an unusable one, whatever the machine has. This is a test-only seam of "
-        "the runner, the product code reads no test flag.",
-        "the GPU item is disabled, with the reason of the report as its tooltip and as the text under the control. The "
-        "tooltip sits on the item and no step reads a combo item, so only the text is checked (open point).",
-        "the reason is the report's reason, one line. Its text is not known to this tool: the expect reads the fixed part "
-        "Engine: CPU. with contains.",
-        "after a run on the CPU chosen by hand the text is Engine: CPU, <time>. No reason follows, because CPU was not "
-        "chosen by Auto. The time is checked by engine_time_text, not by this scenario.",
-    ]
-    steps = engine_open_steps(ENGINE_FIXTURE) + [
-        {"expect": "compute.engine-combo", "value": "Auto"},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
-        {"expect_enabled": "compute.start-computation-button"},
-        {"set": "compute.engine-combo", "value": "CPU"},
-        {"expect": "compute.engine-combo", "value": "CPU"},
-        {"expect": "compute.engine-text", "value": "Engine: CPU."},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
-    ]
-    return "compute-engine-gpu-unusable", description, assumptions, [ENGINE_FIXTURE], steps
-
-
-def engine_auto_cpu():
-    description = ("Compute path engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before "
-                   "the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and "
-                   "the reason.")
-    assumptions = [
-        "the scenario key gpu_report is unusable, as in compute-engine-gpu-unusable: the test runner replaces the report "
-        "that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
-        "the key double_env sets LOOMORA_TEST_GPU_REPORT to unusable on the test-double build (tools/run_ui_tests.py): the "
-        "library finds no Direct3D 12 (path/gpu/gpu_runtime.cpp, test double only), so its Auto choice is the CPU with the "
-        "reason of its report, whatever the machine has. The page and the library see the same state.",
-        "the reason is the report's reason and is not known to this tool: each expect reads the fixed "
-        "part of the text with contains.",
-        "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, "
-        "the time by engine_time_text, the reason is not checked.",
-    ]
-    steps = engine_open_steps(ENGINE_FIXTURE) + [
-        {"expect": "compute.engine-combo", "value": "Auto"},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
-    ]
-    return "compute-engine-auto-cpu", description, assumptions, [ENGINE_FIXTURE], steps
-
-
-def engine_forced_gpu_refused():
-    description = ("Compute path engine control with GPU forced on a project that the GPU does not fit (spec 009, "
-                   "contracts/ui-compute-path-engine.md, Failure at Start): the refusal shows under the engine control, "
-                   "Start stays enabled, and CPU runs.")
-    assumptions = [
-        "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (single buffer "
-        "limit, data-model.md) and not the capability.",
-        "the key double_env sets LOOMORA_TEST_GPU_MEMORY_BYTES to 9500000000 on the test-double build: a GPU request is "
-        "checked and created with that memory (PathComputationSession.AvailableFor), so the job takes the standard level "
-        "whatever the host has. The standard level of this project needs 9,150,254,848 bytes (Job::estimate_bytes), so "
-        "9.5 GB is above it. Without the key the host's free memory decides the level: with less than 9.15 GB, the job runs "
-        "at a lower level that the GPU fits. The CPU run keeps the memory of the host.",
-        "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
-        "a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
-        "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
-        "the fixture saves no compute_path, so the page opens with the composition Test chosen by default (the only one). The "
-        "step that chooses Test again with compute.composition-combo changes nothing, and the step that follows waits for "
-        "Start computation to be enabled (the page validates its inputs 200 ms after a change).",
-        "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
-        "in compute.engine-text, the live region under the control.",
-    ]
-    steps = engine_open_steps(ENGINE_REFUSED_FIXTURE) + [
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"set": "compute.composition-combo", "value": "Test"},
-        {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
-        {"set": "compute.engine-combo", "value": "GPU"},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.engine-text", "contains": "engine: ", "timeout_ms": 10000},
-        {"expect_enabled": "compute.start-computation-button"},
-        {"set": "compute.engine-combo", "value": "CPU"},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
-    ]
-    return "compute-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
-
-
-# The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
-UNUSABLE_GPU_SCENARIOS = ("compute-engine-gpu-unusable", "compute-engine-auto-cpu")
-# The environment of the test-double build for the engine scenarios whose library side needs a fixed state.
-ENGINE_DOUBLE_ENV = {"compute-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
-                     "compute-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
-
-
-def gen_compute_engine():
-    """The four engine scenarios of spec 009, as {file name: (file count, text)}."""
-    out = {}
-    for name, description, assumptions, files, steps in (engine_gpu_usable(), engine_gpu_unusable(),
-                                                         engine_auto_cpu(), engine_forced_gpu_refused()):
-        gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
-        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
-                                                          ENGINE_DOUBLE_ENV.get(name)))
-    return out
 
 
 # ---- the Support, Images and String scenarios (spec 014, T012) -------------------------------------
@@ -2174,6 +1979,639 @@ def gen_nails():
     return out
 
 
+# ---- the engine time rule of spec 009 (the engine line of the String Run and Parameters, see string-engine-*.json) ----
+def engine_time_text(elapsed_ms):
+    """The time after a run: seconds with one decimal below one minute ("59.9 s"), else minutes and seconds
+    ("1 min 1 s"). Digits past the shown ones are cut, not rounded. Raises ValueError unless elapsed_ms is a
+    whole, non-negative number of milliseconds."""
+    if type(elapsed_ms) is not int or elapsed_ms < 0:
+        raise ValueError("elapsed_ms must be a whole number of milliseconds, not %r" % (elapsed_ms,))
+    if elapsed_ms < 60000:
+        tenths = elapsed_ms // 100
+        return "%d.%d s" % (tenths // 10, tenths % 10)
+    minutes, seconds = divmod(elapsed_ms // 1000, 60)
+    return "%d min %d s" % (minutes, seconds)
+
+
+def engine_time_refused(value):
+    """True when engine_time_text refuses the value."""
+    try:
+        engine_time_text(value)
+    except ValueError:
+        return True
+    return False
+
+
+def check_engine_time():
+    """engine_time_text gives the expected text on every edge value and refuses a float, a negative and a bool.
+    Returns the number of edge values."""
+    for elapsed_ms, text in ENGINE_TIME_CASES:
+        got = engine_time_text(elapsed_ms)
+        if got != text:
+            raise Fail("engine_time_text(%d) is %r, expected %r" % (elapsed_ms, got, text))
+    for bad in (59.94, -1, True):
+        if not engine_time_refused(bad):
+            raise Fail("engine_time_text accepts %r" % (bad,))
+    return len(ENGINE_TIME_CASES)
+
+
+# ---- the String scenarios (spec 014, T012): the String tab with its Data, Parameters and Run sub-tabs ---------------
+# They replace the Compute path scenarios (compute-*.json, deleted) and the engine scenarios of spec 009
+# (compute-engine-*.json, deleted). The engine line (GPU or CPU) is on the Parameters sub-tab of the String tab.
+# The ids that the scenarios name are those of contracts/ui.md, section 4, and of tests/ui/automation-ids.md (String section).
+# string.progress-phase, string.progress-reason and string.path-strings are the renamed ids of the Compute path page
+# (its progress phase, its reason and the name of its stage). They are not in contracts/ui.md yet (open point).
+ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
+                     "string-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
+# The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
+UNUSABLE_GPU_SCENARIOS = ("string-engine-gpu-unusable", "string-engine-auto-cpu")
+def string_open_steps(path, name):
+    """The steps that open the project at path and select the String name on the String list (contracts/ui.md, section 4)."""
+    return open_steps(path) + [{"go": "shell.nav-string"}, {"set": "string.string-list", "value": name},
+                               {"expect": "string.name-box", "value": name, "timeout_ms": 10000}]
+
+
+def string_engine_steps(path):
+    """The steps that open the String PATH_STRING of the project at path and its Quality and engine section on Parameters."""
+    return string_open_steps(path, PATH_STRING) + [{"go": "string.tab-parameters"},
+                                                   {"invoke": "string.quality-and-engine-section"}]
+
+
+def string_engine_gpu_usable():
+    description = ("String tab engine control with a usable GPU (spec 009, US2, on the Parameters sub-tab of spec 014): Auto "
+                   "chooses the GPU, the text before the run names it, GPU can be chosen, and the text after the run names the GPU "
+                   "and the time.")
+    assumptions = [
+        "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item "
+        "is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
+        "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to "
+        "this tool: each expect checks the fixed part of the text with contains.",
+        "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s "
+        "timeout covers the shader compile (0.1 to 1 s).",
+        "the String PATH_STRING of the fixture path-reference.loomora is selected on the String list, then its Parameters "
+        "sub-tab opens the Quality and engine section (string.quality-and-engine-section, collapsed by default), which holds "
+        "the engine control (string.engine-combo) and its line (string.engine-text). Start is on the Run sub-tab.",
+        "the GPU item is checked by setting it: the set must succeed and the text must then name the GPU.",
+        "after the run the text is Engine: GPU (<adapter>), <time>. The time is not known to this tool: the time rule "
+        "is checked by engine_time_text, not by this scenario.",
+        "Engine requested and Engine used in the parameters of the saved result are not checked: the parameters view has "
+        "no automation id yet (open point), so no step names it.",
+    ]
+    steps = string_engine_steps(ENGINE_FIXTURE) + [
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "string.engine-combo", "value": "Auto"},
+        {"set": "string.engine-combo", "value": "GPU"},
+        {"expect": "string.engine-combo", "value": "GPU"},
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "string.engine-text", "contains": "), ", "timeout_ms": 10000},
+    ]
+    return "string-engine-gpu-usable", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def string_engine_gpu_unusable():
+    description = ("String tab engine control with no usable GPU (spec 009, US2, on the Parameters sub-tab of spec 014): Auto "
+                   "falls back to the CPU and the text gives the reason, CPU can be chosen with its exact text, and the run goes "
+                   "on the CPU.")
+    assumptions = [
+        "the scenario key gpu_report is unusable: before the first step the test runner replaces the report of "
+        "loomora_path_gpu_info that the page reads by an unusable one, whatever the machine has. This is a test-only seam of "
+        "the runner, the product code reads no test flag.",
+        "the GPU item is disabled, with the reason of the report as its tooltip and as the text under the control. The "
+        "tooltip sits on the item and no step reads a combo item, so only the text is checked (open point).",
+        "the reason is the report's reason, one line. Its text is not known to this tool: the expect reads the fixed part "
+        "Engine: CPU. with contains.",
+        "after a run on the CPU chosen by hand the text is Engine: CPU, <time>. No reason follows, because CPU was not "
+        "chosen by Auto. The time is checked by engine_time_text, not by this scenario.",
+        "the String PATH_STRING is selected and its Quality and engine section opened, as in string-engine-gpu-usable.json.",
+    ]
+    steps = string_engine_steps(ENGINE_FIXTURE) + [
+        {"expect": "string.engine-combo", "value": "Auto"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button"},
+        {"go": "string.tab-parameters"},
+        {"set": "string.engine-combo", "value": "CPU"},
+        {"expect": "string.engine-combo", "value": "CPU"},
+        {"expect": "string.engine-text", "value": "Engine: CPU."},
+        {"go": "string.tab-run"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    ]
+    return "string-engine-gpu-unusable", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def string_engine_auto_cpu():
+    description = ("String tab engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before the run "
+                   "is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and the reason.")
+    assumptions = [
+        "the scenario key gpu_report is unusable, as in string-engine-gpu-unusable.json: the test runner replaces the report "
+        "that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
+        "the key double_env sets LOOMORA_TEST_GPU_REPORT to unusable on the test-double build (tools/run_ui_tests.py): the "
+        "library finds no Direct3D 12 (path/gpu/gpu_runtime.cpp, test double only), so its Auto choice is the CPU with the "
+        "reason of its report, whatever the machine has. The page and the library see the same state.",
+        "the reason is the report's reason and is not known to this tool: each expect reads the fixed "
+        "part of the text with contains.",
+        "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, "
+        "the time by engine_time_text, the reason is not checked.",
+    ]
+    steps = string_engine_steps(ENGINE_FIXTURE) + [
+        {"expect": "string.engine-combo", "value": "Auto"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    ]
+    return "string-engine-auto-cpu", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def string_engine_forced_gpu_refused():
+    description = ("String tab engine control with GPU forced on a String that the GPU does not fit (spec 009, "
+                   "contracts/ui-compute-path-engine.md, Failure at Start, on the Parameters sub-tab of spec 014): the refusal "
+                   "shows under the engine control, Start stays enabled, and CPU runs.")
+    assumptions = [
+        "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (single buffer "
+        "limit, data-model.md) and not the capability.",
+        "the key double_env sets LOOMORA_TEST_GPU_MEMORY_BYTES to 9500000000 on the test-double build: a GPU request is "
+        "checked and created with that memory (PathComputationSession.AvailableFor), so the job takes the standard level "
+        "whatever the host has. The standard level of this project needs 9,150,254,848 bytes (Job::estimate_bytes), so "
+        "9.5 GB is above it. Without the key the host's free memory decides the level: with less than 9.15 GB, the job runs "
+        "at a lower level that the GPU fits. The CPU run keeps the memory of the host.",
+        "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
+        "a 2320 mm support with a 0.1 mm string and the String Test (support 1, layout 1, image 1, spool 1) gives a standard "
+        "canvas of 23,200 px per side (538,240,000 px), above the 536,870,912 px that the largest GPU buffer holds (2048 MB at "
+        "4 bytes per pixel), so every usable adapter refuses it.",
+        "the String Test is selected on the String list and the page opens its Quality and engine section on Parameters. The "
+        "refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown in "
+        "string.engine-text, the live region under the control.",
+    ]
+    steps = string_engine_steps(ENGINE_REFUSED_FIXTURE) + [
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"set": "string.engine-combo", "value": "GPU"},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button", "timeout_ms": 10000},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "engine: ", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button"},
+        {"go": "string.tab-parameters"},
+        {"set": "string.engine-combo", "value": "CPU"},
+        {"go": "string.tab-run"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 180000},
+    ]
+    return "string-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
+
+
+STRING_SCENARIOS = (
+    string_engine_gpu_usable(),
+    string_engine_gpu_unusable(),
+    string_engine_auto_cpu(),
+    string_engine_forced_gpu_refused(),
+    (
+        "string-run-save-stop",
+        "String tab run (spec 006, spec 014 US3): the String Test of the path reference opens on Run, Start runs it to Finished, "
+        "Save computation keeps the result, and the Workshop lists it. A second run is stopped, kept and saved. A third run "
+        "disables the parameters and the Start button while it goes on.",
+        [
+            "tests/ui/fixtures/path-reference.loomora is the fixture of spec 006 T045 (python tools/gen_ui_scenarios.py --fixtures "
+            "--path-fixture <loomora_path_fixture> writes it, not committed): one 2D frame with one nail layout of at least 2 nails, "
+            "one image with a target of the frame's aspect ratio, exactly one spool, and the String Test on them (its support, "
+            "layout and image, so Start is enabled).",
+            "the String Test is opened on the String list. The job reads the saved project, and the page saves the String before "
+            "the run starts (Start saves the String, contracts/ui.md, section 4), so the run needs no separate save step.",
+            "the name is typed in string.result-name-box with set (text value). Save computation needs a non-empty name.",
+            "the progress phase of a finished run is Finished (string.progress-phase). The run of the fixture is short, and the 60 s "
+            "timeout covers a slow machine.",
+            "the saved result is the first result of the project (id 1), its Workshop start button name contains the name typed on "
+            "the page. The step count of the saved result is not asserted: it is checked by tools/check_path_sequence.py.",
+            "the second and third blocks set string.lines-number to 100000 so that the run lasts longer than the poll interval "
+            "before Stop is pressed. Not verified by a UI run yet (no UI run was ordered).",
+            "the stopped result of the second block is the second result of the project (id 2): its Workshop start button name "
+            "contains Path stopped. Stop keeps the lines, and the prompt Discard the unsaved computation? appears on Start: the "
+            "Keep button of the prompt keeps the stopped computation (answer Keep before the invoke, as dependents.json does).",
+            "not in this file, for lack of a runner step: the second window of T068, Save refused with zero lines, the "
+            "close-window and removal prompts, and the lower-resolution notice under limited memory (no memory simulation step).",
+            "the Compare sequential and interleaved check (string.compare-check) is disabled with its reason, as on the Compute path "
+            "page. The weaving group is not on the String tab.",
+            "open point: string.progress-phase, string.progress-reason and string.path-strings are not in contracts/ui.md yet.",
+        ],
+        [PATH_FIXTURES[0]],
+        open_steps(PATH_FIXTURES[0]) + [
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Path test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "Path test", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect_disabled": "string.compare-check", "reason": "Comparison of the weaving orders: planned"},
+            {"set": "string.lines-number", "value": 100000},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Path stopped"},
+            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "contains": "Drawing", "timeout_ms": 30000},
+            {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
+            {"invoke": "string.stop-button", "timeout_ms": 1000},
+            {"expect": "string.progress-phase", "value": "Stopped", "timeout_ms": 1000},
+            {"expect": "string.progress-reason", "value": "Stopped by you", "timeout_ms": 1000},
+            {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
+            {"answer": "Keep"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Stopped", "timeout_ms": 1000},
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result2-start-button", "contains": "Path stopped", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"go": "string.tab-parameters"},
+            {"set": "string.lines-number", "value": 100000},
+            {"go": "string.tab-run"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "contains": "Drawing", "timeout_ms": 30000},
+            {"go": "string.tab-parameters"},
+            {"expect_disabled": "string.lines-number", "reason": "A computation is running"},
+            {"expect_disabled": "string.start-nail-number", "reason": "A computation is running"},
+            {"go": "string.tab-run"},
+            {"expect_disabled": "string.result-name-box", "reason": "A computation is running"},
+            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
+            {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
+            {"invoke": "string.stop-button", "timeout_ms": 1000},
+            {"expect": "string.progress-phase", "value": "Stopped", "timeout_ms": 1000},
+        ],
+    ),
+    (
+        "string-run-unsaved",
+        "String tab run on a project saved with a compute.json that holds the image type only (no String, no compute_path): "
+        "the String is added on the String tab and saved in the project as it stands, and it selects the one support, the one "
+        "fixed nail set and the one image of the project. Its run reads what the editor holds, not the saved file, so it finishes. "
+        "The result name starts with New path when the project holds no result name.",
+        [
+            "tests/ui/fixtures/path/path-unsaved.loomora is saved with a compute.json that holds the image type of its image only, "
+            "and holds one 2D support named Circle 200, one fixed nail set named Ring with 16 nails numbered from 1 on the support, "
+            "one image named Photo (a photograph, square) and one spool named Cotton string of 0.3 mm. It is written by "
+            "tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes).",
+            "the String is added with string.add-button: the one support, the one image and the one fixed nail set of the project "
+            "are selected by the editor (contracts/ui.md, FR-019): Circle 200, Photo, Photograph and Ring are expected. Its name is "
+            "typed in string.name-box: Ring outline. The spool is chosen on the Data sub-tab (string.spool-list), as no spool is "
+            "selected by default.",
+            "Start saves the String into the editor and runs on the project as it stands: no save of the file between the String "
+            "and the run, so the file on disk still has no String.",
+            "the name box of the result shows New path: the page sets the default when the project holds no result name.",
+            "the progress phase of a finished run is Finished (string.progress-phase, an open point of contracts/ui.md). The saved "
+            "result is the first result of the project and is listed in the Workshop under its name.",
+        ],
+        [PATH_UNSAVED_FIXTURES[0]],
+        open_steps(PATH_UNSAVED_FIXTURES[0]) + [
+            {"go": "shell.nav-string"},
+            {"invoke": "string.add-button", "timeout_ms": 10000},
+            {"set": "string.name-box", "value": "Ring outline"},
+            {"expect": "string.support-combo", "value": PATH_SUPPORT, "timeout_ms": 10000},
+            {"expect": "string.fixed-set-combo", "value": PATH_LAYOUT},
+            {"expect": "string.image-combo", "value": "%s, Photograph" % PATH_IMAGE},
+            {"set": "string.spool-list", "value": "Cotton string"},
+            {"go": "string.tab-run"},
+            {"expect": "string.result-name-box", "value": "New path", "timeout_ms": 10000},
+            {"expect_enabled": "string.start-button", "timeout_ms": 10000},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "New path", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-run-vector",
+        "String tab run with a solid-shapes image (spec 010, ADR 0042): the Parameters sub-tab shows the fill pattern and hides the "
+        "photograph panel, a hatching run at 45 degrees with a step of 5 mm finishes, and the saved result is listed in the Workshop.",
+        [
+            "tests/ui/fixtures/path/solid-vector.loomora (python tools/gen_ui_scenarios.py --fixtures writes it, vector_project_bytes): "
+            "the title Solid vector, a 2D frame of 100 mm side with no exclusion zone, an image of 64 x 64 px in black and white saved "
+            "as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, and the String Test on them, "
+            "complete, so Start is enabled.",
+            "the String Test is opened on the String list. The photograph panel is hidden for a solid-shapes image: "
+            "string.algorithm-section is absent. The fill pattern section string.fill-pattern-section is shown.",
+            "the hatching parameters are string.hatch-angle-number and string.hatch-step-number, and the radio is "
+            "string.hatching-radio: all of them are in tests/ui/automation-ids.md (String section).",
+            "the job is a vector run, so the lines follow the motif: the backend checks it, not this scenario. Not verified by a "
+            "UI run yet.",
+        ],
+        [VECTOR_FIXTURES[0]],
+        open_steps(VECTOR_FIXTURES[0]) + [
+            {"expect": "project.title-box", "value": VECTOR_TITLE, "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"expect": "string.name-box", "value": PATH_STRING, "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"expect_absent": "string.algorithm-section"},
+            {"set": "string.hatching-radio", "value": True},
+            {"expect": "string.hatching-radio", "value": True},
+            {"set": "string.hatch-angle-number", "value": 45},
+            {"expect": "string.hatch-angle-number", "value": 45},
+            {"set": "string.hatch-step-number", "value": 5},
+            {"expect": "string.hatch-step-number", "value": 5},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Vector test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "Vector test", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-preview-viewer",
+        "String tab preview (spec 006, FR-010): a tap on the drawing of the path, once the run is finished, opens the path viewer at "
+        "the computation size, 90 % of the window and centred. A tap at the corner of the stage, outside the image, does nothing. "
+        "The close button hides the viewer.",
+        [
+            "tests/ui/fixtures/path-reference.loomora is the fixture of the String run scenario: its canvas is 2500 by 2500 px "
+            "(500 mm / 0.2 mm), and the centre of the stage is the centre of the image at the base view.",
+            "the viewer is string.path-viewer, an overlay of the shell window, hidden before the first tap and after the close "
+            "button. Its size and position are not checked: the runner has no step that reads a bounding rectangle yet.",
+            "the drawing is the image string.path-viewer-image, whose name reads Path drawing at computation size, W x H px. The "
+            "tap is the tap verb on string.path-stage: the centre of the stage is on the image, the corner (fractions 0.03 and "
+            "0.03 with the at field) is outside it, so the corner tap does nothing, with the viewer shown or not.",
+            "the lower and higher levels (2 px: 5000 by 5000 px, 0.5 px: 1250 by 1250 px) are not covered: each needs its own run.",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Viewer test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"expect_absent": "string.path-viewer"},
+            {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+            {"expect_absent": "string.path-viewer"},
+            {"tap": "string.path-stage", "timeout_ms": 10000},
+            {"expect": "string.path-viewer", "timeout_ms": 10000},
+            {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+            {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+            {"expect": "string.path-viewer", "timeout_ms": 10000},
+            {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
+            {"expect_absent": "string.path-viewer"},
+        ],
+    ),
+    (
+        "string-preview-result-view",
+        "String tab preview, result view (spec 006): the normal view shows the support fill as the background with the strings "
+        "drawn over it and no image. A click on the drawing opens the path viewer, and its close button returns to the normal view "
+        "with the same strings.",
+        [
+            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished "
+            "run holds 500 lines, and the canvas is 2500 by 2500 px.",
+            "the support fill is imgedit.support-fill, a Path of the job stage (id not in tests/ui/automation-ids.md yet, open "
+            "point). Its colour is not checked: the page gives the support background in a later change.",
+            "the image is imgedit.preview-image, inside the Image border, collapsed in the normal view: expect_absent expects "
+            "the runner not to find it there.",
+            "the strings are string.path-strings, read through their name (lines shown N), as in string-preview-layer.json.",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-parameters"},
+            {"set": "string.lines-number", "value": 500},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Result view"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "imgedit.support-fill", "contains": "Support fill", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect_absent": "imgedit.preview-image"},
+            {"expect_absent": "string.path-viewer"},
+            {"tap": "string.path-stage", "timeout_ms": 10000},
+            {"expect": "string.path-viewer", "timeout_ms": 10000},
+            {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+            {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
+            {"expect_absent": "string.path-viewer"},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect_absent": "imgedit.preview-image"},
+        ],
+    ),
+    (
+        "string-preview-layer",
+        "String tab preview, layer slider (spec 006, FR-025): the Layer slider of the Run sub-tab draws the first N lines of the "
+        "job, and 0 shows none. The stage gives the slider's value to its strings (JobStage.SetStringLines), so every value of the "
+        "slider changes the drawn lines.",
+        [
+            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json. The page asks for 500 lines "
+            "(string.lines-number, on Parameters), a count the run reaches: with the fixture's 3000 lines it stops at its maximum "
+            "length of 300 m, after 893 lines, and the slider's maximum is the number of lines of the path.",
+            "the number of strings is read from the stage's name (string.path-strings reads lines shown N, an open point of "
+            "contracts/ui.md). Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
+            "range, which string.layer-text does not show here.",
+            "the run is short and finishes (progress phase Finished). The 60 s timeout covers a slow machine.",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-parameters"},
+            {"set": "string.lines-number", "value": 500},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Layer test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"set": "string.layer-slider", "value": 250},
+            {"expect": "string.path-strings", "contains": "lines shown 250", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 2},
+            {"expect": "string.path-strings", "contains": "lines shown 2", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 1},
+            {"expect": "string.path-strings", "contains": "lines shown 1", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 7},
+            {"expect": "string.path-strings", "contains": "lines shown 7", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 0},
+            {"expect": "string.path-strings", "contains": "lines shown 0", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-preview-colour",
+        "String tab preview, colour (spec 006): the strings of the job are drawn in the colour of its spool and with the opacity of "
+        "that spool. The fixture's one spool is Black 0.2 mm, colour #101010, opacity 0.6. The scenario sets the opacity to 0.5 on "
+        "Parameters before the run, so the strings are drawn in #101010 at 0.5.",
+        [
+            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: its spool is Black 0.2 mm, colour #101010, "
+            "opacity 0.6, the only spool of the project and the spool of the job (the String Test uses it).",
+            "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved "
+            "like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog "
+            "is asked.",
+            "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. "
+            "The name must be read by the runner (open point, as in string-preview-layer.json).",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-parameters"},
+            {"expect": "string.opacity-number", "value": 0.6, "timeout_ms": 10000},
+            {"set": "string.opacity-number", "value": 0.5},
+            {"set": "string.lines-number", "value": 500},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Colour test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-defaults",
+        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora holds no maximum string length, "
+        "so its Parameters show the length of its first spool (200 m) from the core. A value the person sets (50 m) is kept after "
+        "the tab and the page are left and opened again.",
+        [
+            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
+            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with no line count and "
+            "no maximum length, and three spools Spool 1, Spool 2 and Spool 3 of 0.3 mm and 200 m.",
+            "the maximum length default is the length of the first spool of the String, in metres (loomora_jobs_string_defaults, "
+            "contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
+            "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm.",
+            "the value 50 is saved by the page when it is set, so the project holds max_length_m and the default does not apply "
+            "when the page is opened again.",
+        ],
+        [REFGEN_BASIC],
+        open_steps(REFGEN_BASIC) + [
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"expect": "string.name-box", "value": BASIC_STRING, "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.string-diameter-text", "value": "Spool 1: 0.3 mm", "timeout_ms": 10000},
+            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
+            {"set": "string.maximum-string-length-number", "value": 50},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.maximum-string-length-number", "value": 50, "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-opacity",
+        "String tab spool opacity (spec 006, spec 014 FR-024): the opacity of a spool is edited on the Parameters sub-tab of the "
+        "String (string.opacity-number, from 0.001 to 1). A valid value is saved in that spool at once, after the dependents "
+        "dialog when a result uses the spool. A value of 0.0005 is refused with its message, and the spool keeps 0.5.",
+        [
+            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): three spools "
+            "Spool 1, Spool 2 and Spool 3, one result Portrait on circle that uses Spool 1, and the String Test that uses Spool 1.",
+            "the opacity field shows the opacity of the first spool of the String, the spool of the String, and is shown only while a "
+            "spool is chosen.",
+            "a changed opacity is a change that the result Portrait on circle depends on: the write asks through the dependents "
+            "dialog (dependents.results-list), and the step confirms it.",
+            "a refused value is not written: the page's problem text (string.problem-text) shows its message after the next save "
+            "of the page, the Run sub-tab, when the result name is set.",
+        ],
+        [REFGEN_BASIC],
+        open_steps(REFGEN_BASIC) + [
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"set": "string.opacity-number", "value": 0.5},
+            {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+            {"invoke": "dependents.confirm-button"},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.opacity-number", "value": 0.5, "timeout_ms": 10000},
+            {"set": "string.opacity-number", "value": 0.0005},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Opacity test"},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.problem-text", "contains": "Opacity: must be from 0.001 to 1.", "timeout_ms": 10000},
+            {"expect": "string.opacity-number", "value": 0.0005, "timeout_ms": 10000},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.opacity-number", "value": 0.5, "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-quality-and-engine",
+        "String tab Quality and engine section (spec 009, spec 014 FR-024): the string diameter is not typed, a read-only line "
+        "gives the diameter of each chosen spool, and the section has no contrast and no transparency box. The resolution and "
+        "engine controls stay.",
+        [
+            "tests/ui/fixtures/path/path-unsaved.loomora holds one spool, Cotton string, of 0.3 mm, and one image named Photo, and no "
+            "String. A new String is added on the String tab, and its spool is chosen on the Data sub-tab (string.spool-list).",
+            "the Quality and engine section is collapsed by default: invoke on its id opens it.",
+            "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control "
+            "string.resolution-combo: the absence is then not a page that did not load.",
+            "string.contrast-number is absent: tests/ui/automation-ids.md lists it, but the Compute path page had no such box "
+            "(open point for the next run of T012).",
+            "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it.",
+        ],
+        [PATH_UNSAVED_FIXTURES[0]],
+        open_steps(PATH_UNSAVED_FIXTURES[0]) + [
+            {"go": "shell.nav-string"},
+            {"invoke": "string.add-button", "timeout_ms": 10000},
+            {"set": "string.spool-list", "value": "Cotton string"},
+            {"go": "string.tab-parameters"},
+            {"invoke": "string.quality-and-engine-section"},
+            {"expect_enabled": "string.resolution-combo", "timeout_ms": 10000},
+            {"expect": "string.string-diameter-text", "value": "Cotton string: 0.3 mm", "timeout_ms": 10000},
+            {"expect_absent": "string.string-diameter-number"},
+            {"expect_absent": "string.contrast-number"},
+            {"expect_absent": "string.transparency-number"},
+        ],
+    ),
+    (
+        "string-anchored-run",
+        "String tab run with anchored nails (spec 014, FR-025, FR-028): the String Shapes on circle has the image Shapes, which has "
+        "anchored rules (a maximum of 300 nails) and no fixed nail set on its support. Its run places anchored nails, and the Run "
+        "sub-tab shows the number placed over the maximum once the placement ends.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "the image Shapes is a black centred square of half its side on white (nails_image, black): the Edge fill finds its "
+            "edges, so the placement places nails along them, inside the support Circle 200 (400 mm). At least 2 nails are "
+            "needed (FR-030).",
+            "the anchored count is string.anchored-count-text, Anchored nails placed: <n> of 300 (NAILS_ANCHORED), shown once the "
+            "placement ends. "
+            "The number placed is not known to this tool: the expect checks the fixed part with contains.",
+            "the run is not longer than the 60 s timeout on the Windows 10 reference machine (SC-009 is measured by the core "
+            "benchmark, not here).",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": "Shapes on circle"},
+            {"expect": "string.name-box", "value": "Shapes on circle", "timeout_ms": 10000},
+            {"expect": "string.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "string.image-combo", "value": NAILS_SOLID_ENTRY},
+            {"expect_disabled": "string.fixed-set-combo"},
+            {"go": "string.tab-run"},
+            {"expect_enabled": "string.start-button", "timeout_ms": 10000},
+            {"set": "string.result-name-box", "value": "Anchored test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            {"expect": "string.progress-phase", "value": "Finished", "timeout_ms": 60000},
+            {"expect": "string.anchored-count-text", "contains": "of %d" % NAILS_ANCHORED["max_nails"], "timeout_ms": 10000},
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "Anchored test", "timeout_ms": 10000},
+        ],
+    ),
+)
+
+
+def gen_string():
+    """The String scenarios (spec 014) and the engine scenarios of spec 009 on the String tab, as {file name: (file count, text)}."""
+    out = {}
+    for name, description, assumptions, files, steps in STRING_SCENARIOS:
+        gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
+                                                          ENGINE_DOUBLE_ENV.get(name)))
+    return out
+
+
 # ---- the Positioning page (spec 013, T015) ----------------------------------------------------------
 POSITIONING_FIXTURE = "matrix/matrix.loomora"   # the field matrix project: its layout typical has nails with labels
 POSITIONING_LAYOUT = "Layout typical"           # the layout of the case typical (tools/gen_field_matrix.py)
@@ -2226,7 +2664,7 @@ def gen_positioning():
 
 # ---- the new project and the first-run flow (ProjectCommands.NewAsync, Prototype/Navigation.cs FirstRunFlow) -----------
 # The Supports page opens on its list after New project. The first support opens the Images tab on its list, the first
-# image the Spools tab on its list, and the first spool the Nails page on its list. The flow starts no add action: the
+# image the Spools tab on its list, and the first spool the String tab on its list. The flow starts no add action: the
 # scenarios press the + buttons themselves.
 FIRST_RUN_SCENARIOS = (
     (
@@ -2428,8 +2866,8 @@ def generate():
     cases = corpus_cases()
     out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
            "roundtrip-matrix.json": gen_roundtrip_matrix()}
-    out.update(gen_compute_engine())
     out.update(gen_nails())
+    out.update(gen_string())
     out.update(gen_positioning())
     out.update(gen_first_run())
     return out
@@ -2503,8 +2941,8 @@ def do_check():
     print("ok %s holds the support %s, the layout %s of %d nails, a black and white image and one %g mm spool"
           % (VECTOR_FIXTURES[0], VECTOR_SUPPORT, VECTOR_LAYOUT, check_vector_project(vector_project_bytes()), VECTOR_STRING_MM))
     side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
-    print("ok %s holds the support %s, the composition %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
-          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.composition,
+    print("ok %s holds the support %s, the String %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
+          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.string_name,
              ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
     print("ok the time rule of the engine control gives the expected text on %d edge values" % check_engine_time())
 
@@ -2614,13 +3052,13 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         print("wrote %d refgen references into %s" % (check_refgen_dir(refdir), refdir))
         basic_path = os.path.join(refdir, "basic.loomora")
         with open(basic_path, "rb") as f:
-            data = add_basic_composition(f.read())
+            data = add_basic_string(f.read())
         with open(basic_path, "wb") as f:
             f.write(data)
         with open(basic_path, "rb") as f:
-            check_basic_composition(f.read())     # read back from the file
-        print("added the composition %s to %s (complete: support, layout and image of the project)"
-              % (BASIC_COMPOSITION, REFGEN_BASIC))
+            check_basic_string(f.read())     # read back from the file
+        print("added the String %s to %s (complete: support, layout and image of the project)"
+              % (BASIC_STRING, REFGEN_BASIC))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
     if path_exe:
@@ -2632,14 +3070,14 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
                 raise Fail("%s does not write %s" % (path_exe, rel))
         print("wrote %d path reference project(s) into %s" % (len(PATH_FIXTURES), outdir))
     else:
-        print("no --path-fixture: the path-reference fixture of compute-path is not written")
+        print("no --path-fixture: the path-reference fixture of the String scenarios is not written")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="gen_ui_scenarios.py",
         description="Generator of the scenarios of tests/ui/scenarios/ (open-valid, open-invalid, roundtrip-matrix, "
-                    "compute-engine-*, nails-*, positioning-*, new-project-*, first-run-*, support-add-saves) and of the fixtures "
+                    "string-*, support-*, images-*, positioning-*, new-project-*, first-run-*, support-add-saves) and of the fixtures "
                     "they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
                     "See the module docstring.")
     parser.add_argument("--check", action="store_true", help="fail when a committed scenario differs from the generated one")
