@@ -1291,6 +1291,38 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
 
 namespace {
 
+// The message of an issue line "severity|code|kind|id|message".
+std::string message_of(const std::string &issue) {
+    std::size_t at = 0;
+    for (int i = 0; i < 4; ++i) {
+        at = issue.find('|', at);
+        if (at == std::string::npos)
+            return std::string();
+        ++at;
+    }
+    return issue.substr(at);
+}
+
+// True when an error (severity 2) of `v` has a message that begins with `field`.
+bool error_starts_with(const Validated &v, const std::string &field) {
+    for (std::size_t i = 0; i < v.issues.size(); ++i)
+        if (v.issues[i].compare(0, 2, "2|") == 0 &&
+            message_of(v.issues[i]).compare(0, field.size(), field) == 0)
+            return true;
+    return false;
+}
+
+// The number that follows the first occurrence of `key` in `json`.
+double number_after(const std::string &json, const std::string &key) {
+    const std::size_t at = json.find(key);
+    REQUIRE(at != std::string::npos);
+    return std::strtod(json.c_str() + at + key.size(), nullptr);
+}
+
+} // namespace
+
+namespace {
+
 const char kPlacement[] = "\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
                           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}}";
 const char kStringCompute[] = "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","

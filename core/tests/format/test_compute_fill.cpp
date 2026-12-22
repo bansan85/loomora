@@ -37,11 +37,16 @@ const char kAdjustments[] =
     "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
 
 // An edge fill and a motif fill. Both read the image, so both have their seed (ADR 0044).
+// The rules also hold the spacing and the diameter of the nails (data-model.md, Anchored rules:
+// required).
 const char kEdgeFill[] =
-    "{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+    "{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\",\"min_distance_mm\":5,"
+    "\"nail_diameter_mm\":2,"
     "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}";
 const char kMotifFill[] =
-    "{\"placement\":\"motif\",\"max_nails\":200,\"seed\":\"fedcba9876543210\","
+    "{\"placement\":\"motif\",\"max_nails\":200,\"seed\":\"fedcba9876543210\",\"min_distance_mm\":"
+    "5,"
+    "\"nail_diameter_mm\":2,"
     "\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}}";
 
 // The members of the String and of the layout that a fill must not hold (section H).
