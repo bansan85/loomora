@@ -58,7 +58,7 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-The nails scenarios (nails-*.json, spec 012, NAILS_SCENARIOS), the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
+The Support, Images and String scenarios (spec 014, NAILS_SCENARIOS), the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
 reference of the time rule of the Compute path page (seconds with one decimal below one minute, else minutes and seconds):
 the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
 
@@ -96,9 +96,6 @@ CURRENT_TITLE = "Reference"
 # The fixtures of errors/ (open-errors.json): both are the basic reference; the
 # first is locked by the scenario, the second gets the read-only attribute at generation time.
 ERROR_FIXTURES = ("errors/locked.loomora", "errors/readonly.loomora")
-# The folder that the save of nails-nailing-area-plan-pdf targets. The runner creates it in the work directory with the creation
-# of files denied for the test account (deny_write_folders of the scenario, UiTestFiles.DenyWriteFolders).
-DENY_WRITE_FOLDERS = ("errors/readonly-folder",)
 
 # The fixtures of matrix/ (export-profiles.json): the files of tools/gen_field_matrix.py --build.
 MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
@@ -140,17 +137,17 @@ NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
 NAILS_IMAGE_PX = 32                   # both images are grey squares of this size
 NAILS_IMAGE_TYPES = {1: "photograph", 2: "solid_shapes"}
-# The compositions of compute.json, as (name, frame, layout, image).
-NAILS_COMPOSITIONS = (("Portrait rectangle", 1, 1, 1), ("Shapes rectangle", 1, 1, 2), ("Portrait circle", 1, 2, 1))
-# The accessible names of the dropdown entries that the scenarios choose (contracts/nails-page.md, section 4).
-NAILS_NEW_NAILING_AREA = "New nailing area"
-NAILS_NAILING_AREA_1_ENTRY = "Nailing area 1, used by 2 compositions"
-NAILS_NAILING_AREA_2_ENTRY = "Nailing area 2, used by 1 composition"
-NAILS_NO_IMAGE = "No image"
+# The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set.
+NAILS_STRINGS = (("Portrait rectangle", 1, 1, 1), ("Portrait circle", 1, 2, 1), ("Shapes on circle", 2, None, 2))
+# The anchored rules of the solid-shapes image 2 (contracts/compute-json.md, section 1).
+NAILS_ANCHORED = OrderedDict([("placement", "edge"), ("max_nails", 300), ("seed", "0123456789abcdef"),
+                              ("min_distance_mm", 5), ("nail_diameter_mm", 2),
+                              ("edge", OrderedDict([("detector", "canny"), ("low_threshold", 50), ("high_threshold", 150)]))])
+# The one spool of the nails project, chosen by every String.
+NAILS_SPOOL = OrderedDict([("id", 1), ("name", "Spool 1"), ("color", "#336699"), ("opacity", 0.5), ("diameter_mm", 0.3),
+                           ("available_length_mm", 200000)])
 NAILS_IMAGE_ENTRY = "Portrait, Photograph"
 NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
-# The shape a new nailing area takes by default: the Nailing area dropdown shows it while the nailing area is new (NailsPage.ShowNailingAreaBoxes).
-NAILS_NEW_NAILING_AREA_SHAPE = "Rectangle"
 
 # The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
@@ -1134,15 +1131,29 @@ def nails_layout(frame, layout, name, points):
                 doc=OrderedDict([("id", layout), ("name", name), ("frame", frame), ("nail_count", len(nails))]))
 
 
+def string_record(name, frame, layout, image):
+    """A String of compute.json (contracts/compute-json.md, section 1.1): the support `frame`, the layout `layout` (None when
+    the support has no fixed nail set), the image `image` placed whole at the centre, and the spool NAILS_SPOOL."""
+    rec = OrderedDict([("name", name), ("frame", frame)])
+    if layout is not None:
+        rec["layout"] = layout
+    rec["image"] = image
+    rec["placement"] = OrderedDict([("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
+                                    ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0), ("height", 1.0)]))])
+    rec["spools"] = [NAILS_SPOOL["id"]]
+    return rec
+
+
 def nails_project_bytes():
-    """nails/nails-project.loomora, the project of the nails-* scenarios (quickstart, prerequisites): the support
-    NAILS_SUPPORT_A (frame 1, a square of NAILS_SUPPORT_MM mm) with the stored nailing areas NAILS_NAILING_AREA_RECT (layout 1, 4 nails)
-    and NAILS_NAILING_AREA_CIRCLE (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no
-    nailing area, the images NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes), and the compositions of
-    NAILS_COMPOSITIONS in compute.json. No spool and no result. Built with the entries of the field matrix
+    """nails/nails-project.loomora, the project of the scenarios of spec 014: the support NAILS_SUPPORT_A (frame 1, a square of
+    NAILS_SUPPORT_MM mm) with the fixed nail sets NAILS_NAILING_AREA_RECT (layout 1, 4 nails) and NAILS_NAILING_AREA_CIRCLE
+    (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no fixed nail set, the images
+    NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes, with the anchored rules NAILS_ANCHORED), the Strings of NAILS_STRINGS
+    on the spool NAILS_SPOOL, all in compute.json. No result. Built with the entries of the field matrix
     (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
+    model.spools = [NAILS_SPOOL]
     model.images = [nails_image(1, NAILS_IMAGE), nails_image(2, NAILS_SOLID)]
     rect_layout = nails_layout(1, 1, NAILS_NAILING_AREA_RECT, NAILS_RECT_NAILS_MM)
     circle_layout = nails_layout(1, 2, NAILS_NAILING_AREA_CIRCLE, nails_circle_points())
@@ -1161,13 +1172,14 @@ def nails_project_bytes():
                               ("exclusions", []), ("surface", "plane")])),
     ]
     setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
+    images = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
+                         for k, t in sorted(NAILS_IMAGE_TYPES.items()))
+    images["2"]["anchored"] = NAILS_ANCHORED
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
-                        ("layouts", OrderedDict([("1", setting), ("2", setting)]))])
-    jobs["compositions"] = OrderedDict((str(k), composition(name, frame, layout, image))
-                                       for k, (name, frame, layout, image) in enumerate(NAILS_COMPOSITIONS, 1))
-    jobs["next_composition_id"] = len(NAILS_COMPOSITIONS) + 1   # greater than every key of compositions (data-model.md, rule 2)
-    jobs["images"] = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
-                                 for k, t in sorted(NAILS_IMAGE_TYPES.items()))
+                        ("layouts", OrderedDict([("1", setting), ("2", setting)])), ("images", images)])
+    jobs["strings"] = OrderedDict((str(k), string_record(name, frame, layout, image))
+                                  for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1))
+    jobs["next_string_id"] = len(NAILS_STRINGS) + 1   # greater than every key of strings (contracts/compute-json.md, 1.1)
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = NAILS_TITLE
     buf = io.BytesIO()
@@ -1177,9 +1189,9 @@ def nails_project_bytes():
 
 def check_nails_project(data):
     """nails/nails-project.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the counts
-    of the manifest, the two supports (no nailing area on the second), the two images, the nails of the two nailing areas (their points,
-    at least the minimum distance apart), the layout settings and the compositions of compute.json. Returns the number of
-    nails of the two nailing areas."""
+    of the manifest, the two supports (no fixed nail set on the second), the two images and the anchored rules of the solid one,
+    the nails of the two fixed nail sets (their points, at least the minimum distance apart), the layout settings, the spool and
+    the Strings of compute.json. Returns the number of nails of the two fixed nail sets."""
     label = NAILS_FIXTURES[0]
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -1189,7 +1201,7 @@ def check_nails_project(data):
         def j(name):
             return json.loads(z.read(name).decode("utf-8"))
         man = j("manifest.json")
-        want = {"frames": 2, "layouts": 2, "images": 2, "spools": 0, "results": 0}
+        want = {"frames": 2, "layouts": 2, "images": 2, "spools": 1, "results": 0}
         if man["title"] != NAILS_TITLE or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
         frames = [j("frames/%d/frame.json" % k) for k in (1, 2)]
@@ -1212,20 +1224,27 @@ def check_nails_project(data):
                 raise Fail("%s: the nails of %s are not the expected ones" % (label, name))
             if min(math.hypot(a[0] - b[0], a[1] - b[1]) for i, a in enumerate(pts) for b in pts[i + 1:]) < NAILS_MIN_DISTANCE_MM:
                 raise Fail("%s: two nails of %s are closer than %d mm" % (label, name, NAILS_MIN_DISTANCE_MM))
+        if [s["id"] for s in j("spools.json")["spools"]] != [NAILS_SPOOL["id"]]:
+            raise Fail("%s: the spools are not the one spool %r" % (label, NAILS_SPOOL["id"]))
         jobs = j("compute.json")
         setting = {"min_distance_mm": NAILS_MIN_DISTANCE_MM, "nail_diameter_mm": NAILS_NAIL_DIAMETER_MM}
         if jobs["layouts"] != {"1": setting, "2": setting}:
             raise Fail("%s: the layout settings of compute.json are %r" % (label, jobs["layouts"]))
-        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
-        want_compositions = {str(k): tuple(row) for k, row in enumerate(NAILS_COMPOSITIONS, 1)}
-        if found != want_compositions or jobs["next_composition_id"] != len(NAILS_COMPOSITIONS) + 1:
-            raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
+        if "compositions" in jobs or "next_composition_id" in jobs:
+            raise Fail("%s: compute.json still holds compositions" % label)
+        found = {k: (s["name"], s["frame"], s.get("layout"), s["image"], tuple(s["spools"])) for k, s in jobs["strings"].items()}
+        want_strings = {str(k): tuple(row) + ((NAILS_SPOOL["id"],),) for k, row in enumerate(NAILS_STRINGS, 1)}
+        if found != want_strings or jobs["next_string_id"] != len(NAILS_STRINGS) + 1:
+            raise Fail("%s: the Strings are %r, next_string_id %r" % (label, found, jobs["next_string_id"]))
         images = [j("images/%d/image.json" % k) for k in (1, 2)]
         if ([p["name"] for p in images] != [NAILS_IMAGE, NAILS_SOLID]
                 or any(p["width_px"] != NAILS_IMAGE_PX or p["height_px"] != NAILS_IMAGE_PX for p in images)):
             raise Fail("%s: the images are %r" % (label, [p["name"] for p in images]))
-        if jobs["images"] != {str(k): {"adjustments": {"type": t}} for k, t in NAILS_IMAGE_TYPES.items()}:
-            raise Fail("%s: the image types are %r" % (label, jobs["images"]))
+        if jobs["images"]["2"].get("anchored") != NAILS_ANCHORED or "anchored" in jobs["images"]["1"]:
+            raise Fail("%s: the anchored rules of the images are %r" % (label, jobs["images"]))
+        types = {k: v["adjustments"]["type"] for k, v in jobs["images"].items()}
+        if types != {str(k): t for k, t in NAILS_IMAGE_TYPES.items()}:
+            raise Fail("%s: the image types are %r" % (label, types))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(expected[1]) + len(expected[2])
@@ -1582,18 +1601,15 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None,
-                   deny_write_folders=None):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
     double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
-    deny_write_folders (a list of work-relative folders) adds the key that the runner creates with writing denied."""
+    """
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
     if gpu_report is not None:
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     if double_env is not None:
         lines.append('  "double_env": %s,' % json.dumps(double_env))
-    if deny_write_folders is not None:
-        lines.append('  "deny_write_folders": %s,' % json.dumps(deny_write_folders))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -1930,629 +1946,231 @@ def gen_compute_engine():
     return out
 
 
-# ---- the Nails page scenarios (spec 012, US1 to US7) ----------------------------------------
+# ---- the Support, Images and String scenarios (spec 014, T012) -------------------------------------
 # name, description, assumptions (the expected results), files and steps of each scenario: dumps_scenario writes them.
-# The fields of the shape panel that the Nailing area tab shows for a new nailing area (ShapeConfigPanel, which keeps its
-# shape. ids): the sizes and the details of the Supports page. Each shape shows the fields listed for it, and no other.
-NAILS_PANEL_FIELDS = ("shape.diameter-number", "shape.side-number", "shape.width-number", "shape.height-number",
-                      "shape.corner-number", "shape.sides-number", "shape.points-number", "shape.inner-number",
-                      "shape.petals-number", "shape.petal-width-number", "shape.crescent-number", "shape.offset-number",
-                      "shape.exponent-number")
-NAILS_SHAPE_FIELDS = (("Circle", ("shape.diameter-number",)),
-                      ("Ellipse", ("shape.width-number", "shape.height-number")),
-                      ("Rectangle", ("shape.width-number", "shape.height-number", "shape.corner-number")),
-                      ("Square", ("shape.side-number", "shape.corner-number")),
-                      ("Regular polygon", ("shape.diameter-number", "shape.sides-number")),
-                      ("Heart", ("shape.width-number", "shape.height-number")),
-                      ("Drop", ("shape.width-number", "shape.height-number", "shape.exponent-number")),
-                      ("Star", ("shape.diameter-number", "shape.points-number", "shape.inner-number")),
-                      ("Clover", ("shape.width-number", "shape.height-number", "shape.petals-number", "shape.petal-width-number")),
-                      ("Crescent moon", ("shape.diameter-number", "shape.crescent-number", "shape.offset-number")))
-NAILS_NOTE_STORED_NAILING_AREA = ("Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
-                          "Its shape and size are read only.")
-NAILS_MESSAGE_USED = "The name is already used in the project."
+# The row menus of the lists are named by the id of the item: supports.support<N>-actions-button, images.image<N>-actions-button.
+NAILS_IMPORTED_IMAGE = 3    # the id that "+" gives the image it imports into NAILS_PATH (the project holds the images 1 and 2)
+NAILS_IMAGE_FILE = IMAGE_FIXTURES[0]
+NAILS_SETUP_ASSUMPTION = ("fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "
+                          "committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing "
+                          "area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, "
+                          "id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle "
+                          "and Shapes on circle, and one spool")
 
 
-def nails_open(path=NAILS_PATH):
-    """Opens the project at path, goes to the Nails page and starts a new composition, which opens on the Source tab."""
-    return open_steps(path) + [{"go": "shell.nav-nails"}, {"invoke": "nails.add-button", "timeout_ms": 10000}]
+def edit_support(n):
+    """Opens the editor of the support of id n from its row menu."""
+    return [{"invoke": "supports.support%d-actions-button" % n, "timeout_ms": 10000}, {"invoke": "supports.edit-menu-item"}]
 
 
-def nails_next(count):
-    return [{"invoke": "nails.next-button"} for _ in range(count)]
+def edit_image(n):
+    """Opens the editor of the image of id n from its row menu."""
+    return [{"invoke": "images.image%d-actions-button" % n, "timeout_ms": 10000}, {"invoke": "images.edit-menu-item"}]
 
 
-def nails_back(count):
-    return [{"invoke": "nails.back-button"} for _ in range(count)]
+def import_image_steps():
+    """Goes to the Images list and imports NAILS_IMAGE_FILE with "+": the editor opens on Anchored nails."""
+    return [{"go": "shell.nav-images"}, {"pick": NAILS_IMAGE_FILE},
+            {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000}]
 
-
-
-# The nail plan is exported from the Nail positioning page, from the nails stored in a layout: the field matrix project has a
-# layout with no nail (Layout min) and one with nails (Layout typical, as in positioning-template-labels).
-NAILS_PLAN_PROJECT = MATRIX_FIXTURES[0]
-NAILS_PLAN_NO_NAILS = "Layout min"
-NAILS_PLAN_LAYOUT = "Layout typical"
 
 NAILS_SCENARIOS = (
     (
-        "nails-tabs",
-        "US5 of spec 012, FR-001 and FR-002: the three tabs in their order (Source, Image, Nailing area), Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the nailing area outline is drawn on every tab. "
-        "Nothing is saved: the file keeps its bytes.",
+        "support-fixed-nails-tabs",
+        "US1 of spec 014, FR-003, FR-004 and FR-008: the support editor opens on Shape, the Fixed nails sub-tab lists the fixed nail "
+        "sets of the support, and a stored set is read only. Nothing is saved: the file keeps its bytes.",
         [
-            "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored nailing areas Nailing area 1 (rectangle of 4 nails, used by 2 compositions) and Nailing area 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no nailing area, the images Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
-            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-image and nails.tab-nailing-area, in this order. A new composition opens on Source, with Image enabled and Nailing area disabled",
-            "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
-            "FR-002: the stage is shown on every tab. The nailing area outline is drawn on every tab, Source included, and the nails of the nailing area on the tabs after Source. The nailing area dropdown (nails.nailing-area-combo) is on the Nailing area tab, not on Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
-            "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options boxes of the Nailing area tab)",
-            "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
-            "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "FR-003: the sub-tabs are supports.tab-shape and supports.tab-fixed-nails, in this order, and Shape holds the name box "
+            "(supports.name-box)",
+            "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and Rename "
+            "and Delete stay available",
+            "expect_file same-bytes: no value is changed and nothing is saved",
         ],
         [NAILS_PATH],
-        nails_open() + [
-            {"expect_enabled": "nails.tab-source", "timeout_ms": 10000},
-            {"expect_enabled": "nails.tab-image"},
-            {"expect_disabled": "nails.tab-nailing-area"},
-            {"expect_absent": "nails.nailing-area-combo"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"expect_absent": "nails.image-type-text"},
-            {"expect_disabled": "nails.back-button"},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.tab-nailing-area"},
-            {"expect_absent": "nails.nailing-area-combo"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.nailing-area-combo"},
-            {"expect_enabled": "nails.fill-combo"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"expect_disabled": "nails.next-button"},
-            {"invoke": "nails.back-button"},
-            {"invoke": "nails.back-button"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect": "nails.count-number", "value": 500},
-            {"go": "nails.tab-source"},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
-            {"expect_enabled": "nails.add-button"},
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
+            {"expect_enabled": "supports.tab-shape", "timeout_ms": 10000},
+            {"expect_enabled": "supports.tab-fixed-nails"},
+            {"expect_enabled": "supports.name-box"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_enabled": "supports.fixed-set-list"},
+            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_RECT},
+            {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_RECT},
+            {"expect_disabled": "supports.fixed-area-combo"},
+            {"expect_enabled": "supports.fixed-rename-button"},
+            {"expect_enabled": "supports.fixed-delete-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
-        "nails-source-dropdowns",
-        "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, with the support entries shown without a count, the Nailing area dropdown of the Nailing area tab, the nailing areas of each support "
-        "with their number of compositions, the reset of the nailing area when the support changes, and the image entries. "
-        "Nothing is saved: the file keeps its bytes.",
+        "images-plus-import",
+        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Anchored nails with no fill chosen. Leaving that editor "
+        "is refused while no choice is made, and Remove image on Source removes the new image and closes the editor.",
         [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows its thumbnail and its name, with no count of nailing areas. The runner does not read the entries of a combo box, so the owner checks the thumbnails (quickstart 1)",
-            "FR-003 and FR-006: with two supports and two images, a new composition selects neither, so the Image dropdown starts on No image. The one support and one image case is nails-source-single-choice",
-            "quickstart 1 and FR-004: the Nailing area dropdown of Square 50 lists New nailing area first, then Nailing area 1 and Nailing area 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Nailing area 1, used by 2 compositions\" and \"Nailing area 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
-            "FR-005 and quickstart 1: choosing Support B resets the nailing area to a new nailing area shown as Rectangle, and the Nailing area dropdown lists New nailing area, the separator and the shapes, with no stored nailing area (its entries are checked by the owner)",
-            "FR-006 and quickstart 1: the Image dropdown lists No image first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
+            "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
+            "FR-010: the editor opens with images.anchored-fill-combo enabled and no fill chosen. Back (images.back-to-the-images-button) "
+            "is refused, so the editor stays open on Anchored nails",
+            "FR-010: Remove image on Source (images.remove-image-button) removes the new image and shows the list again, which has no "
+            "row %d" % NAILS_IMPORTED_IMAGE,
+            "expect_file same-bytes: the import and the removal save nothing",
         ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
-            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA},
-            {"go": "nails.tab-source"},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"go": "nails.tab-source"},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"go": "nails.tab-source"},
-            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-            {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
-            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
+        [NAILS_PATH, NAILS_IMAGE_FILE],
+        open_steps(NAILS_PATH) + import_image_steps() + [
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.anchored-fill-combo"},
+            {"go": "images.tab-source"},
+            {"invoke": "images.remove-image-button"},
+            {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_absent": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
-        "nails-source-single-choice",
-        "FR-003 and FR-006 of spec 012, the composition rule: when the project has exactly one support and one image, a new composition "
-        "selects both on the Source tab, so no choice is needed. Nothing is saved: the file keeps its bytes.",
+        "images-anchored-rules",
+        "US2 of spec 014, FR-013 to FR-015: an Edge fill chosen on a new image fills its maximum with the default 500, an empty maximum "
+        "keeps the editor open, and a valid maximum is kept with the image on Back. No nail is placed on this sub-tab.",
         [
-            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title Living room, "
-            "the one support Square 50 (frame 1), the one image Portrait (a photograph) and the composition Test",
-            "FR-003: a new composition selects the only support, so the Support dropdown (nails.support-combo) shows Square 50",
-            "FR-006: a new composition selects the only image, so the Image dropdown (nails.image-combo) shows Portrait, Photograph",
-            "the owner checks the entries of both dropdowns (the thumbnails and the names): the runner does not read the entries of a combo box",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
+            "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
+            "FR-015: choosing Edge fills images.anchored-max-number with 500",
+            "US2 AS6: an empty maximum refuses Back, so the editor stays open with the maximum enabled",
+            "FR-013: the rules saved on Back come back when the image is edited again: Edge and a maximum of 300",
+            "expect_file same-bytes: Back changes the project in memory only, the file keeps its bytes",
         ],
-        [REFGEN_BASIC],
-        nails_open(REFGEN_BASIC) + [
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
-            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect_file": REFGEN_BASIC, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-nailing-area-shapes",
-        "US2 of spec 012, FR-007 and FR-008: the Nailing area dropdown of a new nailing area lists the shapes of the support picker after its separator, and each "
-        "shape shows the size fields it takes (FR-008, the shape panel of the Supports page). The nails inside the outline (FR-009) are checked by the core tests, not by "
-        "this scenario. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 2 and FR-007: a new nailing area on Square 50 takes one of the eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. The scenario chooses the eleven shapes it can choose, by their accessible names. The order and the thumbnails are checked by the owner",
-            "FR-007 and quickstart 2: CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version. The runner cannot choose a disabled entry, so the owner checks it",
-            "FR-008 and FR-008a: the shape panel of the Supports page (shape. ids) shows the size fields and the details of the shape, as NAILS_SHAPE_FIELDS lists them: Circle a diameter, Square a side, Regular polygon, Star and Crescent moon a diameter with their details, the others a width and a height with their details. The nailing area offset x and y (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) stay enabled for each shape",
-            "FR-009: the core accepts a nailing area of each of the eleven shapes, and the nails of a nailing area lie inside its outline. The core tests (T002) cover it, not this scenario",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"invoke": "nails.next-button"},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.nailing-area-combo"},
-            {"expect_enabled": "nails.nailing-area-offset-x-number"},
-            {"expect_enabled": "nails.nailing-area-offset-y-number"},
-        ] + [step for shape, fields in NAILS_SHAPE_FIELDS for step in (
-            [{"set": "nails.nailing-area-combo", "value": shape}, {"expect": "nails.nailing-area-combo", "value": shape}]
-            + [{"expect_enabled": field} if field in fields else {"expect_absent": field} for field in NAILS_PANEL_FIELDS]
-        )] + [
+        [NAILS_PATH, NAILS_IMAGE_FILE],
+        open_steps(NAILS_PATH) + import_image_steps() + [
+            {"set": "images.anchored-fill-combo", "value": "Edge"},
+            {"expect": "images.anchored-max-number", "value": 500},
+            {"set": "images.anchored-max-number", "value": ""},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.anchored-max-number"},
+            {"set": "images.anchored-max-number", "value": 300},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
+        ] + edit_image(NAILS_IMPORTED_IMAGE) + [
+            {"go": "images.tab-anchored"},
+            {"expect": "images.anchored-fill-combo", "value": "Edge"},
+            {"expect": "images.anchored-max-number", "value": 300},
+            {"invoke": "images.back-to-the-images-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
-        "nails-nailing-area-parameters",
-        "FR-008a of spec 012: a new nailing area takes the parameters of its shape, as the shape panel of the Supports page shows them "
-        "(the shape. ids): the petals of a clover, the exponent m of a drop, the points and the inner radius of a star, the crescent and "
-        "the offset of a crescent moon. A value out of range stops Generate. Nothing is saved: the file keeps its bytes.",
+        "images-customisation",
+        "US4 of spec 014, FR-011 and FR-012: the Customisation sub-tab of an image holds its orientation and tone groups. Rotate left "
+        "reads -90 degrees, a tone change is shown, and Reset all edits restores the rotation and the tones to their defaults.",
         [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "FR-008a: the panel of the Nailing area tab is the shape panel of the Supports page, with its shape box hidden (the Nailing area dropdown chooses the shape). Its defaults are those of a new support: 3 petals, the petal width empty (the default petal shape), exponent m 1, 5 points, inner radius 50 %, crescent 80 % and offset 50 %",
-            "the values typed in a shape stay when the shape changes, as the sizes did before (a new nailing area starts on the defaults only when it is started again)",
-            "FR-008a and the shape rules: a width of 0 mm is out of range, so the page does not run Generate (nails.generate-button is disabled) and the shape problem is shown; a width of 200 mm enables it again",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "FR-011: Rotate left (images.rotate-left-button) gives a rotation of -90 degrees (images.rotation-slider)",
+            "FR-011: Reset all edits (images.reset-edits-button) restores the rotation and the brightness to 0",
+            "expect_file same-bytes: no edit is saved",
         ],
         [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-        ] + nails_next(2) + [
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"set": "nails.nailing-area-combo", "value": "Clover"},
-            {"expect": "shape.petals-number", "value": 3},
-            {"set": "shape.petals-number", "value": 5},
-            {"expect": "shape.petals-number", "value": 5},
-            {"expect_enabled": "shape.petal-width-number"},
-            {"set": "nails.nailing-area-combo", "value": "Drop"},
-            {"expect": "shape.exponent-number", "value": 1},
-            {"set": "shape.exponent-number", "value": 2},
-            {"expect": "shape.exponent-number", "value": 2},
-            {"set": "nails.nailing-area-combo", "value": "Star"},
-            {"expect": "shape.points-number", "value": 5},
-            {"expect": "shape.inner-number", "value": 50},
-            {"set": "nails.nailing-area-combo", "value": "Crescent moon"},
-            {"expect": "shape.crescent-number", "value": 80},
-            {"expect": "shape.offset-number", "value": 50},
-            {"set": "nails.nailing-area-combo", "value": "Clover"},
-            {"expect": "shape.petals-number", "value": 5},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"expect_enabled": "nails.generate-button"},
-            {"set": "shape.width-number", "value": 0},
-            {"expect_disabled": "nails.generate-button"},
-            {"set": "shape.width-number", "value": 200},
-            {"expect_enabled": "nails.generate-button"},
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-images"}] + edit_image(2) + [
+            {"go": "images.tab-customisation"},
+            {"expect_enabled": "images.orientation-section", "timeout_ms": 10000},
+            {"invoke": "images.rotate-left-button"},
+            {"expect": "images.rotation-slider", "value": -90},
+            {"set": "images.brightness-slider", "value": 20},
+            {"expect": "images.brightness-slider", "value": 20},
+            {"invoke": "images.reset-edits-button"},
+            {"expect": "images.rotation-slider", "value": 0},
+            {"expect": "images.brightness-slider", "value": 0},
+            {"go": "images.tab-source"},
+            {"expect_enabled": "images.edit-name-box"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
-        "nails-image-edits",
-        "US3 of spec 012, FR-011 to FR-017: the Image controls disabled while No image is chosen, the orientation, rotation, size "
-        "and adjustment controls, and Reset all edits. The image on the stage follows each control, which the "
-        "owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
+        "string-exclusive-source",
+        "US3 of spec 014, FR-019, FR-020 and FR-026: a String on a support with fixed nail sets takes one of them, and a String on a "
+        "support with no fixed nail set takes the anchored nails of its image, and its Start button is enabled.",
         [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 3 and FR-017: with No image, every image control of the Image tab is disabled (the controls listed by the scenario)",
-            "the expanders of the Image tab (Position and size, Orientation, Tone and Filters) are collapsed by default, and opening one closes the others: the scenario opens a group right before the checks of its controls, and checks that the controls of the group closed by it are absent (expect_absent, after a short wait, as the collapse takes a moment). An invoke flips an expander (UiTest/Peers.cs), so it is never invoked on the open group. Reset all edits is outside the groups, so it needs no invoke",
-            "FR-012 and quickstart 3: Rotate left turns the image 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
-            "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
-            "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 100, default 0\" and Threshold \"0 to 255\", off until its check (nails.threshold-check) is on, the slider then sets the value. Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
-            "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the image on the stage (owner check)",
-            "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "US3 AS2: Portrait circle takes the support Square 50 with its fixed nail set Nailing area 2, and Shapes on circle takes "
+            "Circle 200 with the image Shapes, which has anchored nails",
+            "FR-020: on Shapes on circle the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty, because Circle 200 "
+            "has no fixed nail set",
+            "FR-026: on Shapes on circle, Start (string.start-button) is enabled on the Run sub-tab",
+            "expect_file same-bytes: no String is saved by these steps",
         ],
         [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
-        ] + nails_next(1) + [
-            # The groups are closed at first. Opening one closes the group open before it, so each group is opened before its checks.
-            {"invoke": "nails.image-position-section"},
-            {"expect_disabled": "nails.image-x-number"},
-            {"expect_disabled": "nails.image-y-number"},
-            {"expect_disabled": "nails.size-slider"},
-            {"invoke": "nails.image-orientation-section"},
-            {"wait": 500},
-            {"expect_absent": "nails.image-x-number", "timeout_ms": 1000},
-            {"expect_disabled": "nails.rotate-left-button"},
-            {"expect_disabled": "nails.rotate-right-button"},
-            {"expect_disabled": "nails.mirror-horizontal-toggle"},
-            {"expect_disabled": "nails.mirror-vertical-toggle"},
-            {"expect_disabled": "nails.rotation-slider"},
-            {"invoke": "nails.image-tone-section"},
-            {"wait": 500},
-            {"expect_absent": "nails.rotate-left-button", "timeout_ms": 1000},
-            {"expect_disabled": "nails.brightness-slider"},
-            {"expect_disabled": "nails.contrast-slider"},
-            {"expect_disabled": "nails.gamma-slider"},
-            {"invoke": "nails.image-filters-section"},
-            {"wait": 500},
-            {"expect_absent": "nails.brightness-slider", "timeout_ms": 1000},
-            {"expect_disabled": "nails.blur-slider"},
-            {"expect_disabled": "nails.threshold-check"},
-            {"expect_disabled": "nails.threshold-slider"},
-            {"expect_disabled": "nails.grayscale-check"},
-            {"expect_disabled": "nails.invert-check"},
-            {"expect_disabled": "nails.reset-edits-button"},
-        ] + nails_back(1) + [
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-        ] + nails_next(1) + [
-            {"invoke": "nails.image-orientation-section"},
-            {"expect_enabled": "nails.rotate-left-button", "timeout_ms": 10000},
-            {"invoke": "nails.rotate-left-button"},
-            {"expect": "nails.rotation-slider", "value": -90},
-            {"invoke": "nails.rotate-right-button"},
-            {"expect": "nails.rotation-slider", "value": 0},
-            {"set": "nails.rotation-slider", "value": 45},
-            {"expect": "nails.rotation-slider", "value": 45},
-            {"invoke": "nails.image-position-section"},
-            {"set": "nails.size-slider", "value": 150},
-            {"expect": "nails.size-slider", "value": 150},
-            {"invoke": "nails.image-tone-section"},
-            {"set": "nails.brightness-slider", "value": 50},
-            {"expect": "nails.brightness-slider", "value": 50},
-            {"set": "nails.contrast-slider", "value": -20},
-            {"expect": "nails.contrast-slider", "value": -20},
-            {"set": "nails.gamma-slider", "value": 1.5},
-            {"expect": "nails.gamma-slider", "value": 1.5},
-            {"invoke": "nails.image-filters-section"},
-            {"set": "nails.blur-slider", "value": 2},
-            {"expect": "nails.blur-slider", "value": 2},
-            {"expect": "nails.threshold-check", "value": False},
-            {"expect_disabled": "nails.threshold-slider"},
-            {"set": "nails.threshold-check", "value": True},
-            {"expect": "nails.threshold-check", "value": True},
-            {"set": "nails.threshold-slider", "value": 128},
-            {"expect": "nails.threshold-slider", "value": 128},
-            {"set": "nails.grayscale-check", "value": True},
-            {"expect": "nails.grayscale-check", "value": True},
-            {"set": "nails.invert-check", "value": True},
-            {"expect": "nails.invert-check", "value": True},
-            {"invoke": "nails.image-orientation-section"},
-            {"set": "nails.mirror-horizontal-toggle", "value": True},
-            {"expect": "nails.mirror-horizontal-toggle", "value": True},
-            {"invoke": "nails.image-position-section"},
-            {"set": "nails.image-x-number", "value": 5},
-            {"expect": "nails.image-x-number", "value": 5},
-            {"set": "nails.image-y-number", "value": -3},
-            {"expect": "nails.image-y-number", "value": -3},
-            {"invoke": "nails.reset-edits-button"},
-            {"expect": "nails.image-x-number", "value": 0},
-            {"expect": "nails.image-y-number", "value": 0},
-            {"expect": "nails.size-slider", "value": 100},
-            {"invoke": "nails.image-orientation-section"},
-            {"expect": "nails.rotation-slider", "value": 0},
-            {"expect": "nails.mirror-horizontal-toggle", "value": False},
-            {"invoke": "nails.image-tone-section"},
-            {"expect": "nails.brightness-slider", "value": 0},
-            {"expect": "nails.contrast-slider", "value": 0},
-            {"expect": "nails.gamma-slider", "value": 1},
-            {"invoke": "nails.image-filters-section"},
-            {"expect": "nails.blur-slider", "value": 0},
-            {"expect": "nails.threshold-check", "value": False},
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-string"}] + [
+            {"expect_enabled": "string.add-button", "timeout_ms": 10000},
+            {"set": "string.string-list", "value": "Portrait circle"},
+            {"expect": "string.name-box", "value": "Portrait circle", "timeout_ms": 10000},
+            {"expect": "string.support-combo", "value": NAILS_SUPPORT_A},
+            {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
+            {"expect_enabled": "string.image-combo"},
+            {"set": "string.string-list", "value": "Shapes on circle"},
+            {"expect": "string.name-box", "value": "Shapes on circle"},
+            {"expect": "string.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "string.image-combo", "value": NAILS_SOLID_ENTRY},
+            {"expect_disabled": "string.fixed-set-combo"},
+            {"go": "string.tab-run"},
+            {"expect_enabled": "string.start-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
-        "nails-fill-dropdown",
-        "US4 of spec 012, FR-018 to FR-020: the Fill dropdown and its sub-options, and the fall back to Outline with its notice "
-        "when an image change makes the chosen fill unavailable. Nothing is saved: the file keeps its bytes.",
+        "support-delete-confirmation",
+        "FR-043 of spec 014: removing a support asks first. Cancel deletes nothing, and Remove all deletes the support with the items "
+        "that depend on it.",
         [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 4 and FR-018: the six fills are Outline, Grid, Edge, Density, Motif and Grid following the contours, each with a thumbnail and its name. With a photograph, Motif and Grid following the contours are disabled, each with the reason \"Needs solid shapes\" as its help text. The runner does not read the entries of a combo box, so the owner checks the disabled entries and their reasons",
-            "FR-019 and quickstart 4: with solid shapes, Motif is chosen. When the image becomes Portrait (Photograph), the fill becomes Outline and the notice reads \"Fill set to Outline. Motif needs solid shapes.\" (nails.refusal-text, shown beside the Image dropdown)",
-            "FR-020: Density shows its method (nails.density-radio: Blue noise, Voronoi halftoning, Poisson disk sampling). Motif shows its pattern (nails.motif-radio: Hatching, Triangulation) and its step (nails.motif-step-number). Grid following the contours shows the grid spacing (nails.grid-spacing-number)",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "the support Square 50 is used by the Strings Portrait rectangle and Portrait circle, and owns the fixed nail sets Nailing "
+            "area 1 and Nailing area 2: the dependents dialog lists them by name",
+            "Cancel (dependents.cancel-button) leaves the support in the list",
+            "Remove all (dependents.confirm-button) removes the support, its row is gone and Circle 200 stays",
+            "expect_file same-bytes: the removal is not saved",
         ],
         [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect_absent": "nails.image-type-text"},
-        ] + nails_next(2) + [
-            {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},
-            {"set": "nails.fill-combo", "value": "Outline"},
-            {"expect": "nails.fill-combo", "value": "Outline"},
-        ] + nails_back(2) + [
-            {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-        ] + nails_next(2) + [
-            {"set": "nails.fill-combo", "value": "Density"},
-            {"expect_enabled": "nails.density-radio"},
-            {"set": "nails.density-poisson-radio", "value": True},
-            {"expect": "nails.density-poisson-radio", "value": True},
-            {"set": "nails.fill-combo", "value": "Grid following the contours"},
-            {"expect_enabled": "nails.grid-spacing-number"},
-            {"set": "nails.fill-combo", "value": "Motif"},
-            {"expect": "nails.fill-combo", "value": "Motif"},
-            {"expect_enabled": "nails.motif-radio"},
-            {"set": "nails.motif-hatching-radio", "value": True},
-            {"expect": "nails.motif-hatching-radio", "value": True},
-            {"set": "nails.motif-step-number", "value": 5},
-            {"expect": "nails.motif-step-number", "value": 5},
-        ] + nails_back(2) + [
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect": "nails.refusal-text", "contains": "Fill set to Outline. Motif needs solid shapes.", "timeout_ms": 10000},
-        ] + nails_next(2) + [
-            {"expect": "nails.fill-combo", "value": "Outline"},
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + [
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"answer": "Cancel"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect_enabled": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button"},
+            {"answer": "Remove all"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect_absent": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"expect_enabled": "supports.support2-actions-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
-    ),
-    (
-        "nails-stored-nailing-area",
-        "US6 of spec 012, FR-010: a stored nailing area is read only on the Nailing area tab, and its note names the nailing area and the compositions "
-        "that use it. Nothing is saved: the file keeps its bytes.",
+    ),    (
+        "images-plus-choice-saved-later",
+        "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
+        "without a save, and the import shows no notice. Its choice made, the editor closes and the image is listed. Nothing is "
+        "saved: the file keeps its bytes.",
         [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 6 and FR-010: Nailing area 1 of Square 50 is picked on the Nailing area tab, and its entry reads \"Nailing area 1, used by 2 compositions\" (nails-source-dropdowns)",
-            "quickstart 6 and FR-010: on the Nailing area tab, the width and the height (shape.width-number, shape.height-number) and the offset (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) of the stored nailing area are disabled, with the shape panel that shows its values. No size or detail control is editable. A shape chosen in the Nailing area dropdown starts a new nailing area",
-            "quickstart 6: the note (nails.nailing-area-note-text) names Nailing area 1 and its two compositions. Its full text is \"" + NAILS_NOTE_STORED_NAILING_AREA + "\"",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "
+            "the id %d" % NAILS_IMPORTED_IMAGE,
+            "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
+            "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor",
+            "expect_file same-bytes: the import and the choice save nothing, so the project keeps its bytes",
         ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-note-text", "contains": NAILS_NOTE_STORED_NAILING_AREA, "timeout_ms": 10000},
-            {"expect_disabled": "shape.width-number"},
-            {"expect_disabled": "shape.height-number"},
-            {"expect_disabled": "nails.nailing-area-offset-x-number"},
-            {"expect_disabled": "nails.nailing-area-offset-y-number"},
+        [NAILS_PATH, NAILS_IMAGE_FILE],
+        open_steps(NAILS_PATH) + [{"expect_absent": "shell.notice-bar"}] + import_image_steps() + [
+            {"expect_absent": "shell.notice-bar"},
+            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-name-rename-delete",
-        "US7 of spec 012, FR-022 to FR-024: the name is required before Generate saves the composition, a name that another composition of the project "
-        "uses is refused with the message of FR-023, a saved composition is renamed and deleted from its editor, and a change "
-        "after Generate stays enabled and saves the composition again. This scenario saves the picked copy of the project, and validates it after each save.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 7 and FR-022: Generate with an empty name is refused and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
-            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Generate is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
-            "FR-023: the new name Portrait study is saved, and expect_file validate checks the saved project with the backend",
-            "FR-022: the name (nails.name-box) is typed on the Source tab, and Generate, Rename and Delete are on the Nailing area tab",
-            "FR-024: a saved composition is opened from the list (nails.composition-list), and its editor has Rename (nails.rename-button) and Delete (nails.delete-button). A rename to the name of another composition is refused with the same message. After a rename, the list shows the new name",
-            "FR-023: a change of a value after Generate (the number of nails, nails.count-number) keeps Generate enabled, the Save button being removed",
-            "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
-            "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-image and nails.tab-nailing-area)",
-            "Nailing area 2 (circle, used by 1 composition) is the nailing area of the new composition, so Generate uses a stored nailing area and no new nailing area is created",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
-            {"go": "nails.tab-source"},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"set": "nails.name-box", "value": ""},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.fill-combo", "value": "Outline"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.refusal-text", "contains": "missing", "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"set": "nails.name-box", "value": "Portrait rectangle"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"set": "nails.name-box", "value": "Portrait study"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect_file": NAILS_PATH, "check": "validate"},
-            {"go": "nails.tab-source"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect": "nails.composition-list", "contains": "Portrait study", "timeout_ms": 10000},
-            {"set": "nails.composition-list", "value": "Portrait study"},
-            {"set": "nails.name-box", "value": "Shapes rectangle"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.rename-button", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"set": "nails.name-box", "value": "Portrait renamed"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.rename-button", "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect": "nails.composition-list", "contains": "Portrait renamed", "timeout_ms": 10000},
-            {"set": "nails.composition-list", "value": "Portrait renamed"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.count-number", "value": 600},
-            {"expect_enabled": "nails.generate-button"},
-            {"invoke": "nails.delete-button", "timeout_ms": 10000},
-            {"expect": "nails.composition-list", "contains": "Shapes rectangle", "timeout_ms": 10000},
-            {"expect_file": NAILS_PATH, "check": "validate"},
-        ],
-    ),
-    (
-        "nails-build-new-nailing-area",
-        "SC-001 of spec 012: a composition with a new nailing area, an image, a fill and generated nails is built by visiting each "
-        "tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "Circle 200 has no stored nailing area, so the Nailing area dropdown of the Nailing area tab lists New nailing area, the separator and the shapes, and shows the new nailing area as Rectangle, its default shape (FR-005, FR-004)",
-            "FR-007 and FR-008: the new nailing area takes the shape Circle, and the diameter is its only size field (shape.diameter-number)",
-            "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate runs on the Nailing area tab",
-            "Generate saves the composition before it runs (there is no Save button): the name (nails.name-box, on the Source tab) is set before Generate, and the composition is listed once the page is left (nails.composition-list)",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"set": "nails.name-box", "value": "Circle fresh"},
-        ] + nails_next(2) + [
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"expect_absent": "nails.nailing-area-note-text"},
-            {"set": "nails.nailing-area-combo", "value": "Circle"},
-            {"expect": "nails.nailing-area-combo", "value": "Circle"},
-            {"expect_enabled": "shape.diameter-number"},
-            {"set": "nails.fill-combo", "value": "Outline"},
-            {"expect": "nails.fill-combo", "value": "Outline"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.back-to-the-nails-button", "timeout_ms": 10000},
-            {"expect": "nails.composition-list", "contains": "Circle fresh", "timeout_ms": 60000},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-saved-and-names",
-        "FR-001 and SC-005 of spec 012: a saved composition opens on the Source tab with every tab reachable at once, and each "
-        "tab names its controls for a screen reader. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
-            "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in "
-            "tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
-            "the expanders of the Image tab are opened one after the other, each before its check, so that their controls are named too (as in a11y-names). Opening one closes the others, so only the open group is checked at a time",
-            "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved",
-        ],
-        [NAILS_PATH],
-        open_steps(NAILS_PATH) + [
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Portrait rectangle", "timeout_ms": 10000},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
-            {"expect_enabled": "nails.tab-nailing-area"},
-            {"expect_enabled": "nails.tab-image"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-image"},
-            {"invoke": "nails.image-position-section"},
-            {"expect_named": "window"},
-            {"invoke": "nails.image-orientation-section"},
-            {"expect_named": "window"},
-            {"invoke": "nails.image-tone-section"},
-            {"expect_named": "window"},
-            {"invoke": "nails.image-filters-section"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-source"},
-            {"expect_named": "window"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-nailing-area-plan-pdf",
-        "US1 to US3 of spec 013, FR-003, FR-004, FR-016 to FR-018 and FR-020, on the Nail positioning page: the Export nail plan "
-        "command is disabled when the chosen layout has no nails and enabled when it has some, A4 is the default paper, a cancelled "
-        "save writes no file, a saved plan is a file, and a failed save (a read-only folder, a locked file) names the failure, keeps "
-        "the file it could not replace and is announced as an error. The project keeps its bytes.",
-        [
-            "fixture matrix/matrix.loomora (NAILS_PLAN_PROJECT), as in positioning-template-labels: its layout Layout min has no nail "
-            "(nail_count 0) and its layout Layout typical has nails. errors/locked.loomora (a copy of the basic reference, written by "
-            "python tools/gen_ui_scenarios.py --fixtures): the scenario locks the copy, so the export cannot replace it",
-            "the folder errors/readonly-folder/ is created in the work directory by the runner from deny_write_folders: the "
-            "current account is denied the creation of files in it, so the save into it is refused. The rule is removed when the "
-            "run ends",
-            "The plan is on the Nail positioning page. positioning.nail-plan-button opens its view, which holds "
-            "positioning.plan-paper-combo, positioning.export-plan-button (Export nail plan (PDF)) and "
-            "positioning.export-plan-status-text. The layout is chosen on the overview (nails-positioning-layout-combo) before the "
-            "view opens, because the overview is hidden while the view is shown",
-            "FR-003 and US1 acceptance 1: with Layout min, which has no nails, positioning.export-plan-button is disabled. A disabled "
-            "command gives its reason as help text, which the scenario does not read",
-            "US2 acceptance 3, on this page: with Layout typical, positioning.export-plan-button is enabled",
-            "FR-004: positioning.plan-paper-combo reads A4 without being touched",
-            "FR-017: the scenario picks no path (pick null) and presses the export: the save dialog is cancelled, no PDF and no "
-            "temporary file is written, and the project keeps its bytes",
-            "US1 acceptance 1: the export writes plan.pdf. expect_file without a check only passes when the file exists. The PDF "
-            "structure is not checked: no expect_file check reads a PDF, so the owner or a later checker confirms it",
-            "FR-018 and US3 acceptance 2: a failed export shows its status in positioning.export-plan-status-text, which must contain "
-            "the word \"unchanged\" (the statement of what stayed unchanged). The wording of the reason and of the next step is fixed "
-            "when the page is built, and the owner checks it",
-            "FR-018 and FR-017: a failed export is announced: positioning.export-plan-status-text is an assertive live region after a "
-            "failure and a polite one after a success (expect_live reads the live setting, not the announcement)",
-            "FR-017: the locked copy keeps its bytes after the failed export (errors/locked.loomora, same-bytes, after unlock)",
-            "FR-016: the project keeps its bytes after every export of the scenario (expect_file same-bytes at the end)",
-        ],
-        [NAILS_PLAN_PROJECT, "errors/locked.loomora"],
-        open_steps(NAILS_PLAN_PROJECT) + [
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-            {"go": "shell.nav-positioning"},
-            {"set": "nails-positioning-layout-combo", "value": NAILS_PLAN_NO_NAILS, "timeout_ms": 10000},
-            {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
-            {"expect_disabled": "positioning.export-plan-button", "timeout_ms": 10000},
-            {"invoke": "positioning.plan-back-button", "timeout_ms": 10000},
-            {"set": "nails-positioning-layout-combo", "value": NAILS_PLAN_LAYOUT, "timeout_ms": 10000},
-            {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
-            {"expect_enabled": "positioning.export-plan-button", "timeout_ms": 60000},
-            {"expect": "positioning.plan-paper-combo", "value": "A4"},
-            {"pick": None},
-            {"invoke": "positioning.export-plan-button", "timeout_ms": 10000},
-            {"expect_no_file": "*.pdf"},
-            {"expect_no_file": "*.tmp-*"},
-            {"pick": "plan.pdf"},
-            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
-            {"expect_file": "plan.pdf"},
-            {"expect_live": "positioning.export-plan-status-text", "setting": "polite"},
-            {"pick": "errors/readonly-folder/plan.pdf"},
-            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
-            {"expect_live": "positioning.export-plan-status-text", "setting": "assertive"},
-            {"expect": "positioning.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
-            {"expect_no_file": "errors/readonly-folder/*"},
-            {"lock": "errors/locked.loomora"},
-            {"pick": "errors/locked.loomora"},
-            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
-            {"expect_live": "positioning.export-plan-status-text", "setting": "assertive"},
-            {"expect": "positioning.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
-            {"unlock": "errors/locked.loomora"},
-            {"expect_file": "errors/locked.loomora", "check": "same-bytes"},
-            {"expect_file": NAILS_PLAN_PROJECT, "check": "same-bytes"},
         ],
     ),
 )
 
 
-# The folders that a Nails scenario creates in the work directory with writing denied (the deny_write_folders key).
-NAILS_DENY_WRITE = {"nails-nailing-area-plan-pdf": DENY_WRITE_FOLDERS}
-
-
 def gen_nails():
-    """The Nails page scenarios, as {file name: (file count, text)}."""
+    """The Support, Images and String scenarios (spec 014), as {file name: (file count, text)}."""
     out = {}
     for name, description, assumptions, files, steps in NAILS_SCENARIOS:
-        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps,
-                                                          deny_write_folders=NAILS_DENY_WRITE.get(name)))
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps))
     return out
 
 
@@ -2871,7 +2489,7 @@ def do_check():
     print("ok the image fields checker accepts 1 project and refuses %d kinds of bad one" % (check_image_fields_checker() - 1))
     print("ok %s holds the result %s of %d steps (zip, manifest, sequence.bin read record by record)"
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
-    print("ok %s holds the supports %s and %s, %d nails in the two nailing areas and the compositions of compute.json (zip, manifest, nails read back)"
+    print("ok %s holds the supports %s and %s, %d nails in the two nailing areas and the Strings of compute.json (zip, manifest, nails read back)"
           % (NAILS_FIXTURES[0], NAILS_SUPPORT_A, NAILS_SUPPORT_B, check_nails_project(nails_project_bytes())))
     print("ok %s holds the support %s, the layout %s of %d nails, the image %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_IMAGE))
