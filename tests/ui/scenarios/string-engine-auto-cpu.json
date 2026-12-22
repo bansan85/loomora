@@ -1,0 +1,32 @@
+{
+  "name": "string-engine-auto-cpu",
+  "description": "String tab engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and the reason.",
+  "gpu_report": "unusable",
+  "double_env": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
+  "assumptions": [
+    "the scenario key gpu_report is unusable, as in string-engine-gpu-unusable.json: the test runner replaces the report that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
+    "the key double_env sets LOOMORA_TEST_GPU_REPORT to unusable on the test-double build (tools/run_ui_tests.py): the library finds no Direct3D 12 (path/gpu/gpu_runtime.cpp, test double only), so its Auto choice is the CPU with the reason of its report, whatever the machine has. The page and the library see the same state.",
+    "the reason is the report's reason and is not known to this tool: each expect reads the fixed part of the text with contains.",
+    "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, the time by engine_time_text, the reason is not checked."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Test"},
+    {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
+    {"go": "string.tab-parameters"},
+    {"invoke": "string.quality-and-engine-section"},
+    {"expect": "string.engine-combo", "value": "Auto"},
+    {"expect": "string.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+    {"go": "string.tab-run"},
+    {"invoke": "string.start-button", "timeout_ms": 10000},
+    {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
+    {"expect_disabled": "string.stop-button"},
+    {"go": "string.tab-parameters"},
+    {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000}
+  ]
+}

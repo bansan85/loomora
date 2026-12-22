@@ -1,0 +1,37 @@
+{
+  "name": "string-run-vector",
+  "description": "String tab run with a solid-shapes image (spec 010, ADR 0042): the Parameters sub-tab shows the fill pattern and hides the photograph panel, a hatching run at 45 degrees with a step of 5 mm finishes, and the saved result is listed in the Workshop.",
+  "assumptions": [
+    "tests/ui/fixtures/path/solid-vector.loomora (python tools/gen_ui_scenarios.py --fixtures writes it, vector_project_bytes): the title Solid vector, a 2D frame of 100 mm side with no exclusion zone, an image of 64 x 64 px in black and white saved as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, and the String Test on them, complete, so Start is enabled.",
+    "the String Test is opened on the String list. The photograph panel is hidden for a solid-shapes image: string.algorithm-section is absent. The fill pattern section string.fill-pattern-section is shown.",
+    "the hatching parameters are string.hatch-angle-number and string.hatch-step-number, and the radio is string.hatching-radio: all of them are in tests/ui/automation-ids.md (String section).",
+    "the job is a vector run, so the lines follow the motif: the backend checks it, not this scenario. Not verified by a UI run yet."
+  ],
+  "files": [
+    "path/solid-vector.loomora"
+  ],
+  "steps": [
+    {"pick": "path/solid-vector.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Solid vector", "timeout_ms": 10000},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Test"},
+    {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
+    {"go": "string.tab-parameters"},
+    {"expect_absent": "string.algorithm-section"},
+    {"set": "string.hatching-radio", "value": true},
+    {"expect": "string.hatching-radio", "value": true},
+    {"set": "string.hatch-angle-number", "value": 45},
+    {"expect": "string.hatch-angle-number", "value": 45},
+    {"set": "string.hatch-step-number", "value": 5},
+    {"expect": "string.hatch-step-number", "value": 5},
+    {"go": "string.tab-run"},
+    {"set": "string.result-name-box", "value": "Vector test"},
+    {"invoke": "string.start-button", "timeout_ms": 10000},
+    {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
+    {"expect_disabled": "string.stop-button"},
+    {"invoke": "string.save-result-button", "timeout_ms": 10000},
+    {"go": "shell.nav-workshop"},
+    {"expect": "workshop.result1-start-button", "contains": "Vector test", "timeout_ms": 10000}
+  ]
+}
