@@ -1,11 +1,133 @@
-// The three library functions of loomora_project.h: loomora_format_version,
-// loomora_format_limit, loomora_uuid4_from_random.
+// The library functions of loomora_project.h: loomora_format_version, loomora_format_limit,
+// loomora_uuid4_from_random. Then the refusal of a layout on a frame that a String blocks, and the
+// nails of a result (spec 014, contracts/c-api.md sections 4 and 5).
 #include <catch2/catch.hpp>
 
 #include <cstdint>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "../../include/loomora.h"
+#include "../multi_project.hpp"
+
+namespace {
+
+using basic_project::Bytes;
+
+int32_t collect(void *user, const uint8_t *data, size_t len) {
+    Bytes *out = static_cast<Bytes *>(user);
+    out->insert(out->end(), data, data + len);
+    return 0;
+}
+
+// The archive the editor saves now.
+Bytes save_memory(loomora_editor *e) {
+    Bytes out;
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_editor_save_stream(e, basic_project::kModifiedAt, 0, collect, &out, &report) ==
+            0);
+    loomora_report_free(report);
+    return out;
+}
+
+// A saved archive opened for reading. The bytes are kept with the object.
+struct Opened {
+    Bytes bytes;
+    loomora_project *p;
+    explicit Opened(const Bytes &b) : bytes(b), p(nullptr) {
+        loomora_report *report = nullptr;
+        REQUIRE(loomora_project_open_memory(bytes.data(), bytes.size(), nullptr, nullptr, &p,
+                                            &report) == 0);
+        loomora_report_free(report);
+    }
+    ~Opened() { loomora_project_close(p); }
+    Opened(const Opened &) = delete;
+    Opened &operator=(const Opened &) = delete;
+};
+
+int32_t set_compute(loomora_editor *e, const std::string &text) {
+    return loomora_editor_set_compute(e, reinterpret_cast<const uint8_t *>(text.data()),
+                                      text.size());
+}
+
+} // namespace
+
+TEST_CASE(
+    "add_layout is refused on a frame that an anchored String blocks, and allowed once it is gone",
+    "[format][c-api][dependents]") {
+    loomora_editor *e = nullptr;
+    multi_project::Ids ids;
+    REQUIRE(multi_project::build_small(&e, &ids) == 0);
+    // A frame with no layout, used by a String whose image has anchored rules: a new layout would
+    // have no room.
+    uint32_t frame = 0;
+    REQUIRE(multi_project::add_frame_json(e, multi_project::rect_json("Empty", 300, 300), &frame) ==
+            0);
+    const std::string blocked = multi_project::compute_text(
+        multi_project::string_member(1, "Anchored", frame, 0, ids.image[2], ids.spool[0]), 2,
+        multi_project::anchored_image_member(ids.image[2]));
+    REQUIRE(set_compute(e, blocked) == 0);
+
+    const std::vector<loomora_nail> nails = multi_project::ring_2d(8, 40);
+    uint32_t layout = 0;
+    CHECK(loomora_editor_add_layout(e, frame, "{\"name\":\"Late\"}", &nails[0], nails.size(),
+                                    &layout) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(layout == 0);
+
+    REQUIRE(set_compute(e, multi_project::compute_text(std::string(), 2)) == 0);
+    CHECK(loomora_editor_add_layout(e, frame, "{\"name\":\"Late\"}", &nails[0], nails.size(),
+                                    &layout) == 0);
+    CHECK(layout != 0);
+    loomora_editor_close(e);
+}
+
+TEST_CASE("loomora_result_nail_count and loomora_result_read_nails read the stored nails of an "
+          "anchored result and the "
+          "layout nails of a layout result",
+          "[format][c-api][result-nails]") {
+    loomora_editor *e = nullptr;
+    multi_project::Ids ids;
+    REQUIRE(multi_project::build_small(&e, &ids) == 0);
+    uint32_t anchored = 0;
+    const std::vector<uint32_t> spools(ids.spool, ids.spool + 2);
+    REQUIRE(multi_project::add_anchored_result(e, "Anchored", ids.frame_a, ids.image[2], spools, 6,
+                                               100, &anchored) == 0);
+    const Opened o(save_memory(e));
+    loomora_editor_close(e);
+    const loomora_project *p = o.p;
+
+    // The layout result reads the nails of its layout.
+    const int64_t layout_count = loomora_layout_nail_count(p, ids.layout_a1);
+    REQUIRE(layout_count == static_cast<int64_t>(multi_project::kNails2D));
+    CHECK(loomora_result_nail_count(p, ids.result_a1) == layout_count);
+    std::vector<loomora_nail> layout(static_cast<std::size_t>(layout_count));
+    REQUIRE(loomora_layout_read_nails(p, ids.layout_a1, 0, layout.size(), &layout[0]) ==
+            layout_count);
+    std::vector<loomora_nail> from_result(layout.size());
+    REQUIRE(loomora_result_read_nails(p, ids.result_a1, 0, from_result.size(), &from_result[0]) ==
+            layout_count);
+    for (std::size_t i = 0; i < layout.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(from_result[i].id == layout[i].id);
+        CHECK(from_result[i].x == layout[i].x);
+        CHECK(from_result[i].y == layout[i].y);
+    }
+
+    // The anchored result reads its own six nails, ids 100 to 105, and not the nails of a layout.
+    CHECK(loomora_result_nail_count(p, anchored) == 6);
+    std::vector<loomora_nail> stored(6);
+    REQUIRE(loomora_result_read_nails(p, anchored, 0, stored.size(), &stored[0]) == 6);
+    for (std::uint32_t i = 0; i < 6; ++i)
+        CHECK(stored[i].id == 100 + i);
+    loomora_nail part[3];
+    REQUIRE(loomora_result_read_nails(p, anchored, 2, 3, part) == 3);
+    CHECK(part[0].id == 102);
+    CHECK(part[2].id == 104);
+    CHECK(loomora_result_read_nails(p, anchored, 6, 3, part) == 0); // past the end
+
+    CHECK(loomora_result_nail_count(p, 999) == LOOMORA_ERR_NOT_FOUND);
+}
 
 TEST_CASE("loomora_format_version reports 1.0 and returns 1", "[format][c-api]") {
     int32_t major = -1;
