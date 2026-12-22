@@ -202,13 +202,12 @@ bool within(const std::string &field, const std::string &prefix) {
 
 // The project a field is rewritten in. A value that a choice makes present is held only by the project that makes
 // that choice (ADR 0025 decision 6 for the placement objects; the same for the fill pattern, the algorithm and the
-// optional result name, which the typical project does not hold): the density object in "matrix-density", the mesh
-// object in "matrix-mesh", the polygonal patterns in "jobs-polygon-squares", the metaheuristic in "jobs-hatching-max",
-// the result name in "max". The edge and motif objects of an anchored image are in their own variants, and every other field (the outline included) is in the typical "matrix".
+// optional result name, which the typical project does not hold): the edge, mesh and motif objects of an anchored
+// image in "anchored-edge-typical", "anchored-mesh-typical" and "anchored-motif", the polygonal patterns in
+// "jobs-polygon-squares", the metaheuristic in "jobs-hatching-max", the result name in "max". The density object and
+// every other field (the outline included) are in the typical "matrix".
 std::string project_of(const std::string &field) {
-    if (within(field, "jobs.images.*.anchored.density"))
-        return "matrix-density";
-        if (within(field, "jobs.images.*.anchored.edge"))
+    if (within(field, "jobs.images.*.anchored.edge"))
         return "anchored-edge-typical";
     if (within(field, "jobs.images.*.anchored.motif"))
         return "anchored-motif";
@@ -247,8 +246,7 @@ void check_project(const std::string &project, const std::vector<std::string> &f
 
     for (std::size_t fi = 0; fi < fields.size(); ++fi) {
         const std::string &field = fields[fi];
-        // spec 014 removes the top-level compute_nails member: it is an unknown member now, not a field.
-        if (within(field, "jobs.compute_nails") || project_of(field) != project)
+        if (project_of(field) != project)
             continue;
         if (ig.count(field)) // set by the producer, not compared (see producer_ignore)
             continue;
@@ -355,7 +353,7 @@ TEST_CASE("field_matrix.lossy_double", "[field_matrix]") {
     const Ignore ig = producer_ignore();
     std::size_t checked = 0;
     std::vector<std::string> not_applicable;
-    for (const char *project : {"matrix", "matrix-density", "anchored-mesh-typical", "anchored-edge-typical", "anchored-motif", "jobs-polygon-squares", "jobs-hatching-max", "max"})
+    for (const char *project : {"matrix", "anchored-mesh-typical", "anchored-edge-typical", "anchored-motif", "jobs-polygon-squares", "jobs-hatching-max", "max"})
         check_project(project, fields, ig, checked, not_applicable);
     CAPTURE(checked, not_applicable.size());
     CHECK(checked > 3 * fields.size() / 2);

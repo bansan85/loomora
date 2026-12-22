@@ -341,7 +341,7 @@ TEST_CASE("field_matrix.export", "[field_matrix]") {
     Opened o(s.path);
     const Ignore ig = producer_ignore();
     const std::set<std::uint32_t> all = project_results(s.expected);
-    REQUIRE(all.size() == 12);
+    REQUIRE(all.size() == 23);
 
     SECTION("full, every item") {
         const std::string path = s.dir.file("full.loomora");
