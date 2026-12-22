@@ -32,23 +32,25 @@ internal static class StringStage
     }
 
     // Shows the image of a String on the stage with its rotation and mirrors, its adjustments and its placement. A null image
-    // clears the stage's image. The canvas is read before the image starts, so the stage never shows the whole image at zoom
-    // 100 % while the placement is on its way.
-    internal static async Task ShowImageAsync(JobStage stage, ProjectSession session, uint? image, ImageGeometry geometry,
-                                              ImageAdjustments adjustments, StringPlacement placement, Func<bool> current)
+    // clears the stage's image. Returns the canvas the placement is stored against, or null when it is not known. The canvas is
+    // read before the image starts, so the stage never shows the whole image at zoom 100 % while the placement is on its way.
+    internal static async Task<(int Width, int Height)?> ShowImageAsync(JobStage stage, ProjectSession session, uint? image,
+                                                                        ImageGeometry geometry, ImageAdjustments adjustments,
+                                                                        StringPlacement placement, Func<bool> current)
     {
         if (image == null)
         {
             stage.ClearImage();
-            return;
+            return null;
         }
         (int Width, int Height)? canvas = await CanvasOrNullAsync(session, image.Value, geometry.RotationDeg);
         if (!current())
-            return;
+            return null;
         stage.Start(null, ImageEdit.None, new ImageEditInput(null, session, image.Value));
         stage.Adjustments = ToStageAdjustments(adjustments);
         if (canvas != null)
             stage.Geometry = ToStage(geometry, placement, canvas.Value, stage.ImageBoxSize);
+        return canvas;
     }
 
     // The stored adjustments as the stage's adjustments.
