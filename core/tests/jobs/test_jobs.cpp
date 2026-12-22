@@ -1712,7 +1712,7 @@ TEST_CASE("strings: removing a layout that a String names needs the confirmation
     // With it, the layout and the String it names are removed.
     CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_LAYOUT, d.ids.layout_a1, 1) == 0);
     const Opened s(save_memory(d.e));
-    CHECK(!s.has(kCompute) || s.text(kCompute).find("\"Portrait\"") == std::string::npos);
+    CHECK((!s.has(kCompute) || s.text(kCompute).find("\"Portrait\"") == std::string::npos));
 }
 
 TEST_CASE("strings: a layout cannot be added to a frame that an anchored String uses", "[string]") {
