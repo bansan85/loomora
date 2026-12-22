@@ -538,6 +538,28 @@ void check_geometry(const Value &g, const std::string &path) {
         boolean_at(*flip, join(path, "flip_vertical"));
 }
 
+// The layouts of compute.json (ADR 0025, ADR 0033): each entry is refused here, by validate and by
+// loomora_editor_set_compute alike. Its min_distance_mm and nail_diameter_mm are required.
+void check_layouts(const Value &layouts) {
+    object_at(layouts, "layouts");
+    for (Value::ConstMemberIterator it = layouts.MemberBegin(); it != layouts.MemberEnd(); ++it) {
+        id_key(it->name, "layouts");
+        const std::string path = join("layouts", key_of(it->name));
+        object_at(it->value, path);
+        number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000, true);
+        number_in(required(it->value, "nail_diameter_mm", path), join(path, "nail_diameter_mm"), 0, 100, true);
+        // The nailing area and the number of nails the layout allows (optional; the same shape
+        // parameters as a frame).
+        if (const Value *max_nails = find(it->value, "max_nails"))
+            integer_in(*max_nails, join(path, "max_nails"), 1, 100000);
+        if (const Value *nailing_area = find(it->value, "shape")) {
+            const std::string nailing_area_path = join(path, "shape");
+            object_at(*nailing_area, nailing_area_path);
+            shape::resolve_nailing_area(*nailing_area, nailing_area_path);
+        }
+    }
+}
+
 // One image record of compute.json at `path` (images.<id>): its adjustments, its geometry and its
 // anchored rules, the rules checked against the type of the image.
 void check_image_record(const Value &record, const std::string &path) {
@@ -937,25 +959,8 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
         object_at(*network, "network");
         token_in(required(*network, "mode", "network"), "network.mode", kNetworkModes);
     }
-    if (const Value *layouts = find(doc, "layouts")) {
-        object_at(*layouts, "layouts");
-        for (Value::ConstMemberIterator it = layouts->MemberBegin(); it != layouts->MemberEnd(); ++it) {
-            id_key(it->name, "layouts");
-            const std::string path = join("layouts", key_of(it->name));
-            object_at(it->value, path);
-            number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000, true);
-            number_in(required(it->value, "nail_diameter_mm", path), join(path, "nail_diameter_mm"), 0, 100, true);
-            // The nailing area and the number of nails the layout allows (optional; the same shape
-            // parameters as a frame).
-            if (const Value *max_nails = find(it->value, "max_nails"))
-                integer_in(*max_nails, join(path, "max_nails"), 1, 100000);
-            if (const Value *nailing_area = find(it->value, "shape")) {
-                const std::string nailing_area_path = join(path, "shape");
-                object_at(*nailing_area, nailing_area_path);
-                shape::resolve_nailing_area(*nailing_area, nailing_area_path);
-            }
-        }
-    }
+    if (const Value *layouts = find(doc, "layouts"))
+        check_layouts(*layouts);
     // The images that have anchored rules (their keys are canonical ids, checked here as well).
     std::set<std::uint32_t> anchored_images;
     if (const Value *images = find(doc, "images")) {
@@ -1133,6 +1138,14 @@ bool lowers_next_string_id(const char *json, std::size_t len, std::uint64_t than
     if (m == doc.MemberEnd())
         return true; // the counter would be lost
     return !m->value.IsUint64() || m->value.GetUint64() < than;
+}
+
+void check_layouts_text(const char *json, std::size_t len) {
+    format::json::Document doc;
+    if (!parse_object(json, len, doc))
+        return;
+    if (const Value *layouts = find(doc, "layouts"))
+        check_layouts(*layouts);
 }
 
 std::vector<StringRef> strings_using(const char *json, std::size_t len, ItemKind kind,
