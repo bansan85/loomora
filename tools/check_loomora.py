@@ -101,9 +101,11 @@ SUBCODES = {
     "jobs.missing": "compute.json: required member missing", "jobs.type": "compute.json: wrong type",
     "jobs.token": "compute.json: value not in the closed list", "jobs.value": "compute.json: value out of its range or limit",
     "jobs.key": "compute.json: a key is not an item identifier", "jobs.unknown": "compute.json: unknown member",
-    "jobs.nails_not_allowed": "compute.json: an image-dependent fill has a nails member (ADR 0044)",
-    "jobs.fill_not_allowed": "compute.json: the fill is not allowed for the image type (ADR 0044)",
+    "jobs.fill_not_allowed": "compute.json: the anchored placement is not allowed for the image type (data-model.md)",
     "jobs.retired": "compute.json: a member retired by ADR 0044 (compute_nails), kept and not read",
+    "jobs.string_incomplete": "compute.json: a String without its frame, layout, image or nail source (kept, warning)",
+    "string.nail_source_conflict": "compute.json: a String whose frame has fixed nails and whose image has anchored rules",
+    "string.duplicate_name": "compute.json: two Strings have the same name",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
     "nail.axis": "axis is not a unit vector", "frame.exclusion_outside": "exclusion outside the outline",
@@ -297,6 +299,8 @@ def _mini(schema, v, path, out, root):
         _mini(sub, v, path, out, root)
     if "anyOf" in schema and not any(_valid(sub, v, path, root) for sub in schema["anyOf"]):
         out.append(("anyOf", path, "%r is not valid under any of the given schemas" % (v,)))
+    if "oneOf" in schema and sum(_valid(sub, v, path, root) for sub in schema["oneOf"]) != 1:
+        out.append(("oneOf", path, "%r is not valid under exactly one of the given schemas" % (v,)))
     if "if" in schema:
         probe = []
         _mini(schema["if"], v, path, probe, root)
@@ -381,12 +385,9 @@ def byte_errors(schema, v, path=(), out=None):
 def reader_code(key, keyword, path):
     """The code the reader gives to one violation of the schema `key` (ADR 0030): the byte limits are schema.value
     (manifest.value for the title), the next_id counters manifest.next_id, the mesh minimums schema.value; the other
-    violations keep schema_code. The nails member of compositions.<id>.fill (ADR 0044) is told apart by its path."""
+    violations keep schema_code."""
     p = [str(x) for x in path]
     if key == "compute":  # the reader's jobs.* codes (core/src/jobs/jobs.cpp)
-        fill = len(p) >= 3 and p[0] == "compositions" and p[2] == "fill"
-        if keyword == "not" and fill and p[3:] == ["nails"]:
-            return "jobs.nails_not_allowed"
         if keyword == "required":
             return "jobs.missing"
         if keyword == "type":
@@ -395,7 +396,7 @@ def reader_code(key, keyword, path):
             return "jobs.token"
         if keyword == "additionalProperties":
             return "jobs.unknown"
-        if keyword == "keybytes" or (keyword == "pattern" and p[-1:] in (["layouts"], ["images"])):
+        if keyword == "keybytes" or (keyword == "pattern" and p[-1:] in (["layouts"], ["images"], ["strings"])):
             return "jobs.key"
         return "jobs.value"
     if keyword in ("bytes", "keybytes"):
@@ -407,21 +408,11 @@ def reader_code(key, keyword, path):
     return schema_code(keyword)
 
 
-# Fills each image type allows (docs/implementation/specs/011-nails-wizard/contracts/nails-format.md, section 2).
-# The fill of a mesh with contours is "mesh_contours" (docs/implementation/specs/011-nails-wizard/tasks.md, section A).
-FILLS_BY_IMAGE = {
-    "photograph": frozenset(["outline", "grid", "edge", "density"]),
-    "solid_shapes": frozenset(["outline", "grid", "edge", "density", "mesh_contours", "motif"]),
+# The placements an anchored image allows, by image type (data-model.md, Anchored rules; ADR 0044 point 4).
+ANCHORED_BY_IMAGE = {
+    "photograph": frozenset(["edge", "density"]),
+    "solid_shapes": frozenset(["edge", "density", "mesh", "motif"]),
 }
-
-
-def fill_token(entry, image):
-    """The fill of a composition (its `fill` member, spec 011 section H). An absent `contours` member means true for
-    solid shapes and false for a photograph (ADR 0033 point 6). `entry` has passed the compute schema."""
-    if entry["placement"] != "mesh":
-        return entry["placement"]
-    contours = entry["mesh"].get("contours", image == "solid_shapes")
-    return "mesh_contours" if contours else "grid"
 
 
 # ---- strict JSON -----------------------------------------------------------------------------
@@ -524,12 +515,13 @@ _NAME_RX = [
     ("imgtarget", re.compile(r"^images/(0|[1-9][0-9]*)/target\.png$")),
     ("imgthumb", re.compile(r"^images/(0|[1-9][0-9]*)/thumb\.png$")),
     ("result", re.compile(r"^results/(0|[1-9][0-9]*)/result\.json$")),
+    ("resnails", re.compile(r"^results/(0|[1-9][0-9]*)/nails\.json$")),
     ("sequence", re.compile(r"^results/(0|[1-9][0-9]*)/sequence\.bin$")),
     ("resthumb", re.compile(r"^results/(0|[1-9][0-9]*)/thumb\.png$")),
     ("settings", re.compile(r"^results/(0|[1-9][0-9]*)/settings\.json$")),
 ]
 _ORDER_SUB = {"frame": 0, "mesh": 1, "meshsrc": 2, "layout": 3, "nails": 4, "image": 0, "imgsource": 1,
-              "imgtarget": 2, "imgthumb": 3, "result": 0, "sequence": 1, "resthumb": 2, "settings": 3}
+              "imgtarget": 2, "imgthumb": 3, "result": 0, "resnails": 1, "sequence": 2, "resthumb": 3, "settings": 4}
 
 
 def classify(name):
@@ -559,7 +551,7 @@ def order_key(name, index):
         return (3, ids[0], _ORDER_SUB[kind])
     if kind in ("image", "imgsource", "imgtarget", "imgthumb"):
         return (4, ids[0], _ORDER_SUB[kind])
-    if kind in ("result", "sequence", "resthumb", "settings"):
+    if kind in ("result", "resnails", "sequence", "resthumb", "settings"):
         return (5, ids[0], _ORDER_SUB[kind])
     return (9, index)
 
@@ -1125,15 +1117,14 @@ class Checker(object):
                 seen.add(s["id"])
                 self.spools[s["id"]] = s
         # compute.json (ADR 0029): an official entry of the full and light profiles, checked against its schema;
-        # the keys of layouts and images are item identifiers
+        # the keys of layouts, images and strings are item identifiers
         cp = self.load("compute.json", "compute")
         if cp is not None:
-            for plural in ("layouts", "images"):
+            for plural in ("layouts", "images", "strings"):
                 for key in cp.get(plural, {}):
                     if int(key) > MAX_ID:
                         self.err("jobs.key", "compute.json", "the key %s must be an item identifier (decimal digits, at most "
                                  "4294967295)" % key)
-            self.check_fill(cp)
             if "compute_nails" in cp:  # a file saved before spec 011 (FR-020): the core keeps it, nothing reads it
                 self.warn("jobs.retired", "compute.json", "compute_nails is retired (ADR 0044): kept, not read")
         # unknown entries and light-forbidden entries
@@ -1193,6 +1184,8 @@ class Checker(object):
             self.check_layout(self.layouts[lid])
         for iid in sorted(self.images):
             self.check_image(self.images[iid])
+        if cp is not None:
+            self.check_compute(cp)
         for rid in sorted(self.results):
             self.check_result(self.results[rid])
 
@@ -1338,20 +1331,55 @@ class Checker(object):
         f["__mesh_triangles__"] = nt
         f["__mesh_ok__"] = True
 
-    # compute.json fills (ADR 0044): the image kind of each fill is the kind of the image it reads
-    def check_fill(self, cp):
-        """Refuses a composition fill that the image kind of the image it reads does not allow. The image kind is
-        images.<id>.adjustments.type of compute.json (Q16). A fill whose image has no entry is not checked."""
+    def check_compute(self, cp):
+        """The rules of compute.json that a schema cannot express: the placements an anchored image allows, the names
+        of the Strings and the nail source of each String (data-model.md, Nail source)."""
         images = cp.get("images", {})
-        for cid, composition in cp.get("compositions", {}).items():
-            fill = composition.get("fill")
-            image = images.get(str(composition["image"]))
-            if fill is None or image is None:
-                continue
-            image_type = image["adjustments"]["type"]
-            if fill_token(fill, image_type) not in FILLS_BY_IMAGE[image_type]:
-                self.err("jobs.fill_not_allowed", "compute.json",
-                         "compositions.%s.fill: the image is not solid shapes" % cid)
+        for iid, im in images.items():
+            rules = im.get("anchored")
+            image_type = im["adjustments"]["type"]
+            if rules is not None and rules["placement"] not in ANCHORED_BY_IMAGE[image_type]:
+                self.err("jobs.fill_not_allowed", "compute.json", "images.%s.anchored.placement: %s is not allowed for %s"
+                         % (iid, rules["placement"], image_type), "image", int(iid))
+        names = {}
+        for sid, string in cp.get("strings", {}).items():
+            if string["name"] in names:
+                self.err("string.duplicate_name", "compute.json", "strings.%s and strings.%s are both named %s"
+                         % (names[string["name"]], sid, string["name"]), "string", int(sid))
+            names.setdefault(string["name"], sid)
+            self.check_string(sid, string, cp)
+
+    def check_string(self, sid, string, cp):
+        """The nail source of one String (data-model.md, Nail source): fixed nails from a layout of its frame, anchored
+        nails from the rules of its image, or neither (kept with a warning, as an incomplete String)."""
+        fid, iid, lid = string["frame"], string["image"], string.get("layout")
+        ename, ident = "compute.json", int(sid)
+        for kind, table, want in (("frame", self.frames, fid), ("image", self.images, iid)):
+            if want not in table and want not in self.bad_ids[kind]:
+                self.warn("jobs.string_incomplete", ename, "strings.%s: %s %d does not exist" % (sid, kind, want), "string", ident)
+                return
+        if lid is not None and lid in self.bad_ids["layout"]:
+            return
+        layout = self.layouts.get(lid) if lid is not None else None
+        if layout is not None and layout["frame"] != fid:
+            self.err("jobs.value", ename, "strings.%s.layout: layout %d does not belong to frame %d" % (sid, lid, fid), "string", ident)
+            return
+        has_layouts = any(lay["frame"] == fid for lay in self.layouts.values())
+        anchored = cp.get("images", {}).get(str(iid), {}).get("anchored")
+        if has_layouts and anchored is not None:
+            self.err("string.nail_source_conflict", ename, "strings.%s: frame %d has fixed nails and image %d has anchored "
+                     "rules" % (sid, fid, iid), "string", ident)
+        elif lid is not None and layout is None:
+            self.warn("jobs.string_incomplete", ename, "strings.%s.layout: layout %d does not exist" % (sid, lid), "string", ident)
+        elif has_layouts:
+            if lid is None:
+                self.warn("jobs.string_incomplete", ename, "strings.%s: no layout of frame %d is named" % (sid, fid), "string", ident)
+        elif anchored is not None:
+            if string.get("compute", {}).get("start_nail") is not None:
+                self.err("jobs.value", ename, "strings.%s.compute.start_nail: must be null with anchored nails" % sid, "string", ident)
+        else:
+            self.warn("jobs.string_incomplete", ename, "strings.%s: frame %d has no layout and image %d has no anchored rules"
+                      % (sid, fid, iid), "string", ident)
 
     # layouts and nails
     def check_layout(self, lay):
@@ -1376,36 +1404,54 @@ class Checker(object):
         lay["__nails__"] = nails
         if lay["nail_count"] != len(nails):
             self.err("nail.count", ename, "nail_count is %d, nails.json holds %d" % (lay["nail_count"], len(nails)), "layout", lid)
+        lay["__nail_ids__"] = self.check_nail_list(nname, nails, frame, "layout", lid)
+
+    def check_result_nails(self, r, frame):
+        """The nails of an anchored run (result.json `nails`), checked like the nails of a layout. Returns their ids,
+        or None when the entry is missing or fails its schema."""
+        rid, ename, nname = r["id"], r["__entry__"], r["nails"]["entry"]
+        if self.need_entry(nname, ename, "nails", "result", rid) is None:
+            return None
+        nd = self.load(nname, "nails", "result", rid)
+        if nd is None:
+            return None
+        return self.check_nail_list(nname, nd["nails"], frame, "result", rid)
+
+    def check_nail_list(self, nname, nails, frame, kind, ident):
+        """The nails of one nails.json: the ids, the count threshold and, when the frame is known, the position of each
+        nail. Returns the set of nail ids."""
         ids = set()
-        dup = 0
         for n in nails:
             if n["id"] in ids:
-                dup += 1
-                self.rep.capped("nail.duplicate_id", nname, "nail id %d appears more than once" % n["id"], "layout", lid)
+                self.rep.capped("nail.duplicate_id", nname, "nail id %d appears more than once" % n["id"], kind, ident)
             ids.add(n["id"])
-        lay["__nail_ids__"] = ids
         if len(nails) > self.limits["warn_nails"]:
-            self.warn("warn.count", nname, "%d nails (threshold %d)" % (len(nails), self.limits["warn_nails"]), "layout", lid)
-        if frame is None:
-            return
+            self.warn("warn.count", nname, "%d nails (threshold %d)" % (len(nails), self.limits["warn_nails"]), kind, ident)
+        if frame is not None:
+            self.check_nail_positions(nname, nails, frame, kind, ident)
+        return ids
+
+    def check_nail_positions(self, nname, nails, frame, kind, ident):
+        """Each nail inside the outline and outside the exclusions of a 2D frame, or on its face in a 3D frame, and the
+        distances between nails."""
         pts = []
         three = frame["kind"] == "3d"
         for n in nails:
             if three:
                 for key in ("z", "axis", "length", "side", "face"):
                     if key not in n:
-                        self.rep.capped("schema.required", nname, "3D nail %d has no %r" % (n["id"], key), "layout", lid)
+                        self.rep.capped("schema.required", nname, "3D nail %d has no %r" % (n["id"], key), kind, ident)
                 if not all(k in n for k in ("z", "axis", "length", "side", "face")):
                     continue
                 ax = n["axis"]
                 if _finite(*ax) and abs(math.sqrt(sum(a * a for a in ax)) - 1.0) > 1e-6:
-                    self.rep.capped("nail.axis", nname, "nail %d axis is not a unit vector" % n["id"], "layout", lid)
+                    self.rep.capped("nail.axis", nname, "nail %d axis is not a unit vector" % n["id"], kind, ident)
                 fc = n["face"]
                 tri = frame.get("__mesh_triangles__")
                 if tri is not None and fc["triangle"] >= tri:
-                    self.rep.capped("nail.outside_frame", nname, "nail %d: face.triangle %d >= %d triangles" % (n["id"], fc["triangle"], tri), "layout", lid)
+                    self.rep.capped("nail.outside_frame", nname, "nail %d: face.triangle %d >= %d triangles" % (n["id"], fc["triangle"], tri), kind, ident)
                 if _finite(fc["u"], fc["v"]) and (fc["u"] < -1e-6 or fc["v"] < -1e-6 or fc["u"] + fc["v"] > 1 + 1e-6):
-                    self.rep.capped("nail.outside_frame", nname, "nail %d: barycentric (u, v) outside the triangle" % n["id"], "layout", lid)
+                    self.rep.capped("nail.outside_frame", nname, "nail %d: barycentric (u, v) outside the triangle" % n["id"], kind, ident)
                 if _finite(n["x"], n["y"], n["z"], n["diameter"]):
                     pts.append((n["x"], n["y"], n["z"], n["diameter"], n["id"]))
             elif _finite(n["x"], n["y"], n["diameter"]):
@@ -1413,17 +1459,17 @@ class Checker(object):
                 poly = frame["outline"]["polyline"]
                 if _poly_ok(poly) and len(poly) >= 3:
                     if not (_inside(poly, x, y) or _edge_dist(poly, x, y) <= NAIL_TOL):
-                        self.rep.capped("nail.outside_frame", nname, "nail %d at (%s, %s) is outside the outline" % (n["id"], x, y), "layout", lid)
+                        self.rep.capped("nail.outside_frame", nname, "nail %d at (%s, %s) is outside the outline" % (n["id"], x, y), kind, ident)
                     else:
                         for ex in frame["exclusions"]:
                             ep = ex["polyline"]
                             if _poly_ok(ep) and len(ep) >= 3 and _inside(ep, x, y) and _edge_dist(ep, x, y) > NAIL_TOL:
-                                self.rep.capped("nail.outside_frame", nname, "nail %d at (%s, %s) is inside an exclusion" % (n["id"], x, y), "layout", lid)
+                                self.rep.capped("nail.outside_frame", nname, "nail %d at (%s, %s) is inside an exclusion" % (n["id"], x, y), kind, ident)
                                 break
                 pts.append((x, y, 0.0, n["diameter"], n["id"]))
-        self.nail_distance(nname, lid, pts)
+        self.nail_distance(nname, kind, ident, pts)
 
-    def nail_distance(self, nname, lid, pts):
+    def nail_distance(self, nname, kind, ident, pts):
         if len(pts) < 2:
             return
         cell = max(p[3] for p in pts) or 1.0
@@ -1443,7 +1489,7 @@ class Checker(object):
             grid.setdefault((cx, cy, cz), []).append(p)
         if pairs:
             self.warn("warn.nail_distance", nname, "%d nail pair(s) closer than the sum of their radii (first: nails %d and %d)"
-                      % (pairs, first[0], first[1]), "layout", lid)
+                      % (pairs, first[0], first[1]), kind, ident)
 
     # images
     def check_image(self, im):
@@ -1472,13 +1518,13 @@ class Checker(object):
     def check_result(self, r):
         rid, ename = r["id"], r["__entry__"]
         frame = self.frames.get(r["frame"])
-        lay = self.layouts.get(r["layout"])
+        lay = self.layouts.get(r["layout"]) if "layout" in r else None
         if frame is None and r["frame"] not in self.bad_ids["frame"]:
             self.err("ref.missing", ename, "frame %d does not exist" % r["frame"], "result", rid)
-        if lay is None:
+        if "layout" in r and lay is None:
             if r["layout"] not in self.bad_ids["layout"]:
                 self.err("ref.missing", ename, "layout %d does not exist" % r["layout"], "result", rid)
-        elif frame is not None and lay["frame"] != r["frame"] and lay["frame"] in self.frames:
+        elif lay is not None and frame is not None and lay["frame"] != r["frame"] and lay["frame"] in self.frames:
             self.err("ref.layout_of_other_frame", ename, "layout %d belongs to frame %d, not to frame %d" % (r["layout"], lay["frame"], r["frame"]), "result", rid)
         for k, it in enumerate(r["images"]):
             if it["image"] not in self.images and it["image"] not in self.bad_ids["image"]:
@@ -1510,12 +1556,17 @@ class Checker(object):
             if self.light:
                 self.err("light.forbidden_field", ename, "result.settings in a light project", "result", rid)
             self.need_entry(r["settings"]["entry"], ename, "settings", "result", rid)
+        if "nails" in r:
+            nail_ids = self.check_result_nails(r, frame)
+        else:
+            nail_ids = lay.get("__nail_ids__") if lay is not None else None
         sname = "results/%d/sequence.bin" % r["__path_id__"]
         z = self.need_entry(sname, ename, "sequence", "result", rid)
         if z is not None and z.data is not None:
-            self.check_sequence(r, lay, z)
+            self.check_sequence(r, nail_ids, z)
 
-    def check_sequence(self, r, lay, z):
+    def check_sequence(self, r, nails, z):
+        """The steps of sequence.bin. `nails` holds the ids the steps may name, None when they are not known."""
         data, name, rid = z.data, z.name, r["id"]
 
         def bad(code, msg):
@@ -1556,7 +1607,6 @@ class Checker(object):
         count, p = rd_varint(6)
         if count is None or count < 0:
             return bad("seq.header", "record count is not a valid varint")
-        nails = lay.get("__nail_ids__") if lay else None
         nsel = len(r["spools"])
         prev = {}
         recs = 0
