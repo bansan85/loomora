@@ -42,7 +42,10 @@ typedef struct {
    missing item, for example) keeps the text "<field>: <reason>" of the photographic mode.
    loomora_path_job_create returns the same return code and has no message buffer. */
 
-/* Estimate and validation (contracts/c-api-path.md). */
+/* Estimate and validation (contracts/c-api-path.md). A request that names a String by "string"
+   (spec 014, contracts/c-api.md section 1) takes its frame, layout, image, spools and compute
+   parameters from the String: a member the request also gives must equal the String's, else the
+   refusal names the member. */
 LOOMORA_API int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_json, int32_t level);
 LOOMORA_API int32_t loomora_path_validate(const loomora_project *p, const char *request_json,
                                           uint64_t available_bytes, char *msg, size_t cap);
@@ -60,6 +63,10 @@ LOOMORA_API int32_t loomora_path_job_advance(loomora_path_job *job, uint32_t max
    loomora_path_job_read_steps sets the reserved byte of each loomora_step to the kind of the step: 0 pattern,
    1 duplicated, 2 joining. It is 0 for every step of a photographic run. */
 LOOMORA_API int32_t loomora_path_job_progress(const loomora_path_job *job, loomora_path_progress *out);
+/* The number of nails of the job (spec 014, FR-025): the nails of the layout for fixed nails, the
+   anchored nails placed for anchored nails once the placement step has ended, 0 before.
+   LOOMORA_ERR_INVALID when job is NULL. Thread-safety: as loomora_path_job_progress. */
+LOOMORA_API int64_t loomora_path_job_nail_count(const loomora_path_job *job);
 LOOMORA_API int64_t loomora_path_job_step_count(const loomora_path_job *job);
 LOOMORA_API int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,
                                                 size_t count, loomora_step *out);
@@ -82,6 +89,9 @@ LOOMORA_API int64_t loomora_path_job_thumbnail_png(const loomora_path_job *job, 
    1, 2 or 0.5 px per string), as a PNG. Size query with buf NULL, as loomora_path_job_thumbnail_png. */
 LOOMORA_API int64_t loomora_path_job_canvas_png(const loomora_path_job *job, uint8_t *buf, size_t cap);
 LOOMORA_API int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t cap);
+/* The result object. A request that names a String adds the member "string" (its snapshot). An
+   anchored run adds the member "nails" (the placed nails, in the form of nails.json) and has no
+   "layout" (contracts/c-api.md section 2). */
 LOOMORA_API int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name,
                                                  const char *created_at, char *buf, size_t cap,
                                                  char *msg, size_t msg_cap);
