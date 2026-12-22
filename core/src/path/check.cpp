@@ -281,6 +281,12 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         const json::Value *rules =
             out->has_string ? anchored_of(out->compute, out->image) : nullptr;
         out->anchored = rules != nullptr;
+        // The motif run is the layout run of the C API (c_api_placement.cpp), which the job does
+        // not call.
+        const json::Value *fill = rules != nullptr ? member(*rules, "placement") : nullptr;
+        if (fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0)
+            return refuse(msg, cap, "string",
+                          "the motif fill of an anchored String is not supported");
 
         // The layout of the frame, for the fixed nails.
         const format::LayoutRecord *layout = nullptr;
