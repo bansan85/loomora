@@ -161,4 +161,6 @@ A fourth check (who makes the fill seed) was settled during the analysis: the UI
 
 **Rationale**: constitution II and spec FR-031. `loomora_jobs_validate` keeps refusing a forbidden fill (spec FR-037), so a file is never repaired silently. The reset applies only to the edit the person makes.
 
+**Edge defaults**: today they exist only in the UI (`ComputeNailsParams.Default`, `ui/modern/windows-winui3/Session/JobsEntry.cs:97`: detector `canny`, thresholds 50 and 150, no black and white threshold), and the validation requires every Edge member (`jobs.cpp:177`). The core gets the same values for the reset, and the UI keeps its copy for the fill a person picks (spec FR-015). The self-test `StringsSelfTest` compares the Edge object of a reset with `ComputeNailsParams.Default`, so a change on one side fails until the other follows.
+
 **Alternatives considered**: reset inside `loomora_jobs_validate` (rejected: it would repair invalid files, against FR-037). Keep the reset in the UI (rejected: logic in the UI).

@@ -36,7 +36,7 @@ A stored set is read only, with a note naming the Strings that use it.
 |---|---|---|
 | SelectorBar | `images.subtabs` | Source, Customisation, Anchored nails |
 | SelectorBarItem Source | `images.tab-source` | Today's editor controls, unchanged ids |
-| Remove image (Source) | `images.remove-image-button` | `loomora_editor_remove_item` through the dependents dialog (section 5), then the list. Always enabled, also for a new image with no anchored choice |
+| Remove image (Source) | `images.remove-image-button` | `loomora_editor_remove_item` through the dependents dialog (section 5), then the list. Enabled unless the page is busy, also for a new image with no anchored choice |
 | Image type (Source) | existing id | `loomora_jobs_set_image_type`, then `loomora_jobs_validate`. A `jobs.fill_reset` warning shows "Fill set to Edge. [fill name] [reason]." on Anchored nails (spec FR-016) |
 | SelectorBarItem Customisation | `images.tab-customisation` | Groups Orientation, Tone, Filters, collapsed by default |
 | SelectorBarItem Anchored nails | `images.tab-anchored` | "+" opens the editor here (spec FR-010) |

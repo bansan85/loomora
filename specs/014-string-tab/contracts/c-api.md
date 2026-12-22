@@ -124,7 +124,8 @@ LOOMORA_API int64_t loomora_jobs_string_defaults(const char *string_json, const 
 ```c
 /* Sets images.<image>.adjustments.type of the compute.json text to `type` (spec 014 FR-016), creating the image
    record when absent. When images.<image>.anchored.placement is not allowed for `type` (loomora_fill_check), sets
-   it to "edge" with the Edge defaults, removes the object of the previous placement and keeps max_nails, seed,
+   it to "edge" with the Edge defaults of the core, the object {"detector": "canny", "low_threshold": 50,
+   "high_threshold": 150}, removes the object of the previous placement and keeps max_nails, seed,
    min_distance_mm and nail_diameter_mm. *report (if not NULL) then holds the warning "jobs.fill_reset", message
    "images.<id>.anchored.placement: <previous> is not allowed for <type>: <reason>". Writes the new compact text to
    buf when cap is large enough, and returns its length, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM when
@@ -133,3 +134,5 @@ LOOMORA_API int64_t loomora_jobs_string_defaults(const char *string_json, const 
 LOOMORA_API int64_t loomora_jobs_set_image_type(const char *compute_json, uint32_t image, const char *type,
                                                 uint8_t *buf, size_t cap, loomora_report **report);
 ```
+
+The Edge defaults of the core are the values the WinUI UI fills in when a person picks Edge (spec FR-015, `ComputeNailsParams.Default`, `ui/modern/windows-winui3/Session/JobsEntry.cs:97`). A UI self-test checks that both agree (research R18).
