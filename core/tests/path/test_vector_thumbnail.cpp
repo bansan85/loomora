@@ -124,15 +124,7 @@ std::string compute_text(const fx::Ids &ids) {
            "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,"
            "\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\","
            "\"type\":\"solid_shapes\","
-           "\"mode\":\"color\"}}},"
-           "\"compute_path\":{\"mode\":\"photo\",\"fill_pattern\":\"none\",\"line_count\":3000,"
-           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"engine\":"
-           "\"auto\","
-           "\"strategy\":\"sequential\",\"algorithm\":\"greedy\",\"max_length_m\":300,\"error_"
-           "threshold_pct\":1,"
-           "\"start_nail\":null,\"seed\":42,\"compare_strategies\":false,\"frame\":" +
-           u_text(ids.frame) + ",\"layout\":" + layout + ",\"image\":" + image + ",\"spools\":[" +
-           u_text(ids.spool) + "],\"result_name\":\"Vector test\"}}";
+           "\"mode\":\"color\"}}}}";
 }
 
 std::string request_text(const fx::Ids &ids) {

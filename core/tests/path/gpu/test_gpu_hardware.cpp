@@ -62,7 +62,7 @@ std::vector<std::uint8_t> gradient_rgba(std::uint32_t w, std::uint32_t h) {
     return px;
 }
 
-// The compute_path request on the reference project. The GPU requests name the hardware adapter
+// The path request on the reference project. The GPU requests name the hardware adapter
 // (the default).
 std::string request_json(const fx::Ids &ids, unsigned line_count, const char *engine) {
     const std::string adapter = std::string(engine) == "gpu" ? ",\"gpu_adapter\":\"hardware\"" : "";

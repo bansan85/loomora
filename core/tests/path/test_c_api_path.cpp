@@ -67,8 +67,9 @@ std::vector<std::uint8_t> gradient_rgba(std::uint32_t w, std::uint32_t h) {
     return px;
 }
 
-// A request (the compute_path members of data-model.md, request table) on the reference project. Engine auto,
-// strategy sequential, algorithm greedy, mode photo; error threshold 0 so that the line limit is the stop condition.
+// A request with the explicit ids of the reference project and the page parameters of the request
+// table (data-model.md). Engine auto, strategy sequential, algorithm greedy, mode photo; error
+// threshold 0 so that the line limit is the stop condition.
 std::string request_json(const path_reference::Ids &ids, unsigned line_count) {
     return "{\"frame\":" + path_reference::uint_text(ids.frame) + ",\"layout\":" + path_reference::uint_text(ids.layout) +
            ",\"image\":" + path_reference::uint_text(ids.image) + ",\"spools\":[" +
@@ -537,33 +538,37 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
     loomora_project_close(project);
 }
 
-// ---- composition (spec 007, T050; contracts/c-api.md section 2, research D5 and D8, compute-json.md) ----
-// The compositions are the top-level members compositions and next_composition_id of compute.json, written here
-// through the public editor and validation calls. A request names one by "composition".
+// ---- String (spec 014, contracts/c-api.md section 1, contracts/compute-json.md section 1) ----
+// The Strings are the members strings and next_string_id of compute.json, written here through the
+// public editor and validation calls. A request names one by "string".
 
 namespace {
 
-// One composition object (compute-json.md) on the support, layout and image of `ids`, with the brightness
-// adjustment. The geometry is the whole image, unrotated and unzoomed. The position is not a member of the
-// composition: it is the offset of the layout. The name is made of the brightness, so that two compositions of one
-// project have distinct names (FR-018).
-std::string composition_object(const path_reference::Ids &ids, int brightness) {
-    const std::string name = "Reference composition " + std::to_string(brightness);
+// One String object (contracts/compute-json.md section 1.1) on the support, fixed nail set and
+// image of `ids`. The placement is the whole image, unzoomed and centred on the support. The
+// compute parameters are those of request_json with `line_count` lines and the error threshold 0,
+// so that the line limit is the stop condition.
+std::string string_object(const path_reference::Ids &ids, const std::string &name,
+                          unsigned line_count) {
     return "{\"name\":\"" + name + "\",\"frame\":" + path_reference::uint_text(ids.frame) +
            ",\"layout\":" + path_reference::uint_text(ids.layout) +
            ",\"image\":" + path_reference::uint_text(ids.image) +
-           ",\"geometry\":{\"rotation\":0.0,\"flip_horizontal\":false,\"flip_vertical\":false,"
-           "\"zoom\":100.0,"
-           "\"pan\":{\"x\":0.0,\"y\":0.0},\"crop\":{\"left\":0.0,\"top\":0.0,\"width\":1.0,"
-           "\"height\":1.0}},"
-           "\"adjustments\":{\"brightness\":" +
-           std::to_string(brightness) +
-           ",\"contrast\":0,\"gamma\":1.0,\"blur\":0,\"grayscale\":false,\"invert\":false,"
-           "\"invert_mode\":\"auto\"}}";
+           ",\"placement\":{\"zoom\":100.0,\"pan\":{\"x\":0.0,\"y\":0.0},"
+           "\"crop\":{\"left\":0.0,\"top\":0.0,\"width\":1.0,\"height\":1.0}},"
+           "\"spools\":[" +
+           path_reference::uint_text(ids.spool) +
+           "],"
+           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
+           path_reference::uint_text(line_count) +
+           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
+           "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":"
+           "\"sequential\","
+           "\"start_nail\":null,\"result_name\":\"" +
+           std::string(kName) + "\"}}";
 }
 
-// compute.json of the reference project (path_reference::compute_json) with the compositions `objects`, identified
-// 1, 2, ... in that order.
+// compute.json of the reference project (path_reference::compute_json) with the Strings `objects`, numbered
+// 1, 2 and so on in that order.
 std::string compute_with(const path_reference::Ids &ids, const std::vector<std::string> &objects) {
     std::string map;
     for (std::size_t i = 0; i < objects.size(); ++i)
@@ -571,8 +576,9 @@ std::string compute_with(const path_reference::Ids &ids, const std::vector<std::
                path_reference::uint_text(static_cast<unsigned long>(i + 1)) + "\":" + objects[i];
     std::string json = path_reference::compute_json(ids);
     // compute_json ends with the closing brace of the root object: the members are inserted before it.
-    json.insert(json.size() - 1, ",\"compositions\":{" + map + "},\"next_composition_id\":" +
-                                     path_reference::uint_text(static_cast<unsigned long>(objects.size() + 1)));
+    json.insert(json.size() - 1,
+                ",\"strings\":{" + map + "},\"next_string_id\":" +
+                    path_reference::uint_text(static_cast<unsigned long>(objects.size() + 1)));
     return json;
 }
 
@@ -607,8 +613,8 @@ int32_t new_editor(loomora_editor **editor, path_reference::Ids *ids) {
     return rc;
 }
 
-// A second layout of the frame of `ids` (three nails), so that a layout of the same frame can disagree with the
-// composition.
+// A second layout of the frame of `ids` (three nails), so that a layout of the same frame can
+// disagree with the String.
 int32_t add_second_layout(loomora_editor *e, const path_reference::Ids &ids, uint32_t *layout) {
     std::vector<loomora_nail> nails(3);
     for (std::size_t i = 0; i < nails.size(); ++i) {
@@ -641,16 +647,11 @@ std::string image_members(uint32_t frame, uint32_t layout, uint32_t image) {
            ",\"image\":" + path_reference::uint_text(image) + ",";
 }
 
-// A request that names composition `composition`, with the members `members` ("" or image_members) before it. The
-// page parameters are those of request_json, so that a request differs from the plain one only by its composition.
-std::string composition_request(const path_reference::Ids &ids, const std::string &members, uint32_t composition,
-                                unsigned line_count) {
-    return "{" + members + "\"composition\":" + path_reference::uint_text(composition) + ",\"spools\":[" +
-           path_reference::uint_text(ids.spool) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
-           path_reference::uint_text(line_count) +
-           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
-           "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
-           "\"start_nail\":null}";
+// A request that names the String `string_id`, with the members `members` ("" or image_members)
+// before it. The compute parameters come from the String, so the request holds no other page
+// parameter.
+std::string string_request(const std::string &members, uint32_t string_id) {
+    return "{" + members + "\"string\":" + path_reference::uint_text(string_id) + "}";
 }
 
 // Creates a job of `request` on `project`, with the 512 px gradient as target (as create_job does).
@@ -669,13 +670,14 @@ int32_t validate_of(const loomora_project *project, const std::string &request, 
     return rc;
 }
 
-// Checks that the request is refused with field composition, by loomora_path_validate and by loomora_path_job_create.
-// `what` names the member that disagrees, for the messages of the checks.
-void expect_composition_refusal(const loomora_project *project, const std::string &request, const char *what) {
+// Checks that the request is refused with field string, by loomora_path_validate and by
+// loomora_path_job_create. `what` names the member that disagrees, for the messages of the checks.
+void expect_string_refusal(const loomora_project *project, const std::string &request,
+                           const char *what) {
     INFO("disagreeing " << what << ": " << request);
     std::string message;
     CHECK(validate_of(project, request, &message) == LOOMORA_ERR_INVALID_ITEM);
-    CHECK(message.compare(0, 13, "composition: ") == 0);
+    CHECK(message.compare(0, 8, "string: ") == 0);
     loomora_path_job *job = nullptr;
     CHECK(create_job_of(project, request, &job) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(job == nullptr);
@@ -694,21 +696,20 @@ double final_error_of(const loomora_path_job *job) {
 
 } // namespace
 
-TEST_CASE(
-    "composition request: the composition alone gives the job of its support, layout and image",
-    "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-request");
+TEST_CASE("string request: the String alone gives the job of its support, fixed nail set and image",
+          "[path][string]") {
+    fstest::ScratchDir dir("path-string-request");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     loomora_project *project = nullptr;
-    REQUIRE(save_and_open(editor, dir.file("composition.loomora"), &project));
+    REQUIRE(save_and_open(editor, dir.file("string.loomora"), &project));
     loomora_editor_close(editor);
 
-    // No frame, layout or image in the request: the composition gives them (research D8).
+    // No frame, layout or image in the request: the String gives them.
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
+    REQUIRE(create_job_of(project, string_request("", 1), &job) == 0);
     REQUIRE(job != nullptr);
     CHECK(progress_of(job).phase == 0u);
     run_to_end(job);
@@ -716,92 +717,101 @@ TEST_CASE(
     CHECK(p.phase == 2u);
     CHECK(p.lines == 10u);
     CHECK(loomora_path_job_step_count(job) == 11);
+    // A fixed String uses the nails of its layout: 24 in the small reference project (FR-025).
+    CHECK(loomora_path_job_nail_count(job) ==
+          static_cast<int64_t>(path_reference::kSmallNailCount));
 
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
 
-TEST_CASE("composition request: a frame, layout or image that disagrees with the composition is "
-          "refused with field "
-          "composition",
-          "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-disagree");
+TEST_CASE("string request: a frame, layout or image that disagrees with the String is refused with "
+          "field string",
+          "[path][string]") {
+    fstest::ScratchDir dir("path-string-disagree");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
     uint32_t second_layout = 0;
     REQUIRE(add_second_layout(editor, ids, &second_layout) == 0);
-    // A second set of items (a frame, a layout, an image, a spool): each one exists, but is not the composition's.
+    // A second set of items (a frame, a layout, an image, a spool): each one exists, but is not the
+    // String's.
     path_reference::Ids other;
     REQUIRE(path_reference::add_items(editor, path_reference::kSmallNailCount, &other) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("disagree.loomora"), &project));
     loomora_editor_close(editor);
 
-    // The ids that agree with the composition are accepted (the image rule of the request is met).
+    // The ids that agree with the String are accepted (the image rule of the request is met).
     std::string message;
-    CHECK(validate_of(
-              project,
-              composition_request(ids, image_members(ids.frame, ids.layout, ids.image), 1, 10),
-              &message) == 0);
+    CHECK(validate_of(project, string_request(image_members(ids.frame, ids.layout, ids.image), 1),
+                      &message) == 0);
 
-    expect_composition_refusal(
-        project,
-        composition_request(ids, image_members(other.frame, other.layout, ids.image), 1, 10),
-        "frame");
-    expect_composition_refusal(
-        project,
-        composition_request(ids, image_members(ids.frame, second_layout, ids.image), 1, 10),
-        "layout");
-    expect_composition_refusal(
-        project, composition_request(ids, image_members(ids.frame, ids.layout, other.image), 1, 10),
-        "image");
+    expect_string_refusal(
+        project, string_request(image_members(other.frame, other.layout, ids.image), 1), "frame");
+    expect_string_refusal(
+        project, string_request(image_members(ids.frame, second_layout, ids.image), 1), "layout");
+    expect_string_refusal(
+        project, string_request(image_members(ids.frame, ids.layout, other.image), 1), "image");
 
     loomora_project_close(project);
 }
 
-TEST_CASE("composition request: the adjustments of the composition are applied to the job, not "
-          "those of the image",
-          "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-adjustments");
+TEST_CASE(
+    "string request: the job reads the adjustments of the image of the String, not a copy of them",
+    "[path][string]") {
+    // The adjustments belong to the image (images.<id>.adjustments). The same String on the same
+    // image brightened by 60 gives another error than on the image as it is.
+    fstest::ScratchDir dir("path-string-adjustments");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 60)})) == 0);
-    loomora_project *project = nullptr;
-    REQUIRE(save_and_open(editor, dir.file("adjustments.loomora"), &project));
+    const std::string plain_text = compute_with(ids, {string_object(ids, "Test", 10)});
+    std::string brightened_text = plain_text;
+    const std::string brightness = "\"brightness\":0";
+    REQUIRE(brightened_text.find(brightness) != std::string::npos);
+    brightened_text.replace(brightened_text.find(brightness), brightness.size(),
+                            "\"brightness\":60");
+
+    REQUIRE(store_compute(editor, plain_text) == 0);
+    loomora_project *plain = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("plain.loomora"), &plain));
+    REQUIRE(store_compute(editor, brightened_text) == 0);
+    loomora_project *brightened = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("brightened.loomora"), &brightened));
     loomora_editor_close(editor);
 
-    // The plain request reads the adjustments of the image (brightness 0); the composition brightens the target
-    // by 60.
-    loomora_path_job *plain = nullptr;
-    loomora_path_job *brightened = nullptr;
-    REQUIRE(create_job(project, ids, 10, &plain) == 0);
-    REQUIRE(create_job_of(project, composition_request(ids, "", 1, 10), &brightened) == 0);
-    run_to_end(plain);
-    run_to_end(brightened);
-    CHECK(final_error_of(plain) != final_error_of(brightened));
+    loomora_path_job *plain_job = nullptr;
+    loomora_path_job *brightened_job = nullptr;
+    REQUIRE(create_job_of(plain, string_request("", 1), &plain_job) == 0);
+    REQUIRE(create_job_of(brightened, string_request("", 1), &brightened_job) == 0);
+    run_to_end(plain_job);
+    run_to_end(brightened_job);
+    CHECK(final_error_of(plain_job) != final_error_of(brightened_job));
 
-    loomora_path_job_free(plain);
-    loomora_path_job_free(brightened);
-    loomora_project_close(project);
+    loomora_path_job_free(plain_job);
+    loomora_path_job_free(brightened_job);
+    loomora_project_close(brightened);
+    loomora_project_close(plain);
 }
 
-TEST_CASE("composition target: a free crop of any proportions is accepted and the job runs", "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-proportions");
+TEST_CASE("string target: a free crop of any proportions is accepted and the job runs",
+          "[path][string]") {
+    fstest::ScratchDir dir("path-string-proportions");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("proportions.loomora"), &project));
     loomora_editor_close(editor);
 
-    // The crop of a free composition on a portrait image: 306 by 458 pixels, on the square support. Neither the
-    // validation nor the job refuses it: the part that fits the support is taken (frame_window).
+    // The crop of a free String on a portrait image: 306 by 458 pixels, on the square support.
+    // Neither the validation nor the job refuses it: the part that fits the support is taken
+    // (frame_window).
     const std::vector<std::uint8_t> portrait = gradient_rgba(306, 458);
-    const std::string request = composition_request(ids, "", 1, 10);
+    const std::string request = string_request("", 1);
     std::string message;
     CHECK(validate_of(project, request, &message) == 0);
     loomora_path_job *job = nullptr;
@@ -816,12 +826,13 @@ TEST_CASE("composition target: a free crop of any proportions is accepted and th
     loomora_project_close(project);
 }
 
-TEST_CASE("layout offset: an offset that moves a nail out of the support is refused", "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-offset");
+TEST_CASE("layout offset: an offset that moves a nail out of the support is refused",
+          "[path][string]") {
+    fstest::ScratchDir dir("path-string-offset");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     // The layout moves by 5 mm (nails stay inside the 250 mm support); moved by 15 mm, the nail at 0 degrees, 240 mm
     // from the centre, would be at 255 mm and leave the support. A layout has one offset, so each one is a project.
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 5.0, 0.0) == 0);
@@ -833,11 +844,11 @@ TEST_CASE("layout offset: an offset that moves a nail out of the support is refu
     loomora_editor_close(editor);
 
     std::string message;
-    CHECK(validate_of(inside, composition_request(ids, "", 1, 10), &message) == 0);
-    CHECK(validate_of(outside, composition_request(ids, "", 1, 10), &message) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(validate_of(inside, string_request("", 1), &message) == 0);
+    CHECK(validate_of(outside, string_request("", 1), &message) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(message.compare(0, 8, "offset: ") == 0);
     loomora_path_job *job = nullptr;
-    CHECK(create_job_of(outside, composition_request(ids, "", 1, 10), &job) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(create_job_of(outside, string_request("", 1), &job) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(job == nullptr);
 
     loomora_path_job_free(job);
@@ -845,138 +856,141 @@ TEST_CASE("layout offset: an offset that moves a nail out of the support is refu
     loomora_project_close(inside);
 }
 
-TEST_CASE("layout offset: a nail whose centre lies on the edge of the support is accepted", "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-edge");
+TEST_CASE("layout offset: a nail whose centre lies on the edge of the support is accepted",
+          "[path][string]") {
+    fstest::ScratchDir dir("path-string-edge");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
     // The layout moves by 10 mm: the nail at 0 degrees, 240 mm from the centre, has its centre on the 250 mm edge and
     // its disc crosses it. A layout of the size of its support is placed like that at offset zero.
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 10.0, 0.0) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("edge.loomora"), &project));
     loomora_editor_close(editor);
 
     std::string message;
-    CHECK(validate_of(project, composition_request(ids, "", 1, 10), &message) == 0);
+    CHECK(validate_of(project, string_request("", 1), &message) == 0);
     loomora_path_job *job = nullptr;
-    CHECK(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
+    CHECK(create_job_of(project, string_request("", 1), &job) == 0);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
 
-TEST_CASE("layout offset: the position of the layout is used when the composition has no offset",
-          "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-layout-offset");
+TEST_CASE("layout offset: the first string leaves the nail of the layout moved by the offset",
+          "[path][string]") {
+    fstest::ScratchDir dir("path-string-layout-offset");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 10.0, 0.0) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("layout-offset.loomora"), &project));
     loomora_editor_close(editor);
 
-    // The composition has no offset member: the job takes the position of its layout, x_mm 10 and y_mm 0.
-    std::string message;
-    CHECK(validate_of(project, composition_request(ids, "", 1, 10), &message) == 0);
+    // The first nail of the layout (start_nail null) is nail 0, at 240 mm on the x axis, moved by
+    // 10 mm to 250 mm. The string leaves its effective circle (1.1 mm: 2 mm nail, 0.2 mm string) at
+    // 250 mm, not at 240 mm.
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
-    REQUIRE(job != nullptr);
+    REQUIRE(create_job_of(project, string_request("", 1), &job) == 0);
     run_to_end(job);
-    rapidjson::Document doc;
-    doc.Parse(result_text(job, kName, path_reference::kCreatedAt).c_str());
-    REQUIRE_FALSE(doc.HasParseError());
-    REQUIRE(doc.HasMember("composition"));
-    CHECK(std::fabs(doc["composition"]["offset"]["x"].GetDouble() - 10.0) < 1e-9);
-    CHECK(std::fabs(doc["composition"]["offset"]["y"].GetDouble()) < 1e-9);
+    const int64_t count = loomora_path_job_segments(job, nullptr, 0);
+    REQUIRE(count == 10);
+    std::vector<loomora_path_segment> segments(static_cast<std::size_t>(count));
+    REQUIRE(loomora_path_job_segments(job, &segments[0], segments.size()) == count);
+    CHECK(std::fabs(std::hypot(segments[0].ax - 250.0, segments[0].ay) - 1.1) <= 0.01);
+    CHECK(std::fabs(std::hypot(segments[0].ax - 240.0, segments[0].ay) - 1.1) > 1.0);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
 
-TEST_CASE("composition: an offset member written by an older build is never read", "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-legacy-offset");
+TEST_CASE("string: an offset member of a String is never read", "[path][string]") {
+    // An unknown member "offset" of the String is kept and never read. The layout has no offset, so
+    // the first string leaves the nail at 240 mm; read as an offset, the 15 mm would give 255 mm.
+    fstest::ScratchDir dir("path-string-legacy-offset");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    // An older file: the composition carries the member offset (15, 0), an unknown member that is kept and never
-    // read. The layout has no offset, so the nail at 0 degrees stays on the 250 mm support; read as an offset, the
-    // 15 mm would move it out.
-    std::string legacy = composition_object(ids, 0);
-    legacy.insert(legacy.find("\"geometry\":"), "\"offset\":{\"x\":15,\"y\":0},");
+    std::string legacy = string_object(ids, "Test", 10);
+    legacy.insert(legacy.find("\"placement\":"), "\"offset\":{\"x\":15,\"y\":0},");
     REQUIRE(store_compute(editor, compute_with(ids, {legacy})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("legacy-offset.loomora"), &project));
     loomora_editor_close(editor);
 
     std::string message;
-    CHECK(validate_of(project, composition_request(ids, "", 1, 10), &message) == 0);
+    CHECK(validate_of(project, string_request("", 1), &message) == 0);
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
-    REQUIRE(job != nullptr);
+    REQUIRE(create_job_of(project, string_request("", 1), &job) == 0);
     run_to_end(job);
-    rapidjson::Document doc;
-    doc.Parse(result_text(job, kName, path_reference::kCreatedAt).c_str());
-    REQUIRE_FALSE(doc.HasParseError());
-    REQUIRE(doc.HasMember("composition"));
-    CHECK(std::fabs(doc["composition"]["offset"]["x"].GetDouble()) < 1e-9);
-    CHECK(std::fabs(doc["composition"]["offset"]["y"].GetDouble()) < 1e-9);
+    const int64_t count = loomora_path_job_segments(job, nullptr, 0);
+    REQUIRE(count == 10);
+    std::vector<loomora_path_segment> segments(static_cast<std::size_t>(count));
+    REQUIRE(loomora_path_job_segments(job, &segments[0], segments.size()) == count);
+    CHECK(std::fabs(std::hypot(segments[0].ax - 240.0, segments[0].ay) - 1.1) <= 0.01);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
 
-TEST_CASE("result_json: the composition snapshot is unchanged after a later layout edit", "[path][composition]") {
-    fstest::ScratchDir dir("path-composition-snapshot");
+TEST_CASE("result_json: the String snapshot is unchanged after a later edit", "[path][string]") {
+    fstest::ScratchDir dir("path-string-snapshot");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 2.0, -1.0) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 10)})) == 0);
+    std::string brightened = compute_with(ids, {string_object(ids, "Test", 10)});
+    const std::string brightness = "\"brightness\":0";
+    brightened.replace(brightened.find(brightness), brightness.size(), "\"brightness\":10");
+    REQUIRE(store_compute(editor, brightened) == 0);
     loomora_project *first = nullptr;
     REQUIRE(save_and_open(editor, dir.file("first.loomora"), &first));
 
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job_of(first, composition_request(ids, "", 1, 10), &job) == 0);
+    REQUIRE(create_job_of(first, string_request("", 1), &job) == 0);
     run_to_end(job);
     const std::string before = result_text(job, kName, path_reference::kCreatedAt);
 
-    // The snapshot holds the offset and the adjustments the job was computed with (FR-030, data-model.md, Result).
+    // The snapshot holds the placement, the image geometry and adjustments the job was computed
+    // with (spec 014, data-model.md, Result). It holds no offset: the offset of the layout is not a
+    // member of the String.
     rapidjson::Document doc;
     doc.Parse(before.c_str());
     REQUIRE_FALSE(doc.HasParseError());
-    REQUIRE(doc.HasMember("composition"));
-    const rapidjson::Value &snapshot = doc["composition"];
+    REQUIRE(doc.HasMember("string"));
+    const rapidjson::Value &snapshot = doc["string"];
     REQUIRE(snapshot.IsObject());
     CHECK(snapshot["id"].GetUint() == 1u);
-    CHECK(std::fabs(snapshot["offset"]["x"].GetDouble() - 2.0) < 1e-9);
-    CHECK(std::fabs(snapshot["offset"]["y"].GetDouble() + 1.0) < 1e-9);
+    CHECK(std::string(snapshot["name"].GetString()) == "Test");
+    CHECK(std::fabs(snapshot["placement"]["zoom"].GetDouble() - 100.0) < 1e-9);
+    CHECK(std::fabs(snapshot["geometry"]["rotation"].GetDouble()) < 1e-9);
     CHECK(snapshot["adjustments"]["brightness"].GetInt() == 10);
-    CHECK(snapshot.HasMember("geometry"));
+    CHECK_FALSE(snapshot.HasMember("offset"));
+    // A fixed String names its layout and stores no nail list.
+    CHECK(doc.HasMember("layout"));
+    CHECK_FALSE(doc.HasMember("nails"));
 
-    // A later edit of the layout (other position) and of the composition (other brightness): the result of the job
-    // does not change.
+    // A later edit of the layout (other position) and of the image (brightness 0): the result of
+    // the job does not change.
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 7.0, 3.0) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     CHECK(result_text(job, kName, path_reference::kCreatedAt) == before);
 
     // A job computed after the edit carries the edited values.
     loomora_project *second = nullptr;
     REQUIRE(save_and_open(editor, dir.file("second.loomora"), &second));
     loomora_path_job *later = nullptr;
-    REQUIRE(create_job_of(second, composition_request(ids, "", 1, 10), &later) == 0);
+    REQUIRE(create_job_of(second, string_request("", 1), &later) == 0);
     run_to_end(later);
     rapidjson::Document edited;
     edited.Parse(result_text(later, kName, path_reference::kCreatedAt).c_str());
     REQUIRE_FALSE(edited.HasParseError());
-    REQUIRE(edited.HasMember("composition"));
-    const rapidjson::Value &edited_snapshot = edited["composition"];
-    CHECK(std::fabs(edited_snapshot["offset"]["x"].GetDouble() - 7.0) < 1e-9);
-    CHECK(std::fabs(edited_snapshot["offset"]["y"].GetDouble() - 3.0) < 1e-9);
-    CHECK(edited_snapshot["adjustments"]["brightness"].GetInt() == 0);
+    REQUIRE(edited.HasMember("string"));
+    CHECK(edited["string"]["adjustments"]["brightness"].GetInt() == 0);
 
     loomora_path_job_free(later);
     loomora_project_close(second);
@@ -1031,14 +1045,15 @@ TEST_CASE("path job: the settings give the spool's opacity as opacity, and no tr
     loomora_project_close(project);
 }
 
-TEST_CASE("path job: a compute.json that still holds a transparency does not change the opacity", "[path]") {
-    // A file written before the rule keeps compute_path.transparency 0.2. The member is never read: the job takes the
-    // opacity of its spool, 0.6.
+TEST_CASE("path job: a String whose compute still holds a transparency does not change the opacity",
+          "[path]") {
+    // A String whose compute holds the member transparency 0.2 keeps it. The member is never read:
+    // the job takes the opacity of its spool, 0.6.
     fstest::ScratchDir dir("path-api-old-compute");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(path_reference::build_reference_project(&editor, path_reference::kSmallNailCount, &ids) == 0);
-    std::string compute = path_reference::compute_json(ids);
+    std::string compute = path_reference::compute_json(ids, true);
     const std::string line_count = "\"line_count\":3000,";
     REQUIRE(compute.find(line_count) != std::string::npos);
     compute.insert(compute.find(line_count) + line_count.size(), "\"transparency\":0.2,");
@@ -1123,22 +1138,18 @@ TEST_CASE("the error counts only the pixels inside the nail outline", "[path]") 
     loomora_project_close(project);
 }
 
-// The vector request of a composition, as composition_request with the mode vector and the hatching pattern.
-std::string vector_composition_request(const path_reference::Ids &ids) {
-    std::string request = composition_request(ids, "", 1, 10);
-    const std::string photo = "\"mode\":\"photo\"";
-    request.replace(request.find(photo), photo.size(), "\"mode\":\"vector\",\"fill_pattern\":\"hatching\"");
-    return request;
-}
-
-TEST_CASE("vector request: the solid-shapes type is read from the image of the composition",
-          "[path][composition]") {
-    // ADR 0037: the type is in images.<id>.adjustments.type. The composition's adjustments have no type member.
-    fstest::ScratchDir dir("path-vector-composition-type");
+TEST_CASE("vector request: the solid-shapes type is read from the image of the String",
+          "[path][string]") {
+    // ADR 0037: the type is in images.<id>.adjustments.type. The String has no type member.
+    fstest::ScratchDir dir("path-vector-string-type");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    std::string compute = compute_with(ids, {composition_object(ids, 0)});
+    std::string vector_string = string_object(ids, "Test", 10);
+    const std::string photo = "\"mode\":\"photo\"";
+    vector_string.replace(vector_string.find(photo), photo.size(),
+                          "\"mode\":\"vector\",\"fill_pattern\":\"hatching\"");
+    std::string compute = compute_with(ids, {vector_string});
     const std::string photograph = "\"type\":\"photograph\"";
     SECTION("a photograph is refused with not_solid_shapes") {
         REQUIRE(store_compute(editor, compute) == 0);
@@ -1146,7 +1157,7 @@ TEST_CASE("vector request: the solid-shapes type is read from the image of the c
         REQUIRE(save_and_open(editor, dir.file("photograph.loomora"), &project));
         loomora_editor_close(editor);
         std::string message;
-        CHECK(validate_of(project, vector_composition_request(ids), &message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(validate_of(project, string_request("", 1), &message) == LOOMORA_ERR_INVALID_ITEM);
         CHECK(message.find("not solid shapes") != std::string::npos);
         loomora_project_close(project);
     }
@@ -1157,7 +1168,7 @@ TEST_CASE("vector request: the solid-shapes type is read from the image of the c
         REQUIRE(save_and_open(editor, dir.file("solid.loomora"), &project));
         loomora_editor_close(editor);
         std::string message;
-        validate_of(project, vector_composition_request(ids), &message);
+        validate_of(project, string_request("", 1), &message);
         CHECK(message.find("not solid shapes") == std::string::npos);
         loomora_project_close(project);
     }
@@ -1196,8 +1207,9 @@ std::vector<loomora_nail> listed_nails(double first_x_mm) {
     return nails;
 }
 
-// Builds the reference project, adds a layout of `nails` on its frame and makes compute_path use that
-// layout. Saves the project to `path` and opens it read-only into *project. *ids holds the job identifiers.
+// Builds the reference project, adds a layout of `nails` on its frame and sets the compute.json of
+// the project on that layout. Saves the project to `path` and opens it read-only into *project.
+// *ids holds the job identifiers.
 bool open_with_listed_nails(const std::string &path, const std::vector<loomora_nail> &nails,
                             path_reference::Ids *ids, loomora_project **project) {
     *project = nullptr;

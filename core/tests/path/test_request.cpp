@@ -128,6 +128,54 @@ TEST_CASE("path request: the required ids are refused when absent", "[path]") {
     }
 }
 
+TEST_CASE("path request: the string member names a String, null or absent means none", "[path]") {
+    // spec 014, contracts/c-api.md section 1: the member string replaces composition (research R4).
+    SECTION("a String id is read") {
+        lp::Request r = {};
+        std::string message;
+        REQUIRE(parse("{\"string\":2,\"spools\":[4]}", r, message) == 0);
+        REQUIRE(r.has_string == true);
+        REQUIRE(r.string_id == 2);
+    }
+    SECTION("null is no String") {
+        lp::Request r = {};
+        std::string message;
+        REQUIRE(parse(request("\"string\":null"), r, message) == 0);
+        REQUIRE(r.has_string == false);
+    }
+    SECTION("absent is no String") {
+        lp::Request r = {};
+        std::string message;
+        REQUIRE(parse(request_spools("[4]"), r, message) == 0);
+        REQUIRE(r.has_string == false);
+    }
+    SECTION("a text is not a String id") {
+        refused("{\"string\":\"two\",\"spools\":[4]}", "string");
+    }
+}
+
+TEST_CASE("path request: with a String, the frame, layout, image and spools are optional",
+          "[path]") {
+    // The String gives them (contracts/c-api.md section 1): the parser keeps them absent, the
+    // validation checks the members that are given.
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse("{\"string\":2}", r, message) == 0);
+    CHECK(r.has_string == true);
+    CHECK(r.has_frame == false);
+    CHECK(r.has_layout == false);
+    CHECK(r.has_image == false);
+}
+
+TEST_CASE("path request: the composition member is not read, so a request that names only it lacks "
+          "its ids",
+          "[path]") {
+    // research R4: composition is no longer a member of the request. A request that only names it
+    // has no frame, layout or image, which are refused as required (no compatibility code reads the
+    // member).
+    refused("{\"composition\":1,\"spools\":[4]}", "frame");
+}
+
 TEST_CASE("path request: mode vector is accepted and the engine gpu is refused", "[path]") {
     // spec 010, T036 (replaces "mode vector is refused" of spec 006): mode is "photo" (default) or "vector".
     // contracts/vector-run.md section 1 and data-model.md section 3: a vector request needs a vector fill_pattern, and
