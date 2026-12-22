@@ -45,7 +45,7 @@ public sealed partial class JobStage
     private PathView? _path;
 
     // True on the Compute path with a path shown (SetPath): the normal view is the result, the support fill with the strings over it,
-    // and the image is not drawn. Without a path (the Composition tab, the nails preview) it is drawn.
+    // and the image is not drawn. Without a path (the String tab, the nails preview) it is drawn.
     private bool ResultShown => _layoutMode && _path != null;
 
     // The number of lines the strings show, from the first one (the layer); null shows all of them.
