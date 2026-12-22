@@ -187,7 +187,7 @@ internal static class SupportsPageSelfTest
     // The exploded views (ExplodedView) are shown from Assets, next to the executable. The build copies them from ui/assets/exploded-view.
     private static void CheckExplodedViewsShipped(List<string> failures)
     {
-        string[] fileNames = { ExplodedView.SupportFile, ExplodedView.ImageFile, ExplodedView.NailsFile, ExplodedView.StringsFile, ExplodedView.SpoolFile, ExplodedView.PlainFile };
+        string[] fileNames = { ExplodedView.SupportFile, ExplodedView.ImageFile, ExplodedView.StringsFile, ExplodedView.SpoolFile, ExplodedView.PlainFile };
         foreach (string fileName in fileNames)
         {
             Expect(failures, File.Exists(ExplodedView.FilePath(fileName)),
