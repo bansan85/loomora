@@ -31,9 +31,9 @@ internal enum NailFileFormat
 // millimetres (the backend refuses a NaN or an out-of-range value). The scale is 100 %: the page has no scale control.
 internal sealed record TemplateSettings(bool A3Paper, double OverlapMm, double MarginMm);
 
-// The layout whose nails a template or a nail file is made from: the layout of a result on a 2D support, or the layout
-// chosen on the page (Result is null then), with the bounding box of its frame in millimetres (the template is centred
-// on it).
+// The nails a template or a nail file is made from: the nails of a result on a 2D support (Result), or those of the fixed
+// nail set chosen on the page (Result is null then). Layout is the fixed nail set whose frame gives the bounding box in
+// millimetres (the template is centred on it).
 internal sealed record NailSource(uint? Result, uint Layout, double WidthMm, double HeightMm);
 
 // The nail plan of a nailing area: its nails in millimetres, one label entry per nail (null for a nail without one), the shape JSON
@@ -319,7 +319,7 @@ internal static unsafe class NailBackend
     internal static int WriteTemplate(nint reader, NailSource source, TemplateSettings settings, string path,
                                       ProjectBackend.Bridge bridge, CancellationToken cancel)
     {
-        using NailSet? set = ReadNails(reader, source.Layout);
+        using NailSet? set = ReadNails(reader, source);
         if (set == null)
             return Native.ErrNotFound;
         nint[]? labels = ReadLabels(set);
@@ -450,7 +450,7 @@ internal static unsafe class NailBackend
     internal static int WriteNailFile(nint reader, NailSource source, NailFileFormat format, double feedMmMin,
                                       string path, CancellationToken cancel)
     {
-        using NailSet? set = ReadNails(reader, source.Layout);
+        using NailSet? set = ReadNails(reader, source);
         if (set == null)
             return Native.ErrNotFound;
         if (set.Count == 0)
@@ -526,11 +526,25 @@ internal static unsafe class NailBackend
                 Marshal.FreeCoTaskMem(label);
     }
 
-    // The nails of a layout as a private set, read from the saved file under the reader lock (null when not found).
-    private static NailSet? ReadNails(nint reader, uint layout)
+    // The nails of a source as a private set, read from the saved file under the reader lock (null when not found): the
+    // nails of a result (its stored nails, or its layout nails), else the nails of the chosen fixed nail set.
+    private static NailSet? ReadNails(nint reader, NailSource source)
     {
         lock (BlockSources.ReaderLock)
-            return NailSet.FromReader(reader, layout);
+        {
+            if (source.Result is not uint result)
+                return NailSet.FromReader(reader, source.Layout);
+            long total = Native.ResultNailCount(reader, result);
+            if (total < 0)
+                return null;
+            var nails = new Native.LoomoraNail[total];
+            fixed (Native.LoomoraNail* pointer = nails)
+            {
+                if (Native.ResultReadNails(reader, result, 0, (nuint)nails.Length, pointer) != total)
+                    return null;
+            }
+            return NailSet.FromNails(nails);
+        }
     }
 
     private static string PartialPath(string path) => path + "." + Guid.NewGuid().ToString("N") + ".part";

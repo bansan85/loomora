@@ -1,8 +1,7 @@
-// The check of the nail placement (loomora_placement_validate and loomora_placement_check, contracts/c-api-placement.md, spec 005).
+// The check of the nail placement (loomora_placement_validate, contracts/c-api-placement.md, spec 005).
 // Every rule is the backend's: this file only passes the input to it and reads its answer, the page holds no rule.
 using System;
 using System.Text;
-using System.Text.Json.Nodes;
 
 namespace Loomora.WinUI.Session;
 
@@ -15,31 +14,8 @@ internal static unsafe class PlacementBackend
     private const int FieldCapacity = 128;
     private const int MessageCapacity = 512;
 
-    // The parameters of a placement with the offset of a composition (spec 007, D7): composition_offset_mm is [x, y] in
-    // millimetres, as stored. The backend shifts the outline, the exclusions and the raster by minus the offset; the page does
-    // not move the pixels itself, and the offset is never written into the layout's nails.
-    internal static string WithOffset(string paramsJson, CompositionPoint offset)
-    {
-        JsonObject json = JsonNode.Parse(paramsJson) as JsonObject ?? new JsonObject();
-        json["composition_offset_mm"] = new JsonArray(JsonValue.Create(offset.X), JsonValue.Create(offset.Y));
-        return json.ToJsonString();
-    }
-
-    // Checks the parameters (the JSON of JobsEntry.PlacementJson) against the editor, without any computation.
-    internal static PlacementAnswer Check(nint editor, string paramsJson, bool hasImage)
-    {
-        var field = new byte[FieldCapacity];
-        var message = new byte[MessageCapacity];
-        int code;
-        fixed (byte* fieldPointer = field)
-        fixed (byte* messagePointer = message)
-            code = Native.PlacementCheck(editor, paramsJson, hasImage ? 1 : 0,
-                                         fieldPointer, (nuint)field.Length, messagePointer, (nuint)message.Length);
-        return Answer(code, field, message);
-    }
-
-    // Checks the whole input of the run of `request` before any computation (loomora_placement_validate): the rules of
-    // Check, then the outline, the exclusions and the raster, as the run refuses them. Generate is enabled on Passed.
+    // Checks the whole input of the run of `request` before any computation (loomora_placement_validate): the parameters,
+    // the outline and the exclusions, as the run refuses them.
     internal static PlacementAnswer Validate(nint editor, PlacementRequest request)
     {
         var field = new byte[FieldCapacity];

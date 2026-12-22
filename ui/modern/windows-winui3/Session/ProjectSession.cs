@@ -133,10 +133,11 @@ internal enum DependentsChange
     Change,
 }
 
-// One item the backend would remove together with the change: a layout or a result, with its name.
+// One item the backend would remove together with the change: a fixed nail set, a String or a result, with its name.
 internal sealed record DependentItem(int Kind, uint Id, string Name)
 {
-    internal string KindText => Kind == Native.KindLayout ? "Layout" : Kind == Native.KindResult ? "Result" : "Item";
+    internal string KindText => Kind == Native.KindLayout ? "Fixed nail set" : Kind == Native.KindString ? "String"
+        : Kind == Native.KindResult ? "Result" : "Item";
 }
 
 internal sealed partial class ProjectSession : IDisposable
@@ -412,7 +413,7 @@ internal sealed partial class ProjectSession : IDisposable
     //    first with the flag 0: the backend refuses it with LOOMORA_ERR_HAS_DEPENDENTS and changes nothing
     //    only for a field results depend on (data-model.md of spec 002, "Which changes count"), so the
     //    name, a label or available_length_mm never ask. The list is then read and asked.
-    // `confirm` shows the dialog (DependentsDialog.AskAsync) and answers true for "Remove the results";
+    // `confirm` shows the dialog (DependentsDialog.AskAsync) and answers true for "Remove all";
     // the session itself holds no window. A refusal leaves the session untouched and the result is
     // Cancelled (nothing to report to the person). With the confirmation the call runs again with the
     // flag 1, in the same backend call as the removal.
@@ -431,7 +432,7 @@ internal sealed partial class ProjectSession : IDisposable
         int confirmFlag = 0;
         if (change == DependentsChange.Remove)
         {
-            int code = ProjectBackend.Dependents(editor, kind, id, Native.OpRemove, out List<DependentItem> list);
+            int code = ProjectBackend.Dependents(editor, kind, id, Native.OpRemove, StringNames(), out List<DependentItem> list);
             if (code != 0)
                 return Failure(code, null, LeftAsIs);
             if (list.Count > 0)
@@ -456,7 +457,7 @@ internal sealed partial class ProjectSession : IDisposable
         int rc = call(editor, confirmFlag);
         if (rc == Native.ErrHasDependents && confirmFlag == 0)
         {
-            int code = ProjectBackend.Dependents(editor, kind, id, Native.OpChange, out List<DependentItem> list);
+            int code = ProjectBackend.Dependents(editor, kind, id, Native.OpChange, StringNames(), out List<DependentItem> list);
             if (code != 0)
                 return Failure(code, null, LeftAsIs);
             SessionResult? declined = await AskDependentsAsync(list, confirm);
@@ -469,6 +470,9 @@ internal sealed partial class ProjectSession : IDisposable
         NotifyEdited();
         return SessionResult.Ok();
     }
+
+    // The names of the Strings of compute.json by identifier, for the dependents of kind String.
+    private Dictionary<uint, string> StringNames() => JobsEntry.Strings(this).ToDictionary(s => s.Id, s => s.Name);
 
     // Asks through `confirm`; null when the person confirmed and the session can still be changed,
     // else the result to return (Cancelled for a "Cancel", Refused when another operation started meanwhile).
@@ -1153,9 +1157,11 @@ internal static unsafe class ProjectBackend
         return ids;
     }
 
-    // What `operation` on the item would remove (loomora_editor_dependents: layouts, then results), with
-    // their names from the editor. Returns 0 or a negative backend code (then `list` is empty).
-    internal static int Dependents(nint editor, int kind, uint id, int operation, out List<DependentItem> list)
+    // What `operation` on the item would remove (loomora_editor_dependents: fixed nail sets, Strings, then results), with
+    // their names: the Strings from `stringNames` (compute.json), the others from the editor. Returns 0 or a negative
+    // backend code (then `list` is empty).
+    internal static int Dependents(nint editor, int kind, uint id, int operation, Dictionary<uint, string> stringNames,
+                                   out List<DependentItem> list)
     {
         list = new List<DependentItem>();
         long count = Native.EditorDependents(editor, kind, id, operation, null, 0);
@@ -1177,7 +1183,7 @@ internal static unsafe class ProjectBackend
             int itemKind = (int)pairs[2 * i];
             uint itemId = pairs[2 * i + 1];
             if (!names.TryGetValue(itemKind, out Dictionary<uint, string>? ofKind))
-                names[itemKind] = ofKind = EditorNames(editor, itemKind);
+                names[itemKind] = ofKind = itemKind == Native.KindString ? stringNames : EditorNames(editor, itemKind);
             list.Add(new DependentItem(itemKind, itemId,
                                        ofKind.TryGetValue(itemId, out string? name) ? name : string.Empty));
         }
