@@ -2078,7 +2078,7 @@ def selftest():
         obj = json.loads(buf.getvalue())
         check(st == 0 and obj["valid"] and obj["warnings"] == 1 and obj["issues"][0]["code"] == "warn.light_project",
               "--json output: %s" % buf.getvalue())
-    # compute.json (spec 014, contracts/compute-json.md): Strings and the anchored rules of the images; the codes are the
+    # compute.json (spec 014, contracts/compute-json.md): Strings and the anchored rules of the images. The codes are the
     # reader's (jobs.*, string.*). Frame 1 of the basic project has layout 1, so a String on it takes fixed nails. The
     # bare project has no layout on frame 1, so a String on it takes anchored nails.
     edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}

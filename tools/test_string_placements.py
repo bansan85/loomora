@@ -154,7 +154,7 @@ class StringPlacementTest(unittest.TestCase):
         # Spec 008 FR-011: on solid shapes the outlines are exact, so the edge detector, its thresholds and the
         # black and white threshold are not used. The three edge variants of one count must give the same CSV.
         if self.session.image_type != "solid_shapes":
-            self.skipTest("spec 008 FR-011 is about solid shapes; the image of the fixture is not solid shapes")
+            self.skipTest("spec 008 FR-011 is about solid shapes, and the image of the fixture is not")
         groups = {}
         for case in self.manifest["cases"]:
             if case["params"]["placement"] == "edge":
