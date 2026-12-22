@@ -38,24 +38,8 @@ struct Placement {
     std::vector<std::pair<std::uint64_t, std::uint64_t>> calls; // (done, total) of each callback
 };
 
-// A black disk of 30 % of the side on white, RGBA8, top row first: its edge gives the Edge
-// placement its nails.
 std::vector<std::uint8_t> disk_rgba() {
-    std::vector<std::uint8_t> px(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 255);
-    const double half = kTargetSide / 2.0;
-    const double radius = 0.3 * kTargetSide;
-    for (std::uint32_t y = 0; y < kTargetSide; ++y)
-        for (std::uint32_t x = 0; x < kTargetSide; ++x) {
-            const double dx = x + 0.5 - half;
-            const double dy = y + 0.5 - half;
-            if (dx * dx + dy * dy < radius * radius) {
-                const std::size_t i = (static_cast<std::size_t>(y) * kTargetSide + x) * 4u;
-                px[i] = 0;
-                px[i + 1] = 0;
-                px[i + 2] = 0;
-            }
-        }
-    return px;
+    return path_reference::disk_rgba(kTargetSide);
 }
 
 // A flat grey RGBA8 target: it has no edge, so the Edge placement finds no nail.
@@ -494,7 +478,8 @@ TEST_CASE("anchored String: a motif fill of solid shapes places nails inside the
     fstest::ScratchDir dir("anchored-motif");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored(dir.file("motif.loomora"), 2000, 2, &ids, &project, true));
+    // 200 nails: the pair table of the job (Job::estimate_bytes) must fit the 1 GiB budget of the test.
+    REQUIRE(open_anchored(dir.file("motif.loomora"), 200, 2, &ids, &project, true));
     const std::vector<std::uint8_t> target = disk_rgba();
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, target, &job) == 0);
