@@ -11,7 +11,7 @@ Fixed nails move to the support and anchored nails to the image. The Nails page 
 The technical approach (research.md):
 
 1. **Format** (R5, R6, R8). In compute.json, compositions become Strings. Each String holds its support, optional fixed nail set, image, placement, spools and its own compute parameters. The project-wide `compute_path` is removed. Images gain their geometry (rotation, flips) and optional anchored rules. A result stores its String snapshot and, for an anchored run, its nails in a `results/<id>/nails.json` entry.
-2. **Core** (R1 to R4, R7, R9). The path job places the anchored nails itself, in its prepare phase, from the request member `string`. The UI no longer runs the placement or builds the raster for a path job. The exclusive rule is enforced by the validation, by the layout add, and exposed by a new query `loomora_jobs_nail_sources`. Removing a support, a layout or an image also removes its Strings.
+2. **Core** (R1 to R4, R7, R9, R17, R18). The path job places the anchored nails itself, in its prepare phase, from the request member `string`, inside the support outline and outside its exclusion zones. `loomora_path_job_nail_count` gives the count placed. The UI no longer runs the placement or builds the raster for a path job. The exclusive rule is enforced by the validation, by the layout add, and exposed by a new query `loomora_jobs_nail_sources`. Two rules leave the UI for the core: the default lines and length of a String (`loomora_jobs_string_defaults`) and the Edge reset of an anchored fill on an image type change (`loomora_jobs_set_image_type`). Removing a support, a layout or an image also removes its Strings.
 3. **UI** (R10). A new `StringPage` replaces `NailsPage` and `ComputePage`. The Supports and Images editors gain sub-tab bars, with code moved from the Nails page.
 4. **Documents** (R13). New ADR 0046, spec 002 format contracts and schemas, requirements §2.2, §2.3, §9.1 and §12.
 
@@ -42,11 +42,11 @@ The technical approach (research.md):
 | Principle | Status | Note |
 |---|---|---|
 | I. Single backend in C++11 | Pass | Every core change stays in C++11 with the target property. |
-| II. One boundary: the C API | Pass | The placement of anchored nails moves from the UI into the path job (R1). The exclusive rule and the deletion cascade are core rules (R7, R9). The UI reads `loomora_jobs_nail_sources` and shows the reasons. The C changes are additive. |
+| II. One boundary: the C API | Pass | The placement of anchored nails moves from the UI into the path job (R1). The exclusive rule and the deletion cascade are core rules (R7, R9). The default lines and length and the Edge reset of FR-016, in the UI today, move to the core (R17, R18). The UI reads `loomora_jobs_nail_sources`, `loomora_jobs_string_defaults` and the warning of `loomora_jobs_set_image_type`, and shows the values and the reasons. The C changes are additive. |
 | III. Fallbacks per case | Pass | No fallback (R14). |
 | IV. Tests first | Pass | Test tasks come first in `tasks.md`. No test runs in this phase. |
 | V. Sober evidence | Pass | No evidence is stored by this plan. The benchmark result goes in `validation/results/014-string-tab/`, written by the last task group. |
-| VI. Git flow | Pass | Code on `claude/string-tab-design` in the current checkout, as the owner asked. Docs on a docs branch of `../loomora-docs`, merged under the CLAUDE.md agreement. The main branch merges only after the owner's approval. |
+| VI. Git flow | Pass | Code on `claude/string-tab-design` in the current checkout, as the owner asked. Every sub-agent works in that checkout, a deviation from the per-agent worktree of CLAUDE.md that the owner chose. The file ownership of `tasks.md` keeps the parallel tasks apart. Docs on a docs branch of `../loomora-docs`: a sub-agent commits there and does not merge, and the main session merges into the submodule `master` and commits the gitlink, under the CLAUDE.md agreement. The main branch merges only after the owner's approval. |
 | VII. Commits | Pass | Conventional Commits in English, at implementation. |
 | VIII. Implementation documentation | Pass | ADR 0046 and the spec 002 contracts live in the docs submodule. This spec moves to `docs/implementation/specs/014-string-tab/` when implemented. |
 | IX. Builds | Pass | The Modern UI is built with Visual Studio, the core as before. |
@@ -74,7 +74,7 @@ specs/014-string-tab/
 │   └── ui.md             # tabs, sub-tabs, controls, automation ids
 ├── checklists/
 │   └── requirements.md   # Spec quality checklist
-└── tasks.md              # Phase 2 output (/speckit-tasks, not created here)
+└── tasks.md              # Phase 2 output (/speckit-tasks)
 ```
 
 ### Source code (repository root)
@@ -82,15 +82,17 @@ specs/014-string-tab/
 ```text
 core/
 ├── include/
-│   ├── loomora_project.h        # loomora_jobs_nail_sources, LOOMORA_KIND_STRING, loomora_result_read_nails
-│   └── loomora_path.h           # request member string (documentation)
+│   ├── loomora_project.h        # loomora_jobs_nail_sources, loomora_jobs_string_defaults, loomora_jobs_set_image_type,
+│   │                            # LOOMORA_KIND_STRING, loomora_result_nail_count, loomora_result_read_nails
+│   └── loomora_path.h           # request member string (documentation), loomora_path_job_nail_count
 ├── src/
 │   ├── jobs/jobs.cpp, jobs.hpp  # strings, next_string_id, compute per String, images.geometry and anchored,
-│   │                            # exclusive rule, nail sources query
-│   ├── c_api_jobs.cpp           # loomora_jobs_nail_sources
+│   │                            # exclusive rule, nail sources query, String defaults, image type change
+│   ├── c_api_jobs.cpp           # loomora_jobs_nail_sources, loomora_jobs_string_defaults, loomora_jobs_set_image_type
 │   ├── path/request.cpp, check.cpp, job.cpp
-│   │                            # string member, resolve_string, anchored placement in prepare, result nails and snapshot
-│   ├── c_api_path.cpp           # anchored nails in the preview and the result JSON
+│   │                            # string member, resolve_string, anchored placement in prepare (outline and
+│   │                            # exclusions of the frame), result nails and snapshot
+│   ├── c_api_path.cpp           # anchored nails in the preview and the result JSON, loomora_path_job_nail_count
 │   ├── c_api_project_edit.cpp   # layout add refusal, removal cascade, require_layouts_unused deleted
 │   ├── format/project_editor.cpp, format/model/result.*, format/item_json.cpp, format/model/model_json.*
 │   │                            # dependents with Strings, result string and nails entry
@@ -98,8 +100,9 @@ core/
 │   │                            # read the result nails when present
 │   └── placement/params.*       # internal placement input without a layout
 └── tests/
-    ├── jobs/test_jobs.cpp, format/test_composition_name.cpp (renamed for Strings)
-    ├── format/test_nailing_area_delete_report.cpp (rewritten for the cascade), test_editor_dependents.cpp
+    ├── jobs/test_jobs.cpp, jobs/test_nail_sources.cpp, jobs/test_string_defaults.cpp, jobs/test_image_type.cpp (new)
+    ├── format/test_string_name.cpp (git mv of test_composition_name.cpp)
+    ├── format/test_delete_cascade.cpp (git mv of test_nailing_area_delete_report.cpp, rewritten), test_editor_dependents.cpp
     ├── path/test_c_api_path.cpp, test_path_nails_member.cpp, test_result_round_trip.cpp, test_string_anchored.cpp (new)
     ├── workshop/test_workshop.cpp, path/test_result_workshop_export.cpp
     ├── placement/test_fill_determinism.cpp
@@ -113,7 +116,7 @@ ui/modern/windows-winui3/
 │       ├── StringPage.xaml, StringPage.*.cs (new)               # list, Data, Parameters, Run
 │       ├── SupportsPage.xaml, SupportsPage.FixedNails.cs (new)  # Shape and Fixed nails
 │       ├── ImagesPage.xaml, ImagesPage.Customisation.cs, ImagesPage.Anchored.cs (new)
-│       ├── CompositionStage.cs (renamed StringStage.cs)
+│       ├── CompositionStage.cs (renamed StringStage.cs, DefaultLineCount deleted)
 │       └── NailsPage.*, ComputePage.* (deleted)
 └── Session/
     ├── JobsEntry.cs, NailsSession.cs, PathComputationSession.cs, PlacementRun.cs
@@ -135,7 +138,7 @@ tests/ui/
 
 ## Phase 0: Research
 
-See [research.md](research.md). Decisions R1 to R14 are final. R15 lists issues found outside the scope. R16 lists four checks, each done by the task that needs it. None blocks another task.
+See [research.md](research.md). Decisions R1 to R14, R17 and R18 are final. R15 lists issues found outside the scope. R16 lists three checks, each done by the task that needs it, and records the fourth, settled during the analysis. None blocks another task.
 
 ## Phase 1: Design and contracts
 
@@ -154,6 +157,8 @@ See [research.md](research.md). Decisions R1 to R14 are final. R15 lists issues 
 5. **Deletion**: cascades to the linked items after one confirmation (spec clarification, R9).
 6. **Parameters**: per String. The project-wide `compute_path` is removed (plan question, R5).
 7. **No backward compatibility**: no code reads, converts or reports the old members, and files saved before this change are not supported (tasks request, R5).
+8. **Rules in the core**: the default lines and length of a String and the Edge reset of FR-016 move from the UI to the core (analysis, R17, R18).
+9. **One checkout**: every task works in the current checkout, on `claude/string-tab-design` (tasks request, Constitution Check VI).
 
 ## Risks
 

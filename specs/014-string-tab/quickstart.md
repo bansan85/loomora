@@ -20,12 +20,14 @@ A validation guide for the owner. The manual part runs the user stories of spec.
    - Choose Edge, maximum 300. Leave the tab. Reopen the image: expect Edge and 300.
    - Import the photograph and choose "No anchored nails". Expect it saved with no rules.
    - On the photograph, open the fill list: expect Motif and Grid following the contours disabled with their reasons.
+   - Import a second solid-shapes image, choose Motif, then set its type to photograph on Source. Expect the fill set to Edge with the notice "Fill set to Edge. Motif [reason]." and the maximum kept.
+   - Press "+", pick a file, then choose Remove image on Source before any choice. Expect the image gone and the editor closed.
 3. **Customisation (User Story 4)**
    - On the solid-shapes image, Rotate left, Mirror horizontal, raise Brightness. Expect the preview to follow each change. Reset all edits: expect the defaults.
 4. **Strings (User Story 3)**
    - Add a String: the square support, its fixed set, the photograph, one spool. Start. Expect the live result on the 200 nails.
    - In that String, open the Image dropdown: expect the solid-shapes image disabled with the reason.
-   - Add a circular support of 400 mm with no fixed nail. Add a String on it with the solid-shapes image. Start. Expect at most 300 nails inside the support, then the live result.
+   - Add a circular support of 400 mm with no fixed nail and one exclusion zone. Add a String on it with the solid-shapes image. Start. Expect at most 300 nails inside the support and none in the exclusion zone, "Anchored nails placed: <n> of 300" on Run, then the live result.
    - In the second String, open the Support dropdown: expect the square support disabled with the reason.
    - On the solid-shapes image, the anchored fills stay enabled. On Support > Fixed nails of the circular support, Generate is disabled with a reason naming the second String.
 5. **Results (FR-033)**
@@ -44,6 +46,6 @@ A validation guide for the owner. The manual part runs the user stories of spec.
 | Format checker self-test and schema | `python tools/check_loomora.py --selftest` |
 | UI scenarios generated from the contract | `python tools/gen_ui_scenarios.py --check` |
 | UI self-tests | `python tools/verify.py ui-selftest` |
-| SC-009 timing (host benchmark, research R11) | build the target `loomora_bench_string_anchored`, then run it on the Windows 10 x64 bench machine |
+| SC-009 timing (host benchmark, research R11) | build the target `loomora_bench_string_anchored`, then run it on the Windows 10 x64 bench machine (the run of the validation task on the host is an indication only) |
 
-Expected: every listed test passes, `gen_ui_scenarios.py --check` reports no difference, and the benchmark prints a time to the first string of at most 2 seconds for both inputs.
+Expected: every listed test passes, `gen_ui_scenarios.py --check` reports no difference, and the benchmark prints a time to the first string of at most 2 seconds for both inputs. The benchmark measures the path job only (spec SC-009).

@@ -38,7 +38,7 @@ The `compute` objects above are shortened. They hold every member that `compute_
 | `next_string_id` | new, replaces `next_composition_id` | 1 to 2^32, greater than every String id, never lowered on save (`c_api_jobs.cpp:122-127` today) |
 | `strings.<id>.name` | moved | 1 to 256 code points, unique in the project |
 | `strings.<id>.frame`, `.image` | moved | Required ids |
-| `strings.<id>.layout` | moved, now optional | Present only when the frame has layouts |
+| `strings.<id>.layout` | moved, now optional | Present only when the frame has layouts. A layout of that frame (data-model.md, Nail source) |
 | `strings.<id>.placement` | new, replaces `geometry` | Closed. `zoom` 5 to 2000, `pan` `{x, y}` finite, `crop` as today (`jobs.cpp:448-481`) |
 | `strings.<id>.spools` | moved from `compute_path.spools` | Array of spool ids, at least one |
 | `strings.<id>.compute` | moved from `compute_path` | Today's members without `frame`, `layout`, `image`, `composition`, `spools`. `start_nail` is null with anchored nails |
@@ -56,9 +56,11 @@ Refusals keep the form of today (`FormatError(LOOMORA_ERR_INVALID_ITEM)`, entry 
 | `string.nail_source_conflict` | refusal | The String's frame has a layout and its image has `anchored` | the String, the support, the image |
 | `string.duplicate_name` | refusal | Two Strings share a name (replaces `composition.duplicate_name`) | the name |
 | `jobs.fill_not_allowed` | refusal | `anchored.placement` not allowed by the image type | the image, the placement |
-| `jobs.missing`, `jobs.value` | refusal | `max_nails` missing or out of range, `start_nail` not null with anchored nails, a value out of range | the field |
+| `jobs.missing`, `jobs.value` | refusal | `max_nails` missing or out of range, `start_nail` not null with anchored nails, a value out of range, a `layout` of another frame | the field (and, for a layout, the layout and the frame) |
 | `jobs.string_incomplete` | warning | Missing frame, layout or image, or no nail source (data-model.md) | the String and the reason |
 | `jobs.pruned` | warning | As today, for `layouts` and `images` keys that name no item | the key |
+
+The warning `jobs.fill_reset` is not a `loomora_jobs_validate` code: `loomora_jobs_set_image_type` writes it ([c-api.md](c-api.md) section 7.2).
 
 ## 2. result.json
 

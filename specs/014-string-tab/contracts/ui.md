@@ -1,6 +1,6 @@
 # Contract: WinUI 3 interface of the Support, Images and String tabs (spec 014)
 
-**Scope**: the tabs and sub-tabs, their main controls with automation ids, and the core call behind each. The UI holds no rule of placement, exclusivity or deletion (constitution II). The rules come from the core ([c-api.md](c-api.md)). Every id below goes into `tests/ui/automation-ids.md`. The ids of the Nails section (`nails.`) and of the Compute path section (`compute.`) are deleted in the same change, and the controls they named move here with new ids.
+**Scope**: the tabs and sub-tabs, their main controls with automation ids, and the core call behind each. The UI holds no rule of placement, exclusivity, deletion, default lines and length, or fill reset (constitution II, spec FR-031). The rules come from the core ([c-api.md](c-api.md)). Every id below goes into `tests/ui/automation-ids.md`. The ids of the Nails section (`nails.`) and of the Compute path section (`compute.`) are deleted in the same change, and the controls they named move here with new ids.
 
 **Replaces**: spec 012 contract `contracts/nails-page.md` and the Compute path section of `tests/ui/automation-ids.md`.
 
@@ -36,6 +36,8 @@ A stored set is read only, with a note naming the Strings that use it.
 |---|---|---|
 | SelectorBar | `images.subtabs` | Source, Customisation, Anchored nails |
 | SelectorBarItem Source | `images.tab-source` | Today's editor controls, unchanged ids |
+| Remove image (Source) | `images.remove-image-button` | `loomora_editor_remove_item` through the dependents dialog (section 5), then the list. Always enabled, also for a new image with no anchored choice |
+| Image type (Source) | existing id | `loomora_jobs_set_image_type`, then `loomora_jobs_validate`. A `jobs.fill_reset` warning shows "Fill set to Edge. [fill name] [reason]." on Anchored nails (spec FR-016) |
 | SelectorBarItem Customisation | `images.tab-customisation` | Groups Orientation, Tone, Filters, collapsed by default |
 | SelectorBarItem Anchored nails | `images.tab-anchored` | "+" opens the editor here (spec FR-010) |
 | Orientation, Tone, Filters groups | `images.orientation-section`, `images.tone-section`, `images.filters-section` | The controls of spec 012 FR-011 and FR-015, with the prefix `images.` (for example `images.rotate-left-button`, `images.brightness-slider`) |
@@ -47,6 +49,8 @@ A stored set is read only, with a note naming the Strings that use it.
 
 Leaving the editor stores the image record of compute.json through `loomora_jobs_validate`. A refusal keeps the editor open with the reason (requirements §12, rule 4).
 
+While a new image has no anchored choice, leaving the editor is refused with a reason that names the way out: a choice, or Remove image on Source. Saving the project does not consult the open editor, as today, so a project saved in that state stores the image with no anchored rules (spec FR-010).
+
 ## 4. String tab
 
 **List**: introduction with `overview-strings.svg` (`string.intro-image`), "+" (`string.add-button`), the list of Strings (`string.string-list`).
@@ -56,16 +60,17 @@ Leaving the editor stores the image record of compute.json through `loomora_jobs
 | (bar) | SelectorBar | `string.subtabs` | Data, Parameters, Run |
 | Data | Name | `string.name-box` | Unique in the project |
 | Data | Support ComboBox | `string.support-combo` | A support with fixed nails is disabled while the chosen image has anchored rules, reason "This support has fixed nails. The image has anchored nails." |
-| Data | Fixed nail set ComboBox | `string.fixed-set-combo` | The layouts of the support. Disabled and empty when the support has none |
+| Data | Fixed nail set ComboBox | `string.fixed-set-combo` | The layouts of the support. Disabled and empty when the support has none. Selects the set when the support has exactly one. Cleared when the support changes |
 | Data | Image ComboBox | `string.image-combo` | An image with anchored rules is disabled while the chosen support has fixed nails, reason "This image has anchored nails. The support has fixed nails." |
 | Data | Image x, Image y, Size | `string.image-x-number`, `string.image-y-number`, `string.size-slider` | Millimetres from the centre of the support, percent 10 to 300. Stored as `placement` (research R6) |
 | Data | Reset position and size | `string.reset-placement-button` | 0, 0, 100 |
 | Data | Spools | `string.spool-list` | Multiple selection |
-| Data | Stage | `string.stage` | Support outline, image, nails of the fixed set. No anchored nail before the run |
-| Parameters | The Expanders of today's `ParamsPanel` | `string.<parameter>` (today's `compute.<parameter>` ids renamed) | Stored in `strings.<id>.compute` |
+| Data | Stage | `string.stage` | Support outline, image, nails of the fixed set. No anchored nail before the run. Rulers, zoom (wheel around the pointer, buttons), pan (drag of the empty area), image handles and the + and - keys, as today's Nails stage (spec FR-022, FR-023) |
+| Parameters | The Expanders of today's `ParamsPanel` | `string.<parameter>` (today's `compute.<parameter>` ids renamed) | Stored in `strings.<id>.compute`. A String that holds no line count or maximum length shows the values of `loomora_jobs_string_defaults` (c-api.md section 7.1) |
 | Run | Result name | `string.result-name-box` | `compute.result_name` |
 | Run | Start, Stop, Save computation | `string.start-button`, `string.stop-button`, `string.save-result-button` | Start: `loomora_jobs_validate` then `loomora_path_job_create` with `string`. Disabled with the reason of the first missing item (spec FR-026) |
 | Run | Progress, preview, layer slider, residual gauge | `string.progress-panel`, `string.path-stage`, `string.layer-slider`, `string.residual-gauge` | As today's Compute path page |
+| Run | Anchored nails placed | `string.anchored-count-text` | Anchored nails only, once the placement ends: "Anchored nails placed: <n> of <max>", n from `loomora_path_job_nail_count` (spec FR-025) |
 
 The dropdown rules use `loomora_jobs_nail_sources` only. The UI does not decide the pairing itself.
 

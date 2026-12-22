@@ -1,6 +1,6 @@
 # Research: Fixed nails, anchored nails and the String tab (spec 014)
 
-Phase 0 output. Each decision was checked against the core, the WinUI 3 UI, the tools and the format documents of spec 002. File and line references are those of commit `a4b66b91`. No NEEDS CLARIFICATION remains. R16 lists the checks the first task runs before any code.
+Phase 0 output. Each decision was checked against the core, the WinUI 3 UI, the tools and the format documents of spec 002. File and line references are those of commit `a4b66b91`. No NEEDS CLARIFICATION remains. R16 lists the checks that the tasks needing them run before their code. R17 and R18 come from the analysis of 2026-12-22.
 
 ## R1: The path job places the anchored nails
 
@@ -12,7 +12,7 @@ Phase 0 output. Each decision was checked against the core, the WinUI 3 UI, the 
 - The job already receives the target cropped and turned by the UI (`loomora_path_job_create`, `core/include/loomora_path.h:50-53`, built by `ImageEditPipeline.BuildTargetAsync`, `PathComputationSession.cs:592-599`). It already applies the image adjustments and cuts the window of the frame (`luma_of_target`, `core/src/path/job.cpp:237-261`). The placement raster is that window, rows top first and reduced to at most 4096 pixels on the longer side (`kMaxRasterSide`, `core/src/placement/limits.hpp:19`). The nails and the path therefore read the same pixels.
 - One call gives one progress and one cancellation. The time to the first string (SC-009) is measured on one job.
 
-**Detail**: the placement runs in the first `loomora_path_job_advance` calls of phase 0 (prepare), before the table (`job.cpp:1440-1454`). The progress callback reports the placed nails over the maximum during that step. The phase values of `loomora_path.h:22` do not change. A stop during the placement ends the job with phase 3 (stopped) and no nail.
+**Detail**: the placement runs in the first `loomora_path_job_advance` calls of phase 0 (prepare), before the table (`job.cpp:1440-1454`). Its outline is the frame outline with the exclusion polygons of the frame (`exclusions` of `frame.json`), as the UI passes them to the placement today (`PlacementRun.cs:16-19`, `ExclusionsOf`). The progress callback reports the placed nails over the maximum during that step. The new additive function `loomora_path_job_nail_count` returns the number of nails of the job once that step ends, so the Run sub-tab can show the count placed (spec FR-025). The phase values of `loomora_path.h:22` do not change. A stop during the placement ends the job with phase 3 (stopped) and no nail.
 
 **Alternatives considered**:
 
@@ -110,6 +110,8 @@ Phase 0 output. Each decision was checked against the core, the WinUI 3 UI, the 
 
 **Decision**: a new benchmark target, `loomora_bench_string_anchored`, registered like the other benchmarks (`core/tests/CMakeLists.txt:245-300`, excluded from `all` and from ctest). It creates a path job for an anchored String with a maximum of 10,000 nails and measures the time from `loomora_path_job_create` to the first `advance` after which `loomora_path_job_step_count` is above 0 (`c_api_path.cpp:904-932`). Inputs: a 2048 by 2048 solid-shapes image with Edge, and a 2048 by 2048 photograph with Density, on a circular support of 400 mm. The threshold is 2 seconds on the Windows 10 x64 machine of the reference test bench (requirements §15.1.2). It runs only when the owner orders it.
 
+**Scope of the measure**: the benchmark measures the path job only. The core check and the target build that the UI runs before the job are outside it (spec SC-009). The validation task runs the benchmark on the host, which gives an indication. The SC-009 verdict needs a run on the bench machine, ordered by the owner.
+
 **Risk**: the time includes the admissibility table of the prepare phase, which grows with the square of the nail count and does not depend on the anchored placement. If the table alone exceeds 2 seconds at 10,000 nails, SC-009 cannot hold without a change to the table build. The first benchmark run tells. The owner then decides between a faster table and a different threshold.
 
 ## R12: ABI and breaking changes
@@ -141,5 +143,22 @@ Each check is done at the start of the task that needs it (named below) and note
 
 1. The job's frame window (`job.cpp`, `frame_window`) covers the same millimetre box as the placement input `width_mm` and `height_mm`, so a nail and its pixel agree.
 2. The return value of the progress callback stops a path job during the placement step, as it does for the table.
-3. Whether `tools/gen_overview.py` has another reader of `overview-nails.svg` before the file is deleted.
-4. The fill seed of a composition is created by the UI or the core today, so the anchored seed follows the same rule.
+3. Whether `ui/assets/exploded-view/gen_overview.py` has another reader of `overview-nails.svg` before the file is deleted.
+
+A fourth check (who makes the fill seed) was settled during the analysis: the UI makes it (`JobsEntry.NewSeed`, `ui/modern/windows-winui3/Session/JobsEntry.cs:367`), so the anchored seed is made the same way.
+
+## R17: The core gives the default lines and length of a String
+
+**Decision**: a new additive function, `loomora_jobs_string_defaults`, returns the maximum string length and the number of lines that a String takes when it holds none of them (ADR 0028 point 4, spec FR-024). Today the UI computes them (`ComputePage.ShowLengthDefaultsAsync`, `ComputePage.xaml.cs:448-470`, and `CompositionStage.DefaultLineCount`, `Prototype/Pages/CompositionStage.cs:155-166`). The rule is unchanged for fixed nails. For anchored nails, the side is the smaller side of the bounding box of the support outline. The contract is in [contracts/c-api.md](contracts/c-api.md) section 7.1.
+
+**Rationale**: constitution II and spec FR-031. Each future UI would repeat the rule, as for the placement (R1).
+
+**Alternatives considered**: keep the computation in the UI and add the anchored case there (rejected: logic in the UI). Let the path job fill missing members (rejected: the Parameters sub-tab must show the values before Start).
+
+## R18: The core resets an anchored fill that a new image type forbids
+
+**Decision**: a new additive function, `loomora_jobs_set_image_type`, sets the type of an image in the compute.json text. When the anchored placement is not allowed by the new type, it sets the placement to `edge` with the Edge defaults and keeps `max_nails`, `seed`, `min_distance_mm` and `nail_diameter_mm`. A warning `jobs.fill_reset` names the image and the previous placement (spec FR-016). Today the UI applies a similar rule for compositions (`NailsPage.Source.cs:237`, "Fill set to Outline"). The contract is in [contracts/c-api.md](contracts/c-api.md) section 7.2.
+
+**Rationale**: constitution II and spec FR-031. `loomora_jobs_validate` keeps refusing a forbidden fill (spec FR-037), so a file is never repaired silently. The reset applies only to the edit the person makes.
+
+**Alternatives considered**: reset inside `loomora_jobs_validate` (rejected: it would repair invalid files, against FR-037). Keep the reset in the UI (rejected: logic in the UI).

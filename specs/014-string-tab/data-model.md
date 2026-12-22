@@ -51,7 +51,7 @@ An image entry (`image.json`, its source and thumbnail), unchanged, and its reco
 | `min_distance_mm`, `nail_diameter_mm` | Required, the ranges of `layouts.<id>` |
 | `edge`, `density`, `mesh`, `motif` | The object of the chosen placement, as today. The `mesh` object has no `contours` member: an anchored mesh always follows the contours |
 
-**State**: absent, or present and valid. A change of the image type that forbids the placement sets it to `edge` with its defaults (spec FR-016). Adding rules is refused while a String uses the image on a support with fixed nails (research R7).
+**State**: absent, or present and valid. A change of the image type that forbids the placement makes the core set it to `edge` with the Edge defaults, keeping `max_nails`, `seed`, `min_distance_mm` and `nail_diameter_mm` (`loomora_jobs_set_image_type`, spec FR-016, research R18). Adding rules is refused while a String uses the image on a support with fixed nails (research R7).
 
 ## String
 
@@ -65,18 +65,19 @@ An image entry (`image.json`, its source and thumbnail), unchanged, and its reco
 | image | `image` | Data: Image dropdown | Required |
 | position, size, crop | `placement.pan`, `placement.zoom`, `placement.crop` | Data: Image x, Image y, Size, stage handles | Today's `geometry` rules without rotation and flips (research R6) |
 | spools | `spools` | Data: Spools | One or more spool ids |
-| parameters, result name | `compute` | Parameters sub-tab, Run: Result name | Today's `compute_path` members and rules, without `frame`, `layout`, `image`, `composition` and `spools`. `start_nail` must be null with anchored nails |
+| parameters, result name | `compute` | Parameters sub-tab, Run: Result name | Today's `compute_path` members and rules, without `frame`, `layout`, `image`, `composition` and `spools`. `start_nail` must be null with anchored nails. A String without `line_count` or `max_length_m` shows the values of `loomora_jobs_string_defaults` (research R17) |
 
-**Nail source** (derived at each validation, never stored):
+**Nail source** (derived at each validation, never stored). The first row that matches applies:
 
-| Frame has layouts | Image has `anchored` | `layout` named | Source |
+| Frame has layouts | Image has `anchored` | `layout` | Source |
 |---|---|---|---|
-| yes | no | yes | fixed |
-| yes | no | no | none: kept, warning `jobs.string_incomplete` |
+| any | any | a layout of another frame | refused: `jobs.value`, "layout <id> does not belong to frame <id>" (as today, `jobs.cpp:552-554`) |
 | yes | yes | any | refused: `string.nail_source_conflict` |
-| no | yes | no | anchored |
-| no | no | no | none: kept, warning `jobs.string_incomplete` |
-| no | any | yes | refused: the layout belongs to another frame |
+| any | any | an id that names no layout | none: kept, warning `jobs.string_incomplete` (missing layout) |
+| yes | no | a layout of the frame | fixed |
+| yes | no | absent | none: kept, warning `jobs.string_incomplete` |
+| no | yes | absent | anchored |
+| no | no | absent | none: kept, warning `jobs.string_incomplete` |
 
 A String whose frame, layout or image is missing is kept with `jobs.string_incomplete` (ADR 0035 point 3). An incomplete String cannot be computed.
 
