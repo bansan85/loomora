@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -88,8 +89,10 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private uint? _frame;
     private uint? _layout;
     private uint? _image;
-    private uint? _composition;
+    private uint? _string;
     private uint[] _spools = Array.Empty<uint>();
+    // The nails of the job after its last advance call (JobsEntry: the layout nails, or the anchored nails placed).
+    private long _nails;
 
     public PathComputationSession()
     {
@@ -122,20 +125,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // A job that has stopped (finished or stopped by the person) and can be saved or discarded.
     public bool IsDone => HasJob && !_running && (Phase == PhaseFinished || Phase == PhaseStopped);
 
-    // The request of a run or of its validation for a composition (spec 007, T055, FR-028): the compute_path object with the
-    // composition id only. The backend reads the support, the nail layout, the image, the offset and the adjustments from the
-    // composition (contracts/c-api.md, path request), so frame, layout and image are not sent. Null when the object is unreadable.
-    public static string? CompositionRequest(string? requestJson, CompositionParams composition)
-    {
-        if (requestJson == null || composition.Id is not uint id || JsonNode.Parse(requestJson) is not JsonObject request)
-            return null;
-        request.Remove("frame");
-        request.Remove("layout");
-        request.Remove("image");
-        request["composition"] = id;
-        return request.ToJsonString();
-    }
-
     // The first refusal of loomora_path_validate for the request, the text the backend wrote ("field: rule", shown as it
     // is, spec 006 D-UI2), or null when the request is valid. Only the project is read, as it stands (unsaved changes
     // included): nothing is saved or started. The refusal also gives the reason when the project cannot be read.
@@ -166,9 +155,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         return text.Length > 0 ? text : ProjectSession.CodeText(rc);
     }
 
-    // Starts a job on the target of the composition (FR-028: its image, with its geometry), with the request JSON of
-    // CompositionRequest. Returns null when the run started, else the reason it did not.
-    public async Task<string?> StartAsync(ProjectSession session, string requestJson, CompositionParams composition)
+    // Starts a job of a saved String: the request names the String (JobsEntry.RequestFor), and the target is its image with the
+    // geometry and the placement of the String. Returns null when the run started, else the reason it did not.
+    public async Task<string?> StartAsync(ProjectSession session, StringParams s)
     {
         if (_running)
             return "A computation is already running.";
@@ -179,10 +168,11 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             || Native.PathSegmentSize != 32)
             return "The path computation library does not match this interface.";
 
+        string requestJson = JobsEntry.RequestFor(s);
         RgbaImage image;
         try
         {
-            image = await LoadTargetAsync(session, composition);
+            image = await LoadTargetAsync(session, s);
         }
         catch (ImageException error)
         {
@@ -212,11 +202,12 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
         _ui = SynchronizationContext.Current;
         _job = job;
+        _nails = 0;
         EngineJson = ReadEngineJson();
         _stopRequested = false;
         _freeWhenDone = false;
         _ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        ReadUses(requestJson, composition);
+        ReadUses(s);
         _running = true;
         Error = null;
         Phase = PhasePrepare;
@@ -315,27 +306,22 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         }
     }
 
-    // The items the run uses: the support, the nail layout and the image of its composition (the request names only the
-    // composition), and the spools of the request.
-    private void ReadUses(string requestJson, CompositionParams composition)
+    // The items the run uses: the String, its support, its nail layout (when it has one), its image and its spools.
+    private void ReadUses(StringParams s)
     {
-        var spools = new List<uint>();
-        if (JsonNode.Parse(requestJson) is JsonObject request)
-        {
-            if (request["spools"] is JsonArray array)
-                foreach (JsonNode? spool in array)
-                    if (spool is JsonValue value && value.TryGetValue(out uint id))
-                        spools.Add(id);
-        }
-        _composition = composition.Id;
-        _frame = composition.Frame;
-        _layout = composition.Layout;
-        _image = composition.Image;
-        _spools = spools.ToArray();
+        _string = s.Id;
+        _frame = s.Frame;
+        _layout = s.Layout;
+        _image = s.Image;
+        _spools = s.Spools.ToArray();
     }
 
-    // The composition the job was started for, or null without a job.
-    public uint? JobComposition => HasJob ? _composition : null;
+    // The String the job was started for, or null without a job.
+    public uint? JobString => HasJob ? _string : null;
+
+    // The nails of the job (spec 014, FR-025): the layout nails of a fixed set, or the anchored nails placed once the placement step has
+    // ended. Read after each advance call, so it is the count of the last call. Null without a job.
+    public long? NailCount() => HasJob ? _nails : null;
 
     // The spool of the job, or null without a job. A computation holds exactly one spool (the request's spools array), so
     // every string of the job has its colour and its opacity (JobStage.SetPath).
@@ -410,12 +396,14 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             while (true)
             {
                 Native.LoomoraPathProgress progress;
+                long nails;
                 lock (_gate)
                 {
                     rc = Native.PathJobAdvance(job, LinesPerCall, _callbackPointer, 0);
                     progress = ReadProgress(job);
+                    nails = Native.PathJobNailCount(job);
                 }
-                Post(() => Apply(progress));
+                Post(() => Apply(progress, nails));
                 if (rc != 0 || progress.Phase == PhaseFinished || progress.Phase == PhaseStopped)
                     break;
             }
@@ -449,8 +437,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         RaiseChanged();
     }
 
-    private void Apply(Native.LoomoraPathProgress progress)
+    private void Apply(Native.LoomoraPathProgress progress, long nails)
     {
+        _nails = nails;
         Phase = progress.Phase;
         StopReason = progress.StopReason;
         Lines = progress.Lines;
@@ -480,6 +469,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         Level = 0;
         CanvasWidth = 0;
         CanvasHeight = 0;
+        _nails = 0;
         Error = null;
         EngineJson = null;
         _freeWhenDone = false;
@@ -588,15 +578,13 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         return message != null && IsEngineRefusal(message) ? message : null;
     }
 
-    // The target of a composition (FR-028): the image the composition uses, as the project saves it, with the mirror, the rotation and
-    // the crop of the composition (ImageEditPipeline.BuildTargetAsync). Its adjustments are not baked in: the backend applies
-    // those of the composition to the target (core/src/path/job.cpp), so they are applied once. Throws ImageException when
-    // the image cannot be read.
-    private static async Task<RgbaImage> LoadTargetAsync(ProjectSession session, CompositionParams composition)
+    // The target of a String: its image as the project saves it, with the mirror, the turn and the crop of the placement
+    // (ImageEditPipeline.BuildTargetAsync). The adjustments of the image are not baked in: the backend applies them to the target
+    // (core/src/path/job.cpp), so they are applied once. Throws ImageException when the image cannot be read.
+    private static async Task<RgbaImage> LoadTargetAsync(ProjectSession session, StringParams s)
     {
-        DecodedImage source = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, composition.Image));
-        var noAdjustments = new CompositionAdjustments(0, 0, 1, 0, null, false, false, "auto");
-        return await ImageEditPipeline.BuildTargetAsync(source.Image, composition.Geometry, noAdjustments);
+        DecodedImage source = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, s.Image));
+        return await ImageEditPipeline.BuildTargetAsync(source.Image, JobsEntry.ImageGeometryOf(session, s.Image), s.Placement);
     }
 
     private static unsafe Native.LoomoraPathProgress ReadProgress(nint job)
@@ -626,25 +614,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     {
         byte[]? bytes = ReadBytes(call, 1);
         return bytes == null ? null : Encoding.UTF8.GetString(bytes, 0, bytes.Length - 1);
-    }
-
-    // The first nail of a layout of the project as it stands, unsaved nails included (the default start nail, FR-004): read
-    // through a reader leased from the session (ProjectSession.LeaseReaderAsync). Null when the project cannot be read, the
-    // layout is not in it or it has no nail.
-    public static async Task<uint?> FirstNailAsync(ProjectSession session, uint layout)
-    {
-        (ProjectSession.ReaderLease? lease, _) = await session.LeaseReaderAsync();
-        if (lease == null)
-            return null;
-        using (lease)
-            return ReadFirstNail(lease.Handle, layout);
-    }
-
-    private static unsafe uint? ReadFirstNail(nint reader, uint layout)
-    {
-        Native.LoomoraNail nail;
-        long read = Native.LayoutReadNails(reader, layout, 0, (nuint)1, &nail);
-        return read == 1 ? nail.Id : null;
     }
 
     // The text of a NUL-terminated UTF-8 buffer.
