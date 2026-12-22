@@ -21,12 +21,12 @@ using Windows.UI.Core;
 
 namespace Loomora.WinUI.Prototype;
 
-// The adjustments of the image on the Composition tab, with the keys and ranges of images.<id>.adjustments (ADR 0025): brightness
+// The adjustments of the image on the String tab, with the keys and ranges of images.<id>.adjustments (ADR 0025): brightness
 // and contrast -100 to 100, gamma 0.1 to 3, blur 0 to 100, threshold 0 to 255 (null while its step is off), grayscale and invert.
 public sealed record StageAdjustments(double Brightness, double Contrast, double Gamma, double Blur, int? Threshold,
     bool Grayscale, bool Invert);
 
-// The stage of a job, hosted by the Composition and Compute pages: the image processed by the backend under the frame
+// The stage of a job, hosted by the String and Compute pages: the image processed by the backend under the frame
 // of the support's shape, with the rotation, zoom and adjustments of one computation.
 public sealed partial class JobStage : UserControl
 {
@@ -39,7 +39,7 @@ public sealed partial class JobStage : UserControl
     private ImageEditInput? _input;
     private DecodedImage? _image;
 
-    // The canvas of the image under its rotation, as CompositionTargetAsync measures it on the preview copy: the size of the
+    // The canvas of the image under its rotation, as StringTargetAsync measures it on the preview copy: the size of the
     // image after the rotation, before any crop. Its ratio is the image's, so the fitted size is the image's. Kept with
     // its copy and rotation (DisplayedSizeOf).
     private (RgbaImage Source, double Rotation, int Width, int Height)? _canvas;
@@ -61,7 +61,7 @@ public sealed partial class JobStage : UserControl
     // The blurred image of the preview, kept while the levels change (BlurCache). Read and written on the UI thread only.
     private readonly BlurCache _blur = new BlurCache();
 
-    // The blurred source image of the Composition preview, kept while the levels change (BlurCache).
+    // The blurred source image of the String preview, kept while the levels change (BlurCache).
     private readonly BlurCache _blurSource = new BlurCache();
 
     // True once the job is finished: a click on the drawing of the Compute path then raises PathOpened, and the cursor is a hand there.
@@ -73,7 +73,7 @@ public sealed partial class JobStage : UserControl
     // True while the controls are set from an edit, so that their events do not change it (also while XAML loads).
     private bool _loading = true;
 
-    // The composition layer (LayoutMode only): the support outline and the nails of the layout, in mm from the centre of
+    // The String layer (LayoutMode only): the support outline and the nails of the layout, in mm from the centre of
     // the support, and the layout offset in mm. The Compute path never reads them.
     private bool _layoutMode;
     // The longest side of the preview copy, in px. The Nails page sets its own (spec 012, research R5).
@@ -107,10 +107,10 @@ public sealed partial class JobStage : UserControl
     private bool _grabTop;
     private bool _grabBottom;
 
-    // The millimetre rulers of the Composition tab (LayoutMode).
+    // The millimetre rulers of the String tab (LayoutMode).
     private readonly MmRulers _rulers;
 
-    // The zoom and the pan of the scene on the Composition tab (LayoutMode): the wheel zooms around the pointer, a drag of the empty
+    // The zoom and the pan of the scene on the String tab (LayoutMode): the wheel zooms around the pointer, a drag of the empty
     // stage moves the view, the strip's buttons zoom and reset it. Every drawing (support, nails, image, rulers) is placed with its
     // scale and its centre. The base view has _mmScale px per mm, centred on the stage; the view is the base one outside LayoutMode.
     private readonly StageView _view = new StageView();
@@ -133,7 +133,7 @@ public sealed partial class JobStage : UserControl
     // The zoom of one + or - key, in percent (the slider's step), on the Compute path.
     private const double ZoomStepPercent = 5;
 
-    // The size of one + or - key on the Composition tab: a ratio, so that the step is the same at any size
+    // The size of one + or - key on the String tab: a ratio, so that the step is the same at any size
     // (logarithmic, as the Size slider). 1.05 is about 5 % at 100 %.
     private const double SizeRatioPerStep = 1.05;
 
@@ -202,10 +202,10 @@ public sealed partial class JobStage : UserControl
         GripsPath.Fill = DrawingStyle.Brush(DrawingStyle.ImageColor);
     }
 
-    // True on the Composition tab: the stage draws the layout (its support outline, nails and outline at the offset) and
+    // True on the String tab: the stage draws the layout (its support outline, nails and outline at the offset) and
     // accepts its drag. False is the Compute path: the stage is unchanged and raises none of the layout events.
-    // The automation id of the stage on the Composition tab; the Compute nails preview gives its own.
-    public string StageId { get; set; } = "composition.stage";
+    // The automation id of the stage on the String tab; the Compute nails preview gives its own.
+    public string StageId { get; set; } = "string.stage";
 
     // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
     // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button"): the page's own, set before the stage is used.
@@ -215,7 +215,7 @@ public sealed partial class JobStage : UserControl
         set => ViewTools.IdPrefix = value;
     }
 
-    // A read-only stage shows the composition as the Composition tab does, without the handles, the caption, or any edit: it takes
+    // A read-only stage shows the String as the String tab does, without the handles, the caption, or any edit: it takes
     // no key and no edit by the pointer (the Compute nails and Compute path previews). Its view can still be zoomed and moved.
     public bool ReadOnly
     {
@@ -233,7 +233,7 @@ public sealed partial class JobStage : UserControl
     // The message of the last failure to show the image: a read-only stage has no caption of its own, so it shows this.
     private string _message = string.Empty;
 
-    // Removes the image from the stage: a composition with no image shows the support and the nails only.
+    // Removes the image from the stage: a String with no image shows the support and the nails only.
     public void ClearImage()
     {
         _image = null;
@@ -278,7 +278,7 @@ public sealed partial class JobStage : UserControl
             _layoutMode = value;
             UpdateStageClip();
             StageFocus.IsTabStop = value && !_readOnly;
-            // The page's rail carries the controls of this one on the Composition tab: this rail is collapsed there.
+            // The page's rail carries the controls of this one on the String tab: this rail is collapsed there.
             RailScroll.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
             RailColumn.Width = value ? new GridLength(0) : new GridLength(320);
             if (value)
@@ -336,22 +336,22 @@ public sealed partial class JobStage : UserControl
         RenderLayout();
     }
 
-    // Raised on each change of the image's geometry on the Composition tab: by the controls, by a drag of the image or the
+    // Raised on each change of the image's geometry on the String tab: by the controls, by a drag of the image or the
     // crop frame, and by a reset. The adjustments are not part of the geometry.
     public event EventHandler? GeometryChanged;
 
-    // The geometry of the image on the Composition tab. The getter gives the values as fractions of the image as shown.
+    // The geometry of the image on the String tab. The getter gives the values as fractions of the image as shown.
     // The setter loads them into the controls without raising events; a value that is not finite is ignored.
-    public CompositionGeometry? Geometry
+    public StringGeometry? Geometry
     {
         get => GeometryOf(_edit);
         set
         {
             if (value == null || !AllFinite(value))
                 return;
-            // A stored geometry replaces the whole image of a new composition (see _wholePending).
+            // A stored geometry replaces the whole image of a new String (see _wholePending).
             _wholePending = false;
-            CompositionGeometry g = value;
+            StringGeometry g = value;
             double zoom = Math.Clamp(g.ZoomPercent, MinZoomPercent, MaxZoomPercent);
             (double boxWidth, double boxHeight) = ImageBoxSize;
             double shownWidth = boxWidth * zoom / 100;
@@ -374,7 +374,7 @@ public sealed partial class JobStage : UserControl
         }
     }
 
-    // The adjustments of the image on the Composition tab. The getter gives the values of the edit. The setter applies them:
+    // The adjustments of the image on the String tab. The getter gives the values of the edit. The setter applies them:
     // the preview follows, and AdjustmentsChanged is raised. A value that is not finite is ignored; nothing is clamped (the
     // backend refuses a value out of range on save).
     public StageAdjustments Adjustments
@@ -397,13 +397,12 @@ public sealed partial class JobStage : UserControl
         }
     }
 
-    // Raised on the Composition tab when the adjustments change: by the setter, or by a change of the edit.
+    // Raised on the String tab when the adjustments change: by the setter, or by a change of the edit.
     public event EventHandler? AdjustmentsChanged;
 
-    // The conversion of the stage's geometry to the stored one of a composition, given the size of the image after its
-    // rotation. The page gives it (CompositionStage.ToStored, the only conversion); the stage draws the composition image
-    // from it on the Composition tab.
-    internal Func<CompositionGeometry, (int Width, int Height), Loomora.WinUI.Session.CompositionGeometry>? StoredOf { get; set; }
+    // The conversion of the stage's geometry to the stored placement of a String, given the size of the image after its
+    // rotation. The page gives it (StringStage.PlacementOf, the only conversion).
+    internal Func<StringGeometry, (int Width, int Height), StringPlacement>? StoredOf { get; set; }
 
     // The edit of the job, as the controls set it.
     internal ImageEdit Edit => _edit;
@@ -430,7 +429,7 @@ public sealed partial class JobStage : UserControl
             LoadImage(input);
     }
 
-    // The edit a choice starts with: on the Composition tab a new composition has the whole image (see WholeImage), the
+    // The edit a choice starts with: on the String tab a new String has the whole image (see WholeImage), the
     // Compute path keeps the edit it is given. Until the image is decoded the whole image is framed on the box; then its
     // displayed size is taken (FrameWholeImageAsync).
     private ImageEdit StartEdit(ImageEdit start)
@@ -440,7 +439,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // The whole image as the crop: the frame is the displayed image (shown: its size after the fit in the box, centred on the
-    // box, as the composition stores it: CropX 0, CropY 0, CropWidth 1, CropHeight 1), at zoom 100 %, with no turn and no mirror.
+    // box, as the String stores it: CropX 0, CropY 0, CropWidth 1, CropHeight 1), at zoom 100 %, with no turn and no mirror.
     // The adjustments are those of start.
     private static ImageEdit WholeImage(ImageEdit start, (double Width, double Height) shown) => start with
     {
@@ -486,13 +485,13 @@ public sealed partial class JobStage : UserControl
         ImageEdit before = _edit;
         _edit = next;
         Render();
-        // The geometry event comes first (the rail follows it), then the composition target is rebuilt from the new geometry.
+        // The geometry event comes first (the rail follows it), then the String target is rebuilt from the new geometry.
         RaiseLayoutChanges(before);
         if (processed)
             RefreshPreview();
     }
 
-    // The events of the composition, on the Composition tab only: the geometry and the adjustments, when the change of the edit
+    // The events of the String, on the String tab only: the geometry and the adjustments, when the change of the edit
     // altered them. The Compute path raises none.
     private void RaiseLayoutChanges(ImageEdit before)
     {
@@ -518,13 +517,13 @@ public sealed partial class JobStage : UserControl
 
     // The geometry of an edit, as fractions of the image as shown (its size times the zoom). The pan and the crop are measured
     // from the centre of the image, the crop from its top left corner.
-    private CompositionGeometry GeometryOf(ImageEdit edit)
+    private StringGeometry GeometryOf(ImageEdit edit)
     {
         double zoom = edit.Zoom / 100;
         (double boxWidth, double boxHeight) = ImageBoxSize;
         double shownWidth = boxWidth * zoom;
         double shownHeight = boxHeight * zoom;
-        return new CompositionGeometry(
+        return new StringGeometry(
             ((edit.Rotation % 360) + 360) % 360,
             edit.FlipHorizontal,
             edit.FlipVertical,
@@ -537,18 +536,18 @@ public sealed partial class JobStage : UserControl
             edit.FrameHeight / shownHeight);
     }
 
-    // The composition's target of the image under an edit (Composition tab): the geometry as the page stores it (StoredOf),
-    // and the adjustments of the edit, through ImageEditPipeline.BuildTargetAsync. Null when the page gives no conversion.
-    private async Task<RgbaImage?> CompositionTargetAsync(RgbaImage image, ImageEdit edit, BlurCache? cache)
+    // The target of the image under an edit (the String stage): the geometry and the placement as the page stores them (StoredOf),
+    // through ImageEditPipeline.BuildTargetAsync. Null when the page gives no conversion.
+    private async Task<RgbaImage?> StringTargetAsync(RgbaImage image, ImageEdit edit, BlurCache? cache)
     {
-        Func<CompositionGeometry, (int Width, int Height), Loomora.WinUI.Session.CompositionGeometry>? storedOf = StoredOf;
+        Func<StringGeometry, (int Width, int Height), StringPlacement>? storedOf = StoredOf;
         if (storedOf == null)
             return null;
-        CompositionGeometry geometry = GeometryOf(edit);
+        StringGeometry geometry = GeometryOf(edit);
         (int width, int height) = await ImageOperations.CanvasSizeAsync(image, 0, geometry.Rotation);
         _canvas = (image, geometry.Rotation, width, height);
-        return await ImageEditPipeline.BuildTargetAsync(image, storedOf(geometry, (width, height)), CompositionAdjustmentsOf(edit),
-            cache);
+        return await ImageEditPipeline.BuildTargetAsync(image, StringStage.GeometryOf(geometry),
+            storedOf(geometry, (width, height)), cache);
     }
 
     // The adjustments of an edit, as the Adjustments value gives them.
@@ -556,18 +555,10 @@ public sealed partial class JobStage : UserControl
         new StageAdjustments(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
             edit.Threshold == null ? null : (int?)Math.Round(edit.Threshold.Value), edit.Grayscale, edit.Invert);
 
-    // The adjustments of an edit as the composition's target takes them. The invert mode is the page's: the target does not read it.
-    private static Loomora.WinUI.Session.CompositionAdjustments CompositionAdjustmentsOf(ImageEdit edit)
-    {
-        StageAdjustments a = AdjustmentsOf(edit);
-        return new Loomora.WinUI.Session.CompositionAdjustments(a.Brightness, a.Contrast, a.Gamma, a.Blur, a.Threshold,
-            a.Grayscale, a.Invert, "auto");
-    }
-
     private static bool AllFinite(StageAdjustments a) =>
         double.IsFinite(a.Brightness) && double.IsFinite(a.Contrast) && double.IsFinite(a.Gamma) && double.IsFinite(a.Blur);
 
-    private static bool AllFinite(CompositionGeometry g) =>
+    private static bool AllFinite(StringGeometry g) =>
         double.IsFinite(g.Rotation) && double.IsFinite(g.ZoomPercent) && double.IsFinite(g.PanX) && double.IsFinite(g.PanY)
         && double.IsFinite(g.CropX) && double.IsFinite(g.CropY) && double.IsFinite(g.CropWidth) && double.IsFinite(g.CropHeight);
 
@@ -578,8 +569,8 @@ public sealed partial class JobStage : UserControl
         Zoom = 100, PanX = 0, PanY = 0, FrameLeft = 0, FrameTop = 0, FrameWidth = 0, FrameHeight = 0,
     };
 
-    // Whether a change of the edit needs a new preview: a change of the processing, and on the Composition tab any change of
-    // the geometry, since the composition's image is the crop (a move or a zoom changes it).
+    // Whether a change of the edit needs a new preview: a change of the processing, and on the String tab any change of
+    // the geometry, since the String's image is the crop (a move or a zoom changes it).
     private bool NeedsPreview(ImageEdit next) =>
         Processing(next) != Processing(_edit) || (_layoutMode && GeometryOf(next) != GeometryOf(_edit));
 
@@ -632,8 +623,8 @@ public sealed partial class JobStage : UserControl
 
     // Shows the image processed with the current settings. The previews run on the preview copy of the image
     // (PreviewCopyOfAsync), with the blur scaled to the copy (ImageEditPipeline.WithPreviewBlur): a slider step blurs at most
-    // PreviewMaxSide px. On the Composition tab two images are shown: the source image, the whole image with the same
-    // settings and no crop (under the frame and outside it), and the composition's target (CompositionTargetAsync), the
+    // PreviewMaxSide px. On the String tab two images are shown: the source image, the whole image with the same
+    // settings and no crop (under the frame and outside it), and the String target (StringTargetAsync), the
     // image that Compute nails and Compute path use, drawn in the crop frame. In the Compute path it is the job preview
     // (ImageEditPipeline.PreviewAsync). The blurs of the target and of the source are kept (BlurCache) while the page is
     // loaded. All run on a worker thread.
@@ -649,7 +640,7 @@ public sealed partial class JobStage : UserControl
             RgbaImage image = copy.Image;
             ImageEdit previewEdit = ImageEditPipeline.WithPreviewBlur(edit, copy.Scale);
             RgbaImage? processed = _layoutMode
-                ? await CompositionTargetAsync(image, previewEdit, cache)
+                ? await StringTargetAsync(image, previewEdit, cache)
                 : await ImageEditPipeline.PreviewAsync(image, previewEdit, _support, cache);
             // The measured size of the image places its outline and its handles (OutlineBounds).
             if (_layoutMode)
@@ -741,9 +732,9 @@ public sealed partial class JobStage : UserControl
         ImageMove.Y = _edit.PanY * view;
         Canvas.SetLeft(ImageBorder, cx - ImageBorder.Width / 2);
         Canvas.SetTop(ImageBorder, cy - ImageBorder.Height / 2);
-        // The source image moves and scales under the frame; the composition target is not drawn over it (no duplicate).
+        // The source image moves and scales under the frame; the String target is not drawn over it (no duplicate).
         TargetImage.Visibility = Visibility.Collapsed;
-        // On the Composition tab the crop shows by the dim outside it and the composition image; the outline of the image shows its size.
+        // On the String tab the crop shows by the dim outside it and the string image; the outline of the image shows its size.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
         // The layout shows its message only. The job mode shows its hint even without a message.
         bool hint = !_layoutMode && !_readOnly;
@@ -776,7 +767,7 @@ public sealed partial class JobStage : UserControl
         CropFrame.Height = height * view;
         Canvas.SetLeft(CropFrame, cx + left * view);
         Canvas.SetTop(CropFrame, cy + top * view);
-        // The composition image fills the crop frame (LayoutMode).
+        // The string image fills the crop frame (LayoutMode).
         TargetImage.Width = width * view;
         TargetImage.Height = height * view;
         Canvas.SetLeft(TargetImage, cx + left * view);
@@ -872,7 +863,7 @@ public sealed partial class JobStage : UserControl
         return width > 0 && height > 0 ? (width, height) : (DefaultSupportMm, DefaultSupportMm);
     }
 
-    // Draws the composition layer. Nothing is drawn outside LayoutMode. The geometry is built at the stage's size; the
+    // Draws the string layer. Nothing is drawn outside LayoutMode. The geometry is built at the stage's size; the
     // offset of the layout is a translation (ApplyLayoutOffset), so a drag does not rebuild the nails.
     private void RenderLayout()
     {
@@ -888,7 +879,7 @@ public sealed partial class JobStage : UserControl
         NailsPath.Visibility = visibility;
         ReadoutText.Visibility = visibility;
         ViewTools.Visibility = visibility;
-        // The caption and the readout keep clear of the rulers on the Composition tab.
+        // The caption and the readout keep clear of the rulers on the String tab.
         StageCaption.Margin = _layoutMode ? new Thickness(MmRulers.LeftPx + 8, MmRulers.TopPx + 8, 20, 20) : new Thickness(20);
         if (!_layoutMode)
             return;
@@ -932,7 +923,7 @@ public sealed partial class JobStage : UserControl
 
     private static string Millimetres(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 
-    // Shows the readout text and gives it to the stage as its automation name. Only on the Composition tab.
+    // Shows the readout text and gives it to the stage as its automation name. Only on the String tab.
     private void ShowReadout(string text)
     {
         if (!_layoutMode || ReadoutText.Text == text)
@@ -1007,7 +998,7 @@ public sealed partial class JobStage : UserControl
         return found;
     }
 
-    // On the Composition tab a press starts a drag: on a nail, the layout; else on a handle of the image outline, the scale; on
+    // On the String tab a press starts a drag: on a nail, the layout; else on a handle of the image outline, the scale; on
     // on the image, the image moves; on the empty stage, or with the middle button anywhere, the view (as the support editor). A
     // read-only stage only moves its view. The Compute path has no pointer edit.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -1127,7 +1118,7 @@ public sealed partial class JobStage : UserControl
 
     // The image scales with the handle the press grabbed: a corner keeps the opposite corner in place, an edge keeps the middle
     // of the opposite edge. The scale follows the pointer along the grabbed direction (uniform: the stored geometry has one
-    // zoom). The crop frame does not move, and the composition image is rebuilt by Apply.
+    // zoom). The crop frame does not move, and the string image is rebuilt by Apply.
     private void MoveScale(Point pointer)
     {
         ImageEdit start = _dragEdit;
@@ -1240,7 +1231,7 @@ public sealed partial class JobStage : UserControl
             ShowPointer(p);
     }
 
-    // Changes the size of the image by one step in a direction (+1 larger, -1 smaller). On the Composition tab the step is a ratio
+    // Changes the size of the image by one step in a direction (+1 larger, -1 smaller). On the String tab the step is a ratio
     // (SizeRatioPerStep) and SetZoom applies it (the rail's slider is hidden there and is not kept in step with the edit). The
     // Compute path's slider keeps the value within its range and its change event applies it, in additive steps.
     private void StepZoom(int direction)
@@ -1386,7 +1377,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // The rectangle the image takes in the box once fitted (Stretch Uniform, centred on the box: no offset from its centre), for a
-    // image of width x height pixels. CompositionStage's ScaleOf takes the same fit for the conversion of the stored fractions.
+    // image of width x height pixels. StringStage's ScaleOf takes the same fit for the conversion of the stored fractions.
     private static (double Width, double Height) FittedSize(int width, int height, (double Width, double Height) box)
     {
         double fitWidth = Math.Min(box.Width, box.Height * width / (double)height);
@@ -1440,7 +1431,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // A click on the drawing of the Compute path (its area in the stage) raises PathOpened when the job is finished (CanOpenPath).
-    // A click elsewhere on the stage does nothing, and so does a click without a path, so the Composition tab is not affected.
+    // A click elsewhere on the stage does nothing, and so does a click without a path, so the String tab is not affected.
     private void Stage_Tapped(object sender, TappedRoutedEventArgs e) => OpenPathAt(e.GetPosition(Stage));
 
     // The tap of the UI test runner: a point of the stage given as fractions of its width and height, handled as a click there.
@@ -1489,7 +1480,7 @@ public sealed partial class JobStage : UserControl
         });
     }
 
-    // The zoom slider of the rail: on the Composition tab it sets the zoom as SetZoom does, the clamp included.
+    // The zoom slider of the rail: on the String tab it sets the zoom as SetZoom does, the clamp included.
     private void Zoom_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_layoutMode)
@@ -1498,7 +1489,7 @@ public sealed partial class JobStage : UserControl
             Change(edit => edit with { Zoom = e.NewValue });
     }
 
-    // Sets the zoom of the composition (the page's Size slider and the + and - keys; LayoutMode only): the image scales
+    // Sets the zoom of the string (the page's Size slider and the + and - keys; LayoutMode only): the image scales
     // around the centre of the crop frame. The frame may extend beyond the image (the uncovered part is transparent).
     public void SetZoom(double percent)
     {
@@ -1507,7 +1498,7 @@ public sealed partial class JobStage : UserControl
         Change(edit => ZoomWithin(edit, percent, edit.FrameLeft + edit.FrameWidth / 2, edit.FrameTop + edit.FrameHeight / 2));
     }
 
-    // The zoom on the Composition tab: the image scales around a point of the stage (px from its centre), which keeps its place.
+    // The zoom on the String tab: the image scales around a point of the stage (px from its centre), which keeps its place.
     // The pan moves by the same factor, so the image point under that point stays there. The crop frame is not moved.
     private static ImageEdit ZoomAround(ImageEdit edit, double percent, double ax, double ay)
     {
@@ -1524,7 +1515,7 @@ public sealed partial class JobStage : UserControl
     private ImageEdit ZoomWithin(ImageEdit edit, double percent, double ax, double ay) =>
         ZoomAround(edit, Math.Clamp(percent, MinZoomPercent, MaxZoomPercent), ax, ay);
 
-    // The zoom range of the composition image, in percent (the backend's range of a composition's zoom). 2000 is the
+    // The zoom range of the string image, in percent (the backend's range of a string's zoom). 2000 is the
     // inverse of 5, so that 100 is at the middle of the Size slider on its logarithmic scale.
     private const double MinZoomPercent = 5;
     private const double MaxZoomPercent = 2000;
