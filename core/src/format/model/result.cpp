@@ -83,6 +83,12 @@ void check_result(const Result &r, FrameKind frame_kind, Profile profile, const 
     if (std::adjacent_find(ids.begin(), ids.end()) != ids.end())
         add_value_error(report, entry, kItemResult, r.id, "a spool appears twice in the selection");
 
+    if (r.has_layout == r.has_nails)
+        add_value_error(report, entry, kItemResult, r.id,
+                        "a result has exactly one of layout and nails");
+    if (r.has_nails)
+        check_entry_ref(report, entry, kItemResult, r.id, "nails", r.nails);
+
     check_entry_ref(report, entry, kItemResult, r.id, "thumbnail", r.thumbnail);
     if (r.has_settings) {
         check_entry_ref(report, entry, kItemResult, r.id, "settings", r.settings);

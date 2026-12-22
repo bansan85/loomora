@@ -32,15 +32,19 @@ std::string decimal(std::uint64_t v) {
 // Adds issues up to the cap, then one last line saying that more were left out.
 class CappedReport {
   public:
-    CappedReport(Report &r, const std::string &entry, std::uint32_t layout) : r_(r), entry_(entry), layout_(layout), n_(0) {}
+    CappedReport(Report &r, const std::string &entry, ItemKind kind, std::uint32_t id)
+        : r_(r), entry_(entry), kind_(kind), id_(id), n_(0) {}
     void add(const char *code, std::size_t index, std::uint32_t nail_id, const std::string &what) {
         if (n_ < kMaxNailIssues) {
-            add_error(r_, code, entry_, kItemLayout, layout_,
-                      "nail " + decimal(nail_id) +
-                          (index == kNoPosition ? std::string() : " (position " + decimal(index) + ")") + ": " + what);
+            add_error(
+                r_, code, entry_, kind_, id_,
+                "nail " + decimal(nail_id) +
+                    (index == kNoPosition ? std::string() : " (position " + decimal(index) + ")") +
+                    ": " + what);
         } else if (n_ == kMaxNailIssues) {
-            add_error(r_, "schema.value", entry_, kItemLayout, layout_,
-                      "more than " + decimal(kMaxNailIssues) + " nail issues: the others are not listed");
+            add_error(r_, "schema.value", entry_, kind_, id_,
+                      "more than " + decimal(kMaxNailIssues) +
+                          " nail issues: the others are not listed");
         }
         ++n_;
     }
@@ -54,7 +58,8 @@ class CappedReport {
   private:
     Report &r_;
     const std::string &entry_;
-    std::uint32_t layout_;
+    ItemKind kind_;
+    std::uint32_t id_;
     std::size_t n_;
 };
 
@@ -196,7 +201,12 @@ Nail NailTable::get(std::size_t i) const {
 
 void check_nails(const NailTable &t, const std::string &entry, std::uint32_t layout_id, Report &report,
                  std::uint64_t triangle_count) {
-    CappedReport out(report, entry, layout_id);
+    check_item_nails(t, entry, kItemLayout, layout_id, report, triangle_count);
+}
+
+void check_item_nails(const NailTable &t, const std::string &entry, ItemKind kind,
+                      std::uint32_t item_id, Report &report, std::uint64_t triangle_count) {
+    CappedReport out(report, entry, kind, item_id);
     const bool is3d = t.is_3d();
     for (std::size_t i = 0; i < t.size(); ++i) {
         const std::uint32_t id = t.id[i];

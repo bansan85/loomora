@@ -699,6 +699,51 @@ TEST_CASE("dependents: REMOVE and CHANGE, sizes, errors", "[format][editor][depe
     loomora_editor_close(e);
 }
 
+// ---- Strings of compute.json (spec 014)
+// ----------------------------------------------------------
+
+// Strings 1 "Square" (frame a, layout a1, image 0), 2 "Wide" (frame b, layout b, image 1) and 3
+// "Plain" (frame a, no layout, image 2) in compute.json. The next identifier is 4.
+static void add_strings(loomora_editor *e, const Ids &d) {
+    const std::string members =
+        multi_project::string_member(1, "Square", d.frame_a, d.layout_a1, d.image[0], d.spool[0]) +
+        "," +
+        multi_project::string_member(2, "Wide", d.frame_b, d.layout_b, d.image[1], d.spool[1]) +
+        "," + multi_project::string_member(3, "Plain", d.frame_a, 0, d.image[2], d.spool[2]);
+    const std::string text = multi_project::compute_text(members, 4);
+    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const uint8_t *>(text.data()),
+                                       text.size()) == 0);
+}
+
+TEST_CASE("dependents: the Strings that use a frame, a layout or an image are listed as "
+          "LOOMORA_KIND_STRING",
+          "[format][editor][dependents]") {
+    CHECK(LOOMORA_KIND_STRING == 6);
+    loomora_editor *e = nullptr;
+    Ids ids;
+    REQUIRE(multi_project::build_small(&e, &ids) == 0);
+    add_strings(e, ids);
+    const Pair s1(LOOMORA_KIND_STRING, 1), s2(LOOMORA_KIND_STRING, 2), s3(LOOMORA_KIND_STRING, 3);
+    // a frame: its layouts, then its Strings (the one without a layout too), then its results
+    CHECK(dependents(e, LOOMORA_KIND_FRAME, ids.frame_a, LOOMORA_OP_REMOVE) ==
+          (std::vector<Pair>{layout_of(ids.layout_a1), layout_of(ids.layout_a2), s1, s3,
+                             result_of(ids.result_a1), result_of(ids.result_a2),
+                             result_of(ids.result_shared)}));
+    CHECK(dependents(e, LOOMORA_KIND_FRAME, ids.frame_b, LOOMORA_OP_REMOVE) ==
+          (std::vector<Pair>{layout_of(ids.layout_b), layout_of(ids.layout_b_unused), s2,
+                             result_of(ids.result_b)}));
+    // a layout: only the Strings that name it
+    CHECK(dependents(e, LOOMORA_KIND_LAYOUT, ids.layout_a1, LOOMORA_OP_REMOVE) ==
+          (std::vector<Pair>{s1, result_of(ids.result_a1), result_of(ids.result_shared)}));
+    CHECK(dependents(e, LOOMORA_KIND_LAYOUT, ids.layout_b_unused, LOOMORA_OP_REMOVE).empty());
+    // an image: the Strings that use it, then its results
+    CHECK(dependents(e, LOOMORA_KIND_IMAGE, ids.image[0], LOOMORA_OP_REMOVE) ==
+          (std::vector<Pair>{s1, result_of(ids.result_a1), result_of(ids.result_b)}));
+    CHECK(dependents(e, LOOMORA_KIND_IMAGE, ids.image[2], LOOMORA_OP_REMOVE) ==
+          (std::vector<Pair>{s3, result_of(ids.result_3d), result_of(ids.result_shared)}));
+    loomora_editor_close(e);
+}
+
 // ---- identifiers, order, title ---------------------------------------------------------------------
 
 TEST_CASE("an identifier removed is never reused, also after a save and a reopen", "[format][editor][dependents]") {

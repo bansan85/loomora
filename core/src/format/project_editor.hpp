@@ -103,6 +103,7 @@ std::string result_entry(std::uint32_t result);                     // results/<
 std::string result_sequence_entry(std::uint32_t result);            // sequence.bin
 std::string result_thumb_entry(std::uint32_t result);               // thumb.png
 std::string result_settings_entry(std::uint32_t result);            // settings.json
+std::string result_nails_entry(std::uint32_t result);               // nails.json (spec 014)
 
 // A piece of bulk data of an item: new bytes in memory, or the untouched entry of the old archive
 // (`from_archive` is its name there; the bytes are then not held).
@@ -141,6 +142,8 @@ struct StagedResult {
     Blob sequence;                         // the sequence.bin bytes
     Blob thumbnail;
     Blob settings;                         // compact JSON object; empty when absent
+    bool nails_kept = false; // nails.json is the old entry, untouched (has_nails only)
+    model::NailTable nails;  // the stored nails of an anchored run, staged when it is added
 };
 
 // An item named by kind (LOOMORA_KIND_*) and identifier.
@@ -216,9 +219,11 @@ class ProjectEditor {
     std::uint32_t add_image(const model::Image &image, const ByteSpan &source, const ByteSpan &target,
                             const ByteSpan &thumbnail);
     // `steps` delivers exactly `step_count` steps. `settings_json` (a JSON object) is empty when
-    // there are no settings. `result.steps` is set from `step_count`.
-    std::uint32_t add_result(const model::Result &result, StepSource &steps, std::uint64_t step_count,
-                             const ByteSpan &thumbnail, const std::string &settings_json);
+    // there are no settings. `result.steps` is set from `step_count`. `nails` are the nails the run
+    // stores when `result.has_nails`, and are ignored otherwise.
+    std::uint32_t add_result(const model::Result &result, const model::NailTable &nails,
+                             StepSource &steps, std::uint64_t step_count, const ByteSpan &thumbnail,
+                             const std::string &settings_json);
 
     // ---- 3D ------------------------------------------------------------------------------------
     // The first mesh of a 3D frame that has none (INVALID_ITEM for a 2D frame or a frame that has
@@ -250,8 +255,9 @@ class ProjectEditor {
     std::string compute_text() const;
 
     // ---- editing (dependency rules in the file comment) ---------------------------------------
-    // What `operation` (kOpRemove, kOpChange) on an item would remove: layouts first, then results,
-    // each in increasing identifier. NOT_FOUND for an unknown item, INVALID for an unknown operation.
+    // What `operation` (kOpRemove, kOpChange) on an item would remove: layouts first, then the
+    // Strings of compute.json (kind LOOMORA_KIND_STRING, removals only), then results, each in
+    // increasing identifier. NOT_FOUND for an unknown item, INVALID for an unknown operation.
     std::vector<ItemRef> dependents(int kind, std::uint32_t id, int operation) const;
     // The JSON part of an item (the fields the editor does not own are kept).
     void replace_item(int kind, std::uint32_t id, const std::string &json, bool confirm);

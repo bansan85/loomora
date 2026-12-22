@@ -39,50 +39,40 @@ using loomora::format::Report;
     throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
 }
 
-// The issue of the refusal to remove `layout`, used by a composition of the text `compute` (compute.json). The message
-// names those compositions, in ascending id order.
-loomora::format::Issue nailing_area_in_use_issue(const std::string &compute, uint32_t layout) {
+// The issue of the refusal of a layout on `frame`, which the Strings of `blocked` (the frame's blocked_by
+// list) keep from it: the message names them in their order.
+loomora::format::Issue fixed_nails_blocked_issue(const loomora::jobs::FrameSource &blocked, uint32_t frame) {
     using loomora::format::Issue;
-    const std::map<uint32_t, std::string> users =
-        loomora::jobs::compositions_using_layout(compute.data(), compute.size(), layout);
     std::string named;
-    for (std::map<uint32_t, std::string>::const_iterator it = users.begin(); it != users.end(); ++it) {
+    for (std::size_t i = 0; i < blocked.blocked_by.size(); ++i) {
+        const loomora::jobs::StringRef &s = blocked.blocked_by[i];
         if (!named.empty())
             named += ", ";
-        named += "\"" + it->second + "\" (id " + loomora::internal::decimal(it->first) + ")";
+        named += "\"" + s.name + "\" (id " + loomora::internal::decimal(s.id) + ")";
     }
-    const std::string by = named.empty() ? std::string("a composition of compute.json") : "compositions " + named;
     Issue issue;
     issue.severity = loomora::format::kError;
-    issue.code = "jobs.nailing_area_in_use";
+    issue.code = "jobs.fixed_nails_blocked";
     issue.entry = loomora::jobs::kEntryName;
-    issue.item_kind = loomora::format::kItemLayout;
-    issue.item_id = layout;
-    issue.message = "layout " + loomora::internal::decimal(layout) + " is used by " + by;
+    issue.item_kind = loomora::format::kItemFrame;
+    issue.item_id = frame;
+    issue.message = "a layout cannot be added to frame " + loomora::internal::decimal(frame) +
+                    ": the Strings " + named + " use an image with anchored nails on it";
     return issue;
 }
 
-// Refuses the removal of `kind` `id` while a layout it removes is used by a composition of
-// compute.json (spec 011, FR-016, code jobs.nailing_area_in_use): a composition never keeps a
-// missing layout. The refusal does not depend on `confirm`.
-void require_layouts_unused(const loomora_editor *e, int32_t kind, uint32_t id) {
+// Refuses a layout on a frame that a String with anchored nails blocks (code jobs.fixed_nails_blocked):
+// the nails of the frame are then the ones the anchored run places, and a new layout would have no room.
+void require_frame_open_to_layouts(const loomora_editor *e, uint32_t frame) {
     const std::string text = e->editor.compute_text();
-    const std::set<uint32_t> used = loomora::jobs::composition_layouts(text.data(), text.size());
-    if (used.empty())
+    if (text.empty())
         return;
-    // The layouts the removal takes: the item itself when it is a layout, then the layouts of a frame (dependents).
-    std::vector<uint32_t> removed;
-    if (kind == LOOMORA_KIND_LAYOUT)
-        removed.push_back(id);
-    const std::vector<loomora::format::ItemRef> deps = e->editor.dependents(kind, id, LOOMORA_OP_REMOVE);
-    for (std::size_t i = 0; i < deps.size(); ++i)
-        if (deps[i].kind == LOOMORA_KIND_LAYOUT)
-            removed.push_back(deps[i].id);
-    for (std::size_t i = 0; i < removed.size(); ++i) {
-        if (used.count(removed[i]) == 0)
-            continue;
-        throw FormatError(LOOMORA_ERR_INVALID_ITEM, nailing_area_in_use_issue(text, removed[i]));
-    }
+    loomora::jobs::ItemIds items;
+    items.frames.insert(frame);
+    const loomora::jobs::NailSources sources = loomora::jobs::nail_sources(text.data(), text.size(), items);
+    const std::map<uint32_t, loomora::jobs::FrameSource>::const_iterator it = sources.frames.find(frame);
+    if (it != sources.frames.end() && !it->second.blocked_by.empty())
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, fixed_nails_blocked_issue(it->second, frame));
 }
 
 // The nails of the caller's array as a NailTable of the frame's dimension. On a 3D frame every nail
@@ -312,6 +302,7 @@ int32_t loomora_editor_add_layout(loomora_editor *e, uint32_t frame, const char 
     try {
         loomora::format::model::Layout layout;
         loomora::format::parse_layout_json(text_of(json), layout);
+        require_frame_open_to_layouts(e, frame);
         const uint32_t added =
             e->editor.add_layout(frame, layout, nails_of(nails, count, e->editor.frame_is_3d(frame)));
         if (id != nullptr)
@@ -377,11 +368,12 @@ int32_t loomora_editor_add_result(loomora_editor *e, const char *json, const loo
         return LOOMORA_ERR_INVALID;
     try {
         loomora::format::model::Result result;
-        loomora::format::parse_result_json(text_of(json), result);
+        loomora::format::model::NailTable nails(false);
+        loomora::format::parse_result_json(text_of(json), result, nails);
         ArrayStepSource source(steps, step_count);
-        const uint32_t added =
-            e->editor.add_result(result, source, step_count, ByteSpan(thumb_png, thumb_len),
-                                 settings_json_or_null == nullptr ? std::string() : std::string(settings_json_or_null));
+        const uint32_t added = e->editor.add_result(
+            result, nails, source, step_count, ByteSpan(thumb_png, thumb_len),
+            settings_json_or_null == nullptr ? std::string() : std::string(settings_json_or_null));
         if (id != nullptr)
             *id = added;
         return 0;
@@ -556,7 +548,6 @@ int32_t loomora_editor_remove_item(loomora_editor *e, int32_t kind, uint32_t id,
     if (LOOMORA_UNLIKELY(e == nullptr))
         return LOOMORA_ERR_INVALID;
     try {
-        require_layouts_unused(e, kind, id);
         e->editor.remove_item(kind, id, confirm_dependents != 0);
         return 0;
     } catch (...) {
@@ -573,7 +564,6 @@ int32_t loomora_editor_remove_item_report(loomora_editor *e, int32_t kind, uint3
     Report rep;
     int32_t code = 0;
     try {
-        require_layouts_unused(e, kind, id);
         e->editor.remove_item(kind, id, confirm_dependents != 0);
     } catch (const FormatError &ex) {
         code = ex.code();

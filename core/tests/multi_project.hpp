@@ -213,6 +213,118 @@ inline std::string two_views(std::uint32_t first, std::uint32_t second) {
            "\"fov_deg\":40,\"weight\":0.5}}";
 }
 
+// ---- Strings and anchored results (spec 014) ----------------------------------------------------
+
+// A String member of compute.json (contracts/compute-json.md section 1) named `name`, with the
+// identifier `id`, on `frame`, with `layout` (0 for none), `image` and the one spool `spool`.
+// Complete: a save accepts it.
+inline std::string string_member(std::uint32_t id, const char *name, std::uint32_t frame,
+                                 std::uint32_t layout, std::uint32_t image, std::uint32_t spool,
+                                 unsigned line_count = 3000) {
+    return "\"" + num(id) + "\":{\"name\":\"" + name + "\",\"frame\":" + num(frame) +
+           (layout != 0 ? ",\"layout\":" + num(layout) : std::string()) +
+           ",\"image\":" + num(image) +
+           ",\"placement\":{\"zoom\":100,\"pan\":{\"x\":0,\"y\":0},\"crop\":{\"left\":0,\"top\":0,"
+           "\"width\":1," +
+           "\"height\":1}},\"spools\":[" + num(spool) +
+           "],\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\"," +
+           "\"line_count\":" + num(line_count) +
+           ",\"max_length_m\":300,\"error_threshold_pct\":1," +
+           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"engine\":"
+           "\"auto\"," +
+           "\"strategy\":\"sequential\",\"start_nail\":null}}";
+}
+
+// The member of compute.json `images` of `image`: a photograph with the anchored rules of an Edge
+// fill.
+inline std::string anchored_image_member(std::uint32_t image) {
+    return "\"" + num(image) +
+           "\":{\"adjustments\":{\"type\":\"photograph\",\"mode\":\"gray\",\"brightness\":0," +
+           "\"contrast\":0,\"gamma\":1},\"anchored\":{\"placement\":\"edge\",\"max_nails\":300," +
+           "\"seed\":\"0123456789abcdef\",\"min_distance_mm\":2,\"nail_diameter_mm\":1,\"edge\":{"
+           "\"detector\":\"canny\"," +
+           "\"low_threshold\":50,\"high_threshold\":150}}}";
+}
+
+// compute.json with the members `strings` (String members, comma separated, may be empty) and
+// `images` (image members, may be empty). The identifier of the next String is `next_string_id`.
+inline std::string compute_text(const std::string &strings, std::uint32_t next_string_id,
+                                const std::string &images = std::string()) {
+    std::string text =
+        "{\"version\":1,\"images\":{" + images + "},\"next_string_id\":" + num(next_string_id);
+    if (!strings.empty())
+        text += ",\"strings\":{" + strings + "}";
+    return text + "}";
+}
+
+// The String snapshot of a result (result.json `string`, contracts/compute-json.md section 2) of an
+// Edge fill.
+inline std::string string_snapshot(std::uint32_t string_id, const char *name) {
+    return "{\"id\":" + num(string_id) + ",\"name\":\"" + name + "\",\"placement\":{\"zoom\":100," +
+           "\"pan\":{\"x\":0,\"y\":0},\"crop\":{\"left\":0,\"top\":0,\"width\":1,\"height\":1}}," +
+           "\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false}," +
+           "\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1},\"anchored\":{"
+           "\"placement\":\"edge\"," +
+           "\"max_nails\":300,\"seed\":\"0123456789abcdef\",\"min_distance_mm\":2,\"nail_diameter_"
+           "mm\":1," +
+           "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}}}";
+}
+
+// The result.json of an anchored run (no layout): `nail_count` nails with the identifiers first_id
+// .. first_id + nail_count - 1 on a circle of radius 60 mm, stored in the result, and the String
+// snapshot.
+inline std::string anchored_result_json(const char *name, std::uint32_t frame, std::uint32_t image,
+                                        const std::vector<std::uint32_t> &spools,
+                                        unsigned nail_count, std::uint32_t first_id) {
+    std::string nails;
+    for (unsigned i = 0; i < nail_count; ++i) {
+        const double a = 6.283185307179586 * i / nail_count;
+        const long x = static_cast<long>(std::floor(60.0 * std::cos(a) + 0.5));
+        const long y = static_cast<long>(std::floor(60.0 * std::sin(a) + 0.5));
+        nails += std::string(i ? "," : "") + "{\"id\":" + num(first_id + i) +
+                 ",\"x\":" + std::to_string(x) + ",\"y\":" + std::to_string(y) +
+                 ",\"diameter\":2,\"kind\":\"boundary\"}";
+    }
+    std::string sp;
+    for (std::size_t i = 0; i < spools.size(); ++i)
+        sp += std::string(i ? "," : "") + "{\"spool\":" + num(spools[i]) +
+              ",\"length_mm\":" + num(1000 + 10ul * static_cast<unsigned long>(i)) + "}";
+    return std::string("{\"name\":\"") + name + "\",\"created_at\":\"" +
+           basic_project::kResultCreatedAt + "\",\"frame\":" + num(frame) + ",\"images\":[" +
+           one_image(image) + "],\"spools\":[" + sp + "],\"string\":" + string_snapshot(1, name) +
+           ",\"nails\":[" + nails + "]}";
+}
+
+// The steps of an anchored run: kSteps steps over the nails of anchored_result_json, with the
+// spools given.
+inline std::vector<loomora_step> anchored_steps(const std::vector<std::uint32_t> &spools,
+                                                unsigned nail_count, std::uint32_t first_id) {
+    const unsigned n = static_cast<unsigned>(spools.size());
+    std::vector<loomora_step> list(kSteps);
+    for (std::uint32_t i = 0; i < kSteps; ++i) {
+        loomora_step s = loomora_step();
+        const bool first = i < n;
+        const bool last = i >= kSteps - n;
+        s.spool_index = first ? i : last ? i - (kSteps - n) : (i * 5u + 1u) % n;
+        s.nail = first_id + (i * 7u + s.spool_index * 3u) % nail_count;
+        s.rotation = static_cast<std::uint8_t>(i & 1u);
+        s.type = first ? 1 : last ? 2 : 0;
+        list[i] = s;
+    }
+    return list;
+}
+
+// Stores an anchored run (anchored_result_json and anchored_steps) with its thumbnail and settings.
+inline int32_t add_anchored_result(loomora_editor *e, const char *name, std::uint32_t frame,
+                                   std::uint32_t image, const std::vector<std::uint32_t> &spools,
+                                   unsigned nail_count, std::uint32_t first_id, std::uint32_t *id) {
+    const std::string json = anchored_result_json(name, frame, image, spools, nail_count, first_id);
+    const std::vector<loomora_step> list = anchored_steps(spools, nail_count, first_id);
+    const Bytes thumb = basic_project::make_png(4, 4, 200);
+    return loomora_editor_add_result(e, json.c_str(), &list[0], list.size(), &thumb[0],
+                                     thumb.size(), "{\"algorithm\":\"greedy\",\"seed\":1}", id);
+}
+
 // The small multi-item project (see the file comment).
 inline int32_t build_small(loomora_editor **out, Ids *ids, bool uvs = true) {
     Ids local;

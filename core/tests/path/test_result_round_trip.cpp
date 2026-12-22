@@ -23,6 +23,7 @@
 
 #include "../../include/loomora.h"
 #include "../format/fs_test_util.hpp"
+#include "../multi_project.hpp"
 #include "fixtures/reference_project.hpp"
 
 namespace {
@@ -192,4 +193,91 @@ TEST_CASE("a computed result is saved, reopened and reads back the same steps", 
     CHECK(loomora_project_entry_size(light, settings_entry.c_str()) < 0); // absent
     REQUIRE(loomora_result_step_count(light, result_id) == count);
     loomora_project_close(light);
+}
+
+namespace {
+
+// Stores the result of a finished job (steps, thumbnail, settings, result object) in the editor.
+void store_job(loomora_editor *editor, loomora_path_job *job, const char *name,
+               uint32_t *result_id) {
+    const int64_t count = loomora_path_job_step_count(job);
+    REQUIRE(count > 0);
+    std::vector<loomora_step> steps(static_cast<std::size_t>(count));
+    REQUIRE(loomora_path_job_read_steps(job, 0, steps.size(), &steps[0]) == count);
+    int64_t size =
+        loomora_path_job_result_json(job, name, "2026-11-25T09:00:00Z", nullptr, 0, nullptr, 0);
+    REQUIRE(size > 0);
+    std::vector<char> result(static_cast<std::size_t>(size) + 1u);
+    REQUIRE(loomora_path_job_result_json(job, name, "2026-11-25T09:00:00Z", &result[0],
+                                         result.size(), nullptr, 0) == size);
+    size = loomora_path_job_thumbnail_png(job, nullptr, 0);
+    REQUIRE(size > 0);
+    std::vector<std::uint8_t> thumb(static_cast<std::size_t>(size));
+    REQUIRE(loomora_path_job_thumbnail_png(job, &thumb[0], thumb.size()) == size);
+    size = loomora_path_job_settings(job, nullptr, 0);
+    REQUIRE(size > 0);
+    std::vector<char> settings(static_cast<std::size_t>(size) + 1u);
+    REQUIRE(loomora_path_job_settings(job, &settings[0], settings.size()) == size);
+    REQUIRE(loomora_editor_add_result(editor, &result[0], &steps[0], steps.size(), &thumb[0],
+                                      thumb.size(), &settings[0], result_id) == 0);
+}
+
+} // namespace
+
+// A run named by a String: the stored result keeps the String snapshot and the layout of the
+// String, and holds no nails of its own (spec 014, contracts/c-api.md section 2 and data-model.md
+// Result).
+TEST_CASE("a result of a String run keeps the String snapshot and its layout, with no nails",
+          "[path][result-nails]") {
+    fstest::ScratchDir dir("path-string-round-trip");
+    const std::string reference_path = dir.file("reference.loomora");
+    const std::string saved_path = dir.file("string.loomora");
+
+    path_reference::Ids ids;
+    loomora_editor *editor = nullptr;
+    REQUIRE(path_reference::build_reference_project(&editor, path_reference::kSmallNailCount,
+                                                    &ids) == 0);
+    REQUIRE(path_reference::set_compute_text(
+                editor, multi_project::compute_text(
+                            multi_project::string_member(1, "Reference", ids.frame, ids.layout,
+                                                         ids.image, ids.spool, kLineCount),
+                            2)) == 0);
+    REQUIRE(path_reference::save_project(editor, reference_path.c_str()) == 0);
+    loomora_project *project = nullptr;
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_project_open_path(reference_path.c_str(), nullptr, nullptr, &project,
+                                      &report) == 0);
+    loomora_report_free(report);
+
+    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, "{\"string\":1}", &target[0], kTargetSide, kTargetSide,
+                                    kAvailableBytes, &job) == 0);
+    loomora_project_close(project);
+    REQUIRE(loomora_path_job_advance(job, 100000, keep_going, nullptr) == 0);
+    uint32_t result_id = 0;
+    store_job(editor, job, "String run", &result_id);
+    loomora_path_job_free(job);
+    REQUIRE(path_reference::save_project(editor, saved_path.c_str()) == 0);
+    loomora_editor_close(editor);
+
+    REQUIRE(loomora_project_open_path(saved_path.c_str(), nullptr, nullptr, &project, &report) ==
+            0);
+    loomora_report_free(report);
+    const int64_t size =
+        loomora_project_item_json(project, LOOMORA_KIND_RESULT, result_id, nullptr, 0);
+    REQUIRE(size > 0);
+    std::vector<char> text(static_cast<std::size_t>(size));
+    REQUIRE(loomora_project_item_json(project, LOOMORA_KIND_RESULT, result_id,
+                                      reinterpret_cast<uint8_t *>(&text[0]), text.size()) == size);
+    rapidjson::Document item;
+    item.Parse(std::string(text.begin(), text.end()).c_str());
+    REQUIRE_FALSE(item.HasParseError());
+    REQUIRE(item.HasMember("string"));
+    CHECK(item["string"]["id"].GetUint() == 1u);
+    CHECK(std::string(item["string"]["name"].GetString()) == "Reference");
+    CHECK(item["layout"].GetUint() == ids.layout);
+    CHECK_FALSE(item.HasMember("nails"));
+    CHECK(loomora_result_step_count(project, result_id) == static_cast<int64_t>(kLineCount) + 1);
+    loomora_project_close(project);
 }
