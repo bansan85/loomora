@@ -1333,7 +1333,7 @@ struct Job::Impl {
 
     // The placement step of an anchored String (research R1, R2): places the nails with the cap
     // max_nails and reports (placed, max_nails) to cb, then sets the nails and the table of the
-    // run. Returns 0; LOOMORA_ERR_CANCELLED when cb stops it (phase 3, no nail);
+    // run. It returns 0. It returns LOOMORA_ERR_CANCELLED when cb stops it (phase 3, no nail), and
     // LOOMORA_ERR_INVALID_ITEM with `failure` when fewer than 2 nails are placed (phase 3).
     std::int32_t place_anchored(JobCallback cb, void *user);
 
