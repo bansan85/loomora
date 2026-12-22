@@ -233,7 +233,41 @@ JOBS_SCHEMA = {
                                "invert": {"type": "boolean"},
                                "invert_mode": {"enum": ["auto", "manual"]},
                                "type": {"enum": ["solid_shapes", "photograph"]},
-                               "mode": {"enum": ["gray", "color"]}}}}}},
+                               "mode": {"enum": ["gray", "color"]}}},
+                       # the rotation is stored in [0, 360) (data-model.md, Image); the flips default to false
+                       "geometry": {"type": "object", "required": ["rotation", "flip_horizontal", "flip_vertical"],
+                                    "properties": {"rotation": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
+                                                   "flip_horizontal": {"type": "boolean"},
+                                                   "flip_vertical": {"type": "boolean"}}},
+                       # the anchored rules of the image (spec 014, data-model.md); no nail list is stored
+                       "anchored": {"type": "object",
+                                    "required": ["placement", "max_nails", "seed", "min_distance_mm", "nail_diameter_mm"],
+                                    "properties": {
+                                        "placement": {"enum": ["edge", "density", "mesh", "motif"]},
+                                        "max_nails": {"type": "integer", "minimum": 5, "maximum": 100000},
+                                        "seed": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+                                        "min_distance_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+                                        "nail_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+                                        "edge": {"type": "object", "required": ["detector", "low_threshold", "high_threshold"],
+                                                 "properties": {"detector": {"enum": ["canny", "sobel"]},
+                                                                "low_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                                                                "high_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                                                                "black_white_threshold": {"type": "integer", "minimum": 0,
+                                                                                          "maximum": 255}}},
+                                        "density": {"type": "object", "required": ["method", "percent"],
+                                                    "properties": {"method": {"enum": ["blue_noise", "voronoi_halftoning",
+                                                                                       "poisson_disk_sampling"]},
+                                                                   "percent": {"type": "number", "minimum": 0, "maximum": 100}}},
+                                        # an anchored mesh always follows the contours, so it has no contours member
+                                        "mesh": {"type": "object", "required": ["method", "grid_spacing_mm"],
+                                                 "properties": {"method": {"enum": ["adaptive_grid", "delaunay_triangulation"]},
+                                                                "grid_spacing_mm": {"type": "number", "minimum": 1, "maximum": 100}}},
+                                        # the members of a motif are checked by the placement parser (spec 010)
+                                        "motif": {"type": "object"}},
+                                    "allOf": (_present_for("placement", "edge", "edge")
+                                              + _present_for("placement", "density", "density")
+                                              + _present_for("placement", "mesh", "mesh")
+                                              + _present_for("placement", "motif", "motif"))}}}},
         "compute_nails": {
             "type": "object", "required": ["frame", "layout", "placement", "computed_name", "count", "seed"],
             "properties": {
@@ -260,51 +294,70 @@ JOBS_SCHEMA = {
             "allOf": ([_IMAGE_PLACEMENT] + _present_for("placement", "edge", "edge")
                       + _present_for("placement", "density", "density")
                       + _present_for("placement", "mesh", "mesh"))},
-        "compute_path": {
-            "type": "object",
-            "required": ["mode", "algorithm", "fill_pattern", "max_length_m", "error_threshold_pct", "start_nail",
-                         "line_count", "resolution", "engine",
-                         "strategy", "seed", "compare_strategies"],
-            "properties": {
-                "mode": {"enum": ["photo", "vector"]},
-                "algorithm": {"enum": ["greedy", "least_squares", "metaheuristic"]},
-                "fill_pattern": {"enum": ["none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path"]},
-                "hatching": {"type": "object", "required": ["angle_deg", "step_mm"],
-                             "properties": {"angle_deg": {"type": "number", "minimum": 0, "maximum": 180},
-                                            "step_mm": {"type": "number", "minimum": 1, "maximum": 100}}},
-                "polygonal_patterns": {"type": "object", "required": ["shape", "cell_size_mm"],
-                                       "properties": {"shape": {"enum": ["squares", "diamonds", "honeycomb"]},
-                                                      "cell_size_mm": {"type": "number", "minimum": 1,
-                                                                       "maximum": 100}}},
-                "least_squares": {"type": "object", "required": ["regularisation_lambda", "non_negative"],
-                                  "properties": {"regularisation_lambda": {"type": "number", "minimum": 0,
-                                                                           "maximum": 1000},
-                                                 "non_negative": {"type": "boolean"}}},
-                "metaheuristic": {"type": "object", "required": ["variant", "iterations"],
-                                  "properties": {"variant": {"enum": ["genetic_algorithm", "simulated_annealing"]},
-                                                 "iterations": {"type": "integer", "minimum": 1,
-                                                                "maximum": 1000000}}},
-                "max_length_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
-                "error_threshold_pct": {"type": "number", "minimum": 0, "maximum": 100},
-                "start_nail": {"type": ["integer", "null"], "minimum": 0, "maximum": U32},
-                "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
-                "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
-                "contrast": {"type": "number", "minimum": -100, "maximum": 100},
-                "resolution": {"enum": ["standard", "high_quality", "low_memory"]},
-                "engine": {"enum": ["auto", "cpu", "gpu"]},
-                "strategy": {"enum": ["sequential", "interleaved"]},
-                "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
-                "compare_strategies": {"type": "boolean"},
-                "frame": {"type": "integer", "minimum": 0, "maximum": U32},
-                "layout": {"type": "integer", "minimum": 0, "maximum": U32},
-                "image": {"type": "integer", "minimum": 0, "maximum": U32},
-                "spools": {"type": "array", "uniqueItems": True,
-                           "items": {"type": "integer", "minimum": 0, "maximum": U32}},
-                "result_name": _name()},
-            "allOf": (_present_for("fill_pattern", "hatching", "hatching")
-                      + _present_for("fill_pattern", "polygonal_patterns", "polygonal_patterns")
-                      + _present_for("algorithm", "least_squares", "least_squares")
-                      + _present_for("algorithm", "metaheuristic", "metaheuristic"))}}}
+        "next_string_id": {"type": "integer", "minimum": 1, "maximum": U32 + 1},
+        # a String without its frame, layout, image or spools is kept with a warning (ADR 0035, data-model.md)
+        "strings": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
+                    "additionalProperties": {
+                        "type": "object", "required": ["name", "placement", "compute"],
+                        "properties": {
+                            "name": _name(),
+                            "frame": {"type": "integer", "minimum": 0, "maximum": U32},
+                            "layout": {"type": "integer", "minimum": 0, "maximum": U32},
+                            "image": {"type": "integer", "minimum": 0, "maximum": U32},
+                            "spools": {"type": "array", "minItems": 1, "uniqueItems": True,
+                                       "items": {"type": "integer", "minimum": 0, "maximum": U32}},
+                            "placement": {"type": "object", "required": ["zoom", "pan", "crop"],
+                                          "properties": {
+                                              "zoom": {"type": "number", "minimum": 5, "maximum": 2000},
+                                              "pan": {"type": "object", "required": ["x", "y"],
+                                                      "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
+                                              "crop": {"type": "object", "required": ["left", "top", "width", "height"],
+                                                       "properties": {
+                                                           "left": {"type": "number", "minimum": 0, "maximum": 1},
+                                                           "top": {"type": "number", "minimum": 0, "maximum": 1},
+                                                           "width": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+                                                           "height": {"type": "number", "exclusiveMinimum": 0,
+                                                                      "maximum": 1}}}}},
+                            "compute": {
+                    "type": "object",
+                    "required": ["mode", "algorithm", "fill_pattern", "max_length_m", "error_threshold_pct", "start_nail",
+                                 "line_count", "resolution", "engine",
+                                 "strategy", "seed", "compare_strategies"],
+                    "properties": {
+                        "mode": {"enum": ["photo", "vector"]},
+                        "algorithm": {"enum": ["greedy", "least_squares", "metaheuristic"]},
+                        "fill_pattern": {"enum": ["none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path"]},
+                        "hatching": {"type": "object", "required": ["angle_deg", "step_mm"],
+                                     "properties": {"angle_deg": {"type": "number", "minimum": 0, "maximum": 180},
+                                                    "step_mm": {"type": "number", "minimum": 1, "maximum": 100}}},
+                        "polygonal_patterns": {"type": "object", "required": ["shape", "cell_size_mm"],
+                                               "properties": {"shape": {"enum": ["squares", "diamonds", "honeycomb"]},
+                                                              "cell_size_mm": {"type": "number", "minimum": 1,
+                                                                               "maximum": 100}}},
+                        "least_squares": {"type": "object", "required": ["regularisation_lambda", "non_negative"],
+                                          "properties": {"regularisation_lambda": {"type": "number", "minimum": 0,
+                                                                                   "maximum": 1000},
+                                                         "non_negative": {"type": "boolean"}}},
+                        "metaheuristic": {"type": "object", "required": ["variant", "iterations"],
+                                          "properties": {"variant": {"enum": ["genetic_algorithm", "simulated_annealing"]},
+                                                         "iterations": {"type": "integer", "minimum": 1,
+                                                                        "maximum": 1000000}}},
+                        "max_length_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+                        "error_threshold_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                        "start_nail": {"type": ["integer", "null"], "minimum": 0, "maximum": U32},
+                        "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
+                        "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+                        "contrast": {"type": "number", "minimum": -100, "maximum": 100},
+                        "resolution": {"enum": ["standard", "high_quality", "low_memory"]},
+                        "engine": {"enum": ["auto", "cpu", "gpu"]},
+                        "strategy": {"enum": ["sequential", "interleaved"]},
+                        "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                        "compare_strategies": {"type": "boolean"},
+                        "result_name": _name()},
+                    "allOf": (_present_for("fill_pattern", "hatching", "hatching")
+                              + _present_for("fill_pattern", "polygonal_patterns", "polygonal_patterns")
+                              + _present_for("algorithm", "least_squares", "least_squares")
+                              + _present_for("algorithm", "metaheuristic", "metaheuristic"))}}}}}}
 
 # kind -> (schema file, path inside it); jobs has no schema file in spec 002.
 KIND_SCHEMAS = OrderedDict([
@@ -550,7 +603,7 @@ def value_failures(key, node, vals, lens):
     t = node.get("type")
     nullable = 0
     if isinstance(t, list) and "null" in t:
-        # integer or null (compute_path.start_nail): both a null and the numbers must be set
+        # integer or null (strings.<id>.compute.start_nail): both a null and the numbers must be set
         if None not in vals:
             out.append("%s: null never set" % key)
         vals = [v for v in vals if v is not None]
@@ -1259,7 +1312,8 @@ def _od(*pairs):
     return OrderedDict(pairs)
 
 
-# The compute_path members in the order of the document (ADR 0025, 0026 and 0028).
+# The compute members of a String in the order of the document (ADR 0025, 0026 and 0028), with the String members
+# of the path that _jobs moves to the String (STRING_MEMBERS).
 PATH_ORDER = ("mode", "algorithm", "fill_pattern", "hatching", "polygonal_patterns", "least_squares", "metaheuristic",
               "max_length_m", "error_threshold_pct", "start_nail", "line_count", "string_diameter_mm",
               "contrast", "resolution", "engine", "strategy", "seed", "compare_strategies", "frame", "layout", "image",
@@ -1276,12 +1330,12 @@ JOBS_TEXT = OrderedDict([("text-combining", TEXTS["text-combining"]), ("text-emo
 def _path(**kw):
     unknown = [k for k in kw if k not in PATH_ORDER]
     if unknown:
-        raise MatrixError("compute_path has no member %s (see PATH_ORDER)" % ", ".join(sorted(unknown)))
+        raise MatrixError("the compute members have no member %s (see PATH_ORDER)" % ", ".join(sorted(unknown)))
     return _od(*[(k, kw[k]) for k in PATH_ORDER if k in kw])
 
 
 def _path_other(**kw):
-    """compute_path of the cases that change the fill pattern or the algorithm: the typical values, the frame, the
+    """The compute members of the cases that change the fill pattern or the algorithm: the typical values, the frame, the
     layout and the image chosen (item 1), no spool and no result name."""
     values = dict(PATH_TYPICAL, resolution="standard", frame=1, layout=1, image=1)
     values.update(kw)
@@ -1324,18 +1378,48 @@ def _layouts():
                ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))
 
 
+def _geometry(rotation, flip_horizontal, flip_vertical):
+    return _od(("rotation", rotation), ("flip_horizontal", flip_horizontal), ("flip_vertical", flip_vertical))
+
+
+def _anchored(obj=None, max_nails=300, seed=NAIL_SEED, min_distance=2, nail_diameter=1):
+    """The anchored rules of an image (spec 014, data-model.md). `obj` is the object named like the placement, as
+    (name, value); the typical density when None. No String of the typical case uses image "2", as a String cannot
+    take fixed nails and anchored nails at once."""
+    if obj is None:
+        obj = ("density", _od(("method", "blue_noise"), ("percent", 60)))
+    return _od(("placement", obj[0]), ("max_nails", max_nails), ("seed", seed), ("min_distance_mm", min_distance),
+               ("nail_diameter_mm", nail_diameter), obj)
+
+
 def _images():
-    """Image "1" is a photograph in grey, image "2" a solid shape in colour; both give every adjustment member."""
+    """Image "1" is a photograph in grey, image "2" a solid shape in colour; both give every adjustment member and
+    the geometry, and image "2" holds the anchored rules."""
     first = _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128, grayscale=True, invert=False,
                  invert_mode="auto", type="photograph", mode="gray")
     second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
                   invert_mode="manual", type="solid_shapes", mode="color")
-    return _od(("1", _od(("adjustments", first))), ("2", _od(("adjustments", second))))
+    return _od(("1", _od(("adjustments", first), ("geometry", _geometry(90, True, True)))),
+               ("2", _od(("adjustments", second), ("geometry", _geometry(0, False, False)),
+                         ("anchored", _anchored()))))
 
 
-def _jobs(layouts, images, nails, path):
+# The String members of the path (spec 014, contracts/compute-json.md, section 1.1), and the placement and name that
+# every case gives its String.
+STRING_MEMBERS = ("frame", "layout", "image", "spools")
+STRING_NAME = "Portrait"
+STRING_PLACEMENT = _od(("zoom", 100), ("pan", _od(("x", 0), ("y", 0))),
+                       ("crop", _od(("left", 0.1), ("top", 0.1), ("width", 0.8), ("height", 0.8))))
+
+
+def _jobs(layouts, images, nails, path, name=STRING_NAME, placement=STRING_PLACEMENT, next_id=2):
+    """compute.json of a case: one String (its members of STRING_MEMBERS, then its compute members) and the compute
+    members of the path that are not String members."""
+    string = [(k, path[k]) for k in STRING_MEMBERS if k in path]
+    string += [("name", name), ("placement", placement),
+               ("compute", _od(*[(k, v) for k, v in path.items() if k not in STRING_MEMBERS]))]
     return _od(("version", 1), ("network", _od(("mode", "local"))), ("layouts", layouts), ("images", images),
-               ("compute_nails", nails), ("compute_path", path))
+               ("strings", _od(("1", _od(*string)))), ("next_string_id", next_id), ("compute_nails", nails))
 
 
 def _typical(case, placement="edge", obj=None):
@@ -1351,7 +1435,24 @@ def _typical(case, placement="edge", obj=None):
         obj = ("edge", _od(("detector", "canny"), ("low_threshold", 40), ("high_threshold", 120),
                            ("black_white_threshold", 100)))
     nails = _nails(placement, name, obj)
-    return _jobs(_layouts(), _images(), nails, path)
+    return _jobs(_layouts(), _images(), nails, path, name=STRING_NAME if text is None else text)
+
+
+# The anchored rules of image "2" of each variant (spec 014): the smallest and largest values of each object, the
+# optional black and white threshold left out, and the motif.
+ANCHORED_VARIANTS = {
+    "anchored-density-min": dict(obj=("density", _od(("method", "voronoi_halftoning"), ("percent", 0)))),
+    "anchored-density-max": dict(obj=("density", _od(("method", "poisson_disk_sampling"), ("percent", 100)))),
+    "anchored-edge-min": dict(obj=("edge", _od(("detector", "sobel"), ("low_threshold", 0), ("high_threshold", 0),
+                                               ("black_white_threshold", 0))), max_nails=50, min_distance=0.5),
+    "anchored-edge-optional": dict(obj=("edge", _od(("detector", "canny"), ("low_threshold", 40),
+                                                    ("high_threshold", 120))), nail_diameter=0.5),
+    "anchored-edge-typical": dict(obj=("edge", _od(("detector", "canny"), ("low_threshold", 40),
+                                                   ("high_threshold", 120), ("black_white_threshold", 100)))),
+    "anchored-mesh-typical": dict(obj=("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 10)))),
+    "anchored-mesh-max": dict(obj=("mesh", _od(("method", "delaunay_triangulation"), ("grid_spacing_mm", 100)))),
+    "anchored-motif": dict(obj=("motif", _od(("pattern", "hatching"), ("hatching", _hatching(45, 5))))),
+}
 
 
 def jobs_doc(case):
@@ -1362,6 +1463,10 @@ def jobs_doc(case):
         return _od(("version", 1))
     if case == "typical-density":
         return _typical("typical", "density", ("density", _od(("method", "blue_noise"), ("percent", 60))))
+    if case in ANCHORED_VARIANTS:
+        doc = _typical("typical")
+        doc["images"]["2"]["anchored"] = _anchored(**ANCHORED_VARIANTS[case])
+        return doc
     if case == "typical-mesh":
         return _typical("typical", "mesh", ("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 10))))
     if case == "typical" or case in JOBS_TEXT:
@@ -1370,7 +1475,12 @@ def jobs_doc(case):
         layouts = _od(("0", _od(("min_distance_mm", EPS), ("nail_diameter_mm", EPS))))
         images = _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
                                                     grayscale=False, invert=False, invert_mode="auto",
-                                                    type="solid_shapes", mode="gray")))))
+                                                    type="solid_shapes", mode="gray")),
+                               ("geometry", _geometry(0, False, False)),
+                               ("anchored", _anchored(("mesh", _od(("method", "adaptive_grid"),
+                                                                   ("grid_spacing_mm", 1))),
+                                                      max_nails=5, min_distance=EPS, nail_diameter=EPS,
+                                                      seed="0000000000000000")))))
         # the smallest mesh spacing (1 mm) and count (5): the smallest values the object takes (ADR 0033)
         nails = _nails("mesh", u"x", ("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 1))),
                        frame=0, layout=0, image=0, count=5, seed="0000000000000000")
@@ -1378,13 +1488,20 @@ def jobs_doc(case):
                             error_threshold_pct=0, start_nail=0, line_count=1,
                             string_diameter_mm=EPS, contrast=-100, resolution="standard", engine="cpu",
                             strategy="interleaved", seed=0, compare_strategies=True, frame=0, layout=0, image=0,
-                            spools=[], result_name=u"x"))
-        return _jobs(layouts, images, nails, path)
+                            spools=[0], result_name=u"x"))
+        placement = _od(("zoom", 5), ("pan", _od(("x", -1000), ("y", -1000))),
+                        ("crop", _od(("left", 0), ("top", 0), ("width", EPS), ("height", EPS))))
+        return _jobs(layouts, images, nails, path, placement=placement, next_id=1)
     if case == "max":
         layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))
         big = _adj(brightness=100, contrast=100, gamma=3, blur=100, threshold=255, grayscale=True, invert=True,
                    invert_mode="manual", type="photograph", mode="color")
-        images = _od((str(U32), _od(("adjustments", big))))
+        images = _od((str(U32), _od(("adjustments", big), ("geometry", _geometry(360 - EPS, True, True)),
+                                    ("anchored", _anchored(("edge", _od(("detector", "canny"), ("low_threshold", 255),
+                                                                        ("high_threshold", 255),
+                                                                        ("black_white_threshold", 255))),
+                                                           max_nails=100000, min_distance=1000, nail_diameter=100,
+                                                           seed="ffffffffffffffff")))))
         nails = _nails("mesh", longest(256),
                        ("mesh", _od(("method", "delaunay_triangulation"), ("grid_spacing_mm", 100))),
                        frame=U32, layout=U32, image=U32, count=100000, seed="ffffffffffffffff")
@@ -1394,7 +1511,9 @@ def jobs_doc(case):
                             string_diameter_mm=100, contrast=100, resolution="low_memory", engine="gpu",
                             strategy="sequential", seed=2147483647, compare_strategies=True, frame=U32,
                             layout=U32, image=U32, spools=[0, 1, U32], result_name=longest(256)))
-        return _jobs(layouts, images, nails, path)
+        placement = _od(("zoom", 2000), ("pan", _od(("x", 1000), ("y", 1000))),
+                        ("crop", _od(("left", 1), ("top", 1), ("width", 1), ("height", 1))))
+        return _jobs(layouts, images, nails, path, placement=placement, next_id=U32 + 1)
     if case == "triangulation":
         path = _path(**dict(PATH_TYPICAL, fill_pattern="triangulation", algorithm="greedy", resolution="standard"))
         nails = _nails("density", u"Computed nails",
@@ -1438,10 +1557,12 @@ def jobs_doc(case):
         return _typical("typical", "edge", ("edge", _od(("detector", "canny"), ("low_threshold", 40),
                                                          ("high_threshold", 120))))
     if case == "path-optional":
-        # ADR 0039: string_diameter_mm and contrast are optional members of compute_path, so a file may leave them out
+        # ADR 0039: string_diameter_mm and contrast are optional compute members, so a file may leave them out;
+        # the geometry of an image is optional too (its defaults are 0, false and false)
         doc = _typical("typical")
         for member in ("string_diameter_mm", "contrast"):
-            del doc["compute_path"][member]
+            del doc["strings"]["1"]["compute"][member]
+        del doc["images"]["1"]["geometry"]
         return doc
     raise MatrixError("no jobs case %s" % case)
 
@@ -1617,6 +1738,14 @@ VARIANTS = [
     ("jobs-polygon-honeycomb", dict(jobs="polygon-honeycomb")),
     ("jobs-edge-no-threshold", dict(jobs="edge-no-threshold")),
     ("jobs-path-optional", dict(jobs="path-optional")),
+    ("anchored-density-min", dict(jobs="anchored-density-min")),
+    ("anchored-density-max", dict(jobs="anchored-density-max")),
+    ("anchored-edge-min", dict(jobs="anchored-edge-min")),
+    ("anchored-edge-optional", dict(jobs="anchored-edge-optional")),
+    ("anchored-edge-typical", dict(jobs="anchored-edge-typical")),
+    ("anchored-mesh-typical", dict(jobs="anchored-mesh-typical")),
+    ("anchored-mesh-max", dict(jobs="anchored-mesh-max")),
+    ("anchored-motif", dict(jobs="anchored-motif")),
     ("matrix-density", dict(jobs="typical-density")),
     ("matrix-mesh", dict(jobs="typical-mesh")),
 ]
@@ -1644,7 +1773,15 @@ VARIANT_TEXT = {
                              "10000 iterations), density placement",
     "jobs-polygon-honeycomb": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
     "jobs-edge-no-threshold": "compute.json: edge placement with black_white_threshold left out (an older file, Otsu default)",
-    "jobs-path-optional": "compute.json: string_diameter_mm and contrast of compute_path left out (ADR 0039: optional, "
+    "anchored-density-min": "compute.json: image 2 with anchored density, voronoi halftoning at 0 percent",
+    "anchored-density-max": "compute.json: image 2 with anchored density, poisson disk sampling at 100 percent",
+    "anchored-edge-min": "compute.json: image 2 with anchored sobel edges, thresholds at 0 and at most 50 nails",
+    "anchored-edge-optional": "compute.json: image 2 with anchored canny edges and no black and white threshold",
+    "anchored-edge-typical": "compute.json: image 2 with anchored canny edges and the typical thresholds",
+    "anchored-mesh-typical": "compute.json: image 2 with an anchored adaptive grid mesh at 10 mm",
+    "anchored-mesh-max": "compute.json: image 2 with an anchored delaunay mesh at 100 mm",
+    "anchored-motif": "compute.json: image 2 with an anchored motif",
+    "jobs-path-optional": "compute.json: string_diameter_mm and contrast of the String's compute and the geometry of image 1 left out (ADR 0039: optional, "
                           "accepted and ignored)",
     "matrix-density": "compute.json of the matrix with the density placement and its density object instead of edge (ADR "
                       "0025 decision 6): the project the density field is rewritten in",
@@ -1897,7 +2034,7 @@ UI_RULES = [
     ("result.name", "typed", "the Rename item of the menu of a result row (transfer.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
     ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
-    ("jobs.compute_path.*", "blocked", "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
+    ("jobs.strings.*.compute.*", "blocked", "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
     ("jobs.*", "blocked", "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"),
 ]
 
@@ -1956,7 +2093,7 @@ UI_SETTINGS_NOT_TYPED = OrderedDict([
 
 # What the scenario leaves out until a decision of the owner.
 UI_BLOCKED = OrderedDict([
-    ("jobs", "every field of compute.json (layouts, images and their adjustments, compute_nails, compute_path, "
+    ("jobs", "every field of compute.json (layouts, images and their adjustments, strings and their compute members, compute_nails, "
              "network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by "
              "ADR 0025, 0026 and 0028)"),
     ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),

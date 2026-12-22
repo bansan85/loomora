@@ -1,15 +1,17 @@
 #!/usr/bin/env python
-"""Regression tests of the nails computed on the composition of tests/placement/composition/heart.loomora.
+"""Regression tests of the nails computed for the first String of tests/placement/composition/heart.loomora.
 
-The expected results are written by tools/gen_composition_placements.py: one CSV per case (the nails, as the
-product exports them) and the report of each run, both in tests/placement/composition/ (cases.json indexes them).
-Each case is computed again through the core (loomora.dll, C API) and compared with them. Checks that do not
-depend on the core's own output are made on top: the minimum distance between nails, the layout nailing area, the count,
-and spec 008 FR-011 (on solid shapes the edge detector and its thresholds do not change the result).
+The first String of the project is anchored: its nails come from the anchored rules of its image (spec 014,
+data-model.md, Anchored rules). The expected results are written by tools/gen_string_placements.py: one CSV per case
+(the nails, as the product exports them) and the report of each run, both in tests/placement/composition/ (cases.json
+indexes them). Each case is computed again through the core (loomora.dll, C API) and compared with them. Checks that do
+not depend on the core's own output are made on top: the minimum distance between nails, the nails inside the support
+outline, the count against max_nails, and spec 008 FR-011 (on solid shapes the edge detector and its thresholds do not
+change the result).
 
-Run:  python tools/test_composition_placements.py
+Run:  python tools/test_string_placements.py
 Needs the loomora.dll of the host build (build/host-msvc/core/Release/loomora.dll), or the path in LOOMORA_DLL.
-Standard library and the dependencies of tools/gen_composition_placements.py (Pillow) only.
+Standard library and the dependencies of tools/gen_string_placements.py (Pillow) only.
 """
 import json
 import math
@@ -20,23 +22,48 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import gen_composition_placements as gen  # noqa: E402
+import gen_string_placements as gen  # noqa: E402
 
 FIXTURE_DIR = os.path.join(gen.ROOT, "tests", "placement", "composition")
 PROJECT = os.path.join(FIXTURE_DIR, "heart.loomora")
 MANIFEST = os.path.join(FIXTURE_DIR, "cases.json")
 # The coordinates of the CSV are quantised to 0.001 mm: two rounded points may be 0.0015 mm closer than the rule.
 DISTANCE_TOLERANCE_MM = 0.003
-NAILING_AREA_TOLERANCE_MM = 0.002
+OUTLINE_TOLERANCE_MM = 0.002
 # The image is placed on a canvas of 953 px for 200 mm: one pixel is 0.21 mm.
 IMAGE_TOLERANCE_MM = 0.25
+# The placements of an anchored image, by image type (data-model.md, Anchored rules).
+ALLOWED_BY_IMAGE = {
+    "photograph": {"edge", "density"},
+    "solid_shapes": {"edge", "density", "mesh", "motif"},
+}
 
 
 def sq_distance(a, b):
     return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
 
 
-class CompositionPlacementTest(unittest.TestCase):
+def distance_to_segment(p, a, b):
+    """The distance from point p to the segment ab."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length_sq = dx * dx + dy * dy
+    t = 0.0 if length_sq == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length_sq))
+    return math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+
+
+def inside_or_on(polygon, p, tolerance):
+    """True when p lies inside the polygon (even-odd rule) or within `tolerance` of one of its edges."""
+    edges = list(zip(polygon, polygon[1:] + polygon[:1]))
+    if any(distance_to_segment(p, a, b) <= tolerance for a, b in edges):
+        return True
+    inside = False
+    for (ax, ay), (bx, by) in edges:
+        if (ay > p[1]) != (by > p[1]) and p[0] < ax + (bx - ax) * (p[1] - ay) / (by - ay):
+            inside = not inside
+    return inside
+
+
+class StringPlacementTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with open(MANIFEST, encoding="utf-8") as handle:
@@ -55,15 +82,21 @@ class CompositionPlacementTest(unittest.TestCase):
             self.results[name] = self.session.compute(name, case["params"])
         return self.results[name]
 
-    def test_manifest_lists_the_matrix(self):
+    def test_first_string_is_anchored(self):
+        # The fixture exercises the anchored path: its first String has no layout, and its image holds the rules.
+        self.assertIsNone(self.session.layout_id)
+        self.assertIsNotNone(self.session.anchored)
+
+    def test_manifest_lists_the_anchored_matrix(self):
         names = [case["name"] for case in self.manifest["cases"]]
         self.assertEqual(len(names), len(set(names)), "case names must be unique")
         placements = {case["params"]["placement"] for case in self.manifest["cases"]}
-        # Density is greyed for solid shapes (the fill check of the Nails page): the three others are the cases.
-        self.assertEqual(placements, {"outline", "edge", "mesh"})
+        self.assertIn("edge", placements)
+        self.assertTrue(placements <= ALLOWED_BY_IMAGE[self.session.image_type],
+                        "%s is not allowed on %s" % (sorted(placements), self.session.image_type))
 
-    def test_image_covers_the_zoom_of_the_composition(self):
-        # The crop frame of the composition is larger than the image: the image covers the zoom share of the
+    def test_image_covers_the_zoom_of_the_string(self):
+        # The crop frame of the String is larger than the image: the image covers the zoom share of the
         # support, centred, and the rest of the frame is transparent (spec 007, data-model geometry.crop). The
         # image of the runs must be that one, not the image stretched over the whole support.
         expected = self.session.frame_w * self.session.zoom_percent / 100
@@ -83,7 +116,7 @@ class CompositionPlacementTest(unittest.TestCase):
                 self.assertEqual(result.report, case["report"])
 
     def test_nails_keep_the_minimum_distance(self):
-        minimum = self.session.min_distance_mm
+        minimum = self.session.anchored["min_distance_mm"]
         for case in self.manifest["cases"]:
             with self.subTest(case=case["name"]):
                 points = [(n.x, n.y) for n in self.result_of(case).nails]
@@ -91,33 +124,37 @@ class CompositionPlacementTest(unittest.TestCase):
                     for b in points[i + 1:]:
                         self.assertGreaterEqual(math.sqrt(sq_distance(a, b)), minimum - DISTANCE_TOLERANCE_MM)
 
-    def test_nails_stay_in_the_layout_nailing_area(self):
-        radius = self.session.nailing_area_radius_mm
+    def test_nails_stay_inside_the_support_outline(self):
+        # Anchored nails lie on the support, not on a layout nailing area (spec 014, data-model.md).
         for case in self.manifest["cases"]:
             with self.subTest(case=case["name"]):
                 for n in self.result_of(case).nails:
-                    self.assertLessEqual(math.hypot(n.x, n.y), radius + NAILING_AREA_TOLERANCE_MM)
+                    self.assertTrue(inside_or_on(self.session.outline, (n.x, n.y), OUTLINE_TOLERANCE_MM),
+                                    "nail %d lies outside the support" % n.id)
 
-    def test_nails_stay_inside_the_support(self):
-        # No nail outside the support (the frame) nor outside the initial shape of the nail layout.
+    def test_nails_stay_inside_the_support_bounds(self):
+        # No nail outside the bounding box of the support.
         half_w, half_h = self.session.frame_w / 2, self.session.frame_h / 2
         for case in self.manifest["cases"]:
             with self.subTest(case=case["name"]):
                 for n in self.result_of(case).nails:
-                    self.assertLessEqual(abs(n.x), half_w + NAILING_AREA_TOLERANCE_MM)
-                    self.assertLessEqual(abs(n.y), half_h + NAILING_AREA_TOLERANCE_MM)
+                    self.assertLessEqual(abs(n.x), half_w + OUTLINE_TOLERANCE_MM)
+                    self.assertLessEqual(abs(n.y), half_h + OUTLINE_TOLERANCE_MM)
 
-    def test_report_counts_match_the_nails(self):
+    def test_report_counts_match_the_nails_and_max_nails(self):
+        max_nails = self.session.anchored["max_nails"]
         for case in self.manifest["cases"]:
             with self.subTest(case=case["name"]):
                 result = self.result_of(case)
                 self.assertEqual(result.report["placed"], len(result.nails))
-                self.assertLessEqual(len(result.nails), case["params"]["count"])
+                self.assertLessEqual(len(result.nails), max_nails)
                 self.assertEqual([n.id for n in result.nails], list(range(1, len(result.nails) + 1)))
 
     def test_detector_and_thresholds_do_not_change_solid_shape_results(self):
         # Spec 008 FR-011: on solid shapes the outlines are exact, so the edge detector, its thresholds and the
         # black and white threshold are not used. The three edge variants of one count must give the same CSV.
+        if self.session.image_type != "solid_shapes":
+            self.skipTest("spec 008 FR-011 is about solid shapes, and the image of the fixture is not")
         groups = {}
         for case in self.manifest["cases"]:
             if case["params"]["placement"] == "edge":

@@ -1,26 +1,25 @@
 #!/usr/bin/env python
-"""Nails of a composition, for every placement and parameter of the matrix (spec 005, spec 008).
+"""Nails of the first String of a project, for every placement and parameter of the matrix (spec 005, spec 008, spec 014).
 
-Reads a project (.loomora) and its first composition, runs each case of the matrix through the core (loomora.dll,
+Reads a project (.loomora) and its first String, whose nails are anchored: the rules come from the image of the String
+(images.<id>.anchored, data-model.md, Anchored rules). Runs each case of the matrix through the core (loomora.dll,
 C API: loomora_placement_run, the same call the Windows UI makes), and writes:
 
   tests/placement/composition/<case>.csv   the nails, as loomora_nails_export writes them (committed)
   tests/placement/composition/cases.json   the cases: parameters, report of each run (committed)
-  build/composition-placements/<case>-nails.png     the nails over the image (not committed)
-  build/composition-placements/<case>-contours.png  the contours of the shape and the layout nailing area (not committed)
+  build/string-placements/<case>-nails.png     the nails over the image (not committed)
+  build/string-placements/<case>-contours.png  the contours of the shape (not committed)
 
 The request is built the way the UI builds it, so that the results are the ones the application gives:
-  - the image: ImageEditPipeline.LuminanceAsync and BuildTargetAsync (crop, rotation, adjustments, then the
-    luminance), through loomora_image_crop_rotate and loomora_image_adjust;
-  - the outline: the support outline; for the outline placement, the nailing area of the layout (NailsSession.RequestAsync);
-  - the parameters: JobsEntry.PlacementJson and PlacementBackend.WithOffset, plus image_type when an image is read.
-Density is not in the matrix: it is greyed for solid shapes (the fill check of the Nails page, photograph only).
-
-Only what the matrix needs is written: a composition rotated, flipped, or with an exclusion polygon raises
-NotImplementedError rather than giving a result that the UI would not give.
+  - the image: ImageEditPipeline.LuminanceAsync and BuildTargetAsync (flip, crop, adjustments, then the luminance),
+    through loomora_image_crop_rotate and loomora_image_adjust;
+  - the outline: the outline of the support;
+  - the parameters: the anchored rules of the image, with max_nails as the count of the run, and image_type.
+The matrix holds the placements that the image type allows (data-model.md): edge and density on both types, and mesh
+on solid shapes. An anchored mesh follows the contours. Motif is not in the matrix: its run reports no placed count.
 
 Usage:
-  python tools/gen_composition_placements.py [PROJECT] [--dll PATH] [--csv-dir DIR] [--render-dir DIR] [--no-renders]
+  python tools/gen_string_placements.py [PROJECT] [--dll PATH] [--csv-dir DIR] [--render-dir DIR] [--no-renders]
   PROJECT defaults to tests/placement/composition/heart.loomora; the committed copy is the input of the test.
 Exit status: 0 done, 1 the core refused a case, 2 usage error.
 """
@@ -28,7 +27,6 @@ import argparse
 import ctypes
 import io
 import json
-import math
 import os
 import sys
 import zipfile
@@ -42,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 FIXTURE_DIR = os.path.join(ROOT, "tests", "placement", "composition")
 DEFAULT_PROJECT = os.path.join(FIXTURE_DIR, "heart.loomora")
-DEFAULT_RENDER_DIR = os.path.join(ROOT, "build", "composition-placements")
+DEFAULT_RENDER_DIR = os.path.join(ROOT, "build", "string-placements")
 DEFAULT_DLL = os.path.join(ROOT, "build", "host-msvc", "core", "Release", "loomora.dll")
 
 # The values of the C API used here (core/include/*.h).
@@ -52,11 +50,9 @@ ADJ_GRAYSCALE, ADJ_THRESHOLD, ADJ_INVERT = 1, 2, 4
 IMAGE_MAX_SIDE = 4096           # the placement takes an image up to this side (ImageEditPipeline.PlacementMaxSide)
 COORD_LIMIT = 1_000_000_000       # ImageEditPipeline.ToInt clamps its rounding to this bound
 
-# The matrix. Seeds: the 16 hexadecimal digits of compute_nails.seed. Counts: 50, and the layout's maximum (the
-# count the Nails page takes when the layout gives one).
-SEEDS = {"s1": "0000000000000001", "s2": "00000000c0ffee42"}
-COUNTS = {"n50": 50, "nmax": 100000}
+# The matrix: the settings of each placement. The counts are 50 and the max_nails of the image.
 EDGE_SETTINGS = (("canny", 50, 150), ("canny", 100, 200), ("sobel", 50, 150))
+DENSITY = {"method": "blue_noise", "percent": 20}
 MESH_METHODS = (("adaptive_grid", "grid"), ("delaunay_triangulation", "delaunay"))
 MESH_SPACINGS = (5, 10)
 
@@ -108,7 +104,6 @@ class Core:
             "loomora_editor_open_path": ([c_char_p, c_void_p, c_void_p, POINTER(c_void_p), POINTER(c_void_p)], c_int32),
             "loomora_editor_close": ([c_void_p], None),
             "loomora_report_free": ([c_void_p], None),
-            "loomora_shape_resolve": ([c_char_p, POINTER(c_double), c_size_t, POINTER(c_size_t)], c_int32),
             "loomora_image_crop_rotate": ([POINTER(c_uint8), c_int32, c_int32, c_uint32, c_double, c_int32, c_int32,
                                            c_int32, c_int32, POINTER(c_int32), POINTER(c_int32), POINTER(c_uint8),
                                            c_size_t], c_int64),
@@ -167,18 +162,6 @@ class Core:
         buf = (c_uint8 * len(rgba)).from_buffer_copy(rgba)
         return self.lib.loomora_placement_default_threshold(buf, width, height)
 
-    def shape_resolve(self, shape):
-        text = json.dumps(shape).encode("utf-8")
-        count = c_size_t(0)
-        code = self.lib.loomora_shape_resolve(text, None, 0, byref(count))
-        if code != 0 and count.value == 0:
-            raise RuntimeError("loomora_shape_resolve refused %s (%d)" % (shape, code))
-        points = (c_double * (2 * count.value))()
-        code = self.lib.loomora_shape_resolve(text, points, count.value, byref(count))
-        if code != 0:
-            raise RuntimeError("loomora_shape_resolve refused %s (%d)" % (shape, code))
-        return [(points[2 * i], points[2 * i + 1]) for i in range(count.value)]
-
     def open_editor(self, path):
         editor, report = c_void_p(), c_void_p()
         code = self.lib.loomora_editor_open_path(path.encode("utf-8"), None, None, byref(editor), byref(report))
@@ -198,14 +181,12 @@ def json_of(entries, name):
     return json.loads(entries[name].decode("utf-8"))
 
 
-def build_target(core, rgba, width, height, geometry, adjustments):
-    """ImageEditPipeline.BuildTargetAsync: flip, rotation, crop, then the adjustments."""
+def build_target(core, rgba, width, height, geometry, crop, adjustments):
+    """ImageEditPipeline.BuildTargetAsync: flip, crop, then the adjustments. `geometry` is images.<id>.geometry and
+    `crop` the crop of the String placement."""
     if geometry["rotation"] != 0:
         raise NotImplementedError("only an image with no rotation is handled")
-    if geometry["flip_horizontal"] or geometry["flip_vertical"]:
-        raise NotImplementedError("the flips are not handled")
     flags = (IMAGE_FLIP_H if geometry["flip_horizontal"] else 0) | (IMAGE_FLIP_V if geometry["flip_vertical"] else 0)
-    crop = geometry["crop"]
     # The frame is taken as it is stored: it may reach beyond the image, and the uncovered part is transparent in
     # the target (spec 007, data-model geometry.crop; loomora_image_crop_rotate). ImageEditPipeline.BuildTargetAsync
     # clamps the frame to the image, which drops that part: this script does not follow it.
@@ -236,19 +217,26 @@ def luminance_of(core, target, width, height):
 
 
 class Session:
-    """The composition of a project, its image, outline and nailing area, and the editor the core checks names with."""
+    """The first String of a project with anchored nails: its image on the support, the anchored rules of the image,
+    and the editor the core checks names with."""
 
-    def __init__(self, core, project_path, composition_id=None):
+    def __init__(self, core, project_path):
         self.core = core
         self.entries = read_entries(project_path)
         compute = json_of(self.entries, "compute.json")
-        compositions = compute["compositions"]
-        if composition_id is None:
-            composition_id = min(int(key) for key in compositions)
-        self.composition_id = composition_id
-        comp = compositions[str(composition_id)]
-        self.offset = (float(comp["offset"]["x"]), float(comp["offset"]["y"]))
-        self.frame_id, self.layout_id, self.image_id = comp["frame"], comp["layout"], comp["image"]
+        self.string_id = min(int(key) for key in compute["strings"])
+        string = compute["strings"][str(self.string_id)]
+        self.frame_id, self.image_id = string["frame"], string["image"]
+        self.layout_id = string.get("layout")
+        image = compute["images"][str(self.image_id)]
+        self.anchored = image.get("anchored")
+        if self.anchored is None:
+            raise NotImplementedError("the first String is not anchored: its image holds no anchored rules")
+        self.image_type = image["adjustments"]["type"]
+        self.max_nails = self.anchored["max_nails"]
+        self.min_distance_mm = self.anchored["min_distance_mm"]
+        self.nail_diameter_mm = self.anchored["nail_diameter_mm"]
+        self.zoom_percent = float(string["placement"]["zoom"])
 
         frame = json_of(self.entries, "frames/%d/frame.json" % self.frame_id)
         if frame["exclusions"]:
@@ -257,27 +245,13 @@ class Session:
         self.frame_h = frame["dimensions"]["height_mm"]
         self.outline = [(float(x), float(y)) for x, y in frame["outline"]["polyline"]]
 
-        layout = compute["layouts"][str(self.layout_id)]
-        self.min_distance_mm = layout["min_distance_mm"]
-        self.nail_diameter_mm = layout["nail_diameter_mm"]
-        self.max_nails = layout.get("max_nails", 0)
-        self.shape = layout["shape"]
-        # The nailing area belongs to the layout and moves with the composition: it is given at its place on the support
-        # (NailsSession.RequestAsync), so its radius is taken from the centre of the support, once moved.
-        nailing_area = core.shape_resolve(self.shape)
-        self.nailing_area = [(x + self.offset[0], y + self.offset[1]) for x, y in nailing_area]
-        self.nailing_area_radius_mm = max(math.hypot(x, y) for x, y in self.nailing_area)
-
-        image = json_of(self.entries, "images/%d/image.json" % self.image_id)
-        self.image_type = compute["images"][str(self.image_id)]["adjustments"]["type"]
-        source = Image.open(io.BytesIO(self.entries[image["source"]["entry"]])).convert("RGBA")
+        image_doc = json_of(self.entries, "images/%d/image.json" % self.image_id)
+        source = Image.open(io.BytesIO(self.entries[image_doc["source"]["entry"]])).convert("RGBA")
         width, height = source.size
-        rgba = source.tobytes()
-        target, tw, th, box = build_target(core, rgba, width, height, comp["geometry"], comp["adjustments"])
+        target, tw, th, box = build_target(core, source.tobytes(), width, height, image["geometry"],
+                                           string["placement"]["crop"], image["adjustments"])
         self.gray = luminance_of(core, target, tw, th)
         self.image_size = (tw, th)
-        self.target = target
-        self.zoom_percent = float(comp["geometry"]["zoom"])
         self.image_extent_mm, self.image_centre_mm = self._image_box(box, tw, th)
         self.black_white_threshold = core.default_threshold(target, tw, th)
         self.editor = core.open_editor(project_path)
@@ -294,42 +268,32 @@ class Session:
     def close(self):
         self.core.lib.loomora_editor_close(self.editor)
 
-    def params(self, variant, name):
-        """The compute_nails block of the case, as PlacementJson and WithOffset write it for the run."""
+    def params(self, variant):
+        """The compute_nails block of a run for anchored nails (data-model.md, Anchored rules): the rules of the image,
+        with max_nails as the cap and the count of the run."""
         params = {
-            "frame": self.frame_id, "layout": self.layout_id, "image": self.image_id,
-            "placement": variant["placement"], "computed_name": name, "count": variant["count"],
-            "seed": variant["seed"], "min_distance_mm": self.min_distance_mm,
-            "nail_diameter_mm": self.nail_diameter_mm, "shape": self.shape,
-            "composition_offset_mm": [self.offset[0], self.offset[1]],
+            "frame": self.frame_id, "image": self.image_id, "placement": variant["placement"],
+            "computed_name": "Computed nails", "count": variant["count"], "seed": self.anchored["seed"],
+            "min_distance_mm": self.min_distance_mm, "nail_diameter_mm": self.nail_diameter_mm,
+            "max_nails": self.max_nails, "image_type": self.image_type,
         }
-        if self.max_nails > 0:
-            params["max_nails"] = self.max_nails
         if variant["placement"] == "edge":
             params["edge"] = dict(variant["edge"], black_white_threshold=self.black_white_threshold)
+        if variant["placement"] == "density":
+            params["density"] = variant["density"]
         if variant["placement"] == "mesh":
-            params["mesh"] = variant["mesh"]
-        if variant["placement"] != "outline":
-            params["image_type"] = self.image_type
+            params["mesh"] = dict(variant["mesh"], contours=True)
         return params
 
     def compute(self, name, variant):
-        """Runs one case (loomora_placement_run, the call of NailsPage.GenerateAsync) and exports its nails."""
+        """Runs one case (loomora_placement_run, the call of the String run) and exports its nails."""
         core, lib = self.core, self.core.lib
-        text = json.dumps(self.params(variant, "Computed nails")).encode("utf-8") + b"\0"
-        if variant["placement"] == "outline":
-            # The outline placement runs on the nailing area of the layout, with no image (RequestOf).
-            outline = self.nailing_area
-            xs = [x for x, _ in outline]
-            ys = [y for _, y in outline]
-            width, height = max(xs) - min(xs), max(ys) - min(ys)
-            gray, gray_w, gray_h = None, 0, 0
-        else:
-            outline, width, height = self.outline, self.frame_w, self.frame_h
-            gray = (c_uint8 * len(self.gray)).from_buffer_copy(self.gray)
-            gray_w, gray_h = self.image_size
-        points = (Point * len(outline))(*[Point(x, y) for x, y in outline])
-        inp = PlacementInput(text, width, height, points, len(outline), None, None, 0, gray, gray_w, gray_h)
+        text = json.dumps(self.params(variant)).encode("utf-8") + b"\0"
+        points = (Point * len(self.outline))(*[Point(x, y) for x, y in self.outline])
+        gray = (c_uint8 * len(self.gray)).from_buffer_copy(self.gray)
+        gray_w, gray_h = self.image_size
+        inp = PlacementInput(text, self.frame_w, self.frame_h, points, len(self.outline), None, None, 0,
+                             gray, gray_w, gray_h)
         handle = c_void_p()
         field = ctypes.create_string_buffer(256)
         code = lib.loomora_placement_run(self.editor, byref(inp), None, None, byref(handle), field, 256)
@@ -361,7 +325,6 @@ class Session:
 
         size = (int(self.frame_w * scale), int(self.frame_h * scale))
         outline_px = [to_px(p) for p in self.outline]
-        nailing_area_px = [to_px(p) for p in self.nailing_area]
         tw, th = self.image_size
         image = Image.frombytes("L", (tw, th), self.gray)
 
@@ -377,7 +340,6 @@ class Session:
         nails = image.resize(size, Image.Resampling.BILINEAR).convert("RGB")
         draw = ImageDraw.Draw(nails)
         draw.polygon(outline_px, outline=(0, 0, 255))
-        draw.polygon(nailing_area_px, outline=(0, 150, 0))
         draw.rectangle(image_px, outline=(255, 0, 255), width=2)
         # A nail is a 4 px dot (1.2 mm at this scale); a nail outside the image is orange.
         outside = 0
@@ -401,31 +363,27 @@ class Session:
         contours.paste((0, 0, 0), whole, mask=ring.resize(size, Image.Resampling.NEAREST))
         draw = ImageDraw.Draw(contours)
         draw.polygon(outline_px, outline=(0, 0, 255))
-        draw.polygon(nailing_area_px, outline=(0, 150, 0))
         draw.rectangle(image_px, outline=(255, 0, 255), width=2)
         contours.save(os.path.join(render_dir, name + "-contours.png"))
 
 
-def build_variants():
-    """The matrix: (name, variant). The variant holds what differs between the runs of one placement."""
+def build_variants(image_type, max_nails):
+    """The matrix: (name, variant). The placements are those that an anchored image of `image_type` allows, and the
+    counts are 50 and `max_nails`."""
     cases = []
-    for count_label, count in COUNTS.items():
-        for seed_label, seed in SEEDS.items():
-            cases.append(("outline-%s-%s" % (count_label, seed_label),
-                          {"placement": "outline", "count": count, "seed": seed}))
-    for count_label, count in COUNTS.items():
+    for count_label, count in (("n50", 50), ("nmax", max_nails)):
         for detector, low, high in EDGE_SETTINGS:
-            cases.append(("edge-%s-%d-%d-%s-s1" % (detector, low, high, count_label),
-                          {"placement": "edge", "count": count, "seed": SEEDS["s1"],
+            cases.append(("edge-%s-%d-%d-%s" % (detector, low, high, count_label),
+                          {"placement": "edge", "count": count,
                            "edge": {"detector": detector, "low_threshold": low, "high_threshold": high}}))
-    for count_label, count in COUNTS.items():
-        for method, method_label in MESH_METHODS:
-            for spacing in MESH_SPACINGS:
-                for contours in (True, False):
-                    cases.append(("mesh-%s-%dmm-%s-%s-s1" % (method_label, spacing,
-                                                              "contours" if contours else "nocontours", count_label),
-                                  {"placement": "mesh", "count": count, "seed": SEEDS["s1"],
-                                   "mesh": {"method": method, "grid_spacing_mm": spacing, "contours": contours}}))
+        cases.append(("density-blue-noise-20-%s" % count_label,
+                      {"placement": "density", "count": count, "density": DENSITY}))
+        if image_type == "solid_shapes":
+            for method, label in MESH_METHODS:
+                for spacing in MESH_SPACINGS:
+                    cases.append(("mesh-%s-%dmm-%s" % (label, spacing, count_label),
+                                  {"placement": "mesh", "count": count,
+                                   "mesh": {"method": method, "grid_spacing_mm": spacing}}))
     return cases
 
 
@@ -443,7 +401,7 @@ def main(argv=None):
     try:
         session = Session(Core(args.dll), args.project)
         os.makedirs(args.csv_dir, exist_ok=True)
-        for name, variant in build_variants():
+        for name, variant in build_variants(session.image_type, session.max_nails):
             result = session.compute(name, variant)
             csv_name = name + ".csv"
             with open(os.path.join(args.csv_dir, csv_name), "wb") as handle:
@@ -461,8 +419,8 @@ def main(argv=None):
 
     manifest = {
         "project": os.path.basename(args.project),
-        "composition": session.composition_id,
-        "not_generated": {"density": "greyed for solid shapes: the fill check of the Nails page (photograph only)"},
+        "string": session.string_id,
+        "not_generated": {"motif": "its run reports no placed count (the motif method of loomora_placement_run)"},
         "cases": cases,
     }
     with open(os.path.join(args.csv_dir, "cases.json"), "w", encoding="utf-8", newline="\n") as handle:
