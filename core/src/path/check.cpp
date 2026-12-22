@@ -138,7 +138,7 @@ bool same_value(const json::Value &a, const json::Value &b) {
     if (a.IsArray()) {
         if (a.Size() != b.Size())
             return false;
-        for (json::Value::SizeType i = 0; i < a.Size(); ++i)
+        for (rapidjson::SizeType i = 0; i < a.Size(); ++i)
             if (!same_value(a[i], b[i]))
                 return false;
         return true;
