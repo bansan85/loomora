@@ -61,6 +61,7 @@ Each kind moves to the item it depends on. Fixed nails go to the support, anchor
 - Q: What happens when an edit would create a forbidden pair in an existing String (a fixed nail set added to a support used with an image that has anchored rules, or anchored rules added to an image used on a support with fixed nails)? → A: Option A. The edit is refused, and the reason names the Strings involved. The project never holds a forbidden pair, and validation refuses a file that does (FR-007, FR-014a, FR-037).
 - Q: What is the longest acceptable wait between Start and the first string drawn, for anchored nails with a maximum of 10,000? → A: Option A. 2 seconds or less (SC-009).
 - Q: When the person deletes a support, a fixed nail set or an image that a String uses, is the deletion refused or allowed? → A: Deleting a support deletes the items linked to it. The person is asked to confirm first, and is told which linked items will also be deleted (FR-043, FR-044).
+- Q (plan, 2026-12-22): Where do the compute parameters live, per project or per String? → A: Per String. Each String keeps its own parameters and result name, and the project-wide compute path object is removed (FR-024, FR-034).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -208,7 +209,7 @@ A person saves the project and opens it again. The supports with their fixed nai
 - **FR-021**: Every String has an image. When the support gives the nails, the image is the target of the path. When the image gives anchored nails, it is also their source.
 - **FR-022**: The image position is in mm from the centre of the support, and the size is a percentage (10 to 300, default 100). They are set with fields, with the handles of the image outline on the Data stage, or with the + and - keys, as the Image tab of the Nails page sets them today. Reset position and size returns them to 0, 0 and 100.
 - **FR-023**: The Data stage draws the support outline, the image as customised and placed, and the nails of the chosen fixed nail set. Anchored nails are not drawn before the run. The stage keeps the rulers, zoom and panning of today's Nails stage.
-- **FR-024**: Parameters holds every compute parameter of today's Compute path page, with the same members, ranges, defaults and rules. Its default spool, maximum string length and number of lines follow today's Compute path rules. For Anchored nails, whose extent is known only at compute, the number of lines uses the smaller side of the support's bounding box in place of the extent of the nails.
+- **FR-024**: Parameters holds every compute parameter of today's Compute path page, with the same members, ranges, defaults and rules. Each String keeps its own parameters, and a new String starts with the defaults. Its default spool, maximum string length and number of lines follow today's Compute path rules. For Anchored nails, whose extent is known only at compute, the number of lines uses the smaller side of the support's bounding box in place of the extent of the nails.
 - **FR-025**: Run holds the result name, Start, Stop, Save computation, the progress, the live preview with its layer slider and the residual contrast gauge of today's Compute path page.
 - **FR-026**: Start is enabled only when the String is complete: name, support, image, at least one spool, valid parameters, and a nail source (a chosen fixed nail set, or an image with anchored rules on a support with no fixed nail). When disabled, its reason names the first missing item.
 - **FR-027**: Start saves the String through the core check, then runs. A refused save stops the run and shows the reason.
@@ -232,7 +233,7 @@ A person saves the project and opens it again. The supports with their fixed nai
 
 **File format and documents**
 
-- **FR-034**: The project file stores the Strings in place of the compositions, each with its name, support, fixed nail set (only when the support has fixed nails), image, placement (position, size, and the crop window of today's composition) and spools. The Strings counter never decreases. The compute path parameters name one String in place of one composition.
+- **FR-034**: The project file stores the Strings in place of the compositions, each with its name, support, fixed nail set (only when the support has fixed nails), image, placement (position, size, and the crop window of today's composition) and spools. The Strings counter never decreases. Each String also stores its compute parameters and its result name. The project-wide compute path object is removed.
 - **FR-035**: The project file stores on each image its customisation (rotation, mirrors, tones, filters) and its anchored rules (fill, fill options, nail diameter, minimum distance, maximum number of nails, seed). No anchored nail position is stored with the compute parameters.
 - **FR-036**: Fixed nail sets stay stored with their nails, as nailing areas are stored today.
 - **FR-037**: Validation refuses, each with a reason naming the item: a String whose support has a fixed nail set and whose image has anchored rules, a String that names a fixed nail set of another support, an anchored fill the image type does not allow, a missing or out-of-range maximum number of nails, and out-of-range customisation values. A String whose support, fixed nail set or image is missing, or whose nail source is missing (no set named on a support with fixed nails, or neither fixed nails nor anchored rules), is kept with a warning and cannot be computed (ADR 0035 point 3).
@@ -253,7 +254,7 @@ A person saves the project and opens it again. The supports with their fixed nai
 - **Customisation**: the rotation, mirrors, tones and filters of an image. Shared by every String that uses the image.
 - **Anchored rules**: the fill (Edge, Density, Motif or Grid following the contours), its options, the nail diameter, the minimum distance, the maximum number of nails and the seed of an image. They hold no nail.
 - **Anchored nails**: the nails placed from the anchored rules at each run. Never stored with the compute parameters.
-- **String**: a named computation input: one support, one image with its position and size, one fixed nail set when the support has fixed nails, and its spools. Its nails come from that set, or from the anchored rules of the image when the support has no fixed nail. A support with fixed nails and an image with anchored rules are never combined. It replaces the composition.
+- **String**: a named computation input: one support, one image with its position and size, one fixed nail set when the support has fixed nails, its spools and its compute parameters. Its nails come from that set, or from the anchored rules of the image when the support has no fixed nail. A support with fixed nails and an image with anchored rules are never combined. It replaces the composition.
 - **Result**: a saved computation. It records the String it was computed with (FR-032), and the nail positions of its run when the String uses Anchored nails (FR-033).
 
 ## Success Criteria *(mandatory)*
@@ -278,7 +279,6 @@ A person saves the project and opens it again. The supports with their fixed nai
 - The tones and filters belong to the image (Images > Customisation), because the user asked for the customisation settings of Nails > Image there. Only the position and size move to the String.
 - The crop window of today's composition moves to the String placement with no UI change.
 - Spools are chosen on the Data sub-tab, as Compute path chooses them today. The opacity of the first spool stays on Parameters.
-- `compute_path` stays one object per project and names one String, as it names one composition today.
 - The format version stays 1.0 and old files are not converted, as the owner decided for ADR 0035, 0038 and 0044.
 - The time of the anchored placement is measured against SC-009 before release, which gives ADR 0044 its threshold. The image size of the measurement is chosen by the plan.
 - The cascade of FR-043 also applies to fixed nail sets and images (FR-044). The owner stated it for supports, and the same rule keeps the project free of Strings that point to a deleted item. Today a nailing area used by a composition cannot be deleted. FR-044 replaces that refusal.
