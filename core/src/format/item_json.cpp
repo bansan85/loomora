@@ -1,10 +1,11 @@
 #include "format/item_json.hpp"
 
-#include "loomora.h"
+#include "format/codec/nails_codec.hpp"
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
 #include "format/model/model_json.hpp"
 #include "format/report.hpp"
+#include "loomora.h"
 
 namespace loomora {
 namespace format {
@@ -325,7 +326,10 @@ std::string result_json(const model::Result &r) {
     w.field_string("name", r.name);
     w.field_string("created_at", r.created_at);
     w.field_uint("frame", r.frame);
-    w.field_uint("layout", r.layout);
+    if (r.has_layout)
+        w.field_uint("layout", r.layout);
+    if (r.has_nails)
+        write_ref(w, "nails", r.nails);
     w.key("images");
     w.begin_array();
     for (std::size_t i = 0; i < r.images.size(); ++i) {
@@ -350,6 +354,8 @@ std::string result_json(const model::Result &r) {
     write_ref(w, "thumbnail", r.thumbnail);
     if (r.has_settings)
         write_ref(w, "settings", r.settings);
+    if (!r.string_json.empty())
+        w.field_raw("string", r.string_json);
     // The vector run members are written for every result: an empty list and 0 when there is none.
     w.key("added_nails");
     w.begin_array();
@@ -555,14 +561,33 @@ void parse_image_json(const std::string &text, model::Image &out) {
     });
 }
 
-void parse_result_json(const std::string &text, model::Result &out) {
+void parse_result_json(const std::string &text, model::Result &out, model::NailTable &nails) {
     as_item(text, "result", [&](const json::Document &doc) {
         json::Fields f(doc, "result", "");
         model::Result r;
         r.name = f.string("name", model::kMaxNameBytes);
         r.created_at = f.string("created_at", 64);
         r.frame = f.u32("frame");
-        r.layout = f.u32("layout");
+        r.has_layout = f.has("layout");
+        r.layout = r.has_layout ? f.u32("layout") : 0;
+        // The nails of an anchored run: the array of a layout nails.json, which the editor stores
+        // and gives an entry. The entry object of a stored result (the form the writer gives) is
+        // not read here.
+        r.has_nails = f.has("nails");
+        nails = model::NailTable(false);
+        if (r.has_nails && f.get("nails").IsArray()) {
+            const std::string list = "{\"nails\":" + compact_value(f.get("nails")) + "}";
+            json::MemoryByteReader in(list.data(), list.size());
+            codec::read_nails(in, false, nails, "result", codec::kAnyNailCount);
+        } else if (r.has_nails && !f.get("nails").IsObject()) {
+            json::fail("result", "schema.type",
+                       f.path_of("nails") + " must be a list of nails or an entry");
+        }
+        if (f.has("string")) {
+            if (!f.get("string").IsObject())
+                json::fail("result", "schema.type", f.path_of("string") + " must be an object");
+            r.string_json = compact_value(f.get("string"));
+        }
         const json::Value &imgs = f.array("images");
         for (rapidjson::SizeType i = 0; i < imgs.Size(); ++i) {
             const json::Fields o(imgs[i], "result", "images[" + json::dec(i) + "]");

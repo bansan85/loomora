@@ -97,7 +97,8 @@ int loomora_header_c89_check(void) {
         loomora_project_manifest(0, 0, 0) + loomora_project_item_json(0, 1, 1, 0, 0) +
         loomora_project_entry_size(0, "x") + loomora_project_read_entry(0, "x", 0, 0, 0) +
         loomora_layout_nail_count(0, 1) + loomora_layout_read_nails(0, 1, 0, 0, 0) +
-        loomora_layout_nail_label(0, 1, 0, 0, 0) + loomora_result_step_count(0, 1) +
+        loomora_layout_nail_label(0, 1, 0, 0, 0) + loomora_result_nail_count(0, 1) +
+        loomora_result_read_nails(0, 1, 0, 0, 0) + loomora_result_step_count(0, 1) +
         loomora_result_read_steps(0, 1, 0, 0, 0) + loomora_frame_read_vertices(0, 1, 0, 0, 0) +
         loomora_frame_read_triangles(0, 1, 0, 0, 0) + loomora_frame_read_normals(0, 1, 0, 0, 0) +
         loomora_frame_read_uvs(0, 1, 0, 0, 0) + loomora_report_count(0) +

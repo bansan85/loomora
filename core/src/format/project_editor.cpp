@@ -1,8 +1,8 @@
 #include "format/project_editor.hpp"
 
 #include <algorithm>
+#include <set>
 
-#include "loomora.h"
 #include "errors.hpp"
 #include "format/codec/image_meta.hpp"
 #include "format/codec/mesh_codec.hpp"
@@ -10,6 +10,8 @@
 #include "format/item_json.hpp"
 #include "format/json/json_in.hpp"
 #include "format/zip/zip_reader.hpp"
+#include "jobs/jobs.hpp"
+#include "loomora.h"
 #include "utf8.hpp"
 
 namespace loomora {
@@ -226,6 +228,7 @@ std::string result_entry(std::uint32_t r) { return "results/" + dec(r) + "/resul
 std::string result_sequence_entry(std::uint32_t r) { return "results/" + dec(r) + "/sequence.bin"; }
 std::string result_thumb_entry(std::uint32_t r) { return "results/" + dec(r) + "/thumb.png"; }
 std::string result_settings_entry(std::uint32_t r) { return "results/" + dec(r) + "/settings.json"; }
+std::string result_nails_entry(std::uint32_t r) { return "results/" + dec(r) + "/nails.json"; }
 
 // ---- the editor ----------------------------------------------------------------------------------
 
@@ -418,8 +421,10 @@ std::uint32_t ProjectEditor::add_image(const model::Image &image, const ByteSpan
     return id;
 }
 
-std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource &steps, std::uint64_t step_count,
-                                        const ByteSpan &thumbnail, const std::string &settings_json) {
+std::uint32_t ProjectEditor::add_result(const model::Result &result, const model::NailTable &nails,
+                                        StepSource &steps, std::uint64_t step_count,
+                                        const ByteSpan &thumbnail,
+                                        const std::string &settings_json) {
     StagedResult staged;
     model::Result &r = staged.result;
     r = result;
@@ -433,12 +438,19 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource 
     std::map<std::uint32_t, StagedFrame>::const_iterator fit = frames_.find(r.frame);
     if (fit == frames_.end())
         invalid_item("ref.missing", entry, kItemResult, r.id, "frame " + dec(r.frame) + " does not exist");
-    std::map<std::uint32_t, StagedLayout>::const_iterator lit = layouts_.find(r.layout);
-    if (lit == layouts_.end())
-        invalid_item("ref.missing", entry, kItemResult, r.id, "layout " + dec(r.layout) + " does not exist");
-    if (lit->second.layout.frame != r.frame)
-        invalid_item("ref.layout_of_other_frame", entry, kItemResult, r.id,
-                     "layout " + dec(r.layout) + " does not belong to frame " + dec(r.frame));
+    std::map<std::uint32_t, StagedLayout>::const_iterator lit = layouts_.end();
+    if (r.has_layout) {
+        lit = layouts_.find(r.layout);
+        if (lit == layouts_.end())
+            invalid_item("ref.missing", entry, kItemResult, r.id,
+                         "layout " + dec(r.layout) + " does not exist");
+        if (lit->second.layout.frame != r.frame)
+            invalid_item("ref.layout_of_other_frame", entry, kItemResult, r.id,
+                         "layout " + dec(r.layout) + " does not belong to frame " + dec(r.frame));
+    }
+    if (r.has_nails && nails.is_3d() != (fit->second.frame.kind == model::kFrame3D))
+        invalid_item("schema.value", entry, kItemResult, r.id,
+                     "the nails and the frame must have the same dimension (2D or 3D)");
     for (std::size_t i = 0; i < r.images.size(); ++i)
         if (images_.find(r.images[i].image) == images_.end())
             invalid_item("ref.missing", entry, kItemResult, r.id, "image " + dec(r.images[i].image) + " does not exist");
@@ -451,6 +463,12 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource 
                          "the length chosen for spool " + dec(r.spools[i].spool) + " is above its available length");
     }
 
+    if (r.has_nails) {
+        r.nails.entry = result_nails_entry(r.id);
+        r.nails.format.clear();
+        r.nails.size = -1;
+        staged.nails = nails;
+    }
     r.thumbnail.entry = result_thumb_entry(r.id);
     r.thumbnail.format.clear();
     r.thumbnail.size = -1;
@@ -464,19 +482,29 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource 
     }
     Report report;
     model::check_result(r, fit->second.frame.kind, model::kProfileFull, entry, report);
+    if (r.has_nails)
+        model::check_item_nails(nails, r.nails.entry, kItemResult, r.id, report,
+                                triangle_bound(r.frame));
     throw_if_errors(report);
     staged.thumbnail.bytes = clean_thumbnail(thumbnail, kItemResult, r.id, entry);
 
     // The sequence: every record against the layout and the selection, then encoded.
-    // A step names a nail of the layout by identifier, or a nail the run added by index (`added_nails`).
-    std::vector<std::uint32_t> nail_ids(layout_nails(r.layout).id);
-    for (std::size_t k = 0; k < r.added_nails.size(); ++k)
-        nail_ids.push_back(r.added_nails[k].index);
+    // A step names a nail of the layout by identifier, or a nail the run added by index
+    // (`added_nails`). An anchored run names only its own nails.
+    std::vector<std::uint32_t> nail_ids;
+    if (r.has_nails) {
+        nail_ids = nails.id;
+    } else {
+        nail_ids = layout_nails(r.layout).id;
+        for (std::size_t k = 0; k < r.added_nails.size(); ++k)
+            nail_ids.push_back(r.added_nails[k].index);
+    }
     std::sort(nail_ids.begin(), nail_ids.end());
     MemorySink sink;
     // A vector result (spec 010, research R-17) stores the kind of each step: its layout carries a motif, or the
     // result records a run member. A photographic result has no kind byte (every step reads back as a pattern step).
-    const bool kinds = lit->second.layout.has_motif || !r.added_nails.empty() || r.added_strings != 0 ||
+    const bool kinds = (lit != layouts_.end() && lit->second.layout.has_motif) ||
+                       !r.added_nails.empty() || r.added_strings != 0 ||
                        r.duplicated_strings != 0 || r.left_out_strings != 0;
     // The steps of a vector run are the nails the strings reach, one record per string: the string is attached to the
     // start nail of the run (the member start_nail of its settings) before the first record, so no start record is
@@ -490,7 +518,9 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource 
             invalid_item("seq.count", seq_entry, kItemResult, r.id, "fewer steps than the count given");
         if (!std::binary_search(nail_ids.begin(), nail_ids.end(), s.nail_id))
             invalid_item("ref.missing", seq_entry, kItemResult, r.id,
-                         "step " + dec(n) + " uses nail " + dec(s.nail_id) + ", which is neither in the layout nor an added nail");
+                         "step " + dec(n) + " uses nail " + dec(s.nail_id) +
+                             (r.has_nails ? ", which is not one of the nails of the result"
+                                          : ", which is neither in the layout nor an added nail"));
         if (s.spool_index >= r.spools.size())
             invalid_item("ref.spool_not_selected", seq_entry, kItemResult, r.id,
                          "step " + dec(n) + " uses spool index " + dec(s.spool_index) + " outside the selection");
@@ -581,6 +611,7 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base) : base_(
         sr.thumbnail.from_archive = sr.result.thumbnail.entry;
         if (sr.result.has_settings)
             sr.settings.from_archive = sr.result.settings.entry;
+        sr.nails_kept = sr.result.has_nails;
         results_[it->first] = sr;
     }
     const std::vector<ZipEntry> &entries = r.zip().entries();
@@ -642,7 +673,7 @@ std::vector<std::uint32_t> ProjectEditor::results_of_frame(std::uint32_t frame) 
 std::vector<std::uint32_t> ProjectEditor::results_of_layout(std::uint32_t layout) const {
     std::vector<std::uint32_t> out;
     for (std::map<std::uint32_t, StagedResult>::const_iterator it = results_.begin(); it != results_.end(); ++it)
-        if (it->second.result.layout == layout)
+        if (it->second.result.has_layout && it->second.result.layout == layout)
             out.push_back(it->first);
     return out;
 }
@@ -710,8 +741,21 @@ std::vector<ItemRef> ProjectEditor::dependents(int kind, std::uint32_t id, int o
             not_found("result " + dec(id) + " does not exist");
         break;
     }
+    // The Strings of compute.json that use a removed frame, layout or image (spec 014, data-model
+    // Dependencies).
+    std::vector<jobs::StringRef> strings;
+    if (operation == kOpRemove &&
+        (kind == LOOMORA_KIND_FRAME || kind == LOOMORA_KIND_LAYOUT || kind == LOOMORA_KIND_IMAGE)) {
+        const std::string text = compute_text();
+        const jobs::ItemKind item = kind == LOOMORA_KIND_FRAME    ? jobs::ItemKind::frame
+                                    : kind == LOOMORA_KIND_LAYOUT ? jobs::ItemKind::layout
+                                                                  : jobs::ItemKind::image;
+        strings = jobs::strings_using(text.data(), text.size(), item, id);
+    }
     for (std::size_t i = 0; i < layouts.size(); ++i)
         out.push_back(ItemRef(LOOMORA_KIND_LAYOUT, layouts[i]));
+    for (std::size_t i = 0; i < strings.size(); ++i)
+        out.push_back(ItemRef(LOOMORA_KIND_STRING, strings[i].id));
     for (std::size_t i = 0; i < results.size(); ++i)
         out.push_back(ItemRef(LOOMORA_KIND_RESULT, results[i]));
     return out;
@@ -721,12 +765,20 @@ void ProjectEditor::require_confirmed(const std::vector<ItemRef> &deps, bool con
     if (deps.empty() || confirm)
         return;
     static const char *const names[] = {"", "frame", "layout", "image", "spool", "result"};
-    std::size_t layouts = 0, results = 0;
-    for (std::size_t i = 0; i < deps.size(); ++i)
-        (deps[i].kind == LOOMORA_KIND_LAYOUT ? layouts : results)++;
+    std::size_t layouts = 0, strings = 0, results = 0;
+    for (std::size_t i = 0; i < deps.size(); ++i) {
+        if (deps[i].kind == LOOMORA_KIND_LAYOUT)
+            ++layouts;
+        else if (deps[i].kind == LOOMORA_KIND_STRING)
+            ++strings;
+        else
+            ++results;
+    }
     std::string msg = std::string(names[kind]) + " " + dec(id) + " has dependents (";
     if (layouts != 0)
-        msg += dec(layouts) + " layout(s)" + (results != 0 ? ", " : "");
+        msg += dec(layouts) + " layout(s)" + (strings != 0 || results != 0 ? ", " : "");
+    if (strings != 0)
+        msg += dec(strings) + " String(s)" + (results != 0 ? ", " : "");
     if (results != 0)
         msg += dec(results) + " result(s)";
     msg += "): confirm to remove them";
@@ -1024,10 +1076,12 @@ void ProjectEditor::replace_result_json(std::uint32_t id, const std::string &jso
     StagedResult &sr = it->second;
     const std::string entry = result_entry(id);
     model::Result given;
-    parse_result_json(json, given);
+    model::NailTable given_nails(false);
+    parse_result_json(json, given, given_nails);
     const model::Result &old = sr.result;
-    if (given.frame != old.frame || given.layout != old.layout || !same_images(given.images, old.images) ||
-        !same_spools(given.spools, old.spools))
+    if (given.frame != old.frame || given.has_layout != old.has_layout ||
+        given.layout != old.layout || given.has_nails != old.has_nails ||
+        !same_images(given.images, old.images) || !same_spools(given.spools, old.spools))
         invalid_item("edit.immutable", entry, kItemResult, id,
                      "the frame, layout, images and spools of a result cannot change: remove it and add another");
     // Only the name may change; created_at, steps, levels and the entries stay the editor's.
@@ -1219,6 +1273,18 @@ void ProjectEditor::remove_item(int kind, std::uint32_t id, bool confirm) {
     for (std::size_t i = 0; i < deps.size(); ++i) {
         if (deps[i].kind == LOOMORA_KIND_LAYOUT)
             remove_layout(deps[i].id);
+    }
+    // The Strings go out of compute.json in one rewrite; the results are removed after them.
+    std::set<std::uint32_t> strings;
+    for (std::size_t i = 0; i < deps.size(); ++i)
+        if (deps[i].kind == LOOMORA_KIND_STRING)
+            strings.insert(deps[i].id);
+    if (!strings.empty()) {
+        const std::string text = compute_text();
+        const std::string kept = jobs::without_strings(text.data(), text.size(), strings);
+        compute_ = Blob();
+        compute_.bytes.assign(kept.begin(), kept.end());
+        has_compute_ = true;
     }
     switch (kind) {
     case LOOMORA_KIND_FRAME:

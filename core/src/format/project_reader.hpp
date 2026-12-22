@@ -21,8 +21,8 @@
 //      could not be read (complete() is false) it keeps to the rules that the records read allow.
 // An error does not stop the pass when it is safe to continue; every issue goes to the Report.
 // The memory held by an open project is the manifest, the parsed small items and one index entry
-// per 1,024 nails of each layout (with the smallest and the largest nail id of that block, 8 more
-// bytes); nails, steps and mesh data are read by range from the archive.
+// per 1,024 nails of each layout and each stored result (with the smallest and the largest nail id
+// of that block, 8 more bytes); nails, steps and mesh data are read by range from the archive.
 //
 // Thread safety: every const member function may be called from several threads at once (each
 // call opens its own streams); open() itself runs once. The one thing a read call leaves behind is
@@ -78,7 +78,8 @@ enum EntryRole {
     kRoleResultJson,    // results/<rid>/result.json          id = rid
     kRoleSequence,      // results/<rid>/sequence.bin
     kRoleResultThumb,   // results/<rid>/thumb.png
-    kRoleSettings       // results/<rid>/settings.json
+    kRoleSettings,      // results/<rid>/settings.json
+    kRoleResultNails    // results/<rid>/nails.json          id = rid
 };
 
 // The archive entry of the compute parameters (ADR 0029): "compute.json", at the root of the archive.
@@ -100,17 +101,24 @@ struct FrameRecord {
     std::string mesh_entry; // frames/<id>/mesh.bin when the frame has a mesh and the archive has it, else ""
 };
 
+// The index of a nails.json entry, built when the project opens: the nails of a layout, or the
+// nails a result stores (spec 014). The nails are read by range from the entry.
+struct NailIndex {
+    std::string entry;          // nails.json, "" when the archive has none
+    std::uint64_t nails_parsed; // nails actually found in the entry (0 when it could not be read)
+    std::vector<std::uint64_t> offsets; // byte offset in the entry of nail k * kNailsPerIndexEntry
+    // Smallest and largest nail id of block k (nails k * 1,024 ... k * 1,024 + 1,023), same length
+    // as offsets: a label lookup reads only the blocks whose id range holds the id.
+    std::vector<std::uint32_t> block_min, block_max;
+    NailIndex() : nails_parsed(0) {}
+};
+
 struct LayoutRecord {
     model::Layout layout;
     std::uint32_t folder_frame; // the <fid> of the path (layout.frame may differ: a reference error)
     std::string entry;          // layout.json
-    std::string nails_entry;    // nails.json, "" when the archive has none
-    std::uint64_t nails_parsed; // nails actually found in nails.json (0 when it could not be read)
-    std::vector<std::uint64_t> nail_offsets; // byte offset in nails.json of nail k * kNailsPerIndexEntry
-    // Smallest and largest nail id of block k (nails k * 1,024 ... k * 1,024 + 1,023), same length as
-    // nail_offsets: a label lookup reads only the blocks whose id range holds the id.
-    std::vector<std::uint32_t> nail_block_min, nail_block_max;
-    LayoutRecord() : folder_frame(0), nails_parsed(0) {}
+    NailIndex nails;
+    LayoutRecord() : folder_frame(0) {}
 };
 
 struct ImageRecord {
@@ -127,6 +135,7 @@ struct ResultRecord {
     model::Result result;
     std::string entry;          // result.json
     std::string sequence_entry; // sequence.bin, "" when the archive has none
+    NailIndex nails;            // results/<rid>/nails.json when the result has nails
 };
 
 // A random-access view of the uncompressed content of one entry, for the codecs that need a
@@ -206,8 +215,18 @@ class ProjectReader {
     // true, with `has_label` telling whether the nail has a label (`label` is then set). Only the
     // blocks of 1,024 nails whose id range holds `nail_id` are read.
     bool read_nail_label(std::uint32_t layout, std::uint32_t nail_id, std::string &label, bool &has_label) const;
+    // The same over the nails of a result (its stored nails, or those of its layout). NOT_FOUND for
+    // an unknown result.
+    bool read_result_nail_label(std::uint32_t result, std::uint32_t nail_id, std::string &label,
+                                bool &has_label) const;
     // Every nail of a layout (for the validator: memory proportional to the nail count).
     void load_nails(std::uint32_t layout, model::NailTable &out) const;
+    // The nails of a result, as read_nails and load_nails: the nails it stores, or else the nails
+    // of its layout. NOT_FOUND for an unknown result.
+    std::uint64_t result_nail_count(std::uint32_t result) const;
+    void read_result_nails(std::uint32_t result, std::uint64_t first, std::size_t count,
+                           model::NailTable &out) const;
+    void load_result_nails(std::uint32_t result, model::NailTable &out) const;
     // Steps [first, first + count) of a result's sequence, in file order, without verifying the
     // CRC again (the open pass did). Returns the number of steps read.
     std::size_t read_steps(std::uint32_t result, std::uint64_t first, std::size_t count,
@@ -217,6 +236,14 @@ class ProjectReader {
     explicit ProjectReader(std::unique_ptr<Source> source);
     ProjectReader(const ProjectReader &);
     ProjectReader &operator=(const ProjectReader &);
+
+    // The nails [first, first + count) of the nails.json indexed by `index` (`owner` names the item
+    // in a NOT_FOUND message). Shared by the layouts and the results.
+    void read_index(const NailIndex &index, bool is3d, const char *owner, std::uint64_t first,
+                    std::size_t count, model::NailTable &out) const;
+    // The label of nail `nail_id` of the nails.json indexed by `ix`, as read_nail_label.
+    bool read_index_label(const NailIndex &ix, bool is3d, const char *owner, std::uint32_t nail_id,
+                          std::string &label, bool &has_label) const;
 
     std::unique_ptr<Source> source_;
     ZipReader zip_;

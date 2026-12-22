@@ -53,15 +53,23 @@ struct AddedNail {
     std::int64_t y_um = 0;           // integer micrometres, in the frame coordinates
 };
 
-// JSON key order: id, name, created_at, frame, layout, images, spools, steps, levels, thumbnail, settings,
-// added_nails, added_strings, duplicated_strings, left_out_strings. The last four are the vector run members
-// (spec 010 contracts/vector-run.md section 3): written for every result, 0 or an empty list when none.
+// JSON key order: id, name, created_at, frame, layout or nails, images, spools, steps, levels,
+// thumbnail, settings, string, added_nails, added_strings, duplicated_strings, left_out_strings.
+// The last four are the vector run members (spec 010 contracts/vector-run.md section 3): written
+// for every result, 0 or an empty list when none.
 struct Result {
     std::uint32_t id = 0;
     std::string name;                // up to 256 bytes
     std::string created_at;          // ISO 8601 UTC, supplied by the caller
     std::uint32_t frame = 0;         // exists
-    std::uint32_t layout = 0;        // exists and belongs to `frame` (validator)
+    // Exactly one of `has_layout` and `has_nails` (check_result). A run on a layout names it; an
+    // anchored run stores its own nails (spec 014, research R8).
+    bool has_layout = false;
+    std::uint32_t layout =
+        0; // exists and belongs to `frame` (validator); meaningful when has_layout
+    bool has_nails = false;
+    EntryRef nails; // results/<rid>/nails.json, in the form of a layout nails.json; when has_nails
+    std::string string_json; // the String snapshot as compact JSON, "" when the run named no String
     std::vector<ResultImage> images; // 2D frame: exactly one, no view; 3D: one or more, each with a view
     std::vector<ResultSpool> spools; // the spool selection: at least one, no repeat
     std::uint64_t steps = 0;         // equals the record count of sequence.bin (validator)

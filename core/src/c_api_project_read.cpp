@@ -119,6 +119,31 @@ int64_t read_mesh_range(const loomora_project *p, uint32_t frame, uint64_t first
     }
 }
 
+// The nails of `t` in the C layout (loomora_nail), written to `out`, which holds t.size() entries.
+void write_nails(const model::NailTable &t, loomora_nail *out) {
+    for (std::size_t i = 0; i < t.size(); ++i) {
+        const model::Nail n = t.get(i);
+        loomora_nail o;
+        std::memset(&o, 0, sizeof o);
+        o.id = n.id;
+        o.kind = static_cast<uint32_t>(n.kind) + 1;
+        o.flags = (t.is_3d() ? 1u : 0u) | (n.has_label ? 2u : 0u) |
+                  (n.corner ? static_cast<uint32_t>(LOOMORA_NAIL_FLAG_CORNER) : 0u);
+        o.side = static_cast<uint32_t>(n.side);
+        o.x = n.x;
+        o.y = n.y;
+        o.z = n.z;
+        o.diameter = n.diameter;
+        o.length = n.length;
+        for (int k = 0; k < 3; ++k)
+            o.axis[k] = static_cast<float>(n.axis[k]);
+        o.face_u = static_cast<float>(n.u);
+        o.face_v = static_cast<float>(n.v);
+        o.face_triangle = n.triangle;
+        out[i] = o;
+    }
+}
+
 } // namespace
 
 extern "C" {
@@ -244,7 +269,7 @@ int64_t loomora_layout_nail_count(const loomora_project *p, uint32_t layout) {
         return LOOMORA_ERR_INVALID;
     try {
         const LayoutRecord *l = p->reader->layout(layout);
-        return l == nullptr ? LOOMORA_ERR_NOT_FOUND : static_cast<int64_t>(l->nails_parsed);
+        return l == nullptr ? LOOMORA_ERR_NOT_FOUND : static_cast<int64_t>(l->nails.nails_parsed);
     } catch (...) {
         return fail_code();
     }
@@ -259,27 +284,35 @@ int64_t loomora_layout_read_nails(const loomora_project *p, uint32_t layout, uin
             return LOOMORA_ERR_NOT_FOUND;
         loomora::format::model::NailTable t;
         p->reader->read_nails(layout, first, count, t);
-        for (std::size_t i = 0; i < t.size(); ++i) {
-            const loomora::format::model::Nail n = t.get(i);
-            loomora_nail o;
-            std::memset(&o, 0, sizeof o);
-            o.id = n.id;
-            o.kind = static_cast<uint32_t>(n.kind) + 1;
-            o.flags = (t.is_3d() ? 1u : 0u) | (n.has_label ? 2u : 0u) |
-                      (n.corner ? static_cast<uint32_t>(LOOMORA_NAIL_FLAG_CORNER) : 0u);
-            o.side = static_cast<uint32_t>(n.side);
-            o.x = n.x;
-            o.y = n.y;
-            o.z = n.z;
-            o.diameter = n.diameter;
-            o.length = n.length;
-            for (int k = 0; k < 3; ++k)
-                o.axis[k] = static_cast<float>(n.axis[k]);
-            o.face_u = static_cast<float>(n.u);
-            o.face_v = static_cast<float>(n.v);
-            o.face_triangle = n.triangle;
-            out[i] = o;
-        }
+        write_nails(t, out);
+        return static_cast<int64_t>(t.size());
+    } catch (...) {
+        return fail_code();
+    }
+}
+
+int64_t loomora_result_nail_count(const loomora_project *p, uint32_t result) {
+    if (p == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        if (p->reader->result(result) == nullptr)
+            return LOOMORA_ERR_NOT_FOUND;
+        return static_cast<int64_t>(p->reader->result_nail_count(result));
+    } catch (...) {
+        return fail_code();
+    }
+}
+
+int64_t loomora_result_read_nails(const loomora_project *p, uint32_t result, uint64_t first,
+                                  size_t count, loomora_nail *out) {
+    if (p == nullptr || (out == nullptr && count != 0))
+        return LOOMORA_ERR_INVALID;
+    try {
+        if (p->reader->result(result) == nullptr)
+            return LOOMORA_ERR_NOT_FOUND;
+        loomora::format::model::NailTable t;
+        p->reader->read_result_nails(result, first, count, t);
+        write_nails(t, out);
         return static_cast<int64_t>(t.size());
     } catch (...) {
         return fail_code();

@@ -48,7 +48,8 @@ void parse_spool_json(const std::string &text, model::Spool &out);
 void parse_frame_json(const std::string &text, model::Frame &out);
 void parse_layout_json(const std::string &text, model::Layout &out);
 void parse_image_json(const std::string &text, model::Image &out);
-void parse_result_json(const std::string &text, model::Result &out);
+// `nails` receives the nails of an anchored run (the "nails" array of the text); empty otherwise.
+void parse_result_json(const std::string &text, model::Result &out, model::NailTable &nails);
 
 // Parses a free JSON object (settings.json, shape params) and returns it compact; throws
 // FormatError(LOOMORA_ERR_INVALID_ITEM) when `text` is not a JSON object.
