@@ -1,7 +1,7 @@
-// Determinism of the image-dependent nails (spec 011, ADR 0044 point 3, ADR 0034): a density run through
-// loomora_placement_run, the call the Nails page makes for an image-dependent fill. The same image, settings and
-// seed give the same nails on two runs. An image whose pixels differ gives other nails, and a seed that differs
-// gives other nails too. Tagged [placement][determinism].
+// Determinism of the image-dependent nails (spec 011, ADR 0044 point 3, ADR 0034): a density run
+// through loomora_placement_run, the call the UI makes for an image-dependent fill. The same image,
+// settings and seed give the same nails on two runs. An image whose pixels differ gives other
+// nails, and a seed that differs gives other nails too. Tagged [placement][determinism].
 #include <catch2/catch.hpp>
 
 #include <cstddef>
