@@ -7,7 +7,7 @@
 namespace loomora {
 namespace placement {
 
-// The image a composition reads. kNone is a fill without composition.
+// The image a fill reads. kNone is a fill without an image.
 enum class ImageKind {
     kPhotograph,  // adjustments.type "photograph"
     kSolidShapes, // adjustments.type "solid_shapes"

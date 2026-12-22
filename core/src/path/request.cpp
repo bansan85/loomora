@@ -104,14 +104,13 @@ std::uint32_t id_of(const json::Value &v, const char *field) {
     refuse(field, rule);
 }
 
-// An image member (frame, layout or image): required when the request names no composition,
-// optional otherwise, since the composition gives it (research D8). Returns whether the member is
-// given; *out is set in that case.
-bool image_id(const json::Fields &root, const char *field, bool has_composition,
-                std::uint32_t *out) {
+// An image member (frame, layout or image): required when the request names no String, optional
+// otherwise, since the String gives it (spec 014). Returns whether the member is given; *out is set
+// in that case.
+bool image_id(const json::Fields &root, const char *field, bool has_string, std::uint32_t *out) {
     const json::Value *v = root.find(field);
     if (v == nullptr) {
-        if (!has_composition)
+        if (!has_string)
             refuse(field, "a required member is missing");
         return false;
     }
@@ -151,12 +150,16 @@ std::uint32_t integer_in(const json::Value &v, const char *field, std::uint32_t 
     return static_cast<std::uint32_t>(d);
 }
 
-// The one spool of "spools": an array of exactly one identifier (research D15). The existence is checked by the
-// project, not here.
-std::uint32_t spool_of(const json::Fields &root) {
+// The one spool of "spools": an array of exactly one identifier (research D15). Required unless the
+// request names a String, which gives it (spec 014). Returns whether the member is given; *out is
+// set in that case. The existence is checked by the project, not here.
+bool spool_of(const json::Fields &root, bool has_string, std::uint32_t *out) {
     const json::Value *list = root.find("spools");
-    if (list == nullptr)
-        refuse("spools", "a required member is missing");
+    if (list == nullptr) {
+        if (!has_string)
+            refuse("spools", "a required member is missing");
+        return false;
+    }
     const char *rule = "Select one spool: an array of exactly one spool id";
     std::size_t count = 0;
     bool is_array = true;
@@ -167,7 +170,8 @@ std::uint32_t spool_of(const json::Fields &root) {
     }
     if (!is_array || count != 1)
         refuse("spools", rule);
-    return id_of(json::array_item(*list, 0, kEntry, std::string()), "spools");
+    *out = id_of(json::array_item(*list, 0, kEntry, std::string()), "spools");
+    return true;
 }
 
 // ---- the vector mode (spec 010, contracts/vector-run.md section 1) ----
@@ -346,14 +350,14 @@ void read_request(const char *text, std::size_t len, Request &r) {
     parse_text(text, len, doc);
     const json::Fields root = root_fields(doc);
 
-    // composition: null or absent means none (research D8).
-    const json::Value *composition = root.find("composition");
-    r.has_composition = composition != nullptr && !json::is_null(*composition);
-    r.composition = r.has_composition ? id_of(*composition, "composition") : 0u;
-    r.has_frame = image_id(root, "frame", r.has_composition, &r.frame);
-    r.has_layout = image_id(root, "layout", r.has_composition, &r.layout);
-    r.has_image = image_id(root, "image", r.has_composition, &r.image);
-    r.spool = spool_of(root);
+    // string: null or absent means none (spec 014, research R4).
+    const json::Value *string_member = root.find("string");
+    r.has_string = string_member != nullptr && !json::is_null(*string_member);
+    r.string_id = r.has_string ? id_of(*string_member, "string") : 0u;
+    r.has_frame = image_id(root, "frame", r.has_string, &r.frame);
+    r.has_layout = image_id(root, "layout", r.has_string, &r.layout);
+    r.has_image = image_id(root, "image", r.has_string, &r.image);
+    r.has_spool = spool_of(root, r.has_string, &r.spool);
 
     // start_nail: null, or absent, is the first nail of the layout.
     const json::Value *start = root.find("start_nail");

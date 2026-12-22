@@ -80,8 +80,8 @@ double interior_area_mm2(const Geometry &geometry) {
 }
 
 // Mean of rho over the cells of the working grid whose centre lies in the interior nailing area (0
-// when none does). The support is the geometry at the composition offset: the cells are laid over
-// its frame, so their centres are shifted by the centre of that frame.
+// when none does). The cells are laid over the frame of the support, so their centres are shifted
+// by the centre of that frame.
 double interior_mean_rho(const DensityField &field, const Geometry &support) {
     double sum = 0.0;
     std::uint64_t cells = 0;
@@ -108,9 +108,9 @@ double interior_mean_rho(const DensityField &field, const Geometry &support) {
 Reason place_density(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
-    // The outline, the exclusions and the frame of the image at the composition offset (research D7); the image
-    // itself is the one of the context.
-    const Geometry support = geometry_at_offset(geometry, params);
+    // The outline, the exclusions and the frame of the nailing area; the image is the one of the
+    // context.
+    const Geometry support = geometry_in_nailing_area(geometry, params);
 
     std::vector<const std::vector<Point> *> selected;
     std::vector<std::uint32_t> kinds;
@@ -434,10 +434,9 @@ Reason place_singular(Context &ctx) {
     const Geometry &geometry = ctx.geometry();
     if (!is_valid_raster(geometry.raster))
         return kNoSingular;
-    // The outline (clipped to the nailing area of the layout), the exclusions and the frame at the
-    // composition offset, as the other placements take them (research D7, geometry_at_offset); the
-    // image is the one of the geometry given.
-    const Geometry support = geometry_at_offset(geometry, params);
+    // The outline (clipped to the nailing area of the layout), the exclusions and the frame, as the
+    // other placements take them; the image is the one of the geometry given.
+    const Geometry support = geometry_in_nailing_area(geometry, params);
     const bool photograph = params.image_type == kPhotograph;
     const std::uint32_t fill_threshold = params.has_black_white_threshold
                                              ? params.black_white_threshold
@@ -556,9 +555,8 @@ Reason place_singular(Context &ctx) {
     return kNoRoom;
 }
 
-// A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates
-// are unchanged. The outline of the support clipped to the nailing area of the layout (Clipper2
-// intersection, in micrometres): the nails are placed inside the nailing area from the start, so
+// The outline of the support clipped to the nailing area of the layout (Clipper2 intersection, in
+// micrometres): the nails are placed inside the nailing area from the start, so
 // the nails a method counts are the nails it keeps. A nailing area that cuts the outline into
 // several parts keeps the largest one; an empty result when they do not meet.
 std::vector<Point>
@@ -602,33 +600,21 @@ clipped_to_nailing_area(const std::vector<Point> &outline,
     return best;
 }
 
-std::vector<Point> moved_polygon(const std::vector<Point> &polygon, const Params &params) {
-    std::vector<Point> moved;
-    moved.reserve(polygon.size());
-    for (std::size_t i = 0; i < polygon.size(); ++i) {
-        const Point p = {polygon[i].x - params.offset_x_mm, polygon[i].y - params.offset_y_mm};
-        moved.push_back(p);
-    }
-    return moved;
-}
-
 } // namespace
 
-Geometry geometry_at_offset(const Geometry &geometry, const Params &params) {
-    // The centre moves by minus the offset: 0.0 - x gives +0.0 for a zero offset, so the frame is unchanged.
-    Geometry moved = Geometry();
-    moved.width_mm = geometry.width_mm;
-    moved.height_mm = geometry.height_mm;
-    moved.centre_x_mm = 0.0 - params.offset_x_mm;
-    moved.centre_y_mm = 0.0 - params.offset_y_mm;
-    moved.outline = moved_polygon(geometry.outline, params);
+Geometry geometry_in_nailing_area(const Geometry &geometry, const Params &params) {
+    Geometry clipped = Geometry();
+    clipped.width_mm = geometry.width_mm;
+    clipped.height_mm = geometry.height_mm;
+    clipped.centre_x_mm = 0.0;
+    clipped.centre_y_mm = 0.0;
+    clipped.outline = geometry.outline;
     // The nails stay in the nailing area of the layout, as the layout's nailing area is kept in the
     // nails' own coordinates.
     if (params.nailing_area.size() >= 3)
-        moved.outline = clipped_to_nailing_area(moved.outline, params.nailing_area);
-    for (std::size_t i = 0; i < geometry.exclusions.size(); ++i)
-        moved.exclusions.push_back(moved_polygon(geometry.exclusions[i], params));
-    return moved;
+        clipped.outline = clipped_to_nailing_area(clipped.outline, params.nailing_area);
+    clipped.exclusions = geometry.exclusions;
+    return clipped;
 }
 
 Progress::Progress(loomora_progress_fn fn, void *user, std::uint64_t total)

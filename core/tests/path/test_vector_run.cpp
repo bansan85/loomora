@@ -435,8 +435,8 @@ std::string layout_text(const std::string &motif) {
     return text + "}";
 }
 
-// compute.json: the layout settings (minimum distance, nail diameter and the cap of V3), the image type and the page
-// parameters of compute_path, which the vector request does not read.
+// compute.json: the layout settings (minimum distance, nail diameter and the cap of V3) and the
+// image type. The vector request names its own ids and parameters.
 std::string compute_text(const fx::Ids &ids, std::uint32_t max_nails, bool photograph) {
     const std::string layout = u_text(ids.layout);
     const std::string image = u_text(ids.image);
@@ -444,16 +444,14 @@ std::string compute_text(const fx::Ids &ids, std::uint32_t max_nails, bool photo
     if (max_nails != 0)
         limits += ",\"max_nails\":" + u_text(max_nails);
     const std::string type = photograph ? "photograph" : "solid_shapes";
-    return "{\"version\":1,\"layouts\":{\"" + layout + "\":{" + limits + "}},"
-           "\"images\":{\"" + image + "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,"
-           "\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"" + type +
-           "\",\"mode\":\"color\"}}},"
-           "\"compute_path\":{\"mode\":\"photo\",\"fill_pattern\":\"none\",\"line_count\":3000,"
-           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
-           "\"strategy\":\"sequential\",\"algorithm\":\"greedy\",\"max_length_m\":300,\"error_threshold_pct\":1,"
-           "\"start_nail\":null,\"seed\":42,\"compare_strategies\":false,\"frame\":" + u_text(ids.frame) +
-           ",\"layout\":" + layout + ",\"image\":" + image + ",\"spools\":[" + u_text(ids.spool) +
-           "],\"result_name\":\"Vector run\"}}";
+    return "{\"version\":1,\"layouts\":{\"" + layout + "\":{" + limits +
+           "}},"
+           "\"images\":{\"" +
+           image +
+           "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,"
+           "\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\","
+           "\"type\":\"" +
+           type + "\",\"mode\":\"color\"}}}}";
 }
 
 // A vector request of contracts/vector-run.md section 1 on the layout, the image and the spool of the project.

@@ -1,7 +1,7 @@
-// The solid shapes of an image (spec 010, research R-04), shared by the vector run (path/job.cpp)
-// and the motif method of Compute nails (c_api_placement.cpp): the dark pixels of an adjusted luma
-// raster traced as outer rings and holes in integer micrometres. One tracer, so that the run and
-// the placement see the same shapes. Internal header, never installed.
+// The solid shapes of an image (spec 010, research R-04), shared by the vector run and the motif
+// fills (path/job.cpp, the motif method of Compute nails in c_api_placement.cpp): the dark pixels
+// of an adjusted luma raster traced as outer rings and holes in integer micrometres. One tracer, so
+// that the run and the placement see the same shapes. Internal header, never installed.
 #ifndef LOOMORA_PATH_IMAGE_SHAPES_HPP
 #define LOOMORA_PATH_IMAGE_SHAPES_HPP
 
@@ -10,6 +10,7 @@
 
 #include "path/canvas.hpp"
 #include "placement/motif.hpp"
+#include "placement/placement.hpp"
 
 namespace loomora {
 namespace path {
@@ -54,6 +55,15 @@ struct TracedImage {
 TracedImage trace_image(const std::vector<std::uint8_t> &luma, std::uint32_t w, std::uint32_t h,
                         std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x,
                         std::int64_t origin_y);
+
+// The solid shapes and corners of a placement geometry, as the motif run reads them. With a raster,
+// the raster is traced as trace_image traces it over the frame box of width_mm by height_mm.
+// Without one, the outline is the one shape, its exclusions are the holes, and there is no corner.
+TracedImage trace_geometry(const placement::Geometry &geometry);
+
+// The corners of a traced image as corner points of a motif run: those of the outer rings, then
+// those of the holes.
+std::vector<placement::CornerPoint> corner_points_of(const TracedImage &image);
 
 // The shape that holds the point (x, y): inside its outer ring or on it (within 1 um, research
 // R-13, K-2), and not inside one of its holes beyond 1 um of the hole's ring. Returns shapes.size()

@@ -15,6 +15,7 @@
 #include "path/request.hpp"
 #include "path/vector_route.hpp"
 #include "placement/motif.hpp"
+#include "placement/placement.hpp"
 
 namespace loomora {
 namespace format {
@@ -66,6 +67,16 @@ struct JobAddedNail {
     std::size_t index;
     double x_mm;
     double y_mm;
+};
+
+// A nail that the anchored fill of a String placed (spec 014, research R1): its identifier (its index among the
+// placed nails), its centre in millimetres (the frame centre is the origin), its diameter and its kind.
+struct JobNail {
+    std::uint32_t id;
+    double x_mm;
+    double y_mm;
+    double diameter_mm;
+    placement::NailKind kind;
 };
 
 // The project values the job copied at creation, for the settings and the preview.
@@ -121,10 +132,13 @@ public:
                                gpu::GpuRuntime *runtime = nullptr);
     ~Job();
 
-    // Prepares the admissibility table in chunks, calling cb after each chunk with (0, line limit), then runs at most
-    // max_lines lines, calling cb after each new line with (lines drawn, line limit). Returns 0;
-    // LOOMORA_ERR_CANCELLED when cb returns non-zero, during the preparation or the run (the lines drawn stay and the
-    // job is stopped). A finished or stopped job, or max_lines 0, changes nothing and returns 0.
+    // An anchored String first runs its placement step, calling cb with (nails placed, max_nails) (spec 014,
+    // research R1). Then it prepares the admissibility table in chunks, calling cb after each chunk with (0, line
+    // limit), then runs at most max_lines lines, calling cb after each new line with (lines drawn, line limit).
+    // It returns 0. It returns LOOMORA_ERR_CANCELLED when cb returns non-zero, during the placement, the
+    // preparation or the run (the lines drawn stay and the job is stopped). It returns
+    // LOOMORA_ERR_INVALID_ITEM when the placement places fewer than 2 nails. A finished or stopped job,
+    // or max_lines 0, changes nothing and returns 0.
     std::int32_t advance(std::uint32_t max_lines, JobCallback cb, void *user);
 
     JobProgress progress() const;
@@ -151,10 +165,20 @@ public:
     // position k has the index (layout nail count + k). Empty for a photographic run and for a motif layout.
     std::vector<JobAddedNail> added_nails() const;
 
-    // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes; the job must be finished or
-    // stopped with at least one line. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with msg. A vector run
-    // adds the members of contracts/vector-run.md section 3 (mode, line_count, string_length_m, residual_error_pct,
-    // stop_reason, duplicated_strings, added_strings, left_out_strings, added_nails and steps).
+    // The number of nails of the job (spec 014, FR-025): the layout nails of a fixed String, the nails the anchored
+    // fill placed once its placement step has ended, else 0.
+    std::size_t nail_count() const;
+    // The nails the anchored fill placed, in id order. Empty for a fixed String and before the placement step ends.
+    const std::vector<JobNail> &placed_nails() const;
+    // The refusal of the placement step, "string: <reason>" (fewer than 2 nails placed). Empty when there is none.
+    const std::string &placement_failure() const;
+
+    // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes. The job
+    // must be finished or stopped with at least one line. A job whose placement step failed refuses
+    // with placement_failure in msg. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with
+    // msg. A vector run adds the members of contracts/vector-run.md section 3 (mode, line_count,
+    // string_length_m, residual_error_pct, stop_reason, duplicated_strings, added_strings,
+    // left_out_strings, added_nails and steps).
     std::int32_t result_json(const std::string &name, const std::string &created_at, std::string *out, char *msg,
                              std::size_t cap) const;
 

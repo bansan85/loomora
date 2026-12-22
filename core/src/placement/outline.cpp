@@ -431,7 +431,7 @@ std::vector<std::uint32_t> allocate_by_length(std::uint32_t n,
 
 Reason place_outline(Context &ctx) {
     const Params &params = ctx.params();
-    const Geometry support = geometry_at_offset(ctx.geometry(), params);
+    const Geometry support = geometry_in_nailing_area(ctx.geometry(), params);
 
     std::vector<const std::vector<Point> *> contours;
     std::vector<std::uint32_t> kinds;

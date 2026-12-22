@@ -1,8 +1,9 @@
-// C API of the composition (spec 007, T026; contracts/c-api.md, sections 1 and 4): containment of a layout on
-// its support through loomora_composition_fit_check. The offset is the one stored in the layout (x_mm, y_mm), so
-// the check takes no offset argument. The cases: nails inside, one nail outside (field offset), a nail exactly on
-// the border, the tolerance beyond the border, a layout moved by its offset, an unknown layout, a layout of
-// another frame, a NULL editor, and the buffers truncated to their caps. Tagged [composition].
+// C API of the fit check of a fixed nail set on its support (spec 007, T026; spec 014): containment
+// of a layout on its support through loomora_composition_fit_check (the name is kept). The offset
+// is the one stored in the layout (x_mm, y_mm), so the check takes no offset argument. The cases:
+// nails inside, one nail outside (field offset), a nail exactly on the border, the tolerance beyond
+// the border, a layout moved by its offset, an unknown layout, a layout of another frame, a NULL
+// editor, and the buffers truncated to their caps. Tagged [composition].
 #include <catch2/catch.hpp>
 
 #include <cstddef>
