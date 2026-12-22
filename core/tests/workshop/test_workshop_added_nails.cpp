@@ -12,6 +12,7 @@
 
 #include "../../include/loomora.h"
 #include "../basic_project.hpp"
+#include "../multi_project.hpp"
 
 namespace {
 
@@ -92,6 +93,48 @@ TEST_CASE("workshop.open: a result with added nails is described on every step",
     CHECK(second.nail == 4);
     CHECK(second.next_nail == 2);
 
+    loomora_workshop_close(ws);
+    loomora_project_close(p);
+}
+
+TEST_CASE("workshop.open: an anchored result is described with its stored nails, and no layout",
+          "[workshop][result-nails]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e, "Anchored") == 0);
+    uint32_t frame = 0, image = 0, result = 0;
+    REQUIRE(loomora_editor_add_frame(e, kFrameJson, &frame) == 0);
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    REQUIRE(basic_project::add_spools(e, 1) == 0);
+    // Four nails with the identifiers 40 to 43. The project holds no layout at all.
+    REQUIRE(multi_project::add_anchored_result(e, "Anchored", frame, image,
+                                               std::vector<std::uint32_t>(1, 1), 4, 40,
+                                               &result) == 0);
+    Bytes bytes;
+    REQUIRE(loomora_editor_save_stream(e, basic_project::kModifiedAt, 0, collect_bytes, &bytes,
+                                       nullptr) == 0);
+    loomora_editor_close(e);
+
+    loomora_project *p = nullptr;
+    REQUIRE(loomora_project_open_memory(&bytes[0], bytes.size(), nullptr, nullptr, &p, nullptr) ==
+            0);
+    const int64_t count = loomora_result_step_count(p, result);
+    REQUIRE(count == static_cast<int64_t>(multi_project::kSteps));
+    std::vector<loomora_step> steps(static_cast<std::size_t>(count));
+    REQUIRE(loomora_result_read_steps(p, result, 0, steps.size(), &steps[0]) == count);
+
+    loomora_workshop *ws = nullptr;
+    REQUIRE(loomora_workshop_open(p, result, &ws) == 0);
+    char line[256];
+    for (uint64_t step = 1; step <= steps.size(); ++step) {
+        loomora_workshop_step out;
+        std::memset(&out, 0, sizeof out);
+        INFO("step " << step);
+        REQUIRE(loomora_workshop_describe(ws, step, LOOMORA_WINDING_DIAL, &out, line,
+                                          sizeof line) == 0);
+        CHECK(out.nail == steps[static_cast<std::size_t>(step - 1)].nail);
+        CHECK(out.nail >= 40u);
+        CHECK(out.nail <= 43u);
+    }
     loomora_workshop_close(ws);
     loomora_project_close(p);
 }
