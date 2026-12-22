@@ -356,7 +356,8 @@ inline Entries remap(const Entries &in, const IdMaps &ids) {
             } else if (kind == "result") {
                 set_uint(d, "id", ids.get(LOOMORA_KIND_RESULT, d["id"].GetUint()));
                 set_uint(d, "frame", ids.get(LOOMORA_KIND_FRAME, d["frame"].GetUint()));
-                set_uint(d, "layout", ids.get(LOOMORA_KIND_LAYOUT, d["layout"].GetUint()));
+                if (d.HasMember("layout")) // an anchored result has no layout
+                    set_uint(d, "layout", ids.get(LOOMORA_KIND_LAYOUT, d["layout"].GetUint()));
                 for (Value::ValueIterator i = d["images"].Begin(); i != d["images"].End(); ++i)
                     set_uint(*i, "image", ids.get(LOOMORA_KIND_IMAGE, (*i)["image"].GetUint()));
                 for (Value::ValueIterator i = d["spools"].Begin(); i != d["spools"].End(); ++i)
