@@ -22,6 +22,7 @@
 #include "loomora.h"
 #include "path/geometry.hpp"
 #include "path/request.hpp"
+#include "placement/fill_rules.hpp"
 
 namespace loomora {
 namespace path {
@@ -113,6 +114,18 @@ const json::Value *anchored_of(const json::Document &doc, std::uint32_t image) {
     const json::Value *entry =
         images != nullptr ? member(*images, json::dec(image).c_str()) : nullptr;
     return entry != nullptr ? member(*entry, "anchored") : nullptr;
+}
+
+// True when the image is solid shapes (images.<id>.adjustments.type of the normalised
+// compute.json).
+bool is_solid_image(const json::Document &doc, std::uint32_t image) {
+    const json::Value *images = member(doc, "images");
+    const json::Value *entry =
+        images != nullptr ? member(*images, json::dec(image).c_str()) : nullptr;
+    const json::Value *adjustments = entry != nullptr ? member(*entry, "adjustments") : nullptr;
+    const json::Value *type = adjustments != nullptr ? member(*adjustments, "type") : nullptr;
+    return type != nullptr && type->IsString() &&
+           std::strcmp(type->GetString(), "solid_shapes") == 0;
 }
 
 // The number of the member `name` of `object`. jobs::validate has checked the normalised
@@ -281,12 +294,16 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         const json::Value *rules =
             out->has_string ? anchored_of(out->compute, out->image) : nullptr;
         out->anchored = rules != nullptr;
-        // The motif run is the layout run of the C API (c_api_placement.cpp), which the job does
-        // not call.
+        // The motif fill needs solid shapes (ADR 0044, point 4), as the placement checks it.
         const json::Value *fill = rules != nullptr ? member(*rules, "placement") : nullptr;
-        if (fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0)
-            return refuse(msg, cap, "string",
-                          "the motif fill of an anchored String is not supported");
+        if (fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0) {
+            const placement::ImageKind kind = is_solid_image(out->compute, out->image)
+                                                  ? placement::ImageKind::kSolidShapes
+                                                  : placement::ImageKind::kPhotograph;
+            if (const char *reason =
+                    placement::fill_refusal_reason(kind, placement::FillKind::kMotif))
+                return refuse(msg, cap, "image_type", reason);
+        }
 
         // The layout of the frame, for the fixed nails.
         const format::LayoutRecord *layout = nullptr;

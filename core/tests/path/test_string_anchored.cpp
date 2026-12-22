@@ -115,18 +115,39 @@ std::string anchored_compute(const path_reference::Ids &ids, unsigned max_nails,
            "threshold\":150}}}}}";
 }
 
-// Builds the anchored project, saves it to `path` and opens it read-only into *project. *ids holds
-// its items.
+// Replaces the first `from` of `text` by `to`. The text must hold `from`.
+std::string replace_text(std::string text, const std::string &from, const std::string &to) {
+    const std::size_t at = text.find(from);
+    REQUIRE(at != std::string::npos);
+    text.replace(at, from.size(), to);
+    return text;
+}
+
+// anchored_compute with the motif fill: the Edge object becomes a hatching motif with 5 mm steps.
+std::string motif_compute(const path_reference::Ids &ids, unsigned max_nails,
+                          unsigned min_distance_mm) {
+    const std::string text = anchored_compute(ids, max_nails, min_distance_mm);
+    const std::string placed =
+        replace_text(text, "\"placement\":\"edge\"", "\"placement\":\"motif\"");
+    return replace_text(
+        placed, "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}",
+        "\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}}");
+}
+
+// Builds the anchored project, with the Edge fill or with the motif fill when `motif` is true,
+// saves it to `path` and opens it read-only into *project. *ids holds its items.
 bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_distance_mm,
-                   path_reference::Ids *ids, loomora_project **project) {
+                   path_reference::Ids *ids, loomora_project **project, bool motif = false) {
     *project = nullptr;
     loomora_editor *editor = nullptr;
     if (loomora_editor_create(path_reference::project_random(), kName, path_reference::kCreatedAt,
                               &editor) != 0)
         return false;
-    const bool built = add_anchored_items(editor, ids) == 0 &&
-                       path_reference::set_compute_text(
-                           editor, anchored_compute(*ids, max_nails, min_distance_mm)) == 0;
+    const bool added = add_anchored_items(editor, ids) == 0;
+    const bool built =
+        added && path_reference::set_compute_text(
+                     editor, motif ? motif_compute(*ids, max_nails, min_distance_mm)
+                                   : anchored_compute(*ids, max_nails, min_distance_mm)) == 0;
     const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;
     loomora_editor_close(editor);
     if (!saved)
@@ -461,6 +482,32 @@ TEST_CASE("anchored String: the result holds the String with its anchored rules 
         CHECK(first.HasMember("id"));
         CHECK(first.HasMember("diameter"));
         CHECK(first.HasMember("kind"));
+    }
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("anchored String: a motif fill of solid shapes places nails inside the frame",
+          "[anchored]") {
+    fstest::ScratchDir dir("anchored-motif");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("motif.loomora"), 2000, 2, &ids, &project, true));
+    const std::vector<std::uint8_t> target = disk_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    // The hatching lines cross the disk, so the motif places nails on its edge.
+    const std::vector<Nail> nails = result_nails(job);
+    CHECK(nails.size() > 0u);
+    CHECK(loomora_path_job_nail_count(job) == static_cast<int64_t>(nails.size()));
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(std::hypot(nails[i].x, nails[i].y) <= kOutlineRadiusMm + 1e-6);
+        CHECK_FALSE(in_exclusion(nails[i]));
     }
 
     loomora_path_job_free(job);

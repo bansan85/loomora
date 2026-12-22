@@ -389,8 +389,9 @@ placement::Params placement_params_of(const json::Value &rules, std::uint32_t fr
         p.has_contours = true;
         p.contours = true;
     } else {
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
-                                  "string: the motif fill of an anchored String is not supported");
+        throw format::FormatError(
+            LOOMORA_ERR_INVALID_ITEM,
+            "string: the placement of an anchored String is not edge, density or mesh");
     }
     p.targets = placement::nailing_areas_of(p.placement);
     p.count = static_cast<std::uint32_t>(number_of(rules, "max_nails", 0.0));
@@ -399,6 +400,79 @@ placement::Params placement_params_of(const json::Value &rules, std::uint32_t fr
     p.min_distance_mm = number_of(rules, "min_distance_mm", 0.0);
     p.nail_diameter_mm = number_of(rules, "nail_diameter_mm", 0.0);
     return p;
+}
+
+// True when the placement of the anchored rules is the motif.
+bool is_motif_fill(const json::Value &rules) {
+    return text_of(checked_member(rules, "placement")) == "motif";
+}
+
+// The motif request of the anchored rules (placement::run_motif): the motif object as JSON text,
+// the sizes of the rules and the string diameter of the spool. The image type is checked by
+// check_project, and passed on as well.
+placement::MotifRequest motif_request_of(const json::Value &rules, bool solid,
+                                         double string_diameter_mm) {
+    placement::MotifRequest request;
+    rapidjson::StringBuffer text;
+    rapidjson::Writer<rapidjson::StringBuffer> writer(text);
+    checked_member(rules, "motif").Accept(writer);
+    request.motif_json.assign(text.GetString(), text.GetSize());
+    request.min_distance_mm = number_of(rules, "min_distance_mm", 0.0);
+    request.has_string_diameter = true;
+    request.string_diameter_mm = string_diameter_mm;
+    request.nail_diameter_mm = number_of(rules, "nail_diameter_mm", 0.0);
+    request.max_nails = static_cast<std::uint32_t>(number_of(rules, "max_nails", 0.0));
+    request.photograph = !solid;
+    return request;
+}
+
+// True when the nail centre (x_um, y_um) lies inside the outline of the geometry and in none of its
+// exclusions.
+bool inside_frame(const placement::Geometry &geometry, std::int64_t x_um, std::int64_t y_um) {
+    const double x = static_cast<double>(x_um) / 1000.0;
+    const double y = static_cast<double>(y_um) / 1000.0;
+    if (!placement::point_in_polygon(x, y, geometry.outline))
+        return false;
+    for (std::size_t h = 0; h < geometry.exclusions.size(); ++h)
+        if (placement::point_in_polygon(x, y, geometry.exclusions[h]))
+            return false;
+    return true;
+}
+
+// The nails of a motif run on the image of the placement geometry (research R1): the nails of the
+// motif, then the corner nails, as placement nails. A refusal of the run is returned in `refusal`
+// and the function returns false.
+// shortcut: the motif run reads only the image, so the nails outside the frame are dropped after
+// the run and the pattern is not clipped to the frame, which leaves gaps at its edge. Clip the
+// pattern to the frame when a gap matters.
+bool motif_nails_of(const placement::MotifRequest &request, const placement::Geometry &geometry,
+                    std::vector<placement::PlacedNail> &nails, placement::Refusal &refusal) {
+    const TracedImage image = trace_geometry(geometry);
+    placement::MotifRun run;
+    if (!placement::run_motif(request, solid_image_of(image.shapes), corner_points_of(image), run,
+                              refusal))
+        return false;
+    nails.clear();
+    for (std::size_t i = 0; i < run.placement.nails.size(); ++i) {
+        const placement::Nail &found = run.placement.nails[i];
+        if (!inside_frame(geometry, found.x_um, found.y_um))
+            continue;
+        const placement::PlacedNail nail = {static_cast<std::uint32_t>(placement::kKindInterior),
+                                            found.x_um, found.y_um};
+        nails.push_back(nail);
+    }
+    for (std::size_t c = 0; c < run.corners.size(); ++c) {
+        const placement::CornerPoint &found = run.corners[c];
+        if (!inside_frame(geometry, found.x_um, found.y_um))
+            continue;
+        const placement::NailKind kind = found.side == placement::ContourSide::kOuter
+                                             ? placement::kKindBoundary
+                                             : placement::kKindExclusionBoundary;
+        const placement::PlacedNail nail = {static_cast<std::uint32_t>(kind), found.x_um,
+                                            found.y_um};
+        nails.push_back(nail);
+    }
+    return true;
 }
 
 // The placement raster of the target (placement/raster.hpp): the luma of the frame window with row
@@ -1346,6 +1420,8 @@ struct Job::Impl {
     std::string image_name; // the name of the image, for the refusal of the placement step
     placement::Params placement_params;
     placement::Geometry placement_geometry;
+    bool anchored_motif = false; // the fill is the motif run (motif_nails_of), not placement::place
+    placement::MotifRequest motif_request; // the motif request of an anchored motif fill
     std::vector<JobNail> placed_nails; // the nails the placement step placed, in id order
     std::size_t layout_nail_count = 0; // the nails of the layout of a fixed String
     std::string failure;               // the refusal of the placement step
@@ -1404,33 +1480,54 @@ void Job::Impl::set_run_nails(const std::vector<NailGeometry> &nails,
 std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
     // 53-bit doubles on 32-bit x86 without SSE2, as the layout run.
     placement::FpPrecisionGuard guard;
-    const placement::Result result =
-        placement::place(placement_params, placement_geometry, cb, user);
-    if (result.cancelled) {
-        phase = kJobStopped;
-        stop_reason = 5;
-        return LOOMORA_ERR_CANCELLED;
+    std::vector<placement::PlacedNail> found_nails;
+    double nail_diameter_mm = placement_params.nail_diameter_mm;
+    if (anchored_motif) {
+        placement::Refusal refusal;
+        if (!motif_nails_of(motif_request, placement_geometry, found_nails, refusal)) {
+            failure = "string: image " + image_name + ": " + refusal.reason;
+            phase = kJobStopped;
+            stop_reason = 0;
+            return LOOMORA_ERR_INVALID_ITEM;
+        }
+        nail_diameter_mm = motif_request.nail_diameter_mm;
+        // shortcut: the motif run reports once, after its nails are placed, and not during the run.
+        // Report per step when a motif of many nails must stop early.
+        if (cb != nullptr && cb(user, found_nails.size(), motif_request.max_nails) != 0) {
+            phase = kJobStopped;
+            stop_reason = 5;
+            return LOOMORA_ERR_CANCELLED;
+        }
+    } else {
+        const placement::Result result =
+            placement::place(placement_params, placement_geometry, cb, user);
+        if (result.cancelled) {
+            phase = kJobStopped;
+            stop_reason = 5;
+            return LOOMORA_ERR_CANCELLED;
+        }
+        found_nails = result.nails;
     }
-    if (result.nails.size() < 2) {
-        failure = "string: image " + image_name + ": " + json::dec(result.nails.size()) +
+    if (found_nails.size() < 2) {
+        failure = "string: image " + image_name + ": " + json::dec(found_nails.size()) +
                   " anchored nails placed, at least 2 are needed";
         phase = kJobStopped;
         stop_reason = 0;
         return LOOMORA_ERR_INVALID_ITEM;
     }
 
-    const std::int64_t radius_um = mm_to_um(placement_params.nail_diameter_mm / 2.0);
+    const std::int64_t radius_um = mm_to_um(nail_diameter_mm / 2.0);
     std::vector<NailGeometry> nails;
     std::vector<Point> centres;
-    nails.reserve(result.nails.size());
-    centres.reserve(result.nails.size());
-    for (std::size_t i = 0; i < result.nails.size(); ++i) {
-        const placement::PlacedNail &found = result.nails[i];
+    nails.reserve(found_nails.size());
+    centres.reserve(found_nails.size());
+    for (std::size_t i = 0; i < found_nails.size(); ++i) {
+        const placement::PlacedNail &found = found_nails[i];
         JobNail nail;
         nail.id = static_cast<std::uint32_t>(i);
         nail.x_mm = static_cast<double>(found.x_um) / 1000.0;
         nail.y_mm = static_cast<double>(found.y_um) / 1000.0;
-        nail.diameter_mm = placement_params.nail_diameter_mm;
+        nail.diameter_mm = nail_diameter_mm;
         nail.kind = static_cast<placement::NailKind>(found.kind);
         placed_nails.push_back(nail);
 
@@ -1607,10 +1704,15 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             // table.
             s.anchored = true;
             s.image_name = project.image(checked.image)->image.name;
-            s.placement_params =
-                placement_params_of(*rules, checked.frame, checked.image, adjustments.solid);
             s.placement_geometry =
                 placement_geometry_of(frame->frame, placement_raster_of(luma, window));
+            if (is_motif_fill(*rules)) {
+                s.anchored_motif = true;
+                s.motif_request = motif_request_of(*rules, adjustments.solid, diameter_mm);
+            } else {
+                s.placement_params =
+                    placement_params_of(*rules, checked.frame, checked.image, adjustments.solid);
+            }
         } else {
             s.layout_nail_count = nails_table.size();
             // The nails of the layout in micrometres (research D6, D7).
