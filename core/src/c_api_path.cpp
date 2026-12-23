@@ -649,8 +649,8 @@ struct JobGeometry {
 
 // The geometry of the job of `rq` on `checked` (check_project has run). Unknown items are
 // LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
-// LOOMORA_ERR_INVALID_ITEM. The nails are those of the checks, or the cap of an anchored String:
-// the most the job places.
+// LOOMORA_ERR_INVALID_ITEM. The nails are those of the checks, or the most an anchored String places: its cap,
+// bounded by the frame at the minimum distance (Job::placeable_nails, the budget of Job::create).
 int32_t job_geometry_of(const loomora::format::ProjectReader &reader,
                         const loomora::path::Request &rq, const loomora::path::Checked &checked,
                         JobGeometry *geometry) {
@@ -663,9 +663,12 @@ int32_t job_geometry_of(const loomora::format::ProjectReader &reader,
     geometry->e_um = loomora::path::mm_to_um(spool->spool.diameter_mm);
     if (geometry->e_um < 1)
         return LOOMORA_ERR_INVALID_ITEM;
-    geometry->nails = checked.anchored ? nail_cap_of(checked) : checked.nails.size();
     geometry->width_um = loomora::path::mm_to_um(frame->frame.width_mm);
     geometry->height_um = loomora::path::mm_to_um(frame->frame.height_mm);
+    geometry->nails = checked.anchored
+                          ? loomora::path::Job::placeable_nails(nail_cap_of(checked), geometry->width_um,
+                                                                geometry->height_um, checked.min_distance_mm)
+                          : checked.nails.size();
     geometry->layers = static_cast<std::uint64_t>(loomora::path::max_layers_q8(spool->spool.opacity)) + 1u;
     return 0;
 }

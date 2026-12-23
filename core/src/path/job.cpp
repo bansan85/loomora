@@ -1610,12 +1610,6 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         adjustments.solid = image_type_is_solid(image_entry);
         const json::Value *rules =
             checked.anchored ? &anchored_rules_of(checked.compute, checked.image) : nullptr;
-        // The nails the run is sized for: the layout nails, or the most an anchored String places
-        // (max_nails).
-        const std::size_t nail_budget =
-            rules != nullptr ? static_cast<std::size_t>(number_of(*rules, "max_nails", 0.0))
-                             : nails_table.size();
-
         // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
         // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
         const double diameter_mm = spool->spool.diameter_mm;
@@ -1631,6 +1625,14 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         // The canvas at the level used (research D2, D9) and its mask: the frame, within the nail outline.
         const std::int64_t width_um = mm_to_um(frame->frame.width_mm);
         const std::int64_t height_um = mm_to_um(frame->frame.height_mm);
+        // The nails the run is sized for: the layout nails, or the most an anchored String places, which is its cap
+        // or the bound of the frame at the minimum distance, whichever is smaller (Job::placeable_nails).
+        std::size_t nail_budget = nails_table.size();
+        if (rules != nullptr) {
+            const std::uint64_t max_nails = static_cast<std::uint64_t>(number_of(*rules, "max_nails", 0.0));
+            nail_budget = static_cast<std::size_t>(
+                placeable_nails(max_nails, width_um, height_um, min_distance_mm));
+        }
         std::uint32_t level = 0;
         CanvasSize size;
         if (!choose_level(rq.resolution, width_um, height_um, e_um, nail_budget, available_bytes,
@@ -2274,6 +2276,16 @@ bool Job::choose_level(Resolution requested, std::int64_t width_um, std::int64_t
         }
     }
     return false;
+}
+
+std::uint64_t Job::placeable_nails(std::uint64_t max_nails, std::int64_t width_um, std::int64_t height_um,
+                                   double min_distance_mm) {
+    const double d = static_cast<double>(std::max<std::int64_t>(1, placement::round_to_um(min_distance_mm)));
+    const double w = static_cast<double>(width_um);
+    const double h = static_cast<double>(height_um);
+    const double bound = 2.0 * w * h / (std::sqrt(3.0) * d * d) + (w + h) / d + 1.0;
+    // The sum is rounded in floating point: the count is an integer, so rounding up keeps it an upper bound.
+    return std::min(max_nails, static_cast<std::uint64_t>(std::ceil(bound)));
 }
 
 } // namespace path

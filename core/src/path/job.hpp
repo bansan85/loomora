@@ -192,6 +192,15 @@ public:
     static bool choose_level(Resolution requested, std::int64_t width_um, std::int64_t height_um, std::int64_t e_um,
                              std::uint64_t nails, std::uint64_t available, std::uint32_t *level, CanvasSize *size);
 
+    // The nails of an anchored String that its memory check counts: the smaller of max_nails and the most nails that
+    // the frame box of width_um by height_um micrometres holds at min_distance_mm between centres. The bound is
+    // Oler's inequality for a convex region: points at least d apart in a convex region of area A and perimeter P
+    // number at most 2A / (sqrt(3) d^2) + P / (2d) + 1. The first term is one hexagonal cell per nail, the second
+    // counts the nails along the edge of the box. The box is convex and holds every nail of the placement. Rounded
+    // up. The distance is rounded as the placement rounds it, and is at least 1 micrometre.
+    static std::uint64_t placeable_nails(std::uint64_t max_nails, std::int64_t width_um, std::int64_t height_um,
+                                         double min_distance_mm);
+
 private:
     Job();
     Job(const Job &);
