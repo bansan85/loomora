@@ -1,5 +1,5 @@
 // Drawings of a support and of the nails of a layout in a small square, shared by the lists, the combo boxes and the preview.
-// The outlines are resolved by the backend (the frame's polyline, x to the right, y up, origin at the centre); this file
+// The outlines are resolved by the backend (the frame's polyline, x to the right, y up, origin at the centre). This file
 // only places them.
 using System;
 using System.Collections.Generic;
