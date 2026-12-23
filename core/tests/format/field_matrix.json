@@ -529,7 +529,7 @@
     "manifest.json": {
       "compare": "json",
       "size": 21501,
-      "sha256": "7103ccebee7784069139a3849eff16157449add6a38e929a4cd537e231b7705e",
+      "sha256": "4ef6e3918c645e7155fefae08e58532aa02a85f5c7491f9c60f97e1cedc7f343",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -3001,56 +3001,20 @@
     },
     "results/11/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -3128,56 +3092,20 @@
     },
     "results/12/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -3255,56 +3183,20 @@
     },
     "results/13/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -3382,56 +3274,20 @@
     },
     "results/14/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -3509,56 +3365,20 @@
     },
     "results/15/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -3636,56 +3456,20 @@
     },
     "results/16/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -3763,56 +3547,20 @@
     },
     "results/17/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -3890,56 +3638,20 @@
     },
     "results/18/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -4017,56 +3729,20 @@
     },
     "results/19/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -4144,56 +3820,20 @@
     },
     "results/20/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -4260,56 +3900,20 @@
     },
     "results/21/nails.json": {
       "compare": "json",
-      "size": 913,
-      "sha256": "71d4b83e0415bba2f37c8586c5f8eb2e2215820a2963c36e580026bb02ddb00c",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
       "json": {
         "nails": [
-          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
-          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
-          {
-            "id": 4294967295,
-            "x": 250,
-            "y": 250,
-            "diameter": 100,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
-          {
-            "id": 3,
-            "x": -250,
-            "y": 0,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
-          },
-          {
-            "id": 4,
-            "x": 0,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
-          },
-          {
-            "id": 5,
-            "x": -250,
-            "y": 250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "  padded  text  ",
-            "corner": true
-          },
-          {
-            "id": 6,
-            "x": 250,
-            "y": -250,
-            "diameter": 2,
-            "kind": "boundary",
-            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
-          },
-          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1", "corner": true},
-          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
         ]
       }
     },
@@ -4500,7 +4104,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21570,
-          "sha256": "147df911708abe20d4c5b294b443d3dbfb83a27e2291e062b0b8440480b8fe29",
+          "sha256": "6f96c57ae61dd07059d81dd5d2da5e9aa267317e602e810cda4730e2d15d51bd",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4627,7 +4231,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21590,
-          "sha256": "664f2141f37b01577cc3cfdc956afcc2676442dfdda435519dee7f5faba299ed",
+          "sha256": "08b01ca342436ab4afae96ff8044d96cf74d52268a936e087990b7cd5ed0f7f7",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4754,7 +4358,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21545,
-          "sha256": "6cdd161a44542dedda880b063e326fa7d52af3ccc1f7a01836cfb7b874ac02d2",
+          "sha256": "31810d7df485337904337d365c9b92456878d73be9476003887e53ebf336239e",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4881,7 +4485,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 26585,
-          "sha256": "0018d2dd881c469e8154d542e84eea2e6799c42277b84159f1defde43e218743",
+          "sha256": "e77a49dc3bc8138c1a770f341fb7189192b53b547c6f867ce0e7e3ed04791432",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5008,7 +4612,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21405,
-          "sha256": "5c01c25fc8b8a4f95f6701a4908384fc5361498d7c794a707db7790af13d6777",
+          "sha256": "912f707e965e4530c6dbbbb2f2115419519e30d83c3c9283ad3e36cff0ac25ab",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5128,7 +4732,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 26603,
-          "sha256": "6cf3526a27df0c594eb84b3c1baea0f299389314f64c98d2e8f4640ece02af71",
+          "sha256": "23a786429fd78fad2e170a108c9eedcd5f309ebbef70e4af847a4523f4959e2b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5255,7 +4859,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21499,
-          "sha256": "a317210b3371a305fd2c64a53eef00fb52f3f01fd231941658b5b8533be9ecd0",
+          "sha256": "22fa87ae96ce96c3062fd2b144deaaa5c33d382e526f018b50ec3cac4d5fc427",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5547,7 +5151,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 17592,
-          "sha256": "8d08aaa443cb597059255f663c9e4d60161f551de5dc959ed2bdadff4c6c4be9",
+          "sha256": "16568d27c80375666516d970c53dcdbca62dad14a9dcaf914d7cf511347e430d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6829,7 +6433,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "2767297044a4852025fb08fcfc9f9e2f8cf029258f6bc7b549f64c88d26de8bf",
+          "sha256": "3cef0aa0081ab1d6022b0be600470f6c01f57c6da5dc3202a95a4b97234db86d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6948,7 +6552,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "bf96ce37c6accb0bf289b466fa3f5e054ad7ba5b81fdd9f6bc6c2301d6d89286",
+          "sha256": "28cfadc6274f9027dfbef47276938cabe1427e255e8fab23c36b883f384a310f",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7069,7 +6673,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "802d816f99b3af3a4a678f43f0a9750333cb86fc8f0373931506d1b27867d5e2",
+          "sha256": "174944280211585fca16de52db1b3b9a010283a91850f323e07ec7a673625311",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7190,7 +6794,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "8ce1a8fd12f8909ea3bd4203873acf1d3d6b126f9b2bad639e49c897151fe139",
+          "sha256": "f831d1ae6c9984dfd4cb7ad20e040e515f05718bfa445297e14d0fe39ad97108",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7311,7 +6915,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "cc9e405b61cd9b02d18b21c32657e373d96c852694b75d720b4bc231a4079718",
+          "sha256": "f37e15cb7ecd97da788737788980a6d2e51ad5c9adada7572ab4c3bffa4d1104",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7432,7 +7036,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "3d39be0471480c41ee66d27cdf735dd74f04d67351cc3d6e69da75bb3bc05890",
+          "sha256": "b33e41f2bd0b51757b4dac09d3c9664b7f26c7b671cca4107acd5340962b3e3d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7552,7 +7156,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "f3e1eb69683bb5fd75295bbd303c98d4f61c254c8a98ba860b84181ebbaa8a46",
+          "sha256": "2a50ca61bf458a216b63fc1c1725d73fac3e76cf8a87a4a4b0deae0eaf3a3602",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7672,7 +7276,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "34faeda26b0829bc1547cf87c153b53730285058ca745dd6e9392477d39f7599",
+          "sha256": "3cea02c59c826ff4cd47275d01b73ca7093030c9cd05328ea290bd7ab7a645ec",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7790,7 +7394,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "d820c2f6ea46fb6cf9e2e5bf85e7c183c198e92a84595c3fbf45fb9656c9ad04",
+          "sha256": "4e3e5f57c36bafc52aeaba9690a38e084c15c15b593d9dbc85d844362be4a48c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7910,7 +7514,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "24e36e2474ed20d7bd8a4e322a81a833a001c32f2891eb605ad3014f992dba3b",
+          "sha256": "afb37490ff415fa1f1454afbf0f024530e1369a4c3d19c4ecec0bd86f96961d0",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8030,7 +7634,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "678c52091c2c3d44a5d901974d8bd2c3c4bfabaec218f70ced2e92b59ba6c467",
+          "sha256": "f0822778f5666ee4149e8f59f5a59be5415d029b38b523be42abef16f74bf9ef",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8150,7 +7754,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "44d0d8437a2ebcbee755b1adf7e239942322b07c833e82a2c27bc4f658058f16",
+          "sha256": "4a15e3ed2dc50c5f0b5ecd971cbeb8b730ad04bf62889e3e5bbdf9d6d772456a",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8270,7 +7874,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "75c171d35bca2d8c0809e881d55d64b41b39e51ea75219322420486f83684024",
+          "sha256": "fca21a741310112da7b6ca2a767629d1110c2068060828f4fd4d29be389620c5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8390,7 +7994,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "1b035a4ecb9436d3bc2108f252ccc669e37e0d0e07d8714123d7cd8a6c909018",
+          "sha256": "edfab1e3c4ad1cfa7e862864d2ce249c3143009875abd5528f59c8af0827bbec",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8510,7 +8114,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "00dd01b1075b973b21348527e6118f918ef6f4602d1f9528016db0e3a6bc0b35",
+          "sha256": "d9286106f45d5a1246bd5e14db39733bb8f62cd7c36252ffd29a5af3a27639ba",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8630,7 +8234,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "d07fc5999192e873bb66973a610242a5a7b265846dc9fa20f4abb603e784bad8",
+          "sha256": "023f3b4a2ea3d3a320af53aef29ea9cb6649edb588dd993225a816e766198fc3",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
