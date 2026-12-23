@@ -26,17 +26,18 @@ internal static class ShapeThumbnails
     private const double ThumbnailMargin = 2;
 
     // An outline scaled to fit a square of `side` px with `margin` px around it: the proportions are kept and the outline is centred
-    // on both axes. The points are x, y pairs with y down. The caller gives at least one point.
+    // on both axes. The points are x, y pairs with y up, so the greatest y is drawn at the top. The caller gives at least one point.
     internal static List<Point> FitPoints(IReadOnlyList<(double X, double Y)> points, double side, double margin)
     {
         double minX = points.Min(point => point.X);
         double minY = points.Min(point => point.Y);
+        double maxY = points.Max(point => point.Y);
         double width = points.Max(point => point.X) - minX;
-        double height = points.Max(point => point.Y) - minY;
+        double height = maxY - minY;
         double scale = (side - 2 * margin) / Math.Max(Math.Max(width, height), 1e-9);
         double left = (side - width * scale) / 2;
         double top = (side - height * scale) / 2;
-        return points.Select(point => new Point(left + (point.X - minX) * scale, top + (point.Y - minY) * scale)).ToList();
+        return points.Select(point => new Point(left + (point.X - minX) * scale, top + (maxY - point.Y) * scale)).ToList();
     }
 
     // The bitmap of a thumbnail PNG, decoded before it is handed to a control. A PNG the decoder refuses gives null: a thumbnail is

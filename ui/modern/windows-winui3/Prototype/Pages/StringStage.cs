@@ -3,7 +3,6 @@
 // with these helpers. The conversions between the stage's fractions and the stored geometry and placement are here too.
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -153,14 +152,11 @@ internal static class StringStage
         return new SupportOutlineMm(points);
     }
 
-    // The outline of the support in the frame of the stage: mm, y up, as the nails are (spec 002 FR-015). JobStage draws y up.
-    internal static SupportOutlineMm StageOutlineOf(FrameInfo frame) => StageFrame(OutlineOf(frame));
+    // The outline of the support in the frame of the stage: mm, y up, as the core and the nails are (spec 002 FR-015).
+    internal static SupportOutlineMm StageOutlineOf(FrameInfo frame) => OutlineOf(frame);
 
-    // A flat list of x, y pairs of the core (y down) in the frame of the stage (y up).
-    internal static SupportOutlineMm StagePointsOf(double[] flat) => StageFrame(PointsOf(flat));
-
-    private static SupportOutlineMm StageFrame(SupportOutlineMm outline) =>
-        new SupportOutlineMm(outline.Points.Select(point => (point.X, -point.Y)).ToList());
+    // A flat list of x, y pairs of the core (y up) in the frame of the stage: the same frame, no flip.
+    internal static SupportOutlineMm StagePointsOf(double[] flat) => PointsOf(flat);
 
     // The points of a flat list of x, y pairs (mm).
     private static SupportOutlineMm PointsOf(double[] flat)

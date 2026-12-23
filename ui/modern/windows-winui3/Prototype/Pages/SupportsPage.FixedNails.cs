@@ -785,12 +785,8 @@ public sealed partial class SupportsPage
         return list;
     }
 
-    // A flat list of x, y pairs of the core (y down) in the frame of the stage (y up), as the nails are.
-    internal static SupportOutlineMm StagePointsOf(double[] flat)
-    {
-        var points = PointsOf(flat).Select(point => (point.X, -point.Y)).ToList();
-        return new SupportOutlineMm(points);
-    }
+    // A flat list of x, y pairs of the core (y up, as the nails are) in the frame of the stage: the same frame, no flip.
+    internal static SupportOutlineMm StagePointsOf(double[] flat) => new SupportOutlineMm(PointsOf(flat));
 
     // The points of a flat list of x, y pairs (mm). Empty for no list.
     private static List<(double X, double Y)> PointsOf(double[]? flat)

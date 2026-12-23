@@ -1,5 +1,5 @@
 // Drawings of a support and of the nails of a layout in a small square, shared by the lists, the combo boxes and the preview.
-// The outlines are resolved by the backend (the frame's polyline, x to the right, y down, origin at the centre); this file
+// The outlines are resolved by the backend (the frame's polyline, x to the right, y up, origin at the centre); this file
 // only places them.
 using System;
 using System.Collections.Generic;
@@ -54,13 +54,13 @@ internal static class LayoutDrawing
         return points;
     }
 
-    // An outline in mm (flat x, y pairs with y down, as the core writes them. Origin at the centre of the support) at `scale` px per
+    // An outline in mm (flat x, y pairs with y up, as the core writes them. Origin at the centre of the support) at `scale` px per
     // mm, around `centre` px. The support and its layout shape go through this placement, so that they line up with the picker.
     internal static PointCollection PolylinePoints(double[] outline, double scale, double centre)
     {
         var points = new PointCollection();
         for (int i = 0; i + 1 < outline.Length; i += 2)
-            points.Add(new Point(centre + outline[i] * scale, centre + outline[i + 1] * scale));
+            points.Add(new Point(StageMapping.PixelX(centre, outline[i], scale), StageMapping.PixelY(centre, outline[i + 1], scale)));
         return points;
     }
 
