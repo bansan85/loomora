@@ -162,10 +162,10 @@ See [research.md](research.md). Decisions R1 to R14, R17 and R18 are final. R15 
 
 ## Risks
 
-- **SC-009 may fail because of the admissibility table** (R11). The table build grows with the square of the nail count. The benchmark run of the last task group tells whether 2 seconds holds at 10,000 nails.
+- **SC-009 may fail because of the admissibility computation** (R11). The admissibility of a pair is computed on demand from a spatial grid of the loaded nails. The benchmark run of the last task group tells whether 2 seconds holds at 10,000 nails.
 - **Size of the rename**: about 1,500 occurrences across core, UI and tools. The tasks split it by module, with the tests of each module first.
 - **Breaking changes**: files saved before this change are not supported, the request member `composition` is refused, and three report codes change (c-api.md §6).
 
 ## Complexity Tracking
 
-No violation. The table is not needed.
+No violation, so no entry is needed.

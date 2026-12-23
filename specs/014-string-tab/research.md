@@ -112,7 +112,7 @@ Phase 0 output. Each decision was checked against the core, the WinUI 3 UI, the 
 
 **Scope of the measure**: the benchmark measures the path job only. The core check and the target build that the UI runs before the job are outside it (spec SC-009). The validation task runs the benchmark on the host, which gives an indication. The SC-009 verdict needs a run on the bench machine, ordered by the owner.
 
-**Risk**: the time includes the admissibility table of the prepare phase, which grows with the square of the nail count and does not depend on the anchored placement. If the table alone exceeds 2 seconds at 10,000 nails, SC-009 cannot hold without a change to the table build. The first benchmark run tells. The owner then decides between a faster table and a different threshold.
+**Risk**: the time includes the admissibility computation of the prepare phase. It runs on demand from a spatial grid and does not depend on the anchored placement. If it alone exceeds 2 seconds at 10,000 nails, SC-009 cannot hold without a change to that computation. The first benchmark run tells. The owner then decides between a faster computation and a different threshold.
 
 ## R12: ABI and breaking changes
 
