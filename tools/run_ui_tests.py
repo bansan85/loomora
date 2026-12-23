@@ -10,7 +10,8 @@ Usage:
   --scenarios-dir DIR  the scenarios folder (default: tests/ui/scenarios of the repository)
   --exe PATH        the UI executable that runs the scenarios in test mode
                     (default: build/windows-modern/net10-x64/Loomora.WinUI.exe)
-  --timeout S       seconds allowed to one scenario (default 120)
+  --timeout S       seconds allowed to one scenario (default 120); a scenario file with the key "timeout_s"
+                    (seconds) runs with its own value instead (tests/ui/scenarios/open-valid.json)
   --fixtures DIR    the folder of the fixtures the scenarios list in "files" (default: tests/ui/fixtures)
   --double-exe PATH the executable of the test-double build (python tools/build.py windows modern --ui-test-double),
                     which runs the scenarios that need the double: the lossy-double scenario and the scenarios with
@@ -196,6 +197,15 @@ def run_with_timeout(command, timeout, env=None):
         out, err = process.communicate()
         raise subprocess.TimeoutExpired(command, timeout, output=out, stderr=err)
     return subprocess.CompletedProcess(command, process.returncode, out, err)
+
+
+def scenario_timeout(path, default):
+    """Seconds allowed to the scenario at path: its "timeout_s" key when it has one, else default."""
+    with open(path, encoding="utf-8") as handle:
+        seconds = json.load(handle).get("timeout_s", default)
+    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds <= 0:
+        raise ValueError("%s: timeout_s must be a positive whole number of seconds" % path)
+    return seconds
 
 
 def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES, extra_args=(), extra_env=None):
@@ -429,14 +439,16 @@ def main(argv=None):
             lines = lines[len(shown):]  # the result lines not printed live yet
         elif double_env_of(path) is not None:
             if os.path.isfile(args.double_exe):
-                status, lines = run_scenario(args.double_exe, name, path, args.log_dir, args.timeout, args.fixtures,
+                status, lines = run_scenario(args.double_exe, name, path, args.log_dir,
+                                             scenario_timeout(path, args.timeout), args.fixtures,
                                              extra_env=double_env_of(path))
             else:
                 status, lines = SKIP, ["SKIP %s/double the test-double executable %s does not exist "
                                        "(python tools/build.py windows modern --ui-test-double builds it)"
                                        % (name, args.double_exe)]
         else:
-            status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout, args.fixtures)
+            status, lines = run_scenario(args.exe, name, path, args.log_dir, scenario_timeout(path, args.timeout),
+                                         args.fixtures)
         for line in lines:
             print(line)
         statuses.append(status)
