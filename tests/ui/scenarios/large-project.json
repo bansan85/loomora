@@ -23,7 +23,7 @@
     {"expect_absent": "project.errors-list"},
     {"expect_absent": "project.warnings-list"},
     {"go": "shell.nav-images"},
-    {"expect_list": "images.image-list", "rows": [["Image 1", "640 × 480 px"]]},
+    {"expect_list": "images.image-list", "rows": [["Image 1", "Photograph, 640 × 480 px"]]},
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Large frame"]]},
     {"go": "shell.nav-spools"},

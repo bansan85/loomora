@@ -19,7 +19,7 @@
     {"timer_stop": "open", "max_ms": 3000},
     {"expect_absent": "project.errors-list"},
     {"go": "shell.nav-images"},
-    {"expect_list": "images.image-list", "rows": [["Image 1", "640 × 480 px"], ["Image 2", "640 × 480 px"], ["Image 3", "640 × 480 px"]]},
+    {"expect_list": "images.image-list", "rows": [["Image 1", "Photograph, 640 × 480 px"], ["Image 2", "Photograph, 640 × 480 px"], ["Image 3", "Photograph, 640 × 480 px"]]},
     {"timer": "first-edit"},
     {"set": "project.title-box", "value": "Usual project saved"},
     {"expect_enabled": "project.save-button", "timeout_ms": 30000},
