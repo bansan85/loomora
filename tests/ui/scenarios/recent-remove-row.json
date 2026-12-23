@@ -18,6 +18,7 @@
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"pick": "corpus/warning-warn.nail_distance.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},

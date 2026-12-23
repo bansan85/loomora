@@ -34,9 +34,6 @@ internal static class ImageEditPipeline
     // The default longest side of the preview copy, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
     public const int PreviewMaxSide = 600;
 
-    // The longest side of the image of a placement run (loomora_placement_input.gray: at most 4096 pixels a side).
-    private const int PlacementMaxSide = 4096;
-
     private const string ComputeEntry = "compute.json";
     private const string EmptyJobs = "{\"version\":1}";
     private const string Unchanged = "The project is unchanged.";
@@ -64,7 +61,7 @@ internal static class ImageEditPipeline
     // The target pixels of an image under an edit: the geometry, then the adjustments. The mirror, the rotation and the
     // crop to the support go through loomora_image_crop_rotate;
     // without a support the whole rotated image is kept. The colour adjustments then go through loomora_image_adjust.
-    // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition (spec 007, D5).
+    // The zoom and the pan of the stage are not in it. The String overload below is the one of a String (spec 014).
     // A cache, when given, keeps the blur of the target (AdjustTargetAsync).
     public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image, ImageEdit edit, SupportRow? support,
                                                          BlurCache? cache = null)
@@ -81,9 +78,7 @@ internal static class ImageEditPipeline
             (int x, int y, int w, int h) = SupportCrop(width, height, support);
             crop = new PixelCrop(flags, edit.Rotation, x, y, w, h);
         }
-        return await AdjustTargetAsync(image, crop,
-            new Levels(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur, (int)Math.Round(edit.Threshold ?? 128),
-                AdjustFlags(edit)), cache);
+        return await AdjustTargetAsync(image, crop, LevelsOf(edit), cache);
     }
 
     // The image as the job preview shows it: the target of BuildTargetAsync, made from the preview copy with the edit that
@@ -104,69 +99,37 @@ internal static class ImageEditPipeline
     // The edit the previews run with: its blur times the scale of the preview copy. The other settings are kept.
     public static ImageEdit WithPreviewBlur(ImageEdit edit, double scale) => edit with { Blur = edit.Blur * scale };
 
-    // The target of a composition (spec 007, T039): the mirror, the rotation and the crop come from the composition, not from
-    // a support, then the adjustments of the composition. The crop is the composition's frame as fractions of the image
-    // after the rotation (data-model.md), converted to pixels of that image here; the zoom and the pan are already inside
-    // that frame, so they are not needed. Compute nails and Compute path use this builder for the image of a composition.
-    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image,
-                                                         Loomora.WinUI.Session.CompositionGeometry geometry,
-                                                         Loomora.WinUI.Session.CompositionAdjustments adjustments,
-                                                         BlurCache? cache = null)
+    // The target of a String (spec 014, research R1): the mirror and the turn of its image, then the crop of its placement. The crop is
+    // the frame as fractions of the image after the turn (data-model.md), converted to pixels of that image here. The zoom and the pan
+    // are already inside that frame. The image adjustments are not in it: the backend applies them to the target (core/src/path/job.cpp).
+    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image, ImageGeometry geometry, StringPlacement placement) =>
+        await CropAsync(image, await StringCropAsync(image, geometry, placement));
+
+    // The target of a String under the adjustments of an edit: the preview of the String stage. The job never gets it, since the
+    // backend applies the adjustments to its own target. A cache, when given, keeps the blur (AdjustTargetAsync).
+    public static async Task<RgbaImage> BuildStringPreviewAsync(RgbaImage image, ImageEdit edit, ImageGeometry geometry,
+                                                                StringPlacement placement, BlurCache? cache = null) =>
+        await AdjustTargetAsync(image, await StringCropAsync(image, geometry, placement), LevelsOf(edit), cache);
+
+    // The crop of a String target, in pixels of the image after its turn (see BuildTargetAsync for a String).
+    private static async Task<PixelCrop> StringCropAsync(RgbaImage image, ImageGeometry geometry, StringPlacement placement)
     {
         uint flags = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
                      | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
-        (int width, int height) = await ImageOperations.CanvasSizeAsync(image, flags, geometry.Rotation);
-        // The frame is taken as it is saved: it may reach beyond the image (data-model.md, geometry.crop), and the backend
+        (int width, int height) = await ImageOperations.CanvasSizeAsync(image, flags, geometry.RotationDeg);
+        // The frame is taken as it is saved: it may reach beyond the image (data-model.md, placement.crop), and the backend
         // gives transparent pixels there. It is not clamped to the image, which would stretch the image over the frame
         // when the image is zoomed out. The size is at least one pixel: a 0 would select the whole canvas.
-        Loomora.WinUI.Session.CompositionCrop crop = geometry.Crop;
+        PlacementCrop crop = placement.Crop;
         int x = ToInt(crop.Left * width);
         int y = ToInt(crop.Top * height);
         int w = Math.Max(1, ToInt(crop.Width * width));
         int h = Math.Max(1, ToInt(crop.Height * height));
-        uint adjust = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
-                      | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
-                      | (adjustments.Invert ? ImageOperations.Invert : 0u);
-        return await AdjustTargetAsync(image, new PixelCrop(flags, geometry.Rotation, x, y, w, h),
-            new Levels(adjustments.Brightness, adjustments.Contrast, adjustments.Gamma, adjustments.Blur,
-                adjustments.Threshold ?? 128, adjust), cache);
+        return new PixelCrop(flags, geometry.RotationDeg, x, y, w, h);
     }
 
-    // The raster of a composition's nail placement as 8-bit luminance (spec 005, research R3; spec 007, T045). The image is
-    // the composition's target, built by the shared builder (BuildTargetAsync with the composition's geometry and adjustments,
-    // the source of the image as its start: the same pixels the Composition tab shows), then its luminance: loomora_image_adjust
-    // with the grayscale flag writes red = green = blue = luma, so the red channel is the luminance. An image over 4096 px a
-    // side is scaled down first. Null when the image cannot be read (not in the saved file, or not a readable image): the
-    // backend then refuses the placement with "image", and the page holds no rule of its own.
-    public static async Task<PlacementImage?> LuminanceAsync(ProjectSession session,
-                                                               Loomora.WinUI.Session.CompositionParams composition)
-    {
-        try
-        {
-            DecodedImage source = await LoadSourceAsync(new ImageEditInput(null, session, composition.Image));
-            RgbaImage image = await BuildTargetAsync(source.Image, composition.Geometry, composition.Adjustments);
-            if (image.Width > PlacementMaxSide || image.Height > PlacementMaxSide)
-                image = await Images.MakeThumbnailAsync(image, PlacementMaxSide);
-            RgbaImage luma = await ImageOperations.AdjustAsync(image, 0, 0, 1, 0, 0, ImageOperations.Grayscale);
-            // A target with no opaque pixel has nothing to place from (the crop lies off the image): no luminance, so the
-            // backend refuses the run with the reason "image" instead of placing no nail in silence.
-            bool opaque = false;
-            for (int i = 0; i < luma.Width * luma.Height; i++)
-                opaque |= luma.Pixels[4 * i + 3] != 0;
-            if (!opaque)
-                return null;
-            byte[] gray = new byte[luma.Width * luma.Height];
-            // The part of the frame that is not on the image is transparent: it has no ink, so it is white, which gives no nail.
-            for (int i = 0; i < gray.Length; i++)
-                gray[i] = luma.Pixels[4 * i + 3] == 0 ? (byte)255 : luma.Pixels[4 * i];
-            // The image type saved with the image (images.<id>.adjustments.type) goes with it: the run gives it to the core.
-            return new PlacementImage(gray, luma.Width, luma.Height, JobsEntry.ImageType(session, composition.Image));
-        }
-        catch (ImageException)
-        {
-            return null;
-        }
-    }
+    private static Levels LevelsOf(ImageEdit edit) =>
+        new Levels(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur, (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
 
     // Stores the adjustments of a job for an image: images.<id>.adjustments of compute.json. The text is checked
     // by the backend first (loomora_jobs_validate refuses a value out of range and names its field); nothing is clamped.

@@ -108,6 +108,7 @@ struct Validator {
 
     // ---- layouts and steps --------------------------------------------------------------------------
     void layouts();
+    void anchored_results();
     void layout(const LayoutRecord &lr);
     void nails_in_frame(const LayoutRecord &lr, const FrameRecord &fr, const model::NailTable &t);
     void steps(const ResultRecord &rr, const std::vector<std::uint32_t> &sorted_ids, bool dense);
@@ -222,18 +223,23 @@ void Validator::layout_references(const LayoutRecord &lr) {
 
 void Validator::result_references(const ResultRecord &rr) {
     const model::Result &r = rr.result;
-    const LayoutRecord *lay = rd.layout(r.layout);
     if (full && rd.frame(r.frame) == nullptr)
         error(report, "ref.missing", rr.entry, kItemResult, r.id, "the result names frame " + num(r.frame) + ", which does not exist");
-    if (lay == nullptr) {
-        if (full)
-            error(report, "ref.missing", rr.entry, kItemResult, r.id,
-                  "the result names layout " + num(r.layout) + ", which does not exist");
-    } else if (lay->layout.frame != r.frame && (!full || rd.frame(lay->layout.frame) != nullptr)) {
-        // (a layout whose own frame does not exist is reported once, as ref.missing)
-        error(report, "ref.layout_of_other_frame", rr.entry, kItemResult, r.id,
-              "layout " + num(r.layout) + " belongs to frame " + num(lay->layout.frame) + ", the result is on frame " +
-                  num(r.frame));
+    // A run on a layout names it; an anchored run stores its nails instead (spec 014), checked by
+    // the reader.
+    if (r.has_layout) {
+        const LayoutRecord *lay = rd.layout(r.layout);
+        if (lay == nullptr) {
+            if (full)
+                error(report, "ref.missing", rr.entry, kItemResult, r.id,
+                      "the result names layout " + num(r.layout) + ", which does not exist");
+        } else if (lay->layout.frame != r.frame &&
+                   (!full || rd.frame(lay->layout.frame) != nullptr)) {
+            // (a layout whose own frame does not exist is reported once, as ref.missing)
+            error(report, "ref.layout_of_other_frame", rr.entry, kItemResult, r.id,
+                  "layout " + num(r.layout) + " belongs to frame " + num(lay->layout.frame) +
+                      ", the result is on frame " + num(r.frame));
+        }
     }
     for (std::size_t i = 0; i < r.images.size(); ++i)
         if (full && rd.image(r.images[i].image) == nullptr)
@@ -329,9 +335,9 @@ void Validator::nails_in_frame(const LayoutRecord &lr, const FrameRecord &fr, co
                 continue;
             ++outside;
             if (reported++ < kMaxIssuesPerRule)
-                error(report, "nail.outside_frame", lr.nails_entry, kItemLayout, l.id,
-                      "nail " + num(t.id[i]) + " is on triangle " + num(t.triangle[i]) + ", the mesh has " +
-                          num(f.mesh.triangles));
+                error(report, "nail.outside_frame", lr.nails.entry, kItemLayout, l.id,
+                      "nail " + num(t.id[i]) + " is on triangle " + num(t.triangle[i]) +
+                          ", the mesh has " + num(f.mesh.triangles));
         }
     } else {
         if (f.kind != model::kFrame2D || f.outline.polyline.size() < 3)
@@ -357,12 +363,12 @@ void Validator::nails_in_frame(const LayoutRecord &lr, const FrameRecord &fr, co
                 continue;
             ++outside;
             if (reported++ < kMaxIssuesPerRule)
-                error(report, "nail.outside_frame", lr.nails_entry, kItemLayout, l.id,
+                error(report, "nail.outside_frame", lr.nails.entry, kItemLayout, l.id,
                       "nail " + num(t.id[i]) + " at (" + real(x) + ", " + real(y) + ") " + why);
         }
     }
     if (outside > kMaxIssuesPerRule)
-        error(report, "nail.outside_frame", lr.nails_entry, kItemLayout, l.id,
+        error(report, "nail.outside_frame", lr.nails.entry, kItemLayout, l.id,
               num(outside - kMaxIssuesPerRule) + " more nails outside the frame are not listed");
 }
 
@@ -393,8 +399,9 @@ void Validator::steps(const ResultRecord &rr, const std::vector<std::uint32_t> &
                                           : std::binary_search(nails.begin(), nails.end(), st.nail_id);
             if (!nail_ok && bad_nails++ == 0)
                 error(report, "ref.missing", rr.sequence_entry, kItemResult, r.id,
-                      "step " + num(index) + " uses nail " + num(st.nail_id) + ", which is not a nail of layout " +
-                          num(r.layout));
+                      "step " + num(index) + " uses nail " + num(st.nail_id) +
+                          ", which is not a nail of " +
+                          (r.has_layout ? "layout " + num(r.layout) : std::string("the result")));
             if (st.spool_index >= r.spools.size() && bad_spools++ == 0)
                 error(report, "ref.spool_not_selected", rr.sequence_entry, kItemResult, r.id,
                       "step " + num(index) + " uses spool index " + num(st.spool_index) + ", the selection has " +
@@ -408,7 +415,7 @@ void Validator::steps(const ResultRecord &rr, const std::vector<std::uint32_t> &
     }
     if (bad_nails > 1)
         error(report, "ref.missing", rr.sequence_entry, kItemResult, r.id,
-              num(bad_nails - 1) + " more steps use a nail the layout does not have");
+              num(bad_nails - 1) + " more steps use a nail the run does not have");
     if (bad_spools > 1)
         error(report, "ref.spool_not_selected", rr.sequence_entry, kItemResult, r.id,
               num(bad_spools - 1) + " more steps use a spool outside the selection");
@@ -416,7 +423,7 @@ void Validator::steps(const ResultRecord &rr, const std::vector<std::uint32_t> &
 
 void Validator::layout(const LayoutRecord &lr) {
     const model::Layout &l = lr.layout;
-    if (lr.nails_entry.empty())
+    if (lr.nails.entry.empty())
         return;
     const FrameRecord *fr = rd.frame(l.frame);
     if (fr == nullptr)
@@ -425,7 +432,8 @@ void Validator::layout(const LayoutRecord &lr) {
     std::vector<const ResultRecord *> users;
     for (std::map<std::uint32_t, ResultRecord>::const_iterator it = rd.results().begin(); it != rd.results().end();
          ++it)
-        if (it->second.result.layout == l.id && !it->second.sequence_entry.empty())
+        if (it->second.result.has_layout && it->second.result.layout == l.id &&
+            !it->second.sequence_entry.empty())
             users.push_back(&it->second);
     model::NailTable t(fr != nullptr && fr->frame.kind == model::kFrame3D);
     try {
@@ -441,8 +449,9 @@ void Validator::layout(const LayoutRecord &lr) {
         std::size_t a = 0, b = 0;
         double d = 0;
         if (find_close_nails(t, limits().nail_overlap_tolerance_mm, a, b, d))
-            warning(report, "warn.nail_distance", lr.nails_entry, kItemLayout, l.id,
-                    "nails " + num(t.id[a]) + " and " + num(t.id[b]) + " are " + real(d) + " mm apart, closer than the sum of their radii (" +
+            warning(report, "warn.nail_distance", lr.nails.entry, kItemLayout, l.id,
+                    "nails " + num(t.id[a]) + " and " + num(t.id[b]) + " are " + real(d) +
+                        " mm apart, closer than the sum of their radii (" +
                         real((t.diameter[a] + t.diameter[b]) / 2) + " mm)");
     }
     if (users.empty())
@@ -458,6 +467,29 @@ void Validator::layout(const LayoutRecord &lr) {
 void Validator::layouts() {
     for (std::map<std::uint32_t, LayoutRecord>::const_iterator it = rd.layouts().begin(); it != rd.layouts().end(); ++it)
         layout(it->second);
+}
+
+// The steps of an anchored run name the nails the run stores (spec 014), not the nails of a layout.
+void Validator::anchored_results() {
+    for (std::map<std::uint32_t, ResultRecord>::const_iterator it = rd.results().begin();
+         it != rd.results().end(); ++it) {
+        const ResultRecord &rr = it->second;
+        if (!rr.result.has_nails || rr.nails.entry.empty() || rr.sequence_entry.empty())
+            continue;
+        model::NailTable t(false);
+        try {
+            rd.load_result_nails(it->first, t);
+        } catch (const FormatError &ex) {
+            if (ex.code() != LOOMORA_ERR_CORRUPT)
+                throw;
+            continue; // reported by the container pass
+        }
+        std::vector<std::uint32_t> ids(t.id);
+        std::sort(ids.begin(), ids.end());
+        const bool dense = !ids.empty() && ids.back() == ids.size() - 1 &&
+                           std::adjacent_find(ids.begin(), ids.end()) == ids.end();
+        steps(rr, ids, dense);
+    }
 }
 
 // ---- thresholds ------------------------------------------------------------------------------------------------
@@ -494,7 +526,7 @@ void Validator::thresholds() {
         ThresholdFacts::Layout l;
         l.id = it->first;
         l.frame = it->second.layout.frame;
-        l.nails = std::max(it->second.layout.nail_count, it->second.nails_parsed);
+        l.nails = std::max(it->second.layout.nail_count, it->second.nails.nails_parsed);
         facts.layouts.push_back(l);
     }
     for (std::map<std::uint32_t, ResultRecord>::const_iterator it = rd.results().begin(); it != rd.results().end(); ++it) {
@@ -546,8 +578,10 @@ void validate_semantic(const ProjectReader &reader, Report &report) {
     Validator v(reader, report);
     v.references();
     v.frames();
-    if (v.full)
+    if (v.full) {
         v.layouts();
+        v.anchored_results();
+    }
     v.thumbnails();
     v.timestamps();
     v.thresholds();

@@ -17,6 +17,7 @@
 
 #include "../../include/loomora.h"
 #include "../basic_project.hpp"
+#include "../multi_project.hpp"
 #include "fs_test_util.hpp"
 
 using basic_project::Bytes;
@@ -44,13 +45,14 @@ Bytes save_bytes(loomora_editor *e, const char *modified = basic_project::kModif
 // Opens `bytes` and requires an empty report: the reader finds nothing to say about what the writer wrote.
 struct Opened {
     loomora_project *p;
-    explicit Opened(const Bytes &bytes) : p(nullptr) {
+    explicit Opened(const Bytes &bytes, int64_t warnings = 0) : p(nullptr) {
         loomora_report *report = nullptr;
         const int32_t rc = loomora_project_open_memory(bytes.data(), bytes.size(), nullptr, nullptr, &p, &report);
         REQUIRE(rc == 0);
         REQUIRE(p != nullptr);
         if (report != nullptr) {
-            CHECK(loomora_report_count(report) == 0);
+            // The warnings of the reader: warn.light_project for a light copy, none otherwise.
+            CHECK(loomora_report_count(report) == warnings);
             CHECK(loomora_report_error_count(report) == 0);
             loomora_report_free(report);
         }
@@ -188,6 +190,31 @@ void check_steps(const loomora_project *p, std::uint32_t result, unsigned spool_
     }
     // Past the end: nothing.
     CHECK(loomora_result_read_steps(p, result, steps, 4, part) == 0);
+}
+
+// A project with one frame and its layout, one image, three spools and one anchored result (spec
+// 014): 12 nails with the identifiers 500 to 511, which the result stores, and no layout of its
+// own.
+int32_t build_anchored(loomora_editor **out, uint32_t *result) {
+    loomora_editor *e = nullptr;
+    int32_t rc = basic_project::create(&e, "Anchored");
+    if (rc != 0)
+        return rc;
+    uint32_t frame = 0, layout = 0, image = 0;
+    do {
+        if ((rc = basic_project::add_spools(e, 3)) != 0 ||
+            (rc = basic_project::add_frame_and_layout(e, &frame, &layout)) != 0 ||
+            (rc = basic_project::add_image(e, &image)) != 0)
+            break;
+        rc = multi_project::add_anchored_result(e, "Anchored", frame, image,
+                                                std::vector<std::uint32_t>(1, 1), 12, 500, result);
+    } while (false);
+    if (rc != 0) {
+        loomora_editor_close(e);
+        e = nullptr;
+    }
+    *out = e;
+    return rc;
 }
 
 } // namespace
@@ -372,4 +399,106 @@ TEST_CASE("save to a path, then open the path", "[format][roundtrip]") {
     check_nails(p, 1);
     loomora_project_close(p);
     CHECK(dir.names().size() == 1); // reading created nothing
+}
+
+TEST_CASE("an anchored result round trips byte for byte, with its String and its nails",
+          "[format][roundtrip][result-nails]") {
+    fstest::ScratchDir dir("anchored-round-trip");
+    const std::string path = dir.file("anchored.loomora");
+    loomora_editor *e = nullptr;
+    uint32_t result = 0;
+    REQUIRE(build_anchored(&e, &result) == 0);
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_editor_save_path(e, path.c_str(), basic_project::kModifiedAt, 0, nullptr,
+                                     nullptr, &report) == 0);
+    loomora_report_free(report);
+    const Bytes saved = save_bytes(e);
+    loomora_editor_close(e);
+
+    // The editor opened from the file writes the same archive.
+    loomora_editor *again = nullptr;
+    report = nullptr;
+    REQUIRE(loomora_editor_open_path(path.c_str(), nullptr, nullptr, &again, &report) == 0);
+    loomora_report_free(report);
+    CHECK(save_bytes(again) == saved);
+    loomora_editor_close(again);
+
+    Opened o(saved);
+    // result.json keeps the String snapshot and names the nails entry, and no layout.
+    const std::string result_entry = "results/" + basic_project::num(result) + "/nails.json";
+    rapidjson::Document item;
+    parse(item_json(o.p, LOOMORA_KIND_RESULT, result), item);
+    CHECK(item.HasMember("string"));
+    CHECK(item["string"]["id"].GetUint() == 1u);
+    CHECK_FALSE(item.HasMember("layout"));
+    REQUIRE(item["nails"].IsObject());
+    CHECK(std::string(item["nails"]["entry"].GetString()) == result_entry);
+
+    // The entry holds the 12 nails in the form of a layout nails.json.
+    rapidjson::Document nails;
+    parse(read_all(o.p, result_entry.c_str()), nails);
+    REQUIRE(nails["nails"].IsArray());
+    REQUIRE(nails["nails"].Size() == 12u);
+    for (rapidjson::SizeType i = 0; i < nails["nails"].Size(); ++i)
+        CHECK(nails["nails"][i]["id"].GetUint() == 500u + i);
+    CHECK(loomora_result_nail_count(o.p, result) == 12);
+}
+
+TEST_CASE("the nails of an anchored result are written in the full and the light profile",
+          "[format][roundtrip][result-nails]") {
+    loomora_editor *e = nullptr;
+    uint32_t result = 0;
+    REQUIRE(build_anchored(&e, &result) == 0);
+    const Bytes full = save_bytes(e);
+    loomora_editor_close(e);
+    const std::string entry = "results/" + basic_project::num(result) + "/nails.json";
+
+    const Opened source(full);
+    for (int32_t profile = LOOMORA_PROFILE_FULL; profile <= LOOMORA_PROFILE_LIGHT; ++profile) {
+        INFO("profile " << profile);
+        Bytes out;
+        loomora_report *report = nullptr;
+        REQUIRE(loomora_project_export_stream(source.p, profile, nullptr, 0,
+                                              basic_project::kModifiedAt, 0, collect, &out,
+                                              &report) == 0);
+        loomora_report_free(report);
+        const Opened exported(out, profile == LOOMORA_PROFILE_LIGHT ? 1 : 0);
+        CHECK(loomora_project_is_light(exported.p) == (profile == LOOMORA_PROFILE_LIGHT ? 1 : 0));
+        CHECK(loomora_project_entry_size(exported.p, entry.c_str()) > 0);
+        CHECK(loomora_result_nail_count(exported.p, result) == 12);
+        std::vector<loomora_nail> nails(12);
+        REQUIRE(loomora_result_read_nails(exported.p, result, 0, nails.size(), &nails[0]) == 12);
+        CHECK(nails[0].id == 500u);
+        CHECK(nails[11].id == 511u);
+    }
+}
+
+TEST_CASE("an anchored result refuses a step whose nail is not one of its nails",
+          "[format][roundtrip][result-nails]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e, "Anchored") == 0);
+    uint32_t frame = 0, layout = 0, image = 0;
+    REQUIRE(basic_project::add_spools(e, 3) == 0);
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+
+    const std::vector<std::uint32_t> spools(1, 1);
+    const std::string json =
+        multi_project::anchored_result_json("Anchored", frame, image, spools, 12, 500);
+    std::vector<loomora_step> steps = multi_project::anchored_steps(spools, 12, 500);
+    const Bytes thumb = basic_project::make_png(4, 4, 200);
+    const char settings[] = "{\"algorithm\":\"greedy\",\"seed\":1}";
+    uint32_t result = 0;
+
+    steps[10].nail = 5; // a nail of the layout, not one of the 12 nails of the result
+    CHECK(loomora_editor_add_result(e, json.c_str(), &steps[0], steps.size(), &thumb[0],
+                                    thumb.size(), settings, &result) == LOOMORA_ERR_INVALID_ITEM);
+    const Bytes refused = save_bytes(e);
+    Opened o(refused);
+    CHECK(loomora_project_count(o.p, LOOMORA_KIND_RESULT) == 0);
+
+    steps[10].nail = 510; // one of them
+    REQUIRE(loomora_editor_add_result(e, json.c_str(), &steps[0], steps.size(), &thumb[0],
+                                      thumb.size(), settings, &result) == 0);
+    loomora_editor_close(e);
 }

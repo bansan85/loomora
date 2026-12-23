@@ -230,7 +230,9 @@ Entries subset_of(const Entries &full, const std::set<std::uint32_t> &results) {
             continue;
         const Value &d = *it->second.doc;
         frames.insert(d["frame"].GetUint());
-        layouts.insert(d["layout"].GetUint());
+        // An anchored result has no layout (spec 014: exactly one of layout and nails).
+        if (d.HasMember("layout"))
+            layouts.insert(d["layout"].GetUint());
         for (std::uint32_t id : ids_of(d["images"], "image"))
             images.insert(id);
         for (std::uint32_t id : ids_of(d["spools"], "spool"))
@@ -341,7 +343,7 @@ TEST_CASE("field_matrix.export", "[field_matrix]") {
     Opened o(s.path);
     const Ignore ig = producer_ignore();
     const std::set<std::uint32_t> all = project_results(s.expected);
-    REQUIRE(all.size() == 12);
+    REQUIRE(all.size() == 23);
 
     SECTION("full, every item") {
         const std::string path = s.dir.file("full.loomora");

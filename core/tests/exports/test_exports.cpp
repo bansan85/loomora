@@ -48,6 +48,7 @@
 #include "../../include/loomora.h"
 #include "../basic_project.hpp"
 #include "../format/fs_test_util.hpp"
+#include "../multi_project.hpp"
 #include "nail_plan_read.hpp"
 
 // The PDF checker: the Python of the build and tools/pdf_check.py (core/tests/CMakeLists.txt).
@@ -719,4 +720,47 @@ TEST_CASE("exports.streams_5m_steps_in_bounded_chunks", "[exports]") {
     CHECK(sink.newlines == kBigSteps + 1); // the header, then one line per step
     CHECK(sink.max_chunk <= kMaxChunk);
     CHECK(sink.calls > 1);
+}
+
+// An anchored result stores its nails: the machine JSON names those nails (none is a nail of a
+// layout), and the instructions are produced from the result (spec 014, contracts/c-api.md section
+// 5).
+TEST_CASE("exports.anchored_result_uses_its_stored_nails", "[exports][result-nails]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e, "Exports") == 0);
+    REQUIRE(basic_project::add_spools(e, 3) == 0);
+    uint32_t frame = 0, layout = 0, image = 0, result = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0); // layout nails 0 to 199
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    const std::vector<std::uint32_t> spools = {1, 2, 3};
+    REQUIRE(multi_project::add_anchored_result(e, "Anchored", frame, image, spools, 12, 500,
+                                               &result) == 0);
+    Bytes saved;
+    REQUIRE(loomora_editor_save_stream(e, basic_project::kModifiedAt, 0, collect, &saved,
+                                       nullptr) == 0);
+    loomora_editor_close(e);
+
+    const Opened project(saved);
+    const std::vector<loomora_step> steps = stored_steps(project.get(), result);
+    REQUIRE(loomora_result_nail_count(project.get(), result) == 12);
+
+    Bytes machine;
+    REQUIRE(loomora_export_machine(project.get(), result, kJson, "{}", collect, &machine,
+                                   nullptr) == 0);
+    rapidjson::Document doc;
+    doc.Parse(as_text(machine).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    REQUIRE(doc.IsArray());
+    REQUIRE(doc.Size() == static_cast<rapidjson::SizeType>(steps.size()));
+    for (rapidjson::SizeType k = 0; k < doc.Size(); ++k) {
+        INFO("machine element " << k);
+        CHECK(doc[k]["to_nail"].GetUint() == steps[k].nail);
+        CHECK(steps[k].nail >= 500u);
+        CHECK(steps[k].nail < 512u);
+    }
+
+    Bytes instructions;
+    REQUIRE(loomora_export_instructions(project.get(), result, kTextList, "{}", collect,
+                                        &instructions, nullptr) == 0);
+    CHECK_FALSE(instructions.empty());
 }

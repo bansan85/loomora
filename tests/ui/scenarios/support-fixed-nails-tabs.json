@@ -1,0 +1,32 @@
+{
+  "name": "support-fixed-nails-tabs",
+  "description": "US1 of spec 014, FR-003, FR-004 and FR-008: the support editor opens on Shape, the Fixed nails sub-tab lists the fixed nail sets of the support, and a stored set is read only. Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
+    "FR-003: the sub-tabs are supports.tab-shape and supports.tab-fixed-nails, in this order, and Shape holds the name box (supports.name-box)",
+    "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and Rename and Delete stay available",
+    "expect_file same-bytes: no value is changed and nothing is saved"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-supports"},
+    {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+    {"invoke": "supports.edit-menu-item"},
+    {"expect_enabled": "supports.tab-shape", "timeout_ms": 10000},
+    {"expect_enabled": "supports.tab-fixed-nails"},
+    {"expect_enabled": "supports.name-box"},
+    {"go": "supports.tab-fixed-nails"},
+    {"expect_enabled": "supports.fixed-set-list"},
+    {"set": "supports.fixed-set-list", "value": "Nailing area 1"},
+    {"expect": "supports.fixed-set-name-box", "value": "Nailing area 1"},
+    {"expect_disabled": "supports.fixed-area-combo"},
+    {"expect_enabled": "supports.fixed-rename-button"},
+    {"expect_enabled": "supports.fixed-delete-button"},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

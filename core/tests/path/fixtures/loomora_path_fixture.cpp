@@ -1,5 +1,5 @@
 // loomora_path_fixture (T045): writes the two reference projects of spec 006 into a directory:
-//   <dir>/path-reference.loomora        250 nails (the reference layout, SC-001 and SC-003), composition "Test"
+//   <dir>/path-reference.loomora        250 nails (the reference layout, SC-001 and SC-003), String "Test"
 //   <dir>/path-reference-small.loomora  24 nails (the small variant)
 // Both are built by reference_project.hpp through the public C API and checked by tools/check_loomora.py.
 // Registered in core/tests/CMakeLists.txt (host builds only); tools/run_ui_tests.py runs it for the compute-path scenario.
@@ -13,10 +13,12 @@
 
 namespace {
 
-int write_project(const std::string &path, std::uint32_t nail_count, const char *title, bool with_composition) {
+int write_project(const std::string &path, std::uint32_t nail_count, const char *title,
+                  bool with_string) {
     loomora_editor *editor = nullptr;
     path_reference::Ids ids = path_reference::Ids();
-    int32_t rc = path_reference::build_reference_project(&editor, nail_count, &ids, title, with_composition);
+    int32_t rc =
+        path_reference::build_reference_project(&editor, nail_count, &ids, title, with_string);
     if (rc != 0) {
         std::fprintf(stderr, "%s: building the project failed (code %ld)\n", path.c_str(), static_cast<long>(rc));
         return 1;

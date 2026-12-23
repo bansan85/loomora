@@ -229,6 +229,17 @@ void build_plan(const ProjectEditor &e, std::vector<Planned> &plan) {
         else
             add_text(plan, result_entry(it->first), result_json(r.result));
         add_blob(plan, result_sequence_entry(it->first), r.sequence);
+        if (r.result.has_nails) { // an anchored run: its nails, in the form of a layout nails.json
+            if (r.nails_kept) {
+                add_archive(plan, r.result.nails.entry, r.result.nails.entry);
+            } else {
+                Planned p;
+                p.name = r.result.nails.entry;
+                p.content = kNails;
+                p.nails = &r.nails;
+                plan.push_back(p);
+            }
+        }
         add_blob(plan, r.result.thumbnail.entry, r.thumbnail);
         if (r.result.has_settings)
             add_blob(plan, r.result.settings.entry, r.settings);

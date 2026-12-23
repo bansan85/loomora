@@ -1,0 +1,47 @@
+{
+  "name": "support-fixed-nails-generate",
+  "description": "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is generated on a support, and Generate is disabled on a support that a String uses with an image that has anchored rules. Once generated, the set is read only. Nothing is saved.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
+    "FR-007: Square 50 is used by the Strings Portrait rectangle and Portrait circle with the photograph Portrait, which has no anchored rules, so Generate is enabled for a new set named Square fresh",
+    "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so Generate is disabled for a new set named Circle fresh (the reason is not read: its text is not in contracts/ui.md)",
+    "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
+    "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
+    "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel). expect_absent waits its whole timeout before it passes, so the step takes 10 s and the expect of the set name waits for the run",
+    "expect_file same-bytes: Generate changes the project in memory only"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-supports"},
+    {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+    {"invoke": "supports.edit-menu-item"},
+    {"go": "supports.tab-fixed-nails"},
+    {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+    {"set": "supports.fixed-set-name-box", "value": "Square fresh"},
+    {"set": "supports.fixed-area-combo", "value": "Circle"},
+    {"expect": "supports.fixed-area-combo", "value": "Circle"},
+    {"set": "supports.fixed-area-diameter-number", "value": 150},
+    {"set": "supports.fixed-fill-combo", "value": "Outline"},
+    {"set": "supports.fixed-count-number", "value": 12},
+    {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
+    {"expect_absent": "supports.fixed-generate-button", "timeout_ms": 10000},
+    {"expect": "supports.fixed-set-name-box", "value": "Square fresh", "timeout_ms": 60000},
+    {"expect_disabled": "supports.fixed-area-combo"},
+    {"expect_live": "supports.fixed-report-text", "setting": "polite"},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "supports.support2-actions-button", "timeout_ms": 10000},
+    {"invoke": "supports.edit-menu-item"},
+    {"go": "supports.tab-fixed-nails"},
+    {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+    {"set": "supports.fixed-set-name-box", "value": "Circle fresh"},
+    {"set": "supports.fixed-area-combo", "value": "Circle"},
+    {"expect_disabled": "supports.fixed-generate-button"},
+    {"expect_live": "supports.fixed-refusal-text", "setting": "assertive"},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

@@ -221,6 +221,45 @@ struct CornerPoint {
 std::vector<CornerPoint> keep_corners(const std::vector<CornerPoint> &corners, const std::vector<Nail> &ends,
                                       std::int64_t min_distance_um);
 
+// The values of a motif request: the motif object as JSON text and the sizes of the request. The
+// checks and the run take it, whoever reads it: the method motif of loomora_placement_run, or the
+// anchored rules of a String.
+struct MotifRequest {
+    MotifRequest()
+        : min_distance_mm(0.0), has_string_diameter(false), string_diameter_mm(0.0),
+          nail_diameter_mm(0.0), max_nails(0), photograph(false) {}
+    std::string motif_json;    // the "motif" object, compact, as parse_motif reads it
+    double min_distance_mm;    // the layout minimum distance, greater than 0, at most 1000 (V2)
+    bool has_string_diameter;  // string_diameter_mm is given, so V1 is checked
+    double string_diameter_mm; // the spool string diameter, greater than 0, at most 100 (V1)
+    double nail_diameter_mm;   // the nail diameter, greater than 0, at most 100
+    std::uint32_t
+        max_nails;   // the maximum number of nails (V3), from 1 to 100000, 0 when there is none
+    bool photograph; // the image is a photograph: refused with not_solid_shapes
+};
+
+// The checks of a motif request that need no nail, in the order of FR-020: the image is not a
+// photograph, the parameter checks of parse_motif, V1 when the spool string diameter is given, then
+// V2. Returns false with `refusal` set at the first check that fails. Returns true with `motif` set
+// to the parsed motif.
+bool check_motif_request(const MotifRequest &request, Motif &motif, Refusal &refusal);
+
+// The result of a motif run: the motif, its nails and edges, and the corner nails kept.
+struct MotifRun {
+    Motif motif;
+    MotifPlacement placement;
+    std::vector<CornerPoint> corners;
+};
+
+// Runs a motif request on an image of solid shapes, placed as one image (place_motif). The checks
+// of check_motif_request come first, then V4 (place_motif). `corners` are the candidate corner
+// nails of the image contours: keep_corners keeps those away from the nails of the pattern. Then V3
+// counts the nails and the corners together. Returns false with `refusal` set at the first failure,
+// and leaves `out` unchanged. An image with no outer ring is refused with no_solid_shape. Pure and
+// deterministic.
+bool run_motif(const MotifRequest &request, const SolidShape &image,
+               const std::vector<CornerPoint> &corners, MotifRun &out, Refusal &refusal);
+
 // ---- Parsing of the motif members (data-model.md section 2) ----
 
 // Parses the text of a motif object, such as {"pattern":"hatching","hatching":{"step_mm":5}}, and

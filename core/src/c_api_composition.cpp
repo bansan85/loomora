@@ -1,4 +1,4 @@
-// C API of the composition (spec 007, T028; contracts/c-api.md, section 1):
+// C API of the fit check of a fixed nail set (spec 007; contracts/c-api.md, section 1):
 // loomora_composition_fit_check, the containment of a layout's nails on the outline of its support,
 // shifted by the offset of the layout. A thin layer over composition/fit.cpp: the frame and the
 // layout are looked up here on the editor, the rule is in fit.cpp. A try / catch wraps the call, so
@@ -61,7 +61,7 @@ int32_t loomora_composition_fit_check(const loomora_editor *e, uint32_t frame, u
                                message_cap);
         const loomora::format::model::Frame &support = fit->second.frame;
         if (support.kind != loomora::format::model::kFrame2D)
-            return refuse_item("frame", "the support of a composition must be a 2D frame", field,
+            return refuse_item("frame", "the support of a fixed nail set must be a 2D frame", field,
                                field_cap, message, message_cap);
 
         const std::map<uint32_t, loomora::format::StagedLayout> &layouts = e->editor.layouts();

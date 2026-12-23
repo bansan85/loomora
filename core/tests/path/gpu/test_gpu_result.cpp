@@ -45,7 +45,7 @@ std::vector<std::uint8_t> gradient_rgba(std::uint32_t w, std::uint32_t h) {
     return px;
 }
 
-// The compute_path request on the reference project with the GPU engine on WARP
+// The path request on the reference project with the GPU engine on WARP
 // (contracts/c-api-path-gpu.md).
 std::string gpu_request_json(const fx::Ids &ids, unsigned line_count) {
     return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +

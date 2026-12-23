@@ -557,3 +557,28 @@ TEST_CASE("the shares follow the expected counts, so a denser contour gets more"
     REQUIRE(placement.contours[0].share == 1);
     REQUIRE(placement.contours[1].share == 3);
 }
+
+TEST_CASE("a cell with no placeable share has rho 0 at any density", "[placement][density]") {
+    // The right half of the image is uncovered: its pixels give no nail (spec 007, data-model
+    // geometry.crop). Its rho is 0 at 0, 20 and 100 %, and the placeable left half keeps a rho
+    // above 0.
+    Raster raster = make_raster(8, 2, 100);
+    raster.placeable.assign(16, 255);
+    for (std::size_t y = 0; y < 2; ++y)
+        for (std::size_t x = 4; x < 8; ++x)
+            raster.placeable[y * 8 + x] = 0;
+    for (double percent : {0.0, 20.0, 100.0}) {
+        INFO("density " << percent << " %");
+        const DensityField field = density_field(raster, percent);
+        REQUIRE(field.width == 8u);
+        REQUIRE(field.height == 2u);
+        for (std::uint32_t row = 0; row < field.height; ++row)
+            for (std::uint32_t column = 0; column < field.width; ++column) {
+                const double rho = field.rho[static_cast<std::size_t>(row) * field.width + column];
+                if (column < 4)
+                    CHECK(rho > 0.0);
+                else
+                    CHECK(rho == 0.0);
+            }
+    }
+}

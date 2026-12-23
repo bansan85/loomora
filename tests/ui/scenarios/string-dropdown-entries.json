@@ -1,0 +1,31 @@
+{
+  "name": "string-dropdown-entries",
+  "description": "FR-019 and FR-020 of spec 014: the dropdowns of the Data sub-tab offer the supports, the fixed nail sets of the chosen support and the images of the project. A change of support clears the fixed nail set, and the set is then chosen again. Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
+    "FR-019: the String Portrait circle takes Square 50 with its fixed nail set Nailing area 2 and the photograph Portrait",
+    "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty after the support change, and the set is chosen again after the change back to Square 50",
+    "the disabled entries of the Support and Image dropdowns (a support with fixed nails for a Shapes image) have no step that reads one entry, so they are not checked here (open point, T014)"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Portrait circle"},
+    {"expect": "string.name-box", "value": "Portrait circle", "timeout_ms": 10000},
+    {"expect": "string.fixed-set-combo", "value": "Nailing area 2"},
+    {"set": "string.support-combo", "value": "Circle 200"},
+    {"expect_disabled": "string.fixed-set-combo"},
+    {"set": "string.support-combo", "value": "Square 50"},
+    {"expect_enabled": "string.fixed-set-combo"},
+    {"set": "string.fixed-set-combo", "value": "Nailing area 1"},
+    {"expect": "string.fixed-set-combo", "value": "Nailing area 1"},
+    {"set": "string.image-combo", "value": "Portrait"},
+    {"expect": "string.image-combo", "value": "Portrait"},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

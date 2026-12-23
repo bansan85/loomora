@@ -88,7 +88,8 @@ TEST_CASE("path canvas: the window of an image has the frame's proportions, cent
     CHECK(win.w == 480u);
     CHECK(win.h == 480u);
 
-    // The crop of a free composition on that image, 306 by 458 pixels: the square of 306 pixels, centred vertically.
+    // The crop of a free String on that image, 306 by 458 pixels: the square of 306 pixels, centred
+    // vertically.
     win = lp::frame_window(306, 458, 200000, 200000);
     CHECK(win.x == 0u);
     CHECK(win.y == 76u);

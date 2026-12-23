@@ -80,7 +80,7 @@ std::string cut(const std::string &text, std::size_t max) {
     return text.size() <= max ? text : text.substr(0, max);
 }
 
-// The label of a nail of the layout, looked up once per nail (the reader's lookup reads the block
+// The label of a nail of the result, looked up once per nail (the reader's lookup reads the block
 // of nails that holds the identifier).
 class Labels {
   public:
@@ -90,23 +90,23 @@ class Labels {
         Label() : has(false) {}
     };
 
-    Labels(const ProjectReader &reader, std::uint32_t layout) : reader_(reader), layout_(layout) {}
+    Labels(const ProjectReader &reader, std::uint32_t result) : reader_(reader), result_(result) {}
 
     const Label &get(std::uint32_t nail) {
         const std::map<std::uint32_t, Label>::const_iterator found = cache_.find(nail);
         if (found != cache_.end())
             return found->second;
         Label label;
-        if (!reader_.read_nail_label(layout_, nail, label.text, label.has))
+        if (!reader_.read_result_nail_label(result_, nail, label.text, label.has))
             fail(LOOMORA_ERR_CORRUPT,
-                 "a step refers to nail " + number_of(nail) + ", which the layout does not have");
+                 "a step refers to nail " + number_of(nail) + ", which the result does not have");
         cache_[nail] = label;
         return cache_[nail];
     }
 
   private:
     const ProjectReader &reader_;
-    std::uint32_t layout_;
+    std::uint32_t result_;
     std::map<std::uint32_t, Label> cache_;
 };
 
@@ -153,7 +153,7 @@ void csv_row(std::string &out, std::uint64_t step, const SequenceStep &s, std::u
 void write_list(const ProjectReader &reader, const format::ResultRecord &record,
                 std::uint32_t result, bool csv, Output &out, const InstructionProgress &progress) {
     const std::uint64_t total = record.result.steps;
-    Labels labels(reader, record.result.layout);
+    Labels labels(reader, result);
     StepBlocks blocks(reader, result, total);
     std::vector<SequenceStep> block;
     std::string line;
@@ -330,8 +330,8 @@ void build_sheet(const ProjectReader &reader, const format::ResultRecord &record
     }
 
     format::model::NailTable nails;
-    reader.load_nails(record.result.layout, nails);
-    Labels labels(reader, record.result.layout);
+    reader.load_result_nails(result, nails);
+    Labels labels(reader, result);
 
     const std::string title =
         reader.manifest().title.empty() ? std::string("(untitled)") : reader.manifest().title;
@@ -344,7 +344,7 @@ void build_sheet(const ProjectReader &reader, const format::ResultRecord &record
             "Result: " + cut(record.result.name, kMaxResultChars) + ", created " +
                 record.result.created_at);
     text_at(first, kLeftMm, 45, 10,
-            "Steps (lines): " + number_of(record.result.steps) + ", nails in the layout: " +
+            "Steps (lines): " + number_of(record.result.steps) + ", nails in the result: " +
                 number_of(nails.size()) + ", nails with a pass: " + number_of(passes.size()));
     sheet.move_to(55);
 

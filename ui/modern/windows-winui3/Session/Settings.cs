@@ -203,7 +203,10 @@ internal sealed class Settings
             StoredThumbnailSelfTest.Run(failures);
             PreviewCopySelfTest.Run(failures);
             PathStringsSelfTest.Run(failures);
-            NailsPageSelfTest.Run(failures);
+            StringPageSelfTest.Run(failures);
+            ImagesPageSelfTest.Run(failures);
+            StringsSelfTest.Run(failures);
+            FixedNailsSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
         }
         catch (Exception exception)

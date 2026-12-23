@@ -1,0 +1,36 @@
+{
+  "name": "images-customisation",
+  "description": "US4 of spec 014, FR-011 and FR-012: the Customisation sub-tab of an image holds its orientation and tone groups. Rotate left reads -90 degrees, a tone change is shown, and Reset all edits restores the rotation and the tones to their defaults.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
+    "FR-011: Rotate left (images.rotate-left-button) gives a rotation of -90 degrees (images.rotation-slider)",
+    "FR-011: Reset all edits (images.reset-edits-button) restores the rotation and the brightness to 0",
+    "the Orientation and Tone groups are collapsed by default (contracts/ui.md section 3): each is opened by invoke on its section id before its controls are read",
+    "expect_file same-bytes: no edit is saved"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-images"},
+    {"invoke": "images.image2-actions-button", "timeout_ms": 10000},
+    {"invoke": "images.edit-menu-item"},
+    {"go": "images.tab-customisation"},
+    {"expect_enabled": "images.orientation-section", "timeout_ms": 10000},
+    {"invoke": "images.orientation-section"},
+    {"invoke": "images.rotate-left-button"},
+    {"expect": "images.rotation-slider", "value": -90},
+    {"invoke": "images.tone-section"},
+    {"set": "images.brightness-slider", "value": 20},
+    {"expect": "images.brightness-slider", "value": 20},
+    {"invoke": "images.reset-edits-button"},
+    {"expect": "images.rotation-slider", "value": 0},
+    {"expect": "images.brightness-slider", "value": 0},
+    {"go": "images.tab-source"},
+    {"expect_enabled": "images.edit-name-box"},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

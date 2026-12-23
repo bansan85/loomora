@@ -1,0 +1,30 @@
+{
+  "name": "positioning-nail-plan-fixed-set",
+  "description": "FR-036 of spec 014 and spec 013: the nail plan of a fixed nail set is exported as a PDF file from the Nail positioning page. The export is enabled for a set with nails. Nothing is saved: the file keeps its bytes.",
+  "assumptions": [
+    "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
+    "The plan is on the Nail positioning page: positioning.nail-plan-button opens its view, which holds positioning.plan-paper-combo (A4 by default) and positioning.export-plan-button",
+    "Nailing area 2 has 6 nails, so positioning.export-plan-button is enabled once the layout is chosen in nails-positioning-layout-combo",
+    "expect_file plan.pdf without a check passes when the file exists: the structure of the plan is not checked here",
+    "expect_file same-bytes at the end: the export changes nothing in the project"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-positioning"},
+    {"set": "nails-positioning-layout-combo", "value": "Nailing area 2", "timeout_ms": 10000},
+    {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
+    {"expect_enabled": "positioning.export-plan-button", "timeout_ms": 60000},
+    {"expect": "positioning.plan-paper-combo", "value": "A4"},
+    {"pick": "plan.pdf"},
+    {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
+    {"expect_file": "plan.pdf"},
+    {"expect_live": "positioning.export-plan-status-text", "setting": "polite"},
+    {"invoke": "positioning.plan-back-button", "timeout_ms": 10000},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

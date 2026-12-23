@@ -14,6 +14,16 @@
 namespace loomora {
 namespace placement {
 
+namespace {
+
+// The share of a grid cell that may hold a nail: 1 when the raster has no placeable mask, else the
+// mean of the shares of its pixels (raster.hpp).
+double placeable_share(const Raster &grid, std::size_t cell) {
+    return grid.placeable.empty() ? 1.0 : grid.placeable[cell] / 255.0;
+}
+
+} // namespace
+
 DensityField density_field(const Raster &image, double density_percent) {
     // The working grid of the image (the box rule of R7). An image of at most 1024 by 1024 is its
     // own grid, so the field of a grid is the field of the grid itself.
@@ -29,8 +39,9 @@ DensityField density_field(const Raster &image, double density_percent) {
     std::uint8_t lowest = 255;
     std::uint8_t highest = 0;
     for (std::size_t i = 0; i < grid.luma.size(); ++i) {
-        // rho = (1 - s) + s * d: exactly 1 at 0 %, the darkness d at 100 %.
-        const double rho = (1.0 - s) + s * darkness(grid.luma[i]);
+        // rho = (1 - s) + s * d: exactly 1 at 0 %, the darkness d at 100 %, times the placeable
+        // share of the cell.
+        const double rho = ((1.0 - s) + s * darkness(grid.luma[i])) * placeable_share(grid, i);
         field.rho[i] = rho;
         if (rho != 0.0)
             any_non_zero = true;
@@ -43,10 +54,11 @@ DensityField density_field(const Raster &image, double density_percent) {
     // and the nails are spread evenly.
     field.no_detail = lowest == highest;
 
-    // All-zero rule (R7): zero everywhere (a white image at 100 %) gives rho 1 on every cell.
+    // All-zero rule (R7): zero everywhere (a white image at 100 %) gives rho 1 on every placeable
+    // cell.
     if (!any_non_zero)
         for (std::size_t i = 0; i < field.rho.size(); ++i)
-            field.rho[i] = 1.0;
+            field.rho[i] = placeable_share(grid, i);
     return field;
 }
 

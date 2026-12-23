@@ -67,7 +67,7 @@ PointFormatter = Callable[[float, float, float], str]
 
 
 class Layer(Enum):
-    """A layer of the view. Its value names the file of the layer."""
+    """A layer of the view. Its value names the file of the layer, when the layer has one."""
 
     SUPPORT = "support"
     HEART = "image"
@@ -75,6 +75,9 @@ class Layer(Enum):
     STRINGS = "strings"
     SPOOL = "spool"
 
+
+# The nails layer has no picture of its own: the String tab shows the strings layer. It keeps its number.
+WRITTEN_LAYERS: Final = tuple(layer for layer in Layer if layer is not Layer.NAILS)
 
 LAYER_NAMES: Final = {
     Layer.SUPPORT: "Support",
@@ -516,7 +519,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Write the exploded 3D view of the Supports tab, one SVG per layer.")
     parser.add_argument("--numbers", action="store_true", help="write numbered copies of the layers")
     args = parser.parse_args()
-    for layer in Layer:
+    for layer in WRITTEN_LAYERS:
         file_name = f"overview-{layer.value}-numbered.svg" if args.numbers else f"overview-{layer.value}.svg"
         write_svg(file_name, build_svg(layer, numbers=args.numbers))
     write_svg("overview-plain.svg", build_svg(None))

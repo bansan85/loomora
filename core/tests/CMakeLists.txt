@@ -109,7 +109,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # an empty glob.
   file(GLOB LOOMORA_PLACEMENT_TESTS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/placement/test_*.cpp")
-  # The tests of the composition (spec 007) are every composition/test_*.cpp, picked up by glob
+  # The fit check tests of the Strings (spec 007, spec 014) are every composition/test_*.cpp, picked up by glob
   # (CONFIGURE_DEPENDS) like the placement tests: a new test file needs no edit here.
   file(GLOB LOOMORA_COMPOSITION_TESTS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/composition/test_*.cpp")
@@ -151,6 +151,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_fixed_math.cpp
     path/test_request.cpp
     path/test_admissibility.cpp
+    path/test_admissibility_on_demand.cpp
     path/test_lazy_equals_full.cpp
     path/test_greedy_vectors.cpp
     path/test_greedy_layers.cpp
@@ -162,6 +163,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_settings.cpp
     path/test_preview.cpp
     path/test_c_api_path.cpp
+    path/test_string_anchored.cpp
     path/test_path_nails_member.cpp
     path/test_path_size_nails.cpp
     path/test_result_round_trip.cpp
@@ -190,7 +192,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
                                                    "${LOOMORA_CATCH2_DIR}"
                                                    "${PROJECT_SOURCE_DIR}/core/src"
                                                    "${CMAKE_CURRENT_SOURCE_DIR}/path/gpu")
-  target_include_directories(loomora_tests SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
+  target_include_directories(loomora_tests SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}" "${LOOMORA_CLIPPER2_INC_DIR}")
   target_link_libraries(loomora_tests PRIVATE loomora loomora_zlib loomora_header_c89
                                               loomora_header_cpp98)
   set_target_properties(loomora_tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
@@ -263,6 +265,23 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT LOOMORA_TARGET_ANDROID AND NOT LOOMORA_TARGE
   endif()
 endif()
 # --- end of loomora_bench_placement -----------------------------------------------------------
+
+# --- loomora_bench_string_anchored: the anchored String benchmark (spec 014, research R11) ------------
+# Not part of the default build nor of ctest: build it by hand with
+# `cmake --build <dir> --target loomora_bench_string_anchored --config Release`, and time it in Release only.
+# Host only (the steady clock of the host), so the cross toolchains do not get it.
+if(NOT CMAKE_CROSSCOMPILING AND NOT LOOMORA_TARGET_ANDROID AND NOT LOOMORA_TARGET_WEB
+   AND NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WINXP64
+   AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  add_executable(loomora_bench_string_anchored EXCLUDE_FROM_ALL bench_string_anchored.cpp)
+  target_link_libraries(loomora_bench_string_anchored PRIVATE loomora)
+  set_target_properties(loomora_bench_string_anchored PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                                 CXX_EXTENSIONS OFF)
+  if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_compile_options(loomora_bench_string_anchored PRIVATE -Wall -Wextra -pedantic)
+  endif()
+endif()
+# --- end of loomora_bench_string_anchored -----------------------------------------------------------
 
 # --- loomora_bench_single_run: one Solid shapes and one Photograph singular-point run (spec 008, quickstart.md section 4) ---
 # Not part of the default build nor of ctest: build it by hand with

@@ -24,6 +24,8 @@ typedef struct loomora_report loomora_report;
 #define LOOMORA_KIND_IMAGE 3
 #define LOOMORA_KIND_SPOOL 4
 #define LOOMORA_KIND_RESULT 5
+#define LOOMORA_KIND_STRING                                                                        \
+    6 /* a String of compute.json (spec 014), only in dependents and reports */
 
 /* Negative error codes of the project API (the codes -1 to -4 of loomora.h also apply). */
 #define LOOMORA_ERR_IO -10                     /* read, write, flush, rename, disk full */
@@ -151,6 +153,12 @@ LOOMORA_API int64_t loomora_project_read_entry(const loomora_project *p, const c
 LOOMORA_API int64_t loomora_layout_nail_count(const loomora_project *p, uint32_t layout);
 LOOMORA_API int64_t loomora_layout_read_nails(const loomora_project *p, uint32_t layout,
                                               uint64_t first, size_t count, loomora_nail *out);
+/* The nails of a result (spec 014, contracts/c-api.md section 5): its stored nails for an anchored
+   run, else the nails of its layout. Same signatures and output as loomora_layout_nail_count and
+   loomora_layout_read_nails. */
+LOOMORA_API int64_t loomora_result_nail_count(const loomora_project *p, uint32_t result);
+LOOMORA_API int64_t loomora_result_read_nails(const loomora_project *p, uint32_t result,
+                                              uint64_t first, size_t count, loomora_nail *out);
 LOOMORA_API int64_t loomora_layout_nail_label(const loomora_project *p, uint32_t layout,
                                               uint32_t nail_id, uint8_t *buf, size_t cap);
 LOOMORA_API int64_t loomora_result_step_count(const loomora_project *p, uint32_t result);
@@ -199,9 +207,12 @@ LOOMORA_API void loomora_editor_close(loomora_editor *e);
 LOOMORA_API int32_t loomora_editor_add_spool(loomora_editor *e, const char *json, uint32_t *id);
 /* 2D frames only for now ("kind":"2d"): a 3D frame is refused with LOOMORA_ERR_INVALID_ITEM. */
 LOOMORA_API int32_t loomora_editor_add_frame(loomora_editor *e, const char *json, uint32_t *id);
-/* `json` holds the "name" and optionally "x_mm" and "y_mm" (the offset of the layout, 0 by default); "frame" and
-   "nail_count" come from the arguments. The "label" bit of loomora_nail.flags is ignored: labels are set with
-   loomora_editor_layout_set_label. */
+/* `json` holds the "name" and optionally "x_mm" and "y_mm" (the offset of the layout, 0 by
+   default); "frame" and "nail_count" come from the arguments. The "label" bit of loomora_nail.flags
+   is ignored: labels are set with loomora_editor_layout_set_label. A layout of a frame that a
+   String uses with an image that has anchored rules is refused with LOOMORA_ERR_INVALID_ITEM, and
+   nothing changes: the refusal has the code jobs.fixed_nails_blocked, and its message names those
+   Strings (spec 014, research R7). */
 LOOMORA_API int32_t loomora_editor_add_layout(loomora_editor *e, uint32_t frame, const char *json,
                                               const loomora_nail *nails, size_t count, uint32_t *id);
 LOOMORA_API int32_t loomora_editor_layout_set_label(loomora_editor *e, uint32_t layout, uint32_t nail_id,
@@ -218,8 +229,12 @@ LOOMORA_API int32_t loomora_editor_add_image(loomora_editor *e, const char *json
                                              const uint8_t *source, size_t source_len,
                                              const uint8_t *target_png, size_t target_len,
                                              const uint8_t *thumb_png, size_t thumb_len, uint32_t *id);
-/* `json` holds name, created_at, frame, layout, images, spools (the selection) and optionally
-   "levels"; "steps" comes from step_count. `settings_json_or_null` is a JSON object or NULL. */
+/* `json` holds name, created_at, frame, images, spools (the selection), exactly one of layout (the
+   layout the run used) and nails (an array in the form of a layout nails.json, stored as
+   results/<id>/nails.json for an anchored run), and optionally string (the snapshot of the String
+   the run named) and levels. A result with both or neither of layout and nails is refused with
+   LOOMORA_ERR_INVALID_ITEM. "steps" comes from step_count. `settings_json_or_null` is a JSON object
+   or NULL. */
 LOOMORA_API int32_t loomora_editor_add_result(loomora_editor *e, const char *json,
                                               const loomora_step *steps, size_t step_count,
                                               const uint8_t *thumb_png, size_t thumb_len,
@@ -288,28 +303,71 @@ LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *
    Never has dependents: no result is removed. */
 LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len);
 
-/* Validates and normalises the text of compute.json (the compute parameters; ADR 0025) against the items
-   of `e` (read only: nothing is staged, use loomora_editor_set_extension to store the result). `json` is a
-   NUL-terminated UTF-8 JSON object. Variable-size result: returns the length of the normalised JSON (compact,
-   members in their input order, unknown members kept) and writes it to buf only when cap is at least that length
-   (no NUL is written), or returns a negative LOOMORA_ERR_*. A frame, layout, image or spool id that names no item of
-   `e` is pruned: a layouts or images entry is removed, the whole compute_nails object is removed when one of its ids
-   is dangling, a frame, layout or image of compute_path is removed, and an entry of the spools of compute_path is
-   removed from the array (the others keep their order). Each pruning is a warning of *report (code "jobs.pruned",
-   with the item kind and id); the pruning is done by this call, not when the entry is stored, and
-   compute_path.start_nail is never pruned. Nothing is
-   clamped or repaired: a syntax error, a value that is not finite, of the wrong type, out of range or not in a
-   closed list, a missing required member, or a placement that does not match its edge, density or mesh object is
-   refused with LOOMORA_ERR_INVALID_ITEM, and the message of the error issue of *report names the field (for
-   example "compute_path.resolution"). The name of a composition (field compositions.<id>.name) is required, has at
-   most 256 characters, counted in Unicode code points (the unit of maxLength in compute.schema.json), and is valid
-   UTF-8. Two compositions of `json` with the same name are refused with LOOMORA_ERR_INVALID_ITEM, the code
-   "composition.duplicate_name" and the reason "a composition of the project already has this name". Only `json` is
-   compared: the caller passes the whole compute.json of the project, and a name used in another project file is
-   accepted. A NULL json or e, or a NULL buf with a sufficient cap, is LOOMORA_ERR_INVALID. *report (if not NULL)
-   is set on success and on a refusal. Free it with loomora_report_free. */
+/* Validates and normalises the text of compute.json (the compute parameters; ADR 0025, spec 014)
+   against the items of `e` (read only: nothing is staged, use loomora_editor_set_compute to store
+   the result). `json` is a NUL-terminated UTF-8 JSON object. Variable-size result: returns the
+   length of the normalised JSON (compact, members in their input order, unknown members kept, the
+   defaults of the page added, the rotation of an image normalised to [0, 360)) and writes it to buf
+   only when cap is at least that length (no NUL is written), or returns a negative LOOMORA_ERR_*.
+   An id of a layouts or images entry that names no item of `e` is pruned: the entry is removed, and
+   a spool of the spools of a String that names no spool is removed from its array (the others keep
+   their order). Each pruning is a warning of *report (code "jobs.pruned", with the item kind and
+   id), and the pruning is done by this call, not when the entry is stored. A String is never
+   pruned: a String that names a missing frame, layout or image, or that has no nail source, is kept
+   with the warning "jobs.string_incomplete". Nothing is clamped or repaired: a syntax error, a
+   value that is not finite, of the wrong type, out of range or not in a closed list, a missing
+   required member, a placement that does not match its object, or a start nail on a String with
+   anchored nails is refused with LOOMORA_ERR_INVALID_ITEM, and the message of the error issue of
+   *report names the field (for example "strings.1.compute.resolution"). The name of a String (field
+   strings.<id>.name) is required, has at most 256 characters, counted in Unicode code points, and
+   is valid UTF-8. Two Strings of `json` with the same name are refused with
+   LOOMORA_ERR_INVALID_ITEM, the code "string.duplicate_name" and the reason "a String of the
+   project already has this name". A String whose frame has fixed nails and whose image has anchored
+   rules is refused, code "string.nail_source_conflict". A fill that the image type does not allow
+   is refused, code "jobs.fill_not_allowed". Only `json` is compared: the caller passes the whole
+   compute.json of the project, and a name used in another project file is accepted. A NULL json or
+   e, or a NULL buf with a sufficient cap, is LOOMORA_ERR_INVALID. *report (if not NULL) is set on
+   success and on a refusal. Free it with loomora_report_free. */
 LOOMORA_API int64_t loomora_jobs_validate(const char *json, const loomora_editor *e, uint8_t *buf, size_t cap,
                                           loomora_report **report);
+/* The nail sources of the project for the dropdowns and the edits of the UI (spec 014, FR-007,
+   FR-014a, FR-020). compute_json: the compute.json text the UI holds (NUL-terminated). e: the
+   editor (frames, layouts, images). Writes a compact UTF-8 JSON object to buf when cap is large
+   enough, and returns its length in bytes, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM
+   when compute_json is not a JSON object). Pure: changes nothing. The object has "frames" (each
+   frame: "fixed", whether it has a layout, and "blocked_by", the Strings that use it with an image
+   that has anchored rules) and "images" (each image: "anchored", and "blocked_by", the Strings that
+   use it on a frame with fixed nails). Each "blocked_by" entry is {"string": <id>, "name": <name>},
+   in ascending id order. Thread-safety: as loomora_jobs_validate. */
+LOOMORA_API int64_t loomora_jobs_nail_sources(const char *compute_json, const loomora_editor *e,
+                                              uint8_t *buf, size_t cap);
+/* The default maximum length and line count of a String (spec 014, FR-024). string_json: the String
+   object of compute.json (its members frame, layout and spools), NUL-terminated, saved or not. e:
+   the editor (frames, layouts and their nails, spools). Writes the compact UTF-8 JSON
+   {"max_length_m": <number or null>, "line_count": <integer or null>} to buf when cap is large
+   enough, and returns its length in bytes, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM
+   when string_json is not a JSON object). max_length_m is the available length of the first spool
+   of the String, in metres. line_count is that length over the smaller side of the nails of the
+   layout that the String names, or else over the smaller side of the outline of its support,
+   rounded half away from zero, at least 1 and at most 100000. Each is null when its value cannot be
+   computed: no spool length, or a missing support or layout, or a side of 0. Thread-safety: as
+   loomora_jobs_validate. */
+LOOMORA_API int64_t loomora_jobs_string_defaults(const char *string_json, const loomora_editor *e,
+                                                 uint8_t *buf, size_t cap);
+/* Sets images.<image>.adjustments.type of the compute.json text to `type` (spec 014 FR-016),
+   creating the image record when absent. When images.<image>.anchored.placement is not allowed for
+   `type`, it becomes "edge" with the Edge defaults of the core, the object {"detector": "canny",
+   "low_threshold": 50, "high_threshold": 150}; the object of the previous placement is removed, and
+   max_nails, seed, min_distance_mm and nail_diameter_mm are kept. *report (if not NULL) is set on
+   every return. It holds the warning "jobs.fill_reset", with the message
+   "images.<id>.anchored.placement: <previous> is not allowed for <type>: <reason>", when the
+   placement was reset. Writes the new compact text to buf when cap is large enough, and returns its
+   length, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM when compute_json is not a JSON
+   object or `type` is not an image type). The caller validates the text with loomora_jobs_validate
+   before storing it. Free *report with loomora_report_free. */
+LOOMORA_API int64_t loomora_jobs_set_image_type(const char *compute_json, uint32_t image,
+                                                const char *type, uint8_t *buf, size_t cap,
+                                                loomora_report **report);
 
 /* Replace = same identifier, new content. A change of a field results depend on (the "Which changes count"
    table of the data model) removes the dependent results, in the same call, only when confirm_dependents is
@@ -337,27 +395,29 @@ LOOMORA_API int32_t loomora_editor_replace_image(loomora_editor *e, uint32_t ima
 /* The thumbnail of an image or of a result (kind LOOMORA_KIND_IMAGE or LOOMORA_KIND_RESULT): never has dependents. */
 LOOMORA_API int32_t loomora_editor_replace_thumbnail(loomora_editor *e, int32_t kind, uint32_t id,
                                                      const uint8_t *png, size_t len);
-/* Removes an item and what depends on it (a frame: its layouts and their results; a layout, an image or a
-   spool: the results that use it; a result: nothing else). An identifier removed is never reused. */
+/* Removes an item and what depends on it, after the confirmation of confirm_dependents (spec 014,
+   FR-044). A frame: its layouts, the Strings that use it and the results computed on it. A layout:
+   the Strings that name it and the results computed with it. An image: the Strings that use it and
+   the results computed with it. A spool: the results that use it. A result: nothing else. The
+   Strings are removed from compute.json in the same call. Without confirm_dependents, a removal
+   that has dependents is refused with LOOMORA_ERR_HAS_DEPENDENTS and nothing changes
+   (loomora_editor_dependents lists them). An identifier removed is never reused. */
 LOOMORA_API int32_t loomora_editor_remove_item(loomora_editor *e, int32_t kind, uint32_t id,
                                                int32_t confirm_dependents);
-/* loomora_editor_remove_item with a report of the refusal (spec 011, FR-016). The removal and its
-   codes are those of loomora_editor_remove_item. A layout removed directly or with its frame is
-   refused with LOOMORA_ERR_INVALID_ITEM, and nothing changes, while a composition of compute.json
-   uses it. The report then holds one error issue: code "jobs.nailing_area_in_use", entry
-   "compute.json", item_kind LOOMORA_KIND_LAYOUT, item_id the layout, and the message layout <id> is
-   used by compositions "<name>" (id <id>), ... The compositions are named in ascending id order. A
-   name is the "name" member of the composition, copied as stored and without escaping. A
-   composition without a name is named "". Any other failure holds its cause as an error issue with
-   code "edit.remove_failed", except an out-of-memory failure, which may leave the report empty. A
-   successful call leaves the report empty. A NULL e gives LOOMORA_ERR_INVALID. report may be NULL.
-   Otherwise *report is set on every return to a report that loomora_report_free frees, or to NULL
-   when the report cannot be allocated (the code is still returned). */
+/* loomora_editor_remove_item with a report of the failure (spec 011, FR-016). The removal, its
+   cascade to the Strings and its codes are those of loomora_editor_remove_item. A removal that has
+   dependents and no confirm_dependents is refused with LOOMORA_ERR_HAS_DEPENDENTS, and nothing
+   changes. Any other failure holds its cause as an error issue with code "edit.remove_failed",
+   except an out-of-memory failure, which may leave the report empty. A successful call leaves the
+   report empty. A NULL e gives LOOMORA_ERR_INVALID. report may be NULL. Otherwise *report is set on
+   every return to a report that loomora_report_free frees, or to NULL when the report cannot be
+   allocated (the code is still returned). */
 LOOMORA_API int32_t loomora_editor_remove_item_report(loomora_editor *e, int32_t kind, uint32_t id,
                                                       int32_t confirm_dependents, loomora_report **report);
-/* What `operation` on an item would remove: pairs (kind, id) of layouts, then results, written to
-   pairs[0 .. 2n) only when cap_pairs >= n. Returns n, or a negative error (LOOMORA_ERR_NOT_FOUND for an
-   unknown item, LOOMORA_ERR_INVALID for an unknown operation). */
+/* What `operation` on an item would remove: pairs (kind, id) of layouts, then Strings
+   (LOOMORA_KIND_STRING), then results, written to pairs[0 .. 2n) only when cap_pairs >= n. Returns
+   n, or a negative error (LOOMORA_ERR_NOT_FOUND for an unknown item, LOOMORA_ERR_INVALID for an
+   unknown operation). */
 LOOMORA_API int64_t loomora_editor_dependents(const loomora_editor *e, int32_t kind, uint32_t id,
                                               int32_t operation, uint32_t *pairs, size_t cap_pairs);
 /* The display order of a kind: `ids` is a permutation of the identifiers of the kind. */

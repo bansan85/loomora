@@ -35,7 +35,7 @@
       {
         "case": "text-spaces",
         "file": "images/  padded  text  .jpg",
-        "name": "  padded  text  "
+        "name": "padded  text"
       }
     ],
     "skipped": {
@@ -70,7 +70,7 @@
         "height_px": 32
       },
       {
-        "name": "  padded  text  ",
+        "name": "padded  text",
         "width_px": 16,
         "height_px": 32
       }
@@ -320,7 +320,18 @@
       7,
       8,
       9,
-      10
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
     ],
     "rows": [
       {
@@ -406,6 +417,83 @@
         "steps": 3,
         "spools": 1,
         "three_d": true
+      },
+      {
+        "id": 11,
+        "name": "Result anchored-typical",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 12,
+        "name": "Result anchored-min",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 13,
+        "name": "Result anchored-density-min",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 14,
+        "name": "Result anchored-density-max",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 15,
+        "name": "Result anchored-edge-min",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 16,
+        "name": "Result anchored-edge-optional",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 17,
+        "name": "Result anchored-edge-typical",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 18,
+        "name": "Result anchored-max",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 19,
+        "name": "Result anchored-mesh-typical",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 20,
+        "name": "Result anchored-mesh-max",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 21,
+        "name": "Result anchored-motif",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
       }
     ],
     "renamed": [
@@ -498,7 +586,7 @@
     }
   },
   "blocked": {
-    "jobs": "every field of compute.json (layouts, images and their adjustments, compute_nails, compute_path, network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)",
+    "jobs": "every field of compute.json (layouts, images and their adjustments, strings and their compute members, network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)",
     "compute-nails": "Compute nails: the pages are not built (T083, T086, T087)",
     "compute-path": "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)",
     "network": "Network: its only project field is network.mode of compute.json; the remote controls are disabled (scenario disabled-features)"
@@ -1044,6 +1132,198 @@
       "class": "unreachable",
       "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
+    "result.string": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.id": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.name": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.zoom": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.pan": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.pan.x": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.pan.y": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.crop": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.crop.left": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.crop.top": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.crop.width": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.placement.crop.height": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.geometry": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.geometry.rotation": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.geometry.flip_horizontal": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.geometry.flip_vertical": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.brightness": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.contrast": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.gamma": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.blur": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.threshold": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.grayscale": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.invert": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.invert_mode": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.type": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.adjustments.mode": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.placement": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.max_nails": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.seed": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.min_distance_mm": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.nail_diameter_mm": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.edge": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.edge.detector": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.edge.low_threshold": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.edge.high_threshold": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.edge.black_white_threshold": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.density": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.density.method": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.density.percent": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.mesh": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.mesh.method": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.mesh.grid_spacing_mm": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.string.anchored.motif": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.nails": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.nails.entry": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
     "result.images": {
       "class": "unreachable",
       "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
@@ -1268,213 +1548,281 @@
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails": {
+    "jobs.images.*.geometry": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.frame": {
+    "jobs.images.*.geometry.rotation": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.layout": {
+    "jobs.images.*.geometry.flip_horizontal": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.image": {
+    "jobs.images.*.geometry.flip_vertical": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.placement": {
+    "jobs.images.*.anchored": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.computed_name": {
+    "jobs.images.*.anchored.placement": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.count": {
+    "jobs.images.*.anchored.max_nails": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.seed": {
+    "jobs.images.*.anchored.seed": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.edge": {
+    "jobs.images.*.anchored.min_distance_mm": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.edge.detector": {
+    "jobs.images.*.anchored.nail_diameter_mm": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.edge.low_threshold": {
+    "jobs.images.*.anchored.edge": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.edge.high_threshold": {
+    "jobs.images.*.anchored.edge.detector": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.edge.black_white_threshold": {
+    "jobs.images.*.anchored.edge.low_threshold": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.density": {
+    "jobs.images.*.anchored.edge.high_threshold": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.density.method": {
+    "jobs.images.*.anchored.edge.black_white_threshold": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.density.percent": {
+    "jobs.images.*.anchored.density": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.mesh": {
+    "jobs.images.*.anchored.density.method": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.mesh.method": {
+    "jobs.images.*.anchored.density.percent": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.mesh.grid_spacing_mm": {
+    "jobs.images.*.anchored.mesh": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path": {
+    "jobs.images.*.anchored.mesh.method": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.mode": {
+    "jobs.images.*.anchored.mesh.grid_spacing_mm": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.algorithm": {
+    "jobs.images.*.anchored.motif": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.fill_pattern": {
+    "jobs.next_string_id": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.hatching": {
+    "jobs.strings": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.hatching.angle_deg": {
+    "jobs.strings.*": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.hatching.step_mm": {
+    "jobs.strings.*.name": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.polygonal_patterns": {
+    "jobs.strings.*.frame": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.polygonal_patterns.shape": {
+    "jobs.strings.*.layout": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.polygonal_patterns.cell_size_mm": {
+    "jobs.strings.*.image": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.least_squares": {
+    "jobs.strings.*.spools": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.least_squares.regularisation_lambda": {
+    "jobs.strings.*.spools[]": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.least_squares.non_negative": {
+    "jobs.strings.*.placement": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.metaheuristic": {
+    "jobs.strings.*.placement.zoom": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.metaheuristic.variant": {
+    "jobs.strings.*.placement.pan": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.metaheuristic.iterations": {
+    "jobs.strings.*.placement.pan.x": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.max_length_m": {
+    "jobs.strings.*.placement.pan.y": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.error_threshold_pct": {
+    "jobs.strings.*.placement.crop": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.start_nail": {
+    "jobs.strings.*.placement.crop.left": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.line_count": {
+    "jobs.strings.*.placement.crop.top": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.string_diameter_mm": {
+    "jobs.strings.*.placement.crop.width": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.contrast": {
+    "jobs.strings.*.placement.crop.height": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.resolution": {
+    "jobs.strings.*.compute": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_path.engine": {
+    "jobs.strings.*.compute.mode": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.strategy": {
+    "jobs.strings.*.compute.algorithm": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.seed": {
+    "jobs.strings.*.compute.fill_pattern": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.compare_strategies": {
+    "jobs.strings.*.compute.hatching": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.frame": {
+    "jobs.strings.*.compute.hatching.angle_deg": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.layout": {
+    "jobs.strings.*.compute.hatching.step_mm": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.image": {
+    "jobs.strings.*.compute.polygonal_patterns": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.spools": {
+    "jobs.strings.*.compute.polygonal_patterns.shape": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.spools[]": {
+    "jobs.strings.*.compute.polygonal_patterns.cell_size_mm": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.result_name": {
+    "jobs.strings.*.compute.least_squares": {
       "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.least_squares.regularisation_lambda": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.least_squares.non_negative": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.metaheuristic": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.metaheuristic.variant": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.metaheuristic.iterations": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.max_length_m": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.error_threshold_pct": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.start_nail": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.line_count": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.string_diameter_mm": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.contrast": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.resolution": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.engine": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.strategy": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.seed": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.compare_strategies": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.strings.*.compute.result_name": {
+      "class": "blocked",
+      "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     }
   }
 }

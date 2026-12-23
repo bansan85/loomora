@@ -681,7 +681,7 @@ std::vector<std::uint8_t> reference_target() {
     return px;
 }
 
-// The compute_path request of the reference project for one engine. The GPU request names the
+// The path request of the reference project for one engine. The GPU request names the
 // software adapter (WARP), so the battery runs on a machine without a graphics card.
 std::string reference_request(const fx::Ids &ids, const char *engine) {
     const std::string adapter = std::string(engine) == "gpu" ? ",\"gpu_adapter\":\"software\"" : "";

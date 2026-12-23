@@ -6,7 +6,8 @@ Usage:
   python tools/gen_ui_scenarios.py --check               fail when a committed scenario differs from the
                                                          generated one, when a scenario names a fixture
                                                          that the corpus or refgen no longer produces, or
-                                                         when the committed composition differs from its source
+                                                         when the committed copy of composition/heart.loomora
+                                                         differs from its source
   python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE] [--path-fixture EXE]
                                                          write the fixtures into DIR (default
                                                          tests/ui/fixtures, git ignores them except the committed
@@ -23,9 +24,9 @@ Usage:
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (nails-project.loomora, see nails_project_bytes; refgen/basic.loomora gets the
-                         composition Test, see add_basic_composition), path/ (path-unsaved.loomora, see
+                         String Test, see add_basic_string), path/ (path-unsaved.loomora, see
                          path_unsaved_bytes, path-gpu-refused.loomora, see path_project_bytes, solid-vector.loomora, see vector_project_bytes), and with --path-fixture, the
-                         path-reference.loomora of spec 006, with the composition Test (the outputs of the host
+                         path-reference.loomora of spec 006, with the String Test (the outputs of the host
                          program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
                          scenario)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
@@ -58,8 +59,8 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-The nails scenarios (nails-*.json, spec 012, NAILS_SCENARIOS), the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) and the compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
-reference of the time rule of the Compute path page (seconds with one decimal below one minute, else minutes and seconds):
+The Support, Images and String scenarios (spec 014, NAILS_SCENARIOS), the String Run, Parameters and Data scenarios (string-*.json, spec 014, STRING_SCENARIOS and STRING_ENGINE_SCENARIOS) and the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) are written by the same command. engine_time_text is the
+reference of the time rule of the engine line (seconds with one decimal below one minute, else minutes and seconds, spec 009):
 the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
 
 Standard library only. Nothing generated is committed except the scenario files.
@@ -96,9 +97,6 @@ CURRENT_TITLE = "Reference"
 # The fixtures of errors/ (open-errors.json): both are the basic reference; the
 # first is locked by the scenario, the second gets the read-only attribute at generation time.
 ERROR_FIXTURES = ("errors/locked.loomora", "errors/readonly.loomora")
-# The folder that the save of nails-nailing-area-plan-pdf targets. The runner creates it in the work directory with the creation
-# of files denied for the test account (deny_write_folders of the scenario, UiTestFiles.DenyWriteFolders).
-DENY_WRITE_FOLDERS = ("errors/readonly-folder",)
 
 # The fixtures of matrix/ (export-profiles.json): the files of tools/gen_field_matrix.py --build.
 MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
@@ -122,57 +120,59 @@ WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
 LONG_RESULT = "Long result"
 LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few steps beyond 1,200
 
-# The fixture of nails/ (the nails-* scenarios, spec 012): written by nails_project_bytes(), checked by check_nails_project().
+# The fixture of nails/ (the Support, Images and String scenarios, spec 014): written by nails_project_bytes(), checked by
+# check_nails_project().
 NAILS_FIXTURES = ("nails/nails-project.loomora",)
 NAILS_PATH = NAILS_FIXTURES[0]
 NAILS_TITLE = "Nails project"
 NAILS_SUPPORT_A = "Square 50"           # frame 1: a 2D square of NAILS_SUPPORT_MM, with the two stored nailing areas
 NAILS_SUPPORT_B = "Circle 200"          # frame 2: a 2D circle of CIRCLE_DIAMETER_MM, with no stored nailing area
 NAILS_SUPPORT_MM = 50
-NAILS_NAILING_AREA_RECT = "Nailing area 1"              # layout 1 of frame 1: the four corners of a 20 x 10 mm rectangle, used by 2 compositions
-NAILS_NAILING_AREA_CIRCLE = "Nailing area 2"            # layout 2 of frame 1: NAILS_CIRCLE_NAILS nails on a circle, used by 1 composition
+NAILS_NAILING_AREA_RECT = "Nailing area 1"              # layout 1 of frame 1: the four corners of a 20 x 10 mm rectangle, used by 1 String
+NAILS_NAILING_AREA_CIRCLE = "Nailing area 2"            # layout 2 of frame 1: NAILS_CIRCLE_NAILS nails on a circle, used by 1 String
 NAILS_RECT_NAILS_MM = ((-10, -5), (10, -5), (10, 5), (-10, 5))
 NAILS_CIRCLE_NAILS = 6
 NAILS_CIRCLE_RADIUS_MM = 12
 NAILS_MIN_DISTANCE_MM = 5               # the layout settings of compute.json, the same for both nailing areas
 NAILS_NAIL_DIAMETER_MM = 2
+NAILS_RECT_AREA_MM = (20 + 2 * NAILS_NAIL_DIAMETER_MM, 10 + 2 * NAILS_NAIL_DIAMETER_MM)  # Nailing area 1: nails' extent plus a margin
+NAILS_CIRCLE_AREA_MM = 2 * NAILS_CIRCLE_RADIUS_MM + 2 * NAILS_NAIL_DIAMETER_MM            # Nailing area 2: the circle plus a margin
 NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
-NAILS_IMAGE_PX = 32                   # both images are grey squares of this size
+NAILS_IMAGE_PX = 32                   # both images are squares of this size: a grey gradient, and a black centred square (Shapes)
 NAILS_IMAGE_TYPES = {1: "photograph", 2: "solid_shapes"}
-# The compositions of compute.json, as (name, frame, layout, image).
-NAILS_COMPOSITIONS = (("Portrait rectangle", 1, 1, 1), ("Shapes rectangle", 1, 1, 2), ("Portrait circle", 1, 2, 1))
-# The accessible names of the dropdown entries that the scenarios choose (contracts/nails-page.md, section 4).
-NAILS_NEW_NAILING_AREA = "New nailing area"
-NAILS_NAILING_AREA_1_ENTRY = "Nailing area 1, used by 2 compositions"
-NAILS_NAILING_AREA_2_ENTRY = "Nailing area 2, used by 1 composition"
-NAILS_NO_IMAGE = "No image"
-NAILS_IMAGE_ENTRY = "Portrait, Photograph"
-NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
-# The shape a new nailing area takes by default: the Nailing area dropdown shows it while the nailing area is new (NailsPage.ShowNailingAreaBoxes).
-NAILS_NEW_NAILING_AREA_SHAPE = "Rectangle"
+# The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set.
+NAILS_STRINGS = (("Portrait rectangle", 1, 1, 1), ("Portrait circle", 1, 2, 1), ("Shapes on circle", 2, None, 2))
+# The anchored rules of the solid-shapes image 2 (contracts/compute-json.md, section 1).
+NAILS_ANCHORED = OrderedDict([("placement", "edge"), ("max_nails", 300), ("seed", "0123456789abcdef"),
+                              ("min_distance_mm", 5), ("nail_diameter_mm", 2),
+                              ("edge", OrderedDict([("detector", "canny"), ("low_threshold", 50), ("high_threshold", 150)]))])
+# The one spool of the nails project, chosen by every String.
+NAILS_SPOOL = OrderedDict([("id", 1), ("name", "Spool 1"), ("color", "#336699"), ("opacity", 0.5), ("diameter_mm", 0.3),
+                           ("available_length_mm", 200000)])
+NAILS_SOLID_ENTRY = "Shapes"
 
 # The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
 
-# The composition of refgen/basic.loomora, used by the scenarios that open that reference.
-# loomora_refgen writes no composition, so add_basic_composition adds compute.json with it: complete,
+# The String of refgen/basic.loomora, used by the scenarios that open that reference.
+# loomora_refgen writes no String, so add_basic_string adds compute.json with it: complete,
 # on the support 1 (Square 50), the layout 1 (Circle 200) and the image 1 (Portrait) of the project.
-BASIC_COMPOSITION = "Test"
+BASIC_STRING = "Test"
 REFGEN_BASIC = "refgen/basic.loomora"
-# The image type of the Portrait, saved with the composition (images.1.adjustments.type, as the application saves it at
+# The image type of the Portrait, saved with the String (images.1.adjustments.type, as the application saves it at
 # import): a photograph, which the Images page shows before the size (ImagesPage.Summary, TypeText).
 BASIC_IMAGE_TYPE = "photograph"
 BASIC_IMAGE_TEXT = "Photograph"
 
 
-# The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
+# The fixture of string-run-save-stop.json (spec 006 T045): written by the host program loomora_path_fixture, given with
 # --path-fixture (built by CMake on the host: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
 # that a scenario that lists it passes --check.
 PATH_FIXTURES = ("path-reference.loomora",)
 
-# The fixture of compute-path-unsaved.json (Compute path page): written by path_unsaved_bytes() into path/, checked by
-# check_path_unsaved(). Its compute.json holds the image type only (ADR 0025), no composition and no compute_path: the path must read what the editor holds.
+# The fixture of string-run-unsaved.json (String tab): written by path_unsaved_bytes() into path/, checked by
+# check_path_unsaved(). Its compute.json holds the image type only (ADR 0025), no String: the run must read what the editor holds.
 PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
 
@@ -183,14 +183,17 @@ WARNED_SPOOLS_FIXTURES = ("save/spools-over-threshold.loomora",)
 WARN_ITEMS_PER_KIND = 1000
 SPOOLS_OVER_THRESHOLD = WARN_ITEMS_PER_KIND + 1
 
-# The engine scenarios of spec 009 (compute-engine-*.json). The first three open ENGINE_FIXTURE (the project of
-# compute-path). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU refuses on every adapter: written by
-# path_project_bytes(ENGINE_REFUSED_SPEC), checked by check_engine_refused().
+# The String of the path projects that the scenarios open (path_project_bytes, path_compute): the one the fixtures hold.
+PATH_STRING = "Test"
+# The engine scenarios of spec 009, on the String tab (string-engine-*.json). The first three open ENGINE_FIXTURE (the
+# project of path-reference, with the String PATH_STRING). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU
+# refuses on every adapter: written by path_project_bytes(ENGINE_REFUSED_SPEC), checked by check_engine_refused().
 ENGINE_FIXTURE = PATH_FIXTURES[0]
 ENGINE_REFUSED_FIXTURE = "path/path-gpu-refused.loomora"
 ENGINE_FIXTURES = (ENGINE_REFUSED_FIXTURE,)
+# The fixture of string-run-vector.json: a solid-shapes image, the String PATH_STRING and one spool (vector_project_bytes).
 VECTOR_FIXTURES = ("path/solid-vector.loomora",)
-# Edge values of the time rule of the Compute path page: elapsed_ms, then the text the rule gives.
+# Edge values of the time rule of the engine line (spec 009): elapsed_ms, then the text the rule gives.
 ENGINE_TIME_CASES = ((0, "0.0 s"), (59940, "59.9 s"), (59999, "59.9 s"), (60000, "1 min 0 s"),
                      (61500, "1 min 1 s"), (3600000, "60 min 0 s"))
 PATH_SUPPORT = "Circle 200"            # the support the scenario selects: the circle of CIRCLE_DIAMETER_MM
@@ -206,7 +209,7 @@ PATH_IMAGE_PX = 32
 PERF_FIXTURES = (("large/large-project.loomora", "large"), ("usual/usual-project.loomora", "usual"))
 
 # The fixture of composition/ is committed, not written here (tests/ui/fixtures/.gitignore keeps it). It copies the
-# input of tools/gen_composition_placements.py and must stay identical to it.
+# input of tools/gen_string_placements.py and must stay identical to it.
 COMMITTED_FIXTURE = "composition/heart.loomora"
 COMMITTED_SOURCE = os.path.join(ROOT, "tests", "placement", "composition", "heart.loomora")
 
@@ -222,7 +225,7 @@ _MULTI_LAYOUTS = ["Circle 200", "Heart 190", "Ring 100", "Ring 50", "Top ring"]
 _MULTI_IMAGES = ["Portrait", "Landscape", "Color", "Square"]
 _MULTI_RESULTS = [("Heart", False), ("Circle", False), ("Ring", False), ("Cube", True), ("Circle again", False)]
 # The side in pixels of the Portrait of the references that have one (core/tests/refgen.cpp, kPortraitSide): a
-# composition crops at least 16 px of its image. The other images of the references keep 8 x 8 px.
+# String crops at least 16 px of its image. The other images of the references keep 8 x 8 px.
 REFGEN_SIZE = 64
 _PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
@@ -977,7 +980,7 @@ def long_result_bytes():
     doc["settings"] = OrderedDict([("entry", "results/%d/settings.json" % rid), ("size", len(gfm.canon(settings)))])
     model.results = [dict(case="long", id=rid, doc=doc, seq=gfm.sequence_bin(records, False),
                           thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
-                          settings=settings)]
+                          settings=settings, nails=None)]
     model.frames, model.images = [frame], [image]
     model.spools, model.spool_cases = [spool], ["typical"]
     model.unknown = OrderedDict()
@@ -1015,24 +1018,11 @@ def check_workshop(data):
     return named[0]
 
 
-# ---- compositions of compute.json (nails and path projects) -----------------------------------------------------
-def composition(name, frame, layout, image):
-    """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, at the
-    centre of the support, the image passed as `image`, as it is (no rotation, no crop, the whole image)."""
-    return OrderedDict([("name", name), ("frame", frame), ("layout", layout),
-                        ("offset", OrderedDict([("x", 0.0), ("y", 0.0)])), ("image", image),
-                        ("geometry", OrderedDict([("rotation", 0.0), ("flip_horizontal", False), ("flip_vertical", False),
-                                                  ("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
-                                                  ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0),
-                                                                        ("height", 1.0)]))])),
-                        ("adjustments", OrderedDict([("brightness", 0), ("contrast", 0), ("gamma", 1.0), ("blur", 0),
-                                                     ("grayscale", True), ("invert", False), ("invert_mode", "auto")]))])
-
-
-def add_basic_composition(data):
-    """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the composition BASIC_COMPOSITION on the
-    support 1, the layout 1 and the image 1 of the project, the whole image. loomora_refgen writes
-    no composition (its host program is not changed for it), so the entry is added to the archive here, and the manifest
+# ---- Strings of compute.json (nails, path and vector projects) -------------------------------------------------
+def add_basic_string(data):
+    """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the String BASIC_STRING on the
+    support 1, the layout 1 and the image 1 of the project, placed whole (string_record). loomora_refgen writes
+    no String (its host program is not changed for it), so the entry is added to the archive here, and the manifest
     lists it with its size and SHA-256, as the entries of gen_field_matrix.assemble do. Returns the new bytes."""
     import gen_field_matrix as gfm
     src = zipfile.ZipFile(io.BytesIO(data))
@@ -1041,8 +1031,8 @@ def add_basic_composition(data):
         raise Fail("%s already holds a compute.json" % REFGEN_BASIC)
     # The image type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
     # point placement requires it (spec 008, FR-002; params.cpp).
-    jobs = OrderedDict([("version", 1), ("next_composition_id", 2),
-                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1))])),
+    jobs = OrderedDict([("version", 1), ("next_string_id", 2),
+                        ("strings", OrderedDict([("1", basic_string())])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
@@ -1055,9 +1045,9 @@ def add_basic_composition(data):
     return buf.getvalue()
 
 
-def check_basic_composition(data):
+def check_basic_string(data):
     """refgen/basic.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest's entries (size
-    and SHA-256 of each), and the composition BASIC_COMPOSITION of compute.json with its complete geometry. It is complete
+    and SHA-256 of each), and the String BASIC_STRING of compute.json with its complete placement. It is complete
     when its support, its layout and its image are in the project (frames/1, frames/1/layouts/1, images/1)."""
     label = REFGEN_BASIC
     basic = REFGEN["basic"]
@@ -1079,7 +1069,7 @@ def check_basic_composition(data):
                 raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
         for part in ("frames/1/frame.json", "frames/1/layouts/1/layout.json", "images/1/image.json"):
             if part not in names:
-                raise Fail("%s: %s is missing, so the composition would be incomplete" % (label, part))
+                raise Fail("%s: %s is missing, so the String would be incomplete" % (label, part))
         if j("frames/1/frame.json")["name"] != frame_name or j("frames/1/layouts/1/layout.json")["name"] != layout_name:
             raise Fail("%s: the support or the layout is not %r and %r" % (label, frame_name, layout_name))
         image = j("images/1/image.json")
@@ -1087,19 +1077,14 @@ def check_basic_composition(data):
             raise Fail("%s: the image is %r of %r x %r px, expected %r of %d x %d px" % (
                 label, image["name"], image["width_px"], image["height_px"], image_name, REFGEN_SIZE, REFGEN_SIZE))
         jobs = j("compute.json")
-        if jobs.get("version") != 1 or jobs.get("next_composition_id") != 2:
-            raise Fail("%s: compute.json has the version %r and next_composition_id %r" % (label, jobs.get("version"),
-                                                                                       jobs.get("next_composition_id")))
-        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
-        if found != {"1": (BASIC_COMPOSITION, 1, 1, 1)}:
-            raise Fail("%s: the compositions are %r" % (label, found))
-        want = {"name": BASIC_COMPOSITION, "frame": 1, "layout": 1, "image": 1, "offset": {"x": 0, "y": 0},
-                "geometry": {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
-                             "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1}},
-                "adjustments": {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True,
-                                "invert": False, "invert_mode": "auto"}}
-        if jobs["compositions"]["1"] != want:
-            raise Fail("%s: the composition %s is not the default one: %r" % (label, BASIC_COMPOSITION, jobs["compositions"]["1"]))
+        if jobs.get("version") != 1 or jobs.get("next_string_id") != 2:
+            raise Fail("%s: compute.json has the version %r and next_string_id %r" % (label, jobs.get("version"),
+                                                                                 jobs.get("next_string_id")))
+        found = {k: (s["name"], s["frame"], s["layout"], s["image"]) for k, s in jobs["strings"].items()}
+        if found != {"1": (BASIC_STRING, 1, 1, 1)}:
+            raise Fail("%s: the Strings are %r" % (label, found))
+        if jobs["strings"]["1"] != basic_string():
+            raise Fail("%s: the String %s is not the default one: %r" % (label, BASIC_STRING, jobs["strings"]["1"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
 
@@ -1110,16 +1095,20 @@ def nails_circle_points():
              NAILS_CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / NAILS_CIRCLE_NAILS)) for k in range(NAILS_CIRCLE_NAILS)]
 
 
-def nails_image(k, name):
-    """Image k of the nails project: a grey square PNG of NAILS_IMAGE_PX px, with its image.json, source and thumbnail."""
+def nails_image(k, name, black=False):
+    """Image k of the nails project: a square PNG of NAILS_IMAGE_PX px, with its image.json, source, target and thumbnail. The
+    target is the upright image the application writes: the same pixels here, as the image has no adjustment. It is a grey
+    gradient, or with black, a black square of half the side on white, whose edges the Edge fill finds (Shapes)."""
     import gen_field_matrix as gfm
     side = NAILS_IMAGE_PX
-    png = gfm.png_bytes(side, side, 1)
+    png = vector_png(side, side // 2) if black else gfm.png_bytes(side, side, 1)
     gen = {"format": "png", "width": side, "height": side, "channels": 1}
-    return dict(case="nails", id=k, source=("png", png, gen), target=None, thumb=(png, gen),
+    return dict(case="nails", id=k, source=("png", png, gen), target=(png, gen), thumb=(png, gen),
                 doc=OrderedDict([("id", k), ("name", name), ("color_mode", "gray"), ("shape", "square"),
                                  ("width_px", side), ("height_px", side),
                                  ("source", OrderedDict([("entry", "images/%d/source.png" % k), ("format", "png"),
+                                                         ("size", len(png))])),
+                                 ("target", OrderedDict([("entry", "images/%d/target.png" % k), ("format", "png"),
                                                          ("size", len(png))])),
                                  ("thumbnail", OrderedDict([("entry", "images/%d/thumb.png" % k), ("format", "png"),
                                                             ("size", len(png))]))]))
@@ -1134,16 +1123,57 @@ def nails_layout(frame, layout, name, points):
                 doc=OrderedDict([("id", layout), ("name", name), ("frame", frame), ("nail_count", len(nails))]))
 
 
+def string_record(name, frame, layout, image):
+    """A String of compute.json (contracts/compute-json.md, section 1.1): the support `frame`, the layout `layout` (None when
+    the support has no fixed nail set), the image `image` placed whole at the centre, and the spool NAILS_SPOOL."""
+    rec = OrderedDict([("name", name), ("frame", frame)])
+    if layout is not None:
+        rec["layout"] = layout
+    rec["image"] = image
+    rec["placement"] = OrderedDict([("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
+                                    ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0), ("height", 1.0)]))])
+    rec["spools"] = [NAILS_SPOOL["id"]]
+    return rec
+
+
+def with_compute(rec):
+    """A String record with the compute object the format requires (compute_path members of check_compute_path, jobs.cpp), the
+    values the page writes by default: no per-fill or per-algorithm object, as the page does for the chosen pattern."""
+    rec["compute"] = OrderedDict([("mode", "photo"), ("algorithm", "greedy"), ("fill_pattern", "none"),
+                                  ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
+                                  ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
+                                  ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
+    return rec
+
+
+def basic_string():
+    """The String Test of refgen/basic.loomora: it holds no maximum string length, so its Parameters show the core default of
+    its first spool (string-defaults, research R17). Its other compute members are those of with_compute."""
+    rec = with_compute(string_record(BASIC_STRING, 1, 1, 1))
+    del rec["compute"]["max_length_m"]
+    return rec
+
+
+def nails_layout_settings():
+    """The compute.json layouts of the nails project: the settings of both layouts and the nailing area each one stores (the
+    shape the application saves with a fixed nail set), so that a nail plan can be drawn for it."""
+    setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
+    rect = OrderedDict([("shape", "rectangle"), ("width_mm", NAILS_RECT_AREA_MM[0]), ("height_mm", NAILS_RECT_AREA_MM[1])])
+    circle = OrderedDict([("shape", "circle"), ("width_mm", NAILS_CIRCLE_AREA_MM), ("height_mm", NAILS_CIRCLE_AREA_MM)])
+    return OrderedDict([("1", OrderedDict(setting, shape=rect)), ("2", OrderedDict(setting, shape=circle))])
+
+
 def nails_project_bytes():
-    """nails/nails-project.loomora, the project of the nails-* scenarios (quickstart, prerequisites): the support
-    NAILS_SUPPORT_A (frame 1, a square of NAILS_SUPPORT_MM mm) with the stored nailing areas NAILS_NAILING_AREA_RECT (layout 1, 4 nails)
-    and NAILS_NAILING_AREA_CIRCLE (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no
-    nailing area, the images NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes), and the compositions of
-    NAILS_COMPOSITIONS in compute.json. No spool and no result. Built with the entries of the field matrix
+    """nails/nails-project.loomora, the project of the scenarios of spec 014: the support NAILS_SUPPORT_A (frame 1, a square of
+    NAILS_SUPPORT_MM mm) with the fixed nail sets NAILS_NAILING_AREA_RECT (layout 1, 4 nails) and NAILS_NAILING_AREA_CIRCLE
+    (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no fixed nail set, the images
+    NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes, with the anchored rules NAILS_ANCHORED), the Strings of NAILS_STRINGS
+    on the spool NAILS_SPOOL, all in compute.json. No result. Built with the entries of the field matrix
     (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
-    model.images = [nails_image(1, NAILS_IMAGE), nails_image(2, NAILS_SOLID)]
+    model.spools = [NAILS_SPOOL]
+    model.images = [nails_image(1, NAILS_IMAGE), nails_image(2, NAILS_SOLID, black=True)]
     rect_layout = nails_layout(1, 1, NAILS_NAILING_AREA_RECT, NAILS_RECT_NAILS_MM)
     circle_layout = nails_layout(1, 2, NAILS_NAILING_AREA_CIRCLE, nails_circle_points())
     model.frames = [
@@ -1160,14 +1190,14 @@ def nails_project_bytes():
                               ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
                               ("exclusions", []), ("surface", "plane")])),
     ]
-    setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
+    images = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
+                         for k, t in sorted(NAILS_IMAGE_TYPES.items()))
+    images["2"]["anchored"] = NAILS_ANCHORED
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
-                        ("layouts", OrderedDict([("1", setting), ("2", setting)]))])
-    jobs["compositions"] = OrderedDict((str(k), composition(name, frame, layout, image))
-                                       for k, (name, frame, layout, image) in enumerate(NAILS_COMPOSITIONS, 1))
-    jobs["next_composition_id"] = len(NAILS_COMPOSITIONS) + 1   # greater than every key of compositions (data-model.md, rule 2)
-    jobs["images"] = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
-                                 for k, t in sorted(NAILS_IMAGE_TYPES.items()))
+                        ("layouts", nails_layout_settings()), ("images", images)])
+    jobs["strings"] = OrderedDict((str(k), with_compute(string_record(name, frame, layout, image)))
+                                  for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1))
+    jobs["next_string_id"] = len(NAILS_STRINGS) + 1   # greater than every key of strings (contracts/compute-json.md, 1.1)
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = NAILS_TITLE
     buf = io.BytesIO()
@@ -1177,9 +1207,9 @@ def nails_project_bytes():
 
 def check_nails_project(data):
     """nails/nails-project.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the counts
-    of the manifest, the two supports (no nailing area on the second), the two images, the nails of the two nailing areas (their points,
-    at least the minimum distance apart), the layout settings and the compositions of compute.json. Returns the number of
-    nails of the two nailing areas."""
+    of the manifest, the two supports (no fixed nail set on the second), the two images and the anchored rules of the solid one,
+    the nails of the two fixed nail sets (their points, at least the minimum distance apart), the layout settings, the spool and
+    the Strings of compute.json. Returns the number of nails of the two fixed nail sets."""
     label = NAILS_FIXTURES[0]
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -1189,7 +1219,7 @@ def check_nails_project(data):
         def j(name):
             return json.loads(z.read(name).decode("utf-8"))
         man = j("manifest.json")
-        want = {"frames": 2, "layouts": 2, "images": 2, "spools": 0, "results": 0}
+        want = {"frames": 2, "layouts": 2, "images": 2, "spools": 1, "results": 0}
         if man["title"] != NAILS_TITLE or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
         frames = [j("frames/%d/frame.json" % k) for k in (1, 2)]
@@ -1212,48 +1242,54 @@ def check_nails_project(data):
                 raise Fail("%s: the nails of %s are not the expected ones" % (label, name))
             if min(math.hypot(a[0] - b[0], a[1] - b[1]) for i, a in enumerate(pts) for b in pts[i + 1:]) < NAILS_MIN_DISTANCE_MM:
                 raise Fail("%s: two nails of %s are closer than %d mm" % (label, name, NAILS_MIN_DISTANCE_MM))
+        if [s["id"] for s in j("spools.json")["spools"]] != [NAILS_SPOOL["id"]]:
+            raise Fail("%s: the spools are not the one spool %r" % (label, NAILS_SPOOL["id"]))
         jobs = j("compute.json")
-        setting = {"min_distance_mm": NAILS_MIN_DISTANCE_MM, "nail_diameter_mm": NAILS_NAIL_DIAMETER_MM}
-        if jobs["layouts"] != {"1": setting, "2": setting}:
+        if jobs["layouts"] != nails_layout_settings():
             raise Fail("%s: the layout settings of compute.json are %r" % (label, jobs["layouts"]))
-        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
-        want_compositions = {str(k): tuple(row) for k, row in enumerate(NAILS_COMPOSITIONS, 1)}
-        if found != want_compositions or jobs["next_composition_id"] != len(NAILS_COMPOSITIONS) + 1:
-            raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
+        if "compositions" in jobs or "next_composition_id" in jobs:
+            raise Fail("%s: compute.json still holds compositions" % label)
+        found = {k: (s["name"], s["frame"], s.get("layout"), s["image"], tuple(s["spools"])) for k, s in jobs["strings"].items()}
+        want_strings = {str(k): tuple(row) + ((NAILS_SPOOL["id"],),) for k, row in enumerate(NAILS_STRINGS, 1)}
+        if found != want_strings or jobs["next_string_id"] != len(NAILS_STRINGS) + 1:
+            raise Fail("%s: the Strings are %r, next_string_id %r" % (label, found, jobs["next_string_id"]))
         images = [j("images/%d/image.json" % k) for k in (1, 2)]
         if ([p["name"] for p in images] != [NAILS_IMAGE, NAILS_SOLID]
                 or any(p["width_px"] != NAILS_IMAGE_PX or p["height_px"] != NAILS_IMAGE_PX for p in images)):
             raise Fail("%s: the images are %r" % (label, [p["name"] for p in images]))
-        if jobs["images"] != {str(k): {"adjustments": {"type": t}} for k, t in NAILS_IMAGE_TYPES.items()}:
-            raise Fail("%s: the image types are %r" % (label, jobs["images"]))
+        if jobs["images"]["2"].get("anchored") != NAILS_ANCHORED or "anchored" in jobs["images"]["1"]:
+            raise Fail("%s: the anchored rules of the images are %r" % (label, jobs["images"]))
+        types = {k: v["adjustments"]["type"] for k, v in jobs["images"].items()}
+        if types != {str(k): t for k, t in NAILS_IMAGE_TYPES.items()}:
+            raise Fail("%s: the image types are %r" % (label, types))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(expected[1]) + len(expected[2])
 
 
-# ---- the path projects (compute-path-unsaved, compute-engine-forced-gpu-refused) -----------------
+# ---- the path projects (string-run-unsaved, string-engine-forced-gpu-refused) -----------------
 # A GPU buffer holds at most 2048 MB (max_buffer_mb, data-model.md) and a canvas pixel takes 4 bytes, so no usable
 # adapter takes more than GPU_MAX_PIXELS canvas pixels: a standard canvas above it is refused on every GPU (engine_choice.cpp).
 GPU_MAX_PIXELS = 2048 * 1024 * 1024 // 4
 # A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, the
-# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the composition
-# that compute.json holds (None: its compute.json holds the image type only, no composition).
-PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm composition")
+# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the String
+# that compute.json holds (None: its compute.json holds the image type only, no String).
+PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm string_name")
 PathSpec.__new__.__defaults__ = (None,)
-PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a composition
+PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a String
 PATH_UNSAVED_SPEC = PathSpec(PATH_UNSAVED_TITLE, PATH_SUPPORT, CIRCLE_DIAMETER_MM, RING_RADIUS_MM, None)
 # 2320 mm at 0.1 mm per pixel: 23,200 px per side, 538,240,000 px, above GPU_MAX_PIXELS.
-# The composition makes Start computation enabled.
-ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1, "Test")
+# The String makes Start computation enabled.
+ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1, PATH_STRING)
 
 
 def path_project_bytes(spec):
     """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
     nails on a circle of spec.ring_mm, numbered from 1, one image PATH_IMAGE (a square grey PNG of PATH_IMAGE_PX px:
     its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
-    diameter spec.string_mm when it is set). Without spec.composition the compute.json holds the image type only (ADR 0025).
-    With it, a compute.json holds that composition (support 1, layout 1, image 1), the settings of the
-    layout and the image type, as add_basic_composition does. Built with the entries of
+    diameter spec.string_mm when it is set). Without spec.string_name the compute.json holds the image type only (ADR 0025).
+    With it, a compute.json holds that String (support 1, layout 1, image 1), the settings of the
+    layout and the image type, as add_basic_string does. Built with the entries of
     the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
     bytes at every run."""
     import gen_field_matrix as gfm
@@ -1299,15 +1335,15 @@ def path_project_bytes(spec):
 
 
 def path_compute(spec):
-    """The compute.json document of a path project of spec: the composition on the support 1, the layout 1 and the
-    image 1, the settings of the layout and the type of the image. Without spec.composition only the type of the image."""
-    if spec.composition is None:
+    """The compute.json document of a path project of spec: the String on the support 1, the layout 1 and the image 1,
+    the settings of the layout and the type of the image. Without spec.string_name only the type of the image."""
+    if spec.string_name is None:
         return OrderedDict([("version", 1), ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
             [("type", BASIC_IMAGE_TYPE)]))]))]))])
-    return OrderedDict([("version", 1), ("next_composition_id", 2),
+    return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
-                        ("compositions", OrderedDict([("1", composition(spec.composition, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", with_compute(string_record(spec.string_name, 1, 1, 1)))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
 
@@ -1332,7 +1368,7 @@ def check_path_project(data, label, spec):
         if "compute.json" not in names:
             raise Fail("%s: compute.json is absent" % label)
         if j("compute.json") != json.loads(json.dumps(path_compute(spec))):
-            raise Fail("%s: compute.json is not the one of path_compute (the composition %s)" % (label, spec.composition))
+            raise Fail("%s: compute.json is not the one of path_compute (the String %s)" % (label, spec.string_name))
         if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
             raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
         for name, entry in man["entries"].items():
@@ -1368,7 +1404,7 @@ def check_path_project(data, label, spec):
 
 
 def path_unsaved_bytes():
-    """path/path-unsaved.loomora, the project of the compute-path-unsaved scenario (see path_project_bytes)."""
+    """path/path-unsaved.loomora, the project of the string-run-unsaved scenario (see path_project_bytes)."""
     return path_project_bytes(PATH_UNSAVED_SPEC)
 
 
@@ -1397,9 +1433,9 @@ def check_engine_refused(data):
     return side
 
 
-# ---- the solid vector project (compute-path-vector) ---------------------------------------------
+# ---- the solid vector project (string-run-vector) ---------------------------------------------
 # A square support of 100 mm with a solid shapes image of 64 x 64 px, black in its centred square of 50 mm (32 px) and
-# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the composition VECTOR_COMPOSITION and one
+# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the String PATH_STRING and one
 # spool of 0.2 mm. Written by vector_project_bytes(), checked by check_vector_project().
 VECTOR_TITLE = "Solid vector"
 VECTOR_SUPPORT = "Square 100"
@@ -1412,7 +1448,6 @@ VECTOR_NAILS_MM = ((-25, 0), (25, 0), (0, -25), (0, 25))
 VECTOR_NAIL_MM = 2
 VECTOR_MIN_DISTANCE_MM = 2
 VECTOR_STRING_MM = 0.2
-VECTOR_COMPOSITION = "Test"
 VECTOR_IMAGE_TYPE = "solid_shapes"
 
 
@@ -1433,19 +1468,32 @@ def vector_png(side, black):
             + chunk(b"IDAT", gfm._stored_zlib(bytes(raw))) + chunk(b"IEND", b""))
 
 
+def vector_string_record():
+    """The String PATH_STRING of the solid vector project: complete, with the compute object the format requires (the
+    members of check_compute_path, core/src/jobs/jobs.cpp) and a hatching fill, so that the stored String is valid and
+    Start is enabled before any edit. The page edits the hatching in the scenario."""
+    rec = string_record(PATH_STRING, 1, 1, 1)
+    rec["compute"] = OrderedDict([("mode", "vector"), ("algorithm", "greedy"), ("fill_pattern", "hatching"),
+                                  ("hatching", OrderedDict([("angle_deg", 0.0), ("step_mm", 2.0)])),
+                                  ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
+                                  ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
+                                  ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
+    return rec
+
+
 def vector_compute():
-    """The compute.json of the solid vector project: the layout settings, the composition on the support 1, the layout 1
-    and the image 1, and the image type solid shapes."""
-    return OrderedDict([("version", 1), ("next_composition_id", 2),
+    """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the support 1, the
+    layout 1 and the image 1, and the image type solid shapes."""
+    return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
-                        ("compositions", OrderedDict([("1", composition(VECTOR_COMPOSITION, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", vector_string_record())])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", VECTOR_IMAGE_TYPE)]))]))]))])
 
 
 def vector_project_bytes():
-    """path/solid-vector.loomora, the project of compute-path-vector (see the block above). Built with the entries of the
+    """path/solid-vector.loomora, the project of string-run-vector (see the block above). Built with the entries of the
     field matrix (gen_field_matrix.assemble) and written by its write_loomora: the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
@@ -1483,7 +1531,7 @@ def check_vector_project(data):
     """path/solid-vector.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
     counts, size and SHA-256 of every entry), the 2D square support with no exclusion zone, the layout and its nails
     (inside the support, at least the minimum distance apart), the image (VECTOR_PX px, its target holds the black centre
-    square and white around it), one spool of VECTOR_STRING_MM and the composition of compute.json. Returns the number of nails."""
+    square and white around it), one spool of VECTOR_STRING_MM and the String of compute.json. Returns the number of nails."""
     label = VECTOR_FIXTURES[0]
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -1582,18 +1630,15 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None,
-                   deny_write_folders=None):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
     double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
-    deny_write_folders (a list of work-relative folders) adds the key that the runner creates with writing denied."""
+    """
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
     if gpu_report is not None:
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     if double_env is not None:
         lines.append('  "double_env": %s,' % json.dumps(double_env))
-    if deny_write_folders is not None:
-        lines.append('  "deny_write_folders": %s,' % json.dumps(deny_write_folders))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -1603,6 +1648,7 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
         lines.append("  ],")
     else:
         lines.append('  "files": [],')
+    steps = with_report_checks(steps)
     lines.append('  "steps": [')
     lines.append(",\n".join("    " + json.dumps(s, ensure_ascii=False) for s in steps))
     lines.append("  ]")
@@ -1613,6 +1659,108 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
 def open_steps(path):
     return [{"pick": path},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS}]
+
+
+# The report window (ReportDialog, project.report-panel) opens after an Open that has a warning or an error, or the light
+# profile. Each step that opens a project file checks it once the title is read: a clean file shows no window (the absence
+# is looked up for REPORT_ABSENT_MS), a file with warnings shows exactly the warnings of the step, then the window is closed.
+REPORT_PANEL = "project.report-panel"
+REPORT_ABSENT_MS = 2000
+REPORT_LOOKAHEAD = 12
+
+# The exact report of the files that open with warnings: the rows of project.warnings-list, joined by line breaks.
+# matrix/matrix.loomora (tools/gen_field_matrix.py, case typical) holds an entry the format does not define and a frame
+# whose box is off the origin.
+MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept "
+                   "(x-acme/notes.txt)\n"
+                   "warn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin "
+                   "(tolerance 0.01 mm) (frames/12/frame.json)")
+# The light copies (no source image, no settings) and the warning corpus files: the exact report of each one.
+KNOWN_WARNINGS = {"matrix/matrix.loomora": MATRIX_WARNINGS,
+                  'refgen/multi-light.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'refgen/one.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.light_project.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.light_project-mesh3d.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.unknown_entry.loomora': 'warn.unknown_entry: the entry x-acme/note.txt is not defined by this version of the format; it is kept (x-acme/note.txt)',
+                  'corpus/warning-warn.nail_distance.loomora': 'warn.nail_distance: nails 0 and 7 are 1 mm apart, closer than the sum of their radii (2 mm) (frames/1/layouts/1/nails.json)',
+                  'corpus/warning-warn.timestamp.loomora': 'warn.timestamp: created_at 2026-02-31T00:00:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
+                  'corpus/warning-warn.timestamp-leap-second.loomora': 'warn.timestamp: modified_at 2026-06-30T23:59:60Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
+                  'corpus/warning-warn.timestamp-result.loomora': 'warn.timestamp: created_at 2025-02-29T09:30:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (results/1/result.json)',
+                  'corpus/warning-warn.origin_offset.loomora': 'warn.origin_offset: the bounding box of the frame is centred at x = 10 mm, not at the origin (tolerance 0.01 mm) (frames/1/frame.json)',
+                  'corpus/warning-warn.thumbnail_size.loomora': 'warn.thumbnail_size: the thumbnail is not a PNG within 256 x 256 px and 64 KiB (images/1/thumb.png)',
+                  'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format; it is kept (x-loomora/jobs.json)'}
+
+
+def open_report_steps(steps, i):
+    """The report check of the Open at index i of steps: the exact warnings of the file picked just before it, if known."""
+    picked = None
+    for j in range(i - 1, max(-1, i - 4), -1):
+        if "pick" in steps[j]:
+            picked = steps[j]["pick"]
+            break
+    return report_steps(KNOWN_WARNINGS.get(picked))
+
+
+def report_steps(warnings=None):
+    """The steps that check the report window after an Open: no window when warnings is None, else the window with the
+    exact text warnings (the rows of project.warnings-list joined by line breaks), closed afterwards."""
+    if warnings is None:
+        return [{"expect_absent": REPORT_PANEL, "timeout_ms": REPORT_ABSENT_MS}]
+    return [{"expect": "project.warnings-list", "value": warnings, "timeout_ms": OPEN_MS},
+            {"invoke": "project.close-report-button"},
+            {"expect_absent": REPORT_PANEL, "timeout_ms": REPORT_ABSENT_MS}]
+
+
+def mentions_report(step):
+    """True when the step checks the report window itself: its absence, its close, or a positive check of its lists.
+    An absence of the errors or warnings list alone does not show the window, so it does not count."""
+    if step.get("expect_absent") == REPORT_PANEL or step.get("expect_named") == REPORT_PANEL:
+        return True
+    if step.get("invoke") == "project.close-report-button":
+        return True
+    return step.get("expect") in ("project.warnings-list", "project.errors-list", "project.report-source-text")
+
+
+PROJECT_OPEN = "project.open-project-button"
+ACTION_KEYS = ("go", "pick", "invoke", "set", "answer", "wait", "expect_list", "expect_file", "expect_pdf_text",
+               "timer", "timer_stop", "second_window")
+
+
+def is_action(step):
+    """A step that acts or reads the pages: once one comes after an Open, the window must already be checked."""
+    return any(key in step for key in ACTION_KEYS)
+
+
+def report_anchor(steps, i):
+    """The index of the step after which the report check of the Open at i goes: the title expectation that follows the
+    Open before the next action, else the Open itself. None when the Open is checked already, that is when a report
+    step comes before the next action (within REPORT_LOOKAHEAD steps)."""
+    anchor = i
+    for j in range(i + 1, min(len(steps), i + 1 + REPORT_LOOKAHEAD)):
+        if mentions_report(steps[j]):
+            return None
+        if is_action(steps[j]):
+            break
+        if steps[j].get("expect") == "project.title-box":
+            anchor = j
+            break
+    return anchor
+
+
+def with_report_checks(steps):
+    """The steps with the report check after each Open of a project file that has none already (see report_anchor)."""
+    anchors = {}
+    for i, step in enumerate(steps):
+        if step.get("invoke") == PROJECT_OPEN:
+            anchor = report_anchor(steps, i)
+            if anchor is not None:
+                anchors[anchor] = open_report_steps(steps, i)
+    out = []
+    for i, step in enumerate(steps):
+        out.append(step)
+        if i in anchors:
+            out.extend(anchors[i])
+    return out
 
 
 def expect_pdf_text(path, text):
@@ -1645,7 +1793,8 @@ def expected_pages(path, exp, clean=False, close_report=False):
               {"go": "shell.nav-workshop"},
               {"expect_list": "workshop.available-list", "rows": rows([n for n, _ in workshop], [f for _, f in workshop])},
               {"expect_file": path, "check": "same-bytes"}]
-    if close_report:
+    # A file with an exact report (KNOWN_WARNINGS) is closed right after its Open (report_steps), not here.
+    if close_report and path not in KNOWN_WARNINGS:
         steps.append({"invoke": "project.close-report-button"})
     return steps
 
@@ -1662,7 +1811,7 @@ def gen_open_valid(cases):
         path = "refgen/%s.loomora" % name
         files.append(path)
         exp = REFGEN[name]
-        if name == "basic":  # the composed file (add_basic_composition) holds the image type of its Portrait
+        if name == "basic":  # the composed file (add_basic_string) holds the image type of its Portrait
             exp = dict(exp, image_details=[BASIC_IMAGE_TEXT + ", " + d for d in exp["image_details"]])
         steps += expected_pages(path, exp, clean=name == "basic", close_report=not exp["editable"])
         count += 1
@@ -1677,9 +1826,8 @@ def gen_open_valid(cases):
         exp = describe(c.build())
         steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"],
                                 close_report=c.kind == "valid" and not exp["editable"])
-        if c.kind == "warning":
-            steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
-            steps.append({"invoke": "project.close-report-button"})
+        if c.kind == "warning" and path not in KNOWN_WARNINGS:
+            raise Fail("%s is a warning file without its exact report in KNOWN_WARNINGS" % path)
         count += 1
     assumptions = [
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
@@ -1749,7 +1897,245 @@ def gen_roundtrip_matrix():
     return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
 
 
-# ---- the compute engine scenarios (spec 009, contracts/ui-compute-path-engine.md) ---------------
+# ---- the Support, Images and String scenarios (spec 014, T012) -------------------------------------
+# name, description, assumptions (the expected results), files and steps of each scenario: dumps_scenario writes them.
+# The row menus of the lists are named by the id of the item: supports.support<N>-actions-button, images.image<N>-actions-button.
+NAILS_IMPORTED_IMAGE = 3    # the id that "+" gives the image it imports into NAILS_PATH (the project holds the images 1 and 2)
+NAILS_IMAGE_FILE = IMAGE_FIXTURES[0]
+NAILS_SETUP_ASSUMPTION = ("fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "
+                          "committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing "
+                          "area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, "
+                          "id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle "
+                          "and Shapes on circle, and one spool")
+
+
+def edit_support(n):
+    """Opens the editor of the support of id n from its row menu."""
+    return [{"invoke": "supports.support%d-actions-button" % n, "timeout_ms": 10000}, {"invoke": "supports.edit-menu-item"}]
+
+
+def edit_image(n):
+    """Opens the editor of the image of id n from its row menu."""
+    return [{"invoke": "images.image%d-actions-button" % n, "timeout_ms": 10000}, {"invoke": "images.edit-menu-item"}]
+
+
+def import_image_steps():
+    """Goes to the Images list and imports NAILS_IMAGE_FILE with "+": the editor opens on Anchored nails."""
+    return [{"go": "shell.nav-images"}, {"pick": NAILS_IMAGE_FILE},
+            {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000}]
+
+
+NAILS_SCENARIOS = (
+    (
+        "support-fixed-nails-tabs",
+        "US1 of spec 014, FR-003, FR-004 and FR-008: the support editor opens on Shape, the Fixed nails sub-tab lists the fixed nail "
+        "sets of the support, and a stored set is read only. Nothing is saved: the file keeps its bytes.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "FR-003: the sub-tabs are supports.tab-shape and supports.tab-fixed-nails, in this order, and Shape holds the name box "
+            "(supports.name-box)",
+            "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and Rename "
+            "and Delete stay available",
+            "expect_file same-bytes: no value is changed and nothing is saved",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
+            {"expect_enabled": "supports.tab-shape", "timeout_ms": 10000},
+            {"expect_enabled": "supports.tab-fixed-nails"},
+            {"expect_enabled": "supports.name-box"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_enabled": "supports.fixed-set-list"},
+            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_RECT},
+            {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_RECT},
+            {"expect_disabled": "supports.fixed-area-combo"},
+            {"expect_enabled": "supports.fixed-rename-button"},
+            {"expect_enabled": "supports.fixed-delete-button"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "images-plus-import",
+        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Anchored nails with no fill chosen. Leaving that editor "
+        "is refused while no choice is made, and Remove image on Source removes the new image and closes the editor.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
+            "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
+            "FR-010: the editor opens with images.anchored-fill-combo enabled and no fill chosen. Back (images.back-to-the-images-button) "
+            "is refused, so the editor stays open on Anchored nails",
+            "FR-010: Remove image on Source (images.remove-image-button) removes the new image and shows the list again, which has no "
+            "row %d" % NAILS_IMPORTED_IMAGE,
+            "expect_file same-bytes: the import and the removal save nothing",
+        ],
+        [NAILS_PATH, NAILS_IMAGE_FILE],
+        open_steps(NAILS_PATH) + import_image_steps() + [
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.anchored-fill-combo"},
+            {"go": "images.tab-source"},
+            {"invoke": "images.remove-image-button"},
+            {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_absent": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "images-anchored-rules",
+        "US2 of spec 014, FR-013 to FR-015: an Edge fill chosen on a new image fills its maximum with the default 500, an empty maximum "
+        "keeps the editor open, and a valid maximum is kept with the image on Back. No nail is placed on this sub-tab.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
+            "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
+            "FR-015: choosing Edge fills images.anchored-max-number with 500",
+            "US2 AS6: an empty maximum refuses Back, so the editor stays open with the maximum enabled",
+            "FR-013: the rules saved on Back come back when the image is edited again: Edge and a maximum of 300",
+            "expect_file same-bytes: Back changes the project in memory only, the file keeps its bytes",
+        ],
+        [NAILS_PATH, NAILS_IMAGE_FILE],
+        open_steps(NAILS_PATH) + import_image_steps() + [
+            {"set": "images.anchored-fill-combo", "value": "Edge"},
+            {"expect": "images.anchored-max-number", "value": 500},
+            {"set": "images.anchored-max-number", "value": ""},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.anchored-max-number"},
+            {"set": "images.anchored-max-number", "value": 300},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
+        ] + edit_image(NAILS_IMPORTED_IMAGE) + [
+            {"go": "images.tab-anchored"},
+            {"expect": "images.anchored-fill-combo", "value": "Edge"},
+            {"expect": "images.anchored-max-number", "value": 300},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "images-customisation",
+        "US4 of spec 014, FR-011 and FR-012: the Customisation sub-tab of an image holds its orientation and tone groups. Rotate left "
+        "reads -90 degrees, a tone change is shown, and Reset all edits restores the rotation and the tones to their defaults.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "FR-011: Rotate left (images.rotate-left-button) gives a rotation of -90 degrees (images.rotation-slider)",
+            "FR-011: Reset all edits (images.reset-edits-button) restores the rotation and the brightness to 0",
+            "the Orientation and Tone groups are collapsed by default (contracts/ui.md section 3): each is opened by invoke on its "
+            "section id before its controls are read",
+            "expect_file same-bytes: no edit is saved",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-images"}] + edit_image(2) + [
+            {"go": "images.tab-customisation"},
+            {"expect_enabled": "images.orientation-section", "timeout_ms": 10000},
+            {"invoke": "images.orientation-section"},
+            {"invoke": "images.rotate-left-button"},
+            {"expect": "images.rotation-slider", "value": -90},
+            {"invoke": "images.tone-section"},
+            {"set": "images.brightness-slider", "value": 20},
+            {"expect": "images.brightness-slider", "value": 20},
+            {"invoke": "images.reset-edits-button"},
+            {"expect": "images.rotation-slider", "value": 0},
+            {"expect": "images.brightness-slider", "value": 0},
+            {"go": "images.tab-source"},
+            {"expect_enabled": "images.edit-name-box"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "string-exclusive-source",
+        "US3 of spec 014, FR-019, FR-020 and FR-026: a String on a support with fixed nail sets takes one of them, and a String on a "
+        "support with no fixed nail set takes the anchored nails of its image, and its Start button is enabled.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "US3 AS2: Portrait circle takes the support Square 50 with its fixed nail set Nailing area 2, and Shapes on circle takes "
+            "Circle 200 with the image Shapes, which has anchored nails",
+            "FR-020: on Shapes on circle the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty, because Circle 200 "
+            "has no fixed nail set",
+            "FR-026: on Shapes on circle, Start (string.start-button) is enabled on the Run sub-tab",
+            "expect_file same-bytes: no String is saved by these steps",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-string"}] + [
+            {"expect_enabled": "string.add-button", "timeout_ms": 10000},
+            {"set": "string.string-list", "value": "Portrait circle"},
+            {"expect": "string.name-box", "value": "Portrait circle", "timeout_ms": 10000},
+            {"expect": "string.support-combo", "value": NAILS_SUPPORT_A},
+            {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
+            {"expect_enabled": "string.image-combo"},
+            {"invoke": "string.back-to-the-strings-button"},
+            {"set": "string.string-list", "value": "Shapes on circle"},
+            {"expect": "string.name-box", "value": "Shapes on circle"},
+            {"expect": "string.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "string.image-combo", "value": NAILS_SOLID_ENTRY},
+            {"expect_disabled": "string.fixed-set-combo"},
+            {"go": "string.tab-run"},
+            {"expect_enabled": "string.start-button"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "support-delete-confirmation",
+        "FR-043 of spec 014: removing a support asks first. Cancel deletes nothing, and Remove all deletes the support with the items "
+        "that depend on it.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "the support Square 50 is used by the Strings Portrait rectangle and Portrait circle, and owns the fixed nail sets Nailing "
+            "area 1 and Nailing area 2: the dependents dialog lists them by name",
+            "Cancel (dependents.cancel-button) leaves the support in the list",
+            "Remove all (dependents.confirm-button) removes the support, its row is gone and Circle 200 stays",
+            "expect_file same-bytes: the removal is not saved",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + [
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"answer": "Cancel"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect_enabled": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button"},
+            {"answer": "Remove all"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect_absent": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"expect_enabled": "supports.support2-actions-button"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),    (
+        "images-plus-choice-saved-later",
+        "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
+        "without a save, and the import shows no notice. Its choice made, Back saves the image in memory with that choice, as OK "
+        "does, and the image is listed. The file on disk keeps its bytes, and the choice shows when the image is edited again.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "
+            "the id %d" % NAILS_IMPORTED_IMAGE,
+            "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
+            "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor, and Back stores it",
+            "expect_file same-bytes: the import and Back change the project in memory only, the file keeps its bytes",
+        ],
+        [NAILS_PATH, NAILS_IMAGE_FILE],
+        open_steps(NAILS_PATH) + [{"expect_absent": "shell.notice-bar"}] + import_image_steps() + [
+            {"expect_absent": "shell.notice-bar"},
+            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_enabled": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.edit-menu-item"},
+            {"go": "images.tab-anchored"},
+            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"invoke": "images.back-to-the-images-button"},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+)
+
+
+def gen_nails():
+    """The Support, Images and String scenarios (spec 014), as {file name: (file count, text)}."""
+    out = {}
+    for name, description, assumptions, files, steps in NAILS_SCENARIOS + COVERAGE_SCENARIOS:
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps))
+    return out
+
+
+# ---- the engine time rule of spec 009 (the engine line of the String Run and Parameters, see string-engine-*.json) ----
 def engine_time_text(elapsed_ms):
     """The time after a run: seconds with one decimal below one minute ("59.9 s"), else minutes and seconds
     ("1 min 1 s"). Digits past the shown ones are cut, not rounded. Raises ValueError unless elapsed_ms is a
@@ -1785,15 +2171,49 @@ def check_engine_time():
     return len(ENGINE_TIME_CASES)
 
 
-def engine_open_steps(path):
-    """The steps that open the project and show the engine control of the Compute path page."""
-    return [{"pick": path}, {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
-            {"go": "shell.nav-compute"}, {"invoke": "compute.quality-and-engine-section"}]
+# ---- the String scenarios (spec 014, T012): the String tab with its Data, Parameters and Run sub-tabs ---------------
+# They replace the Compute path scenarios (compute-*.json, deleted) and the engine scenarios of spec 009
+# (compute-engine-*.json, deleted). The engine line (GPU or CPU) is on the Parameters sub-tab of the String tab.
+# The ids that the scenarios name are those of contracts/ui.md, section 4, and of tests/ui/automation-ids.md (String section).
+# The run state is read from the controls of contracts/ui.md (run_finished_steps, run_running_steps, run_stopped_steps):
+# a finished run has Save computation enabled and Stop disabled, a running one has Stop enabled, a stopped one has Start
+# enabled and Stop disabled. The lines shown and the colour are read from the name of string.path-strings, a child of the stage.
+# Open point (T014): contracts/ui.md has no id for the progress text, the stop reason, the lines shown or the support fill.
+def run_finished_steps(timeout_ms):
+    """A finished run: Save computation enabled (a computation is done), then Stop disabled (no run in progress)."""
+    return [{"expect_enabled": "string.save-result-button", "timeout_ms": timeout_ms}, {"expect_disabled": "string.stop-button"}]
 
 
-def engine_gpu_usable():
-    description = ("Compute path engine control with a usable GPU (spec 009, US2): Auto chooses the GPU, the text before "
-                   "the run names it, GPU can be chosen, and the text after the run names the GPU and the time.")
+def run_running_steps(timeout_ms):
+    """A run in progress: Stop enabled."""
+    return [{"expect_enabled": "string.stop-button", "timeout_ms": timeout_ms}]
+
+
+def run_stopped_steps(timeout_ms):
+    """A stopped run: Start enabled again, then Stop disabled."""
+    return [{"expect_enabled": "string.start-button", "timeout_ms": timeout_ms}, {"expect_disabled": "string.stop-button"}]
+
+
+ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
+                     "string-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
+# The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
+UNUSABLE_GPU_SCENARIOS = ("string-engine-gpu-unusable", "string-engine-auto-cpu")
+def string_open_steps(path, name):
+    """The steps that open the project at path and select the String name on the String list (contracts/ui.md, section 4)."""
+    return open_steps(path) + [{"go": "shell.nav-string"}, {"set": "string.string-list", "value": name},
+                               {"expect": "string.name-box", "value": name, "timeout_ms": 10000}]
+
+
+def string_engine_steps(path):
+    """The steps that open the String PATH_STRING of the project at path and its Quality and engine section on Parameters."""
+    return string_open_steps(path, PATH_STRING) + [{"go": "string.tab-parameters"},
+                                                   {"invoke": "string.quality-and-engine-section"}]
+
+
+def string_engine_gpu_usable():
+    description = ("String tab engine control with a usable GPU (spec 009, US2, on the Parameters sub-tab of spec 014): Auto "
+                   "chooses the GPU, the text before the run names it, GPU can be chosen, and the text after the run names the GPU "
+                   "and the time.")
     assumptions = [
         "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item "
         "is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
@@ -1801,31 +2221,36 @@ def engine_gpu_usable():
         "this tool: each expect checks the fixed part of the text with contains.",
         "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s "
         "timeout covers the shader compile (0.1 to 1 s).",
-        "contract ui-compute-path-engine.md adds no automation id for the items. The GPU item is checked by setting it: "
-        "the set must succeed and the text must then name the GPU.",
+        "the String PATH_STRING of the fixture path-reference.loomora is selected on the String list, then its Parameters "
+        "sub-tab opens the Quality and engine section (string.quality-and-engine-section, collapsed by default), which holds "
+        "the engine control (string.engine-combo) and its line (string.engine-text). Start is on the Run sub-tab.",
+        "the GPU item is checked by setting it: the set must succeed and the text must then name the GPU.",
         "after the run the text is Engine: GPU (<adapter>), <time>. The time is not known to this tool: the time rule "
         "is checked by engine_time_text, not by this scenario.",
         "Engine requested and Engine used in the parameters of the saved result are not checked: the parameters view has "
         "no automation id yet (open point), so no step names it.",
     ]
-    steps = engine_open_steps(ENGINE_FIXTURE) + [
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"expect": "compute.engine-combo", "value": "Auto"},
-        {"set": "compute.engine-combo", "value": "GPU"},
-        {"expect": "compute.engine-combo", "value": "GPU"},
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"expect_enabled": "compute.start-computation-button"},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"expect": "compute.engine-text", "contains": "), ", "timeout_ms": 10000},
+    steps = string_engine_steps(ENGINE_FIXTURE) + [
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "string.engine-combo", "value": "Auto"},
+        {"set": "string.engine-combo", "value": "GPU"},
+        {"expect": "string.engine-combo", "value": "GPU"},
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        *run_finished_steps(60000),
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "string.engine-text", "contains": "), ", "timeout_ms": 10000},
     ]
-    return "compute-engine-gpu-usable", description, assumptions, [ENGINE_FIXTURE], steps
+    return "string-engine-gpu-usable", description, assumptions, [ENGINE_FIXTURE], steps
 
 
-def engine_gpu_unusable():
-    description = ("Compute path engine control with no usable GPU (spec 009, US2): Auto falls back to the CPU and the text "
-                   "gives the reason, CPU can be chosen with its exact text, and the run goes on the CPU.")
+def string_engine_gpu_unusable():
+    description = ("String tab engine control with no usable GPU (spec 009, US2, on the Parameters sub-tab of spec 014): Auto "
+                   "falls back to the CPU and the text gives the reason, CPU can be chosen with its exact text, and the run goes "
+                   "on the CPU.")
     assumptions = [
         "the scenario key gpu_report is unusable: before the first step the test runner replaces the report of "
         "loomora_path_gpu_info that the page reads by an unusable one, whatever the machine has. This is a test-only seam of "
@@ -1836,27 +2261,31 @@ def engine_gpu_unusable():
         "Engine: CPU. with contains.",
         "after a run on the CPU chosen by hand the text is Engine: CPU, <time>. No reason follows, because CPU was not "
         "chosen by Auto. The time is checked by engine_time_text, not by this scenario.",
+        "the String PATH_STRING is selected and its Quality and engine section opened, as in string-engine-gpu-usable.json.",
     ]
-    steps = engine_open_steps(ENGINE_FIXTURE) + [
-        {"expect": "compute.engine-combo", "value": "Auto"},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
-        {"expect_enabled": "compute.start-computation-button"},
-        {"set": "compute.engine-combo", "value": "CPU"},
-        {"expect": "compute.engine-combo", "value": "CPU"},
-        {"expect": "compute.engine-text", "value": "Engine: CPU."},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    steps = string_engine_steps(ENGINE_FIXTURE) + [
+        {"expect": "string.engine-combo", "value": "Auto"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button"},
+        {"go": "string.tab-parameters"},
+        {"set": "string.engine-combo", "value": "CPU"},
+        {"expect": "string.engine-combo", "value": "CPU"},
+        {"expect": "string.engine-text", "value": "Engine: CPU."},
+        {"go": "string.tab-run"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        *run_finished_steps(60000),
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
     ]
-    return "compute-engine-gpu-unusable", description, assumptions, [ENGINE_FIXTURE], steps
+    return "string-engine-gpu-unusable", description, assumptions, [ENGINE_FIXTURE], steps
 
 
-def engine_auto_cpu():
-    description = ("Compute path engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before "
-                   "the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and "
-                   "the reason.")
+def string_engine_auto_cpu():
+    description = ("String tab engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before the run "
+                   "is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and the reason.")
     assumptions = [
-        "the scenario key gpu_report is unusable, as in compute-engine-gpu-unusable: the test runner replaces the report "
+        "the scenario key gpu_report is unusable, as in string-engine-gpu-unusable.json: the test runner replaces the report "
         "that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
         "the key double_env sets LOOMORA_TEST_GPU_REPORT to unusable on the test-double build (tools/run_ui_tests.py): the "
         "library finds no Direct3D 12 (path/gpu/gpu_runtime.cpp, test double only), so its Auto choice is the CPU with the "
@@ -1866,20 +2295,22 @@ def engine_auto_cpu():
         "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, "
         "the time by engine_time_text, the reason is not checked.",
     ]
-    steps = engine_open_steps(ENGINE_FIXTURE) + [
-        {"expect": "compute.engine-combo", "value": "Auto"},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    steps = string_engine_steps(ENGINE_FIXTURE) + [
+        {"expect": "string.engine-combo", "value": "Auto"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        *run_finished_steps(60000),
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
     ]
-    return "compute-engine-auto-cpu", description, assumptions, [ENGINE_FIXTURE], steps
+    return "string-engine-auto-cpu", description, assumptions, [ENGINE_FIXTURE], steps
 
 
-def engine_forced_gpu_refused():
-    description = ("Compute path engine control with GPU forced on a project that the GPU does not fit (spec 009, "
-                   "contracts/ui-compute-path-engine.md, Failure at Start): the refusal shows under the engine control, "
-                   "Start stays enabled, and CPU runs.")
+def string_engine_forced_gpu_refused():
+    description = ("String tab engine control with GPU forced on a String that the GPU does not fit (spec 009, "
+                   "contracts/ui-compute-path-engine.md, Failure at Start, on the Parameters sub-tab of spec 014): the refusal "
+                   "shows under the engine control, Start stays enabled, and CPU runs.")
     assumptions = [
         "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (single buffer "
         "limit, data-model.md) and not the capability.",
@@ -1889,674 +2320,621 @@ def engine_forced_gpu_refused():
         "9.5 GB is above it. Without the key the host's free memory decides the level: with less than 9.15 GB, the job runs "
         "at a lower level that the GPU fits. The CPU run keeps the memory of the host.",
         "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
-        "a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
-        "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
-        "the fixture saves no compute_path, so the page opens with the composition Test chosen by default (the only one). The "
-        "step that chooses Test again with compute.composition-combo changes nothing, and the step that follows waits for "
-        "Start computation to be enabled (the page validates its inputs 200 ms after a change).",
-        "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
-        "in compute.engine-text, the live region under the control.",
+        "a 2320 mm support with a 0.1 mm string and the String Test (support 1, layout 1, image 1, spool 1) gives a standard "
+        "canvas of 23,200 px per side (538,240,000 px), above the 536,870,912 px that the largest GPU buffer holds (2048 MB at "
+        "4 bytes per pixel), so every usable adapter refuses it.",
+        "the String Test is selected on the String list and the page opens its Quality and engine section on Parameters. The "
+        "refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown in "
+        "string.engine-text, the live region under the control.",
     ]
-    steps = engine_open_steps(ENGINE_REFUSED_FIXTURE) + [
-        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
-        {"set": "compute.composition-combo", "value": "Test"},
-        {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
-        {"set": "compute.engine-combo", "value": "GPU"},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.engine-text", "contains": "engine: ", "timeout_ms": 10000},
-        {"expect_enabled": "compute.start-computation-button"},
-        {"set": "compute.engine-combo", "value": "CPU"},
-        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
+    steps = string_engine_steps(ENGINE_REFUSED_FIXTURE) + [
+        {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"set": "string.engine-combo", "value": "GPU"},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button", "timeout_ms": 10000},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        {"go": "string.tab-parameters"},
+        {"expect": "string.engine-text", "contains": "engine: ", "timeout_ms": 10000},
+        {"go": "string.tab-run"},
+        {"expect_enabled": "string.start-button"},
+        {"go": "string.tab-parameters"},
+        {"set": "string.engine-combo", "value": "CPU"},
+        {"go": "string.tab-run"},
+        {"invoke": "string.start-button", "timeout_ms": 10000},
+        *run_finished_steps(180000),
     ]
-    return "compute-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
+    return "string-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
 
 
-# The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
-UNUSABLE_GPU_SCENARIOS = ("compute-engine-gpu-unusable", "compute-engine-auto-cpu")
-# The environment of the test-double build for the engine scenarios whose library side needs a fixed state.
-ENGINE_DOUBLE_ENV = {"compute-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
-                     "compute-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
+STRING_SCENARIOS = (
+    string_engine_gpu_usable(),
+    string_engine_gpu_unusable(),
+    string_engine_auto_cpu(),
+    string_engine_forced_gpu_refused(),
+    (
+        "string-run-save-stop",
+        "String tab run (spec 006, spec 014 US3): the String Test of the path reference opens on Run, Start runs it to Finished, "
+        "Save computation keeps the result, and the Workshop lists it. A second run is stopped, kept and saved. A third run "
+        "disables the parameters and the Start button while it goes on.",
+        [
+            "tests/ui/fixtures/path-reference.loomora is the fixture of spec 006 T045 (python tools/gen_ui_scenarios.py --fixtures "
+            "--path-fixture <loomora_path_fixture> writes it, not committed): one 2D frame with one nail layout of at least 2 nails, "
+            "one image with a target of the frame's aspect ratio, exactly one spool, and the String Test on them (its support, "
+            "layout and image, so Start is enabled).",
+            "the String Test is opened on the String list. The job reads the saved project, and the page saves the String before "
+            "the run starts (Start saves the String, contracts/ui.md, section 4), so the run needs no separate save step.",
+            "the name is typed in string.result-name-box with set (text value). Save computation needs a non-empty name.",
+            "A finished run has Stop disabled and Save computation enabled (run_finished_steps). The run of the fixture is short, and the 60 s "
+            "timeout covers a slow machine.",
+            "the saved result is the first result of the project (id 1), its Workshop start button name contains the name typed on "
+            "the page. The step count of the saved result is not asserted: it is checked by tools/check_path_sequence.py.",
+            "the second and third blocks set string.lines-number to 100000 so that the run lasts longer than the poll interval "
+            "before Stop is pressed. Not verified by a UI run yet (no UI run was ordered).",
+            "the stopped result of the second block is the second result of the project (id 2): its Workshop start button name "
+            "contains Path stopped. Stop keeps the lines, and the prompt Discard the unsaved computation? appears on Start: the "
+            "Keep button of the prompt keeps the stopped computation (answer Keep before the invoke, as dependents.json does).",
+            "not in this file, for lack of a runner step: the second window of T068, Save refused with zero lines, the "
+            "close-window and removal prompts, and the lower-resolution notice under limited memory (no memory simulation step).",
+            "the Compare sequential and interleaved check (string.compare-check) is disabled with its reason, as on the former Compute path "
+            "page. The weaving group is not on the String tab.",
+            "open point: contracts/ui.md has no id for the progress text or the stop reason: a stop is read from Start and Stop, and the reason is not checked.",
+        ],
+        [PATH_FIXTURES[0]],
+        open_steps(PATH_FIXTURES[0]) + [
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Path test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "Path test", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect_disabled": "string.compare-check", "reason": "Comparison of the weaving orders: planned"},
+            {"set": "string.lines-number", "value": 100000},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Path stopped"},
+            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_running_steps(30000),
+            {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
+            {"invoke": "string.stop-button", "timeout_ms": 1000},
+            *run_stopped_steps(1000),
+            {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
+            {"answer": "Keep"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_stopped_steps(1000),
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result2-start-button", "contains": "Path stopped", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"go": "string.tab-parameters"},
+            {"set": "string.lines-number", "value": 100000},
+            {"go": "string.tab-run"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_running_steps(30000),
+            {"go": "string.tab-parameters"},
+            {"expect_disabled": "string.lines-number", "reason": "A computation is running"},
+            {"expect_disabled": "string.start-nail-number", "reason": "A computation is running"},
+            {"go": "string.tab-run"},
+            {"expect_disabled": "string.result-name-box", "reason": "A computation is running"},
+            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
+            {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
+            {"invoke": "string.stop-button", "timeout_ms": 1000},
+            *run_stopped_steps(1000),
+        ],
+    ),
+    (
+        "string-run-unsaved",
+        "String tab run on a project saved with a compute.json that holds the image type only (no String): "
+        "the String is added on the String tab and saved in the project as it stands, and it selects the one support, the one "
+        "fixed nail set and the one image of the project. Its run reads what the editor holds, not the saved file, so it finishes. "
+        "The result name starts with New path when the project holds no result name.",
+        [
+            "tests/ui/fixtures/path/path-unsaved.loomora is saved with a compute.json that holds the image type of its image only, "
+            "and holds one 2D support named Circle 200, one fixed nail set named Ring with 16 nails numbered from 1 on the support, "
+            "one image named Photo (a photograph, square) and one spool named Cotton string of 0.3 mm. It is written by "
+            "tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes).",
+            "the String is added with string.add-button: the one support, the one image and the one fixed nail set of the project "
+            "are selected by the editor (contracts/ui.md, FR-019): Circle 200, Photo and Ring are expected. Its name is "
+            "typed in string.name-box: Ring outline. The spool is chosen on the Data sub-tab (string.spool-list), as no spool is "
+            "selected by default.",
+            "Start saves the String into the editor and runs on the project as it stands: no save of the file between the String "
+            "and the run, so the file on disk still has no String.",
+            "the support Circle 200 is checked first in its editor: its colour is #ffffff, and the outlines of the player "
+            "read fill #ffffff (the colour picker is not driven by the runner)",
+            "the name box of the result shows New path: the page sets the default when the project holds no result name.",
+            "A finished run has Stop disabled and Save computation enabled (run_finished_steps). The saved "
+            "result is the first result of the project and is listed in the Workshop under its name.",
+        ],
+        [PATH_UNSAVED_FIXTURES[0]],
+        open_steps(PATH_UNSAVED_FIXTURES[0]) + [
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.colour-hex-text", "value": "#ffffff", "timeout_ms": 10000},
+            {"invoke": "supports.back-to-the-supports-button"},
+            {"go": "shell.nav-string"},
+            {"invoke": "string.add-button", "timeout_ms": 10000},
+            {"set": "string.name-box", "value": "Ring outline"},
+            {"expect": "string.support-combo", "value": PATH_SUPPORT, "timeout_ms": 10000},
+            {"expect": "string.fixed-set-combo", "value": PATH_LAYOUT},
+            {"expect": "string.image-combo", "value": PATH_IMAGE},
+            {"set": "string.spool-list", "value": "Cotton string"},
+            {"go": "string.tab-run"},
+            {"expect": "string.result-name-box", "value": "New path", "timeout_ms": 10000},
+            {"expect_enabled": "string.start-button", "timeout_ms": 10000},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "New path", "timeout_ms": 10000},
+            {"invoke": "workshop.result1-start-button", "timeout_ms": 10000},
+            {"expect": "workshop.path-title-text", "contains": "New path", "timeout_ms": 10000},
+            {"expect": "workshop.step-text", "contains": "Step 1 of", "timeout_ms": 10000},
+            {"expect": "workshop.whole-image.support-outline", "contains": "fill #ffffff", "timeout_ms": 10000},
+            {"expect": "workshop.zoom-image.support-outline", "contains": "fill #ffffff", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-run-vector",
+        "String tab run with a solid-shapes image (spec 010, ADR 0042): the Parameters sub-tab shows the fill pattern and hides the "
+        "photograph panel, a hatching run at 45 degrees with a step of 5 mm finishes, and the saved result is listed in the Workshop.",
+        [
+            "tests/ui/fixtures/path/solid-vector.loomora (python tools/gen_ui_scenarios.py --fixtures writes it, vector_project_bytes): "
+            "the title Solid vector, a 2D frame of 100 mm side with no exclusion zone, an image of 64 x 64 px in black and white saved "
+            "as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, and the String Test on them, "
+            "complete, so Start is enabled.",
+            "the String Test is opened on the String list. The photograph panel is hidden for a solid-shapes image: "
+            "string.algorithm-section is absent. The fill pattern section string.fill-pattern-section is shown.",
+            "the hatching parameters are string.hatch-angle-number and string.hatch-step-number, and the radio is "
+            "string.hatching-radio: all of them are in tests/ui/automation-ids.md (String section).",
+            "the job is a vector run, so the lines follow the motif: the backend checks it, not this scenario. Not verified by a "
+            "UI run yet.",
+        ],
+        [VECTOR_FIXTURES[0]],
+        open_steps(VECTOR_FIXTURES[0]) + [
+            {"expect": "project.title-box", "value": VECTOR_TITLE, "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
+            {"expect": "string.name-box", "value": PATH_STRING, "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"expect_absent": "string.algorithm-section"},
+            {"set": "string.hatching-radio", "value": True},
+            {"expect": "string.hatching-radio", "value": True},
+            {"set": "string.hatch-angle-number", "value": 45},
+            {"expect": "string.hatch-angle-number", "value": 45},
+            {"set": "string.hatch-step-number", "value": 5},
+            {"expect": "string.hatch-step-number", "value": 5},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Vector test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "Vector test", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-preview-viewer",
+        "String tab preview (spec 006, FR-010): a tap on the drawing of the path, once the run is finished, opens the path viewer at "
+        "the computation size, 90 % of the window and centred. A tap at the corner of the stage, outside the image, does nothing. "
+        "The close button hides the viewer.",
+        [
+            "tests/ui/fixtures/path-reference.loomora is the fixture of the String run scenario: its canvas is 2500 by 2500 px "
+            "(500 mm / 0.2 mm), and the centre of the stage is the centre of the image at the base view.",
+            "the viewer is string.path-viewer, an overlay of the shell window, hidden before the first tap and after the close "
+            "button. Its size and position are not checked: the runner has no step that reads a bounding rectangle yet.",
+            "the drawing is the image string.path-viewer-image, whose name reads Path drawing at computation size, W x H px. The "
+            "tap is the tap verb on string.path-stage: the centre of the stage is on the image, the corner (fractions 0.03 and "
+            "0.03 with the at field) is outside it, so the corner tap does nothing, with the viewer shown or not.",
+            "the lower and higher levels (2 px: 5000 by 5000 px, 0.5 px: 1250 by 1250 px) are not covered: each needs its own run.",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Viewer test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"expect_absent": "string.path-viewer"},
+            {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+            {"expect_absent": "string.path-viewer"},
+            {"tap": "string.path-stage", "timeout_ms": 10000},
+            {"expect": "string.path-viewer", "timeout_ms": 10000},
+            {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+            {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+            {"expect": "string.path-viewer", "timeout_ms": 10000},
+            {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
+            {"expect_absent": "string.path-viewer"},
+        ],
+    ),
+    (
+        "string-preview-result-view",
+        "String tab preview, result view (spec 006): the normal view shows the support fill as the background with the strings "
+        "drawn over it and no image. A click on the drawing opens the path viewer, and its close button returns to the normal view "
+        "with the same strings.",
+        [
+            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished "
+            "run holds 500 lines, and the canvas is 2500 by 2500 px.",
+            "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its colour "
+            "is not checked: the page gives the support background in a later change.",
+            "the image is imgedit.preview-image, inside the Image border, collapsed in the normal view: expect_absent expects "
+            "the runner not to find it there.",
+            "the strings are string.path-strings, a child of string.path-stage, read through their name (lines shown N), as in "
+            "string-preview-layer.json.",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-parameters"},
+            {"set": "string.lines-number", "value": 500},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Result view"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "string.support-fill", "contains": "Support fill", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect_absent": "imgedit.preview-image"},
+            {"expect_absent": "string.path-viewer"},
+            {"tap": "string.path-stage", "timeout_ms": 10000},
+            {"expect": "string.path-viewer", "timeout_ms": 10000},
+            {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+            {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
+            {"expect_absent": "string.path-viewer"},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect_absent": "imgedit.preview-image"},
+        ],
+    ),
+    (
+        "string-preview-layer",
+        "String tab preview, layer slider (spec 006, FR-025): the Layer slider of the Run sub-tab draws the first N lines of the "
+        "job, and 0 shows none. The stage gives the slider's value to its strings (JobStage.SetStringLines), so every value of the "
+        "slider changes the drawn lines.",
+        [
+            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json. The page asks for 500 lines "
+            "(string.lines-number, on Parameters), a count the run reaches: with the fixture's 3000 lines it stops at its maximum "
+            "length of 300 m, after 893 lines, and the slider's maximum is the number of lines of the path.",
+            "the number of strings is read from the name of string.path-strings (lines shown N), a child of the stage. "
+            "Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
+            "range, which string.layer-text does not show here.",
+            "the run is short and finishes (progress phase Finished). The 60 s timeout covers a slow machine.",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-parameters"},
+            {"set": "string.lines-number", "value": 500},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Layer test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"set": "string.layer-slider", "value": 250},
+            {"expect": "string.path-strings", "contains": "lines shown 250", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 2},
+            {"expect": "string.path-strings", "contains": "lines shown 2", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 1},
+            {"expect": "string.path-strings", "contains": "lines shown 1", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 7},
+            {"expect": "string.path-strings", "contains": "lines shown 7", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 0},
+            {"expect": "string.path-strings", "contains": "lines shown 0", "timeout_ms": 10000},
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-preview-colour",
+        "String tab preview, colour (spec 006): the strings of the job are drawn in the colour of its spool and with the opacity of "
+        "that spool. The fixture's one spool is Black 0.2 mm, colour #101010, opacity 0.6. The scenario sets the opacity to 0.5 on "
+        "Parameters before the run, so the strings are drawn in #101010 at 0.5.",
+        [
+            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: its spool is Black 0.2 mm, colour #101010, "
+            "opacity 0.6, the only spool of the project and the spool of the job (the String Test uses it).",
+            "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved "
+            "like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog "
+            "is asked.",
+            "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. "
+            "The runner reads that name.",
+        ],
+        [PATH_FIXTURES[0]],
+        string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
+            {"go": "string.tab-parameters"},
+            {"expect": "string.opacity-number", "value": 0.6, "timeout_ms": 10000},
+            {"set": "string.opacity-number", "value": 0.5},
+            {"set": "string.lines-number", "value": 500},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Colour test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"set": "string.layer-slider", "value": 500},
+            {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-defaults",
+        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora holds no maximum string length, "
+        "so its Parameters show the length of its first spool (200 m) from the core. A value the person sets (50 m) is kept after "
+        "the tab and the page are left and opened again.",
+        [
+            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
+            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with no line count and "
+            "no maximum length, and three spools Spool 1, Spool 2 and Spool 3 of 0.3 mm and 200 m.",
+            "the maximum length default is the length of the first spool of the String, in metres (loomora_jobs_string_defaults, "
+            "contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
+            "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm. It sits in the Quality "
+            "and engine group, which is not expanded at first: the group is opened by invoke on its section id, as "
+            "string-quality-and-engine does.",
+            "the value 50 is saved by the page when it is set, so the project holds max_length_m and the default does not apply "
+            "when the page is opened again.",
+        ],
+        [REFGEN_BASIC],
+        open_steps(REFGEN_BASIC) + [
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"expect": "string.name-box", "value": BASIC_STRING, "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"invoke": "string.quality-and-engine-section"},
+            {"expect": "string.string-diameter-text", "value": "Spool 1: 0.3 mm", "timeout_ms": 10000},
+            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
+            {"set": "string.maximum-string-length-number", "value": 50},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.maximum-string-length-number", "value": 50, "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-opacity",
+        "String tab spool opacity (spec 006, spec 014 FR-024): the opacity of a spool is edited on the Parameters sub-tab of the "
+        "String (string.opacity-number, from 0.001 to 1). A valid value is saved in that spool at once, after the dependents "
+        "dialog when a result uses the spool. A value of 0.0005 is refused with its message, and the spool keeps 0.5.",
+        [
+            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): three spools "
+            "Spool 1, Spool 2 and Spool 3, one result Portrait on circle that uses Spool 1, and the String Test that uses Spool 1.",
+            "the opacity field shows the opacity of the first spool of the String, the spool of the String, and is shown only while a "
+            "spool is chosen.",
+            "a changed opacity is a change that the result Portrait on circle depends on: the write asks through the dependents "
+            "dialog (dependents.results-list), and the step confirms it.",
+            "a refused value is not written: the page's problem text (string.problem-text) shows its message after the next save "
+            "of the page, the Run sub-tab, when the result name is set.",
+        ],
+        [REFGEN_BASIC],
+        open_steps(REFGEN_BASIC) + [
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"set": "string.opacity-number", "value": 0.5},
+            {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+            {"invoke": "dependents.confirm-button"},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.opacity-number", "value": 0.5, "timeout_ms": 10000},
+            {"set": "string.opacity-number", "value": 0.0005},
+            {"go": "string.tab-run"},
+            {"set": "string.result-name-box", "value": "Opacity test"},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.problem-text", "contains": "Opacity: must be from 0.001 to 1.", "timeout_ms": 10000},
+            {"expect": "string.opacity-number", "value": 0.0005, "timeout_ms": 10000},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.opacity-number", "value": 0.5, "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "string-quality-and-engine",
+        "String tab Quality and engine section (spec 009, spec 014 FR-024): the string diameter is not typed, a read-only line "
+        "gives the diameter of each chosen spool, and the section has no contrast and no transparency box. The resolution and "
+        "engine controls stay.",
+        [
+            "tests/ui/fixtures/path/path-unsaved.loomora holds one spool, Cotton string, of 0.3 mm, and one image named Photo, and no "
+            "String. A new String is added on the String tab, and its spool is chosen on the Data sub-tab (string.spool-list).",
+            "the Quality and engine section is collapsed by default: invoke on its id opens it.",
+            "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control "
+            "string.resolution-combo: the absence is then not a page that did not load.",
+            "string.contrast-number is absent: the Compute path page had no contrast box, and the String tab has none, so the id is not in "
+            "tests/ui/automation-ids.md.",
+            "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it.",
+        ],
+        [PATH_UNSAVED_FIXTURES[0]],
+        open_steps(PATH_UNSAVED_FIXTURES[0]) + [
+            {"go": "shell.nav-string"},
+            {"invoke": "string.add-button", "timeout_ms": 10000},
+            {"set": "string.spool-list", "value": "Cotton string"},
+            {"go": "string.tab-parameters"},
+            {"invoke": "string.quality-and-engine-section"},
+            {"expect_enabled": "string.resolution-combo", "timeout_ms": 10000},
+            {"expect": "string.string-diameter-text", "value": "Cotton string: 0.3 mm", "timeout_ms": 10000},
+            {"expect_absent": "string.string-diameter-number"},
+            {"expect_absent": "string.contrast-number"},
+            {"expect_absent": "string.transparency-number"},
+        ],
+    ),
+    (
+        "string-anchored-run",
+        "String tab run with anchored nails (spec 014, FR-025, FR-028): the String Shapes on circle has the image Shapes, which has "
+        "anchored rules (a maximum of 300 nails) and no fixed nail set on its support. Its run places anchored nails, and the Run "
+        "sub-tab shows the number placed over the maximum once the placement ends.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "the image Shapes is a black centred square of half its side on white (nails_image, black): the Edge fill finds its "
+            "edges, so the placement places nails along them, inside the support Circle 200 (400 mm). At least 2 nails are "
+            "needed (FR-030).",
+            "the anchored count is string.anchored-count-text, Anchored nails placed: <n> of 300 (NAILS_ANCHORED), shown once the "
+            "placement ends. "
+            "The number placed is not known to this tool: the expect checks the fixed part with contains.",
+            "the run is not longer than the 60 s timeout on the Windows 10 reference machine (SC-009 is measured by the core "
+            "benchmark, not here).",
+        ],
+        [NAILS_PATH],
+        open_steps(NAILS_PATH) + [
+            {"go": "shell.nav-string"}, {"set": "string.string-list", "value": "Shapes on circle"},
+            {"expect": "string.name-box", "value": "Shapes on circle", "timeout_ms": 10000},
+            {"expect": "string.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect": "string.image-combo", "value": NAILS_SOLID_ENTRY},
+            {"expect_disabled": "string.fixed-set-combo"},
+            {"go": "string.tab-run"},
+            {"expect_enabled": "string.start-button", "timeout_ms": 10000},
+            {"set": "string.result-name-box", "value": "Anchored test"},
+            {"invoke": "string.start-button", "timeout_ms": 10000},
+            *run_finished_steps(60000),
+            {"expect": "string.anchored-count-text", "contains": "of %d" % NAILS_ANCHORED["max_nails"], "timeout_ms": 10000},
+            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"go": "shell.nav-workshop"},
+            {"expect": "workshop.result1-start-button", "contains": "Anchored test", "timeout_ms": 10000},
+        ],
+    ),
+)
 
 
-def gen_compute_engine():
-    """The four engine scenarios of spec 009, as {file name: (file count, text)}."""
+def gen_string():
+    """The String scenarios (spec 014) and the engine scenarios of spec 009 on the String tab, as {file name: (file count, text)}."""
     out = {}
-    for name, description, assumptions, files, steps in (engine_gpu_usable(), engine_gpu_unusable(),
-                                                         engine_auto_cpu(), engine_forced_gpu_refused()):
+    for name, description, assumptions, files, steps in STRING_SCENARIOS:
         gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
         out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
                                                           ENGINE_DOUBLE_ENV.get(name)))
     return out
 
 
-# ---- the Nails page scenarios (spec 012, US1 to US7) ----------------------------------------
-# name, description, assumptions (the expected results), files and steps of each scenario: dumps_scenario writes them.
-# The fields of the shape panel that the Nailing area tab shows for a new nailing area (ShapeConfigPanel, which keeps its
-# shape. ids): the sizes and the details of the Supports page. Each shape shows the fields listed for it, and no other.
-NAILS_PANEL_FIELDS = ("shape.diameter-number", "shape.side-number", "shape.width-number", "shape.height-number",
-                      "shape.corner-number", "shape.sides-number", "shape.points-number", "shape.inner-number",
-                      "shape.petals-number", "shape.petal-width-number", "shape.crescent-number", "shape.offset-number",
-                      "shape.exponent-number")
-NAILS_SHAPE_FIELDS = (("Circle", ("shape.diameter-number",)),
-                      ("Ellipse", ("shape.width-number", "shape.height-number")),
-                      ("Rectangle", ("shape.width-number", "shape.height-number", "shape.corner-number")),
-                      ("Square", ("shape.side-number", "shape.corner-number")),
-                      ("Regular polygon", ("shape.diameter-number", "shape.sides-number")),
-                      ("Heart", ("shape.width-number", "shape.height-number")),
-                      ("Drop", ("shape.width-number", "shape.height-number", "shape.exponent-number")),
-                      ("Star", ("shape.diameter-number", "shape.points-number", "shape.inner-number")),
-                      ("Clover", ("shape.width-number", "shape.height-number", "shape.petals-number", "shape.petal-width-number")),
-                      ("Crescent moon", ("shape.diameter-number", "shape.crescent-number", "shape.offset-number")))
-NAILS_NOTE_STORED_NAILING_AREA = ("Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. "
-                          "Its shape and size are read only.")
-NAILS_MESSAGE_USED = "The name is already used in the project."
-
-
-def nails_open(path=NAILS_PATH):
-    """Opens the project at path, goes to the Nails page and starts a new composition, which opens on the Source tab."""
-    return open_steps(path) + [{"go": "shell.nav-nails"}, {"invoke": "nails.add-button", "timeout_ms": 10000}]
-
-
-def nails_next(count):
-    return [{"invoke": "nails.next-button"} for _ in range(count)]
-
-
-def nails_back(count):
-    return [{"invoke": "nails.back-button"} for _ in range(count)]
-
-
-
-# The nail plan is exported from the Nail positioning page, from the nails stored in a layout: the field matrix project has a
-# layout with no nail (Layout min) and one with nails (Layout typical, as in positioning-template-labels).
-NAILS_PLAN_PROJECT = MATRIX_FIXTURES[0]
-NAILS_PLAN_NO_NAILS = "Layout min"
-NAILS_PLAN_LAYOUT = "Layout typical"
-
-NAILS_SCENARIOS = (
+# ---- the Positioning page (spec 013, T015) ----------------------------------------------------------
+# ---- coverage of the Support and String tabs (spec 014, FR-005 to FR-008, FR-019, FR-036, FR-043, SC-001) ----------
+COVERAGE_SCENARIOS = (
     (
-        "nails-tabs",
-        "US5 of spec 012, FR-001 and FR-002: the three tabs in their order (Source, Image, Nailing area), Next and Back move one tab, a tab is reached "
-        "by its label once it has been reached, the arrow nails.back-to-the-nails-button returns to the list from Source, and the nailing area outline is drawn on every tab. "
-        "Nothing is saved: the file keeps its bytes.",
+        "support-fixed-nails-generate",
+        "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is generated on a support, and Generate is disabled on a support "
+        "that a String uses with an image that has anchored rules. Once generated, the set is read only. Nothing is saved.",
         [
-            "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): title Nails project, support Square 50 (frame 1) with the stored nailing areas Nailing area 1 (rectangle of 4 nails, used by 2 compositions) and Nailing area 2 (circle of 6 nails, used by 1 composition), support Circle 200 (frame 2) with no nailing area, the images Portrait (a photograph) and Shapes (solid shapes), and the compositions Portrait rectangle, Shapes rectangle and Portrait circle",
-            "FR-001 and quickstart 5: the tabs are nails.tab-source, nails.tab-image and nails.tab-nailing-area, in this order. A new composition opens on Source, with Image enabled and Nailing area disabled",
-            "FR-001: Next moves one tab. A tab becomes enabled once the tab before it has been reached, and it stays disabled until then (contracts/nails-page.md, section 1)",
-            "FR-002: the stage is shown on every tab. The nailing area outline is drawn on every tab, Source included, and the nails of the nailing area on the tabs after Source. The nailing area dropdown (nails.nailing-area-combo) is on the Nailing area tab, not on Source. The stage has no automation id, so the owner checks the outline. The zoom text is not shown on any tab (nails.stage-zoom-text is absent)",
-            "FR-021: the number of nails is 500 by default, in the range \"5 to 100,000, default 500\" (nails.count-number, Options boxes of the Nailing area tab)",
-            "FR-001: Back moves one tab and is off on Source (nails.back-button, NailsPage.xaml.cs CanGoBack). On Source the way back to the list is the arrow nails.back-to-the-nails-button, which returns to the list from any tab. Then nails.add-button and nails.composition-list are enabled",
-            "expect_file same-bytes: no value is changed and nothing is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "FR-007: Square 50 is used by the Strings Portrait rectangle and Portrait circle with the photograph Portrait, which has no "
+            "anchored rules, so Generate is enabled for a new set named Square fresh",
+            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so Generate is "
+            "disabled for a new set named Circle fresh (the reason is not read: its text is not in contracts/ui.md)",
+            "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
+            "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
+            "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
+            "waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel). "
+            "expect_absent waits its whole timeout before it passes, so the step takes 10 s and the expect of the set name waits for the run",
+            "expect_file same-bytes: Generate changes the project in memory only",
         ],
         [NAILS_PATH],
-        nails_open() + [
-            {"expect_enabled": "nails.tab-source", "timeout_ms": 10000},
-            {"expect_enabled": "nails.tab-image"},
-            {"expect_disabled": "nails.tab-nailing-area"},
-            {"expect_absent": "nails.nailing-area-combo"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"expect_absent": "nails.image-type-text"},
-            {"expect_disabled": "nails.back-button"},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.tab-nailing-area"},
-            {"expect_absent": "nails.nailing-area-combo"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.nailing-area-combo"},
-            {"expect_enabled": "nails.fill-combo"},
-            {"expect_absent": "nails.stage-zoom-text"},
-            {"expect_disabled": "nails.next-button"},
-            {"invoke": "nails.back-button"},
-            {"invoke": "nails.back-button"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect": "nails.count-number", "value": 500},
-            {"go": "nails.tab-source"},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
-            {"expect_enabled": "nails.add-button"},
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
+            {"go": "supports.tab-fixed-nails"},
+            {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+            {"set": "supports.fixed-set-name-box", "value": "Square fresh"},
+            {"set": "supports.fixed-area-combo", "value": "Circle"},
+            {"expect": "supports.fixed-area-combo", "value": "Circle"},
+            {"set": "supports.fixed-area-diameter-number", "value": 150},
+            {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"set": "supports.fixed-count-number", "value": 12},
+            {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
+            {"expect_absent": "supports.fixed-generate-button", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-name-box", "value": "Square fresh", "timeout_ms": 60000},
+            {"expect_disabled": "supports.fixed-area-combo"},
+            {"expect_live": "supports.fixed-report-text", "setting": "polite"},
+            {"invoke": "supports.back-to-the-supports-button"},
+        ] + edit_support(2) + [
+            {"go": "supports.tab-fixed-nails"},
+            {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+            {"set": "supports.fixed-set-name-box", "value": "Circle fresh"},
+            {"set": "supports.fixed-area-combo", "value": "Circle"},
+            {"expect_disabled": "supports.fixed-generate-button"},
+            {"expect_live": "supports.fixed-refusal-text", "setting": "assertive"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
-        "nails-source-dropdowns",
-        "US1 of spec 012, FR-003 to FR-006: the Support and Image dropdowns of the Source tab, with the support entries shown without a count, the Nailing area dropdown of the Nailing area tab, the nailing areas of each support "
-        "with their number of compositions, the reset of the nailing area when the support changes, and the image entries. "
-        "Nothing is saved: the file keeps its bytes.",
+        "support-fixed-nails-rename-delete",
+        "FR-008 and FR-043 of spec 014: a fixed nail set is renamed from its name box and Rename. Delete asks through the dependents "
+        "dialog: Cancel keeps the set, and Remove all removes it with the String that uses it. Nothing is saved.",
         [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "FR-003: the Support dropdown lists Square 50 and Circle 200, the supports of the project. Each entry shows its thumbnail and its name, with no count of nailing areas. The runner does not read the entries of a combo box, so the owner checks the thumbnails (quickstart 1)",
-            "FR-003 and FR-006: with two supports and two images, a new composition selects neither, so the Image dropdown starts on No image. The one support and one image case is nails-source-single-choice",
-            "quickstart 1 and FR-004: the Nailing area dropdown of Square 50 lists New nailing area first, then Nailing area 1 and Nailing area 2, then a separator and the shapes, each with a thumbnail and the number of compositions that use it. The scenario chooses the entries by their accessible names, \"Nailing area 1, used by 2 compositions\" and \"Nailing area 2, used by 1 composition\" (the format of the name of an entry is to be confirmed when the page is built)",
-            "FR-005 and quickstart 1: choosing Support B resets the nailing area to a new nailing area shown as Rectangle, and the Nailing area dropdown lists New nailing area, the separator and the shapes, with no stored nailing area (its entries are checked by the owner)",
-            "FR-006 and quickstart 1: the Image dropdown lists No image first, then Portrait (Photograph) and Shapes (Solid shapes), each with a thumbnail, its name and its type. The type is read only on this page (set on the Images page)",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
+            NAILS_SETUP_ASSUMPTION,
+            "FR-008: Rename (supports.fixed-rename-button) stores the name typed in supports.fixed-set-name-box, and the set is then "
+            "selected under its new name",
+            "FR-044: Nailing area 2 is used by the String Portrait circle, so Delete (supports.fixed-delete-button) lists it in "
+            "dependents.results-list, and Cancel (dependents.cancel-button) keeps the set",
+            "Remove all (dependents.confirm-button) removes the set and the String in memory only",
+            "expect_file same-bytes: the removal is not saved",
         ],
         [NAILS_PATH],
-        nails_open() + [
-            {"expect_enabled": "nails.support-combo", "timeout_ms": 10000},
-            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA},
-            {"go": "nails.tab-source"},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"go": "nails.tab-source"},
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"go": "nails.tab-source"},
-            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-            {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
-            {"expect": "nails.image-combo", "value": NAILS_NO_IMAGE},
+        open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
+            {"go": "supports.tab-fixed-nails"},
+            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_RECT},
+            {"set": "supports.fixed-set-name-box", "value": "Rectangle nails"},
+            {"invoke": "supports.fixed-rename-button", "timeout_ms": 10000},
+            {"set": "supports.fixed-set-list", "value": "Rectangle nails", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-name-box", "value": "Rectangle nails", "timeout_ms": 10000},
+            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_CIRCLE},
+            {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+            {"expect": "dependents.results-list", "contains": "\"Portrait circle\"", "timeout_ms": 10000},
+            {"invoke": "dependents.cancel-button"},
+            {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_CIRCLE, "timeout_ms": 10000},
+            {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+            {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
-        "nails-source-single-choice",
-        "FR-003 and FR-006 of spec 012, the composition rule: when the project has exactly one support and one image, a new composition "
-        "selects both on the Source tab, so no choice is needed. Nothing is saved: the file keeps its bytes.",
+        "positioning-nail-plan-fixed-set",
+        "FR-036 of spec 014 and spec 013: the nail plan of a fixed nail set is exported as a PDF file from the Nail positioning page. "
+        "The export is enabled for a set with nails. Nothing is saved: the file keeps its bytes.",
         [
-            "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title Living room, "
-            "the one support Square 50 (frame 1), the one image Portrait (a photograph) and the composition Test",
-            "FR-003: a new composition selects the only support, so the Support dropdown (nails.support-combo) shows Square 50",
-            "FR-006: a new composition selects the only image, so the Image dropdown (nails.image-combo) shows Portrait, Photograph",
-            "the owner checks the entries of both dropdowns (the thumbnails and the names): the runner does not read the entries of a combo box",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
-        ],
-        [REFGEN_BASIC],
-        nails_open(REFGEN_BASIC) + [
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
-            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect_file": REFGEN_BASIC, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-nailing-area-shapes",
-        "US2 of spec 012, FR-007 and FR-008: the Nailing area dropdown of a new nailing area lists the shapes of the support picker after its separator, and each "
-        "shape shows the size fields it takes (FR-008, the shape panel of the Supports page). The nails inside the outline (FR-009) are checked by the core tests, not by "
-        "this scenario. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 2 and FR-007: a new nailing area on Square 50 takes one of the eleven shapes, in this order: Circle, Ellipse, Rectangle, Square, Regular polygon, Heart, Drop, Star, Clover, Crescent moon and CSV coordinates. The scenario chooses the eleven shapes it can choose, by their accessible names. The order and the thumbnails are checked by the owner",
-            "FR-007 and quickstart 2: CSV coordinates is disabled, with the reason that reading a CSV file is not available in this version. The runner cannot choose a disabled entry, so the owner checks it",
-            "FR-008 and FR-008a: the shape panel of the Supports page (shape. ids) shows the size fields and the details of the shape, as NAILS_SHAPE_FIELDS lists them: Circle a diameter, Square a side, Regular polygon, Star and Crescent moon a diameter with their details, the others a width and a height with their details. The nailing area offset x and y (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) stay enabled for each shape",
-            "FR-009: the core accepts a nailing area of each of the eleven shapes, and the nails of a nailing area lie inside its outline. The core tests (T002) cover it, not this scenario",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"invoke": "nails.next-button"},
-            {"invoke": "nails.next-button"},
-            {"expect_enabled": "nails.nailing-area-combo"},
-            {"expect_enabled": "nails.nailing-area-offset-x-number"},
-            {"expect_enabled": "nails.nailing-area-offset-y-number"},
-        ] + [step for shape, fields in NAILS_SHAPE_FIELDS for step in (
-            [{"set": "nails.nailing-area-combo", "value": shape}, {"expect": "nails.nailing-area-combo", "value": shape}]
-            + [{"expect_enabled": field} if field in fields else {"expect_absent": field} for field in NAILS_PANEL_FIELDS]
-        )] + [
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-nailing-area-parameters",
-        "FR-008a of spec 012: a new nailing area takes the parameters of its shape, as the shape panel of the Supports page shows them "
-        "(the shape. ids): the petals of a clover, the exponent m of a drop, the points and the inner radius of a star, the crescent and "
-        "the offset of a crescent moon. A value out of range stops Generate. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "FR-008a: the panel of the Nailing area tab is the shape panel of the Supports page, with its shape box hidden (the Nailing area dropdown chooses the shape). Its defaults are those of a new support: 3 petals, the petal width empty (the default petal shape), exponent m 1, 5 points, inner radius 50 %, crescent 80 % and offset 50 %",
-            "the values typed in a shape stay when the shape changes, as the sizes did before (a new nailing area starts on the defaults only when it is started again)",
-            "FR-008a and the shape rules: a width of 0 mm is out of range, so the page does not run Generate (nails.generate-button is disabled) and the shape problem is shown; a width of 200 mm enables it again",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-        ] + nails_next(2) + [
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"set": "nails.nailing-area-combo", "value": "Clover"},
-            {"expect": "shape.petals-number", "value": 3},
-            {"set": "shape.petals-number", "value": 5},
-            {"expect": "shape.petals-number", "value": 5},
-            {"expect_enabled": "shape.petal-width-number"},
-            {"set": "nails.nailing-area-combo", "value": "Drop"},
-            {"expect": "shape.exponent-number", "value": 1},
-            {"set": "shape.exponent-number", "value": 2},
-            {"expect": "shape.exponent-number", "value": 2},
-            {"set": "nails.nailing-area-combo", "value": "Star"},
-            {"expect": "shape.points-number", "value": 5},
-            {"expect": "shape.inner-number", "value": 50},
-            {"set": "nails.nailing-area-combo", "value": "Crescent moon"},
-            {"expect": "shape.crescent-number", "value": 80},
-            {"expect": "shape.offset-number", "value": 50},
-            {"set": "nails.nailing-area-combo", "value": "Clover"},
-            {"expect": "shape.petals-number", "value": 5},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"expect_enabled": "nails.generate-button"},
-            {"set": "shape.width-number", "value": 0},
-            {"expect_disabled": "nails.generate-button"},
-            {"set": "shape.width-number", "value": 200},
-            {"expect_enabled": "nails.generate-button"},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-image-edits",
-        "US3 of spec 012, FR-011 to FR-017: the Image controls disabled while No image is chosen, the orientation, rotation, size "
-        "and adjustment controls, and Reset all edits. The image on the stage follows each control, which the "
-        "owner checks: the stage has no automation id. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 3 and FR-017: with No image, every image control of the Image tab is disabled (the controls listed by the scenario)",
-            "the expanders of the Image tab (Position and size, Orientation, Tone and Filters) are collapsed by default, and opening one closes the others: the scenario opens a group right before the checks of its controls, and checks that the controls of the group closed by it are absent (expect_absent, after a short wait, as the collapse takes a moment). An invoke flips an expander (UiTest/Peers.cs), so it is never invoked on the open group. Reset all edits is outside the groups, so it needs no invoke",
-            "FR-012 and quickstart 3: Rotate left turns the image 90 degrees to the left, and the rotation reads -90 degrees (nails.rotation-slider). Rotate right turns it back to 0",
-            "FR-011: the rotation is in the range \"-180 to 180 degrees\" and the size is in the range \"10 to 300 percent, default 100\" (nails.rotation-slider, nails.size-slider)",
-            "FR-015: the adjustments are Brightness \"-100 to 100, default 0\", Contrast \"-100 to 100, default 0\", Gamma \"0.1 to 3, default 1\", Blur \"0 to 100, default 0\" and Threshold \"0 to 255\", off until its check (nails.threshold-check) is on, the slider then sets the value. Each slider updates the stage while it is dragged (research R5). The redraw time is measured in iteration 3 (T008), and this scenario only sets the values",
-            "FR-011 and FR-012: Image x and Image y (nails.image-x-number, nails.image-y-number), the mirror toggles, and the Grayscale and Invert checkboxes change the image on the stage (owner check)",
-            "FR-016 and quickstart 3: Reset all edits sets Image x and Image y to 0, the rotation to 0, the size to 100 percent, Brightness and Contrast to 0, Gamma to 1, Blur to 0, and turns the mirror toggles off",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"set": "nails.image-combo", "value": NAILS_NO_IMAGE},
-        ] + nails_next(1) + [
-            # The groups are closed at first. Opening one closes the group open before it, so each group is opened before its checks.
-            {"invoke": "nails.image-position-section"},
-            {"expect_disabled": "nails.image-x-number"},
-            {"expect_disabled": "nails.image-y-number"},
-            {"expect_disabled": "nails.size-slider"},
-            {"invoke": "nails.image-orientation-section"},
-            {"wait": 500},
-            {"expect_absent": "nails.image-x-number", "timeout_ms": 1000},
-            {"expect_disabled": "nails.rotate-left-button"},
-            {"expect_disabled": "nails.rotate-right-button"},
-            {"expect_disabled": "nails.mirror-horizontal-toggle"},
-            {"expect_disabled": "nails.mirror-vertical-toggle"},
-            {"expect_disabled": "nails.rotation-slider"},
-            {"invoke": "nails.image-tone-section"},
-            {"wait": 500},
-            {"expect_absent": "nails.rotate-left-button", "timeout_ms": 1000},
-            {"expect_disabled": "nails.brightness-slider"},
-            {"expect_disabled": "nails.contrast-slider"},
-            {"expect_disabled": "nails.gamma-slider"},
-            {"invoke": "nails.image-filters-section"},
-            {"wait": 500},
-            {"expect_absent": "nails.brightness-slider", "timeout_ms": 1000},
-            {"expect_disabled": "nails.blur-slider"},
-            {"expect_disabled": "nails.threshold-check"},
-            {"expect_disabled": "nails.threshold-slider"},
-            {"expect_disabled": "nails.grayscale-check"},
-            {"expect_disabled": "nails.invert-check"},
-            {"expect_disabled": "nails.reset-edits-button"},
-        ] + nails_back(1) + [
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-        ] + nails_next(1) + [
-            {"invoke": "nails.image-orientation-section"},
-            {"expect_enabled": "nails.rotate-left-button", "timeout_ms": 10000},
-            {"invoke": "nails.rotate-left-button"},
-            {"expect": "nails.rotation-slider", "value": -90},
-            {"invoke": "nails.rotate-right-button"},
-            {"expect": "nails.rotation-slider", "value": 0},
-            {"set": "nails.rotation-slider", "value": 45},
-            {"expect": "nails.rotation-slider", "value": 45},
-            {"invoke": "nails.image-position-section"},
-            {"set": "nails.size-slider", "value": 150},
-            {"expect": "nails.size-slider", "value": 150},
-            {"invoke": "nails.image-tone-section"},
-            {"set": "nails.brightness-slider", "value": 50},
-            {"expect": "nails.brightness-slider", "value": 50},
-            {"set": "nails.contrast-slider", "value": -20},
-            {"expect": "nails.contrast-slider", "value": -20},
-            {"set": "nails.gamma-slider", "value": 1.5},
-            {"expect": "nails.gamma-slider", "value": 1.5},
-            {"invoke": "nails.image-filters-section"},
-            {"set": "nails.blur-slider", "value": 2},
-            {"expect": "nails.blur-slider", "value": 2},
-            {"expect": "nails.threshold-check", "value": False},
-            {"expect_disabled": "nails.threshold-slider"},
-            {"set": "nails.threshold-check", "value": True},
-            {"expect": "nails.threshold-check", "value": True},
-            {"set": "nails.threshold-slider", "value": 128},
-            {"expect": "nails.threshold-slider", "value": 128},
-            {"set": "nails.grayscale-check", "value": True},
-            {"expect": "nails.grayscale-check", "value": True},
-            {"set": "nails.invert-check", "value": True},
-            {"expect": "nails.invert-check", "value": True},
-            {"invoke": "nails.image-orientation-section"},
-            {"set": "nails.mirror-horizontal-toggle", "value": True},
-            {"expect": "nails.mirror-horizontal-toggle", "value": True},
-            {"invoke": "nails.image-position-section"},
-            {"set": "nails.image-x-number", "value": 5},
-            {"expect": "nails.image-x-number", "value": 5},
-            {"set": "nails.image-y-number", "value": -3},
-            {"expect": "nails.image-y-number", "value": -3},
-            {"invoke": "nails.reset-edits-button"},
-            {"expect": "nails.image-x-number", "value": 0},
-            {"expect": "nails.image-y-number", "value": 0},
-            {"expect": "nails.size-slider", "value": 100},
-            {"invoke": "nails.image-orientation-section"},
-            {"expect": "nails.rotation-slider", "value": 0},
-            {"expect": "nails.mirror-horizontal-toggle", "value": False},
-            {"invoke": "nails.image-tone-section"},
-            {"expect": "nails.brightness-slider", "value": 0},
-            {"expect": "nails.contrast-slider", "value": 0},
-            {"expect": "nails.gamma-slider", "value": 1},
-            {"invoke": "nails.image-filters-section"},
-            {"expect": "nails.blur-slider", "value": 0},
-            {"expect": "nails.threshold-check", "value": False},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-fill-dropdown",
-        "US4 of spec 012, FR-018 to FR-020: the Fill dropdown and its sub-options, and the fall back to Outline with its notice "
-        "when an image change makes the chosen fill unavailable. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 4 and FR-018: the six fills are Outline, Grid, Edge, Density, Motif and Grid following the contours, each with a thumbnail and its name. With a photograph, Motif and Grid following the contours are disabled, each with the reason \"Needs solid shapes\" as its help text. The runner does not read the entries of a combo box, so the owner checks the disabled entries and their reasons",
-            "FR-019 and quickstart 4: with solid shapes, Motif is chosen. When the image becomes Portrait (Photograph), the fill becomes Outline and the notice reads \"Fill set to Outline. Motif needs solid shapes.\" (nails.refusal-text, shown beside the Image dropdown)",
-            "FR-020: Density shows its method (nails.density-radio: Blue noise, Voronoi halftoning, Poisson disk sampling). Motif shows its pattern (nails.motif-radio: Hatching, Triangulation) and its step (nails.motif-step-number). Grid following the contours shows the grid spacing (nails.grid-spacing-number)",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect_absent": "nails.image-type-text"},
-        ] + nails_next(2) + [
-            {"expect_enabled": "nails.fill-combo", "timeout_ms": 10000},
-            {"set": "nails.fill-combo", "value": "Outline"},
-            {"expect": "nails.fill-combo", "value": "Outline"},
-        ] + nails_back(2) + [
-            {"set": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-            {"expect": "nails.image-combo", "value": NAILS_SOLID_ENTRY},
-        ] + nails_next(2) + [
-            {"set": "nails.fill-combo", "value": "Density"},
-            {"expect_enabled": "nails.density-radio"},
-            {"set": "nails.density-poisson-radio", "value": True},
-            {"expect": "nails.density-poisson-radio", "value": True},
-            {"set": "nails.fill-combo", "value": "Grid following the contours"},
-            {"expect_enabled": "nails.grid-spacing-number"},
-            {"set": "nails.fill-combo", "value": "Motif"},
-            {"expect": "nails.fill-combo", "value": "Motif"},
-            {"expect_enabled": "nails.motif-radio"},
-            {"set": "nails.motif-hatching-radio", "value": True},
-            {"expect": "nails.motif-hatching-radio", "value": True},
-            {"set": "nails.motif-step-number", "value": 5},
-            {"expect": "nails.motif-step-number", "value": 5},
-        ] + nails_back(2) + [
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"expect": "nails.refusal-text", "contains": "Fill set to Outline. Motif needs solid shapes.", "timeout_ms": 10000},
-        ] + nails_next(2) + [
-            {"expect": "nails.fill-combo", "value": "Outline"},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-stored-nailing-area",
-        "US6 of spec 012, FR-010: a stored nailing area is read only on the Nailing area tab, and its note names the nailing area and the compositions "
-        "that use it. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 6 and FR-010: Nailing area 1 of Square 50 is picked on the Nailing area tab, and its entry reads \"Nailing area 1, used by 2 compositions\" (nails-source-dropdowns)",
-            "quickstart 6 and FR-010: on the Nailing area tab, the width and the height (shape.width-number, shape.height-number) and the offset (nails.nailing-area-offset-x-number, nails.nailing-area-offset-y-number) of the stored nailing area are disabled, with the shape panel that shows its values. No size or detail control is editable. A shape chosen in the Nailing area dropdown starts a new nailing area",
-            "quickstart 6: the note (nails.nailing-area-note-text) names Nailing area 1 and its two compositions. Its full text is \"" + NAILS_NOTE_STORED_NAILING_AREA + "\"",
-            "expect_file same-bytes: no value is saved, so the project keeps its bytes",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_1_ENTRY},
-            {"expect": "nails.nailing-area-note-text", "contains": NAILS_NOTE_STORED_NAILING_AREA, "timeout_ms": 10000},
-            {"expect_disabled": "shape.width-number"},
-            {"expect_disabled": "shape.height-number"},
-            {"expect_disabled": "nails.nailing-area-offset-x-number"},
-            {"expect_disabled": "nails.nailing-area-offset-y-number"},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-name-rename-delete",
-        "US7 of spec 012, FR-022 to FR-024: the name is required before Generate saves the composition, a name that another composition of the project "
-        "uses is refused with the message of FR-023, a saved composition is renamed and deleted from its editor, and a change "
-        "after Generate stays enabled and saves the composition again. This scenario saves the picked copy of the project, and validates it after each save.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "quickstart 7 and FR-022: Generate with an empty name is refused and the page says that the name is missing (nails.refusal-text). The wording is the page's, and the scenario checks the word \"missing\"",
-            "FR-023: a name that another composition of the project uses (Portrait rectangle) is refused when Generate is pressed, with the message \"" + NAILS_MESSAGE_USED + "\" (nails.refusal-text)",
-            "FR-023: the new name Portrait study is saved, and expect_file validate checks the saved project with the backend",
-            "FR-022: the name (nails.name-box) is typed on the Source tab, and Generate, Rename and Delete are on the Nailing area tab",
-            "FR-024: a saved composition is opened from the list (nails.composition-list), and its editor has Rename (nails.rename-button) and Delete (nails.delete-button). A rename to the name of another composition is refused with the same message. After a rename, the list shows the new name",
-            "FR-023: a change of a value after Generate (the number of nails, nails.count-number) keeps Generate enabled, the Save button being removed",
-            "FR-024: Delete removes the composition from the list. The spec names no confirmation, so the scenario asks for none. If the page asks for one, an answer step is added",
-            "FR-001: after the save, Back on Source returns to the list, and the editor of a saved composition opens on Source with every tab reachable (nails.tab-image and nails.tab-nailing-area)",
-            "Nailing area 2 (circle, used by 1 composition) is the nailing area of the new composition, so Generate uses a stored nailing area and no new nailing area is created",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_A},
-            {"go": "nails.tab-image"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.nailing-area-combo", "value": NAILS_NAILING_AREA_2_ENTRY},
-            {"go": "nails.tab-source"},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"set": "nails.name-box", "value": ""},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.fill-combo", "value": "Outline"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.refusal-text", "contains": "missing", "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"set": "nails.name-box", "value": "Portrait rectangle"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"set": "nails.name-box", "value": "Portrait study"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"expect_file": NAILS_PATH, "check": "validate"},
-            {"go": "nails.tab-source"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect": "nails.composition-list", "contains": "Portrait study", "timeout_ms": 10000},
-            {"set": "nails.composition-list", "value": "Portrait study"},
-            {"set": "nails.name-box", "value": "Shapes rectangle"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.rename-button", "timeout_ms": 10000},
-            {"expect": "nails.refusal-text", "contains": NAILS_MESSAGE_USED, "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"set": "nails.name-box", "value": "Portrait renamed"},
-            {"go": "nails.tab-nailing-area"},
-            {"invoke": "nails.rename-button", "timeout_ms": 10000},
-            {"go": "nails.tab-source"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect": "nails.composition-list", "contains": "Portrait renamed", "timeout_ms": 10000},
-            {"set": "nails.composition-list", "value": "Portrait renamed"},
-            {"go": "nails.tab-nailing-area"},
-            {"set": "nails.count-number", "value": 600},
-            {"expect_enabled": "nails.generate-button"},
-            {"invoke": "nails.delete-button", "timeout_ms": 10000},
-            {"expect": "nails.composition-list", "contains": "Shapes rectangle", "timeout_ms": 10000},
-            {"expect_file": NAILS_PATH, "check": "validate"},
-        ],
-    ),
-    (
-        "nails-build-new-nailing-area",
-        "SC-001 of spec 012: a composition with a new nailing area, an image, a fill and generated nails is built by visiting each "
-        "tab once, in order, without leaving the page. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "Circle 200 has no stored nailing area, so the Nailing area dropdown of the Nailing area tab lists New nailing area, the separator and the shapes, and shows the new nailing area as Rectangle, its default shape (FR-005, FR-004)",
-            "FR-007 and FR-008: the new nailing area takes the shape Circle, and the diameter is its only size field (shape.diameter-number)",
-            "FR-001 and FR-022: the tabs are visited with Next in their order, and Generate runs on the Nailing area tab",
-            "Generate saves the composition before it runs (there is no Save button): the name (nails.name-box, on the Source tab) is set before Generate, and the composition is listed once the page is left (nails.composition-list)",
-        ],
-        [NAILS_PATH],
-        nails_open() + [
-            {"set": "nails.support-combo", "value": NAILS_SUPPORT_B},
-            {"set": "nails.image-combo", "value": NAILS_IMAGE_ENTRY},
-            {"set": "nails.name-box", "value": "Circle fresh"},
-        ] + nails_next(2) + [
-            {"expect": "nails.nailing-area-combo", "value": NAILS_NEW_NAILING_AREA_SHAPE},
-            {"expect_absent": "nails.nailing-area-note-text"},
-            {"set": "nails.nailing-area-combo", "value": "Circle"},
-            {"expect": "nails.nailing-area-combo", "value": "Circle"},
-            {"expect_enabled": "shape.diameter-number"},
-            {"set": "nails.fill-combo", "value": "Outline"},
-            {"expect": "nails.fill-combo", "value": "Outline"},
-            {"invoke": "nails.generate-button", "timeout_ms": 60000},
-            {"invoke": "nails.back-to-the-nails-button", "timeout_ms": 10000},
-            {"expect": "nails.composition-list", "contains": "Circle fresh", "timeout_ms": 60000},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-saved-and-names",
-        "FR-001 and SC-005 of spec 012: a saved composition opens on the Source tab with every tab reachable at once, and each "
-        "tab names its controls for a screen reader. Nothing is saved: the file keeps its bytes.",
-        [
-            "fixture nails/nails-project.loomora, as in nails-tabs",
-            "FR-001 and clarification 3: the saved composition Portrait rectangle opens on Source, and every tab is enabled at once",
-            "SC-005: expect_named window on each tab checks that each control shown has an automation id listed in "
-            "tests/ui/automation-ids.md and a non-empty accessible name (the runner's accessibility check)",
-            "the expanders of the Image tab are opened one after the other, each before its check, so that their controls are named too (as in a11y-names). Opening one closes the others, so only the open group is checked at a time",
-            "the scenario only moves between tabs and goes back to the list: no value is changed and nothing is saved",
+            NAILS_SETUP_ASSUMPTION,
+            "The plan is on the Nail positioning page: positioning.nail-plan-button opens its view, which holds "
+            "positioning.plan-paper-combo (A4 by default) and positioning.export-plan-button",
+            "Nailing area 2 has 6 nails, so positioning.export-plan-button is enabled once the layout is chosen in "
+            "nails-positioning-layout-combo",
+            "expect_file plan.pdf without a check passes when the file exists: the structure of the plan is not checked here",
+            "expect_file same-bytes at the end: the export changes nothing in the project",
         ],
         [NAILS_PATH],
         open_steps(NAILS_PATH) + [
-            {"go": "shell.nav-nails"},
-            {"set": "nails.composition-list", "value": "Portrait rectangle", "timeout_ms": 10000},
-            {"expect": "nails.support-combo", "value": NAILS_SUPPORT_A, "timeout_ms": 10000},
-            {"expect_enabled": "nails.tab-nailing-area"},
-            {"expect_enabled": "nails.tab-image"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-nailing-area"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-image"},
-            {"invoke": "nails.image-position-section"},
-            {"expect_named": "window"},
-            {"invoke": "nails.image-orientation-section"},
-            {"expect_named": "window"},
-            {"invoke": "nails.image-tone-section"},
-            {"expect_named": "window"},
-            {"invoke": "nails.image-filters-section"},
-            {"expect_named": "window"},
-            {"go": "nails.tab-source"},
-            {"expect_named": "window"},
-            {"invoke": "nails.back-to-the-nails-button"},
-            {"expect_enabled": "nails.composition-list", "timeout_ms": 10000},
-            {"expect_file": NAILS_PATH, "check": "same-bytes"},
-        ],
-    ),
-    (
-        "nails-nailing-area-plan-pdf",
-        "US1 to US3 of spec 013, FR-003, FR-004, FR-016 to FR-018 and FR-020, on the Nail positioning page: the Export nail plan "
-        "command is disabled when the chosen layout has no nails and enabled when it has some, A4 is the default paper, a cancelled "
-        "save writes no file, a saved plan is a file, and a failed save (a read-only folder, a locked file) names the failure, keeps "
-        "the file it could not replace and is announced as an error. The project keeps its bytes.",
-        [
-            "fixture matrix/matrix.loomora (NAILS_PLAN_PROJECT), as in positioning-template-labels: its layout Layout min has no nail "
-            "(nail_count 0) and its layout Layout typical has nails. errors/locked.loomora (a copy of the basic reference, written by "
-            "python tools/gen_ui_scenarios.py --fixtures): the scenario locks the copy, so the export cannot replace it",
-            "the folder errors/readonly-folder/ is created in the work directory by the runner from deny_write_folders: the "
-            "current account is denied the creation of files in it, so the save into it is refused. The rule is removed when the "
-            "run ends",
-            "The plan is on the Nail positioning page. positioning.nail-plan-button opens its view, which holds "
-            "positioning.plan-paper-combo, positioning.export-plan-button (Export nail plan (PDF)) and "
-            "positioning.export-plan-status-text. The layout is chosen on the overview (nails-positioning-layout-combo) before the "
-            "view opens, because the overview is hidden while the view is shown",
-            "FR-003 and US1 acceptance 1: with Layout min, which has no nails, positioning.export-plan-button is disabled. A disabled "
-            "command gives its reason as help text, which the scenario does not read",
-            "US2 acceptance 3, on this page: with Layout typical, positioning.export-plan-button is enabled",
-            "FR-004: positioning.plan-paper-combo reads A4 without being touched",
-            "FR-017: the scenario picks no path (pick null) and presses the export: the save dialog is cancelled, no PDF and no "
-            "temporary file is written, and the project keeps its bytes",
-            "US1 acceptance 1: the export writes plan.pdf. expect_file without a check only passes when the file exists. The PDF "
-            "structure is not checked: no expect_file check reads a PDF, so the owner or a later checker confirms it",
-            "FR-018 and US3 acceptance 2: a failed export shows its status in positioning.export-plan-status-text, which must contain "
-            "the word \"unchanged\" (the statement of what stayed unchanged). The wording of the reason and of the next step is fixed "
-            "when the page is built, and the owner checks it",
-            "FR-018 and FR-017: a failed export is announced: positioning.export-plan-status-text is an assertive live region after a "
-            "failure and a polite one after a success (expect_live reads the live setting, not the announcement)",
-            "FR-017: the locked copy keeps its bytes after the failed export (errors/locked.loomora, same-bytes, after unlock)",
-            "FR-016: the project keeps its bytes after every export of the scenario (expect_file same-bytes at the end)",
-        ],
-        [NAILS_PLAN_PROJECT, "errors/locked.loomora"],
-        open_steps(NAILS_PLAN_PROJECT) + [
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
             {"go": "shell.nav-positioning"},
-            {"set": "nails-positioning-layout-combo", "value": NAILS_PLAN_NO_NAILS, "timeout_ms": 10000},
-            {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
-            {"expect_disabled": "positioning.export-plan-button", "timeout_ms": 10000},
-            {"invoke": "positioning.plan-back-button", "timeout_ms": 10000},
-            {"set": "nails-positioning-layout-combo", "value": NAILS_PLAN_LAYOUT, "timeout_ms": 10000},
+            {"set": "nails-positioning-layout-combo", "value": NAILS_NAILING_AREA_CIRCLE, "timeout_ms": 10000},
             {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},
             {"expect_enabled": "positioning.export-plan-button", "timeout_ms": 60000},
             {"expect": "positioning.plan-paper-combo", "value": "A4"},
-            {"pick": None},
-            {"invoke": "positioning.export-plan-button", "timeout_ms": 10000},
-            {"expect_no_file": "*.pdf"},
-            {"expect_no_file": "*.tmp-*"},
             {"pick": "plan.pdf"},
             {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
             {"expect_file": "plan.pdf"},
             {"expect_live": "positioning.export-plan-status-text", "setting": "polite"},
-            {"pick": "errors/readonly-folder/plan.pdf"},
-            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
-            {"expect_live": "positioning.export-plan-status-text", "setting": "assertive"},
-            {"expect": "positioning.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
-            {"expect_no_file": "errors/readonly-folder/*"},
-            {"lock": "errors/locked.loomora"},
-            {"pick": "errors/locked.loomora"},
-            {"invoke": "positioning.export-plan-button", "timeout_ms": 60000},
-            {"expect_live": "positioning.export-plan-status-text", "setting": "assertive"},
-            {"expect": "positioning.export-plan-status-text", "contains": "unchanged", "timeout_ms": 10000},
-            {"unlock": "errors/locked.loomora"},
-            {"expect_file": "errors/locked.loomora", "check": "same-bytes"},
-            {"expect_file": NAILS_PLAN_PROJECT, "check": "same-bytes"},
+            {"invoke": "positioning.plan-back-button", "timeout_ms": 10000},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
+        ],
+    ),
+    (
+        "string-dropdown-entries",
+        "FR-019 and FR-020 of spec 014: the dropdowns of the Data sub-tab offer the supports, the fixed nail sets of the chosen support "
+        "and the images of the project. A change of support clears the fixed nail set, and the set is then chosen again. "
+        "Nothing is saved: the file keeps its bytes.",
+        [
+            NAILS_SETUP_ASSUMPTION,
+            "FR-019: the String Portrait circle takes Square 50 with its fixed nail set Nailing area 2 and the photograph Portrait",
+            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty "
+            "after the support change, and the set is chosen again after the change back to Square 50",
+            "the disabled entries of the Support and Image dropdowns (a support with fixed nails for a Shapes image) have no step "
+            "that reads one entry, so they are not checked here (open point, T014)",
+        ],
+        [NAILS_PATH],
+        string_open_steps(NAILS_PATH, "Portrait circle") + [
+            {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
+            {"set": "string.support-combo", "value": NAILS_SUPPORT_B},
+            {"expect_disabled": "string.fixed-set-combo"},
+            {"set": "string.support-combo", "value": NAILS_SUPPORT_A},
+            {"expect_enabled": "string.fixed-set-combo"},
+            {"set": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
+            {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
+            {"set": "string.image-combo", "value": NAILS_IMAGE},
+            {"expect": "string.image-combo", "value": NAILS_IMAGE},
+            {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
 )
 
 
-# The folders that a Nails scenario creates in the work directory with writing denied (the deny_write_folders key).
-NAILS_DENY_WRITE = {"nails-nailing-area-plan-pdf": DENY_WRITE_FOLDERS}
-
-
-def gen_nails():
-    """The Nails page scenarios, as {file name: (file count, text)}."""
-    out = {}
-    for name, description, assumptions, files, steps in NAILS_SCENARIOS:
-        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps,
-                                                          deny_write_folders=NAILS_DENY_WRITE.get(name)))
-    return out
-
-
-# ---- the Positioning page (spec 013, T015) ----------------------------------------------------------
 POSITIONING_FIXTURE = "matrix/matrix.loomora"   # the field matrix project: its layout typical has nails with labels
 POSITIONING_LAYOUT = "Layout typical"           # the layout of the case typical (tools/gen_field_matrix.py)
 POSITIONING_LABEL = "N1"                        # the label of nail 1 of that layout (its rows2d entry)
@@ -2608,7 +2986,7 @@ def gen_positioning():
 
 # ---- the new project and the first-run flow (ProjectCommands.NewAsync, Prototype/Navigation.cs FirstRunFlow) -----------
 # The Supports page opens on its list after New project. The first support opens the Images tab on its list, the first
-# image the Spools tab on its list, and the first spool the Nails page on its list. The flow starts no add action: the
+# image the Spools tab on its list, and the first spool the String tab on its list. The flow starts no add action: the
 # scenarios press the + buttons themselves.
 FIRST_RUN_SCENARIOS = (
     (
@@ -2724,16 +3102,18 @@ FIRST_RUN_SCENARIOS = (
     (
         "first-run-flow",
         "The first-run flow of a new project, step by step. New project opens the Supports page on its list. OK on the first "
-        "support opens the Images tab on its list. The + of the Images tab imports the image, and the first image opens the "
-        "Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the Nails page on its "
-        "list, with no composition and no Source tab. The flow starts no add action itself, and nothing is saved.",
+        "support opens the Images tab on its list. The + of the Images tab imports the image, its editor opens on Anchored nails, "
+        "No anchored nails is chosen and Back closes it, and the first image opens the "
+        "Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the String tab on its "
+        "list, with no String started. The flow starts no add action itself, and nothing is saved.",
         [
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
             "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker that the + of the Images tab opens (pick)",
             "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
             "the Spools tab is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty",
-            "the Nails page opens on its list: nails.composition-list is empty (no composition is created), nails.add-button is enabled, and the Source tab is not opened, so nails.support-combo is absent",
+            "the String tab opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and "
+            "no editor is opened, so string.support-combo is absent",
         ],
         ["images/exif-orientation-6.jpg"],
         [
@@ -2749,16 +3129,19 @@ FIRST_RUN_SCENARIOS = (
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
             {"pick": "images/exif-orientation-6.jpg"},
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
+            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"invoke": "images.back-to-the-images-button"},
             {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
             {"expect_absent": "spools.name-box", "timeout_ms": 1000},
             {"expect_list": "spools.spool-list", "rows": [], "timeout_ms": 10000},
             {"invoke": "spools.add-spool-button", "timeout_ms": 10000},
             {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
             {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
-            {"expect": "shell.page-title", "value": "Nails", "timeout_ms": 10000},
-            {"expect_list": "nails.composition-list", "rows": [], "timeout_ms": 10000},
-            {"expect_enabled": "nails.add-button", "timeout_ms": 10000},
-            {"expect_absent": "nails.support-combo", "timeout_ms": 1000},
+            {"expect": "shell.page-title", "value": "String", "timeout_ms": 10000},
+            {"expect_list": "string.string-list", "rows": [], "timeout_ms": 10000},
+            {"expect_enabled": "string.add-button", "timeout_ms": 10000},
+            {"expect_absent": "string.support-combo", "timeout_ms": 1000},
         ],
     ),
     (
@@ -2805,8 +3188,8 @@ def generate():
     cases = corpus_cases()
     out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
            "roundtrip-matrix.json": gen_roundtrip_matrix()}
-    out.update(gen_compute_engine())
     out.update(gen_nails())
+    out.update(gen_string())
     out.update(gen_positioning())
     out.update(gen_first_run())
     return out
@@ -2836,7 +3219,7 @@ def check_fixture_names(cases):
 
 
 def check_committed_fixture():
-    """The committed composition exists and is byte-identical to the input of tools/gen_composition_placements.py."""
+    """The committed composition exists and is byte-identical to the input of tools/gen_string_placements.py."""
     path = os.path.join(FIXTURES, *COMMITTED_FIXTURE.split("/"))
     try:
         with open(path, "rb") as f:
@@ -2846,7 +3229,7 @@ def check_committed_fixture():
     except OSError as e:
         raise Fail("cannot read %s or %s: %s" % (path, COMMITTED_SOURCE, e))
     if have != source:
-        raise Fail("%s differs from %s, the input of tools/gen_composition_placements.py" % (path, COMMITTED_SOURCE))
+        raise Fail("%s differs from %s, the input of tools/gen_string_placements.py" % (path, COMMITTED_SOURCE))
     return len(have)
 
 
@@ -2871,7 +3254,7 @@ def do_check():
     print("ok the image fields checker accepts 1 project and refuses %d kinds of bad one" % (check_image_fields_checker() - 1))
     print("ok %s holds the result %s of %d steps (zip, manifest, sequence.bin read record by record)"
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
-    print("ok %s holds the supports %s and %s, %d nails in the two nailing areas and the compositions of compute.json (zip, manifest, nails read back)"
+    print("ok %s holds the supports %s and %s, %d nails in the two nailing areas and the Strings of compute.json (zip, manifest, nails read back)"
           % (NAILS_FIXTURES[0], NAILS_SUPPORT_A, NAILS_SUPPORT_B, check_nails_project(nails_project_bytes())))
     print("ok %s holds the support %s, the layout %s of %d nails, the image %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_IMAGE))
@@ -2880,8 +3263,8 @@ def do_check():
     print("ok %s holds the support %s, the layout %s of %d nails, a black and white image and one %g mm spool"
           % (VECTOR_FIXTURES[0], VECTOR_SUPPORT, VECTOR_LAYOUT, check_vector_project(vector_project_bytes()), VECTOR_STRING_MM))
     side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
-    print("ok %s holds the support %s, the composition %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
-          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.composition,
+    print("ok %s holds the support %s, the String %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
+          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.string_name,
              ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
     print("ok the time rule of the engine control gives the expected text on %d edge values" % check_engine_time())
 
@@ -2991,13 +3374,13 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         print("wrote %d refgen references into %s" % (check_refgen_dir(refdir), refdir))
         basic_path = os.path.join(refdir, "basic.loomora")
         with open(basic_path, "rb") as f:
-            data = add_basic_composition(f.read())
+            data = add_basic_string(f.read())
         with open(basic_path, "wb") as f:
             f.write(data)
         with open(basic_path, "rb") as f:
-            check_basic_composition(f.read())     # read back from the file
-        print("added the composition %s to %s (complete: support, layout and image of the project)"
-              % (BASIC_COMPOSITION, REFGEN_BASIC))
+            check_basic_string(f.read())     # read back from the file
+        print("added the String %s to %s (complete: support, layout and image of the project)"
+              % (BASIC_STRING, REFGEN_BASIC))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
     if path_exe:
@@ -3009,14 +3392,14 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
                 raise Fail("%s does not write %s" % (path_exe, rel))
         print("wrote %d path reference project(s) into %s" % (len(PATH_FIXTURES), outdir))
     else:
-        print("no --path-fixture: the path-reference fixture of compute-path is not written")
+        print("no --path-fixture: the path-reference fixture of the String scenarios is not written")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="gen_ui_scenarios.py",
         description="Generator of the scenarios of tests/ui/scenarios/ (open-valid, open-invalid, roundtrip-matrix, "
-                    "compute-engine-*, nails-*, positioning-*, new-project-*, first-run-*, support-add-saves) and of the fixtures "
+                    "string-*, support-*, images-*, positioning-*, new-project-*, first-run-*, support-add-saves) and of the fixtures "
                     "they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
                     "See the module docstring.")
     parser.add_argument("--check", action="store_true", help="fail when a committed scenario differs from the generated one")

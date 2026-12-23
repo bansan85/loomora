@@ -357,7 +357,11 @@ void parse_result(const Value &root, Result &r, const std::string &entry) {
     r.name = str(f, "name");
     r.created_at = str(f, "created_at");
     r.frame = f.u32("frame");
-    r.layout = f.u32("layout");
+    r.has_layout = f.has("layout");
+    r.layout = r.has_layout ? f.u32("layout") : 0;
+    r.has_nails = f.has("nails");
+    if (r.has_nails)
+        parse_entry_ref(f, "nails", r.nails);
     r.images.clear();
     {
         const Value &a = f.array("images");
@@ -397,6 +401,13 @@ void parse_result(const Value &root, Result &r, const std::string &entry) {
     r.has_settings = f.has("settings");
     if (r.has_settings)
         parse_entry_ref(f, "settings", r.settings);
+    // The String snapshot is kept as it is, compact: the model does not read its members.
+    r.string_json.clear();
+    if (f.has("string")) {
+        if (!f.get("string").IsObject())
+            fail_value(entry, f.path_of("string") + " must be an object");
+        r.string_json = dump_json(f.get("string"));
+    }
     read_result_run_members(f, r);
 }
 

@@ -141,6 +141,7 @@ Result result2d() {
     r.name = "R";
     r.created_at = "2026-11-17T09:30:00Z";
     r.frame = 1;
+    r.has_layout = true;
     r.layout = 1;
     ResultImage im;
     im.image = 1;
@@ -587,6 +588,31 @@ TEST_CASE("model: result settings only in a full project", "[model]") {
     r.settings.entry = "results/7/settings.json";
     CHECK(check(r) == "");
     CHECK(check(r, kFrame2D, kProfileLight) == "schema.value");
+}
+
+TEST_CASE("model: a result has exactly one of layout and nails", "[model][result-nails]") {
+    Result r = result2d();
+    CHECK(check(r) == "");
+    r.has_nails = true;
+    r.nails.entry = "results/7/nails.json";
+    CHECK(check(r) == "schema.value"); // both
+    r.has_layout = false;
+    CHECK(check(r) == ""); // nails only
+    r.has_nails = false;
+    r.nails = EntryRef();
+    CHECK(check(r) == "schema.value"); // neither
+}
+
+TEST_CASE("model: a result with nails and its String is valid in the full and the light profile",
+          "[model][result-nails]") {
+    Result r = result2d();
+    r.has_layout = false;
+    r.layout = 0;
+    r.has_nails = true;
+    r.nails.entry = "results/7/nails.json";
+    r.string_json = "{\"id\":1,\"name\":\"R\"}";
+    CHECK(check(r) == "");
+    CHECK(check(r, kFrame2D, kProfileLight) == "");
 }
 
 TEST_CASE("model: a valid manifest has no issue", "[model]") {

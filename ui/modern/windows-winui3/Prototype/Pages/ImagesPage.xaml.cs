@@ -23,7 +23,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -34,7 +33,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 // image are equal.
 internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? ThumbnailPng = null)
 {
-    private ImageSource? _thumbnail;
+    private Microsoft.UI.Xaml.Media.ImageSource? _thumbnail;
 
     // Why the "…" button of the row is disabled (no project, light project, another operation); null when it is
     // enabled. Set by the page before the list is shown.
@@ -52,7 +51,7 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
     public override string ToString() => Name;
 
     // What the row shows beside the name; null (the placeholder icon stays) when the image has no thumbnail.
-    public ImageSource? Thumbnail => ThumbnailPng == null ? null : _thumbnail ??= PngSource.FromPng(ThumbnailPng);
+    public Microsoft.UI.Xaml.Media.ImageSource? Thumbnail => ThumbnailPng == null ? null : _thumbnail ??= PngSource.FromPng(ThumbnailPng);
 
     public bool Equals(ImageItem? other) =>
         other != null && Id == other.Id && Name == other.Name && Summary == other.Summary;
@@ -63,7 +62,7 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
 public sealed partial class ImagesPage : Page, IEditorTab
 {
     // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each image.
-    private const string JobsEntry = "compute.json";
+    private const string ComputeEntry = "compute.json";
 
     // The detected type and mode (core/include/loomora_image.h, LOOMORA_IMAGE_TYPE_* and LOOMORA_IMAGE_MODE_*).
     private const int TypeSolidShapes = 1;
@@ -206,7 +205,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         var remove = new MenuFlyoutItem { Text = "Remove" };
         AutomationProperties.SetAutomationId(remove, RemoveMenuId);
         AutomationProperties.SetName(remove, "Remove");
-        remove.Click += async (sender, args) => await RemoveImageAsync(image);
+        remove.Click += async (sender, args) => await RemoveImageAsync(image.Id, image.Name);
 
         // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
         var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
@@ -219,7 +218,8 @@ public sealed partial class ImagesPage : Page, IEditorTab
 
     private async void ImportImage_Click(object sender, RoutedEventArgs e) => await AddImageAsync();
 
-    // The + button: picks an image and adds it. The first image opens the Spools tab.
+    // The + button: picks an image and adds it. The editor of the new image opens on Anchored nails, with no fill chosen. The
+    // first-run flow continues once that editor is done (EditSave_Click).
     private async Task AddImageAsync()
     {
         if (Blocked() != null)
@@ -237,7 +237,12 @@ public sealed partial class ImagesPage : Page, IEditorTab
             _working = false;
             Refresh(added);
         }
-        if (added != null && ShellWindow.Current is { } shell)
+        if (added is not uint id)
+            return;
+        _resetNotice = null;
+        if (ShowEditorOf(id, StartTab(newImage: true), newImage: true))
+            _firstRunCount = countBefore;
+        else if (ShellWindow.Current is { } shell)
             shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
     }
 
@@ -378,7 +383,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
     // ---- remove ----
 
     // Removes the image after the confirmation of the results that use it (the dependents dialog).
-    private async Task RemoveImageAsync(ImageItem image)
+    private async Task RemoveImageAsync(uint id, string name)
     {
         if (Blocked() != null)
             return;
@@ -386,7 +391,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         Refresh(null);
         try
         {
-            await RemoveAsync(image);
+            await RemoveAsync(id, name);
         }
         finally
         {
@@ -395,12 +400,12 @@ public sealed partial class ImagesPage : Page, IEditorTab
         }
     }
 
-    private async Task RemoveAsync(ImageItem image)
+    private async Task RemoveAsync(uint id, string name)
     {
-        string operation = "Removal of \"" + image.Name + "\"";
+        string operation = "Removal of \"" + name + "\"";
         SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
-            (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindImage, image.Id, confirm),
-            Native.KindImage, image.Id, DependentsChange.Remove, "Removing the image \"" + image.Name + "\"");
+            (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindImage, id, confirm),
+            Native.KindImage, id, DependentsChange.Remove, "Removing the image \"" + name + "\"");
         if (removed.Cancelled)
             return;
         if (!removed.Succeeded)
@@ -434,7 +439,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
     private static JsonObject? JobsBase(out string? problem)
     {
         problem = null;
-        byte[]? bytes = Session.ReadEntry(JobsEntry);
+        byte[]? bytes = Session.ReadEntry(ComputeEntry);
         if (bytes == null)
             return NewJobs();
         try
@@ -446,7 +451,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         {
             // not JSON: the problem below
         }
-        problem = "The compute parameters of the project file (" + JobsEntry + ") cannot be read.";
+        problem = "The compute parameters of the project file (" + ComputeEntry + ") cannot be read.";
         return null;
     }
 
@@ -478,10 +483,10 @@ public sealed partial class ImagesPage : Page, IEditorTab
         return next;
     }
 
-    // Sets the type of an image in a copy of the jobs entry, and its mode when one is given (its images section is
+    // Sets the type and the mode of an image in a copy of the jobs entry, each when it is given (the images section is
     // created when it does not exist yet). The other members of the image's entry, brightness or contrast for example,
     // are kept.
-    private static void SetAdjustments(JsonObject jobs, uint image, string type, string? mode)
+    private static void SetAdjustments(JsonObject jobs, uint image, string? type, string? mode)
     {
         JsonObject images = jobs["images"] as JsonObject ?? new JsonObject();
         jobs["images"] = images;
@@ -489,7 +494,8 @@ public sealed partial class ImagesPage : Page, IEditorTab
         images[ImageKey(image)] = entry;
         JsonObject adjustments = entry["adjustments"] as JsonObject ?? new JsonObject();
         entry["adjustments"] = adjustments;
-        adjustments["type"] = type;
+        if (type != null)
+            adjustments["type"] = type;
         if (mode != null)
             adjustments["mode"] = mode;
     }

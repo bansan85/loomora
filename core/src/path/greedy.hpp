@@ -7,6 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <new>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "admissibility.hpp"
@@ -14,6 +17,41 @@
 
 namespace loomora {
 namespace path {
+
+// The memory a run may use, in bytes (spec 014). The job charges its canvas and its admissibility table, and the
+// search charges its tables and the candidate heap of each state it builds. A charge that would pass the limit is
+// refused and leaves the total unchanged. Charges are never refunded: the memory stays allocated until the job ends.
+// A charge estimates the bytes a step keeps, from the sizes of its containers, not from the allocator's exact use.
+// The job owns the budget, and a search keeps a pointer to it, so the budget must outlive the search.
+class MemoryBudget {
+public:
+    explicit MemoryBudget(std::uint64_t limit_bytes) : limit_(limit_bytes), charged_(0) {}
+    // Adds bytes to the total. Returns false, with the total unchanged, when the total would pass the limit.
+    bool charge(std::uint64_t bytes) {
+        if (bytes > limit_ - charged_)
+            return false;
+        charged_ += bytes;
+        return true;
+    }
+    std::uint64_t limit() const { return limit_; }
+    std::uint64_t charged() const { return charged_; }
+
+private:
+    std::uint64_t limit_;
+    std::uint64_t charged_;
+};
+
+// A charge of a MemoryBudget that does not fit. step() names the step of the run that did not fit, for the message of
+// the job. It is a std::bad_alloc, so a caller that does not read the step still reports LOOMORA_ERR_NO_MEMORY.
+class MemoryBudgetExceeded : public std::bad_alloc {
+public:
+    explicit MemoryBudgetExceeded(std::string step) : step_(std::move(step)) {}
+    const std::string &step() const { return step_; }
+    const char *what() const noexcept override { return "memory budget exceeded"; }
+
+private:
+    std::string step_;
+};
 
 // Canvas of one computation (research D2, D3): pixel size and position of pixel (0, 0) in micrometres, the initial
 // residual (the target string layers of each pixel, Q8: 1 layer = 256 units) and the mask (1 inside the outline and
@@ -60,7 +98,10 @@ GreedyResult run_greedy(const GreedyInput &input, std::size_t max_lines, GreedyC
 // no copy. The CPU engine calls the callback after each line. One thread at a time.
 class GreedySearch : public LineSearch {
 public:
-    explicit GreedySearch(GreedyInput input);
+    // `budget` is charged with the tables of the search and with the candidate heap of each state the run builds. Null
+    // means no limit. A charge that does not fit throws MemoryBudgetExceeded from the constructor or from run, and the
+    // search must not run again after that. Pre: the budget outlives the search.
+    explicit GreedySearch(GreedyInput input, MemoryBudget *budget = nullptr);
     ~GreedySearch() override;
     GreedySearch(const GreedySearch &) = delete;
     GreedySearch &operator=(const GreedySearch &) = delete;

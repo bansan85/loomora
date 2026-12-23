@@ -1,15 +1,19 @@
-// Reference project of spec 006 (T045, SC-001, SC-003): the fixture the path computation is checked against.
+// Reference project of spec 006 (T045, SC-001, SC-003): the fixture the path computation is checked
+// against.
 //
-// Contents: a 500 mm circular frame with two square exclusions (60 mm), a layout of 250 boundary nails on a
-// circle of 240 mm (24 nails for the small variant), one image (a 512 x 512 RGBA8 gradient, stored as PNG:
-// source and target are the same gradient), one spool of 0.2 mm, and compute.json (ADR 0029) with the page
-// parameters of spec 006: line count 3000, maximum length 300 m, error threshold 1 %, contrast 0, resolution
-// standard, engine auto, strategy sequential, algorithm greedy, and exactly one spool.
+// Contents: a 500 mm circular frame with two square exclusions (60 mm), a layout of 250 boundary
+// nails on a circle of 240 mm (24 nails for the small variant), one image (a 512 x 512 RGBA8
+// gradient, stored as PNG: source and target are the same gradient), one spool of 0.2 mm, and
+// compute.json (ADR 0029, spec 014) with the String "Test" (with_string): its fixed nail set, its
+// image at rest and its page parameters of spec 006 (line count 3000, maximum length 300 m, error
+// threshold 1 %, contrast 0, resolution standard, engine auto, strategy sequential, algorithm
+// greedy) with exactly one spool.
 //
-// Built through the PUBLIC C API only (loomora.h): the editor (loomora_editor_*) and loomora_jobs_validate, then
-// loomora_editor_set_compute with the normalised text (ADR 0029). Header only, plain C++11, no framework.
-// Deterministic: fixed project identifier, times, coordinates (rounded to 0.001 mm) and pixels, so the archive
-// has the same decompressed content on every host.
+// Built through the PUBLIC C API only (loomora.h): the editor (loomora_editor_*) and
+// loomora_jobs_validate, then loomora_editor_set_compute with the normalised text (ADR 0029).
+// Header only, plain C++11, no framework. Deterministic: fixed project identifier, times,
+// coordinates (rounded to 0.001 mm) and pixels, so the archive has the same decompressed content on
+// every host.
 #ifndef LOOMORA_TESTS_PATH_FIXTURES_REFERENCE_PROJECT_HPP
 #define LOOMORA_TESTS_PATH_FIXTURES_REFERENCE_PROJECT_HPP
 
@@ -166,6 +170,25 @@ inline std::string square_polyline(double cx, double cy, double half) {
 }
 
 // The frame of `side_mm` (default: the 500 mm of the reference project): the square support and its inscribed circle.
+// A black disk of 30 % of the side on white, RGBA8, top row first: its edge gives the Edge placement its nails.
+inline std::vector<std::uint8_t> disk_rgba(std::uint32_t side) {
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(side) * side * 4u, 255);
+    const double half = side / 2.0;
+    const double radius = 0.3 * side;
+    for (std::uint32_t y = 0; y < side; ++y)
+        for (std::uint32_t x = 0; x < side; ++x) {
+            const double dx = x + 0.5 - half;
+            const double dy = y + 0.5 - half;
+            if (dx * dx + dy * dy < radius * radius) {
+                const std::size_t i = (static_cast<std::size_t>(y) * side + x) * 4u;
+                px[i] = 0;
+                px[i + 1] = 0;
+                px[i + 2] = 0;
+            }
+        }
+    return px;
+}
+
 inline std::string frame_json(double side_mm = 2.0 * kFrameRadiusMm) {
     const std::string square_a = square_polyline(-110.0, 60.0, 30.0);
     const std::string square_b = square_polyline(110.0, -60.0, 30.0);
@@ -193,44 +216,43 @@ inline std::string spool_json() {
     return "{\"name\":\"Black 0.2 mm\",\"color\":\"#101010\",\"opacity\":0.6,\"diameter_mm\":0.2}";
 }
 
-// The composition "Test" (compositions.1, spec 007, contracts/compute-json.md): the support, the layout and the
-// image of the project, the whole image (no rotation, zoom 100 %) centred on the support. Complete: its crop is
-// the 512 px of the image, at least 16 px.
-inline std::string composition_json(const Ids &ids) {
-    return "{\"name\":\"Test\",\"frame\":" + uint_text(ids.frame) +
+// The String "Test" (strings.1, spec 014, contracts/compute-json.md section 1): the support, the
+// fixed nail set and the image of the project, the whole image (zoom 100 %) centred on the support,
+// the spool of the project, and the page parameters of spec 006. Its crop is the whole image.
+inline std::string string_json(const Ids &ids, const char *name = "Test") {
+    return std::string("{\"name\":\"") + name + "\",\"frame\":" + uint_text(ids.frame) +
            ",\"layout\":" + uint_text(ids.layout) + ",\"image\":" + uint_text(ids.image) +
-           ","
-           "\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,"
-           "\"zoom\":100,"
-           "\"pan\":{\"x\":0,\"y\":0},\"crop\":{\"left\":0,\"top\":0,\"width\":1,\"height\":1}},"
-           "\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,\"grayscale\":"
-           "false,"
-           "\"invert\":false,\"invert_mode\":\"auto\"}}";
+           ",\"placement\":{\"zoom\":100,\"pan\":{\"x\":0,\"y\":0},"
+           "\"crop\":{\"left\":0,\"top\":0,\"width\":1,\"height\":1}},"
+           "\"spools\":[" +
+           uint_text(ids.spool) +
+           "],"
+           "\"compute\":{\"mode\":\"photo\",\"fill_pattern\":\"none\",\"line_count\":3000,"
+           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\","
+           "\"engine\":\"auto\",\"strategy\":\"sequential\",\"algorithm\":\"greedy\",\"max_length_"
+           "m\":300,"
+           "\"error_threshold_pct\":1,\"start_nail\":null,\"seed\":42,\"compare_strategies\":false,"
+           "\"result_name\":\"Reference path\"}}";
 }
 
-// compute.json (ADR 0029; members of ADR 0025, 0026 and 0028, schema compute.schema.json): the layout, the image
-// and the page parameters of compute_path. `start_nail` is null (the first nail of the layout), `seed` is the
-// page default 42, `spools` names the one spool of the selection. With `with_composition`, the composition "Test"
-// (compositions.1) is added and compute_path names it: the page takes the composition of the project, and without
-// one Start computation is disabled.
-inline std::string compute_json(const Ids &ids, bool with_composition = false) {
+// compute.json (ADR 0029; spec 014, contracts/compute-json.md section 1): the layout and the image,
+// with the image geometry at rest. With `with_string`, the String "Test" (strings.1) is added: a
+// project without one holds no compute parameter.
+inline std::string compute_json(const Ids &ids, bool with_string = false) {
     const std::string layout = uint_text(ids.layout);
     const std::string image = uint_text(ids.image);
-    const std::string compositions = with_composition
-        ? "\"next_composition_id\":2,\"compositions\":{\"1\":" + composition_json(ids) + "},"
-        : std::string();
-    const std::string composition = with_composition ? "\"composition\":1," : std::string();
-    return "{\"version\":1," + compositions +
-           "\"layouts\":{\"" + layout + "\":{\"min_distance_mm\":1,\"nail_diameter_mm\":2}},"
-           "\"images\":{\"" + image + "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,"
-           "\"blur\":0,\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\","
-           "\"type\":\"photograph\",\"mode\":\"color\"}}},"
-           "\"compute_path\":{\"mode\":\"photo\",\"fill_pattern\":\"none\",\"line_count\":3000,"
-           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\","
-           "\"engine\":\"auto\",\"strategy\":\"sequential\",\"algorithm\":\"greedy\",\"max_length_m\":300,"
-           "\"error_threshold_pct\":1,\"start_nail\":null,\"seed\":42,\"compare_strategies\":false," + composition +
-           "\"frame\":" + uint_text(ids.frame) + ",\"layout\":" + layout + ",\"image\":" + image +
-           ",\"spools\":[" + uint_text(ids.spool) + "],\"result_name\":\"Reference path\"}}";
+    const std::string strings =
+        with_string ? "\"next_string_id\":2,\"strings\":{\"1\":" + string_json(ids) + "},"
+                    : std::string();
+    return "{\"version\":1," + strings + "\"layouts\":{\"" + layout +
+           "\":{\"min_distance_mm\":1,\"nail_diameter_mm\":2}},"
+           "\"images\":{\"" +
+           image +
+           "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,"
+           "\"blur\":0,\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":"
+           "\"auto\","
+           "\"type\":\"photograph\",\"mode\":\"color\"},"
+           "\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false}}}}";
 }
 
 // ---- report texts ----
@@ -314,18 +336,19 @@ inline int32_t set_compute_text(loomora_editor *e, const std::string &json) {
     return loomora_editor_set_compute(e, &normalised[0], normalised.size());
 }
 
-// set_compute_text of compute_json(ids, with_composition).
-inline int32_t set_compute(loomora_editor *e, const Ids &ids, bool with_composition = false) {
-    return set_compute_text(e, compute_json(ids, with_composition));
+// set_compute_text of compute_json(ids, with_string).
+inline int32_t set_compute(loomora_editor *e, const Ids &ids, bool with_string = false) {
+    return set_compute_text(e, compute_json(ids, with_string));
 }
 
-// Builds the reference project with `nail_count` nails (kReferenceNailCount or kSmallNailCount, any count of at
-// least 2 works) and its compute.json. On success *editor is a handle to free with loomora_editor_close and
-// *ids holds the identifiers of the items; on failure *editor is NULL. `with_composition` adds the composition
-// "Test" that compute_path uses (loomora_path_fixture writes it into path-reference.loomora).
-// `frame_side_mm` is the side of the support.
+// Builds the reference project with `nail_count` nails (kReferenceNailCount or kSmallNailCount, any
+// count of at least 2 works) and its compute.json. On success *editor is a handle to free with
+// loomora_editor_close and *ids holds the identifiers of the items; on failure *editor is NULL.
+// `with_string` adds the String "Test" (loomora_path_fixture writes it into
+// path-reference.loomora). `frame_side_mm` is the side of the support.
 inline int32_t build_reference_project(loomora_editor **editor, std::uint32_t nail_count, Ids *ids,
-                                       const char *title = "Path reference", bool with_composition = false,
+                                       const char *title = "Path reference",
+                                       bool with_string = false,
                                        double frame_side_mm = 2.0 * kFrameRadiusMm) {
     *editor = nullptr;
     int32_t rc = loomora_editor_create(project_random(), title, kCreatedAt, editor);
@@ -333,7 +356,7 @@ inline int32_t build_reference_project(loomora_editor **editor, std::uint32_t na
         return rc;
     rc = add_items(*editor, nail_count, ids, frame_side_mm);
     if (rc == 0)
-        rc = set_compute(*editor, *ids, with_composition);
+        rc = set_compute(*editor, *ids, with_string);
     if (rc != 0) {
         loomora_editor_close(*editor);
         *editor = nullptr;

@@ -1,0 +1,32 @@
+{
+  "name": "string-preview-colour",
+  "description": "String tab preview, colour (spec 006): the strings of the job are drawn in the colour of its spool and with the opacity of that spool. The fixture's one spool is Black 0.2 mm, colour #101010, opacity 0.6. The scenario sets the opacity to 0.5 on Parameters before the run, so the strings are drawn in #101010 at 0.5.",
+  "assumptions": [
+    "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: its spool is Black 0.2 mm, colour #101010, opacity 0.6, the only spool of the project and the spool of the job (the String Test uses it).",
+    "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog is asked.",
+    "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. The runner reads that name."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Test"},
+    {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
+    {"go": "string.tab-parameters"},
+    {"expect": "string.opacity-number", "value": 0.6, "timeout_ms": 10000},
+    {"set": "string.opacity-number", "value": 0.5},
+    {"set": "string.lines-number", "value": 500},
+    {"go": "string.tab-run"},
+    {"set": "string.result-name-box", "value": "Colour test"},
+    {"invoke": "string.start-button", "timeout_ms": 10000},
+    {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
+    {"expect_disabled": "string.stop-button"},
+    {"set": "string.layer-slider", "value": 500},
+    {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
+    {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000}
+  ]
+}

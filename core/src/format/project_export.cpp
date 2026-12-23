@@ -93,7 +93,8 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base, const Ex
             const model::Result &res = rec->result;
             results.insert(res.id);
             frames.insert(res.frame);
-            layouts.insert(res.layout);
+            if (res.has_layout)
+                layouts.insert(res.layout);
             for (std::size_t k = 0; k < res.images.size(); ++k)
                 images.insert(res.images[k].image);
             for (std::size_t k = 0; k < res.spools.size(); ++k)
@@ -204,6 +205,7 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base, const Ex
         sr.result = it->second.result;
         sr.json_kept = true;
         sr.sequence.from_archive = it->second.sequence_entry;
+        sr.nails_kept = sr.result.has_nails;
         if (light) {
             if (sr.result.has_settings) {
                 sr.result.has_settings = false;

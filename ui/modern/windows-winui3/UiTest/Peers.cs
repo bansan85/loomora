@@ -158,6 +158,12 @@ internal static class Peers
                                     ?? throw new PeerException("the control has no value peer");
         if (range.IsReadOnly)
             throw new PeerException("the value is read-only");
+        // An empty value is a box the person cleared: the box then holds NaN, the value of no number (the empty text).
+        if (value.Length == 0)
+        {
+            range.SetValue(double.NaN);
+            return;
+        }
         if (!double.TryParse(value, System.Globalization.NumberStyles.Float,
                              System.Globalization.CultureInfo.InvariantCulture, out double number))
             throw new PeerException("\"" + value + "\" is not a number");

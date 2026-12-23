@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
@@ -15,6 +17,13 @@ using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
+
+// The sub-tabs of the support editor, in the order of the SelectorBar (SupportsPage.xaml).
+internal enum SupportTab
+{
+    Shape,
+    FixedNails,
+}
 
 // The supports page: the frames of the open project (ProjectSession), edited through the shape module. The page
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
@@ -42,7 +51,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the centre)");
     private static readonly FieldRule ZoneYRule = ShapeFieldRules.ZonePosition("Y (mm from the centre)");
     private const string BusyReason = "Another operation is in progress.";
-    private const string RemoveHelp = "Removes the support from the project. The dependents dialog asks first when results or layouts use it.";
+    private const string RemoveHelp = "Removes the support with its fixed nail sets, Strings and results, after a confirmation that lists them.";
     private const string ColourHelp = "Opens the colour picker. The support takes the colour you confirm.";
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Supports).
@@ -85,9 +94,17 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private bool _reloading;
     private bool _working;
 
+    // The sub-tab the editor shows. _tabLoading is True while the SelectorBar is set from the page, so its change does nothing.
+    private SupportTab _tab = SupportTab.Shape;
+    private bool _tabLoading;
+
+    // Ends the pending calls when the page is left. A new source starts each time the page is loaded.
+    private CancellationTokenSource _lifetime = new CancellationTokenSource();
+
     public SupportsPage()
     {
         InitializeComponent();
+        InitFixedNails();
         // The images of the introduction of the list (ExplodedView).
         IntroImage.Source = ExplodedView.Source(ExplodedView.SupportFile);
         IntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
@@ -139,6 +156,8 @@ public sealed partial class SupportsPage : Page, IEditorTab
         bool pickerStale = PickerScroll.Visibility == Visibility.Visible && other;
         if (editorStale || pickerStale)
             ShowList();
+        else if (EditorOpen && _tab == SupportTab.FixedNails)
+            RefreshFixedNails();
     }
 
     private void Reload()
@@ -159,9 +178,17 @@ public sealed partial class SupportsPage : Page, IEditorTab
 
     // ShellWindow.ThemeChanged is static, so the page listens to it only while it is loaded. A change of theme rebuilds the rows,
     // whose outlines read the accent when they are bound, and redraws the open editor, whose preview keeps the brush it was given.
-    private void SupportsPage_Loaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged += ShellWindow_ThemeChanged;
+    private void SupportsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        _lifetime = new CancellationTokenSource();
+        ShellWindow.ThemeChanged += ShellWindow_ThemeChanged;
+    }
 
-    private void SupportsPage_Unloaded(object sender, RoutedEventArgs e) => ShellWindow.ThemeChanged -= ShellWindow_ThemeChanged;
+    private void SupportsPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        ShellWindow.ThemeChanged -= ShellWindow_ThemeChanged;
+        _lifetime.Cancel();
+    }
 
     // The theme itself is not needed: the outlines read the accent of the theme in use when they are drawn.
     private void ShellWindow_ThemeChanged(ElementTheme theme)
@@ -192,6 +219,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ReadOnlyBar.Margin = reason != null ? new Thickness(24, 8, 24, 0) : new Thickness(0);
         ReadOnlyBar.IsOpen = reason != null;
         ReadOnlyBar.Message = reason == null ? string.Empty : reason + " The supports can be read, not changed.";
+        ApplyFixedState();
     }
 
     // ---- the list ----
@@ -361,7 +389,38 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ToolTipService.SetToolTip(SaveButton, adding ? "Add support" : null);
         _loadedSignature = Signature();
         RefreshShape();
+        ShowTab(SupportTab.Shape);
+        ChooseFixedSet(null);
         ShowEditor();
+    }
+
+    // Shows one sub-tab of the editor: the Shape editor or the Fixed nails panel. The SelectorBar follows without its change event.
+    private void ShowTab(SupportTab tab)
+    {
+        _tab = tab;
+        OptionsScroll.Visibility = Show(tab == SupportTab.Shape);
+        FixedHost.Visibility = Show(tab == SupportTab.FixedNails);
+        _tabLoading = true;
+        try
+        {
+            SupportTabBar.SelectedItem = tab == SupportTab.Shape ? TabShape : TabFixedNails;
+        }
+        finally
+        {
+            _tabLoading = false;
+        }
+    }
+
+    // A click on a sub-tab. Fixed nails opens on the saved support (FixedNails partial); Shape shows the editor again.
+    private async void SupportTabBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_tabLoading || sender.SelectedItem is not SelectorBarItem { Tag: string tag }
+            || !int.TryParse(tag, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+            return;
+        if (number == (int)SupportTab.FixedNails)
+            await OpenFixedNailsAsync();
+        else
+            ShowTab(SupportTab.Shape);
     }
 
     // The picker of the shape of a new support replaces the list.
@@ -383,6 +442,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         LayoutShapeTiles(e.NewSize.Width);
+        ApplyFixedLayout(e.NewSize.Width);
     }
 
     // The options column is as wide as the grid leaves it, between its minimum and its maximum width (SupportsPage.xaml).
@@ -567,20 +627,15 @@ public sealed partial class SupportsPage : Page, IEditorTab
             OpenEditor(support);
     }
 
-    // Removes the support being edited, after a confirmation (the Remove button of the editor).
+    // Removes the support being edited (the Remove button of the editor). The dependents dialog of RemoveAsync is the only confirmation.
     private async void RemoveSupport_Click(object sender, RoutedEventArgs e)
     {
-        SupportItem? support = _editing;
-        if (support == null || _working || Session.IsReadOnly)
-            return;
-        bool accepted = await Notice.ConfirmAsync(XamlRoot, "Remove support?",
-            "The support \"" + support.Name + "\" and its exclusion zones are removed from the project.", "Remove");
-        if (accepted)
+        if (_editing is SupportItem support)
             await RemoveAsync(support);
     }
 
-    // Removes the support through the session, with the layouts and the results that depend on it once the dependents
-    // dialog is confirmed, then shows the list. Nothing is removed while another operation runs or the project is light.
+    // Removes the support through the session, with its fixed nail sets, the Strings and the results that depend on it once the
+    // dependents dialog is confirmed, then shows the list. Nothing is removed while another operation runs or the project is light.
     private async Task RemoveAsync(SupportItem support)
     {
         if (_working || Session.IsReadOnly)
