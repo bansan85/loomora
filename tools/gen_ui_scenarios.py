@@ -1032,7 +1032,7 @@ def add_basic_string(data):
     # The image type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
     # point placement requires it (spec 008, FR-002; params.cpp).
     jobs = OrderedDict([("version", 1), ("next_string_id", 2),
-                        ("strings", OrderedDict([("1", with_compute(string_record(BASIC_STRING, 1, 1, 1)))])),
+                        ("strings", OrderedDict([("1", basic_string())])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
@@ -1083,7 +1083,7 @@ def check_basic_string(data):
         found = {k: (s["name"], s["frame"], s["layout"], s["image"]) for k, s in jobs["strings"].items()}
         if found != {"1": (BASIC_STRING, 1, 1, 1)}:
             raise Fail("%s: the Strings are %r" % (label, found))
-        if jobs["strings"]["1"] != with_compute(string_record(BASIC_STRING, 1, 1, 1)):
+        if jobs["strings"]["1"] != basic_string():
             raise Fail("%s: the String %s is not the default one: %r" % (label, BASIC_STRING, jobs["strings"]["1"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
@@ -1143,6 +1143,14 @@ def with_compute(rec):
                                   ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
                                   ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
                                   ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
+    return rec
+
+
+def basic_string():
+    """The String Test of refgen/basic.loomora: it holds no maximum string length, so its Parameters show the core default of
+    its first spool (string-defaults, research R17). Its other compute members are those of with_compute."""
+    rec = with_compute(string_record(BASIC_STRING, 1, 1, 1))
+    del rec["compute"]["max_length_m"]
     return rec
 
 
