@@ -61,6 +61,25 @@
       }
     },
     {
+      "csv": "density-blue-noise-20-n50.csv",
+      "name": "density-blue-noise-20-n50",
+      "params": {
+        "count": 50,
+        "density": {
+          "method": "blue_noise",
+          "percent": 20
+        },
+        "placement": "density"
+      },
+      "report": {
+        "kinds": {
+          "interior": 50
+        },
+        "placed": 50,
+        "requested": 50
+      }
+    },
+    {
       "csv": "mesh-grid-5mm-n50.csv",
       "name": "mesh-grid-5mm-n50",
       "params": {
@@ -111,9 +130,9 @@
       },
       "report": {
         "kinds": {
-          "interior": 48
+          "interior": 46
         },
-        "placed": 48,
+        "placed": 46,
         "requested": 50
       }
     },
@@ -130,9 +149,9 @@
       },
       "report": {
         "kinds": {
-          "interior": 49
+          "interior": 46
         },
-        "placed": 49,
+        "placed": 46,
         "requested": 50
       }
     },
@@ -197,6 +216,25 @@
       }
     },
     {
+      "csv": "density-blue-noise-20-nmax.csv",
+      "name": "density-blue-noise-20-nmax",
+      "params": {
+        "count": 100000,
+        "density": {
+          "method": "blue_noise",
+          "percent": 20
+        },
+        "placement": "density"
+      },
+      "report": {
+        "kinds": {
+          "interior": 178
+        },
+        "placed": 178,
+        "requested": 100000
+      }
+    },
+    {
       "csv": "mesh-grid-5mm-nmax.csv",
       "name": "mesh-grid-5mm-nmax",
       "params": {
@@ -247,9 +285,9 @@
       },
       "report": {
         "kinds": {
-          "interior": 198
+          "interior": 204
         },
-        "placed": 198,
+        "placed": 204,
         "requested": 100000
       }
     },
@@ -277,9 +315,6 @@
     "motif": "its run reports no placed count (the motif method of loomora_placement_run)"
   },
   "project": "heart.loomora",
-  "refused": {
-    "density-blue-noise-20-n50": "density-blue-noise-20-n50: no result (-21): lines: a computation with no line cannot be saved",
-    "density-blue-noise-20-nmax": "density-blue-noise-20-nmax: no result (-21): lines: a computation with no line cannot be saved"
-  },
+  "refused": {},
   "string": 1
 }
