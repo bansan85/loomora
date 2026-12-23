@@ -493,13 +493,17 @@ public sealed partial class StringPage
     }
 
     // The reason the String cannot run, from the page's own range check, then the first refusal of loomora_path_validate for the
-    // request, verbatim (spec 006 D-UI2). Null when the request is valid. The project is read, not changed.
+    // stored String, verbatim (spec 006 D-UI2). The core checks the saved String only: an unsaved edit is checked when Start saves
+    // it. A new String has nothing stored yet, so only the page's check applies. Null when valid. The project is read, not changed.
     private async Task<string?> CurrentRefusalAsync()
     {
         string? problem = Problem();
         if (problem != null)
             return problem;
-        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(CurrentString()));
+        StringParams? stored = JobsEntry.Strings(Session).FirstOrDefault(item => item.Id == _stringId);
+        if (stored == null)
+            return null;
+        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(stored));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
