@@ -1941,6 +1941,7 @@ NAILS_SCENARIOS = (
             {"expect": "string.support-combo", "value": NAILS_SUPPORT_A},
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
             {"expect_enabled": "string.image-combo"},
+            {"invoke": "string.back-to-the-strings-button"},
             {"set": "string.string-list", "value": "Shapes on circle"},
             {"expect": "string.name-box", "value": "Shapes on circle"},
             {"expect": "string.support-combo", "value": NAILS_SUPPORT_B},

@@ -21,6 +21,7 @@
     {"expect": "string.support-combo", "value": "Square 50"},
     {"expect": "string.fixed-set-combo", "value": "Nailing area 2"},
     {"expect_enabled": "string.image-combo"},
+    {"invoke": "string.back-to-the-strings-button"},
     {"set": "string.string-list", "value": "Shapes on circle"},
     {"expect": "string.name-box", "value": "Shapes on circle"},
     {"expect": "string.support-combo", "value": "Circle 200"},
