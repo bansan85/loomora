@@ -4,7 +4,7 @@
   "assumptions": [
     "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with no line count and no maximum length, and three spools Spool 1, Spool 2 and Spool 3 of 0.3 mm and 200 m.",
     "the maximum length default is the length of the first spool of the String, in metres (loomora_jobs_string_defaults, contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
-    "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm.",
+    "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm. It sits in the Quality and engine group, which is not expanded at first: the group is opened by invoke on its section id, as string-quality-and-engine does.",
     "the value 50 is saved by the page when it is set, so the project holds max_length_m and the default does not apply when the page is opened again."
   ],
   "files": [
@@ -18,6 +18,7 @@
     {"set": "string.string-list", "value": "Test"},
     {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
     {"go": "string.tab-parameters"},
+    {"invoke": "string.quality-and-engine-section"},
     {"expect": "string.string-diameter-text", "value": "Spool 1: 0.3 mm", "timeout_ms": 10000},
     {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
     {"set": "string.maximum-string-length-number", "value": 50},

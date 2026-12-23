@@ -1872,14 +1872,18 @@ NAILS_SCENARIOS = (
             NAILS_SETUP_ASSUMPTION,
             "FR-011: Rotate left (images.rotate-left-button) gives a rotation of -90 degrees (images.rotation-slider)",
             "FR-011: Reset all edits (images.reset-edits-button) restores the rotation and the brightness to 0",
+            "the Orientation and Tone groups are collapsed by default (contracts/ui.md section 3): each is opened by invoke on its "
+            "section id before its controls are read",
             "expect_file same-bytes: no edit is saved",
         ],
         [NAILS_PATH],
         open_steps(NAILS_PATH) + [{"go": "shell.nav-images"}] + edit_image(2) + [
             {"go": "images.tab-customisation"},
             {"expect_enabled": "images.orientation-section", "timeout_ms": 10000},
+            {"invoke": "images.orientation-section"},
             {"invoke": "images.rotate-left-button"},
             {"expect": "images.rotation-slider", "value": -90},
+            {"invoke": "images.tone-section"},
             {"set": "images.brightness-slider", "value": 20},
             {"expect": "images.brightness-slider", "value": 20},
             {"invoke": "images.reset-edits-button"},
@@ -2506,7 +2510,9 @@ STRING_SCENARIOS = (
             "no maximum length, and three spools Spool 1, Spool 2 and Spool 3 of 0.3 mm and 200 m.",
             "the maximum length default is the length of the first spool of the String, in metres (loomora_jobs_string_defaults, "
             "contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
-            "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm.",
+            "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm. It sits in the Quality "
+            "and engine group, which is not expanded at first: the group is opened by invoke on its section id, as "
+            "string-quality-and-engine does.",
             "the value 50 is saved by the page when it is set, so the project holds max_length_m and the default does not apply "
             "when the page is opened again.",
         ],
@@ -2516,6 +2522,7 @@ STRING_SCENARIOS = (
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
             {"expect": "string.name-box", "value": BASIC_STRING, "timeout_ms": 10000},
             {"go": "string.tab-parameters"},
+            {"invoke": "string.quality-and-engine-section"},
             {"expect": "string.string-diameter-text", "value": "Spool 1: 0.3 mm", "timeout_ms": 10000},
             {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
             {"set": "string.maximum-string-length-number", "value": 50},
