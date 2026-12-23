@@ -149,7 +149,7 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (collapsed when there is none) |
 | Button "OK" | `images.edit-save-button` | Button | OK |
 
-The editor has no Cancel button. Its title (`shell.page-title-button`) returns to the list, as the shell lists it.
+The editor has no Cancel button. Its title (`shell.page-title-button`) returns to the list.
 
 ### Customisation sub-tab (`images.tab-customisation`)
 
