@@ -251,7 +251,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -268,24 +267,10 @@
                          AutomationProperties.Name="Shape problem" AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.AutomationId="supports.shape-problem-notice" />
 
-                <!-- The sub-tabs of the editor: Shape holds the editor of the support, Fixed nails its fixed nail sets. The items
-                     follow SupportTab in order. -->
-                <SelectorBar x:Name="SupportTabBar" Grid.Row="2" HorizontalAlignment="Left"
-                             SelectionChanged="SupportTabBar_SelectionChanged"
-                             AutomationProperties.Name="Support tabs"
-                             AutomationProperties.AutomationId="supports.subtabs">
-                    <SelectorBarItem x:Name="TabShape" Text="Shape" Tag="0"
-                                     AutomationProperties.Name="Shape"
-                                     AutomationProperties.AutomationId="supports.tab-shape" />
-                    <SelectorBarItem x:Name="TabFixedNails" Text="Fixed nails" Tag="1"
-                                     AutomationProperties.Name="Fixed nails"
-                                     AutomationProperties.AutomationId="supports.tab-fixed-nails" />
-                </SelectorBar>
-
-                <!-- The workbench: one stage of the support for both sub-tabs, and the rail of the sub-tab shown beside it. Shape
+                <!-- The workbench: one stage of the support for both sub-tabs, and beside it the sub-tabs over the rail they show. Shape
                      draws the support alone, at scale and filled with its colour, read only. Fixed nails adds the nailing area and the
                      nails of the chosen set (ShowFixedStageAsync). -->
-                <Grid x:Name="Workbench" Grid.Row="3" ColumnSpacing="24" RowSpacing="24">
+                <Grid x:Name="Workbench" Grid.Row="2" ColumnSpacing="24" RowSpacing="24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition x:Name="RailColumn" Width="340" />
@@ -299,9 +284,28 @@
                         <local:JobStage x:Name="SupportStage" />
                     </Grid>
 
-                    <Grid x:Name="RailHost" Grid.Row="1" Grid.Column="1">
+                    <Grid x:Name="RailHost" Grid.Row="1" Grid.Column="1" RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- The sub-tabs of the editor, above the rail they switch: Shape holds the editor of the support, Fixed nails its
+                             fixed nail sets. The stage beside the rail belongs to the whole editor. The items follow SupportTab in order. -->
+                        <SelectorBar x:Name="SupportTabBar" Grid.Row="0" HorizontalAlignment="Left"
+                                     SelectionChanged="SupportTabBar_SelectionChanged"
+                                     AutomationProperties.Name="Support tabs"
+                                     AutomationProperties.AutomationId="supports.subtabs">
+                            <SelectorBarItem x:Name="TabShape" Text="Shape" Tag="0"
+                                             AutomationProperties.Name="Shape"
+                                             AutomationProperties.AutomationId="supports.tab-shape" />
+                            <SelectorBarItem x:Name="TabFixedNails" Text="Fixed nails" Tag="1"
+                                             AutomationProperties.Name="Fixed nails"
+                                             AutomationProperties.AutomationId="supports.tab-fixed-nails" />
+                        </SelectorBar>
+
                         <!-- Each field has its label above it and takes the width of the rail. Two fields of a pair share a row. -->
-                        <ScrollViewer x:Name="OptionsScroll"
+                        <ScrollViewer x:Name="OptionsScroll" Grid.Row="1"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel x:Name="EditorPanel" Spacing="16" Margin="2,0,12,0">
                                 <TextBlock Text="Set the name, the colour and the size of the support. The stage draws it at scale, in millimetres."
@@ -473,7 +477,7 @@
 
                         <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support. A stored set is read
                              only, with its note and Rename and Delete. -->
-                        <Grid x:Name="FixedHost" Visibility="Collapsed" RowSpacing="12"
+                        <Grid x:Name="FixedHost" Grid.Row="1" Visibility="Collapsed" RowSpacing="12"
                               AutomationProperties.AutomationId="supports.fixed-nails-panel">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
