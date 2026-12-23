@@ -209,11 +209,17 @@ public sealed partial class JobStage : UserControl
     public string StageId { get; set; } = "string.stage";
 
     // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
-    // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button"): the page's own, set before the stage is used.
+    // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button") and of the support fill ("<prefix>.support-fill"):
+    // the page's own, set before the stage is used. The image editor keeps the ids of the markup.
     public string ViewIdPrefix
     {
         get => ViewTools.IdPrefix;
-        set => ViewTools.IdPrefix = value;
+        set
+        {
+            ViewTools.IdPrefix = value;
+            if (value.Length > 0)
+                AutomationProperties.SetAutomationId(SupportFill, value + ".support-fill");
+        }
     }
 
     // A read-only stage shows the String as the String tab does, without the handles, the caption, or any edit: it takes

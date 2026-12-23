@@ -366,6 +366,8 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | Button `SaveResultButton` | `string.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `string.ready-text` and in the button help text) |
 | TextBlock `SourceText` | `string.source-text` | Text | text shown |
 | JobStage `PathStage` | `string.path-stage` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
+| Canvas `PathStrings` (child of PathStage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`; the layer slider sets the lines shown |
+| Path `SupportFill` (child of PathStage, the support background) | `string.support-fill` | Path | Name `Support fill`; drawn in layout mode only |
 | Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
 | Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
 | Button `PathViewerCloseButton` (in the viewer) | `string.path-viewer-close-button` | Button | Close the path viewer |
