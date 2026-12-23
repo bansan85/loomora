@@ -2154,8 +2154,9 @@ def build_values(model, fields):
     images = []
     for case in UI_IMAGE_CASES:
         doc = [e for e in model.images if e["case"] == case][0]["doc"]
-        # The image file is named after the image: the application names the image after its file.
-        images.append(OrderedDict([("case", case), ("file", u"images/%s.jpg" % doc["name"]), ("name", doc["name"])]))
+        # The image file is named after the image: the application names the image after its file. The application keeps
+        # the name trimmed (the editor of an image stores its trimmed name, as OK and Back do).
+        images.append(OrderedDict([("case", case), ("file", u"images/%s.jpg" % doc["name"]), ("name", doc["name"].strip())]))
     out["images"] = OrderedDict([("list", "images.image-list"), ("images", images), ("skipped", UI_IMAGE_SKIPPED)])
     # What the saved file holds for the images the Images part imports (the case "ui-images" of --check --kind images):
     # the EXIF image first, then one image per name variant, in the order of the import (the order of the

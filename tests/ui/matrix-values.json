@@ -35,7 +35,7 @@
       {
         "case": "text-spaces",
         "file": "images/  padded  text  .jpg",
-        "name": "  padded  text  "
+        "name": "padded  text"
       }
     ],
     "skipped": {
@@ -70,7 +70,7 @@
         "height_px": 32
       },
       {
-        "name": "  padded  text  ",
+        "name": "padded  text",
         "width_px": 16,
         "height_px": 32
       }
