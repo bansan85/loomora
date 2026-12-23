@@ -94,8 +94,12 @@ def part_images(values):
     rows = [[name, summary] for _, name in imports]
     steps = new_over_saved() + [{"set": "project.title-box", "value": "Images"}, {"go": "shell.nav-images"}]
     for k, (path, name) in enumerate(imports):
+        # "+" opens the editor of the new image on Anchored nails (spec 014 FR-010): its fill is chosen, then Back closes it
         steps += [{"pick": path},
-                  {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS}]
+                  {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS},
+                  {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": OPEN_MS},
+                  {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+                  {"invoke": "images.back-to-the-images-button"}]
         if k == 0:
             # the first image opens the Spools tab on its list (FirstRunFlow): the Images tab is shown again
             steps += [{"expect": "shell.page-title", "value": "Spools", "timeout_ms": OPEN_MS}, {"go": "shell.nav-images"}]
@@ -273,6 +277,7 @@ ASSUMPTIONS = [
     "the star of the matrix (5 points, 300 x 300 mm, inner radius 40 %) is typed as such; the file stores the parameters the application writes (shape, width_mm, height_mm and, for the star, points and inner_percent: no outer or inner diameter) and the polyline the backend shape module resolves from them (192 points for the heart, 10 for the star), compared with the independent values of the matrix",
     "a spool length is typed in metres; the name '  padded  text  ' keeps its leading and trailing spaces in the controls of the editors",
     "no dialog is expected from the editors: no step edits a field that removes a result, so an unexpected dependents dialog leaves the next step on a blocked page and fails it",
+    "Images part: each import of the + button opens the editor of the new image on Anchored nails (spec 014 FR-010), so the scenario chooses No anchored nails and leaves it with Back, which stores nothing (images-plus-choice-saved-later). The first image then opens the Spools tab on its list (FirstRunFlow, after Back as after OK). The later imports return to the Images list with Back",
     "Images part: Import image reads the image from the picker answer and adds it with the type and the mode that the detection gives (no dialog: they are fields of compute.json, not compared, and the person changes the type in the editor of the row); the image is named after the file without its extension, which is why the images of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the images (16 x 32 px after the orientation is applied, for the 32 x 16 px stored image) is read from the saved file by image-fields and image-upright, the page has no control that shows it",
     "matrix:images with the case ui-images (python tools/gen_field_matrix.py --check <file> --variant ui-images --kind images) compares the image.name, image.width_px and image.height_px of every images/<id>/image.json of the saved project with the images.expected member of tests/ui/matrix-values.json (written by --write-values: the EXIF image first, then one image per name variant of the matrix, each 16 x 32 px upright, in the order of the import) and names each field that differs in the failure (images/2/image.json: image.name: expected ..., got ...) and a different number of images; the images of the matrix are not the expected ones because each has its own size and mode, and the other fields of image.json are the application's own (image-upright and validate check them)",
     "image-fields is an expect_file check with an images member (the expected name, width_px and height_px of each image, in the order of the import): python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json> compares image.name, image.width_px and image.height_px of every image.json of the saved project with it and names each field that differs (image.name: expected ..., got ...), so that the lossy-double scenario can tell which field was lost; the values come from the names of the images of tests/ui/matrix-values.json and from the 16 x 32 px upright size",
