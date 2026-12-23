@@ -279,7 +279,7 @@ The fixed nail sets of the support, with the controls that create and generate o
 | Panel | `supports.fixed-area-shape-panel` | Pane | The shape panel of the nailing area, with the fields `supports.fixed-area-<field>` (the ids above) |
 | Stage | `supports.fixed-stage` | Pane | The stage of the set: the nailing area and the nails of the set |
 | NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Grid fill |
-| TextBlock (live region, Polite) | `supports.fixed-generate-reason-text` | Text | The reason Generate is disabled, empty when it is enabled |
+| TextBlock | `supports.fixed-generate-reason-text` | Text | The reason Generate is disabled, empty when it is enabled |
 | ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
 | ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-grid` | ComboBoxItem | Outline, Grid |
 | Button `ZoomOutButton` (in the stage of the set) | `supports.fixed.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
