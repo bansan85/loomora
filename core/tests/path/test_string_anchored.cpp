@@ -541,3 +541,31 @@ TEST_CASE("anchored String: a motif fill of solid shapes places nails inside the
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
+
+TEST_CASE("anchored String: max_nails of 100000 fits the budget and places nails", "[anchored]") {
+    // The cap of the contract is 100,000 nails. The job checks its memory from the cap, at validate and at
+    // create, before the placement, so the cap must not refuse the job. The disk edge is about 942 mm long,
+    // so at most about 470 nails fit at 2 mm between centres, far below the cap.
+    fstest::ScratchDir dir("anchored-cap-max");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("cap-max.loomora"), 100000, 2, &ids, &project));
+    const std::string request = "{\"string\":1}";
+    char message[256];
+    message[0] = '\0';
+    CHECK(loomora_path_validate(project, request.c_str(), kAvailableBytes, message, sizeof message) == 0);
+    const std::vector<std::uint8_t> target = disk_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    // A run needs at least 2 anchored nails (place_anchored), and the placement never exceeds the cap.
+    const std::vector<Nail> nails = result_nails(job);
+    CHECK(nails.size() >= 2u);
+    CHECK(nails.size() <= 100000u);
+    CHECK(loomora_path_job_nail_count(job) == static_cast<int64_t>(nails.size()));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
