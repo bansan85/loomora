@@ -94,7 +94,8 @@ std::string compute_text(const path_reference::Ids &ids, const std::string &type
            "\"spools\":[" +
            path_reference::uint_text(ids.spool) +
            "],"
-           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":3000,\"max_"
+           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+           "\"line_count\":3000,\"max_"
            "length_m\":300,"
            "\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":"
            "\"standard\","
