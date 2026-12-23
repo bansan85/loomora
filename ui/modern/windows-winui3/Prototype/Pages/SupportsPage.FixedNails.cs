@@ -318,7 +318,7 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
-        FixedNewPanel.Visibility = Show(!usedSet);
+        ShowFixedActions(generateShown: !usedSet);
         FixedFillBlock.Visibility = Show(!usedSet);
         FixedOptionsBlock.Visibility = Show(!usedSet);
         FixedNoteText.Visibility = Show(usedSet);
@@ -331,6 +331,17 @@ public sealed partial class SupportsPage
         FixedSetBox.IsEnabled = !_working;
         FixedAddSetButton.IsEnabled = stored && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
+    }
+
+    // Shows Generate, its reason and its report with OK beside it, each button in one half of the row, or hides them, and OK then
+    // takes the whole row.
+    private void ShowFixedActions(bool generateShown)
+    {
+        FixedGenerateReason.Visibility = Show(generateShown);
+        FixedGenerateButton.Visibility = Show(generateShown);
+        FixedReportText.Visibility = Show(generateShown);
+        Grid.SetColumn(FixedOkButton, generateShown ? 1 : 0);
+        Grid.SetColumnSpan(FixedOkButton, generateShown ? 1 : 2);
     }
 
     // The reason the fields of the set are off: a light project, a pending operation, or a set that a String uses (read only). Null
