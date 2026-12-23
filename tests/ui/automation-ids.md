@@ -274,6 +274,9 @@ The fixed nail sets of the support, with the controls that create and generate o
 | Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
 | Buttons | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Button | Rename, Delete (Delete runs the dependents dialog) |
 | TextBlock | `supports.fixed-used-by-text` | Text | The Strings that use the stored set |
+| Button `ZoomOutButton` (in the stage of the set) | `supports.fixed.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage of the set) | `supports.fixed.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage of the set) | `supports.fixed.reset-view-button` | Button | Reset view (default zoom, no pan) |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, shown beside the control that caused it |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |
 
@@ -334,6 +337,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | SelectorBarItem "Data" | `string.tab-data` | SelectorBarItem | Data |
 | SelectorBarItem "Parameters" | `string.tab-parameters` | SelectorBarItem | Parameters |
 | SelectorBarItem "Run" | `string.tab-run` | SelectorBarItem | Run |
+| Button "Back to the strings" | `string.back-to-the-strings-button` | Button | Back to the strings |
 
 ### Data sub-tab
 
