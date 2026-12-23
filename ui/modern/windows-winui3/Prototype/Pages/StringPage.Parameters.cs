@@ -341,7 +341,6 @@ public sealed partial class StringPage
     // The number fields and their rules. A field of a pattern or of an algorithm that is not chosen is not checked, as it is not saved.
     private void RegisterFields()
     {
-        _gate.Add(OpacityBox, OpacityFrame, FieldRules.Opacity.Problem);
         _gate.Add(HatchAngleBox, HatchAngleFrame, FieldRules.HatchingAngle("Hatching angle (degrees)").Problem,
                   () => FillPatternChosen() == JobsEntry.HatchingPattern);
         _gate.Add(HatchStepBox, HatchStepFrame, FieldRules.HatchingStep("Hatching step (mm)").Problem,
@@ -358,9 +357,9 @@ public sealed partial class StringPage
         _gate.Add(StartNailBox, StartNailFrame, FieldRules.StartNail.Problem);
     }
 
-    // The reason a value cannot be saved: the first field out of range (FieldGate), then the name of the result; null when every
-    // value is acceptable.
-    private string? Problem()
+    // The reason the String cannot be saved: the first field out of range (FieldGate), then the name of the result; null when
+    // every value is acceptable. The opacity is not a member of the String (it is saved in its spool), so it is not part of this.
+    private string? StringProblem()
     {
         string? field = _gate.Check();
         if (field != null)
@@ -369,6 +368,19 @@ public sealed partial class StringPage
         if (Encoding.UTF8.GetByteCount(ResultNameBox.Text) > 256)
             return "Name of the result must be at most 256 bytes in UTF-8.";
         return null;
+    }
+
+    // The reason the parameters are not valid: the opacity first, then the String. Start needs valid parameters, so it is
+    // refused with the opacity too. Shown as the text of the Parameters sub-tab.
+    private string? Problem() => OpacityProblem() ?? StringProblem();
+
+    // The opacity of the first spool chosen, from 0.001 to 1. A value out of range is framed, and its message is returned with a
+    // period. A hidden field (no spool chosen) is not checked.
+    private string? OpacityProblem()
+    {
+        string? problem = OpacityFrame.Visibility == Visibility.Visible ? FieldRules.Opacity.Problem(OpacityBox.Value) : null;
+        FieldGate.Mark(OpacityBox, OpacityFrame, problem);
+        return problem == null ? null : problem + ".";
     }
 
     // Shows the problem of Problem() as the text of the Parameters sub-tab (string.problem-text), collapsed when there is none.
@@ -479,7 +491,7 @@ public sealed partial class StringPage
     // false with the reason shown when the core refuses it or the page holds a value out of range.
     private async Task<bool> SaveAsync()
     {
-        string? problem = Problem();
+        string? problem = StringProblem();
         if (problem != null)
         {
             ShowRefusal(SaveFailed(problem));

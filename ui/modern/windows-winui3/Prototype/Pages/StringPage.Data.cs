@@ -261,6 +261,7 @@ public sealed partial class StringPage
         {
             OpacityFrame.Visibility = Show(spool != null);
             OpacityBox.Value = spool?.Opacity ?? double.NaN;
+            OpacityProblem(); // the stored value takes off the frame of a refused value
         }
         finally
         {
@@ -268,10 +269,11 @@ public sealed partial class StringPage
         }
     }
 
-    // A valid value is saved in the spool at once. A value out of range is flagged by the gate (FieldGate) and not saved.
+    // A valid value is saved in the spool at once. A value out of range is framed (OpacityProblem) and not saved; it is not kept
+    // when the String is left (UpdateOpacity shows the stored value again).
     private void Opacity_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_loading || FieldRules.Opacity.Problem(OpacityBox.Value) != null)
+        if (_loading || OpacityProblem() != null)
             return;
         _ = SaveOpacityAsync();
     }
