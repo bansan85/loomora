@@ -59,7 +59,7 @@ internal static class ShapeThumbnails
     }
 
     // Gives a decoded bitmap to a control once it is decoded. Nothing is given when the decode failed.
-    internal static async Task WhenDecodedAsync(Task<BitmapImage?> decoded, Action<ImageSource> show)
+    internal static async Task WhenDecodedAsync(Task<BitmapImage?> decoded, Action<Microsoft.UI.Xaml.Media.ImageSource> show)
     {
         BitmapImage? bitmap = await decoded;
         if (bitmap != null)
