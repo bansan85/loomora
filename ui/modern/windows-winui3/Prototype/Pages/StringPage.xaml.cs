@@ -233,10 +233,12 @@ public sealed partial class StringPage : Page, IEditorTab
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
 
-    // A new String: a free name, the only support and the only image when the project has one, the defaults of the core for the
-    // lines and the length, and no spool.
-    private void StartNew()
+    // A new String: a free name, the only support and the only image when the project has one, the first spool of the project
+    // (its length is the default maximum length), and the defaults of the core for the lines and the length.
+    private async void StartNew()
     {
+        // The core gives the defaults of the first spool only once the editor exists (research D4), as OpenString awaits it.
+        await Session.EnsureEditorAsync();
         _stringId = null;
         _supportId = SoleSupportId(_supports);
         _fixedSetId = FixedSetOf(_supportId);
@@ -249,7 +251,7 @@ public sealed partial class StringPage : Page, IEditorTab
         _adjustments = _imageId is uint adjusted ? JobsEntry.ImageAdjustmentsOf(Session, adjusted) : NoAdjustments;
         _canvas = null;
         _tab = Tab.Data;
-        _spools = Array.Empty<uint>();
+        _spools = SpoolItems.Read(Session).Take(1).Select(record => record.Id).ToArray();
         Quietly(() => NameBox.Text = DefaultStringName(_strings.Select(stored => stored.Name)));
         ShowStringValues(ComputePathParams.Default, DefaultResultName);
         ShowCoreDefaults();

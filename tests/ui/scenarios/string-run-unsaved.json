@@ -1,6 +1,6 @@
 {
   "name": "string-run-unsaved",
-  "description": "String tab run on a project saved with a compute.json that holds the image type only (no String): the String is added on the String tab and saved in the project as it stands, and it selects the one support, the one fixed nail set and the one image of the project. Its run reads what the editor holds, not the saved file, so it finishes. The result name starts with New path when the project holds no result name.",
+  "description": "String tab run on a project saved with a compute.json that holds the image type only (no String): the String is added on the String tab and saved in the project as it stands, and it selects the one support, the one fixed nail set, the one image and the first spool of the project. Its run reads what the editor holds, not the saved file, so it finishes. The result name starts with New path when the project holds no result name.",
   "assumptions": [
     "tests/ui/fixtures/path/path-unsaved.loomora is saved with a compute.json that holds the image type of its image only, and holds one 2D support named Circle 200, one fixed nail set named Ring with 16 nails numbered from 1 on the support, one image named Photo (a photograph, square) and one spool named Cotton string of 0.3 mm. It is written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes).",
     "the String is added with string.add-button: the one support, the one image and the one fixed nail set of the project are selected by the editor (contracts/ui.md, FR-019): Circle 200, Photo and Ring are expected. Its name is typed in string.name-box: Ring outline. The spool is chosen on the Data sub-tab (string.spool-list), as no spool is selected by default.",
@@ -27,7 +27,6 @@
     {"expect": "string.support-combo", "value": "Circle 200", "timeout_ms": 10000},
     {"expect": "string.fixed-set-combo", "value": "Ring"},
     {"expect": "string.image-combo", "value": "Photo"},
-    {"set": "string.spool-list", "value": "Cotton string"},
     {"go": "string.tab-run"},
     {"expect": "string.result-name-box", "value": "New path", "timeout_ms": 10000},
     {"expect_enabled": "string.start-button", "timeout_ms": 10000},
