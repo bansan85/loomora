@@ -658,7 +658,8 @@ internal static class JobsEntry
     // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the layout and
     // the computed name, the image left out when there is no image, and the minimum distance and the nail diameter of the layout
     // (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif").
-    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage)
+    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage,
+                                         (double X, double Y)? layoutOffset = null)
     {
         JsonObject json = FillObject(parameters);
         json["frame"] = parameters.Frame;
@@ -676,6 +677,10 @@ internal static class JobsEntry
             json["max_nails"] = layout.MaxNails;
         if (layout.NailingAreaJson != null && JsonNode.Parse(layout.NailingAreaJson) is JsonObject nailingArea)
             json["shape"] = nailingArea;
+        // The offset of the layout on its support, given by the caller when the layout is not stored yet or has changed: the core
+        // shifts the support by it (layout_offset). Without it the core uses the stored offset of the layout.
+        if (layoutOffset is { } offset)
+            json["layout_offset"] = new JsonObject { ["x_mm"] = offset.X, ["y_mm"] = offset.Y };
         return json.ToJsonString();
     }
 

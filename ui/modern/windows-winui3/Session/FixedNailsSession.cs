@@ -226,13 +226,14 @@ internal sealed class FixedNailsSession
         Seed = JobsEntry.NewSeed(),
     };
 
-    // The request of a run: the parameters with the nailing area as its shape (the placement resolves it in its own frame), and the
-    // box, the outline and the exclusions of the support. The offset is not sent: the nails are placed in the frame of the set.
+    // The request of a run: the parameters with the nailing area as its shape (the placement resolves it in its own frame), the
+    // offset of the set shown (the set may not be stored yet, so the core cannot read it), and the box, the outline and the
+    // exclusions of the support.
     private static PlacementRequest RequestOf(FixedSetDraft draft, FrameInfo frame)
     {
         var layout = new LayoutParams(draft.MinDistanceMm, draft.NailDiameterMm, Stored: true,
                                       NailingAreaJson: Prototype.SupportStore.ShapeJson(draft.Shape, null));
-        string json = JobsEntry.PlacementJson(ParametersOf(draft), layout, false);
+        string json = JobsEntry.PlacementJson(ParametersOf(draft), layout, false, (draft.OffsetXmm, draft.OffsetYmm));
         (double width, double height) = PlacementGeometry.BoxOf(frame);
         return new PlacementRequest(json, width, height, frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json));
     }
