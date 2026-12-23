@@ -217,7 +217,7 @@ LOOMORA_API int32_t loomora_editor_add_layout(loomora_editor *e, uint32_t frame,
                                               const loomora_nail *nails, size_t count, uint32_t *id);
 LOOMORA_API int32_t loomora_editor_layout_set_label(loomora_editor *e, uint32_t layout, uint32_t nail_id,
                                                     const char *label_or_null); /* NULL removes it */
-/* The offset of a layout on its support, in mm from the centre of the support: x_mm to the right, y_mm down. The
+/* The offset of a layout on its support, in mm from the centre of the support: x_mm to the right, y_mm up. The
    nails of the layout are not moved. Both values must be finite; otherwise LOOMORA_ERR_INVALID_ITEM (the offset
    is unchanged). Returns 0, LOOMORA_ERR_NOT_FOUND for an unknown layout, or LOOMORA_ERR_INVALID for a NULL editor.
    A layout is read back with loomora_project_item_json (the members x_mm and y_mm). */

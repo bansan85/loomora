@@ -34,7 +34,7 @@ struct Layout {
     std::string name;                // up to 256 bytes
     std::uint32_t frame = 0;         // fixed for the life of the layout
     std::uint64_t nail_count = 0;    // equals the number of nails in nails.json (checked on reading)
-    // The offset of the layout on its support, in mm from the centre of the support: X to the right, Y down.
+    // The offset of the layout on its support, in mm from the centre of the support: X to the right, Y up.
     // Finite; 0 and 0 when a file does not hold them.
     double x_mm = 0;
     double y_mm = 0;
