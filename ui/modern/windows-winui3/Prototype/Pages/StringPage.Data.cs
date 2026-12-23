@@ -51,6 +51,10 @@ public sealed partial class StringPage
         });
     }
 
+    // The image as the dropdown names it: its name, then its type (FR-006), as "Portrait, Photograph".
+    private static string ImageChoiceText(ImageItem image) =>
+        image.TypeName.Length == 0 ? image.Name : image.Name + ", " + image.TypeName;
+
     // Fills the image dropdown. An image with anchored rules is disabled while the chosen support has fixed nail sets.
     private void ShowImageBox()
     {
@@ -60,7 +64,7 @@ public sealed partial class StringPage
             foreach (ImageItem image in _images)
             {
                 bool blocked = SupportHasFixed(_supportId) && ImageIsAnchored(image.Id);
-                var item = new ComboBoxItem { Content = image.Name, Tag = image.Id, IsEnabled = !blocked };
+                var item = new ComboBoxItem { Content = ImageChoiceText(image), Tag = image.Id, IsEnabled = !blocked };
                 AutomationProperties.SetHelpText(item, blocked ? ImageAnchoredReason : string.Empty);
                 ImageBox.Items.Add(item);
                 if (image.Id == _imageId)
