@@ -276,7 +276,7 @@ Params parse_params(const char *json, std::size_t len) {
     if (const Value *nailing_area = optional(doc, "shape")) {
         object_at(*nailing_area, "shape");
         const std::vector<shape::Point> outline =
-            shape::resolve_nailing_area_frame(*nailing_area, "shape");
+            shape::resolve_nailing_area(*nailing_area, "shape");
         for (std::size_t i = 0; i < outline.size(); ++i)
             p.nailing_area.push_back(std::make_pair(outline[i].x, outline[i].y));
     }

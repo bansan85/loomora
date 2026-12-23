@@ -1,9 +1,8 @@
 // Nails inside the nailing area (spec 012, SC-007, research R1): for each of the eleven nailing
 // area shapes, a run of the outline placement with the nailing area as the "shape" member of
 // params_json places every nail inside the outline of the nailing area. The nailing area outline is
-// the one of loomora_shape_resolve with y negated, because the placement frame has y up (the core
-// does the same in resolve_nailing_area_frame). The placement puts its nails on the contour, so a
-// nail counts as inside when it lies in the outline or within 0.05 mm of its boundary. Through
+// the one of loomora_shape_resolve: both are y up, the frame of the placement (spec 002 FR-015). The
+// placement puts its nails on the contour, so a nail counts as inside when it lies in the outline or within 0.05 mm of its boundary. Through
 // loomora_placement_run and the public C API only. Tagged [shape][nailing-area][nails].
 #include <catch2/catch.hpp>
 
@@ -45,7 +44,7 @@ std::vector<Pt> nailing_area_outline(const std::string &params) {
     std::vector<Pt> outline(count);
     for (std::size_t i = 0; i < count; ++i) {
         outline[i].x = xy[2 * i];
-        outline[i].y = -xy[2 * i + 1];
+        outline[i].y = xy[2 * i + 1];
     }
     return outline;
 }
