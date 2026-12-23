@@ -6,7 +6,7 @@
 // (strings.<id>: the path parameters, the support, the image, the spools and the placement of the image), the geometry,
 // the adjustments and the anchored rules of each image (images.<id>), the network mode (network.mode, the Network page)
 // and the fill records of the nail placements.
-// Source: specs/014-string-tab/data-model.md and specs/014-string-tab/contracts/compute-json.md, c-api.md sections 3 and 7.
+// Source: docs/implementation/specs/014-string-tab/data-model.md and docs/implementation/specs/014-string-tab/contracts/compute-json.md, c-api.md sections 3 and 7.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
