@@ -151,6 +151,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_fixed_math.cpp
     path/test_request.cpp
     path/test_admissibility.cpp
+    path/test_admissibility_on_demand.cpp
     path/test_lazy_equals_full.cpp
     path/test_greedy_vectors.cpp
     path/test_greedy_layers.cpp
@@ -191,7 +192,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
                                                    "${LOOMORA_CATCH2_DIR}"
                                                    "${PROJECT_SOURCE_DIR}/core/src"
                                                    "${CMAKE_CURRENT_SOURCE_DIR}/path/gpu")
-  target_include_directories(loomora_tests SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
+  target_include_directories(loomora_tests SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}" "${LOOMORA_CLIPPER2_INC_DIR}")
   target_link_libraries(loomora_tests PRIVATE loomora loomora_zlib loomora_header_c89
                                               loomora_header_cpp98)
   set_target_properties(loomora_tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
