@@ -501,6 +501,13 @@ public sealed partial class SupportsPage : Page, IEditorTab
     // Next saves the support and opens Fixed nails, as a click on that sub-tab does (OpenFixedNailsAsync).
     private async void Next_Click(object sender, RoutedEventArgs e) => await OpenFixedNailsAsync();
 
+    // Finish saves the support as Next does, then closes the editor: the support is kept with no fixed nail set (no layout).
+    private async void Finish_Click(object sender, RoutedEventArgs e)
+    {
+        if (await SaveShapeAsync("Saving the support"))
+            CloseEditorToList();
+    }
+
     // Stores the support in the project through the session. The parameters are validated by the shape module first
     // and a refusal names the field (nothing is clamped). A frame whose shape, zones and colour were not touched keeps every
     // member of the file and takes only the new name. A change that results depend on asks first (the dependents dialog).

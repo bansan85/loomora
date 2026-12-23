@@ -468,6 +468,10 @@
                                             AutomationProperties.Name="Next"
                                             AutomationProperties.HelpText="Saves the support and opens Fixed nails."
                                             AutomationProperties.AutomationId="supports.next-button" />
+                                    <Button x:Name="FinishButton" Content="Finish" Tag="window" Click="Finish_Click"
+                                            AutomationProperties.Name="Finish"
+                                            AutomationProperties.HelpText="Saves the support without fixed nails and returns to the supports."
+                                            AutomationProperties.AutomationId="supports.finish-button" />
                                     <Button x:Name="RemoveButton" Content="Remove support" Tag="window" Click="RemoveSupport_Click"
                                             AutomationProperties.Name="Remove support"
                                             AutomationProperties.HelpText="Asks for confirmation first."
