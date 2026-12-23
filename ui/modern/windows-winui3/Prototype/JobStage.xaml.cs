@@ -26,6 +26,14 @@ namespace Loomora.WinUI.Prototype;
 public sealed record StageAdjustments(double Brightness, double Contrast, double Gamma, double Blur, int? Threshold,
     bool Grayscale, bool Invert);
 
+// What the readout of a layout stage shows while no pointer is over it: the offset of the layout (the String tab and Fixed nails),
+// or the size of the support (the Shape sub-tab of the support editor).
+internal enum StageReadout
+{
+    LayoutOffset,
+    SupportSize,
+}
+
 // The stage of a job, hosted by the String and Compute pages: the image processed by the backend under the frame
 // of the support's shape, with the rotation, zoom and adjustments of one computation.
 public sealed partial class JobStage : UserControl
@@ -203,6 +211,9 @@ public sealed partial class JobStage : UserControl
     // The automation id of the stage on the String tab; the Compute nails preview gives its own.
     public string StageId { get; set; } = "string.stage";
 
+    // What the readout shows while no pointer is over the stage, LayoutOffset by default. The page sets it before LayoutMode.
+    internal StageReadout Readout { get; set; } = StageReadout.LayoutOffset;
+
     // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
     // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button") and of the support fill ("<prefix>.support-fill"):
     // the page's own, set before the stage is used. The image editor keeps the ids of the markup.
@@ -283,7 +294,7 @@ public sealed partial class JobStage : UserControl
             if (value)
             {
                 AutomationProperties.SetAutomationId(StageFocus, StageId);
-                ShowReadout(LayoutText());
+                ShowReadout(IdleText());
             }
             Render();
         }
@@ -906,7 +917,7 @@ public sealed partial class JobStage : UserControl
     // usual scale, with a label every fifth mark (MmRulers).
     private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, MmScale);
 
-    // Moves the nails and the shape of the layout to the offset, in the stage's pixels, and shows the layout position.
+    // Moves the nails and the shape of the layout to the offset, in the stage's pixels, and shows the readout of Readout.
     private void ApplyLayoutOffset()
     {
         double x = _offset.X * MmScale;
@@ -915,10 +926,23 @@ public sealed partial class JobStage : UserControl
         NailsMove.Y = y;
         NailingAreaMove.X = x;
         NailingAreaMove.Y = y;
-        ShowReadout(LayoutText());
+        ShowReadout(IdleText());
+    }
+
+    // The readout while no pointer is over the stage: the layout position, or the size of the support (Readout). A support with
+    // no outline has no size.
+    private string IdleText()
+    {
+        if (Readout == StageReadout.LayoutOffset)
+            return LayoutText();
+        return _outline is { Points.Count: >= 3 } ? SupportSizeText(_supportMm) : "No support outline";
     }
 
     private string LayoutText() => "Layout x " + Millimetres(_offset.X) + " mm, y " + Millimetres(_offset.Y) + " mm";
+
+    // "Support 200.0 × 150.0 mm": the width and the height of the extent of a support outline, in mm, with one decimal.
+    internal static string SupportSizeText((double Width, double Height) extentMm) =>
+        "Support " + Millimetres(extentMm.Width) + " × " + Millimetres(extentMm.Height) + " mm";
 
     private static string Millimetres(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 

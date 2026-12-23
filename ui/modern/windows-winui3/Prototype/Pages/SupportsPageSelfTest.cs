@@ -1,8 +1,7 @@
-// The checks of the Supports editor that need no UI: the width of the options column is the one of App.xaml
-// (SupportOptionsWidth), two fields of a pair share a row from that width and not below it, and the outline of a support
+// The checks of the Supports editor that need no UI: the Shape and Fixed nails sub-tabs share one layout (the rail beside the
+// stage on a wide page, under it on a narrow one), the stage of Shape names the size of the support, and the outline of a support
 // is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
-// (DrawingStyle.SupportThickness). The preview of a support fits its outline in the 96 px preview box
-// (SupportsPage.PreviewPoints). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
+// (DrawingStyle.SupportThickness). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
 // shapes and the default specs of a nailing area, and the stage orientation are checked here too.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
@@ -20,8 +19,8 @@ internal static class SupportsPageSelfTest
 {
     internal static void Run(List<string> failures)
     {
-        CheckOptionsWidth(failures);
-        CheckPreview(failures);
+        CheckWorkbench(failures);
+        CheckShapeReadout(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
@@ -255,29 +254,22 @@ internal static class SupportsPageSelfTest
     private static bool SameRgb(Windows.UI.Color colour, Windows.UI.Color expected) =>
         colour.R == expected.R && colour.G == expected.G && colour.B == expected.B;
 
-    // One width is both the breakpoint of the two-field rows and the widest the column grows to, so the rows share a field pair
-    // exactly when the column is at its widest.
-    private static void CheckOptionsWidth(List<string> failures)
+    // The Shape and Fixed nails sub-tabs are laid out alike: the stage, then a rail of RailWidth px beside it from a page of
+    // 960 px, or under it on a narrower page.
+    private static void CheckWorkbench(List<string> failures)
     {
-        Expect(failures, SupportsPage.OptionsWidth == 440, "the options column is 440 px wide at most (App.xaml SupportOptionsWidth)");
-        Expect(failures, SupportsPage.SideBySideAt(440), "two fields share a row at 440 px");
-        Expect(failures, !SupportsPage.SideBySideAt(439.5), "two fields are stacked below 440 px");
+        Expect(failures, SupportsPage.RailWidth == 340, "the rail of the editor must be 340 px wide");
+        Expect(failures, SupportsPage.RailBesideStageAt(960), "the rail must stand beside the stage on a page of 960 px");
+        Expect(failures, !SupportsPage.RailBesideStageAt(959.5), "the rail must go under the stage on a page narrower than 960 px");
     }
 
-    // The preview fits the outline in the 96 px preview box, centred. An outline with fewer than 3 points has no preview.
-    private static void CheckPreview(List<string> failures)
+    // The stage of Shape names the width and the height of the support it draws, in mm, with one decimal.
+    private static void CheckShapeReadout(List<string> failures)
     {
-        Expect(failures, SupportsPage.PreviewPoints(null) is null, "the preview of a support without outline must be null");
-        Expect(failures, SupportsPage.PreviewPoints(new double[] { 0, 0, 10, 10 }) is null,
-            "the preview of an outline with fewer than 3 points must be null");
-        Microsoft.UI.Xaml.Media.PointCollection? rectangle = SupportsPage.PreviewPoints(new double[] { -100, -50, 100, -50, 100, 50, -100, 50 });
-        Expect(failures, rectangle is not null && rectangle.Count == 4, "a 200 x 100 mm rectangle must give 4 preview points");
-        if (rectangle is null || rectangle.Count != 4)
-            return;
-        Expect(failures, Near(rectangle.Min(p => p.X), 0) && Near(rectangle.Max(p => p.X), 96),
-            "the preview of a 200 x 100 mm rectangle must span x 0 to 96 px");
-        Expect(failures, Near(rectangle.Min(p => p.Y), 24) && Near(rectangle.Max(p => p.Y), 72),
-            "the preview of a 200 x 100 mm rectangle must span y 24 to 72 px");
+        Expect(failures, JobStage.SupportSizeText((200, 150)) == "Support 200.0 \u00d7 150.0 mm",
+            "the stage must name a 200 by 150 mm support as Support 200.0 \u00d7 150.0 mm");
+        Expect(failures, JobStage.SupportSizeText((12.34, 500)) == "Support 12.3 \u00d7 500.0 mm",
+            "the stage must round the size of the support to one decimal");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;

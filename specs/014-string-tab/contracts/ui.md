@@ -17,7 +17,7 @@ The first-run flow opens the String list after the first spool (`FirstRunFlow.Se
 | Control | Automation id | Rule |
 |---|---|---|
 | SelectorBar | `supports.subtabs` | Shape, then Fixed nails |
-| SelectorBarItem Shape | `supports.tab-shape` | Today's editor controls, unchanged ids |
+| SelectorBarItem Shape | `supports.tab-shape` | Today's editor controls, unchanged ids, with the stage `supports.shape-stage` in place of the preview `supports.support-preview-canvas`. Shape and Fixed nails share one layout: the stage, and the rail of fields beside it or under it on a narrow page |
 | SelectorBarItem Fixed nails | `supports.tab-fixed-nails` | Opening it on a new support saves the support first (spec FR-004) |
 | Fixed nail set list | `supports.fixed-set-list` | The layouts of the support, then New fixed nail set |
 | Name | `supports.fixed-set-name-box` | Unique in the project |

@@ -207,15 +207,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
 | SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor) |
-| SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the controls below, unchanged |
+| SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the stage of the support and the rail of the controls below. Fixed nails has the same layout: the rail beside the stage from a page of 960 px, under it on a narrower page |
 | SelectorBarItem "Fixed nails" | `supports.tab-fixed-nails` | SelectorBarItem | Fixed nails. Opening it on a new support saves the support first |
-| Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview: the outline in a box of 96 px, centred, twice the list thumbnail. No zone is drawn. |
+| Stage `ShapeStage` | `supports.shape-stage` | Pane | The support at scale, filled with its colour, with the support outline, the millimetre rulers, zoom (wheel around the pointer, buttons) and pan (drag of the empty area). Read only: the fields set the support. Named after the size of the support, `Support 200.0 × 150.0 mm` (`No support outline` while a field is refused). No zone is drawn |
+| Path `SupportFill` (in the stage of Shape) | `supports.support-fill` | Path | Name `Support fill`: the support filled with its colour |
 | Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and string between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
-| TextBlock `ZoomText` (in the stage) | `supports.stage-zoom-text` | Text | The zoom of the view: `80 %` when a support opens (`100 %` fits the whole support), reset when another support is opened |
-| Button `ZoomOutButton` (in the stage) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
-| Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (zoom 80 %, no pan) |
-| Polygon (in the preview) | `supports.support-outline` | Image | Support outline, solid line |
+| Button `ZoomOutButton` (in the stage of Shape) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage of Shape) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage of Shape) | `supports.reset-view-button` | Button | Reset view (default zoom, no pan). Another size of the support resets the view too |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for CSV coordinates: the outline comes from a CSV file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project (a click on a row does nothing: Edit and Remove are in the menu of the row) |
 | Button "…" of a row | `supports.support<N>-actions-button` | Button | Edit or remove <name of the support> (`<N>` is the identifier of the support; disabled with the reason of `support.3d` as help text for a 3D support) |

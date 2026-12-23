@@ -1,9 +1,9 @@
 {
   "name": "supports-drawings",
-  "description": "The Supports page draws the outline of a support as a solid line in the accent colour, in the list thumbnail and in the editor preview (the same line style everywhere). Opening the support shows its preview with that outline, and the list keeps its row. The drawn line itself (colour, thickness, dash) is not observable by UI Automation: this scenario guards the flow the drawing code runs on.",
+  "description": "The Supports page draws the outline of a support as a solid line in the accent colour, in the list thumbnail and on the stage of the editor (the same line style everywhere). Opening the support shows its stage, named after the size of the support, and the list keeps its row. The drawn line itself (colour, thickness, dash) is not observable by UI Automation: this scenario guards the flow the drawing code runs on.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50 (500 mm square), one fixed nail set Circle 200 (Fixed nails sub-tab)",
-    "the support row is supports.support-list; its menu (supports.support1-actions-button, then supports.edit-menu-item) opens its editor, which shows supports.support-preview-canvas with the outline of the support",
+    "the support row is supports.support-list; its menu (supports.support1-actions-button, then supports.edit-menu-item) opens its editor, which shows the stage supports.shape-stage with the outline of the support. The stage is named after the size of the support it draws (JobStage.SupportSizeText): Square 50 is a 500 mm square, and a new Rectangle is 200 by 200 mm",
     "the project is left unchanged and not saved; no close, so no prompt",
     "a new support is a Rectangle of 200 mm, created from its picker tile (supports.shape-rectangle)"
   ],
@@ -20,14 +20,14 @@
     {"invoke": "supports.support1-actions-button"},
     {"invoke": "supports.edit-menu-item"},
     {"wait": 1000},
-    {"expect_named": "supports.support-preview-canvas"},
+    {"expect": "supports.shape-stage", "contains": "Support 500.0 × 500.0 mm", "timeout_ms": 10000},
     {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
     {"invoke": "supports.back-to-the-supports-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
-    {"expect_named": "supports.support-preview-canvas"},
+    {"expect": "supports.shape-stage", "contains": "Support 200.0 × 200.0 mm", "timeout_ms": 10000},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
     {"invoke": "supports.back-to-the-supports-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},

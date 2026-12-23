@@ -56,8 +56,6 @@ public sealed partial class SupportsPage
     private const double ThumbnailSize = 40;
     private const double ThumbnailMargin = 2;
     private const double FillIconSize = 36;
-    private const double TwoColumnsMinWidth = 960;
-    private const double RailWidth = 340;
 
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
 
@@ -777,22 +775,6 @@ public sealed partial class SupportsPage
         Canvas.SetTop(icon, (ThumbnailSize - FillIconSize) / 2);
         frame.Children.Add(icon);
         return frame;
-    }
-
-    // ---- layout ----
-
-    // Two columns from the page width TwoColumnsMinWidth: the stage beside the rail. Below it, the rail goes under the stage.
-    private void ApplyFixedLayout(double pageWidth)
-    {
-        bool twoColumns = pageWidth >= TwoColumnsMinWidth;
-        FixedRailColumn.Width = twoColumns ? new GridLength(RailWidth) : new GridLength(0);
-        FixedGrid.ColumnSpacing = twoColumns ? 24 : 0;
-        Grid.SetColumn(FixedStageHost, 0);
-        Grid.SetColumnSpan(FixedStageHost, twoColumns ? 1 : 2);
-        Grid.SetRow(FixedStageHost, twoColumns ? 1 : 0);
-        Grid.SetColumn(FixedRailScroll, twoColumns ? 1 : 0);
-        Grid.SetColumnSpan(FixedRailScroll, twoColumns ? 1 : 2);
-        Grid.SetRow(FixedRailScroll, 1);
     }
 
     // The whole number of a number box, clamped to the int range. The fields are checked by NumbersFilled before a run.

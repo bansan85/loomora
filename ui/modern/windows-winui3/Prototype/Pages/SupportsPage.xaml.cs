@@ -11,10 +11,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
-using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -29,15 +26,11 @@ internal enum SupportTab
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
 public sealed partial class SupportsPage : Page, IEditorTab
 {
-    // The width of the options column (px) from which two fields of a pair share a row, and the widest the column grows to:
-    // SupportOptionsWidth of App.xaml, the one value of both. Narrower, the fields of a pair stack.
-    internal static double OptionsWidth => (double)Application.Current.Resources["SupportOptionsWidth"];
+    // The width of the rail of fields of both sub-tabs (px), the Width of ShapeRailColumn and FixedRailColumn in SupportsPage.xaml.
+    internal const double RailWidth = 340;
 
-    // The side of the preview box (px): SupportPreviewSize of App.xaml, twice the list thumbnail.
-    internal static double PreviewSize => (double)Application.Current.Resources["SupportPreviewSize"];
-
-    // The points of the preview: the outline fitted in the preview box. Null when there is no outline.
-    internal static PointCollection? PreviewPoints(double[]? outline) => outline == null ? null : SupportPoints.Fit(outline, PreviewSize);
+    // The page width (px) from which the rail stands beside the stage. Narrower, the rail goes under the stage.
+    private const double TwoColumnsMinWidth = 960;
 
     // The shape tiles of the picker: a tile is at least this wide (px), and a row holds at most MaxTilesPerRow tiles.
     private const double TileMinWidth = 144;
@@ -104,6 +97,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     public SupportsPage()
     {
         InitializeComponent();
+        InitShapeStage();
         InitFixedNails();
         // The images of the introduction of the list (ExplodedView).
         IntroImage.Source = ExplodedView.Source(ExplodedView.SupportFile);
@@ -136,6 +130,16 @@ public sealed partial class SupportsPage : Page, IEditorTab
     {
         base.OnNavigatedTo(e);
         ExplodedView.Blink(IntroImage, IntroPlainImage);
+    }
+
+    // The stage of Shape draws the support alone and names its size. It is read only: the fields set the support.
+    private void InitShapeStage()
+    {
+        ShapeStage.StageId = "supports.shape-stage";
+        ShapeStage.ViewIdPrefix = "supports";
+        ShapeStage.Readout = StageReadout.SupportSize;
+        ShapeStage.ReadOnly = true;
+        ShapeStage.LayoutMode = true;
     }
 
     private static string ProjectKey() => Session.HasProject ? Session.Path + "|" + Session.ProjectId : string.Empty;
@@ -398,7 +402,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private void ShowTab(SupportTab tab)
     {
         _tab = tab;
-        OptionsScroll.Visibility = Show(tab == SupportTab.Shape);
+        ShapeGrid.Visibility = Show(tab == SupportTab.Shape);
         FixedHost.Visibility = Show(tab == SupportTab.FixedNails);
         _tabLoading = true;
         try
@@ -442,28 +446,28 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         LayoutShapeTiles(e.NewSize.Width);
-        ApplyFixedLayout(e.NewSize.Width);
+        bool besideStage = RailBesideStageAt(e.NewSize.Width);
+        PlaceWorkbench(ShapeGrid, ShapeRailColumn, ShapeStageHost, OptionsScroll, besideStage);
+        PlaceWorkbench(FixedGrid, FixedRailColumn, FixedStageHost, FixedRailScroll, besideStage);
     }
 
-    // The options column is as wide as the grid leaves it, between its minimum and its maximum width (SupportsPage.xaml).
-    // Its size changes with the window, and the two-field rows follow it.
-    private void OptionsScroll_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyFieldLayout(e.NewSize.Width);
+    // Whether the rail of a sub-tab stands beside its stage on a page of this width (px).
+    internal static bool RailBesideStageAt(double pageWidth) => pageWidth >= TwoColumnsMinWidth;
 
-    // Whether the labels stand beside their fields and the pairs share a row, at this options column width (px).
-    internal static bool SideBySideAt(double optionsWidth) => optionsWidth >= OptionsWidth;
-
-    // At a wide column, each label stands to the left of its field on the same row, and the X and Y of a zone share a row.
-    // Narrower, the labels are above their fields and the X and Y are one under the other. The panel follows in SetSizesSideBySide.
-    private void ApplyFieldLayout(double optionsWidth)
+    // Places the stage and the rail of a sub-tab, whose grid has the column of the rail and two rows. Beside the stage, the rail
+    // is RailWidth px wide in the second row. Under the stage, the stage takes the first row and the rail the second, both as
+    // wide as the grid.
+    private static void PlaceWorkbench(Grid grid, ColumnDefinition railColumn, FrameworkElement stage, FrameworkElement rail,
+                                       bool besideStage)
     {
-        bool sideBySide = SideBySideAt(optionsWidth);
-        Grid.SetRow(ZoneYRow, sideBySide ? 0 : 1);
-        Grid.SetColumn(ZoneYRow, sideBySide ? 1 : 0);
-        ZoneFields.RowSpacing = sideBySide ? 0 : 16;
-        ZoneFields.ColumnSpacing = sideBySide ? 16 : 0;
-        foreach (Grid row in new[] { NameRow, ColourRow, ZoneSupportRow, ZoneXRow, ZoneYRow })
-            FieldPairs.Place(row, sideBySide);
-        SupportShape.SetSizesSideBySide(sideBySide);
+        railColumn.Width = besideStage ? new GridLength(RailWidth) : new GridLength(0);
+        grid.ColumnSpacing = besideStage ? 24 : 0;
+        Grid.SetColumn(stage, 0);
+        Grid.SetColumnSpan(stage, besideStage ? 1 : 2);
+        Grid.SetRow(stage, besideStage ? 1 : 0);
+        Grid.SetColumn(rail, besideStage ? 1 : 0);
+        Grid.SetColumnSpan(rail, besideStage ? 1 : 2);
+        Grid.SetRow(rail, 1);
     }
 
     // ---- saving and removing ----
@@ -722,7 +726,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     // Shows the CSV row for CSV coordinates, and redraws the preview, from the shape panel.
     private void RedrawShape()
     {
-        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || SupportOutline == null || ProblemBar == null)
+        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || ShapeStage == null || ProblemBar == null)
             return;
         ShapeSpec spec = SupportShape.Spec;
         FreeCsvPanel.Visibility = Show(spec.Shape == FreeSilhouette);
@@ -737,17 +741,14 @@ public sealed partial class SupportsPage : Page, IEditorTab
                      "The outline is unchanged.", "CSV coordinates keep the outline stored in the project file.");
     }
 
-    // Draws the outline in the preview box, from the outline the shape module resolves. A value the module refuses is
-    // shown by its field and reason, with nothing drawn.
+    // Draws the support on the stage of Shape, filled with its colour, from the outline the shape module resolves. A value the
+    // module refuses is shown by its field and reason, with no support drawn.
     private void RedrawPreview(ShapeSpec spec)
     {
         double[]? outline = SupportStore.Resolve(spec, _polyline, out string? problem);
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
-        var fill = Swatch.Of(_background);
-        SupportOutline.Points = PreviewPoints(outline);
-        SupportOutline.Fill = fill;
-        SupportOutline.Stroke = DrawingStyle.SupportOutlineBrush(fill.Color);
-        SupportOutline.StrokeThickness = DrawingStyle.SupportThickness;
+        ShapeStage.SetSupportColour(_background);
+        ShapeStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>());
         ShowColour();
         if (outline != null)
             problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _background, spec, _polyline, _zones));
