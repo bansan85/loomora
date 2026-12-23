@@ -119,11 +119,14 @@ public sealed partial class SupportsPage
     internal static IReadOnlyList<string> NailingAreaKeys => FixedNailsSession.NailingAreaShapes;
 
     // The Fixed nails sub-tab opens on the support as saved. A support that is new or has changes is saved first, as the editor
-    // saves it when it is left. When it cannot be saved, the editor stays on Shape with the reason (spec FR-004).
+    // saves it when it is left. When it cannot be saved, the editor stays on Shape with the reason (spec FR-004). A new support
+    // that is saved continues the first-run flow when the editor closes (CloseEditorToList).
     private async Task OpenFixedNailsAsync()
     {
         if (HasChanges())
         {
+            bool adding = _editing == null;
+            int countBefore = _supports.Count;
             string? fieldProblem = FieldProblem();
             string? refusal = EditorLeave.RefusalOf(true, fieldProblem, ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
             if (refusal != null)
@@ -142,6 +145,8 @@ public sealed partial class SupportsPage
             }
             Reload();
             ReopenEditor(id.Value);
+            if (adding && _editing != null)
+                _firstRunCount = countBefore;
         }
         if (_editing == null)
         {
@@ -524,8 +529,8 @@ public sealed partial class SupportsPage
 
     private async void FixedOk_Click(object sender, RoutedEventArgs e) => await OkFixedAsync();
 
-    // OK stores what changed in the set shown, then returns to the supports. A set that a String uses can change its name only. A
-    // new set that was not touched is not created. A refused change keeps the editor open, with its reason.
+    // OK stores what changed in the set shown, then returns to the supports (CloseEditorToList). A set that a String uses can change
+    // its name only. A new set that was not touched is not created. A refused change keeps the editor open, with its reason.
     private async Task OkFixedAsync()
     {
         if (_working || _editing is not SupportItem support)
@@ -540,7 +545,7 @@ public sealed partial class SupportsPage
             _ => await SaveFixedPlacementAsync(support),
         };
         if (stored)
-            ShowList();
+            CloseEditorToList();
     }
 
     // Stores the name and the position of the stored set shown, with the nails it holds. True when they are stored.

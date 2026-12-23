@@ -68,6 +68,10 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private double[]? _polyline;
     private string _loadedSignature = string.Empty;
 
+    // The number of supports before the support being edited was added, while it is new to the editor: closing the editor then
+    // continues the first-run flow (FirstRunFlow). Null for a support that was already in the project.
+    private int? _firstRunCount;
+
     // The colour of the support being edited, "#rrggbb" in lower case.
     private string _background = SupportStore.DefaultBackground;
 
@@ -219,7 +223,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ReadOnly.Apply(ZoneSupportBox, Session, "A support already defined in the list: its shape is copied to the zone.");
         ReadOnly.Apply(ZoneXBox, Session);
         ReadOnly.Apply(ZoneYBox, Session);
-        ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(RemoveButton, Session, "Asks for confirmation first.");
         SupportList.CanReorderItems = reason == null;
         SupportList.AllowDrop = reason == null;
@@ -319,7 +322,17 @@ public sealed partial class SupportsPage : Page, IEditorTab
         if (_editing == null)
             ShowPicker();
         else
-            ShowList();
+            CloseEditorToList();
+    }
+
+    // Shows the list. The first support of a new project then opens the section of the first-run flow (FirstRunFlow), after OK on
+    // Fixed nails and after Back alike.
+    private void CloseEditorToList()
+    {
+        int? firstRun = _firstRunCount;
+        ShowList();
+        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
+            shell.ContinueFirstRun(FirstRunObject.Support, countBefore);
     }
 
     // Back in the picker: the list.
@@ -381,7 +394,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ShowEditorContent(Array.Empty<ZoneItem>());
     }
 
-    // The rest of the editor, once its support is loaded. Remove and the label of OK depend on whether the support is new.
+    // The rest of the editor, once its support is loaded. Remove is shown for a support of the project only.
     private void ShowEditorContent(IEnumerable<ZoneItem> zones)
     {
         Shape2DPanel.Visibility = Visibility.Visible;
@@ -391,10 +404,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
             _zones.Add(zone.Copy());
         ZoneList.SelectedIndex = _zones.Count > 0 ? 0 : -1;
         LoadZone(SelectedZone());
-        bool adding = _editing == null;
-        RemoveButton.Visibility = Show(!adding);
-        AutomationProperties.SetName(SaveButton, adding ? "Add support" : "Save support");
-        ToolTipService.SetToolTip(SaveButton, adding ? "Add support" : null);
+        RemoveButton.Visibility = Show(_editing != null);
         _loadedSignature = Signature();
         RefreshShape();
         ShowTab(SupportTab.Shape);
@@ -440,6 +450,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private void ShowPicker()
     {
         _editing = null;
+        _firstRunCount = null;
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Visible;
@@ -486,32 +497,12 @@ public sealed partial class SupportsPage : Page, IEditorTab
         return SupportStore.FrameParams(string.Empty, _background, SupportShape.Spec, _polyline, _zones);
     }
 
+    // Next saves the support and opens Fixed nails, as a click on that sub-tab does (OpenFixedNailsAsync).
+    private async void Next_Click(object sender, RoutedEventArgs e) => await OpenFixedNailsAsync();
+
     // Stores the support in the project through the session. The parameters are validated by the shape module first
     // and a refusal names the field (nothing is clamped). A frame whose shape, zones and colour were not touched keeps every
     // member of the file and takes only the new name. A change that results depend on asks first (the dependents dialog).
-    private async void SaveSupport_Click(object sender, RoutedEventArgs e)
-    {
-        if (_working || Session.IsReadOnly)
-            return;
-        _working = true;
-        bool adding = _editing == null;
-        int countBefore = _supports.Count;
-        bool saved;
-        try
-        {
-            saved = await SaveAsync() != null;
-            if (saved)
-                ShowList();
-        }
-        finally
-        {
-            _working = false;
-        }
-        // The first support of the project opens the Images tab (FirstRunFlow).
-        if (saved && adding && ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Support, countBefore);
-    }
-
     // Returns the identifier of the support the editor shows after the call (the added one for a new support), or null when the
     // support is not saved: the reason is shown then, and the editor keeps its input.
     private async Task<uint?> SaveAsync()
@@ -621,6 +612,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     public void ShowList()
     {
         _editing = null;
+        _firstRunCount = null;
         ListScroll.Visibility = Visibility.Visible;
         EditorScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Collapsed;

@@ -3101,7 +3101,8 @@ FIRST_RUN_SCENARIOS = (
     ),
     (
         "support-add-saves",
-        "Adding a 2D support and clicking OK (supports.save-support-button) keeps the application running. The first support of "
+        "Adding a 2D support with Next (supports.next-button), then OK on Fixed nails (supports.fixed-ok-button), keeps the "
+        "application running. The first support of "
         "the project opens the Images tab on its list, with no file picker, and the Supports page is still there when it is shown "
         "again. The first row of the list must not end the application: its thumbnail Clip is a RectangleGeometry of its own, "
         "never shared. The project is not saved.",
@@ -3109,8 +3110,9 @@ FIRST_RUN_SCENARIOS = (
             "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the "
             "Supports page is shown on its list, with supports.add-support-button enabled",
             "the Add support button (supports.add-support-button) opens the shape picker, and the Clover tile (supports.shape-clover) "
-            "opens the editor of a new support of 200 mm, and OK adds it (SupportsPage.SaveAsync, Session.EditAsync)",
-            "the support is the first of the project, so OK opens the Images tab on its list (FirstRunFlow). No file picker opens: "
+            "opens the editor of a new support of 200 mm, Next adds it (SupportsPage.SaveAsync, Session.EditAsync) and opens Fixed "
+            "nails, and OK on Fixed nails closes the editor",
+            "the support is the first of the project, so OK on Fixed nails opens the Images tab on its list (FirstRunFlow). No file picker opens: "
             "a picker that opens with no pick step armed fails the scenario (PickerHook), so the scenario has no pick step",
             "after the Images tab, the Supports tab is shown again (shell.nav-supports): the application stayed alive, and the page holds its Add support button, enabled",
         ],
@@ -3121,8 +3123,9 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "supports.add-support-button", "timeout_ms": 10000},
             {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
             {"invoke": "supports.shape-clover", "timeout_ms": 10000},
-            {"expect": "supports.save-support-button", "timeout_ms": 10000},
-            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"expect": "supports.next-button", "timeout_ms": 10000},
+            {"invoke": "supports.next-button", "timeout_ms": 10000},
+            {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
             {"wait": 3000},
             {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
@@ -3132,9 +3135,34 @@ FIRST_RUN_SCENARIOS = (
         ],
     ),
     (
+        "support-next-back-first-run",
+        "Next on the Shape sub-tab saves a new support and opens Fixed nails. Back from there closes the editor as OK does: "
+        "the first support of the project opens the Images tab on its list. The project is not saved.",
+        [
+            "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
+            "Next (supports.next-button) adds the Rectangle of 200 mm (SupportsPage.SaveAsync) and opens Fixed nails, whose OK "
+            "button (supports.fixed-ok-button) is shown",
+            "Back (supports.back-to-the-supports-button) closes the editor of the saved support, and the support is the first of "
+            "the project, so the Images tab opens on its list (FirstRunFlow, SupportsPage.CloseEditorToList)",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "supports.next-button", "timeout_ms": 10000},
+            {"expect": "supports.fixed-ok-button", "timeout_ms": 10000},
+            {"invoke": "supports.back-to-the-supports-button"},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
+        ],
+    ),
+    (
         "first-run-flow",
-        "The first-run flow of a new project, step by step. New project opens the Supports page on its list. OK on the first "
-        "support opens the Images tab on its list. The + of the Images tab imports the image, its editor opens on Anchored nails, "
+        "The first-run flow of a new project, step by step. New project opens the Supports page on its list. Next, then OK on "
+        "Fixed nails, on the first support opens the Images tab on its list. The + of the Images tab imports the image, its editor opens on Anchored nails, "
         "No anchored nails is chosen and Back closes it, and the first image opens the "
         "Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the String tab on its "
         "list, with no String started. The flow starts no add action itself, and nothing is saved.",
@@ -3142,7 +3170,8 @@ FIRST_RUN_SCENARIOS = (
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
             "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker that the + of the Images tab opens (pick)",
-            "the Rectangle of 200 mm is saved with no zone by supports.save-support-button, and the spool is saved with its default name Spool (spools.save-spool-button)",
+            "the Rectangle of 200 mm is saved with no zone by supports.next-button, and OK on Fixed nails (supports.fixed-ok-button) "
+            "closes its editor with no fixed nail set. The spool is saved with its default name Spool (spools.save-spool-button)",
             "the Spools tab is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty",
             "the String tab opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and "
             "no editor is opened, so string.support-combo is absent",
@@ -3156,7 +3185,8 @@ FIRST_RUN_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"invoke": "supports.next-button", "timeout_ms": 10000},
+            {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
             {"pick": "images/exif-orientation-6.jpg"},
@@ -3183,7 +3213,8 @@ FIRST_RUN_SCENARIOS = (
         [
             "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
             "Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
-            "the Clover tile of the picker (supports.shape-clover) saves a second support with OK, and the Supports page stays shown with its Add support button enabled",
+            "the Clover tile of the picker (supports.shape-clover) saves a second support with Next and OK on Fixed nails, and the "
+            "Supports page stays shown with its Add support button enabled",
             "the spool saved with OK (spools.save-spool-button, name Spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
         ],
         ["refgen/basic.loomora"],
@@ -3195,8 +3226,9 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "supports.add-support-button", "timeout_ms": 10000},
             {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
             {"invoke": "supports.shape-clover", "timeout_ms": 10000},
-            {"expect": "supports.save-support-button", "timeout_ms": 10000},
-            {"invoke": "supports.save-support-button", "timeout_ms": 10000},
+            {"expect": "supports.next-button", "timeout_ms": 10000},
+            {"invoke": "supports.next-button", "timeout_ms": 10000},
+            {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
             {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
             {"go": "shell.nav-spools"},

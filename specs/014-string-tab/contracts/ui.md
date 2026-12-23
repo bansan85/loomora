@@ -17,7 +17,7 @@ The first-run flow opens the String list after the first spool (`FirstRunFlow.Se
 | Control | Automation id | Rule |
 |---|---|---|
 | SelectorBar | `supports.subtabs` | Shape, then Fixed nails |
-| SelectorBarItem Shape | `supports.tab-shape` | Today's editor controls, unchanged ids, with the stage `supports.stage` in place of the preview `supports.support-preview-canvas`. Shape and Fixed nails share that one stage and its layout: the rail of fields beside it or under it on a narrow page. Shape draws the support alone, Fixed nails adds the nailing area and the nails of the chosen set |
+| SelectorBarItem Shape | `supports.tab-shape` | Today's editor controls, unchanged ids, with the stage `supports.stage` in place of the preview `supports.support-preview-canvas`. Next (`supports.next-button`) replaces OK: it saves the support and opens Fixed nails, as that sub-tab does. Shape and Fixed nails share that one stage and its layout: the rail of fields beside it or under it on a narrow page. Shape draws the support alone, Fixed nails adds the nailing area and the nails of the chosen set |
 | SelectorBarItem Fixed nails | `supports.tab-fixed-nails` | Opening it on a new support saves the support first (spec FR-004) |
 | Fixed nail set dropdown, + and − | `supports.fixed-set-combo`, `supports.fixed-add-set-button`, `supports.fixed-remove-set-button` | The layouts of the support, then New fixed nail set while a new set is made. + starts a new set, − deletes the chosen set and runs the dependents dialog (section 5) |
 | Name | `supports.fixed-set-name-box` | Unique in the project |
