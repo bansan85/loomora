@@ -352,6 +352,7 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
         ShowFixedActions(generateShown: _setOpen && !usedSet);
         FixedFillBox.Visibility = Show(!usedSet);
+        FixedNameBox.Visibility = Show(_setOpen);
         FixedAreaBlock.Visibility = Show(_setOpen);
         FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);

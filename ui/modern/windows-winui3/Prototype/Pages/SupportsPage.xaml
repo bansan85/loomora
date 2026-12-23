@@ -516,18 +516,19 @@
                                                 AutomationProperties.AutomationId="supports.fixed-remove-set-button" />
                                     </Grid>
 
+                                    <!-- The name of the set sits under the dropdown, outside the blocks: it is shown with a set. -->
+                                    <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
+                                             HorizontalAlignment="Stretch" TextChanged="FixedNameBox_TextChanged" Visibility="Collapsed"
+                                             AutomationProperties.Name="Fixed nail set name"
+                                             AutomationProperties.HelpText="Unique in the project."
+                                             AutomationProperties.AutomationId="supports.fixed-set-name-box" />
+
                                     <!-- The fields of the set, in two blocks that open one at a time (Accordion), the first open. The fill and the
                                          Nails block are the ones of an editable set. -->
                                     <Expander x:Name="FixedAreaBlock" Header="Dimension and position" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                               AutomationProperties.Name="Dimension and position"
                                               AutomationProperties.AutomationId="supports.fixed-area-block">
                                         <StackPanel Spacing="16">
-                                            <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
-                                                     HorizontalAlignment="Stretch" TextChanged="FixedNameBox_TextChanged"
-                                                     AutomationProperties.Name="Fixed nail set name"
-                                                     AutomationProperties.HelpText="Unique in the project."
-                                                     AutomationProperties.AutomationId="supports.fixed-set-name-box" />
-
                                             <ComboBox x:Name="FixedAreaBox" Header="Shape" HorizontalAlignment="Stretch"
                                                       SelectionChanged="FixedAreaBox_SelectionChanged"
                                                       AutomationProperties.Name="Nailing area shape"
