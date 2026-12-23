@@ -208,6 +208,7 @@
     {"set": "spools.name-box", "value": "Spool 2 renamed"},
     {"set": "spools.length-number", "value": 250},
     {"invoke": "spools.save-spool-button"},
+    {"expect_absent": "spools.name-box", "timeout_ms": 10000},
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]]},
     {"go": "shell.nav-images"},
