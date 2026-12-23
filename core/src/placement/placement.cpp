@@ -606,8 +606,8 @@ Geometry geometry_in_nailing_area(const Geometry &geometry, const Params &params
     Geometry clipped = Geometry();
     clipped.width_mm = geometry.width_mm;
     clipped.height_mm = geometry.height_mm;
-    clipped.centre_x_mm = 0.0;
-    clipped.centre_y_mm = 0.0;
+    clipped.centre_x_mm = geometry.centre_x_mm;
+    clipped.centre_y_mm = geometry.centre_y_mm;
     clipped.outline = geometry.outline;
     // The nails stay in the nailing area of the layout, as the layout's nailing area is kept in the
     // nails' own coordinates.

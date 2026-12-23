@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -28,6 +29,7 @@
 #include <vector>
 
 #include "c_api_placement_handle.hpp"
+#include "c_api_project_editor_handle.hpp"
 #include "errors.hpp"
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
@@ -240,6 +242,31 @@ lp::Geometry geometry_of(const loomora_placement_input &in) {
         g.raster.luma.assign(in.gray, in.gray + bytes);
     }
     return g;
+}
+
+// Moves the support into the frame of the nails of the layout: the nails are stored relative to the
+// centre of the layout, so the outline, the exclusions and the centre of the support shift by minus
+// the offset of the layout (spec 007, research D7). A layout the editor does not hold yet has no
+// offset.
+void shift_to_layout(const loomora_editor &e, uint32_t layout, lp::Geometry &g) {
+    const std::map<uint32_t, loomora::format::StagedLayout> &layouts = e.editor.layouts();
+    const std::map<uint32_t, loomora::format::StagedLayout>::const_iterator found =
+        layouts.find(layout);
+    if (found == layouts.end())
+        return;
+    const double dx = found->second.layout.x_mm;
+    const double dy = found->second.layout.y_mm;
+    for (size_t i = 0; i < g.outline.size(); ++i) {
+        g.outline[i].x -= dx;
+        g.outline[i].y -= dy;
+    }
+    for (size_t k = 0; k < g.exclusions.size(); ++k)
+        for (size_t i = 0; i < g.exclusions[k].size(); ++i) {
+            g.exclusions[k][i].x -= dx;
+            g.exclusions[k][i].y -= dy;
+        }
+    g.centre_x_mm = -dx;
+    g.centre_y_mm = -dy;
 }
 
 // ---- Compute nails, method motif (spec 010, T051, contracts/motif-layout.md sections 2 and 3) ----
@@ -735,6 +762,7 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
         image_rule(params, in->gray != NULL);
         name_rule(e, params);
         lp::Geometry geometry = geometry_of(*in);
+        shift_to_layout(*e, params.layout, geometry);
         const lp::Result result = lp::place(params, geometry, progress, user);
         if (result.cancelled)
             return LOOMORA_ERR_CANCELLED;

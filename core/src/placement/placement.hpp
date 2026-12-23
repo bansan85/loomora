@@ -49,10 +49,11 @@ struct PlacedNail {
     std::int64_t y_um;
 };
 
-// The frame the placement works on, in millimetres, frame convention: the bounding box (width_mm by
-// height_mm, centred on (centre_x_mm, centre_y_mm), which is the origin for a layout),
-// the outline, the exclusion polygons, and the adjusted luminance raster (width 0 when the placement uses
-// no image).
+// The frame the placement works on, in millimetres, in the frame of the nails of the layout: the
+// bounding box (width_mm by height_mm, centred on (centre_x_mm, centre_y_mm), the centre of the
+// support, which is minus the layout offset), the outline, the exclusion polygons, and the adjusted
+// luminance raster (width 0 when the placement uses no image). The outline and the exclusions are
+// in that same frame.
 struct Geometry {
     double width_mm = 0.0;
     double height_mm = 0.0;

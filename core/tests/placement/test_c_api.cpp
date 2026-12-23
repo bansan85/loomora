@@ -808,6 +808,29 @@ TEST_CASE("placement run: the nailing area of the layout keeps the outline nails
     loomora_placement_free(o.handle);
 }
 
+TEST_CASE(
+    "placement run: the nails of a layout with an offset lie inside the support at that offset",
+    "[placement][c_api]") {
+    Fixture f;
+    // The layout is moved 75 mm along X. Its nails are stored relative to its own centre, so
+    // shifted by the offset they must stay on the 200 mm square.
+    REQUIRE(loomora_editor_layout_set_offset(f.editor, f.layout, 75.0, 0.0) == 0);
+    // A 66 mm circle centred on the layout is the nailing area: at the origin of the nails it fits
+    // the square only once the offset is applied.
+    Outcome o = run_call(
+        f.editor,
+        call_with_limits(f, "\"shape\":{\"shape\":\"circle\",\"width_mm\":66,\"height_mm\":66}"),
+        NULL);
+    REQUIRE(o.rc == 0);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    REQUIRE(nails.size() > 0);
+    for (size_t k = 0; k < nails.size(); ++k) {
+        CHECK(std::fabs(nails[k].x + 75.0) <= 100.01);
+        CHECK(std::fabs(nails[k].y) <= 100.01);
+    }
+    loomora_placement_free(o.handle);
+}
+
 TEST_CASE("placement run: a count above the maximum of the layout is refused with field count",
           "[placement][c_api]") {
     Fixture f;
