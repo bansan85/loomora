@@ -32,7 +32,7 @@
     {"expect_list": "string.string-list", "rows": [["Large string"]], "timeout_ms": 30000},
     {"set": "string.string-list", "value": "Large string", "timeout_ms": 30000},
     {"expect": "string.support-combo", "value": "Large frame", "timeout_ms": 30000},
-    {"expect": "string.image-combo", "value": "Image 1, Photograph", "timeout_ms": 30000},
+    {"expect": "string.image-combo", "value": "Image 1", "timeout_ms": 30000},
     {"set": "string.fixed-set-combo", "value": "Grid of 100000 nails", "timeout_ms": 30000},
     {"expect": "string.fixed-set-combo", "value": "Grid of 100000 nails", "timeout_ms": 30000},
     {"go": "shell.nav-workshop"},

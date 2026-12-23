@@ -23,8 +23,8 @@
     {"expect_enabled": "string.fixed-set-combo"},
     {"set": "string.fixed-set-combo", "value": "Nailing area 1"},
     {"expect": "string.fixed-set-combo", "value": "Nailing area 1"},
-    {"set": "string.image-combo", "value": "Portrait, Photograph"},
-    {"expect": "string.image-combo", "value": "Portrait, Photograph"},
+    {"set": "string.image-combo", "value": "Portrait"},
+    {"expect": "string.image-combo", "value": "Portrait"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]
 }
