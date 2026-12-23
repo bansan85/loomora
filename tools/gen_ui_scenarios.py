@@ -978,7 +978,7 @@ def long_result_bytes():
     doc["settings"] = OrderedDict([("entry", "results/%d/settings.json" % rid), ("size", len(gfm.canon(settings)))])
     model.results = [dict(case="long", id=rid, doc=doc, seq=gfm.sequence_bin(records, False),
                           thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
-                          settings=settings)]
+                          settings=settings, nails=None)]
     model.frames, model.images = [frame], [image]
     model.spools, model.spool_cases = [spool], ["typical"]
     model.unknown = OrderedDict()
