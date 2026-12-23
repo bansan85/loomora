@@ -357,6 +357,9 @@ public sealed partial class StringPage : Page, IEditorTab
         _tab = tab;
         if (tab == Tab.Data)
             _ = ShowStageAsync();
+        // The preview of the run shows the support and the image of the String as they are now (its path is kept by RefreshPreviewAsync).
+        if (tab == Tab.Run)
+            _ = UpdatePreviewAsync();
         ApplyState();
     }
 
