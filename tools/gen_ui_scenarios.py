@@ -1448,13 +1448,26 @@ def vector_png(side, black):
             + chunk(b"IDAT", gfm._stored_zlib(bytes(raw))) + chunk(b"IEND", b""))
 
 
+def vector_string_record():
+    """The String PATH_STRING of the solid vector project: complete, with the compute object the format requires (the
+    members of check_compute_path, core/src/jobs/jobs.cpp) and a hatching fill, so that the stored String is valid and
+    Start is enabled before any edit. The page edits the hatching in the scenario."""
+    rec = string_record(PATH_STRING, 1, 1, 1)
+    rec["compute"] = OrderedDict([("mode", "vector"), ("algorithm", "greedy"), ("fill_pattern", "hatching"),
+                                  ("hatching", OrderedDict([("angle_deg", 0.0), ("step_mm", 2.0)])),
+                                  ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
+                                  ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
+                                  ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
+    return rec
+
+
 def vector_compute():
     """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the support 1, the
     layout 1 and the image 1, and the image type solid shapes."""
     return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
-                        ("strings", OrderedDict([("1", string_record(PATH_STRING, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", vector_string_record())])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", VECTOR_IMAGE_TYPE)]))]))]))])
 
