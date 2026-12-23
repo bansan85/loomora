@@ -1,7 +1,6 @@
-// The nailing area of a layout in the frame of the nails (shape.hpp, resolve_nailing_area_frame):
-// the outline of resolve_nailing_area with its y negated. The outline is written y downwards, the
-// frame of the placement and of the nails has y up; a nailing area taken without the change lies
-// mirrored over the image (the nails follow the mirror image).
+// The nailing area of a layout (shape.hpp, resolve_nailing_area): the outline of the shape with y up,
+// the frame of the placement and of the nails (spec 002 FR-015). It is the same frame as a support's
+// outline, so no sign change is needed.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -15,32 +14,20 @@
 
 namespace shape = loomora::shape;
 
-TEST_CASE("shape.nailing_area_frame_is_the_outline_with_y_up", "[shape][nailing-area]") {
-    // A heart is not symmetric about the horizontal axis: its tip is the lowest point on the screen (largest y).
+TEST_CASE("shape.nailing_area_is_the_outline_with_y_up", "[shape][nailing-area]") {
+    // A heart is not symmetric about the horizontal axis: its tip is the lowest point (smallest y, Y up), on x = 0.
     const char *json = "{\"shape\":\"heart\",\"width_mm\":200,\"height_mm\":160}";
     rapidjson::Document doc;
     shape::parse_text(json, std::strlen(json), doc);
-    const std::vector<shape::Point> down = shape::resolve_nailing_area(doc, std::string());
-    const std::vector<shape::Point> up = shape::resolve_nailing_area_frame(doc, std::string());
-    REQUIRE(down.size() >= 3);
-    REQUIRE(up.size() == down.size());
+    const std::vector<shape::Point> area = shape::resolve_nailing_area(doc, std::string());
+    REQUIRE(area.size() >= 3);
 
-    std::size_t tip = 0;
-    for (std::size_t i = 0; i < down.size(); ++i) {
-        CHECK(up[i].x == down[i].x);
-        CHECK(up[i].y == 0.0 - down[i].y);
-        if (down[i].y > down[tip].y)
-            tip = i;
-    }
-    // The tip is the lowest point of the outline in the shape (largest y) and the lowest point of
-    // the nailing area, which is the one with the smallest y, in the frame.
-    CHECK(down[tip].y > 0.0);
-    CHECK(up[tip].y < 0.0);
     std::size_t lowest = 0;
-    for (std::size_t i = 0; i < up.size(); ++i)
-        if (up[i].y < up[lowest].y)
+    for (std::size_t i = 0; i < area.size(); ++i)
+        if (area[i].y < area[lowest].y)
             lowest = i;
-    CHECK(lowest == tip);
+    CHECK(std::fabs(area[lowest].x) < 1e-6);
+    CHECK(area[lowest].y == Approx(-80.0).margin(1e-6));
 }
 
 // The nailing area of a layout takes the details of its shape as a support does: the petals of a

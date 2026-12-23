@@ -40,8 +40,8 @@ std::string free_nailing_area() {
     return "{\"shape\":\"free\",\"polyline\":[[0,0],[60,0],[60,20],[20,20],[20,80],[0,80]]}";
 }
 
-// The outline of the nailing area in the frame of the nails: the polyline of loomora_shape_resolve
-// with y negated, because the placement frame has y up. The last point is not repeated.
+// The outline of the nailing area in the frame of the nails (Y up, the same frame as the polyline of
+// loomora_shape_resolve). The last point is not repeated.
 std::vector<Pt> plan_outline(const std::string &nailing_area) {
     size_t count = 0;
     REQUIRE(loomora_shape_resolve(nailing_area.c_str(), NULL, 0, &count) == LOOMORA_ERR_CAPACITY);
@@ -50,7 +50,7 @@ std::vector<Pt> plan_outline(const std::string &nailing_area) {
     std::vector<Pt> outline(count);
     for (std::size_t i = 0; i < count; ++i) {
         outline[i].x = xy[2 * i];
-        outline[i].y = -xy[2 * i + 1];
+        outline[i].y = xy[2 * i + 1];
     }
     return outline;
 }

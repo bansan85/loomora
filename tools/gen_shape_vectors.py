@@ -11,16 +11,16 @@ and the generator fails when they disagree, so the reference does not depend on 
 The geometry follows the contract of the module (the shapes of section 3.2 of the requirements):
 
   - the outline is drawn in its own units, then stretched (not scaled uniformly) to the bounding box of the
-    support, centred at the origin; y points down (screen coordinates);
+    support, centred at the origin; y points up (the frame of the support, spec 002 FR-015);
   - a regular shape (circle, square, regular polygon, star, crescent) fills a square whose side is the shorter
     of width and height; the others fill width x height;
   - rectangle and square are already in mm: only the corner radius (a percentage of the shorter side) matters;
   - the star has `points` points, inner radius `inner_percent` of the outer.
     The clover has `petals` petals (n). The petal at angle x from its axis has radius cos x - cot(alpha) |sin x|
     with alpha = pi / (2 n). The clover takes the largest petal radius.
-    The drop is x = sin t sin^m(t/2), y = -cos t: the tip at the top, the round end at the bottom. The crescent is the unit disc minus a disc of
+    The drop is x = sin t sin^m(t/2), y = cos t: the tip at the top, the round end at the bottom. The crescent is the unit disc minus a disc of
     radius `crescent_percent` % centred `offset_percent` % to the right. The heart is x = 16 sin^3 t,
-    y = -(13 cos t - 5 cos 2t - 2 cos 3t - cos 4t).
+    y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (the cleft at the top, the tip at the bottom).
 
 The output is core/tests/shape/shape_reference.json: the cases (the JSON parameters of loomora_shape_resolve
 and the expected values) and the tolerances the C++ test uses. A tolerance is stated per case with the reason:
@@ -187,7 +187,7 @@ def natural_circle():
 
 
 def natural_regular_polygon(n):
-    verts = [(math.cos(-math.pi / 2 + 2 * math.pi * i / n), math.sin(-math.pi / 2 + 2 * math.pi * i / n))
+    verts = [(math.cos(-math.pi / 2 + 2 * math.pi * i / n), -math.sin(-math.pi / 2 + 2 * math.pi * i / n))
              for i in range(n)]
     area = 0.5 * n * math.sin(2 * math.pi / n)  # n triangles of the circumradius 1
     agree("polygon area", area, polygon_moments(verts)[0], 1e-12)
@@ -200,7 +200,7 @@ def natural_star(n, inner_percent):
     for i in range(2 * n):
         rad = 1.0 if i % 2 == 0 else r
         t = -math.pi / 2 + i * math.pi / n
-        verts.append((rad * math.cos(t), rad * math.sin(t)))
+        verts.append((rad * math.cos(t), -rad * math.sin(t)))
     area = n * 1.0 * r * math.sin(math.pi / n)  # 2n triangles of area R r sin(pi / n) / 2
     agree("star area", area, polygon_moments(verts)[0], 1e-12)
     return Natural(area, 0.0, 0.0, bbox_of(verts))
@@ -209,7 +209,7 @@ def natural_star(n, inner_percent):
 def natural_heart():
     def pt(t):
         return (16 * math.sin(t) ** 3,
-                -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)))
+                13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
     nat = numeric_natural(dense_curve(pt, 2 * math.pi))
     agree("heart area", nat.area, 180 * math.pi, 1e-9)  # the closed form of this curve
     return Natural(180 * math.pi, nat.cx, nat.cy, nat.box)
@@ -217,7 +217,7 @@ def natural_heart():
 
 def natural_drop(m):
     def pt(t):
-        return (math.sin(t) * math.sin(t / 2) ** m, -math.cos(t))
+        return (math.sin(t) * math.sin(t / 2) ** m, math.cos(t))
     return numeric_natural(dense_curve(pt, 2 * math.pi))
 
 
@@ -376,7 +376,7 @@ def build():
         "generator": "tools/gen_shape_vectors.py --write (do not edit by hand)",
         "description": "Expected area, centroid and bounding box of the resolved outline of each shape, "
                        "computed from closed forms and dense numeric integration of the ideal curve, "
-                       "independently of the C++ code. y points down; the origin is the centre of the box; "
+                       "independently of the C++ code. y points up; the origin is the centre of the box; "
                        "width_mm and height_mm are the extents of the resolved outline (a regular shape "
                        "is square).",
         "tolerances": {

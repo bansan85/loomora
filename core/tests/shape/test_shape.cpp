@@ -247,16 +247,30 @@ TEST_CASE("shape.the_resolved_bounding_box_is_centred_on_the_origin", "[shape]")
     CHECK(m.maxy - m.miny == Approx(200).margin(1e-5));
     CHECK(m.minx == Approx(-150).margin(1e-5));
     CHECK(m.miny == Approx(-100).margin(1e-5));
-    // the lobes of the heart are at the top of the screen: the cleft (a point at x = 0) is above the tip
-    double top_at_zero = 1e9, bottom_at_zero = -1e9;
+    // Y points up: the tip is the lowest point, the lobes are at the top, and the cleft (a point at x = 0) lies
+    // above the tip.
+    double cleft = -1e9, tip = 1e9;
     for (size_t i = 0; i < heart.xy.size() / 2; ++i)
         if (std::fabs(heart.xy[2 * i]) < 1e-6) {
-            top_at_zero = std::min(top_at_zero, heart.xy[2 * i + 1]);
-            bottom_at_zero = std::max(bottom_at_zero, heart.xy[2 * i + 1]);
+            cleft = std::max(cleft, heart.xy[2 * i + 1]);
+            tip = std::min(tip, heart.xy[2 * i + 1]);
         }
-    CHECK(top_at_zero < bottom_at_zero);
-    CHECK(bottom_at_zero == Approx(100).margin(1e-5)); // the tip, at the bottom
-    CHECK(top_at_zero > -100 + 20);                    // the cleft, below the top of the lobes
+    CHECK(cleft > tip);
+    CHECK(tip == Approx(-100).margin(1e-5));
+    CHECK(cleft > tip + 20);
+}
+
+TEST_CASE("shape.star_top_tip_is_the_only_vertex_at_plus_100_mm", "[shape]") {
+    // Y points up: the top tip is at (0, 100). The two bottom tips are at y = -100, so only one vertex has y = 100.
+    const Outline o = resolve("{\"shape\":\"star\",\"width_mm\":200,\"height_mm\":200,\"points\":5,\"inner_percent\":50}");
+    REQUIRE(o.rc == 0);
+    size_t at_top = 0;
+    for (size_t i = 0; i < o.count; ++i)
+        if (o.xy[2 * i + 1] > 100 - 1e-6) {
+            ++at_top;
+            CHECK(std::fabs(o.xy[2 * i]) <= 1e-6);
+        }
+    CHECK(at_top == 1);
 }
 
 TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[shape]") {
@@ -508,18 +522,18 @@ TEST_CASE("shape.clover_form_through_centre_or_absent_reads_as_clover", "[shape]
 }
 
 TEST_CASE("shape.drop_has_its_tip_up_and_its_round_end_down", "[shape]") {
-    // the tip is the highest point of the outline (x = 0), and the widest row is in the lower half: the round end
+    // Y points up: the tip is the highest point of the outline (x = 0), and the widest row is in the lower half
     const Outline o = resolve(params("drop"));
     REQUIRE(o.rc == 0);
     size_t top = 0, widest = 0;
     for (size_t i = 0; i < o.count; ++i) {
-        if (o.xy[2 * i + 1] < o.xy[2 * top + 1])
+        if (o.xy[2 * i + 1] > o.xy[2 * top + 1])
             top = i;
         if (std::fabs(o.xy[2 * i]) > std::fabs(o.xy[2 * widest]))
             widest = i;
     }
     CHECK(std::fabs(o.xy[2 * top]) <= 1e-3);
-    CHECK(o.xy[2 * widest + 1] > 0);
+    CHECK(o.xy[2 * widest + 1] < 0);
 }
 
 TEST_CASE("shape.drop_exponent_fifty_is_accepted_and_resolves", "[shape]") {

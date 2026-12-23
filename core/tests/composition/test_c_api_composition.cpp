@@ -6,6 +6,7 @@
 // editor, and the buffers truncated to their caps. Tagged [composition].
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -14,6 +15,7 @@
 
 #include "../../include/loomora.h"
 #include "../../include/loomora_composition.h"
+#include "../../include/loomora_shape.h"
 #include "../basic_project.hpp"
 
 namespace {
@@ -239,4 +241,91 @@ TEST_CASE("truncated buffers are NUL-terminated and cut to the caps", "[composit
                                         sizeof tiny_message) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(tiny_field[0] == '\0');
     CHECK(tiny_message[0] == '\0');
+}
+
+namespace {
+
+// A 200 mm star of five points with an inner radius of 50 %, the support of the owner's sample. The frame is
+// built by the core (loomora_shape_frame_json), so its outline is the one the editor stores.
+int32_t add_star_frame(loomora_editor *e, uint32_t *frame) {
+    const char *params = "{\"shape\":\"star\",\"width_mm\":200,\"height_mm\":200,\"points\":5,\"inner_percent\":50}";
+    const int64_t size = loomora_shape_frame_json(params, NULL, 0);
+    if (size <= 0)
+        return LOOMORA_ERR_INTERNAL;
+    std::string json(static_cast<size_t>(size), '\0');
+    if (loomora_shape_frame_json(params, reinterpret_cast<uint8_t *>(&json[0]), json.size()) != size)
+        return LOOMORA_ERR_INTERNAL;
+    return loomora_editor_add_frame(e, json.c_str(), frame);
+}
+
+// A layout of eight nails on a circle of 40 mm radius about the origin (an 80 mm circle), 1 mm in diameter, at the
+// offset (x, y) in mm.
+int32_t add_circle_layout(loomora_editor *e, uint32_t frame, double x, double y, uint32_t *layout) {
+    const double pi = 3.14159265358979323846;
+    loomora_nail nails[8];
+    for (size_t i = 0; i < 8; ++i) {
+        const double t = 2.0 * pi * static_cast<double>(i) / 8.0;
+        nails[i] = loomora_nail();
+        nails[i].id = static_cast<uint32_t>(i + 1);
+        nails[i].kind = 1;
+        nails[i].x = 40.0 * std::cos(t);
+        nails[i].y = 40.0 * std::sin(t);
+        nails[i].diameter = 1;
+    }
+    const std::string json = layout_json("Circle 80", x, y);
+    return loomora_editor_add_layout(e, frame, json.c_str(), nails, 8, layout);
+}
+
+// A layout of one nail at the centre of the support, 1 mm in diameter, at the offset (x, y) in mm.
+int32_t add_centre_nail_layout(loomora_editor *e, uint32_t frame, double x, double y, uint32_t *layout) {
+    loomora_nail nail = loomora_nail();
+    nail.id = 1;
+    nail.kind = 1;
+    nail.x = 0.0;
+    nail.y = 0.0;
+    nail.diameter = 1;
+    const std::string json = layout_json("Centre nail", x, y);
+    return loomora_editor_add_layout(e, frame, json.c_str(), &nail, 1, layout);
+}
+
+// The project of the star cases: the basic project, and the star support of add_star_frame.
+struct StarFixture {
+    loomora_editor *editor;
+    uint32_t frame;
+
+    StarFixture() : editor(NULL), frame(0) {
+        REQUIRE(basic_project::create(&editor) == 0);
+        REQUIRE(add_star_frame(editor, &frame) == 0);
+    }
+    ~StarFixture() { loomora_editor_close(editor); }
+
+  private:
+    StarFixture(const StarFixture &);
+    StarFixture &operator=(const StarFixture &);
+};
+
+} // namespace
+
+TEST_CASE("an 80 mm circle moved 20 mm down inside the star is accepted", "[composition][star]") {
+    // The star's bottom notch is 66 mm below the centre and the circle clears the outline by 45 mm at y = -20:
+    // with Y up every nail is inside. A stored Y down outline refuses the nail on the lower side of the circle.
+    StarFixture f;
+    uint32_t circle = 0;
+    REQUIRE(add_circle_layout(f.editor, f.frame, 0.0, -20.0, &circle) == 0);
+    const Outcome out = check(f.editor, f.frame, circle);
+    CHECK(out.rc == 0);
+    CHECK(out.field.empty());
+}
+
+TEST_CASE("a nail 70 mm below the centre of the star is refused, 70 mm above it is accepted", "[composition][star]") {
+    // Y up: the offset adds to the nail, so -70 mm puts the nail below the bottom notch (outside the star) and +70 mm
+    // puts it in the top point (inside).
+    StarFixture f;
+    uint32_t below = 0, above = 0;
+    REQUIRE(add_centre_nail_layout(f.editor, f.frame, 0.0, -70.0, &below) == 0);
+    REQUIRE(add_centre_nail_layout(f.editor, f.frame, 0.0, 70.0, &above) == 0);
+    const Outcome low = check(f.editor, f.frame, below);
+    CHECK(low.rc == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(low.field == "offset");
+    CHECK(check(f.editor, f.frame, above).rc == 0);
 }
