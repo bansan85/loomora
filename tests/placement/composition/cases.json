@@ -61,26 +61,6 @@
       }
     },
     {
-      "csv": "density-blue-noise-20-n50.csv",
-      "name": "density-blue-noise-20-n50",
-      "params": {
-        "count": 50,
-        "density": {
-          "method": "blue_noise",
-          "percent": 20
-        },
-        "placement": "density"
-      },
-      "report": {
-        "kinds": {
-          "boundary": 5,
-          "interior": 45
-        },
-        "placed": 50,
-        "requested": 50
-      }
-    },
-    {
       "csv": "mesh-grid-5mm-n50.csv",
       "name": "mesh-grid-5mm-n50",
       "params": {
@@ -93,9 +73,9 @@
       },
       "report": {
         "kinds": {
-          "interior": 46
+          "interior": 49
         },
-        "placed": 46,
+        "placed": 49,
         "requested": 50
       }
     },
@@ -112,9 +92,9 @@
       },
       "report": {
         "kinds": {
-          "interior": 46
+          "interior": 47
         },
-        "placed": 46,
+        "placed": 47,
         "requested": 50
       }
     },
@@ -131,9 +111,9 @@
       },
       "report": {
         "kinds": {
-          "interior": 50
+          "interior": 48
         },
-        "placed": 50,
+        "placed": 48,
         "requested": 50
       }
     },
@@ -150,10 +130,146 @@
       },
       "report": {
         "kinds": {
-          "interior": 50
+          "interior": 49
         },
-        "placed": 50,
+        "placed": 49,
         "requested": 50
+      }
+    },
+    {
+      "csv": "edge-canny-50-150-nmax.csv",
+      "name": "edge-canny-50-150-nmax",
+      "params": {
+        "count": 100000,
+        "edge": {
+          "detector": "canny",
+          "high_threshold": 150,
+          "low_threshold": 50
+        },
+        "placement": "edge"
+      },
+      "report": {
+        "kinds": {
+          "interior": 44
+        },
+        "placed": 44,
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "edge-canny-100-200-nmax.csv",
+      "name": "edge-canny-100-200-nmax",
+      "params": {
+        "count": 100000,
+        "edge": {
+          "detector": "canny",
+          "high_threshold": 200,
+          "low_threshold": 100
+        },
+        "placement": "edge"
+      },
+      "report": {
+        "kinds": {
+          "interior": 44
+        },
+        "placed": 44,
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "edge-sobel-50-150-nmax.csv",
+      "name": "edge-sobel-50-150-nmax",
+      "params": {
+        "count": 100000,
+        "edge": {
+          "detector": "sobel",
+          "high_threshold": 150,
+          "low_threshold": 50
+        },
+        "placement": "edge"
+      },
+      "report": {
+        "kinds": {
+          "interior": 44
+        },
+        "placed": 44,
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-grid-5mm-nmax.csv",
+      "name": "mesh-grid-5mm-nmax",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "grid_spacing_mm": 5,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh"
+      },
+      "report": {
+        "kinds": {
+          "interior": 263
+        },
+        "placed": 263,
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-grid-10mm-nmax.csv",
+      "name": "mesh-grid-10mm-nmax",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "grid_spacing_mm": 10,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh"
+      },
+      "report": {
+        "kinds": {
+          "interior": 98
+        },
+        "placed": 98,
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-delaunay-5mm-nmax.csv",
+      "name": "mesh-delaunay-5mm-nmax",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "grid_spacing_mm": 5,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh"
+      },
+      "report": {
+        "kinds": {
+          "interior": 198
+        },
+        "placed": 198,
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-delaunay-10mm-nmax.csv",
+      "name": "mesh-delaunay-10mm-nmax",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "grid_spacing_mm": 10,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh"
+      },
+      "report": {
+        "kinds": {
+          "interior": 56
+        },
+        "placed": 56,
+        "requested": 100000
       }
     }
   ],
@@ -162,14 +278,8 @@
   },
   "project": "heart.loomora",
   "refused": {
-    "density-blue-noise-20-nmax": "density-blue-noise-20-nmax: loomora_path_job_create refused the String (-16)",
-    "edge-canny-100-200-nmax": "edge-canny-100-200-nmax: loomora_path_job_create refused the String (-16)",
-    "edge-canny-50-150-nmax": "edge-canny-50-150-nmax: loomora_path_job_create refused the String (-16)",
-    "edge-sobel-50-150-nmax": "edge-sobel-50-150-nmax: loomora_path_job_create refused the String (-16)",
-    "mesh-delaunay-10mm-nmax": "mesh-delaunay-10mm-nmax: loomora_path_job_create refused the String (-16)",
-    "mesh-delaunay-5mm-nmax": "mesh-delaunay-5mm-nmax: loomora_path_job_create refused the String (-16)",
-    "mesh-grid-10mm-nmax": "mesh-grid-10mm-nmax: loomora_path_job_create refused the String (-16)",
-    "mesh-grid-5mm-nmax": "mesh-grid-5mm-nmax: loomora_path_job_create refused the String (-16)"
+    "density-blue-noise-20-n50": "density-blue-noise-20-n50: no result (-21): lines: a computation with no line cannot be saved",
+    "density-blue-noise-20-nmax": "density-blue-noise-20-nmax: no result (-21): lines: a computation with no line cannot be saved"
   },
   "string": 1
 }
