@@ -73,6 +73,9 @@ public sealed partial class SupportsPage
     private string _fill = FillOutline;
     private string _shape = ShapeRectangle;
 
+    // The blocks of the fields of a set (Nailing area, Fill, Options): one open at a time, the first when a set is chosen.
+    private Accordion? _fixedBlocks;
+
     // True while the Fixed nails controls are set from the state: their events then change nothing.
     private bool _fixedLoading;
 
@@ -96,6 +99,7 @@ public sealed partial class SupportsPage
         FixedCountBox.Minimum = NailCountMin;
         FixedCountBox.Maximum = NailCountMax;
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
+        _fixedBlocks = new Accordion(FixedAreaBlock, FixedFillBlock, FixedOptionsBlock);
     }
 
     // The shape tokens of the Nailing area dropdown, in the order of the support picker (CSV coordinates last, disabled).
@@ -149,10 +153,11 @@ public sealed partial class SupportsPage
         }
     }
 
-    // Shows the chosen set: a new set takes the defaults, a stored one shows its values.
+    // Shows the chosen set, on its first block: a new set takes the defaults, a stored one shows its values.
     private void ChooseFixedSet(int? setId)
     {
         _setId = setId;
+        _fixedBlocks?.OpenFirst();
         ReadFixedSets();
         FillFixedFields();
         ApplyFixedState();
@@ -280,6 +285,8 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
         FixedNewPanel.Visibility = Show(!stored);
+        FixedFillBlock.Visibility = Show(!stored);
+        FixedOptionsBlock.Visibility = Show(!stored);
         FixedStoredPanel.Visibility = Show(stored);
         bool canGenerate = !stored && problem == null && _editing != null;
         FixedGenerateButton.IsEnabled = canGenerate;

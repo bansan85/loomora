@@ -2828,6 +2828,9 @@ COVERAGE_SCENARIOS = (
             "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has "
             "no set, so its Fixed nails opens on a new set, which the dropdown names New fixed nail set",
+            "the fields are in three blocks that open one at a time, the first open: Nailing area (supports.fixed-area-block), Fill "
+            "(supports.fixed-fill-block) and Options (supports.fixed-options-block). A field of a closed block is not shown, so the "
+            "steps open its block first, and opening a block closes the one that was open",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
             "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
             "waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel). "
@@ -2839,11 +2842,16 @@ COVERAGE_SCENARIOS = (
             {"go": "supports.tab-fixed-nails"},
             {"invoke": "supports.fixed-add-set-button", "timeout_ms": 10000},
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set"},
+            {"expect": "supports.fixed-area-combo"},
+            {"expect_absent": "supports.fixed-count-number", "timeout_ms": 1000},
             {"set": "supports.fixed-set-name-box", "value": "Square fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
             {"expect": "supports.fixed-area-combo", "value": "Circle"},
             {"set": "supports.fixed-area-diameter-number", "value": 150},
+            {"invoke": "supports.fixed-fill-block"},
+            {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
             {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"invoke": "supports.fixed-options-block"},
             {"set": "supports.fixed-count-number", "value": 12},
             {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
             {"expect_absent": "supports.fixed-generate-button", "timeout_ms": 10000},

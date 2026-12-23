@@ -24,6 +24,7 @@ internal static class SupportsPageSelfTest
         CheckWorkbench(failures);
         CheckShapeReadout(failures);
         CheckFieldFrameAlignment(failures);
+        CheckAccordion(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
@@ -308,6 +309,21 @@ internal static class SupportsPageSelfTest
         Expect(failures, margin.Left == -border.Left && margin.Top == -border.Top && margin.Right == -border.Right
                          && margin.Bottom == -border.Bottom,
             "the frame of a rail field must lie outside the field, so that the field lines up with the fields that have no frame");
+    }
+
+    // The blocks of Fixed nails open one at a time: opening a block closes the others, and OpenFirst opens the first block alone.
+    private static void CheckAccordion(List<string> failures)
+    {
+        var first = new Expander();
+        var second = new Expander();
+        var third = new Expander();
+        var blocks = new Accordion(first, second, third);
+        blocks.OpenFirst();
+        Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "only the first block must be open at first");
+        second.IsExpanded = true;
+        Expect(failures, !first.IsExpanded && second.IsExpanded && !third.IsExpanded, "opening a block must close the others");
+        blocks.OpenFirst();
+        Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "OpenFirst must open the first block alone");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;
