@@ -569,3 +569,34 @@ TEST_CASE("anchored String: max_nails of 100000 fits the budget and places nails
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
+
+TEST_CASE(
+    "anchored String: a cap of 100,000 nails at 60 mm fits the budget and places at most the bound",
+    "[anchored]") {
+    // The memory check at validate and at create sizes the job by the nails the frame can hold at
+    // the minimum distance, not by the cap. The frame is a 500 mm square (frame_json): at 60 mm
+    // between centres at most 98 nails fit (the bound of Job::placeable_nails, 97.85 rounded up),
+    // so 98 nails bound the run at both steps.
+    fstest::ScratchDir dir("anchored-cap-sparse");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("cap-sparse.loomora"), 100000, 60, &ids, &project));
+    const std::string request = "{\"string\":1}";
+    char message[256];
+    message[0] = '\0';
+    CHECK(loomora_path_validate(project, request.c_str(), kAvailableBytes, message,
+                                sizeof message) == 0);
+    const std::vector<std::uint8_t> target = disk_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    const std::vector<Nail> nails = result_nails(job);
+    CHECK(nails.size() >= 2u);
+    CHECK(nails.size() <= 98u);
+    CHECK(loomora_path_job_nail_count(job) == static_cast<int64_t>(nails.size()));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
