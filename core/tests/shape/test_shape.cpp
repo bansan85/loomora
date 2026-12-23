@@ -273,6 +273,19 @@ TEST_CASE("shape.star_top_tip_is_the_only_vertex_at_plus_100_mm", "[shape]") {
     CHECK(at_top == 1);
 }
 
+TEST_CASE("shape.circle_outline_winds_clockwise_as_the_frame_did", "[shape]") {
+    // The frame the placement and the exports used took the outlines clockwise (y up). The points
+    // keep that order, so the exports write the same bytes.
+    const Outline o = resolve("{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200}");
+    REQUIRE(o.rc == 0);
+    double twice_area = 0;
+    for (size_t i = 0; i < o.count; ++i) {
+        const size_t j = (i + 1) % o.count;
+        twice_area += o.xy[2 * i] * o.xy[2 * j + 1] - o.xy[2 * j] * o.xy[2 * i + 1];
+    }
+    CHECK(twice_area < 0);
+}
+
 TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[shape]") {
     struct Row {
         std::string json;
