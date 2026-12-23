@@ -489,7 +489,7 @@
                         <Button x:Name="StartButton" Content="Start computation" Style="{StaticResource AccentButtonStyle}"
                                 Click="StartButton_Click"
                                 AutomationProperties.Name="Start computation"
-                                AutomationProperties.AutomationId="string.start-computation-button" />
+                                AutomationProperties.AutomationId="string.start-button" />
                         <Button x:Name="StopButton" Content="Stop" Click="StopButton_Click" AutomationProperties.Name="Stop"
                                 AutomationProperties.AutomationId="string.stop-button" />
                         <Button x:Name="SaveResultButton" Content="Save computation" Click="SaveResultButton_Click"
