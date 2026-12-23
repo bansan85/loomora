@@ -226,7 +226,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         ReadOnly.Apply(ZoneSupportBox, Session, "A support already defined in the list: its shape is copied to the zone.");
         ReadOnly.Apply(ZoneXBox, Session);
         ReadOnly.Apply(ZoneYBox, Session);
-        ReadOnly.Apply(RemoveButton, Session, "Asks for confirmation first.");
         SupportList.CanReorderItems = reason == null;
         SupportList.AllowDrop = reason == null;
         ZoneList.CanReorderItems = reason == null;
@@ -385,7 +384,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         ShowEditorContent(Array.Empty<ZoneItem>());
     }
 
-    // The rest of the editor, once its support is loaded. Remove is shown for a support of the project only.
+    // The rest of the editor, once its support is loaded.
     private void ShowEditorContent(IEnumerable<ZoneItem> zones)
     {
         Shape2DPanel.Visibility = Visibility.Visible;
@@ -395,7 +394,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             _zones.Add(zone.Copy());
         ZoneList.SelectedIndex = _zones.Count > 0 ? 0 : -1;
         LoadZone(SelectedZone());
-        RemoveButton.Visibility = Show(_editing != null);
         _loadedSignature = Signature();
         RefreshShape();
         ShowTab(SupportTab.Shape);
@@ -645,13 +643,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             ShowList();
         else
             OpenEditor(support);
-    }
-
-    // Removes the support being edited (the Remove button of the editor). The dependents dialog of RemoveAsync is the only confirmation.
-    private async void RemoveSupport_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editing is SupportItem support)
-            await RemoveAsync(support);
     }
 
     // Removes the support through the session, with its fixed nail sets, the Strings and the results that depend on it once the
