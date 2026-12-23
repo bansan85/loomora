@@ -19,7 +19,7 @@ using Microsoft.UI.Xaml;
 namespace Loomora.WinUI.Session;
 
 // A support of the project, with what a preview and an import need: its size, its outline (x, y pairs in mm from
-// the centre, y down), its colour and its JSON, which the import checks the nails against.
+// the centre, y up), its colour and its JSON, which the import checks the nails against.
 internal sealed class FrameInfo
 {
     internal FrameInfo(uint id, string name, bool is3D, double widthMm, double heightMm, double[] outline, string background,
@@ -75,7 +75,7 @@ internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
     // The name of the support the layout belongs to ("unknown" when the project has no such support).
     public string SupportName { get; init; } = string.Empty;
 
-    // The offset of the layout on its support, in mm (X to the right, Y down), as layout.json stores it: 0 and 0 when absent.
+    // The offset of the layout on its support, in mm (X to the right, Y up), as layout.json stores it: 0 and 0 when absent.
     public (double X, double Y) Offset { get; init; } = (0, 0);
 
     // The outline of its support and its nails in a 32 px square, for a combo box: the nails are set when they are read.
@@ -304,7 +304,7 @@ internal sealed class LayoutStore
 
     // ---- changes ----
 
-    // Sets the offset of a layout on its support, in mm (X to the right, Y down), through loomora_editor_layout_set_offset.
+    // Sets the offset of a layout on its support, in mm (X to the right, Y up), through loomora_editor_layout_set_offset.
     // The caller checks the position first (the containment of the nails); the backend refuses a value that is not finite
     // and a layout that does not exist.
     internal async Task<SessionResult> SetOffset(uint layoutId, double xMm, double yMm)

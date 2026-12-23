@@ -40,7 +40,7 @@ internal sealed class MmRulers
     }
 
     // Draws the rulers for a stage of `width` x `height` px whose 0 mm is at (centreX, centreY), at `mmScale` px per mm (positive).
-    // The y labels grow downwards, as the pixels do.
+    // The y labels grow upwards: y is up in mm, as on the stage (StageMapping).
     internal void Render(double width, double height, double centreX, double centreY, double mmScale)
     {
         if ((width, height, centreX, centreY, mmScale) == _key)
@@ -65,9 +65,9 @@ internal sealed class MmRulers
             double x = centreX + k * stepPx;
             AddMark(ticks, k, step, new Point(x, TopPx - (k % 5 == 0 ? 10 : 5)), new Point(x, TopPx), x + 3, 3);
         }
-        for (int k = (int)System.Math.Ceiling(-centreY / stepPx); k * stepPx <= height - centreY; k++)
+        for (int k = (int)System.Math.Ceiling((centreY - height) / stepPx); k * stepPx <= centreY; k++)
         {
-            double y = centreY + k * stepPx;
+            double y = StageMapping.PixelY(centreY, k * step, mmScale);
             AddMark(ticks, k, step, new Point(LeftPx - (k % 5 == 0 ? 10 : 5), y), new Point(LeftPx, y), 3, y - 2);
         }
         _ticks.Data = ticks;

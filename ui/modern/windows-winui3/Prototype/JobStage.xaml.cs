@@ -1699,15 +1699,15 @@ public sealed partial class JobStage : UserControl
     private const double MinZoomPercent = 5;
     private const double MaxZoomPercent = 2000;
 
-    // The image's position in mm: its pan from the centre of its crop frame, over the scale of the support (LayoutMode). Setting
-    // it moves the image under the frame, as a drag does.
+    // The image's position in mm, y up: its pan from the centre of its crop frame, over the scale of the support (LayoutMode).
+    // Setting it moves the image under the frame, as a drag does.
     public (double X, double Y) ImageOffsetMm
     {
-        get => ((_edit.PanX - FrameCentreX) / _mmScale, (_edit.PanY - FrameCentreY) / _mmScale);
+        get => (StageMapping.MmX(FrameCentreX, _edit.PanX, _mmScale), StageMapping.MmY(FrameCentreY, _edit.PanY, _mmScale));
         set => Apply(_edit with
         {
-            PanX = value.X * _mmScale + FrameCentreX,
-            PanY = value.Y * _mmScale + FrameCentreY,
+            PanX = StageMapping.PixelX(FrameCentreX, value.X, _mmScale),
+            PanY = StageMapping.PixelY(FrameCentreY, value.Y, _mmScale),
         });
     }
 
