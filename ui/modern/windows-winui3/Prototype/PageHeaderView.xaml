@@ -13,12 +13,37 @@
         <Style x:Key="DimmedTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
+        <!-- The title button keeps its background on every state: only the text changes colour (TitleStyle, DimmedTitleStyle).
+             Its own template has no background state, so the pointer over, pressed and focused states draw nothing behind it.
+             The keyboard focus is the system focus rectangle. -->
+        <Style x:Key="PageTitleButtonStyle" TargetType="local:PageTitleButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="local:PageTitleButton">
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          Background="{TemplateBinding Background}"
+                                          BorderBrush="{TemplateBinding BorderBrush}"
+                                          BorderThickness="{TemplateBinding BorderThickness}"
+                                          Padding="{TemplateBinding Padding}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <!-- The title of the page, then the sub-window it shows: "Title > Sub-window". The title is a button, so the keyboard reaches it:
          it is greyed while a sub-window is shown, and a click on it returns to the main window (PageHeaderView.xaml.cs). -->
     <StackPanel x:Name="Row" Orientation="Horizontal" Spacing="12" Margin="-32,8,24,0">
-        <local:PageTitleButton x:Name="TitleButton" Style="{StaticResource TextBlockButtonStyle}" Padding="0"
+        <local:PageTitleButton x:Name="TitleButton" Style="{StaticResource PageTitleButtonStyle}"
                 Click="TitleButton_Click"
                 PointerEntered="TitleButton_PointerEntered" PointerExited="TitleButton_PointerExited"
                 AutomationProperties.AutomationId="shell.page-title-button">
