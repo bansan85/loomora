@@ -536,16 +536,22 @@
                                                         AutomationProperties.Name="Fixed nail set shape"
                                                         AutomationProperties.AutomationId="supports.fixed-area-shape-panel" />
 
-                                <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <NumberBox x:Name="FixedOffsetXBox" Header="Nailing area x (mm)" Width="140" SmallChange="0.1"
+                                <!-- Every control of the rail takes its width. The x and the y of the nailing area share the row, each in
+                                     one half, as the width and the height of the shape panel. -->
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <NumberBox x:Name="FixedOffsetXBox" Header="Nailing area x (mm)" SmallChange="0.1"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
                                                AutomationProperties.Name="Nailing area x offset in millimetres"
                                                AutomationProperties.AutomationId="supports.fixed-area-offset-x-number" />
-                                    <NumberBox x:Name="FixedOffsetYBox" Header="Nailing area y (mm)" Width="140" SmallChange="0.1"
+                                    <NumberBox x:Name="FixedOffsetYBox" Grid.Column="1" Header="Nailing area y (mm)" SmallChange="0.1"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
                                                AutomationProperties.Name="Nailing area y offset in millimetres"
                                                AutomationProperties.AutomationId="supports.fixed-area-offset-y-number" />
-                                </StackPanel>
+                                </Grid>
 
                                 <!-- A new set: its fill, its options and Generate. Only Outline and Grid are offered. -->
                                 <StackPanel x:Name="FixedNewPanel" Spacing="16">
@@ -553,20 +559,20 @@
                                               SelectionChanged="FixedFillBox_SelectionChanged"
                                               AutomationProperties.Name="Fill"
                                               AutomationProperties.AutomationId="supports.fixed-fill-combo" />
-                                    <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" Width="160" HorizontalAlignment="Left" SmallChange="0.5"
+                                    <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
                                                AutomationProperties.Name="Grid spacing in millimetres"
                                                AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
                                     <TextBlock Text="Options" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <NumberBox x:Name="FixedCountBox" Header="Number of nails" Width="200" HorizontalAlignment="Left" SmallChange="1" LargeChange="100"
+                                    <NumberBox x:Name="FixedCountBox" Header="Number of nails" SmallChange="1" LargeChange="100"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
                                                AutomationProperties.Name="Number of nails"
                                                AutomationProperties.AutomationId="supports.fixed-count-number" />
-                                    <NumberBox x:Name="FixedDiameterBox" Header="Nail diameter (mm)" Width="200" HorizontalAlignment="Left" SmallChange="0.1"
+                                    <NumberBox x:Name="FixedDiameterBox" Header="Nail diameter (mm)" SmallChange="0.1"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
                                                AutomationProperties.Name="Nail diameter in millimetres"
                                                AutomationProperties.AutomationId="supports.fixed-diameter-number" />
-                                    <NumberBox x:Name="FixedMinDistanceBox" Header="Minimum distance (mm)" Width="200" HorizontalAlignment="Left" SmallChange="0.1"
+                                    <NumberBox x:Name="FixedMinDistanceBox" Header="Minimum distance (mm)" SmallChange="0.1"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
                                                AutomationProperties.Name="Minimum distance in millimetres"
                                                AutomationProperties.AutomationId="supports.fixed-min-distance-number" />
@@ -574,7 +580,7 @@
                                     <TextBlock x:Name="FixedGenerateReason" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                AutomationProperties.AutomationId="supports.fixed-generate-reason-text" />
                                     <Button x:Name="FixedGenerateButton" Content="Generate" Style="{StaticResource AccentButtonStyle}"
-                                            IsEnabled="False" Click="FixedGenerate_Click"
+                                            HorizontalAlignment="Stretch" IsEnabled="False" Click="FixedGenerate_Click"
                                             AutomationProperties.Name="Generate"
                                             AutomationProperties.AutomationId="supports.fixed-generate-button" />
                                     <TextBlock x:Name="FixedReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
@@ -585,15 +591,21 @@
                                 <StackPanel x:Name="FixedStoredPanel" Spacing="12" Visibility="Collapsed">
                                     <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                AutomationProperties.AutomationId="supports.fixed-set-note-text" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
                                         <Button x:Name="FixedRenameButton" Content="Rename" Click="FixedRename_Click"
+                                                HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="Rename"
                                                 AutomationProperties.AutomationId="supports.fixed-rename-button" />
-                                        <Button x:Name="FixedDeleteButton" Content="Delete" Click="FixedDelete_Click"
+                                        <Button x:Name="FixedDeleteButton" Grid.Column="1" Content="Delete" Click="FixedDelete_Click"
+                                                HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="Delete"
                                                 AutomationProperties.HelpText="Deletes the fixed nail set. The dependents dialog lists the Strings and results it removes."
                                                 AutomationProperties.AutomationId="supports.fixed-delete-button" />
-                                    </StackPanel>
+                                    </Grid>
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
