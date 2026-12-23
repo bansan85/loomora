@@ -257,8 +257,11 @@ public sealed partial class StringPage : Page, IEditorTab
     }
 
     // Edits a saved String: its support, its fixed nail set, its image, its placement and its parameters.
-    private void OpenString(StringParams stored)
+    private async void OpenString(StringParams stored)
     {
+        // The core reads the spools of the defaults from the editor, which a project opened from its file has not created yet
+        // (created on the first edit, research D4). A light project has none: its defaults stay empty.
+        SessionResult ensured = await Session.EnsureEditorAsync();
         _stringId = stored.Id;
         _supportId = stored.Frame;
         _fixedSetId = stored.Layout;
@@ -271,6 +274,7 @@ public sealed partial class StringPage : Page, IEditorTab
         _spools = stored.Spools;
         Quietly(() => NameBox.Text = stored.Name);
         ShowStringValues(stored.Compute, stored.ResultName);
+        ShowMissingCoreDefaults(stored, ensured.Succeeded);
         OpenEditor();
     }
 

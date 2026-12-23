@@ -406,6 +406,26 @@ public sealed partial class StringPage
         });
     }
 
+    // A saved String that holds no line count or no maximum length shows the core's default for each of them, as a new String does.
+    // Without an editor (a light project) the default is empty, as it is for a String with no spool.
+    private void ShowMissingCoreDefaults(StringParams stored, bool editorReady)
+    {
+        bool holdsLength = JobsEntry.HoldsComputeMember(Session, stored.Id, "max_length_m");
+        bool holdsLines = JobsEntry.HoldsComputeMember(Session, stored.Id, "line_count");
+        if (holdsLength && holdsLines)
+            return;
+        (double? maxLength, int? lines) = editorReady
+            ? JobsEntry.StringDefaultsOf(Session, CurrentString())
+            : ((double?)null, (int?)null);
+        Quietly(() =>
+        {
+            if (!holdsLength)
+                MaxLengthBox.Value = maxLength is double length ? length : double.NaN;
+            if (!holdsLines)
+                LinesBox.Value = lines is int count ? count : double.NaN;
+        });
+    }
+
     // A value of a number field as the compute object takes it: an empty field is 0, which the core refuses.
     private static double DoubleOf(double value) => double.IsNaN(value) ? 0 : value;
 
