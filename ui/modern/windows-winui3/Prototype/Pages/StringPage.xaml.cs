@@ -404,6 +404,7 @@ public sealed partial class StringPage : Page, IEditorTab
         RenameButton.IsEnabled = !_editing && StringList.SelectedItem is StringParams;
         DeleteButton.IsEnabled = !_editing && StringList.SelectedItem is StringParams;
         ApplyEditableState();
+        ShowProblem();
         UpdateStop();
         UpdateJob();
     }

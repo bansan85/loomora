@@ -371,6 +371,14 @@ public sealed partial class StringPage
         return null;
     }
 
+    // Shows the problem of Problem() as the text of the Parameters sub-tab (string.problem-text), collapsed when there is none.
+    private void ShowProblem()
+    {
+        string problem = Problem() ?? string.Empty;
+        ProblemText.Text = problem;
+        ProblemText.Visibility = VisibleIf(problem.Length > 0);
+    }
+
     // The fill pattern saved: the one chosen for solid shapes, "none" for a photograph.
     private string FillPatternChosen() => VectorMode
         ? FillPatterns[Math.Clamp(FillPatternRadios.SelectedIndex, 0, FillPatterns.Length - 1)]
