@@ -1963,15 +1963,15 @@ NAILS_SCENARIOS = (
     ),    (
         "images-plus-choice-saved-later",
         "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
-        "without a save, and the import shows no notice. Its choice made, the editor closes and the image is listed. Nothing is "
-        "saved: the file keeps its bytes.",
+        "without a save, and the import shows no notice. Its choice made, Back saves the image in memory with that choice, as OK "
+        "does, and the image is listed. The file on disk keeps its bytes, and the choice shows when the image is edited again.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "
             "the id %d" % NAILS_IMPORTED_IMAGE,
             "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
-            "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor",
-            "expect_file same-bytes: the import and the choice save nothing, so the project keeps its bytes",
+            "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor, and Back stores it",
+            "expect_file same-bytes: the import and Back change the project in memory only, the file keeps its bytes",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + [{"expect_absent": "shell.notice-bar"}] + import_image_steps() + [
@@ -1979,6 +1979,11 @@ NAILS_SCENARIOS = (
             {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
             {"invoke": "images.back-to-the-images-button"},
             {"expect_enabled": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.edit-menu-item"},
+            {"go": "images.tab-anchored"},
+            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"invoke": "images.back-to-the-images-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
