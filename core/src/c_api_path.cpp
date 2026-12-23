@@ -650,8 +650,8 @@ struct JobGeometry {
 // The geometry of the job of `rq` on `checked` (check_project has run). Unknown items are
 // LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
 // LOOMORA_ERR_INVALID_ITEM. The nails are those of the checks, or the most an anchored String
-// places: its cap, bounded by the frame at the minimum distance (Job::placeable_nails, the budget
-// of Job::create).
+// places: its cap, bounded by the frame at the minimum distance (Job::placeable_nails), which
+// sizes the GPU check.
 int32_t job_geometry_of(const loomora::format::ProjectReader &reader,
                         const loomora::path::Request &rq, const loomora::path::Checked &checked,
                         JobGeometry *geometry) {
@@ -723,7 +723,7 @@ int32_t check_gpu_request(const loomora::format::ProjectReader &reader,
     std::uint32_t level = 0;
     loomora::path::CanvasSize canvas = loomora::path::CanvasSize();
     if (!loomora::path::Job::choose_level(rq.resolution, geometry.width_um, geometry.height_um, geometry.e_um,
-                                          geometry.nails, available_bytes, &level, &canvas))
+                                          available_bytes, &level, &canvas))
         return 0;
     loomora::path::gpu::EngineQuery query;
     query.requested = rq.engine;
@@ -747,6 +747,18 @@ int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
     if (rc != 0)
         return rc;
     return static_cast<int64_t>(loomora::path::Job::estimate_bytes(size.width, size.height, size.nails));
+}
+
+// The bytes of the request at one resolution level that the job knows before its run (Job::fixed_bytes): the memory
+// that validate and create check against the budget. Errors are those of job_size_of.
+int64_t fixed_bytes_of(const loomora::format::ProjectReader &reader,
+                       const loomora::path::Request &rq, const loomora::path::Checked &checked,
+                       int32_t level) {
+    loomora::path::gpu::JobSize size;
+    const int32_t rc = job_size_of(reader, rq, checked, level, &size);
+    if (rc != 0)
+        return rc;
+    return static_cast<int64_t>(loomora::path::Job::fixed_bytes(size.width, size.height));
 }
 
 // The request of a job: its text with the String it names resolved (check.hpp), which the job reads
@@ -815,8 +827,8 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
     if (p == nullptr || p->reader == nullptr || request_json == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        // The same checks as Job::create (check.hpp). Then the memory: the estimate of the lowest level (2, low_memory)
-        // must fit available_bytes (contract, Estimate and validation).
+        // The same checks as Job::create (check.hpp). Then the memory known before the run: the canvas of the lowest
+        // level (2, low_memory) must fit available_bytes. The run checks its tables as it goes (Job::advance).
         std::string text;
         loomora::path::Request rq = loomora::path::Request();
         const int32_t parsed = request_of(*p->reader, request_json, &text, &rq, msg, cap);
@@ -834,7 +846,7 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
             check_gpu_request(*p->reader, rq, checked, available_bytes, msg, cap);
         if (gpu_rc != 0)
             return gpu_rc;
-        const int64_t need = canvas_bytes_of(*p->reader, rq, checked, 2);
+        const int64_t need = fixed_bytes_of(*p->reader, rq, checked, 2);
         if (need < 0)
             return static_cast<int32_t>(need);
         return static_cast<uint64_t>(need) > available_bytes ? LOOMORA_ERR_NO_MEMORY : 0;

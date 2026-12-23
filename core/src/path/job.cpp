@@ -67,6 +67,11 @@ constexpr std::size_t nails_for_pairs(std::size_t pairs, std::size_t n = 1) {
     return (n + 1) * n / 2 <= pairs ? nails_for_pairs(pairs, n + 1) : n;
 }
 const std::size_t kChunkNails = nails_for_pairs(kChunkPairs);
+// Bytes the admissibility table keeps per nail: two copies of the nail (the table's and the search input), and one grid
+// entry of about 104 bytes (a node, its list of nails and its bucket).
+// shortcut: a flat figure per nail, not the allocator's exact use. Count the grid entries when a budget must bound the
+// table to the byte.
+const std::uint64_t kGridBytesPerNail = 2 * sizeof(NailGeometry) + 112;
 const double kMinBlur = 0.01;         // below this blur is off (loomora_image.h)
 
 // The levels from the highest pixel density to the lowest (research D2, D9).
@@ -1430,7 +1435,12 @@ struct Job::Impl {
     placement::MotifRequest motif_request; // the motif request of an anchored motif fill
     std::vector<JobNail> placed_nails; // the nails the placement step placed, in id order
     std::size_t layout_nail_count = 0; // the nails of the layout of a fixed String
-    std::string failure;               // the refusal of the placement step
+    std::string failure;               // the refusal of the job: placement ("string: ") or budget ("memory: ")
+
+    // The memory of the run: charged with the canvas at creation, then with the admissibility table and the search
+    // tables and heaps as the run builds them. grid_charged tells whether the table has been charged.
+    MemoryBudget budget{0};
+    bool grid_charged = false;
 
     // The placement step of an anchored String (research R1, R2): places the nails with the cap
     // max_nails and reports (placed, max_nails) to cb, then sets the nails and the table of the
@@ -1565,6 +1575,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
     try {
         std::unique_ptr<Job> job(new Job());
         Impl &s = *job->impl_;
+        s.budget = MemoryBudget(available_bytes);
         Request rq;
         const std::int32_t parsed = parse_request(json, len, &rq, msg, cap);
         if (parsed != 0)
@@ -1637,8 +1648,10 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         }
         std::uint32_t level = 0;
         CanvasSize size;
-        if (!choose_level(rq.resolution, width_um, height_um, e_um, nail_budget, available_bytes,
-                          &level, &size))
+        if (!choose_level(rq.resolution, width_um, height_um, e_um, available_bytes, &level, &size))
+            return LOOMORA_ERR_NO_MEMORY;
+        // The canvas is the part of the memory known now: the run charges the rest as it goes.
+        if (!s.budget.charge(fixed_bytes(size.nx, size.ny)))
             return LOOMORA_ERR_NO_MEMORY;
 
         // The engine used (research D8, D10). The canvas size is known, so a refused gpu request returns before the
@@ -1845,6 +1858,12 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
         // is complete. After each chunk cb is called with 0 lines drawn, so that a stop is seen within one chunk
         // (FR-007); a non-zero return stops the job with the same transition as the run.
         if (!s.table->complete()) {
+            if (!s.grid_charged) {
+                s.grid_charged = true;
+                if (!s.budget.charge(s.input.nails.size() * kGridBytesPerNail))
+                    throw MemoryBudgetExceeded("the admissibility table of " + json::dec(s.input.nails.size()) +
+                                               " nails");
+            }
             s.table->build_step(kChunkNails);
             if (cb != nullptr && cb(user, 0, s.line_count) != 0) {
                 s.phase = kJobStopped;
@@ -1908,6 +1927,14 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
             s.stop_reason = static_cast<std::uint32_t>(stop);
         }
         return 0;
+    } catch (const MemoryBudgetExceeded &e) {
+        // A step of the run does not fit the budget. The job stops as a placement refusal does, with no further line.
+        // The lines and steps of the earlier calls stay, and this call records none.
+        s.failure = "memory: " + e.step() + " does not fit the budget of " + json::dec(s.budget.limit()) +
+                    " bytes, " + json::dec(s.budget.charged()) + " bytes are charged";
+        s.phase = kJobStopped;
+        s.stop_reason = 0;
+        return LOOMORA_ERR_NO_MEMORY;
     } catch (const std::bad_alloc &) {
         // The search or the table may be partly updated: the job stops at the progress and the steps of the last
         // complete call, and computes no further line.
@@ -2075,7 +2102,7 @@ void Job::start_search() {
         return;
     }
 #endif
-    s.search.reset(new GreedySearch(std::move(s.input)));
+    s.search.reset(new GreedySearch(std::move(s.input), &s.budget));
 }
 
 std::uint64_t Job::step_count() const { return static_cast<std::uint64_t>(impl_->steps.size()); }
@@ -2254,24 +2281,29 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     return 0;
 }
 
-std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails) {
+std::uint64_t Job::fixed_bytes(std::uint64_t nx, std::uint64_t ny) {
     const std::uint64_t pixels = nx * ny;
-    const std::uint64_t pairs = nails * nails;
     // The residual and the target layers are an int64 per pixel each (GreedyCanvas::residual, Q8 layer counts, and the
     // copy of the target kept by the search for the transmittance error): 16 bytes per pixel. The mask is one byte per
-    // pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy_internal.hpp, struct Candidate) is 80
-    // bytes, and there are at most 4 heap entries per ordered nail pair.
-    return pixels * 16 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
+    // pixel (data-model.md, "Memory estimate"). The grid base is 4 bytes per column.
+    return pixels * 16 + pixels + nx * 4;
+}
+
+std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails) {
+    const std::uint64_t pairs = nails * nails;
+    // A candidate heap entry (greedy_internal.hpp, struct Candidate) is 80 bytes, and there are at most 4 heap entries
+    // per ordered nail pair. The bits of the GPU table are 4 bits per ordered pair.
+    return fixed_bytes(nx, ny) + pairs * 4 / 8 + pairs * 4 * 80;
 }
 
 bool Job::choose_level(Resolution requested, std::int64_t width_um, std::int64_t height_um, std::int64_t e_um,
-                       std::uint64_t nails, std::uint64_t available, std::uint32_t *level, CanvasSize *size) {
+                       std::uint64_t available, std::uint32_t *level, CanvasSize *size) {
     std::size_t start = 0;
     while (kByDensity[start] != requested)
         ++start;
     for (std::size_t i = start; i < 3; ++i) {
         const CanvasSize c = canvas_size(width_um, height_um, e_um, kByDensity[i]);
-        if (estimate_bytes(c.nx, c.ny, nails) <= available) {
+        if (fixed_bytes(c.nx, c.ny) <= available) {
             *level = static_cast<std::uint32_t>(kByDensity[i]);
             *size = c;
             return true;
