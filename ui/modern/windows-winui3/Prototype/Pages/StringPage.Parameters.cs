@@ -53,7 +53,9 @@ public sealed partial class StringPage
     // True when the image of the String is a solid-shapes image, which computes in the vector mode.
     private bool SolidImage => _imageId is uint image && JobsEntry.ImageType(Session, image) == SolidShapesType;
 
-    private bool VectorMode => VectorDelivered && SolidImage;
+    // A vector run draws the motif of a fixed nail set, so an image with anchored nails runs in the photographic mode: the core
+    // refuses a vector run with anchored nails (c_api_path.cpp, check_vector_run).
+    private bool VectorMode => VectorDelivered && SolidImage && !ImageIsAnchored(_imageId);
 
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
