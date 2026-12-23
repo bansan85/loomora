@@ -393,7 +393,10 @@ public sealed partial class ImagesPage
 
     // OK stores what the person changed. The editor closes, unless a type change reset the anchored fill: then it stays open
     // on Anchored nails with the notice. The first-run flow of a new image continues once its editor closes.
-    private async void EditSave_Click(object sender, RoutedEventArgs e)
+    private async void EditSave_Click(object sender, RoutedEventArgs e) => await SaveEditorAsync();
+
+    // Stores the editor and closes it, as OK does. The editor stays open when a value is refused or a type change resets the anchored fill.
+    private async Task SaveEditorAsync()
     {
         if (_edited is not { } edited || _choosing || Blocked() != null || ChoiceUnset)
             return;
