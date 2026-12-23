@@ -135,11 +135,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu; OK stores the changes and shows the list again, Back shows it without storing anything. The editor has no title and no mode.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu. OK stores the changes and shows the list again. Back does the same. For a new image with an anchored choice, Back stores the image as OK does. For an existing image, Back stores nothing. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
+| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images (a new image with an anchored choice is saved, as OK does) |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; OK is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the new image) | `images.edit-image-text` | Text | `New image: <file name>` once a replacement is chosen; collapsed while the image stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
@@ -163,13 +163,14 @@ Three groups, collapsed by default. Each control updates the preview while it is
 | Slider | `images.rotation-slider` | Slider | Rotation in degrees (-180 to 180) |
 | Slider | `images.brightness-slider`, `images.contrast-slider`, `images.gamma-slider` | Slider | Brightness, Contrast, Gamma |
 | Slider | `images.blur-slider`, `images.threshold-slider` | Slider | Blur, Threshold |
+| CheckBox | `images.threshold-check` | CheckBox | Threshold |
 | CheckBox | `images.grayscale-check`, `images.invert-check` | CheckBox | Grayscale, Invert |
 | Image | `images.customisation-preview` | Image | The image as customised, on a copy of at most 512 pixels |
 | Button | `images.reset-edits-button` | Button | Reset all edits, outside the groups |
 
 ### Anchored nails sub-tab (`images.tab-anchored`)
 
-The anchored rules of the image. No nail is placed here. "+" opens the editor on this sub-tab with no fill chosen. Leaving the editor is refused until a fill or "No anchored nails" is chosen, and the reason appears in `images.edit-problem-text`.
+The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. "+" opens the editor on this sub-tab with no fill chosen. Leaving the editor is refused until a fill or "No anchored nails" is chosen, and the reason appears in `images.edit-problem-text`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -260,7 +261,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 
 ### Fixed nails sub-tab (`supports.tab-fixed-nails`)
 
-The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only: its shape, sizes, offset and options are shown and cannot change. Its note names the Strings that use it (`supports.fixed-used-by-text`).
+The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only: its shape, sizes, offset and options are shown and cannot change. Its note names the Strings that use it (`supports.fixed-set-note-text`).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -273,7 +274,14 @@ The fixed nail sets of the support, with the controls that create and generate o
 | NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
 | Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
 | Buttons | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Button | Rename, Delete (Delete runs the dependents dialog) |
-| TextBlock | `supports.fixed-used-by-text` | Text | The Strings that use the stored set |
+| TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
+| Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
+| Panel | `supports.fixed-area-shape-panel` | Pane | The shape panel of the nailing area, with the fields `supports.fixed-area-<field>` (the ids above) |
+| Stage | `supports.fixed-stage` | Pane | The stage of the set: the nailing area and the nails of the set |
+| NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Grid fill |
+| TextBlock | `supports.fixed-generate-reason-text` | Text | The reason Generate is disabled, empty when it is enabled |
+| ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
+| ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-grid` | ComboBoxItem | Outline, Grid |
 | Button `ZoomOutButton` (in the stage of the set) | `supports.fixed.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (in the stage of the set) | `supports.fixed.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
 | Button `ResetViewButton` (in the stage of the set) | `supports.fixed.reset-view-button` | Button | Reset view (default zoom, no pan) |
@@ -319,6 +327,12 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 
 Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `StringPage*.cs`. The String tab replaces the Nails and Compute path pages (spec 014, contracts/ui.md section 4). Its ids are new: the controls of the former Compute path page keep their names under `string.`.
 
+### Page
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| TextBlock (live region, Assertive) | `string.refusal-text` | Text | The reason of a refused action on the page, empty when there is none |
+
 ### List
 
 | Control | Id | Role | Accessible name |
@@ -326,8 +340,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | Image (introduction of the list) | `string.intro-image` | Image | The exploded view of the string layer (`ui/assets/exploded-view/overview-strings.svg`) |
 | Button "+" of the list | `string.add-button` | Button | Add String (opens the editor on a new String) |
 | ListView | `string.string-list` | List | Strings (name, support, image) |
-| Button "Rename" (editor of a saved String) | `string.rename-button` | Button | Rename |
-| Button "Delete" (editor of a saved String) | `string.delete-button` | Button | Delete String (keeps its saved results) |
+| Button "Rename" (list, acts on the selected row) | `string.rename-button` | Button | Rename |
+| Button "Delete" (list, acts on the selected row) | `string.delete-button` | Button | Delete (keeps its saved results) |
 
 ### Editor
 
@@ -346,7 +360,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
 | ComboBox | `string.support-combo` | ComboBox | Support. A support with fixed nails is disabled while the chosen image has anchored nails, with the reason as help text |
 | ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Disabled and empty when the support has none |
-| ComboBox | `string.image-combo` | ComboBox | Image. An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
+| ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
 | NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |
 | Button | `string.reset-placement-button` | Button | Reset position and size (0, 0, 100) |
@@ -378,7 +392,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | Button `PathViewerDownloadButton` (in the viewer) | `string.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
 | Slider `LayerSlider` | `string.layer-slider` | Slider | Layer |
 | TextBlock `LayerText` | `string.layer-text` | Text | text shown |
-| ProgressBar `ComputeProgress` | `string.progress-panel` | ProgressBar | Computation progress |
+| ProgressBar `ComputeProgress` | `string.compute-progress` | ProgressBar | Computation progress |
 | ProgressBar `ResidualGauge` | `string.residual-gauge` | ProgressBar | Residual contrast gauge |
 | TextBlock `ResidualText` | `string.residual-text` | Text | Residual contrast |
 | Expander `FillPanel` | `string.fill-pattern-section` | Group | Fill pattern |
@@ -427,7 +441,13 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | Button | `string.start-button` | Button | Start: saves the String, then starts the run. Disabled with the reason of the first missing item (`string.ready-text`) |
 | Button | `string.stop-button` | Button | Stop |
 | Button | `string.save-result-button` | Button | Save computation |
-| ProgressBar | `string.progress-panel` | ProgressBar | Computation progress |
+| StackPanel | `string.progress-panel` | Pane | Computation progress: the texts below |
+| TextBlock (live region, Polite) | `string.progress-phase` | Text | The phase of the run |
+| TextBlock | `string.progress-lines` | Text | `Lines: <n>` |
+| TextBlock | `string.progress-length` | Text | `String used: <n> mm` |
+| TextBlock | `string.progress-error` | Text | `Error: <n> %` |
+| TextBlock (live region, Polite) | `string.progress-reason` | Text | The reason the run stopped or failed, empty when there is none |
+| TextBlock (live region, Polite) | `string.progress-level` | Text | Resolution used, when the run uses a lower level than requested (name: Resolution used) |
 | TextBlock | `string.anchored-count-text` | Text | Anchored nails placed: <n> of <max>, once the placement ends (anchored nails only) |
 
 ## Workshop (`workshop.`)
