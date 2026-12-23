@@ -55,6 +55,9 @@ public sealed partial class SupportsPage
     private const double DefaultMinDistanceMm = 1;
     private const double ThumbnailSize = 40;
     private const double ThumbnailMargin = 2;
+    // The line of a nailing area thumbnail (px), and the alpha of the tint of the nailing area colour that fills it.
+    private const double ThumbnailStroke = 1.5;
+    private const byte ThumbnailTintAlpha = 0x33;
     private const double FillIconSize = 36;
 
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
@@ -724,7 +727,7 @@ public sealed partial class SupportsPage
     }
 
     // The outline of a shape in its thumbnail box, as the shape is drawn when it is chosen. CSV coordinates has a text instead.
-    private static UIElement ShapeThumbnail(string token)
+    internal static UIElement ShapeThumbnail(string token)
     {
         if (token == ShapeCsv)
             return TextThumbnail("CSV");
@@ -732,17 +735,20 @@ public sealed partial class SupportsPage
         return OutlineThumbnail(PointsOf(flat));
     }
 
-    // An outline in a square of ThumbnailSize pixels, with its proportions and centred. An outline of fewer than three points is empty.
+    // An outline in a square of ThumbnailSize pixels, with its proportions and centred, drawn as the stage draws a nailing area:
+    // dashed, in the nailing area colour, on a light tint of it. An outline of fewer than three points is empty.
     private static UIElement OutlineThumbnail(IReadOnlyList<(double X, double Y)> points)
     {
         var canvas = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
         if (points.Count < 3)
             return canvas;
+        Windows.UI.Color colour = DrawingStyle.NailingAreaColor;
         var polygon = new Polygon
         {
-            Stroke = new SolidColorBrush(Microsoft.UI.Colors.Gray),
-            StrokeThickness = 1.5,
-            Fill = new SolidColorBrush(Microsoft.UI.Colors.LightGray),
+            Stroke = DrawingStyle.Brush(colour),
+            StrokeThickness = ThumbnailStroke,
+            StrokeDashArray = DrawingStyle.NailingAreaDashes(),
+            Fill = DrawingStyle.Brush(Windows.UI.Color.FromArgb(ThumbnailTintAlpha, colour.R, colour.G, colour.B)),
         };
         foreach (Point point in ShapeThumbnails.FitPoints(points, ThumbnailSize, ThumbnailMargin))
             polygon.Points.Add(point);
@@ -750,13 +756,13 @@ public sealed partial class SupportsPage
         return canvas;
     }
 
-    // A square frame with a text in it.
+    // A square frame in the nailing area colour, with a text in it.
     private static UIElement TextThumbnail(string text) => new Border
     {
         Width = ThumbnailSize,
         Height = ThumbnailSize,
         BorderThickness = new Thickness(1),
-        BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Gray),
+        BorderBrush = DrawingStyle.Brush(DrawingStyle.NailingAreaColor),
         Child = new TextBlock
         {
             Text = text,

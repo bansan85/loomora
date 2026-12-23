@@ -12,6 +12,7 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -33,6 +34,7 @@ internal static class SupportsPageSelfTest
         CheckGenerateReason(failures);
         CheckStoredSetReadOnly(failures);
         CheckNailingAreaKeys(failures);
+        CheckNailingAreaThumbnails(failures);
         CheckShapeBoxes(failures);
         CheckDefaultSpecs(failures);
         CheckFillIcons(failures);
@@ -106,6 +108,26 @@ internal static class SupportsPageSelfTest
         Expect(failures, SupportsPage.NailingAreaKeys[^1] == "free",
             "CSV coordinates must be the last shape of the Nailing area dropdown, where it is disabled");
     }
+
+    // The thumbnails of the Nailing area dropdown draw the nailing area as the stage does: dashed, in the one nailing area colour of
+    // the app (DrawingStyle.NailingAreaColor), which the nails of the fill icons take too.
+    private static void CheckNailingAreaThumbnails(List<string> failures)
+    {
+        foreach (string token in SupportsPage.NailingAreaKeys.Where(token => token != "free"))
+        {
+            Polygon? outline = SupportsPage.ShapeThumbnail(token) is Canvas canvas && canvas.Children.Count == 1
+                ? canvas.Children[0] as Polygon
+                : null;
+            Expect(failures, outline != null, "the thumbnail of the " + token + " nailing area must draw its outline");
+            if (outline == null)
+                continue;
+            Expect(failures, outline.Stroke is Microsoft.UI.Xaml.Media.SolidColorBrush stroke && SameArgb(stroke.Color, DrawingStyle.NailingAreaColor),
+                "the outline of the " + token + " thumbnail must take the nailing area colour");
+            Expect(failures, outline.StrokeDashArray.Count > 0, "the outline of the " + token + " thumbnail must be dashed");
+        }
+    }
+
+    private static bool SameArgb(Windows.UI.Color colour, Windows.UI.Color expected) => colour.A == expected.A && SameRgb(colour, expected);
 
     // A shape thumbnail takes the nailing area defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
     private static void CheckShapeBoxes(List<string> failures)

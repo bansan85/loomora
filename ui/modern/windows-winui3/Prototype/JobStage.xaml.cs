@@ -197,9 +197,9 @@ public sealed partial class JobStage : UserControl
         SupportPath.StrokeThickness = DrawingStyle.SupportThickness;
         CropFrame.BorderBrush = DrawingStyle.SupportOutlineDefault;
         CropFrame.BorderThickness = new Thickness(DrawingStyle.SupportThickness);
-        NailingAreaPath.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
-        NailingAreaPath.StrokeThickness = DrawingStyle.ShapeThickness;
-        NailingAreaPath.StrokeDashArray = DrawingStyle.ShapeDashes();
+        NailingAreaPath.Stroke = DrawingStyle.Brush(DrawingStyle.NailingAreaColor);
+        NailingAreaPath.StrokeThickness = DrawingStyle.NailingAreaThickness;
+        NailingAreaPath.StrokeDashArray = DrawingStyle.NailingAreaDashes();
         NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
         ImageOutline.BorderBrush = DrawingStyle.Brush(DrawingStyle.ImageColor);
         ImageOutline.BorderThickness = new Thickness(DrawingStyle.ImageThickness);
