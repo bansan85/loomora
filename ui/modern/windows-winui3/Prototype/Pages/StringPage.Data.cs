@@ -18,6 +18,7 @@ public sealed partial class StringPage
 {
     private const string SupportFixedReason = "This support has fixed nails. The image has anchored nails.";
     private const string ImageAnchoredReason = "This image has anchored nails. The support has fixed nails.";
+    private const string NoFixedSetReason = "This support has no fixed nail set.";
 
     // The spools the String takes, in the order the core stores them (Spools is at least one for a computation).
     private IReadOnlyList<uint> _spools = Array.Empty<uint>();
@@ -70,12 +71,11 @@ public sealed partial class StringPage
         });
     }
 
-    // Fills the fixed nail set dropdown with the sets of the support: disabled and empty when it has none, the chosen one selected.
+    // Fills the fixed nail set dropdown with the sets of the support, the chosen one selected. Its enabled state and reason
+    // come from FixedSetReason, applied with the other controls.
     private void ShowFixedSetBox()
     {
-        IReadOnlyList<FixedSetSummary> sets = _supportId is uint support
-            ? Fixed.FixedSetsOf((int)support)
-            : Array.Empty<FixedSetSummary>();
+        IReadOnlyList<FixedSetSummary> sets = FixedSetsOfSupport();
         Quietly(() =>
         {
             FixedSetBox.Items.Clear();
@@ -86,10 +86,17 @@ public sealed partial class StringPage
                 if (set.Id == _fixedSetId)
                     FixedSetBox.SelectedItem = item;
             }
-            FixedSetBox.IsEnabled = sets.Count > 0 && !ImageIsAnchored(_imageId);
-            AutomationProperties.SetHelpText(FixedSetBox, sets.Count == 0 ? "This support has no fixed nail set." : string.Empty);
         });
+        ApplyEditableState();
     }
+
+    private IReadOnlyList<FixedSetSummary> FixedSetsOfSupport() =>
+        _supportId is uint support ? Fixed.FixedSetsOf((int)support) : Array.Empty<FixedSetSummary>();
+
+    // The reason the fixed nail set dropdown is disabled (contracts/ui.md section 4, FR-020): the support has no fixed nail
+    // set, or the image has anchored rules. Null when a set can be chosen.
+    private string? FixedSetReason() =>
+        FixedSetsOfSupport().Count == 0 ? NoFixedSetReason : ImageIsAnchored(_imageId) ? ImageAnchoredReason : null;
 
     // A support change clears the fixed nail set, and the new support selects its set when it has exactly one.
     private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

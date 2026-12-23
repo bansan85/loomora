@@ -89,9 +89,10 @@ public sealed partial class StringPage
     private static string? EditingReason() =>
         ReadOnly.Reason(Session) ?? (PathComputationSession.Shared.IsRunning ? RunningReason : null);
 
-    private static void ApplyEditing(Control control, string normalHelp)
+    // The control is disabled with the editing reason, else with its own reason (ownReason), else enabled.
+    private static void ApplyEditing(Control control, string normalHelp, string? ownReason)
     {
-        string? reason = EditingReason();
+        string? reason = EditingReason() ?? ownReason;
         control.IsEnabled = reason == null;
         AutomationProperties.SetHelpText(control, reason ?? normalHelp);
     }
@@ -507,7 +508,7 @@ public sealed partial class StringPage
             }
             else
             {
-                ApplyEditing(control, help);
+                ApplyEditing(control, help, control == FixedSetBox ? FixedSetReason() : null);
             }
         }
     }
