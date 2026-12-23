@@ -2830,9 +2830,9 @@ COVERAGE_SCENARIOS = (
             "(supports.fixed-area-combo is enabled), while Nailing area 1, which a String uses, is read only",
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has "
             "no set, so its Fixed nails opens on a new set, which the dropdown names New fixed nail set",
-            "the fields are in three blocks that open one at a time, the first open: Nailing area (supports.fixed-area-block), Fill "
-            "(supports.fixed-fill-block) and Options (supports.fixed-options-block). A field of a closed block is not shown, so the "
-            "steps open its block first, and opening a block closes the one that was open",
+            "the fields are in two blocks that open one at a time, the first open: Dimension and position "
+            "(supports.fixed-area-block), which holds the fill under the shape, and Options (supports.fixed-options-block). A field "
+            "of a closed block is not shown, so the steps open its block first, and opening a block closes the one that was open",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
             "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
             "waits until the dropdown of the sets (supports.fixed-set-combo) shows the stored set Square fresh",
@@ -2849,10 +2849,9 @@ COVERAGE_SCENARIOS = (
             {"set": "supports.fixed-area-combo", "value": "Circle"},
             {"expect": "supports.fixed-area-combo", "value": "Circle"},
             {"set": "supports.fixed-area-diameter-number", "value": 150},
-            {"invoke": "supports.fixed-fill-block"},
-            {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
             {"set": "supports.fixed-fill-combo", "value": "Outline"},
             {"invoke": "supports.fixed-options-block"},
+            {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
             {"set": "supports.fixed-count-number", "value": 12},
             {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
             {"expect": "supports.fixed-set-combo", "value": "Square fresh", "timeout_ms": 60000},

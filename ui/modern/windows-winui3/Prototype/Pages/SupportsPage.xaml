@@ -511,10 +511,10 @@
                                                 AutomationProperties.AutomationId="supports.fixed-remove-set-button" />
                                     </Grid>
 
-                                    <!-- The fields of the set, in three blocks that open one at a time (Accordion), the first open. The Fill and Options
-                                         blocks are the ones of an editable set. -->
-                                    <Expander x:Name="FixedAreaBlock" Header="Nailing area" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                              AutomationProperties.Name="Nailing area"
+                                    <!-- The fields of the set, in two blocks that open one at a time (Accordion), the first open. The fill and the
+                                         Options block are the ones of an editable set. -->
+                                    <Expander x:Name="FixedAreaBlock" Header="Dimension and position" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                              AutomationProperties.Name="Dimension and position"
                                               AutomationProperties.AutomationId="supports.fixed-area-block">
                                         <StackPanel Spacing="16">
                                             <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
@@ -527,6 +527,15 @@
                                                       SelectionChanged="FixedAreaBox_SelectionChanged"
                                                       AutomationProperties.Name="Nailing area shape"
                                                       AutomationProperties.AutomationId="supports.fixed-area-combo" />
+
+                                            <ComboBox x:Name="FixedFillBox" Header="Fill" HorizontalAlignment="Stretch"
+                                                      SelectionChanged="FixedFillBox_SelectionChanged"
+                                                      AutomationProperties.Name="Fill"
+                                                      AutomationProperties.AutomationId="supports.fixed-fill-combo" />
+                                            <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
+                                                       AutomationProperties.Name="Grid spacing in millimetres"
+                                                       AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
 
                                             <!-- The sizes and the details of the shape, as the shape panel of the Shape tab. The Shape dropdown
                                                  above chooses the shape, so the shape box of the panel is hidden. -->
@@ -551,20 +560,6 @@
                                                            AutomationProperties.Name="Nailing area y offset in millimetres"
                                                            AutomationProperties.AutomationId="supports.fixed-area-offset-y-number" />
                                             </Grid>
-                                        </StackPanel>
-                                    </Expander>
-                                    <Expander x:Name="FixedFillBlock" Header="Fill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                              AutomationProperties.Name="Fill"
-                                              AutomationProperties.AutomationId="supports.fixed-fill-block">
-                                        <StackPanel Spacing="16">
-                                            <ComboBox x:Name="FixedFillBox" HorizontalAlignment="Stretch"
-                                                      SelectionChanged="FixedFillBox_SelectionChanged"
-                                                      AutomationProperties.Name="Fill"
-                                                      AutomationProperties.AutomationId="supports.fixed-fill-combo" />
-                                            <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
-                                                       SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
-                                                       AutomationProperties.Name="Grid spacing in millimetres"
-                                                       AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
                                         </StackPanel>
                                     </Expander>
                                     <Expander x:Name="FixedOptionsBlock" Header="Options" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
