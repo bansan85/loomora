@@ -78,9 +78,7 @@ internal static class ImageEditPipeline
             (int x, int y, int w, int h) = SupportCrop(width, height, support);
             crop = new PixelCrop(flags, edit.Rotation, x, y, w, h);
         }
-        return await AdjustTargetAsync(image, crop,
-            new Levels(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur, (int)Math.Round(edit.Threshold ?? 128),
-                AdjustFlags(edit)), cache);
+        return await AdjustTargetAsync(image, crop, LevelsOf(edit), cache);
     }
 
     // The image as the job preview shows it: the target of BuildTargetAsync, made from the preview copy with the edit that
@@ -104,7 +102,17 @@ internal static class ImageEditPipeline
     // The target of a String (spec 014, research R1): the mirror and the turn of its image, then the crop of its placement. The crop is
     // the frame as fractions of the image after the turn (data-model.md), converted to pixels of that image here. The zoom and the pan
     // are already inside that frame. The image adjustments are not in it: the backend applies them to the target (core/src/path/job.cpp).
-    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image, ImageGeometry geometry, StringPlacement placement)
+    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image, ImageGeometry geometry, StringPlacement placement) =>
+        await CropAsync(image, await StringCropAsync(image, geometry, placement));
+
+    // The target of a String under the adjustments of an edit: the preview of the String stage. The job never gets it, since the
+    // backend applies the adjustments to its own target. A cache, when given, keeps the blur (AdjustTargetAsync).
+    public static async Task<RgbaImage> BuildStringPreviewAsync(RgbaImage image, ImageEdit edit, ImageGeometry geometry,
+                                                                StringPlacement placement, BlurCache? cache = null) =>
+        await AdjustTargetAsync(image, await StringCropAsync(image, geometry, placement), LevelsOf(edit), cache);
+
+    // The crop of a String target, in pixels of the image after its turn (see BuildTargetAsync for a String).
+    private static async Task<PixelCrop> StringCropAsync(RgbaImage image, ImageGeometry geometry, StringPlacement placement)
     {
         uint flags = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
                      | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
@@ -117,8 +125,11 @@ internal static class ImageEditPipeline
         int y = ToInt(crop.Top * height);
         int w = Math.Max(1, ToInt(crop.Width * width));
         int h = Math.Max(1, ToInt(crop.Height * height));
-        return await CropAsync(image, new PixelCrop(flags, geometry.RotationDeg, x, y, w, h));
+        return new PixelCrop(flags, geometry.RotationDeg, x, y, w, h);
     }
+
+    private static Levels LevelsOf(ImageEdit edit) =>
+        new Levels(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur, (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
 
     // Stores the adjustments of a job for an image: images.<id>.adjustments of compute.json. The text is checked
     // by the backend first (loomora_jobs_validate refuses a value out of range and names its field); nothing is clamped.
