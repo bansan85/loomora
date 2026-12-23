@@ -564,7 +564,7 @@ def sheet_texts(project, margin=DEFAULT_MARGIN_PERCENT):
     title = project.title or "(untitled)"
     out = [SHEET_TITLE, "Project: " + ascii_text(title, 90),
            "Result: " + ascii_text(result["name"], 80) + ", created " + ascii_text(result["created_at"]),
-           "Steps (lines): %d, nails in the layout: %d, nails with a pass: %d" % (
+           "Steps (lines): %d, nails in the result: %d, nails with a pass: %d" % (
                len(project.steps), len(project.nails), len(passes))]
     out += spool_header
     for k, spool in enumerate(result["spools"]):
@@ -922,7 +922,7 @@ def selftest_sheet():
     """The sheet of selftest_project(): written line by line from the list of texts of its page."""
     pt = PT_PER_MM
     texts = ["Loomora data sheet", "Project: Small", "Result: Result t, created 2026-11-17T09:30:00Z",
-             "Steps (lines): 5, nails in the layout: 5, nails with a pass: 5",
+             "Steps (lines): 5, nails in the result: 5, nails with a pass: 5",
              "Spool", "Name", "Length (mm)", "With 10 % margin (mm)", "Steps",
              "1", "Cotton", "1000.5", "1100.55", "3",
              "2", "", "250", "275", "2",
