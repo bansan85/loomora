@@ -35,7 +35,7 @@ The first-run flow opens the String list after the first spool (`FirstRunFlow.Se
 | Generate reason | `supports.fixed-generate-reason-text` | The reason Generate is disabled |
 | Generate report | `supports.fixed-report-text` | Polite live region: the nails placed and missing by Generate, with the reason |
 
-A stored set is read only.
+A stored set is read only. Its disabled controls show the reason "This set is stored, so it is read only."
 
 ## 3. Images tab: sub-tabs and the "+" flow
 
@@ -64,7 +64,7 @@ While a new image has no anchored choice, leaving the editor is refused with a r
 
 ## 4. String tab
 
-**List**: introduction with `overview-strings.svg` (`string.intro-image`), "+" (`string.add-button`), the list of Strings (`string.string-list`).
+**List**: introduction with `overview-strings.svg` (`string.intro-image`), "+" (`string.add-button`) opens the editor on a new String, the list of Strings (`string.string-list`). Rename and Delete (`string.rename-button`, `string.delete-button`) act on the selected row, and are enabled while no editor is open. Rename asks for the new name in a dialog, and the core checks it. Delete keeps the saved results of the String (spec FR-044).
 
 | Sub-tab | Control | Automation id | Rule |
 |---|---|---|---|
@@ -88,8 +88,6 @@ While a new image has no anchored choice, leaving the editor is refused with a r
 | Run | Anchored nails placed | `string.anchored-count-text` | Anchored nails only, once the placement ends: "Anchored nails placed: <n> of <max>", n from `loomora_path_job_nail_count` (spec FR-025) |
 
 The dropdown rules use `loomora_jobs_nail_sources` only. The UI does not decide the pairing itself.
-
-**List, under the introduction**: "+" (`string.add-button`) opens the editor on a new String. Rename and Delete (`string.rename-button`, `string.delete-button`) act on the selected row, and are enabled while no editor is open. Rename asks for the new name in a dialog, and the core checks it. Delete keeps the saved results of the String (spec FR-044).
 
 ## 5. Dependents dialog
 
