@@ -275,7 +275,7 @@ The fixed nail sets of the support, with the controls that create and generate o
 | ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Grid (grid spacing shown for Grid) |
 | NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
 | Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
-| Button | `supports.fixed-rename-button` | Button | Rename |
+| Button | `supports.fixed-ok-button` | Button | OK: stores what changed in the set shown, then returns to the supports: its name, its position, and its nails computed again when its shape, its sizes, its fill or its options changed. A set that a String uses can change its name only, and a new set that was not touched is not created |
 | TextBlock | `supports.fixed-used-by-text` | Text | The Strings that use the stored set |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, under the actions of the rail |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |

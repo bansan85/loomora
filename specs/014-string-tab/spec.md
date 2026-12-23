@@ -188,7 +188,7 @@ A person saves the project and opens it again. The supports with their fixed nai
 - **FR-005**: Fixed nails lists the fixed nail sets of the support, then New fixed nail set. A new set takes a name, one of the eleven nailing area shapes of the support picker (CSV coordinates disabled with today's reason), its sizes and details, and its offset in mm, as the Nailing area tab of spec 012 does (FR-007, FR-008, FR-008a).
 - **FR-006**: The Fill dropdown of Fixed nails lists Outline and Grid, the two fills stored in the nailing area. Grid shows its grid spacing. The Options are the maximum number of nails (5 to 100,000, default 500), the nail diameter and the minimum distance.
 - **FR-007**: Generate on Fixed nails stores the set and its nails on the support. The nails lie inside the nailing area, and a nailing area that does not fit the support is refused with the reason, as today. Generate is also refused while a String uses the support with an image that has anchored rules, and the reason names those Strings (FR-020).
-- **FR-008**: A stored fixed nail set is read only while a String uses it, and the tab then names those Strings. A set that no String uses stays editable, and Generate computes its nails again. Rename and Delete are available. A fixed nail set name is unique in the project.
+- **FR-008**: A stored fixed nail set is read only while a String uses it, and the tab then names those Strings. A set that no String uses stays editable, and Generate computes its nails again. OK stores the changes of the set and returns to the supports, and − deletes it. A fixed nail set name is unique in the project.
 
 **Images tab**
 

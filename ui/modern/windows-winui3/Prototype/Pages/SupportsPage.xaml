@@ -476,7 +476,7 @@
                         </ScrollViewer>
 
                         <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support, in a dropdown with + and -.
-                             A set that a String uses is read only, with its note. -->
+                             A set that a String uses is read only, with its note. OK stores the set and returns to the supports. -->
                         <!-- The rail starts at the same distance under the sub-tabs as the rail of Shape: its first control is the first
                              child of the rail, as there. -->
                         <Grid x:Name="FixedHost" Grid.Row="1" Visibility="Collapsed"
@@ -590,7 +590,7 @@
                                         <!-- Why Generate is off: the Strings that block the support, or the field that is missing. -->
                                         <TextBlock x:Name="FixedGenerateReason" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                    AutomationProperties.AutomationId="supports.fixed-generate-reason-text" />
-                                        <Button x:Name="FixedGenerateButton" Content="Generate" Style="{StaticResource AccentButtonStyle}"
+                                        <Button x:Name="FixedGenerateButton" Content="Generate"
                                                 HorizontalAlignment="Stretch" IsEnabled="False" Click="FixedGenerate_Click"
                                                 AutomationProperties.Name="Generate"
                                                 AutomationProperties.AutomationId="supports.fixed-generate-button" />
@@ -598,17 +598,19 @@
                                                    AutomationProperties.AutomationId="supports.fixed-report-text" />
                                     </StackPanel>
 
-                                    <!-- A stored set: its note while Strings use it (read only), and Rename. -->
-                                    <StackPanel x:Name="FixedStoredPanel" Spacing="12" Visibility="Collapsed">
-                                        <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                                   AutomationProperties.AutomationId="supports.fixed-set-note-text" />
-                                        <Button x:Name="FixedRenameButton" Content="Rename" Click="FixedRename_Click"
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="Rename"
-                                                AutomationProperties.AutomationId="supports.fixed-rename-button" />
-                                    </StackPanel>
+                                    <!-- The note of a set that Strings use: it is read only, and it names them. -->
+                                    <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                               AutomationProperties.AutomationId="supports.fixed-set-note-text" />
 
-                                    <!-- The reason of a refused value, a refused Generate, Rename or deletion, under the actions. -->
+                                    <!-- OK stores what changed in the set (its name, its position, its nails computed again when its shape,
+                                         its fill or its options changed), then returns to the supports. -->
+                                    <Button x:Name="FixedOkButton" Content="OK" Style="{StaticResource AccentButtonStyle}"
+                                            HorizontalAlignment="Stretch" Click="FixedOk_Click"
+                                            AutomationProperties.Name="OK"
+                                            AutomationProperties.HelpText="Saves the changes of the fixed nail set and returns to the supports."
+                                            AutomationProperties.AutomationId="supports.fixed-ok-button" />
+
+                                    <!-- The reason of a refused value, a refused Generate, OK or deletion, under the actions. -->
                                     <TextBlock x:Name="FixedRefusalText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                AutomationProperties.LiveSetting="Assertive"
                                                AutomationProperties.AutomationId="supports.fixed-refusal-text" />

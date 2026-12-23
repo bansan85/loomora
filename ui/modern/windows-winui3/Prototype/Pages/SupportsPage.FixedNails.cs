@@ -19,6 +19,15 @@ using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
+// What OK stores for the set shown, against its values when it was shown: nothing, its name or its position alone (its nails stay),
+// or its nails too, computed again, when its shape, its sizes, its fill or its options changed.
+internal enum FixedSetChange
+{
+    None,
+    NameOrPosition,
+    Nails,
+}
+
 public sealed partial class SupportsPage
 {
     // The fills of a fixed nail set, by their names in the core: the two fills of the nailing area.
@@ -72,6 +81,10 @@ public sealed partial class SupportsPage
     private int? _setId;
     private string _fill = FillOutline;
     private string _shape = ShapeRectangle;
+
+    // The set shown as its fields showed it when it was chosen (null before the editor shows a support): what OK measures a change
+    // against.
+    private FixedSetDraft? _fixedLoadedDraft;
 
     // The blocks of the fields of a set (Nailing area, Fill, Options): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
@@ -230,6 +243,7 @@ public sealed partial class SupportsPage
         {
             _fixedLoading = false;
         }
+        _fixedLoadedDraft = _editing is SupportItem support ? DraftOf(support) : null;
     }
 
     private void FillNewSetFields()
@@ -302,12 +316,12 @@ public sealed partial class SupportsPage
         FixedNewPanel.Visibility = Show(!usedSet);
         FixedFillBlock.Visibility = Show(!usedSet);
         FixedOptionsBlock.Visibility = Show(!usedSet);
-        FixedStoredPanel.Visibility = Show(stored);
+        FixedNoteText.Visibility = Show(usedSet);
         bool canGenerate = !usedSet && problem == null && _editing != null;
         FixedGenerateButton.IsEnabled = canGenerate;
         AutomationProperties.SetHelpText(FixedGenerateButton, problem ?? string.Empty);
         FixedGenerateReason.Text = problem ?? string.Empty;
-        FixedRenameButton.IsEnabled = stored && !light && !_working && !string.IsNullOrWhiteSpace(FixedNameBox.Text);
+        FixedOkButton.IsEnabled = !_working;
         // + starts a new set from a stored one (a new set is already open otherwise), and - deletes the stored set shown.
         FixedSetBox.IsEnabled = !_working;
         FixedAddSetButton.IsEnabled = stored && !light && !_working;
@@ -441,11 +455,17 @@ public sealed partial class SupportsPage
     private async void FixedGenerate_Click(object sender, RoutedEventArgs e) => await GenerateFixedAsync();
 
     // Runs the fill of the set shown, then stores the set with its nails (spec FR-007): a new set is added, a stored set in no use
-    // takes its new values and nails. A run that fails stores nothing, and its report is shown. The stored set is then shown.
-    private async Task GenerateFixedAsync()
+    // takes its new values and nails. A run that fails stores nothing, and its report is shown. The stored set is then shown. True
+    // when the set is stored.
+    private async Task<bool> GenerateFixedAsync()
     {
-        if (_editing is not SupportItem support || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly) || GenerateProblem() != null)
-            return;
+        if (_editing is not SupportItem support || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly))
+            return false;
+        if (GenerateProblem() is string problem)
+        {
+            ShowFixedRefusal(problem);
+            return false;
+        }
         FixedSetDraft draft = DraftOf(support);
         string report = string.Empty;
         int? savedId = null;
@@ -456,13 +476,13 @@ public sealed partial class SupportsPage
             if (!run.Succeeded)
             {
                 ShowFixedRefusal(run.Report);
-                return;
+                return false;
             }
             SaveResult saved = await Fixed.SaveFixedSetAsync(draft, run.Nails, _lifetime.Token);
             if (!saved.Succeeded)
             {
                 ShowFixedRefusal(saved.Message);
-                return;
+                return false;
             }
             report = run.Report;
             savedId = draft.Id ?? Fixed.FixedSetsOf((int)support.Id).FirstOrDefault(set => set.Name == draft.Name)?.Id;
@@ -470,7 +490,7 @@ public sealed partial class SupportsPage
         catch (OperationCanceledException)
         {
             // The page was left while the run was pending: its result is dropped.
-            return;
+            return false;
         }
         finally
         {
@@ -479,11 +499,12 @@ public sealed partial class SupportsPage
         if (savedId == null)
         {
             ShowFixedRefusal("The fixed nail set was saved, but the list of fixed nail sets does not show it.");
-            return;
+            return false;
         }
         ChooseFixedSet(savedId);
         FixedReportText.Text = report;
         ShowFixedRefusal(SetSaved);
+        return true;
     }
 
     // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one.
@@ -491,13 +512,65 @@ public sealed partial class SupportsPage
         _setId, (int)support.Id, FixedNameBox.Text, FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
         Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox));
 
-    private async void FixedRename_Click(object sender, RoutedEventArgs e) => await RenameFixedAsync();
+    // What changed in a set between `loaded` and `current`: the nails are computed again when anything but the name and the position
+    // changed.
+    internal static FixedSetChange ChangeOf(FixedSetDraft loaded, FixedSetDraft current)
+    {
+        if (loaded == current)
+            return FixedSetChange.None;
+        static FixedSetDraft Placement(FixedSetDraft draft) => draft with { Name = string.Empty, OffsetXmm = 0, OffsetYmm = 0 };
+        return Placement(loaded) == Placement(current) ? FixedSetChange.NameOrPosition : FixedSetChange.Nails;
+    }
 
-    // Renames the stored set to the name of the Name box. The core refuses an empty name and a name another set uses.
-    private async Task RenameFixedAsync()
+    private async void FixedOk_Click(object sender, RoutedEventArgs e) => await OkFixedAsync();
+
+    // OK stores what changed in the set shown, then returns to the supports. A set that a String uses can change its name only. A
+    // new set that was not touched is not created. A refused change keeps the editor open, with its reason.
+    private async Task OkFixedAsync()
+    {
+        if (_working || _editing is not SupportItem support)
+            return;
+        FixedSetChange change = _fixedLoadedDraft == null ? FixedSetChange.None : ChangeOf(_fixedLoadedDraft, DraftOf(support));
+        bool stored = change switch
+        {
+            FixedSetChange.None => true,
+            _ when _setId != null && !FixedSetIsEditable(ShownSet(), lightProject: false) => await RenameFixedAsync(),
+            FixedSetChange.Nails => await GenerateFixedAsync(),
+            _ when _setId == null => await GenerateFixedAsync(),
+            _ => await SaveFixedPlacementAsync(support),
+        };
+        if (stored)
+            ShowList();
+    }
+
+    // Stores the name and the position of the stored set shown, with the nails it holds. True when they are stored.
+    private async Task<bool> SaveFixedPlacementAsync(SupportItem support)
+    {
+        SetFixedBusy(true);
+        SaveResult saved;
+        try
+        {
+            saved = await Fixed.SaveFixedSetAsync(DraftOf(support), Array.Empty<Native.LoomoraNail>(), _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left while the save was pending: nothing is shown.
+            return false;
+        }
+        finally
+        {
+            SetFixedBusy(false);
+        }
+        ShowFixedRefusal(saved.Succeeded ? null : saved.Message);
+        return saved.Succeeded;
+    }
+
+    // Renames the stored set to the name of the Name box. The core refuses an empty name and a name another set uses. True when the
+    // name is stored.
+    private async Task<bool> RenameFixedAsync()
     {
         if (_setId is not int id || _working)
-            return;
+            return false;
         SetFixedBusy(true);
         SaveResult renamed;
         try
@@ -507,15 +580,14 @@ public sealed partial class SupportsPage
         catch (OperationCanceledException)
         {
             // The page was left while the rename was pending: nothing is shown.
-            return;
+            return false;
         }
         finally
         {
             SetFixedBusy(false);
         }
         ShowFixedRefusal(renamed.Succeeded ? null : renamed.Message);
-        if (renamed.Succeeded)
-            RefreshFixedNails();
+        return renamed.Succeeded;
     }
 
     private async void FixedRemoveSet_Click(object sender, RoutedEventArgs e) => await DeleteFixedAsync();

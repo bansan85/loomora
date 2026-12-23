@@ -4,7 +4,7 @@
   "assumptions": [
     "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
     "FR-003: the sub-tabs are supports.tab-shape and supports.tab-fixed-nails, in this order, and Shape holds the name box (supports.name-box)",
-    "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and Rename and - (supports.fixed-remove-set-button) stay available",
+    "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and OK (supports.fixed-ok-button) and - (supports.fixed-remove-set-button) stay available",
     "the fixed nail sets are in the dropdown supports.fixed-set-combo, which opens on the first set of the support",
     "the stage supports.stage is the one stage of the editor. On Shape it is named after the size of the support and draws no nailing area (supports.nailing-area) and no nails (supports.nails): JobStage collapses both while it has none. On Fixed nails it draws the nailing area and the 4 nails of Nailing area 1",
     "expect_file same-bytes: no value is changed and nothing is saved"
@@ -32,7 +32,7 @@
     {"expect": "supports.nailing-area", "timeout_ms": 10000},
     {"expect": "supports.nails", "timeout_ms": 10000},
     {"expect_disabled": "supports.fixed-area-combo"},
-    {"expect_enabled": "supports.fixed-rename-button"},
+    {"expect_enabled": "supports.fixed-ok-button"},
     {"expect_enabled": "supports.fixed-remove-set-button"},
     {"go": "supports.tab-shape"},
     {"expect_absent": "supports.nails", "timeout_ms": 2000},

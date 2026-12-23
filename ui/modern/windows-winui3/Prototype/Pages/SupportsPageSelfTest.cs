@@ -25,6 +25,7 @@ internal static class SupportsPageSelfTest
         CheckShapeReadout(failures);
         CheckFieldFrameAlignment(failures);
         CheckAccordion(failures);
+        CheckFixedSetChange(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
@@ -330,6 +331,24 @@ internal static class SupportsPageSelfTest
         Expect(failures, !first.IsExpanded && second.IsExpanded && !third.IsExpanded, "opening a block must close the others");
         blocks.OpenFirst();
         Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "OpenFirst must open the first block alone");
+    }
+
+    // OK stores what changed in a set since it was shown: nothing, its name or its position alone (its nails stay), or its nails too
+    // when its shape, its sizes, its fill or its options changed.
+    private static void CheckFixedSetChange(List<string> failures)
+    {
+        var loaded = new FixedSetDraft(4, 1, "Ring", new ShapeSpec("Circle", 200, 200, new ShapeDetails()), 0, 0, "outline", 5, 500, 1, 1);
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded) == FixedSetChange.None, "an untouched set must have nothing to store");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Name = "Halo" }) == FixedSetChange.NameOrPosition,
+            "a new name alone must keep the nails");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { OffsetXmm = 12, OffsetYmm = -3 }) == FixedSetChange.NameOrPosition,
+            "a new position alone must keep the nails");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Shape = new ShapeSpec("Circle", 150, 150, new ShapeDetails()) })
+                         == FixedSetChange.Nails, "a new size must compute the nails again");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Fill = "grid" }) == FixedSetChange.Nails,
+            "a new fill must compute the nails again");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { MinDistanceMm = 2 }) == FixedSetChange.Nails,
+            "a new option must compute the nails again");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;
