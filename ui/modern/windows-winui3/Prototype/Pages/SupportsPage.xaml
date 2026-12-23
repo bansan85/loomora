@@ -308,7 +308,7 @@
                         <ScrollViewer x:Name="OptionsScroll" Grid.Row="1"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel x:Name="EditorPanel" Spacing="16" Margin="2,0,12,0">
-                                <TextBlock Text="Set the name, the colour and the size of the support. The stage draws it at scale, in millimetres."
+                                <TextBlock Text="Set the name, the colour and the size of the support."
                                            Style="{StaticResource Lead}" />
                                 <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
                                            Text="No preview for CSV coordinates: the outline comes from a CSV file."
