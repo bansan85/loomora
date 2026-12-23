@@ -430,12 +430,15 @@ public sealed partial class JobStage : UserControl
         _support = support;
         _input = input;
         // The decoded image of the previous input is dropped: until the new one is decoded, no preview is made from the old one.
+        // The icon stands for the image while none is shown yet.
         if (input != null)
         {
             _image = null;
             _previewCopy = null;
             _canvas = null;
             ClearBlurs();
+            if (PreviewImage.Source == null)
+                PreviewIcon.Visibility = Visibility.Visible;
         }
         _edit = StartEdit(start);
         LoadControls(_edit);
