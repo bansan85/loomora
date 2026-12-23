@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
+using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Input;
@@ -537,7 +538,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // The target of the image under an edit (the String stage): the geometry and the placement as the page stores them (StoredOf),
-    // through ImageEditPipeline.BuildTargetAsync. Null when the page gives no conversion.
+    // through ImageEditPipeline.BuildStringPreviewAsync. Null when the page gives no conversion.
     private async Task<RgbaImage?> StringTargetAsync(RgbaImage image, ImageEdit edit, BlurCache? cache)
     {
         Func<StringGeometry, (int Width, int Height), StringPlacement>? storedOf = StoredOf;
@@ -546,7 +547,7 @@ public sealed partial class JobStage : UserControl
         StringGeometry geometry = GeometryOf(edit);
         (int width, int height) = await ImageOperations.CanvasSizeAsync(image, 0, geometry.Rotation);
         _canvas = (image, geometry.Rotation, width, height);
-        return await ImageEditPipeline.BuildTargetAsync(image, StringStage.GeometryOf(geometry),
+        return await ImageEditPipeline.BuildStringPreviewAsync(image, edit, StringStage.GeometryOf(geometry),
             storedOf(geometry, (width, height)), cache);
     }
 
