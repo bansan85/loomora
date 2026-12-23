@@ -50,7 +50,10 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItem "Settings" | `shell.nav-settings` | ListItem | Settings |
 | Frame `ContentFrame` | `shell.content-frame` | Pane | Page content (added) |
 | UserControl `ShellBar` | none (its controls have the `project.` ids of the next section) | | The title bar of the window |
-| TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound) |
+| TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound), inside `shell.page-title-button` |
+| Button | `shell.page-title-button` | Button | Title of the page. Its tab stop and hand cursor are on only while a sub-window is shown: a click on it returns the page to its main window (the list), as the back button of the sub-window did. Greyed while a sub-window is shown |
+| TextBlock | `shell.page-subtitle-separator` | Text | `>`, shown between the title and the sub-window (decorative, not read) |
+| TextBlock | `shell.page-subtitle` | Text | Name of the sub-window shown (Add support, Edit, Import image, Add spool, Add String), absent on the main window |
 
 ## Title bar (`project.`)
 
@@ -139,7 +142,6 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images (a new image with an anchored choice is saved, as OK does) |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; OK is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the new image) | `images.edit-image-text` | Text | `New image: <file name>` once a replacement is chosen; collapsed while the image stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
@@ -147,7 +149,7 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (collapsed when there is none) |
 | Button "OK" | `images.edit-save-button` | Button | OK |
 
-The editor has no Cancel button. Its Back button is listed above.
+The editor has no Cancel button. Its title (`shell.page-title-button`) returns to the list, as the shell lists it.
 
 ### Customisation sub-tab (`images.tab-customisation`)
 
@@ -206,7 +208,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
 | SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor, above the rail of fields they switch; the stage beside the rail belongs to the whole editor) |
 | SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the stage of the support and the rail of the controls below. Fixed nails has the same layout: the rail beside the stage from a page of 960 px, under it on a narrower page |
 | SelectorBarItem "Fixed nails" | `supports.tab-fixed-nails` | SelectorBarItem | Fixed nails. Opening it on a new support saves the support first |
@@ -225,7 +226,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
 | Button "Add support" | `supports.add-support-button` | Button | Add support, shown as + (opens the shape picker of a new 2D support, `supports.shape-picker`; tooltip Add support) |
 | ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by +, replaces the list while it is open) |
-| Button "Back to the supports" (of the picker) | `supports.shape-picker-back-button` | Button | Back to the supports (returns to the list) |
 | ItemsControl `ShapeTiles` | `supports.shape-picker-grid` | Group | Shapes of a new support (one tile per shape, in the order of the shape box). Each tile has the Tag `window` and its English shape name as CommandParameter |
 | Button tile "Circle" | `supports.shape-circle` | Button | Circle (opens the editor of a new support on this shape) |
 | Button tile "Ellipse" | `supports.shape-ellipse` | Button | Ellipse (opens the editor of a new support on this shape) |
@@ -295,7 +295,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `SpoolsIntroImage` (introduction of the list) | `spools.intro-image` | Image | The exploded view of the spool layer, the reel of the spool (`ui/assets/exploded-view/overview-spool.svg`) |
-| Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | name of the spool being edited; empty for a new spool |
 | ListView `SpoolList` | `spools.spool-list` | List | Spools (a click on a row does nothing: Edit and Delete are in the menu of the row) |
 | Button "..." of a row | `spools.spool<N>-actions-button` | Button | Edit or delete <name of the spool> (`<N>` is the identifier of the spool; opens the menu below; disabled with the reason as help text when the project is light or an operation is running) |
@@ -351,7 +350,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | SelectorBarItem "Data" | `string.tab-data` | SelectorBarItem | Data |
 | SelectorBarItem "Parameters" | `string.tab-parameters` | SelectorBarItem | Parameters |
 | SelectorBarItem "Run" | `string.tab-run` | SelectorBarItem | Run |
-| Button "Back to the strings" | `string.back-to-the-strings-button` | Button | Back to the strings |
 
 ### Data sub-tab
 

@@ -121,12 +121,6 @@
             <!-- The content takes the width of the picker, up to MaxWidth (five tiles of 144 px plus the padding). The tiles
                  share the row (LayoutShapeTiles). -->
             <StackPanel x:Name="PickerContent" Padding="24" Spacing="24" MaxWidth="768" HorizontalAlignment="Left">
-                <Button Tag="window" Click="PickerBack_Click" HorizontalAlignment="Left"
-                        AutomationProperties.Name="Back to the supports"
-                        ToolTipService.ToolTip="Back to the supports"
-                        AutomationProperties.AutomationId="supports.shape-picker-back-button">
-                    <SymbolIcon Symbol="Back" />
-                </Button>
                 <TextBlock Text="Choose the shape of the new support." Style="{StaticResource Lead}" />
                 <!-- One tile per shape, in the order of the shape box. The grid stretches to the picker row, because an
                      ItemsControl defaults to Left and would be one tile wide. The pictograms are literal Path data: no XAML
@@ -247,22 +241,14 @@
              the stage on a narrow page. -->
         <ScrollViewer x:Name="EditorScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Disabled"
                       HorizontalScrollBarVisibility="Disabled">
-            <Grid x:Name="EditorGrid" Padding="24,8,24,24" RowSpacing="12">
+            <Grid x:Name="EditorGrid" Padding="24,0,24,24" RowSpacing="8">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Button x:Name="BackButton" Grid.Row="0" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
-                        AutomationProperties.Name="Back to the supports"
-                        ToolTipService.ToolTip="Back to the supports"
-                        AutomationProperties.AutomationId="supports.back-to-the-supports-button">
-                    <SymbolIcon Symbol="Back" />
-                </Button>
-
                 <!-- The refusal of the shape module (the field and the reason), shown while a value is not valid. -->
-                <InfoBar x:Name="ProblemBar" Grid.Row="1" Severity="Error" IsClosable="False" IsOpen="False"
+                <InfoBar x:Name="ProblemBar" Grid.Row="0" Severity="Error" IsClosable="False" IsOpen="False"
                          Title="Not valid" HorizontalAlignment="Left" MaxWidth="720"
                          AutomationProperties.Name="Shape problem" AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.AutomationId="supports.shape-problem-notice" />
@@ -270,7 +256,7 @@
                 <!-- The workbench: one stage of the support for both sub-tabs, and beside it the sub-tabs over the rail they show. Shape
                      draws the support alone, at scale and filled with its colour, read only. Fixed nails adds the nailing area and the
                      nails of the chosen set (ShowFixedStageAsync). -->
-                <Grid x:Name="Workbench" Grid.Row="2" ColumnSpacing="24" RowSpacing="24">
+                <Grid x:Name="Workbench" Grid.Row="1" ColumnSpacing="24" RowSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition x:Name="RailColumn" Width="340" />

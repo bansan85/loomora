@@ -33,13 +33,13 @@
 
     {"set": "spools.spool-list", "value": "Spool 1"},
     {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
-    {"invoke": "spools.back-to-the-spools-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]},
 
     {"invoke": "spools.spool1-actions-button"},
     {"invoke": "spools.edit-menu-item"},
     {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
-    {"invoke": "spools.back-to-the-spools-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]},
 
     {"invoke": "spools.spool1-actions-button"},

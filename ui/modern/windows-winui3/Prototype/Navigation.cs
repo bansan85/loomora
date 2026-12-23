@@ -22,6 +22,17 @@ internal interface IEditorTab
     void ShowList();
 }
 
+// A page with sub-windows (the picker and the editor of Supports, the editor of Images, Spools and String). The header of the shell
+// names the sub-window shown after the page title, and a click on the title returns the page to its main window.
+internal interface ISubWindowTab
+{
+    // The name of the sub-window shown, as the page already writes it, or null on the main window.
+    string? SubWindowName { get; }
+
+    // Returns the page to its main window, as its back button did: the same save, or none, as that button.
+    Task ReturnToMainAsync();
+}
+
 // The objects of the first-run flow. The first object of each kind opens the next section (FirstRunFlow.SectionAfter).
 internal enum FirstRunObject
 {

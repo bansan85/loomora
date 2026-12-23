@@ -24,7 +24,7 @@ internal enum SupportTab
 
 // The supports page: the frames of the open project (ProjectSession), edited through the shape module. The page
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
-public sealed partial class SupportsPage : Page, IEditorTab
+public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 {
     // The width of the rail of fields of both sub-tabs (px), the Width of ShapeRailColumn and FixedRailColumn in SupportsPage.xaml.
     internal const double RailWidth = 340;
@@ -50,6 +50,8 @@ public sealed partial class SupportsPage : Page, IEditorTab
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Supports).
     private const string EditMenuId = "supports.edit-menu-item";
     private const string RemoveMenuId = "supports.remove-menu-item";
+    private const string AddLabel = "Add support";
+    private const string EditLabel = "Edit";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -317,15 +319,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
             OpenNewEditor(shape);
     }
 
-    // Back in the editor: a new support goes back to the picker of its shape, a support of the project to the list.
-    private void Back_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editing == null)
-            ShowPicker();
-        else
-            CloseEditorToList();
-    }
-
     // Shows the list. The first support of a new project then opens the section of the first-run flow (FirstRunFlow), after OK on
     // Fixed nails and after Back alike.
     private void CloseEditorToList()
@@ -335,9 +328,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
         if (firstRun is int countBefore && ShellWindow.Current is { } shell)
             shell.ContinueFirstRun(FirstRunObject.Support, countBefore);
     }
-
-    // Back in the picker: the list.
-    private void PickerBack_Click(object sender, RoutedEventArgs e) => ShowList();
 
     // The picker is as wide as the page, up to PickerMaxWidth, and its content takes that width. The tiles are laid out in at
     // most MaxTilesPerRow columns of equal width inside the padding: as many as fit at TileMinWidth. A narrower picker holds
@@ -455,6 +445,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Visible;
+        ShellWindow.Current?.RefreshHeader();
     }
 
     private void ShowEditor()
@@ -462,6 +453,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ListScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
+        ShellWindow.Current?.RefreshHeader();
     }
 
     private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -624,6 +616,22 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ListScroll.Visibility = Visibility.Visible;
         EditorScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Collapsed;
+        ShellWindow.Current?.RefreshHeader();
+    }
+
+    // ---- the sub-window of the page header (ISubWindowTab, Navigation.cs) ----
+
+    // The picker and the editor of a new support are Add support, the editor of a support of the project is Edit.
+    public string? SubWindowName =>
+        PickerScroll.Visibility == Visibility.Visible ? AddLabel
+        : EditorOpen ? (_editing == null ? AddLabel : EditLabel)
+        : null;
+
+    // The title returns to the list, as the back buttons of the picker and of the editor did (CloseEditorToList).
+    public Task ReturnToMainAsync()
+    {
+        CloseEditorToList();
+        return Task.CompletedTask;
     }
 
     // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed.

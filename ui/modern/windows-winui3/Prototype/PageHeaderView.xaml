@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.PageHeaderView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype">
+
+    <UserControl.Resources>
+        <!-- The title in the colour of the main window, and greyed while a sub-window is shown. -->
+        <Style x:Key="TitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="DimmedTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- The title of the page, then the sub-window it shows: "Title > Sub-window". The title is a button, so the keyboard reaches it:
+         it is greyed while a sub-window is shown, and a click on it returns to the main window (PageHeaderView.xaml.cs). -->
+    <StackPanel x:Name="Row" Orientation="Horizontal" Spacing="12" Margin="-32,8,24,0">
+        <local:PageTitleButton x:Name="TitleButton" Style="{StaticResource TextBlockButtonStyle}" Padding="0"
+                Click="TitleButton_Click"
+                PointerEntered="TitleButton_PointerEntered" PointerExited="TitleButton_PointerExited"
+                AutomationProperties.AutomationId="shell.page-title-button">
+            <TextBlock x:Name="TitleText" Style="{StaticResource TitleStyle}"
+                       AutomationProperties.HeadingLevel="Level1"
+                       AutomationProperties.AutomationId="shell.page-title" />
+        </local:PageTitleButton>
+        <TextBlock x:Name="Separator" Text="&gt;" Style="{ThemeResource TitleLargeTextBlockStyle}" Visibility="Collapsed"
+                   AutomationProperties.AccessibilityView="Raw"
+                   AutomationProperties.AutomationId="shell.page-subtitle-separator" />
+        <TextBlock x:Name="Subtitle" Style="{ThemeResource TitleLargeTextBlockStyle}" Visibility="Collapsed"
+                   AutomationProperties.HeadingLevel="Level2"
+                   AutomationProperties.AutomationId="shell.page-subtitle" />
+    </StackPanel>
+</UserControl>

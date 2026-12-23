@@ -62,7 +62,7 @@
       "timeout_ms": 10000
     },
     {
-      "invoke": "supports.back-to-the-supports-button"
+      "invoke": "shell.page-title-button"
     },
     {
       "invoke": "supports.support2-actions-button"
@@ -76,7 +76,7 @@
       "timeout_ms": 10000
     },
     {
-      "invoke": "supports.back-to-the-supports-button"
+      "invoke": "shell.page-title-button"
     },
     {
       "expect_list": "supports.support-list",
@@ -122,7 +122,7 @@
       "timeout_ms": 10000
     },
     {
-      "invoke": "supports.back-to-the-supports-button"
+      "invoke": "shell.page-title-button"
     },
     {
       "invoke": "supports.support1-actions-button"
@@ -136,7 +136,7 @@
       "timeout_ms": 10000
     },
     {
-      "invoke": "supports.back-to-the-supports-button"
+      "invoke": "shell.page-title-button"
     },
     {
       "invoke": "supports.add-support-button"

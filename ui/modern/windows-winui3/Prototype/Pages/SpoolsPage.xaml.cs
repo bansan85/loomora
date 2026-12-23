@@ -78,8 +78,12 @@ internal sealed class SpoolItem
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. A click on a row and the Edit item of its "…" menu open the
 // editor. Delete is an item of the menu only.
-public sealed partial class SpoolsPage : Page, IEditorTab
+public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
 {
+    // The sub-window names of the page header: the editor of a new spool is Add spool, the editor of a spool of the list is Edit.
+    private const string AddLabel = "Add spool";
+    private const string EditLabel = "Edit";
+
     // A project holds at most this many spools (the requirements, section 7.1).
     private const int MaxSpools = 12;
 
@@ -181,8 +185,6 @@ public sealed partial class SpoolsPage : Page, IEditorTab
 
     private void AddSpool_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
 
-    private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
-
     // ---- showing the project ----
 
     // Shows the spools of the open project, and the state of the controls.
@@ -254,6 +256,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         EditorBar.Visibility = Visibility.Collapsed;
         ListPanel.Visibility = Visibility.Visible;
         EditorPanel.Visibility = Visibility.Collapsed;
+        ShellWindow.Current?.RefreshHeader();
     }
 
     private void ShowEditor()
@@ -261,6 +264,20 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         EditorBar.Visibility = Visibility.Visible;
         ListPanel.Visibility = Visibility.Collapsed;
         EditorPanel.Visibility = Visibility.Visible;
+        ShellWindow.Current?.RefreshHeader();
+    }
+
+    // ---- the sub-window of the page header (ISubWindowTab, Navigation.cs) ----
+
+    // The editor of a new spool is Add spool, the editor of a spool of the list is Edit.
+    public string? SubWindowName =>
+        EditorBar.Visibility != Visibility.Visible ? null : _editingId == null ? AddLabel : EditLabel;
+
+    // The title returns to the list, as the back button of the editor did: nothing is saved.
+    public Task ReturnToMainAsync()
+    {
+        ShowList();
+        return Task.CompletedTask;
     }
 
     // Shows the colour in the button.

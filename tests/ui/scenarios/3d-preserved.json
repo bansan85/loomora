@@ -7,7 +7,7 @@
     "the Export options moved to the Transfer page, which is not available yet: the Project page has no export option, and the Transfer item is disabled (expect_disabled, reason as in disabled-features.json)",
     "listed read-only: a 3D frame is a row with the second cell '3D, planned' (the same words as the 3D radio button); a 3D result is listed by the check boxes of the Export options on the Transfer page (transfer.result8-check, 9 and 10; waiting for the Transfer implementation), disabled, named, with '3D, planned' in the help text; there is no other list of every result in the application",
     "not offered: workshop.available-list and path-export.path-combo list the nine results of 2D frames in display order, then the eleven anchored results (their frame is the 2D heart outline, spec 014 FR-033), and none of the three 3D results (a closed combo box realizes only the container of its selected item, so expect_list cannot read it: each 2D result name is chosen with set and read back with expect; the absence of a 3D result from the combo is not checked, no step can prove an absent item, and the Workshop list above shows the nine 2D results and the eleven anchored results; the result with an empty name is not chosen, its label is not stated by the scenario)",
-    "the 3D support choice is not offered: supports.3d-button is absent, 3D supports are planned (§2.3). The + button opens the shape picker (supports.shape-picker), which has no kind choice and whose back button returns to the list. No action on a 3D row can be tried, since a 3D row opens no editor",
+    "the 3D support choice is not offered: supports.3d-button is absent, 3D supports are planned (§2.3). The + button opens the shape picker (supports.shape-picker), which has no kind choice and whose page title returns to the list. No action on a 3D row can be tried, since a 3D row opens no editor",
     "The export of the Project page (project.export-button: the Save as button saves the project itself and ignores the profile) moved to the Transfer page (transfer.export-button, transfer.export-report-text); the 3D checks of the exports wait for the Transfer implementation",
     "Save in place: the title is edited, the project is saved and reopened after a restart; the 3D entries of the saved file equal the matrix, which is what the file carried before",
     "same-bytes: opening the project leaves its bytes and modification time unchanged (FR-004)"
@@ -28,7 +28,7 @@
     {"expect_absent": "supports.3d-button"},
     {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_absent": "project.save-as-options-section", "timeout_ms": 1000},
     {"expect_disabled": "shell.nav-transfer", "reason": "Transfer to a phone or a machine is not available in this version."},
     {"go": "shell.nav-workshop"},

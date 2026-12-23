@@ -27,7 +27,7 @@
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
-    {"invoke": "images.back-to-the-images-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
     {"expect_absent": "spools.name-box", "timeout_ms": 1000},
     {"expect_list": "spools.spool-list", "rows": [], "timeout_ms": 10000},

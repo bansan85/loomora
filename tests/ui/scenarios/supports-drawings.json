@@ -22,15 +22,14 @@
     {"wait": 1000},
     {"expect": "supports.stage", "contains": "Support 500.0 × 500.0 mm", "timeout_ms": 10000},
     {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
-    {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.stage", "contains": "Support 200.0 × 200.0 mm", "timeout_ms": 10000},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"expect": "supports.shape-picker", "timeout_ms": 10000},
-    {"invoke": "supports.shape-picker-back-button"}
+    {"invoke": "shell.page-title-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000}
   ]
 }

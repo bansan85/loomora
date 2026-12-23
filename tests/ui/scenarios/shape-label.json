@@ -23,15 +23,14 @@
     {"expect": "shape.shape-combo", "value": "Rectangle", "timeout_ms": 10000},
     {"expect_absent": "supports.planned-notice", "timeout_ms": 1000},
     {"expect_named": "supports.support-shape-panel"},
-    {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
     {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
     {"expect_named": "supports.support-shape-panel"},
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"expect_file": "refgen/basic.loomora", "check": "same-bytes"}
   ]

@@ -20,7 +20,7 @@
     {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
     {"invoke": "supports.edit-menu-item"},
     {"expect": "supports.colour-hex-text", "value": "#ffffff", "timeout_ms": 10000},
-    {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "shell.page-title-button"},
     {"go": "shell.nav-string"},
     {"invoke": "string.add-button", "timeout_ms": 10000},
     {"set": "string.name-box", "value": "Ring outline"},

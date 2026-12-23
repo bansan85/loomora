@@ -207,6 +207,7 @@ public sealed partial class ImagesPage
         ShowAnchored();
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
+        ShellWindow.Current?.RefreshHeader();
         ApplyEditorState();
         RefreshPreview();
         return true;
@@ -232,6 +233,7 @@ public sealed partial class ImagesPage
         _dirty = false;
         EditorScroll.Visibility = Visibility.Collapsed;
         ListScroll.Visibility = Visibility.Visible;
+        ShellWindow.Current?.RefreshHeader();
     }
 
     // The editor closes when the project is another one, or when the image it shows is no longer in the project.
@@ -252,17 +254,21 @@ public sealed partial class ImagesPage
             shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
     }
 
-    // Back saves a new image as OK does, with its anchored choice, and leaves an image of the list without saving. A new image
-    // with no anchored choice keeps the editor open: its reason is shown.
-    private void Back_Click(object sender, RoutedEventArgs e)
+    // The title returns to the list (ISubWindowTab). It saves a new image as OK does, with its anchored choice, and leaves an image
+    // of the list without saving. A new image with no anchored choice keeps the editor open: its reason is shown.
+    public async Task ReturnToMainAsync()
     {
         if (_working)
             return;
         if (_editingNew)
-            EditSave_Click(sender, e);
+            await SaveEditorAsync();
         else if (ChoiceRefusal(ChoiceUnset) == null)
             CloseEditorToList();
     }
+
+    // The sub-window of the page header: the editor of a new image is Import image, the editor of an image of the list is Edit.
+    public string? SubWindowName =>
+        EditorScroll.Visibility != Visibility.Visible ? null : _editingNew ? ImportLabel : EditLabel;
 
     // The state of the controls follows the reason editing is blocked (read-only project, another operation), and the
     // problem shown is the first reason the editor cannot be saved. OK stays disabled while a problem holds.

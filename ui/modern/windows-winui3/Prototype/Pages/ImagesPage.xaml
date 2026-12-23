@@ -102,16 +102,10 @@
 
         <!-- The editor of one image: reached by a click on its row, or through Edit… in the "…" menu of the row. Three
              sub-tabs: Source (name, file, type, removal), Customisation (orientation, tone, filters) and Anchored nails
-             (the fill of the anchored rules). Back leaves it without saving; OK stores what changed and goes back to the list. -->
+             (the fill of the anchored rules). The title of the page returns to the list: an image of the list is left as it is, and a new
+             image is saved as OK does. OK stores what changed and goes back to the list. -->
         <ScrollViewer x:Name="EditorScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <Button x:Name="BackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
-                        AutomationProperties.Name="Back to the images"
-                        ToolTipService.ToolTip="Back to the images"
-                        AutomationProperties.AutomationId="images.back-to-the-images-button">
-                    <SymbolIcon Symbol="Back" />
-                </Button>
-
+            <StackPanel Padding="24,0,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <SelectorBar x:Name="EditTabBar" SelectionChanged="EditTabBar_SelectionChanged"
                              AutomationProperties.Name="Image tabs"
                              AutomationProperties.AutomationId="images.subtabs">

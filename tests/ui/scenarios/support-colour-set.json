@@ -27,9 +27,7 @@
     {"expect": "supports.colour-hex-text", "value": "#ffffff"},
     {"expect": "supports.support-fill", "timeout_ms": 10000},
 
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"expect": "supports.shape-picker", "timeout_ms": 10000},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
   ]
 }

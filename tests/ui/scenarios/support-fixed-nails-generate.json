@@ -42,7 +42,7 @@
     {"set": "supports.fixed-set-combo", "value": "Nailing area 1"},
     {"expect_disabled": "supports.fixed-area-combo", "timeout_ms": 10000},
     {"expect_live": "supports.fixed-report-text", "setting": "polite"},
-    {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "shell.page-title-button"},
     {"invoke": "supports.support2-actions-button", "timeout_ms": 10000},
     {"invoke": "supports.edit-menu-item"},
     {"go": "supports.tab-fixed-nails"},

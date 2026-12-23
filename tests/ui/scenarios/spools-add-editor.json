@@ -5,7 +5,7 @@
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, Portrait on circle, as in spools-row-menu",
     "a button reads back as its accessible name (AutomationProperties.Name), so the scenario checks the names \"Add spool\" and \"Save spool\"; the \"OK\" label and the tooltip \"Add spool\" are not read by the runner and are checked on the page",
     "the editor of a new spool opens with Add spool (spools.add-spool-button); the editor of Spool 1 opens with Edit in the menu of its row (spools.spool1-actions-button, then spools.edit-menu-item)",
-    "the editor is left with Back to the spools (spools.back-to-the-spools-button), which does not ask anything; nothing is saved, so the project is left unchanged"
+    "the editor is left with the page title (shell.page-title-button), which does not ask anything; nothing is saved, so the project is left unchanged"
   ],
   "files": [
     "refgen/basic.loomora"
@@ -23,7 +23,7 @@
     {"expect": "spools.editor-title-text", "value": "", "timeout_ms": 10000},
     {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
     {"expect": "spools.save-spool-button", "value": "Add spool", "timeout_ms": 10000},
-    {"invoke": "spools.back-to-the-spools-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]},
 
     {"invoke": "spools.spool1-actions-button"},
@@ -31,7 +31,7 @@
     {"expect": "spools.editor-title-text", "value": "Spool 1", "timeout_ms": 10000},
     {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
     {"expect": "spools.save-spool-button", "value": "Save spool", "timeout_ms": 10000},
-    {"invoke": "spools.back-to-the-spools-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]}
   ]
 }

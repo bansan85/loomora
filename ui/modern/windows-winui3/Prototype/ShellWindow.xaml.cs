@@ -373,6 +373,8 @@ public sealed partial class ShellWindow : Window
 
     // The section whose page is shown, and the flag that tells the selection set back by RestoreSelection apart.
     private string? _shownTag;
+    // The title of the section whose page is shown (the header of the shell, RefreshHeader).
+    private string? _shownTitle;
     private bool _restoringSelection;
 
     // True while the editor of the shown page is being saved before the shell leaves its tab (LeaveEditorAsync).
@@ -451,7 +453,21 @@ public sealed partial class ShellWindow : Window
             ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
             _shownTag = tag;
         }
-        Nav.Header = Navigation.Find(tag)?.Title;
+        _shownTitle = Navigation.Find(tag)?.Title;
+        RefreshHeader();
+    }
+
+    // Shows the header of the shown page: its title, and the sub-window the page is in (ISubWindowTab). The pages call it when
+    // their sub-window opens or closes.
+    public void RefreshHeader()
+    {
+        if (_shownTitle == null)
+        {
+            Nav.Header = null;
+            return;
+        }
+        ISubWindowTab? tab = ContentFrame.Content as ISubWindowTab;
+        Nav.Header = new PageHeader(_shownTitle, tab?.SubWindowName, tab);
     }
 
     // Puts the selection back on the section whose page is shown (Home before any page is shown).

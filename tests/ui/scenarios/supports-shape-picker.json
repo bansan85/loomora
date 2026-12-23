@@ -23,9 +23,7 @@
     {"expect": "supports.name-box", "value": "Square 200 mm", "timeout_ms": 10000},
     {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
     {"expect": "shape.side-number", "value": 200},
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000}
   ]
 }

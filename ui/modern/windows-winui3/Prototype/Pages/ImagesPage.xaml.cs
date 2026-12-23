@@ -59,8 +59,12 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
     public override int GetHashCode() => HashCode.Combine(Id, Name, Summary);
 }
 
-public sealed partial class ImagesPage : Page, IEditorTab
+public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
 {
+    // The sub-window names of the page header: the editor of a new image is opened by Import image.
+    private const string ImportLabel = "Import image";
+    private const string EditLabel = "Edit";
+
     // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each image.
     private const string ComputeEntry = "compute.json";
 
