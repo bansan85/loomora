@@ -22,7 +22,7 @@ The first-run flow opens the String list after the first spool (`FirstRunFlow.Se
 | Fixed nail set dropdown, + and − | `supports.fixed-set-combo`, `supports.fixed-add-set-button`, `supports.fixed-remove-set-button` | The layouts of the support, then New fixed nail set while a new set is made. Empty when the support has no set: + is then the main action, and no field is shown until it starts a set. + starts a new set, − deletes the chosen set and runs the dependents dialog (section 5) |
 | Name | `supports.fixed-set-name-box` | Unique in the project |
 | Nailing area ComboBox | `supports.fixed-area-combo` | The eleven shapes, CSV disabled with its reason |
-| Size, details, offset fields | `supports.fixed-area-<field>` | As the Nailing area tab of spec 012 |
+| Size, details, offset fields | `supports.fixed-area-<field>` | As the Nailing area tab of spec 012. The pointer sets them too on the stage of an editable set: a press inside the box of the nailing area moves it, and the eight handles of the box resize it, as the image of the String tab |
 | Fill ComboBox | `supports.fixed-fill-combo` | Outline, Grid |
 | Maximum number of nails, Diameter, Minimum distance | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | Ranges of data-model.md |
 | Generate | `supports.fixed-generate-button` | `loomora_placement_run`, then `loomora_editor_add_layout`. Disabled with the reason when `frames.<id>.blocked_by` is not empty (`loomora_jobs_nail_sources`) |

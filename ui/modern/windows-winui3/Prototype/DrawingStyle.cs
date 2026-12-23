@@ -38,6 +38,10 @@ internal static class DrawingStyle
     internal static readonly Color NailingAreaColor = Color.FromArgb(255, 0xD5, 0x5E, 0x00);
     internal const double NailingAreaThickness = 2;
 
+    // The box of a nailing area that is dragged to move and resize it, with its handles: a thin solid line in the nailing area colour,
+    // so the dashed outline of the area stays readable inside it.
+    internal const double NailingAreaBoxThickness = 1;
+
     // The nails of a layout: filled dots.
     internal static readonly Color NailColor = Color.FromArgb(255, 0xCC, 0x79, 0xA7);
 

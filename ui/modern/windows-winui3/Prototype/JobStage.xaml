@@ -85,6 +85,14 @@
                 </Path.RenderTransform>
             </Path>
 
+            <!-- The box of the nailing area and its eight handles, while the page lets the pointer move and resize the area
+                 (AreaHandles). The press that drags them is found by the hit zones of the stage, not by these shapes. Placed by
+                 RenderAreaHandles. -->
+            <Path x:Name="AreaFramePath" Visibility="Collapsed" IsHitTestVisible="False"
+                  AutomationProperties.Name="Nailing area outline" />
+            <Path x:Name="AreaGripsPath" Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" StrokeThickness="1"
+                  Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nailing area grips" />
+
             <!-- The millimetre rulers on the top and left edges (LayoutMode only): their bands, the ticks and the labels. They
                  come after the drawings, so that a zoomed drawing passes under them. -->
             <Rectangle x:Name="RulerTop" Fill="{ThemeResource CardBackgroundFillColorDefaultBrush}" Visibility="Collapsed"

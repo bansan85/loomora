@@ -26,6 +26,7 @@ internal static class SupportsPageSelfTest
         CheckFieldFrameAlignment(failures);
         CheckAccordion(failures);
         CheckFixedSetChange(failures);
+        CheckAreaHandles(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
@@ -352,6 +353,18 @@ internal static class SupportsPageSelfTest
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;
+
+    // The stage lets the pointer move and resize the nailing area of an editable set only. A shape with one size keeps its ratio,
+    // a shape with a width and a height takes each edge on its own.
+    private static void CheckAreaHandles(List<string> failures)
+    {
+        Expect(failures, SupportsPage.AreaHandlesOf(false, "Rectangle") == NailingAreaHandles.None,
+            "the nailing area of a set that is not editable must take no pointer edit");
+        Expect(failures, SupportsPage.AreaHandlesOf(true, "Circle") == NailingAreaHandles.KeepRatio,
+            "a circular nailing area must keep its ratio when its handles resize it");
+        Expect(failures, SupportsPage.AreaHandlesOf(true, "Rectangle") == NailingAreaHandles.Free,
+            "a rectangular nailing area must take its width and its height from its handles on their own");
+    }
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

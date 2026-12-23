@@ -488,8 +488,8 @@ public sealed partial class SupportsPage
             ApplyFixedState();
     }
 
-    // A drag or a keyboard nudge of the stage moves the nailing area of an editable set: its offset goes to the boxes. A set that a
-    // String uses is read only, and the stage of Shape has no nailing area.
+    // A drag (of a nail, or inside the box of the nailing area) or a keyboard nudge of the stage moves the nailing area of an
+    // editable set: its offset goes to the boxes. A set that a String uses is read only, and the stage of Shape has no nailing area.
     private void FixedStage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset)
     {
         if (!_setOpen || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly) || _tab != SupportTab.FixedNails)
@@ -506,6 +506,34 @@ public sealed partial class SupportsPage
         }
         FixedChanged();
     }
+
+    // A drag of a handle of the nailing area resizes it on the stage: its sizes and its position go to the fields, to 0.1 mm. A shape
+    // with one size keeps its ratio on the stage, so its one size follows the scale (ShapeConfigPanel.SetSize).
+    private void FixedStage_NailingAreaResized(object? sender, NailingAreaResize resize)
+    {
+        if (!_setOpen || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly) || _tab != SupportTab.FixedNails)
+            return;
+        ShapeSpec spec = FixedAreaShape.Spec;
+        _fixedLoading = true;
+        try
+        {
+            FixedAreaShape.SetSize(Math.Round(spec.WidthMm * resize.ScaleX, 1), Math.Round(spec.HeightMm * resize.ScaleY, 1));
+            FixedOffsetXBox.Value = Math.Round(resize.OffsetMm.X, 1);
+            FixedOffsetYBox.Value = Math.Round(resize.OffsetMm.Y, 1);
+        }
+        finally
+        {
+            _fixedLoading = false;
+        }
+        FixedChanged();
+    }
+
+    // How the stage lets the pointer edit the nailing area: not at all on a set that is not editable, keeping the ratio of a shape
+    // with one size (ShapeConfigPanel.UsesShorterSide), each edge on its own otherwise.
+    internal static NailingAreaHandles AreaHandlesOf(bool editable, string shape) =>
+        !editable ? NailingAreaHandles.None
+        : ShapeConfigPanel.UsesShorterSide(shape) ? NailingAreaHandles.KeepRatio
+        : NailingAreaHandles.Free;
 
     private async void FixedGenerate_Click(object sender, RoutedEventArgs e) => await GenerateFixedAsync();
 
@@ -719,6 +747,7 @@ public sealed partial class SupportsPage
             return;
         SupportStage.Readout = StageReadout.LayoutOffset;
         SupportStage.ReadOnly = usedSet || Session.IsReadOnly;
+        SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
         SupportStage.SetSupportColour(support.Background);
         SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
         SupportStage.SetLayoutNailingArea(area);

@@ -146,6 +146,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         SupportStage.ReadOnly = true;
         SupportStage.LayoutMode = true;
         SupportStage.LayoutOffsetCommitted += FixedStage_LayoutOffsetCommitted;
+        SupportStage.NailingAreaResized += FixedStage_NailingAreaResized;
     }
 
     private static string ProjectKey() => Session.HasProject ? Session.Path + "|" + Session.ProjectId : string.Empty;
