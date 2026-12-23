@@ -1232,6 +1232,13 @@ def build_model():
                      view("perspective", [BIG_MM, BIG_MM, BIG_MM], [-100, -200, -300], [0, 0.6, 0.8], 179.999, 1000)]}
     created = {"typical": "2026-11-17T09:30:00Z", "min": "1970-01-01T00:00:00Z",
                "max": "9999-12-31T23:59:59.999999999Z"}
+    # The nails of every anchored run: ten boundary nails on the points of the heart outline, the frame the anchored
+    # String takes (ANCHORED_FRAME), so that each nail lies on the frame the result names (validator nail.outside_frame).
+    _, heart_w, heart_h, _ = spec2d["outline-heart"]
+    heart_points = stored_heart(heart_w, heart_h)["polyline"]
+    anchored_nails = [OrderedDict([("id", k), ("x", heart_points[k * len(heart_points) // 10][0]),
+                                   ("y", heart_points[k * len(heart_points) // 10][1]), ("diameter", 2),
+                                   ("kind", "boundary")]) for k in range(10)]
     for case in result_cases:
         three = case.startswith("view-")
         anchored = case in RESULT_ANCHORED
@@ -1314,8 +1321,9 @@ def build_model():
             if case in ("typical", "max"):
                 st["size"] = len(canon(settings))
             doc["settings"] = st
-        # an anchored run writes the typical 2D nails in results/<rid>/nails.json. Its sequence names some of them.
-        nails = OrderedDict([("nails", layouts_by_case["typical"]["nails"]["nails"])]) if anchored else None
+        # an anchored run writes its nails in results/<rid>/nails.json, on the outline of its frame (the heart). Its
+        # sequence names some of them.
+        nails = OrderedDict([("nails", anchored_nails)]) if anchored else None
         m.results.append(dict(case=case, id=rid[case], doc=doc, seq=sequence_bin(seq, levels, case in ("typical", "min", "max")),
                               thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
                               settings=settings, nails=nails))
