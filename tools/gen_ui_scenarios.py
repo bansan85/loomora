@@ -135,6 +135,8 @@ NAILS_CIRCLE_NAILS = 6
 NAILS_CIRCLE_RADIUS_MM = 12
 NAILS_MIN_DISTANCE_MM = 5               # the layout settings of compute.json, the same for both nailing areas
 NAILS_NAIL_DIAMETER_MM = 2
+NAILS_RECT_AREA_MM = (20 + 2 * NAILS_NAIL_DIAMETER_MM, 10 + 2 * NAILS_NAIL_DIAMETER_MM)  # Nailing area 1: nails' extent plus a margin
+NAILS_CIRCLE_AREA_MM = 2 * NAILS_CIRCLE_RADIUS_MM + 2 * NAILS_NAIL_DIAMETER_MM            # Nailing area 2: the circle plus a margin
 NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
 NAILS_IMAGE_PX = 32                   # both images are squares of this size: a grey gradient, and a black centred square (Shapes)
@@ -1144,6 +1146,15 @@ def with_compute(rec):
     return rec
 
 
+def nails_layout_settings():
+    """The compute.json layouts of the nails project: the settings of both layouts and the nailing area each one stores (the
+    shape the application saves with a fixed nail set), so that a nail plan can be drawn for it."""
+    setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
+    rect = OrderedDict([("shape", "rectangle"), ("width_mm", NAILS_RECT_AREA_MM[0]), ("height_mm", NAILS_RECT_AREA_MM[1])])
+    circle = OrderedDict([("shape", "circle"), ("width_mm", NAILS_CIRCLE_AREA_MM), ("height_mm", NAILS_CIRCLE_AREA_MM)])
+    return OrderedDict([("1", OrderedDict(setting, shape=rect)), ("2", OrderedDict(setting, shape=circle))])
+
+
 def nails_project_bytes():
     """nails/nails-project.loomora, the project of the scenarios of spec 014: the support NAILS_SUPPORT_A (frame 1, a square of
     NAILS_SUPPORT_MM mm) with the fixed nail sets NAILS_NAILING_AREA_RECT (layout 1, 4 nails) and NAILS_NAILING_AREA_CIRCLE
@@ -1171,12 +1182,11 @@ def nails_project_bytes():
                               ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
                               ("exclusions", []), ("surface", "plane")])),
     ]
-    setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
     images = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
                          for k, t in sorted(NAILS_IMAGE_TYPES.items()))
     images["2"]["anchored"] = NAILS_ANCHORED
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
-                        ("layouts", OrderedDict([("1", setting), ("2", setting)])), ("images", images)])
+                        ("layouts", nails_layout_settings()), ("images", images)])
     jobs["strings"] = OrderedDict((str(k), with_compute(string_record(name, frame, layout, image)))
                                   for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1))
     jobs["next_string_id"] = len(NAILS_STRINGS) + 1   # greater than every key of strings (contracts/compute-json.md, 1.1)
@@ -1227,8 +1237,7 @@ def check_nails_project(data):
         if [s["id"] for s in j("spools.json")["spools"]] != [NAILS_SPOOL["id"]]:
             raise Fail("%s: the spools are not the one spool %r" % (label, NAILS_SPOOL["id"]))
         jobs = j("compute.json")
-        setting = {"min_distance_mm": NAILS_MIN_DISTANCE_MM, "nail_diameter_mm": NAILS_NAIL_DIAMETER_MM}
-        if jobs["layouts"] != {"1": setting, "2": setting}:
+        if jobs["layouts"] != nails_layout_settings():
             raise Fail("%s: the layout settings of compute.json are %r" % (label, jobs["layouts"]))
         if "compositions" in jobs or "next_composition_id" in jobs:
             raise Fail("%s: compute.json still holds compositions" % label)
