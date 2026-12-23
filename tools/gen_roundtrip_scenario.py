@@ -57,10 +57,11 @@ def file_id(item_id):
 # The steps that open the matrix project and read its title. The matrix holds two warnings, so the report popup opens and is
 # closed here: an open popup refuses the next dialog, a dependents question of a later save.
 def open_matrix():
+    # The report of the matrix (its two warnings) is checked and closed by the report check that follows the Open
+    # (gen_ui_scenarios.with_report_checks, KNOWN_WARNINGS), so nothing closes it here.
     return [{"pick": MATRIX},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": OPEN_MS},
-            {"invoke": "project.close-report-button", "timeout_ms": OPEN_MS}]
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": OPEN_MS}]
 
 
 def save_and_restart():
