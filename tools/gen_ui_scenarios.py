@@ -1131,6 +1131,16 @@ def string_record(name, frame, layout, image):
     return rec
 
 
+def with_compute(rec):
+    """A String record with the compute object the format requires (compute_path members of check_compute_path, jobs.cpp), the
+    values the page writes by default: no per-fill or per-algorithm object, as the page does for the chosen pattern."""
+    rec["compute"] = OrderedDict([("mode", "photo"), ("algorithm", "greedy"), ("fill_pattern", "none"),
+                                  ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
+                                  ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
+                                  ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
+    return rec
+
+
 def nails_project_bytes():
     """nails/nails-project.loomora, the project of the scenarios of spec 014: the support NAILS_SUPPORT_A (frame 1, a square of
     NAILS_SUPPORT_MM mm) with the fixed nail sets NAILS_NAILING_AREA_RECT (layout 1, 4 nails) and NAILS_NAILING_AREA_CIRCLE
@@ -1164,7 +1174,7 @@ def nails_project_bytes():
     images["2"]["anchored"] = NAILS_ANCHORED
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
                         ("layouts", OrderedDict([("1", setting), ("2", setting)])), ("images", images)])
-    jobs["strings"] = OrderedDict((str(k), string_record(name, frame, layout, image))
+    jobs["strings"] = OrderedDict((str(k), with_compute(string_record(name, frame, layout, image)))
                                   for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1))
     jobs["next_string_id"] = len(NAILS_STRINGS) + 1   # greater than every key of strings (contracts/compute-json.md, 1.1)
     entries = gfm.assemble(model, "typical", jobs)
