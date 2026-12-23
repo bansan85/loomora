@@ -120,43 +120,44 @@ public sealed partial class SupportsPage
     // The shape tokens of the Nailing area dropdown, in the order of the support picker (CSV coordinates last, disabled).
     internal static IReadOnlyList<string> NailingAreaKeys => FixedNailsSession.NailingAreaShapes;
 
-    // The Fixed nails sub-tab opens on the support as saved. A support that is new or has changes is saved first, as the editor
-    // saves it when it is left. When it cannot be saved, the editor stays on Shape with the reason (spec FR-004). A new support
-    // that is saved continues the first-run flow when the editor closes (CloseEditorToList).
+    // The Fixed nails sub-tab opens on the support as saved (SaveShapeAsync). When the support cannot be saved, the editor stays on Shape.
     private async Task OpenFixedNailsAsync()
     {
-        if (HasChanges())
-        {
-            bool adding = _editing == null;
-            int countBefore = _supports.Count;
-            string? fieldProblem = FieldProblem();
-            string? refusal = EditorLeave.RefusalOf(true, fieldProblem, ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
-            if (refusal != null)
-            {
-                ShowProblem(fieldProblem);
-                Notice.Error("Opening Fixed nails", refusal, "The project is unchanged.",
-                             "Correct the value, or wait for the operation to end, then select the tab again.");
-                ShowTab(SupportTab.Shape);
-                return;
-            }
-            uint? id = await SaveChangesAsync();
-            if (id == null)
-            {
-                ShowTab(SupportTab.Shape);
-                return;
-            }
-            Reload();
-            ReopenEditor(id.Value);
-            if (adding && _editing != null)
-                _firstRunCount = countBefore;
-        }
-        if (_editing == null)
+        if (!await SaveShapeAsync("Opening Fixed nails") || _editing == null)
         {
             ShowTab(SupportTab.Shape);
             return;
         }
         ShowTab(SupportTab.FixedNails);
         RefreshFixedNails();
+    }
+
+    // Saves the support when it has changes, as the editor saves it when it is left. A support that cannot be saved keeps the editor
+    // and its input, and the reason is shown under the operation (spec FR-004). A new support that is saved continues the first-run
+    // flow when the editor closes (CloseEditorToList). True when the support is saved, or has no change to save.
+    private async Task<bool> SaveShapeAsync(string operation)
+    {
+        if (!HasChanges())
+            return true;
+        bool adding = _editing == null;
+        int countBefore = _supports.Count;
+        string? fieldProblem = FieldProblem();
+        string? refusal = EditorLeave.RefusalOf(true, fieldProblem, ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
+        if (refusal != null)
+        {
+            ShowProblem(fieldProblem);
+            Notice.Error(operation, refusal, "The project is unchanged.",
+                         "Correct the value, or wait for the operation to end, then select the tab again.");
+            return false;
+        }
+        uint? id = await SaveChangesAsync();
+        if (id == null)
+            return false;
+        Reload();
+        ReopenEditor(id.Value);
+        if (adding && _editing != null)
+            _firstRunCount = countBefore;
+        return true;
     }
 
     // Saves the support with the busy flag set, so that another operation waits for it. Returns the saved support, or null.
