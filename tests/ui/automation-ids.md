@@ -274,7 +274,7 @@ The fixed nail sets of the support, with the controls that create and generate o
 | Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
 | Buttons | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Button | Rename, Delete (Delete runs the dependents dialog) |
 | TextBlock | `supports.fixed-used-by-text` | Text | The Strings that use the stored set |
-| TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, shown beside the control that caused it |
+| TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, under the actions of the rail |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |
 
 ## Spools (`spools.`)

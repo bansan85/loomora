@@ -477,18 +477,11 @@
 
                         <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support. A stored set is read
                              only, with its note and Rename and Delete. -->
-                        <Grid x:Name="FixedHost" Grid.Row="1" Visibility="Collapsed" RowSpacing="12"
+                        <!-- The rail starts at the same distance under the sub-tabs as the rail of Shape: its first control is the first
+                             child of the rail, as there. -->
+                        <Grid x:Name="FixedHost" Grid.Row="1" Visibility="Collapsed"
                               AutomationProperties.AutomationId="supports.fixed-nails-panel">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-
-                            <TextBlock x:Name="FixedRefusalText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                       AutomationProperties.LiveSetting="Assertive"
-                                       AutomationProperties.AutomationId="supports.fixed-refusal-text" />
-
-                            <ScrollViewer x:Name="FixedRailScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                            <ScrollViewer x:Name="FixedRailScroll" VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
                                     <TextBlock Text="Fixed nail sets" Style="{ThemeResource SubtitleTextBlockStyle}"
@@ -598,6 +591,11 @@
                                                     AutomationProperties.AutomationId="supports.fixed-delete-button" />
                                         </Grid>
                                     </StackPanel>
+
+                                    <!-- The reason of a refused value, a refused Generate, Rename or Delete, under the actions. -->
+                                    <TextBlock x:Name="FixedRefusalText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               AutomationProperties.LiveSetting="Assertive"
+                                               AutomationProperties.AutomationId="supports.fixed-refusal-text" />
                                 </StackPanel>
                             </ScrollViewer>
                         </Grid>
