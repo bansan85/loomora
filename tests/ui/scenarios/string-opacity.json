@@ -1,0 +1,41 @@
+{
+  "name": "string-opacity",
+  "description": "String tab spool opacity (spec 006, spec 014 FR-024): the opacity of a spool is edited on the Parameters sub-tab of the String (string.opacity-number, from 0.001 to 1). A valid value is saved in that spool at once, after the dependents dialog when a result uses the spool. A value of 0.0005 is refused with its message, and the spool keeps 0.5.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): three spools Spool 1, Spool 2 and Spool 3, one result Portrait on circle that uses Spool 1, and the String Test that uses Spool 1.",
+    "the opacity field shows the opacity of the first spool of the String, the spool of the String, and is shown only while a spool is chosen.",
+    "a changed opacity is a change that the result Portrait on circle depends on: the write asks through the dependents dialog (dependents.results-list), and the step confirms it.",
+    "a refused value is not written: the page's problem text (string.problem-text) shows its message after the next save of the page, the Run sub-tab, when the result name is set."
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Test"},
+    {"go": "string.tab-parameters"},
+    {"set": "string.opacity-number", "value": 0.5},
+    {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+    {"invoke": "dependents.confirm-button"},
+    {"go": "shell.nav-spools"},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Test"},
+    {"go": "string.tab-parameters"},
+    {"expect": "string.opacity-number", "value": 0.5, "timeout_ms": 10000},
+    {"set": "string.opacity-number", "value": 0.0005},
+    {"go": "string.tab-run"},
+    {"set": "string.result-name-box", "value": "Opacity test"},
+    {"go": "string.tab-parameters"},
+    {"expect": "string.problem-text", "contains": "Opacity: must be from 0.001 to 1.", "timeout_ms": 10000},
+    {"expect": "string.opacity-number", "value": 0.0005, "timeout_ms": 10000},
+    {"go": "shell.nav-spools"},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Test"},
+    {"go": "string.tab-parameters"},
+    {"expect": "string.opacity-number", "value": 0.5, "timeout_ms": 10000}
+  ]
+}

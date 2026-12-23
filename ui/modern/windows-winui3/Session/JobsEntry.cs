@@ -1,18 +1,16 @@
-// The compute parameters of the project (ADR 0025, amended by ADR 0026 and ADR 0029): the entry compute.json.
+// The compute parameters of the project (ADR 0025, amended by ADR 0026, ADR 0029 and spec 014): the entry compute.json.
 // It is read through the session (ProjectSession.ReadEntry: the entry the editor holds, else the one of the saved
 // file) and written the one way every page writes it: the whole text is checked and normalised against the items of
 // the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetComputeAsync,
-// loomora_editor_set_compute), so that the Images, Nail layouts, Spools, Network and Compute pages all start
-// from what the others stored. A member this class does not edit is kept as it is. This file handles
-// compute_path (the Compute path page), network.mode (the Network page), the compositions of spec 007 (compute.json
-// compositions) and the fill of each composition (compositions.<id>.fill, spec 011 section H). The composition member
-// of compute_path copies the frame, layout and image of the composition.
-// Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, 0026-compute-parameters-amendment.md and
-// 0028-compute-parameters-stored.md, tasks.md T065, T086, T087; docs/implementation/specs/007-job-composition/data-model.md and
-// contracts/compute-json.md.
+// loomora_editor_set_compute). A member this class does not edit is kept as it is. This file handles the Strings
+// (strings.<id>: the path parameters, the support, the image, the spools and the placement of the image), the geometry,
+// the adjustments and the anchored rules of each image (images.<id>), the network mode (network.mode, the Network page)
+// and the fill records of the nail placements.
+// Source: docs/implementation/specs/014-string-tab/data-model.md and docs/implementation/specs/014-string-tab/contracts/compute-json.md, c-api.md sections 3 and 7.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -22,72 +20,83 @@ using Loomora.WinUI.Services;
 
 namespace Loomora.WinUI.Session;
 
-// The object of the hatching fill pattern of compute_path (ADR 0028, point 2): written only for "hatching".
+// The object of the hatching fill pattern of a String's compute object (ADR 0028, point 2): written only for "hatching".
 internal sealed record HatchingParams(double AngleDeg, double StepMm);
 
-// The object of the polygonal_patterns fill pattern of compute_path: written only for "polygonal_patterns".
+// The object of the polygonal_patterns fill pattern of a String's compute object: written only for "polygonal_patterns".
 internal sealed record PolygonalParams(string Shape, double CellSizeMm);
 
-// The object of the least_squares algorithm of compute_path: written only for "least_squares".
+// The object of the least_squares algorithm of a String's compute object: written only for "least_squares".
 internal sealed record LeastSquaresParams(double RegularisationLambda, bool NonNegative);
 
-// The object of the metaheuristic algorithm of compute_path: written only for "metaheuristic".
+// The object of the metaheuristic algorithm of a String's compute object: written only for "metaheuristic".
 internal sealed record MetaheuristicParams(string Variant, int Iterations);
 
-// The members of compute_path (ADR 0026, point 1; ADR 0028, points 2 and 3). `nail_count` is not one of them: the
-// number of nails is the chosen layout's. StartNail is null for the first nail of the layout chosen on the page. Frame,
-// Layout and Image are null when nothing is chosen; Spools is null when the file holds none (the page then chooses the
-// first spool) and empty when none is chosen; ResultName is null when the name is empty (absent in the file).
+// The members of the compute object of a String (ADR 0026, point 1, ADR 0028, points 2 and 3, spec 014, research R5). `nail_count`
+// is not one of them: the number of nails is the layout's or the anchored rules'. StartNail is null for the first nail of the
+// layout (or the first anchored nail).
 internal sealed record ComputePathParams(
     string Mode, string Algorithm, string FillPattern, double MaxLengthM, double ErrorThresholdPct, uint? StartNail,
-    int LineCount, string Resolution, string Engine,
-    string Strategy, uint? Frame, uint? Layout, uint? Image, uint[]? Spools, string? ResultName,
+    int LineCount, string Resolution, string Engine, string Strategy,
     HatchingParams Hatching, PolygonalParams Polygonal, LeastSquaresParams LeastSquares,
     MetaheuristicParams Metaheuristic, uint Seed, bool CompareStrategies)
 {
-    // The values of a project that never saved the Compute path page (the defaults of the page, ADR 0028).
+    // The values of a String that holds none of them (the defaults of the page, ADR 0028).
     public static ComputePathParams Default { get; } = new ComputePathParams(
         JobsEntry.ModePhoto, JobsEntry.Greedy, JobsEntry.NoFillPattern, 300, 1, null, 3000,
         JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential,
-        null, null, null, null, null,
         new HatchingParams(45, 5), new PolygonalParams(JobsEntry.SquaresShape, 10),
         new LeastSquaresParams(0.1, false), new MetaheuristicParams(JobsEntry.GeneticVariant, 10000),
         42, false);
 }
 
-// A point: the offset of a layout in millimetres (LayoutInfo.Offset, origin at the centre of the support), or the pan
-// of a composition as fractions of the image (data-model.md, compute-json.md).
-internal sealed record CompositionPoint(double X, double Y);
+// A point of a String's placement: the pan, as fractions of the image (data-model.md, research R6).
+internal sealed record PlacementPoint(double X, double Y);
 
-// The crop of a composition: left and top from 0 to 1, width and height above 0, as fractions of the image
-// after rotation.
-internal sealed record CompositionCrop(double Left, double Top, double Width, double Height);
+// The crop of a String's placement: left and top from 0 to 1, width and height above 0, as fractions of the image after the turn.
+internal sealed record PlacementCrop(double Left, double Top, double Width, double Height);
 
-// The geometry of a composition: the turn, the mirrors, the zoom, the pan and the crop (ADR 0025 and spec 007 D3).
-internal sealed record CompositionGeometry(
-    double Rotation, bool FlipHorizontal, bool FlipVertical, double Zoom, CompositionPoint Pan, CompositionCrop Crop);
+// The placement of a String on its image (strings.<id>.placement): the zoom in percent (5 to 2000), the pan and the crop.
+internal sealed record StringPlacement(double ZoomPercent, PlacementPoint Pan, PlacementCrop Crop);
 
-// The adjustments of a composition, with the keys and ranges of images.<id>.adjustments (ADR 0025). Threshold is null
-// while its step is off. InvertMode is "auto" or "manual".
-internal sealed record CompositionAdjustments(
-    double Brightness, double Contrast, double Gamma, double Blur, int? Threshold, bool Grayscale, bool Invert,
-    string InvertMode);
+// The geometry of an image (images.<id>.geometry): the turn in degrees and the two mirrors. The turn is stored in [0, 360).
+internal sealed record ImageGeometry(double RotationDeg, bool FlipHorizontal, bool FlipVertical);
 
-// A composition of the project (compute.json compositions.<id>, spec 007). Id is null for a composition not saved
-// yet: the project gives it the next identifier. Frame, Layout and Image name items of the project.
-internal sealed record CompositionParams(
-    uint? Id, string Name, uint Frame, uint Layout, uint Image, CompositionGeometry Geometry,
-    CompositionAdjustments Adjustments)
+// The adjustments of an image (images.<id>.adjustments, ADR 0025), with the keys and ranges of the core. Threshold is null while
+// its step is off. InvertMode is "auto" or "manual".
+internal sealed record ImageAdjustments(
+    double Brightness, double Contrast, double Gamma, double Blur, int? Threshold, bool Grayscale, bool Invert, string InvertMode);
+
+// The anchored rules of an image (images.<id>.anchored, spec 014 data-model.md): the fill, whose Count is the maximum number of
+// nails, and the minimum distance and the diameter of the nails.
+internal sealed record AnchoredRules(ComputeNailsParams Fill, double MinDistanceMm, double NailDiameterMm);
+
+// The nail source of a frame (spec 014, contracts/c-api.md section 3): Fixed when it has fixed nails, and BlockedBy the Strings that
+// use it with an image that has anchored rules.
+internal sealed record FrameSource(bool Fixed, IReadOnlyList<(uint Id, string Name)> BlockedBy);
+
+// The nail source of an image: Anchored when it has anchored rules, and BlockedBy the Strings that use it on a frame with fixed nails.
+internal sealed record ImageSource(bool Anchored, IReadOnlyList<(uint Id, string Name)> BlockedBy);
+
+// The nail sources of the frames and the images of the project, by identifier.
+internal sealed record NailSources(IReadOnlyDictionary<uint, FrameSource> Frames, IReadOnlyDictionary<uint, ImageSource> Images);
+
+// A String of the project (compute.json strings.<id>, spec 014). Id is 0 for a String not saved yet: the project gives it the next
+// identifier. Frame, Layout and Image name items of the project. Layout is null when the String has no fixed nails. ResultName is
+// empty when the name is absent in the file.
+internal sealed record StringParams(
+    uint Id, string Name, uint Frame, uint? Layout, uint Image, StringPlacement Placement, IReadOnlyList<uint> Spools,
+    ComputePathParams Compute, string ResultName)
 {
-    // The combo items of the pages show the name of a composition (the other items of the pages do too).
+    // The combo items of the pages show the name of a String (the other items of the pages do too).
     public override string ToString() => Name;
 }
 
-// The parameters of one nails placement: the fill of a composition (compositions.<id>.fill, spec 011 section H) and the
-// support, layout and image it runs on. Frame, Layout and Image come from the composition, and ComputedName names the
-// computed nails of a run. Image is null when the project has no image. BlackWhiteThreshold is null when the fill holds
-// none (the page then computes the automatic threshold). Motif is the object of a motif fill (spec 010), null for the
-// other placements. Seed is 16 lowercase hexadecimal digits (ADR 0033), null while the run has none.
+// The parameters of one nails placement (spec 011, section H, spec 014): the fill of the anchored rules of an image, or of a
+// fixed nail set. Frame, Layout and Image name its items, and ComputedName names the computed nails of a run. Image is null when
+// the project has no image. BlackWhiteThreshold is null when the fill holds none (the page then computes the automatic threshold).
+// Motif is the object of a motif fill (spec 010), null for the other placements. Seed is 16 lowercase hexadecimal digits (ADR 0033),
+// null while the run has none.
 internal sealed record ComputeNailsParams(
     uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
     int? BlackWhiteThreshold, string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm, bool Contours,
@@ -107,28 +116,39 @@ internal static class JobsEntry
     // The network mode: "local" is the only one the project accepts (network.mode, ADR 0025).
     internal const string LocalNetwork = "local";
 
-    // compute_path.mode: the drawing mode (ADR 0026 and the owner's decision of 2026-11-24).
+    // The drawing mode of a String (ADR 0026 and the owner's decision of 2026-11-24).
     internal const string ModePhoto = "photo";
     internal const string ModeVector = "vector";
-    // compute_path.algorithm.
+    // The algorithm of a String.
     internal const string Greedy = "greedy";
     internal const string LeastSquares = "least_squares";
     internal const string Metaheuristic = "metaheuristic";
-    // compute_path.fill_pattern; "none" is the value for a photograph.
+    // The fill pattern of a String. "none" is the value for a photograph.
     internal const string NoFillPattern = "none";
     internal const string HatchingPattern = "hatching";
     internal const string PolygonalPattern = "polygonal_patterns";
-    // The defaults of compute_path.polygonal_patterns.shape and compute_path.metaheuristic.variant (ADR 0028).
+    // The defaults of the polygonal shape and of the metaheuristic variant (ADR 0028).
     internal const string SquaresShape = "squares";
     internal const string GeneticVariant = "genetic_algorithm";
     internal const string StandardResolution = "standard";
     internal const string AutoEngine = "auto";
-    // The fill placements (compositions.<id>.fill.placement).
+    // The fill placements (anchored rules and fixed nail sets).
     internal const string PlacementOutline = "outline";
     internal const string PlacementEdge = "edge";
     internal const string PlacementDensity = "density";
     internal const string PlacementMesh = "mesh";
     internal const string PlacementMotif = "motif";
+    // The anchored placements, in the order of the Anchored nails fill list. Each one names the object of its placement too.
+    private static readonly string[] AnchoredPlacements = { PlacementEdge, PlacementDensity, PlacementMesh, PlacementMotif };
+
+    // The warning of the core when a type change resets an anchored fill (contracts/c-api.md section 7.2).
+    private const string FillReset = "jobs.fill_reset";
+    private const string NoTypeReason = "Choose the image type first.";
+    private const string EmptyEntry = "{\"version\":1}";
+    private const string Unchanged = "The project is unchanged.";
+    // The capacity of the reason text of loomora_fill_check (NUL-terminated).
+    private const int ReasonCapacity = 512;
+
     // The kind token of a nail in the layout form, from the kind of a loomora_nail: 1 boundary, 2 exclusion boundary, 3 interior.
     private static string NailKindName(uint kind) => kind switch
     {
@@ -138,66 +158,185 @@ internal static class JobsEntry
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The nail kind is not 1, 2 or 3."),
     };
 
-    private const string Unchanged = "The project is unchanged.";
-
     // One change of the entry at a time: a change reads the entry, awaits the editor and the check, then stores.
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
 
-    // ---- compute_path ----
+    // ---- Strings (spec 014) ----
 
-    // The parameters of the compute path as the project holds them (the defaults for a member it does not hold or
-    // cannot read); Stored tells whether the project holds a compute_path object at all.
-    public static (ComputePathParams Params, bool Stored) ComputePath(ProjectSession session)
+    // The Strings of the project, in the order of the file. An entry that cannot be read is left out.
+    public static IReadOnlyList<StringParams> Strings(ProjectSession session) =>
+        ReadRoot(session) is JsonObject root ? ReadStrings(root) : Array.Empty<StringParams>();
+
+    // Whether the stored String `id` holds the compute member `member` (strings.<id>.compute.<member>). A member it lacks reads as
+    // the page's fallback in Strings, so the page asks the core for its default instead (StringDefaultsOf).
+    public static bool HoldsComputeMember(ProjectSession session, uint id, string member) =>
+        ReadRoot(session) is JsonObject root && root["strings"] is JsonObject strings
+        && strings[id.ToString(CultureInfo.InvariantCulture)] is JsonObject item
+        && Child(item, "compute")[member] is not null;
+
+    // The Strings of compute.json (strings.<id>). An entry that cannot be read is left out.
+    internal static IReadOnlyList<StringParams> ReadStrings(JsonObject root)
     {
-        if (ReadRoot(session)?["compute_path"] is not JsonObject path)
-            return (ComputePathParams.Default, false);
-        return (FromObject(path), true);
+        var list = new List<StringParams>();
+        if (root["strings"] is not JsonObject strings)
+            return list;
+        foreach (KeyValuePair<string, JsonNode?> entry in strings)
+        {
+            if (uint.TryParse(entry.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
+                entry.Value is JsonObject item && ReadString(id, item) is StringParams read)
+                list.Add(read);
+        }
+        return list;
     }
 
-    // Whether the compute_path object of the project holds the member. A member it does not hold takes the default of the
-    // page (ADR 0028, point 4).
-    public static bool ComputePathHolds(ProjectSession session, string member) =>
-        ReadRoot(session)?["compute_path"] is JsonObject path && path.ContainsKey(member);
-
-    // The compute_path object of the project as JSON text: the request of loomora_path_job_create and of
-    // loomora_path_validate (data-model "Request"; the members the backend does not read are ignored). Null when the
-    // project holds no compute_path object.
-    public static string? RequestJson(ProjectSession session) => ReadRoot(session)?["compute_path"]?.ToJsonString();
-
-    // The request of the parameters the page holds, not saved (spec 006 T063): the members Save would write, for
-    // loomora_path_validate. The project is not changed.
-    public static string RequestFor(ComputePathParams p)
+    // Sets strings.<id> of compute.json from `s`. The members of the String object that this class does not know are kept.
+    internal static void SetString(JsonObject root, StringParams s)
     {
-        var path = new JsonObject();
-        Fill(path, p);
-        return path.ToJsonString();
+        if (root["strings"] is not JsonObject strings)
+        {
+            strings = new JsonObject();
+            root["strings"] = strings;
+        }
+        string key = Key(s.Id);
+        if (strings[key] is not JsonObject entry)
+        {
+            entry = new JsonObject();
+            strings[key] = entry;
+        }
+        WriteString(entry, s);
     }
 
-    // The members of a compute_path object, and the defaults for the members it does not hold. A project saved before
-    // ADR 0026 holds the algorithm in `mode`: it is read as the algorithm, with the drawing mode "photo".
-    private static ComputePathParams FromObject(JsonObject path)
+    // Saves a String: strings.<id> takes the members of `s`. A new String (Id 0) takes next_string_id, which then moves past it and
+    // never decreases. The backend checks the whole text: a refusal, such as a duplicate name, passes through with its field.
+    // Returns the identifier saved, or null when nothing was saved.
+    public static async Task<(SessionResult Result, string? Problem, uint? Id)> SaveStringAsync(ProjectSession session, StringParams s)
+    {
+        ulong next = Unsigned(ReadRoot(session) ?? new JsonObject(), "next_string_id") ?? 1;
+        if (s.Id == 0 && next > uint.MaxValue)
+        {
+            string exhausted = "next_string_id: no String identifier is left.";
+            return (SessionResult.Fail(Native.ErrInvalidItem, exhausted, Unchanged), exhausted, null);
+        }
+        uint id = s.Id == 0 ? (uint)next : s.Id;
+        (SessionResult result, string? problem) = await UpdateAsync(session, root =>
+        {
+            SetString(root, s with { Id = id });
+            if (s.Layout is uint layout)
+                EnsureLayoutParameters(root, layout);
+            ulong after = Unsigned(root, "next_string_id") ?? 1;
+            root["next_string_id"] = JsonValue.Create(Math.Max(after, (ulong)id + 1));
+        });
+        // The recent list shows the thumbnail of the project: it is brought up to date with the String saved.
+        if (result.Succeeded)
+            session.RefreshRecentThumbnail();
+        return (result, problem, result.Succeeded ? (uint?)id : null);
+    }
+
+    // Renames a String: strings.<id>.name takes `name`. The backend refuses an empty name and a name another String has.
+    public static Task<(SessionResult Result, string? Problem)> RenameStringAsync(ProjectSession session, uint id, string name) =>
+        UpdateStringAsync(session, id, entry => entry["name"] = name);
+
+    // Deletes a String. Its results stay. next_string_id keeps its value, so the identifier is never reused.
+    public static Task<(SessionResult Result, string? Problem)> DeleteStringAsync(ProjectSession session, uint id) =>
+        UpdateAsync(session, root =>
+        {
+            if (root["strings"] is JsonObject strings)
+                strings.Remove(Key(id));
+        });
+
+    // The path request of a String (contracts/c-api.md section 1): the String by its id, its spools and the members of its compute
+    // object. The frame, the layout and the image come from the String, so the request holds none of them.
+    public static string RequestFor(StringParams s)
+    {
+        var request = new JsonObject();
+        FillCompute(request, s);
+        request["string"] = s.Id;
+        request["spools"] = IdArray(s.Spools);
+        return request.ToJsonString();
+    }
+
+    // The default maximum length (metres) and number of lines of a String, from the core (loomora_jobs_string_defaults), for the
+    // members the String holds no value for. Both are null when there is no open editor or when the core cannot read the String.
+    public static unsafe (double? MaxLengthM, int? LineCount) StringDefaultsOf(ProjectSession session, StringParams s)
+    {
+        if (!session.HasEditor)
+            return (null, null);
+        var entry = new JsonObject();
+        WriteString(entry, s);
+        string json = entry.ToJsonString();
+        string? text = PathComputationSession.ReadText((buffer, capacity) =>
+            Native.JobsStringDefaults(json, session.EditorHandle, buffer, capacity));
+        if (text == null || JsonNode.Parse(text) is not JsonObject defaults)
+            return (null, null);
+        return (Number(defaults, "max_length_m"), (int?)Number(defaults, "line_count"));
+    }
+
+    // Writes the members of a String into its object: name, frame, layout (only when it has one), image, placement, spools and the
+    // compute object. The members of the object this class does not know are kept.
+    private static void WriteString(JsonObject entry, StringParams s)
+    {
+        entry["name"] = s.Name;
+        entry["frame"] = s.Frame;
+        SetOrRemove(entry, "layout", s.Layout is uint layout ? JsonValue.Create(layout) : null);
+        entry["image"] = s.Image;
+        entry["placement"] = PlacementObject(s.Placement);
+        entry["spools"] = IdArray(s.Spools);
+        JsonObject compute = entry["compute"] as JsonObject ?? new JsonObject();
+        FillCompute(compute, s);
+        entry["compute"] = compute;
+    }
+
+    // The String object of a placement: the zoom, and the pan and the crop as fractions of the image.
+    private static JsonObject PlacementObject(StringPlacement placement) => new JsonObject
+    {
+        ["zoom"] = placement.ZoomPercent,
+        ["pan"] = new JsonObject { ["x"] = placement.Pan.X, ["y"] = placement.Pan.Y },
+        ["crop"] = new JsonObject
+        {
+            ["left"] = placement.Crop.Left,
+            ["top"] = placement.Crop.Top,
+            ["width"] = placement.Crop.Width,
+            ["height"] = placement.Crop.Height,
+        },
+    };
+
+    // The String of strings.<id>, or null when its name, frame or image is missing.
+    private static StringParams? ReadString(uint id, JsonObject entry)
+    {
+        if (Token(entry, "name") is not string name || Id(entry, "frame") is not uint frame ||
+            Id(entry, "image") is not uint image)
+            return null;
+        JsonObject compute = Child(entry, "compute");
+        return new StringParams(id, name, frame, Id(entry, "layout"), image, ReadPlacement(Child(entry, "placement")),
+                                Ids(entry["spools"]) ?? Array.Empty<uint>(), ReadCompute(compute),
+                                Token(compute, "result_name") ?? string.Empty);
+    }
+
+    private static StringPlacement ReadPlacement(JsonObject placement) => new StringPlacement(
+        Number(placement, "zoom") ?? 100, ReadPoint(Child(placement, "pan")), ReadCrop(Child(placement, "crop")));
+
+    private static PlacementPoint ReadPoint(JsonObject point) => new PlacementPoint(Number(point, "x") ?? 0, Number(point, "y") ?? 0);
+
+    private static PlacementCrop ReadCrop(JsonObject crop) => new PlacementCrop(
+        Number(crop, "left") ?? 0, Number(crop, "top") ?? 0, Number(crop, "width") ?? 1, Number(crop, "height") ?? 1);
+
+    // The members of a compute object, and the defaults for the members it does not hold.
+    private static ComputePathParams ReadCompute(JsonObject compute)
     {
         ComputePathParams defaults = ComputePathParams.Default;
-        string mode = Token(path, "mode") ?? defaults.Mode;
-        string? algorithm = Token(path, "algorithm");
-        if (algorithm == null && (mode == Greedy || mode == LeastSquares || mode == Metaheuristic))
-        {
-            algorithm = mode;
-            mode = ModePhoto;
-        }
-        uint? start = path["start_nail"] is JsonValue value && value.TryGetValue(out uint nail) ? nail : null;
-        JsonObject hatching = Child(path, "hatching");
-        JsonObject polygonal = Child(path, "polygonal_patterns");
-        JsonObject leastSquares = Child(path, "least_squares");
-        JsonObject metaheuristic = Child(path, "metaheuristic");
+        uint? start = compute["start_nail"] is JsonValue value && value.TryGetValue(out uint nail) ? nail : null;
+        JsonObject hatching = Child(compute, "hatching");
+        JsonObject polygonal = Child(compute, "polygonal_patterns");
+        JsonObject leastSquares = Child(compute, "least_squares");
+        JsonObject metaheuristic = Child(compute, "metaheuristic");
         return new ComputePathParams(
-            mode, algorithm ?? defaults.Algorithm, Token(path, "fill_pattern") ?? defaults.FillPattern,
-            Number(path, "max_length_m") ?? defaults.MaxLengthM,
-            Number(path, "error_threshold_pct") ?? defaults.ErrorThresholdPct, start,
-            (int?)Number(path, "line_count") ?? defaults.LineCount,
-            Token(path, "resolution") ?? defaults.Resolution, Token(path, "engine") ?? defaults.Engine,
-            Token(path, "strategy") ?? defaults.Strategy,
-            Id(path, "frame"), Id(path, "layout"), Id(path, "image"), Ids(path["spools"]), Token(path, "result_name"),
+            Token(compute, "mode") ?? defaults.Mode, Token(compute, "algorithm") ?? defaults.Algorithm,
+            Token(compute, "fill_pattern") ?? defaults.FillPattern,
+            Number(compute, "max_length_m") ?? defaults.MaxLengthM,
+            Number(compute, "error_threshold_pct") ?? defaults.ErrorThresholdPct, start,
+            (int?)Number(compute, "line_count") ?? defaults.LineCount,
+            Token(compute, "resolution") ?? defaults.Resolution, Token(compute, "engine") ?? defaults.Engine,
+            Token(compute, "strategy") ?? defaults.Strategy,
             new HatchingParams(Number(hatching, "angle_deg") ?? defaults.Hatching.AngleDeg,
                                Number(hatching, "step_mm") ?? defaults.Hatching.StepMm),
             new PolygonalParams(Token(polygonal, "shape") ?? defaults.Polygonal.Shape,
@@ -207,79 +346,229 @@ internal static class JobsEntry
                 Flag(leastSquares, "non_negative") ?? defaults.LeastSquares.NonNegative),
             new MetaheuristicParams(Token(metaheuristic, "variant") ?? defaults.Metaheuristic.Variant,
                                     (int?)Number(metaheuristic, "iterations") ?? defaults.Metaheuristic.Iterations),
-            Id(path, "seed") ?? defaults.Seed, Flag(path, "compare_strategies") ?? defaults.CompareStrategies);
+            Id(compute, "seed") ?? defaults.Seed, Flag(compute, "compare_strategies") ?? defaults.CompareStrategies);
     }
 
-    // Saves every member of compute_path from `parameters`; the members of the object this class does not know are kept.
-    public static Task<(SessionResult Result, string? Problem)> SetComputePathAsync(ProjectSession session,
-                                                                                     ComputePathParams parameters) =>
-        UpdateAsync(session, root =>
+    // Sets the members of the compute object of a String: the parameters of `s.Compute` and result_name, removed when it is empty.
+    // The object of each fill pattern or algorithm that is not the chosen one is removed, so that what is stored is what is used
+    // (ADR 0028, points 2 and 3). The members this class does not know are kept.
+    private static void FillCompute(JsonObject compute, StringParams s)
+    {
+        ComputePathParams p = s.Compute;
+        compute["mode"] = p.Mode;
+        compute["algorithm"] = p.Algorithm;
+        compute["fill_pattern"] = p.FillPattern;
+        compute["max_length_m"] = p.MaxLengthM;
+        compute["error_threshold_pct"] = p.ErrorThresholdPct;
+        compute["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
+        compute["line_count"] = p.LineCount;
+        compute["resolution"] = p.Resolution;
+        compute["engine"] = p.Engine;
+        compute["strategy"] = p.Strategy;
+        compute["seed"] = p.Seed;
+        compute["compare_strategies"] = p.CompareStrategies;
+        SetOrRemove(compute, "result_name", string.IsNullOrEmpty(s.ResultName) ? null : JsonValue.Create(s.ResultName));
+        SetOrRemove(compute, HatchingPattern, p.FillPattern != HatchingPattern ? null : new JsonObject
         {
-            JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
-            Fill(path, parameters);
-            root["compute_path"] = path;
-            EnsureLayoutParameters(root, path);
+            ["angle_deg"] = p.Hatching.AngleDeg,
+            ["step_mm"] = p.Hatching.StepMm,
         });
-
-    // ---- fills of the compositions (spec 011, section H) ----
-
-    // The fill of a composition as the parameters of its run, with the frame, layout and image of the composition. Null
-    // when the composition holds no fill, or one that cannot be read.
-    public static ComputeNailsParams? CompositionFill(ProjectSession session, CompositionParams composition)
-    {
-        if (composition.Id is not uint id || ReadRoot(session)?["compositions"] is not JsonObject compositions ||
-            compositions[id.ToString(CultureInfo.InvariantCulture)] is not JsonObject entry ||
-            entry["fill"] is not JsonObject fill || Token(fill, "placement") is not string placement ||
-            Number(fill, "count") is not double count || Token(fill, "seed") is not string seed)
-            return null;
-        ComputeNailsParams defaults = ComputeNailsParams.Default;
-        JsonObject edge = Child(fill, "edge");
-        JsonObject density = Child(fill, "density");
-        JsonObject mesh = Child(fill, "mesh");
-        return defaults with
+        SetOrRemove(compute, PolygonalPattern, p.FillPattern != PolygonalPattern ? null : new JsonObject
         {
-            Frame = composition.Frame,
-            Layout = composition.Layout,
-            Image = composition.Image == 0 ? null : (uint?)composition.Image,
-            Placement = placement,
-            Count = (int)count,
-            Seed = seed,
-            Detector = Token(edge, "detector") ?? defaults.Detector,
-            LowThreshold = (int?)Number(edge, "low_threshold") ?? defaults.LowThreshold,
-            HighThreshold = (int?)Number(edge, "high_threshold") ?? defaults.HighThreshold,
-            BlackWhiteThreshold = (int?)Number(edge, "black_white_threshold"),
-            DensityMethod = Token(density, "method") ?? defaults.DensityMethod,
-            DensityPercent = Number(density, "percent") ?? defaults.DensityPercent,
-            MeshMethod = Token(mesh, "method") ?? defaults.MeshMethod,
-            GridSpacingMm = Number(mesh, "grid_spacing_mm") ?? defaults.GridSpacingMm,
-            Contours = Flag(mesh, "contours") ?? defaults.Contours,
-            Motif = fill["motif"] as JsonObject,
-        };
+            ["shape"] = p.Polygonal.Shape,
+            ["cell_size_mm"] = p.Polygonal.CellSizeMm,
+        });
+        SetOrRemove(compute, LeastSquares, p.Algorithm != LeastSquares ? null : new JsonObject
+        {
+            ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
+            ["non_negative"] = p.LeastSquares.NonNegative,
+        });
+        SetOrRemove(compute, Metaheuristic, p.Algorithm != Metaheuristic ? null : new JsonObject
+        {
+            ["variant"] = p.Metaheuristic.Variant,
+            ["iterations"] = p.Metaheuristic.Iterations,
+        });
     }
 
-    // Saves the fill of a composition (compositions.<id>.fill, FillObject). The composition must be in the project: a
-    // fill is never stored for a composition that is not.
-    public static async Task<(SessionResult Result, string? Problem)> SetCompositionFillAsync(ProjectSession session,
-                                                                                              uint composition,
-                                                                                              ComputeNailsParams fill)
+    // Gives the layout of a String its parameters in layouts.<id> when the entry has none: the backend takes the minimum step from
+    // there (loomora_path_validate). An entry that exists is kept as it is.
+    private static void EnsureLayoutParameters(JsonObject root, uint layout)
     {
-        string key = composition.ToString(CultureInfo.InvariantCulture);
+        JsonObject layouts = root["layouts"] as JsonObject ?? new JsonObject();
+        string key = Key(layout);
+        if (layouts[key] is JsonObject)
+            return;
+        layouts[key] = new JsonObject
+        {
+            ["min_distance_mm"] = LayoutStore.DefaultMinDistanceMm,
+            ["nail_diameter_mm"] = LayoutStore.DefaultNailDiameterMm,
+        };
+        root["layouts"] = layouts;
+    }
+
+    // Changes the String `id` with `change`. A String the project does not hold is refused.
+    private static async Task<(SessionResult Result, string? Problem)> UpdateStringAsync(ProjectSession session, uint id,
+                                                                                       Action<JsonObject> change)
+    {
+        string key = Key(id);
         bool found = false;
         (SessionResult result, string? problem) = await UpdateAsync(session, root =>
         {
-            if (root["compositions"] is JsonObject compositions && compositions[key] is JsonObject entry)
+            if (root["strings"] is JsonObject strings && strings[key] is JsonObject entry)
             {
-                entry["fill"] = FillObject(fill);
+                change(entry);
                 found = true;
             }
         });
         if (!found && result.Succeeded)
         {
-            string missing = "This composition is not in the project.";
+            string missing = "This String is not in the project.";
             return (SessionResult.Fail(Native.ErrNotFound, missing, Unchanged), missing);
         }
         return (result, problem);
     }
+
+    // The containment of a layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`
+    // (CompositionFitBackend.CheckAt). Synchronous, as the stage asks it on each move: it is refused while another operation
+    // runs, since a save reads the editor on a worker thread. The editor must exist (EnsureEditorAsync).
+    public static CompositionFitAnswer CheckOffset(ProjectSession session, uint frame, uint layout, (double X, double Y) stored,
+                                                   (double X, double Y) candidate)
+    {
+        if (session.IsBusy || session.State == SessionState.Saving)
+            return new CompositionFitAnswer(false, string.Empty, "Another operation is in progress.");
+        return CompositionFitBackend.CheckAt(session.EditorHandle, frame, layout, stored, candidate);
+    }
+
+    // ---- images (spec 014, data-model.md) ----
+
+    // The image type of an image (images.<id>.adjustments.type: "solid_shapes" or "photograph"), or null.
+    public static string? ImageType(ProjectSession session, uint image) =>
+        Token(Child(ImageRecordOf(session, image), "adjustments"), "type");
+
+    // The geometry of an image (images.<id>.geometry), or the defaults when the project holds none.
+    public static ImageGeometry ImageGeometryOf(ProjectSession session, uint image) =>
+        ReadGeometry(Child(ImageRecordOf(session, image), "geometry"));
+
+    // Saves the geometry of an image (images.<id>.geometry). The backend normalises the turn to [0, 360).
+    public static Task<(SessionResult Result, string? Problem)> SetImageGeometryAsync(ProjectSession session, uint image,
+                                                                                    ImageGeometry geometry) =>
+        UpdateAsync(session, root => ImageRecordOrNew(root, image)["geometry"] = new JsonObject
+        {
+            ["rotation"] = geometry.RotationDeg,
+            ["flip_horizontal"] = geometry.FlipHorizontal,
+            ["flip_vertical"] = geometry.FlipVertical,
+        });
+
+    // The adjustments of an image (images.<id>.adjustments), or the defaults when the project holds none.
+    public static ImageAdjustments ImageAdjustmentsOf(ProjectSession session, uint image) =>
+        ReadAdjustments(Child(ImageRecordOf(session, image), "adjustments"));
+
+    // Saves the adjustments of an image. The type and the mode of the image are kept.
+    public static Task<(SessionResult Result, string? Problem)> SetImageAdjustmentsAsync(ProjectSession session, uint image,
+                                                                                       ImageAdjustments adjustments) =>
+        UpdateAsync(session, root =>
+        {
+            JsonObject record = ImageRecordOrNew(root, image);
+            JsonObject members = record["adjustments"] as JsonObject ?? new JsonObject();
+            FillAdjustments(members, adjustments);
+            record["adjustments"] = members;
+        });
+
+    // The anchored rules of an image (images.<id>.anchored), or null when it has none.
+    public static AnchoredRules? AnchoredRulesOf(ProjectSession session, uint image) =>
+        ImageRecordOf(session, image)["anchored"] is JsonObject anchored ? ReadAnchored(anchored) : null;
+
+    // Saves the anchored rules of an image, or removes them with null. Removing the rules of an image the project does not hold
+    // changes nothing.
+    public static Task<(SessionResult Result, string? Problem)> SetAnchoredRulesAsync(ProjectSession session, uint image,
+                                                                                    AnchoredRules? rules) =>
+        UpdateAsync(session, root =>
+        {
+            if (rules != null)
+                ImageRecordOrNew(root, image)["anchored"] = AnchoredObject(rules);
+            else
+                ImageRecord(root, image)?.Remove("anchored");
+        });
+
+    // Sets the type of an image (images.<id>.adjustments.type, spec 014 FR-016). The core resets an anchored fill that the new type
+    // forbids to Edge, with the Edge defaults of the core. ResetFrom is the placement that fill had before the reset, or null when
+    // nothing was reset.
+    public static async Task<(SessionResult Result, string? Problem, string? ResetFrom)> SetImageTypeAsync(
+        ProjectSession session, uint image, string type)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            SessionResult ensured = await session.EnsureEditorAsync();
+            if (!ensured.Succeeded)
+                return (ensured, null, null);
+            string current = Text(session) ?? EmptyEntry;
+            (string? next, bool reset, string refusal) = ImageTypeText(current, image, type);
+            if (next == null)
+                return (SessionResult.Fail(Native.ErrInvalidItem, refusal, Unchanged), refusal, null);
+            JobsCheck check = await session.CheckJobsAsync(next);
+            if (!check.Succeeded || check.Normalised == null)
+                return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message, null);
+            if (Encoding.UTF8.GetString(check.Normalised) == current)
+                return (SessionResult.Ok(), null, null);
+            string? resetFrom = reset ? AnchoredPlacementOf(current, image) : null;
+            SessionResult stored = await session.SetComputeAsync(check.Normalised);
+            return (stored, null, stored.Succeeded ? resetFrom : null);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    // The anchored fills of an image type, in the order of the Anchored nails list: whether each one is allowed and the reason when
+    // it is not, from the core fill table. Without a type, every fill is refused.
+    public static IReadOnlyList<FillAvailability> AnchoredFillsFor(string? imageType)
+    {
+        var fills = new List<FillAvailability>();
+        foreach (string placement in AnchoredPlacements)
+        {
+            if (imageType == null)
+            {
+                fills.Add(new FillAvailability(placement, false, NoTypeReason, false));
+                continue;
+            }
+            (bool allowed, string reason) = FillAllowed(imageType, placement);
+            fills.Add(new FillAvailability(placement, allowed, reason, false));
+        }
+        return fills;
+    }
+
+    // The nail sources of the frames and images of the project (spec 014, FR-007, FR-014a, FR-020, contracts/c-api.md section 3), for the
+    // dropdowns and the fills. Empty when the editor is not open: no item is known then, and the backend checks the store anyway.
+    public static unsafe NailSources NailSourcesOf(ProjectSession session)
+    {
+        if (!session.HasEditor)
+            return EmptySources();
+        string json = Text(session) ?? EmptyEntry;
+        string? text = PathComputationSession.ReadText((buffer, capacity) =>
+            Native.JobsNailSources(json, session.EditorHandle, buffer, capacity));
+        return text == null ? EmptySources() : ParseNailSources(text);
+    }
+
+    // ---- network ----
+
+    // The network mode of the project ("local", the only one accepted), or null when the entry does not hold one yet.
+    public static string? NetworkMode(ProjectSession session) =>
+        ReadRoot(session)?["network"] is JsonObject network ? Token(network, "mode") : null;
+
+    // Saves the network mode in network.mode (only "local" is accepted, ADR 0025). The other members of network are kept.
+    public static Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session, string mode) =>
+        UpdateAsync(session, root =>
+        {
+            root["version"] = 1;
+            if (root["network"] is JsonObject network)
+                network["mode"] = mode;
+            else
+                root["network"] = new JsonObject { ["mode"] = mode };
+        });
+
+    // ---- fills of the nail placements (spec 011, section H) ----
 
     // Whether a fill reads the image, so that its nails are computed when needed and not stored (ADR 0044, point 3).
     internal static bool ReadsImage(ComputeNailsParams fill) =>
@@ -304,7 +593,7 @@ internal static class JobsEntry
     }
 
     // The motif object of a fill (spec 010, data-model section 2): the pattern and its one parameter object, with the step in
-    // millimetres. Throws for a pattern the Nails page does not offer (a caller error).
+    // millimetres. Throws for a pattern the pages do not offer (a caller error).
     internal static JsonObject MotifObject(string pattern, double stepMm) => pattern switch
     {
         "hatching" => new JsonObject { ["pattern"] = pattern, ["hatching"] = new JsonObject { ["step_mm"] = stepMm } },
@@ -312,8 +601,8 @@ internal static class JobsEntry
         _ => throw new ArgumentOutOfRangeException(nameof(pattern), pattern, "The motif pattern is not hatching or triangulation."),
     };
 
-    // The fill object of a composition (spec 011, section H): the placement, the count, the seed and the object of the
-    // placement (edge, density, mesh or motif). The frame, layout, image and computed name are not part of it.
+    // The fill object of a placement (spec 011, section H): the placement, the count, the seed and the object of the placement
+    // (edge, density, mesh or motif). The frame, layout, image and computed name are not part of it.
     internal static JsonObject FillObject(ComputeNailsParams parameters)
     {
         var fill = new JsonObject
@@ -366,9 +655,9 @@ internal static class JobsEntry
     // A new seed: 8 of the system random bytes, as 16 lowercase hex digits (research R12).
     internal static string NewSeed() => Convert.ToHexString(RandomBytes.Get16(), 0, 8).ToLowerInvariant();
 
-    // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the
-    // layout and the computed name, the image left out when there is no image, and the minimum distance and the nail
-    // diameter of the chosen layout (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif").
+    // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the layout and
+    // the computed name, the image left out when there is no image, and the minimum distance and the nail diameter of the layout
+    // (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif").
     internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage)
     {
         JsonObject json = FillObject(parameters);
@@ -390,177 +679,12 @@ internal static class JobsEntry
         return json.ToJsonString();
     }
 
-    // ---- images ----
-
-    // The image type saved for an image (images.<id>.adjustments.type: "solid_shapes" or "photograph"), or null.
-    public static string? ImageType(ProjectSession session, uint image)
-    {
-        if (ReadRoot(session)?["images"] is JsonObject images &&
-            images[image.ToString(CultureInfo.InvariantCulture)] is JsonObject entry &&
-            entry["adjustments"] is JsonObject adjustments)
-            return Token(adjustments, "type");
-        return null;
-    }
-
-    // ---- network ----
-
-    // The network mode of the project ("local", the only one accepted), or null when the entry does not hold one yet.
-    public static string? NetworkMode(ProjectSession session) =>
-        ReadRoot(session)?["network"] is JsonObject network ? Token(network, "mode") : null;
-
-    // Saves the network mode in network.mode (only "local" is accepted, ADR 0025); the other members of network are
-    // kept.
-    public static Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session, string mode) =>
-        UpdateAsync(session, root =>
-        {
-            root["version"] = 1;
-            if (root["network"] is JsonObject network)
-                network["mode"] = mode;
-            else
-                root["network"] = new JsonObject { ["mode"] = mode };
-        });
-
-    // ---- compositions (spec 007) ----
-
-    // The compositions of the project, in the order of the file. An entry that cannot be read is left out.
-    public static IReadOnlyList<CompositionParams> Compositions(ProjectSession session)
-    {
-        var list = new List<CompositionParams>();
-        if (ReadRoot(session)?["compositions"] is not JsonObject compositions)
-            return list;
-        foreach (KeyValuePair<string, JsonNode?> entry in compositions)
-        {
-            if (uint.TryParse(entry.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
-                entry.Value is JsonObject composition && ReadComposition(composition, id) is CompositionParams read)
-                list.Add(read);
-        }
-        return list;
-    }
-
-    // Saves a composition (T017): compositions.<id> takes the members of `composition` (the members this class
-    // does not know are kept). A new composition takes next_composition_id, which then moves past it and never
-    // decreases. The whole text is checked by the backend (refusals, such as a duplicate name, pass through with
-    // their field). Returns the identifier saved, or null when nothing was saved. Images are never written here
-    // (T041).
-    public static async Task<(SessionResult Result, string? Problem, uint? Id)> SaveCompositionAsync(
-        ProjectSession session, CompositionParams composition)
-    {
-        ulong next = Unsigned(ReadRoot(session) ?? new JsonObject(), "next_composition_id") ?? 1;
-        if (composition.Id == null && next > uint.MaxValue)
-        {
-            string exhausted = "next_composition_id: no composition identifier is left.";
-            return (SessionResult.Fail(Native.ErrInvalidItem, exhausted, Unchanged), exhausted, null);
-        }
-        uint id = composition.Id ?? (uint)next;
-        (SessionResult result, string? problem) = await UpdateAsync(session, root =>
-        {
-            if (root["compositions"] is not JsonObject compositions)
-            {
-                compositions = new JsonObject();
-                root["compositions"] = compositions;
-            }
-            string key = id.ToString(CultureInfo.InvariantCulture);
-            if (compositions[key] is not JsonObject entry)
-            {
-                entry = new JsonObject();
-                compositions[key] = entry;
-            }
-            FillComposition(entry, composition);
-            ulong after = Unsigned(root, "next_composition_id") ?? 1;
-            root["next_composition_id"] = JsonValue.Create(Math.Max(after, (ulong)id + 1));
-        });
-        // The recent list shows the thumbnail of the project: it is brought up to date with the composition saved.
-        if (result.Succeeded)
-            session.RefreshRecentThumbnail();
-        return (result, problem, result.Succeeded ? (uint?)id : null);
-    }
-
-    // The composition of compute_path (T056), or null when the job names none.
-    public static uint? ComputePathComposition(ProjectSession session) => JobComposition(session, "compute_path");
-
-    // Sets (or, with null, removes) compute_path.composition: the object is completed with the defaults of the
-    // members it does not hold, then the frame, layout and image follow the composition (T056).
-    public static Task<(SessionResult Result, string? Problem)> SetComputePathCompositionAsync(ProjectSession session,
-                                                                                             uint? composition) =>
-        UpdateAsync(session, root =>
-        {
-            if (root["compute_path"] is not JsonObject path)
-            {
-                if (composition == null)
-                    return;
-                path = new JsonObject();
-                root["compute_path"] = path;
-            }
-            Fill(path, FromObject(path));
-            SetOrRemove(path, "composition", composition is uint id ? JsonValue.Create(id) : null);
-            DeriveFromComposition(root, "compute_path");
-            EnsureLayoutParameters(root, path);
-        });
-
-    // The containment of a layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`
-    // (CompositionFitBackend.CheckAt). Synchronous, as the stage asks it on each move: it is refused while another operation
-    // runs, since a save reads the editor on a worker thread. The editor must exist (EnsureEditorAsync).
-    public static CompositionFitAnswer CheckOffset(ProjectSession session, uint frame, uint layout, (double X, double Y) stored,
-                                                   (double X, double Y) candidate)
-    {
-        if (session.IsBusy || session.State == SessionState.Saving)
-            return new CompositionFitAnswer(false, string.Empty, "Another operation is in progress.");
-        return CompositionFitBackend.CheckAt(session.EditorHandle, frame, layout, stored, candidate);
-    }
-
-    // The reason a composition cannot be deleted, shown by the page and enforced by DeleteCompositionAsync: compute_path
-    // names it. The results check comes with the Compute pages (spec 007, iteration 6).
-    public const string InJobReason = "Remove this composition from its job first.";
-
-    public static string? InJobReasonFor(ProjectSession session, uint id) =>
-        ComputePathComposition(session) == id ? InJobReason : null;
-
-    // Renames a composition (FR-020): compositions.<id>.name takes `name`. The backend refuses an empty name and a
-    // name another composition already has; its message passes through as the problem.
-    public static async Task<(SessionResult Result, string? Problem)> RenameCompositionAsync(ProjectSession session,
-                                                                                             uint id, string name)
-    {
-        string key = id.ToString(CultureInfo.InvariantCulture);
-        bool found = false;
-        (SessionResult result, string? problem) = await UpdateAsync(session, root =>
-        {
-            if (root["compositions"] is JsonObject compositions && compositions[key] is JsonObject entry)
-            {
-                entry["name"] = name;
-                found = true;
-            }
-        });
-        if (!found && result.Succeeded)
-        {
-            string missing = "This composition is not in the project.";
-            return (SessionResult.Fail(Native.ErrNotFound, missing, Unchanged), missing);
-        }
-        return (result, problem);
-    }
-
-    // Deletes a composition without results (FR-020): compositions.<id> is removed; next_composition_id keeps its
-    // value, so the identifier is never reused. A composition a job names is refused (InJobReason).
-    public static async Task<(SessionResult Result, string? Problem)> DeleteCompositionAsync(ProjectSession session,
-                                                                                            uint id)
-    {
-        string? reason = InJobReasonFor(session, id);
-        if (reason != null)
-            return (SessionResult.Fail(Native.ErrInvalidItem, reason, Unchanged), reason);
-        string key = id.ToString(CultureInfo.InvariantCulture);
-        return await UpdateAsync(session, root =>
-        {
-            if (root["compositions"] is JsonObject compositions)
-                compositions.Remove(key);
-        });
-    }
-
     // ---- internals ----
 
-    // Reads the entry, lets `change` edit it, checks and normalises the result against the items of the editor, and
-    // stores it. Nothing is stored when the normalised text equals the current one (the project stays as it is), when
-    // the entry cannot be read (it is never overwritten) or when the check refuses it (the reason names the field).
-    private static async Task<(SessionResult Result, string? Problem)> UpdateAsync(ProjectSession session,
-                                                                                   Action<JsonObject> change)
+    // Reads the entry, lets `change` edit it, checks and normalises the result against the items of the editor, and stores it.
+    // Nothing is stored when the normalised text equals the current one (the project stays as it is), when the entry cannot be read
+    // (it is never overwritten) or when the check refuses it (the reason names the field).
+    private static async Task<(SessionResult Result, string? Problem)> UpdateAsync(ProjectSession session, Action<JsonObject> change)
     {
         await Gate.WaitAsync();
         try
@@ -581,7 +705,6 @@ internal static class JobsEntry
                 return (SessionResult.Fail(Native.ErrInvalidItem, unreadable, Unchanged), unreadable);
             }
             change(root);
-            DeriveFromComposition(root, "compute_path");
             JobsCheck check = await session.CheckJobsAsync(root.ToJsonString());
             if (!check.Succeeded || check.Normalised == null)
                 return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message);
@@ -618,51 +741,202 @@ internal static class JobsEntry
         }
     }
 
-    // Sets every member of compute_path from `p`. The members that are not chosen are removed: the frame, layout,
-    // image, spools and result name when there is none, and the object of each fill pattern or algorithm that is not
-    // the chosen one, so that what is stored is what is used (ADR 0028, points 2 and 3). The members this class does
-    // not know are kept.
-    private static void Fill(JsonObject path, ComputePathParams p)
+    // The image record of images.<id> of an entry, or null when the entry holds none.
+    private static JsonObject? ImageRecord(JsonObject root, uint image) =>
+        root["images"] is JsonObject images ? images[Key(image)] as JsonObject : null;
+
+    // The image record of images.<id> as the project holds it, or an empty object when it holds none.
+    private static JsonObject ImageRecordOf(ProjectSession session, uint image) =>
+        (ReadRoot(session) is JsonObject root ? ImageRecord(root, image) : null) ?? new JsonObject();
+
+    // The image record of images.<id> for an update, created when the entry holds none.
+    private static JsonObject ImageRecordOrNew(JsonObject root, uint image)
     {
-        path["mode"] = p.Mode;
-        path["algorithm"] = p.Algorithm;
-        path["fill_pattern"] = p.FillPattern;
-        path["max_length_m"] = p.MaxLengthM;
-        path["error_threshold_pct"] = p.ErrorThresholdPct;
-        path["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
-        path["line_count"] = p.LineCount;
-        path.Remove("transparency"); // transparency is not a compute_path member: the opacity of a job is the spool's.
-        path["resolution"] = p.Resolution;
-        path["engine"] = p.Engine;
-        path["strategy"] = p.Strategy;
-        path["seed"] = p.Seed;
-        path["compare_strategies"] = p.CompareStrategies;
-        SetOrRemove(path, "frame", p.Frame.HasValue ? JsonValue.Create(p.Frame.Value) : null);
-        SetOrRemove(path, "layout", p.Layout.HasValue ? JsonValue.Create(p.Layout.Value) : null);
-        SetOrRemove(path, "image", p.Image.HasValue ? JsonValue.Create(p.Image.Value) : null);
-        SetOrRemove(path, "spools", p.Spools == null ? null : IdArray(p.Spools));
-        SetOrRemove(path, "result_name", string.IsNullOrEmpty(p.ResultName) ? null : JsonValue.Create(p.ResultName));
-        SetOrRemove(path, HatchingPattern, p.FillPattern != HatchingPattern ? null : new JsonObject
+        if (root["images"] is not JsonObject images)
         {
-            ["angle_deg"] = p.Hatching.AngleDeg,
-            ["step_mm"] = p.Hatching.StepMm,
-        });
-        SetOrRemove(path, PolygonalPattern, p.FillPattern != PolygonalPattern ? null : new JsonObject
+            images = new JsonObject();
+            root["images"] = images;
+        }
+        string key = Key(image);
+        if (images[key] is not JsonObject record)
         {
-            ["shape"] = p.Polygonal.Shape,
-            ["cell_size_mm"] = p.Polygonal.CellSizeMm,
-        });
-        SetOrRemove(path, LeastSquares, p.Algorithm != LeastSquares ? null : new JsonObject
-        {
-            ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
-            ["non_negative"] = p.LeastSquares.NonNegative,
-        });
-        SetOrRemove(path, Metaheuristic, p.Algorithm != Metaheuristic ? null : new JsonObject
-        {
-            ["variant"] = p.Metaheuristic.Variant,
-            ["iterations"] = p.Metaheuristic.Iterations,
-        });
+            record = new JsonObject();
+            images[key] = record;
+        }
+        return record;
     }
+
+    // Sets the members of the adjustments of an image. The keys of ADR 0025 are written. The threshold is only written while its step is on.
+    private static void FillAdjustments(JsonObject members, ImageAdjustments a)
+    {
+        members["brightness"] = a.Brightness;
+        members["contrast"] = a.Contrast;
+        members["gamma"] = a.Gamma;
+        members["blur"] = a.Blur;
+        SetOrRemove(members, "threshold", a.Threshold is int threshold ? JsonValue.Create(threshold) : null);
+        members["grayscale"] = a.Grayscale;
+        members["invert"] = a.Invert;
+        members["invert_mode"] = a.InvertMode;
+    }
+
+    private static ImageGeometry ReadGeometry(JsonObject geometry) => new ImageGeometry(
+        Number(geometry, "rotation") ?? 0, Flag(geometry, "flip_horizontal") ?? false, Flag(geometry, "flip_vertical") ?? false);
+
+    private static ImageAdjustments ReadAdjustments(JsonObject adjustments) => new ImageAdjustments(
+        Number(adjustments, "brightness") ?? 0, Number(adjustments, "contrast") ?? 0, Number(adjustments, "gamma") ?? 1,
+        Number(adjustments, "blur") ?? 0, (int?)Number(adjustments, "threshold"), Flag(adjustments, "grayscale") ?? false,
+        Flag(adjustments, "invert") ?? false, Token(adjustments, "invert_mode") ?? "auto");
+
+    // The anchored object of an image (spec 014 data-model.md): the placement, the maximum number of nails (max_nails), the seed, the
+    // distances and the object of the placement. An anchored mesh has no contours member: it always follows the contours.
+    private static JsonObject AnchoredObject(AnchoredRules rules)
+    {
+        ComputeNailsParams fill = rules.Fill;
+        JsonObject fillObject = FillObject(fill);
+        var anchored = new JsonObject
+        {
+            ["placement"] = fill.Placement,
+            ["max_nails"] = fill.Count,
+            ["seed"] = fill.Seed ?? throw new InvalidOperationException("An anchored fill needs a seed."),
+            ["min_distance_mm"] = rules.MinDistanceMm,
+            ["nail_diameter_mm"] = rules.NailDiameterMm,
+        };
+        foreach (string member in AnchoredPlacements)
+        {
+            if (fillObject[member] is JsonNode node)
+                anchored[member] = JsonNode.Parse(node.ToJsonString());
+        }
+        if (anchored["mesh"] is JsonObject mesh)
+            mesh.Remove("contours");
+        return anchored;
+    }
+
+    // The anchored rules of an image from its anchored object, or null when a required member is missing.
+    private static AnchoredRules? ReadAnchored(JsonObject anchored)
+    {
+        string? placement = Token(anchored, "placement");
+        int? maxNails = (int?)Number(anchored, "max_nails");
+        string? seed = Token(anchored, "seed");
+        double? minDistance = Number(anchored, "min_distance_mm");
+        double? diameter = Number(anchored, "nail_diameter_mm");
+        if (placement == null || maxNails == null || seed == null || minDistance == null || diameter == null)
+            return null;
+        ComputeNailsParams defaults = ComputeNailsParams.Default;
+        JsonObject edge = Child(anchored, "edge");
+        JsonObject density = Child(anchored, "density");
+        JsonObject mesh = Child(anchored, "mesh");
+        ComputeNailsParams fill = defaults with
+        {
+            Placement = placement,
+            Count = maxNails.Value,
+            Seed = seed,
+            Detector = Token(edge, "detector") ?? defaults.Detector,
+            LowThreshold = (int?)Number(edge, "low_threshold") ?? defaults.LowThreshold,
+            HighThreshold = (int?)Number(edge, "high_threshold") ?? defaults.HighThreshold,
+            BlackWhiteThreshold = (int?)Number(edge, "black_white_threshold"),
+            DensityMethod = Token(density, "method") ?? defaults.DensityMethod,
+            DensityPercent = Number(density, "percent") ?? defaults.DensityPercent,
+            MeshMethod = Token(mesh, "method") ?? defaults.MeshMethod,
+            GridSpacingMm = Number(mesh, "grid_spacing_mm") ?? defaults.GridSpacingMm,
+            Contours = true,
+            Motif = anchored["motif"] as JsonObject,
+        };
+        return new AnchoredRules(fill, minDistance.Value, diameter.Value);
+    }
+
+    // The placement of the anchored rules of an image in a compute.json text, or null when it has none.
+    private static string? AnchoredPlacementOf(string text, uint image) =>
+        JsonNode.Parse(text) is JsonObject root && ImageRecord(root, image)?["anchored"] is JsonObject anchored
+            ? Token(anchored, "placement")
+            : null;
+
+    // The compute.json text with the type of an image set (loomora_jobs_set_image_type). A measuring call sizes the text, then the call
+    // writes it. Reset tells whether the core reset an anchored fill (its warning jobs.fill_reset). Refusal is the message when the
+    // text cannot be changed: the first error of the report, else the text of the code.
+    private static unsafe (string? Text, bool Reset, string Refusal) ImageTypeText(string text, uint image, string type)
+    {
+        long needed = Native.JobsSetImageType(text, image, type, null, (nuint)0, out nint measured);
+        List<SessionIssue> issues = ProjectBackend.TakeReport(measured);
+        if (needed <= 0)
+            return (null, false, Refusal(issues, (int)needed));
+        byte[] bytes = new byte[needed];
+        long written;
+        nint writtenReport;
+        fixed (byte* buffer = bytes)
+            written = Native.JobsSetImageType(text, image, type, buffer, (nuint)bytes.Length, out writtenReport);
+        ProjectBackend.TakeReport(writtenReport);
+        if (written != needed)
+            return (null, false, Refusal(issues, (int)written));
+        return (Encoding.UTF8.GetString(bytes), issues.Any(issue => issue.Code == FillReset), string.Empty);
+    }
+
+    private static string Refusal(IReadOnlyList<SessionIssue> issues, int code) =>
+        issues.FirstOrDefault(issue => issue.IsError)?.Message ?? ProjectSession.CodeText(code);
+
+    // Whether a fill is allowed on an image type by the native fill table (loomora_fill_check, spec 011 section G), with the reason when
+    // it is not. Throws for a name the table does not know (a caller error).
+    private static unsafe (bool Allowed, string Reason) FillAllowed(string imageType, string fill)
+    {
+        byte[] buffer = new byte[ReasonCapacity];
+        int result;
+        fixed (byte* reason = buffer)
+            result = Native.FillCheck(imageType, fill, reason, (nuint)buffer.Length);
+        int end = Array.IndexOf(buffer, (byte)0);
+        string text = Encoding.UTF8.GetString(buffer, 0, end < 0 ? buffer.Length : end);
+        return result switch
+        {
+            1 => (true, string.Empty),
+            0 => (false, text),
+            _ => throw new ArgumentException($"loomora_fill_check refused the names \"{imageType}\" and \"{fill}\".", nameof(fill)),
+        };
+    }
+
+    private static NailSources EmptySources() =>
+        new NailSources(new Dictionary<uint, FrameSource>(), new Dictionary<uint, ImageSource>());
+
+    // The nail sources of the JSON of loomora_jobs_nail_sources (contracts/c-api.md section 3).
+    private static NailSources ParseNailSources(string text)
+    {
+        var frames = new Dictionary<uint, FrameSource>();
+        var images = new Dictionary<uint, ImageSource>();
+        if (JsonNode.Parse(text) is not JsonObject root)
+            return new NailSources(frames, images);
+        if (root["frames"] is JsonObject frameObjects)
+        {
+            foreach (KeyValuePair<string, JsonNode?> item in frameObjects)
+            {
+                if (uint.TryParse(item.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
+                    item.Value is JsonObject source)
+                    frames[id] = new FrameSource(Flag(source, "fixed") ?? false, BlockedBy(source));
+            }
+        }
+        if (root["images"] is JsonObject imageObjects)
+        {
+            foreach (KeyValuePair<string, JsonNode?> item in imageObjects)
+            {
+                if (uint.TryParse(item.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
+                    item.Value is JsonObject source)
+                    images[id] = new ImageSource(Flag(source, "anchored") ?? false, BlockedBy(source));
+            }
+        }
+        return new NailSources(frames, images);
+    }
+
+    // The Strings named in the blocked_by list of a frame or an image entry.
+    private static IReadOnlyList<(uint Id, string Name)> BlockedBy(JsonObject source)
+    {
+        var list = new List<(uint Id, string Name)>();
+        if (source["blocked_by"] is not JsonArray array)
+            return list;
+        foreach (JsonNode? item in array)
+        {
+            if (item is JsonObject use && Id(use, "string") is uint id && Token(use, "name") is string name)
+                list.Add((id, name));
+        }
+        return list;
+    }
+
+    private static string Key(uint id) => id.ToString(CultureInfo.InvariantCulture);
 
     private static string? Token(JsonObject obj, string member) =>
         obj[member] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
@@ -679,7 +953,7 @@ internal static class JobsEntry
     // The object a member holds, or an empty one when it holds none (or holds something else).
     private static JsonObject Child(JsonObject obj, string member) => obj[member] as JsonObject ?? new JsonObject();
 
-    // The ids of a JSON array (the spools of compute_path); null when the node is absent or is not an array.
+    // The ids of a JSON array (the spools of a String). Null when the node is absent or is not an array.
     private static uint[]? Ids(JsonNode? node)
     {
         if (node is not JsonArray array)
@@ -691,7 +965,7 @@ internal static class JobsEntry
         return ids.ToArray();
     }
 
-    private static JsonArray IdArray(uint[] ids)
+    private static JsonArray IdArray(IEnumerable<uint> ids)
     {
         var array = new JsonArray();
         foreach (uint id in ids)
@@ -699,118 +973,9 @@ internal static class JobsEntry
         return array;
     }
 
-    // An unsigned 64-bit integer member (next_composition_id), or null when it is absent or not one.
+    // An unsigned 64-bit integer member (next_string_id), or null when it is absent or not one.
     private static ulong? Unsigned(JsonObject obj, string member) =>
         obj[member] is JsonValue value && value.TryGetValue(out ulong number) ? number : null;
-
-    // The composition of compositions.<id> as its record, or null when one of its required members is missing.
-    private static CompositionParams? ReadComposition(JsonObject composition, uint id)
-    {
-        if (Token(composition, "name") is not string name || Id(composition, "frame") is not uint frame ||
-            Id(composition, "layout") is not uint layout || Id(composition, "image") is not uint image)
-            return null;
-        return new CompositionParams(id, name, frame, layout, image,
-            ReadGeometry(Child(composition, "geometry")), ReadAdjustments(Child(composition, "adjustments")));
-    }
-
-    private static CompositionPoint ReadPoint(JsonObject point) =>
-        new CompositionPoint(Number(point, "x") ?? 0, Number(point, "y") ?? 0);
-
-    private static CompositionCrop ReadCrop(JsonObject crop) => new CompositionCrop(
-        Number(crop, "left") ?? 0, Number(crop, "top") ?? 0, Number(crop, "width") ?? 1, Number(crop, "height") ?? 1);
-
-    private static CompositionGeometry ReadGeometry(JsonObject geometry) => new CompositionGeometry(
-        Number(geometry, "rotation") ?? 0, Flag(geometry, "flip_horizontal") ?? false,
-        Flag(geometry, "flip_vertical") ?? false, Number(geometry, "zoom") ?? 100, ReadPoint(Child(geometry, "pan")),
-        ReadCrop(Child(geometry, "crop")));
-
-    private static CompositionAdjustments ReadAdjustments(JsonObject adjustments) => new CompositionAdjustments(
-        Number(adjustments, "brightness") ?? 0, Number(adjustments, "contrast") ?? 0, Number(adjustments, "gamma") ?? 1,
-        Number(adjustments, "blur") ?? 0, (int?)Number(adjustments, "threshold"),
-        Flag(adjustments, "grayscale") ?? false, Flag(adjustments, "invert") ?? false,
-        Token(adjustments, "invert_mode") ?? "auto");
-
-    // Sets the members of the composition object `entry` from `c`. Geometry and adjustments are closed objects,
-    // so they are written whole; the members of the composition object itself that this class does not know
-    // are kept.
-    private static void FillComposition(JsonObject entry, CompositionParams c)
-    {
-        entry["name"] = c.Name;
-        entry["frame"] = c.Frame;
-        entry["layout"] = c.Layout;
-        entry["image"] = c.Image;
-        CompositionGeometry g = c.Geometry;
-        entry["geometry"] = new JsonObject
-        {
-            ["rotation"] = g.Rotation,
-            ["flip_horizontal"] = g.FlipHorizontal,
-            ["flip_vertical"] = g.FlipVertical,
-            ["zoom"] = g.Zoom,
-            ["pan"] = FillPoint(g.Pan),
-            ["crop"] = new JsonObject
-            {
-                ["left"] = g.Crop.Left,
-                ["top"] = g.Crop.Top,
-                ["width"] = g.Crop.Width,
-                ["height"] = g.Crop.Height,
-            },
-        };
-        CompositionAdjustments a = c.Adjustments;
-        var adjustments = new JsonObject
-        {
-            ["brightness"] = a.Brightness,
-            ["contrast"] = a.Contrast,
-            ["gamma"] = a.Gamma,
-            ["blur"] = a.Blur,
-        };
-        if (a.Threshold is int threshold)
-            adjustments["threshold"] = threshold;
-        adjustments["grayscale"] = a.Grayscale;
-        adjustments["invert"] = a.Invert;
-        adjustments["invert_mode"] = a.InvertMode;
-        entry["adjustments"] = adjustments;
-    }
-
-    private static JsonObject FillPoint(CompositionPoint p) => new JsonObject { ["x"] = p.X, ["y"] = p.Y };
-
-    // The frame, layout and image of the job object compute_path that names a composition are copied from that
-    // composition (spec 007, D2): copied, never computed here. A composition the project does
-    // not hold is left alone: the backend removes the member with a warning (ADR 0035).
-    private static void DeriveFromComposition(JsonObject root, string job)
-    {
-        if (root[job] is not JsonObject members || Id(members, "composition") is not uint id ||
-            root["compositions"] is not JsonObject compositions ||
-            compositions[id.ToString(CultureInfo.InvariantCulture)] is not JsonObject composition)
-            return;
-        foreach (string member in new[] { "frame", "layout", "image" })
-        {
-            if (Id(composition, member) is uint value)
-                members[member] = value;
-        }
-    }
-
-    // Gives the layout the compute_path names its parameters in layouts.<id> when the entry has none: the backend takes the
-    // minimum step from there (loomora_path_validate), and the Nail layouts page shows these defaults for a layout without
-    // an entry. An entry that exists is kept as it is.
-    private static void EnsureLayoutParameters(JsonObject root, JsonObject path)
-    {
-        if (Id(path, "layout") is not uint layout)
-            return;
-        JsonObject layouts = root["layouts"] as JsonObject ?? new JsonObject();
-        string key = layout.ToString(CultureInfo.InvariantCulture);
-        if (layouts[key] is JsonObject)
-            return;
-        layouts[key] = new JsonObject
-        {
-            ["min_distance_mm"] = LayoutStore.DefaultMinDistanceMm,
-            ["nail_diameter_mm"] = LayoutStore.DefaultNailDiameterMm,
-        };
-        root["layouts"] = layouts;
-    }
-
-    // The composition member of a job object of the project (compute_path), or null when none.
-    private static uint? JobComposition(ProjectSession session, string job) =>
-        ReadRoot(session)?[job] is JsonObject members ? Id(members, "composition") : null;
 
     // Sets the member to `value`, or removes it when `value` is null (nothing is chosen for it).
     private static void SetOrRemove(JsonObject obj, string member, JsonNode? value)

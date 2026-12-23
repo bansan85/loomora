@@ -34,12 +34,13 @@ using format::SequenceStep;
 const double kDefaultFeedRate = 1000.0;
 const double kMaxFeedRate = 100000.0;
 
-// The nails of the layout, by identifier. The table is loaded once; a step looks its nail up.
+// The nails of a result (the nails it stores, or those of its layout), by identifier. The table is
+// loaded once; a step looks its nail up.
 class Nails {
   public:
-    Nails(const ProjectReader &reader, std::uint32_t layout)
+    Nails(const ProjectReader &reader, std::uint32_t result)
         : min_x_(0), max_x_(0), min_y_(0), max_y_(0) {
-        reader.load_nails(layout, table_);
+        reader.load_result_nails(result, table_);
         for (std::size_t i = 0; i < table_.size(); ++i) {
             index_[table_.id[i]] = i;
             const double x = table_.x[i];
@@ -179,7 +180,7 @@ void walk(const ProjectReader &reader, std::uint32_t result, std::uint64_t count
 void write_gcode(const ProjectReader &reader, const ResultRecord &record, std::uint32_t result,
                  const MachineOptions &options, Output &out, const MachineProgress &progress) {
     const std::uint64_t total = record.result.steps;
-    const Nails nails(reader, record.result.layout);
+    const Nails nails(reader, result);
     std::string feed;
     append_number(feed, options.feed_rate);
     std::string head = "; Loomora weaving G-code: result ";
@@ -214,7 +215,7 @@ void write_svg(const ProjectReader &reader, const ResultRecord &record, std::uin
     const std::uint64_t total = record.result.steps;
     const std::size_t spools = record.result.spools.size();
     const std::uint64_t all = total * (spools + 1);
-    const Nails nails(reader, record.result.layout);
+    const Nails nails(reader, result);
     const double width = at_least_one(nails.max_x() - nails.min_x());
     const double height = at_least_one(nails.max_y() - nails.min_y());
 
@@ -271,7 +272,7 @@ void write_svg(const ProjectReader &reader, const ResultRecord &record, std::uin
 void write_json(const ProjectReader &reader, const ResultRecord &record, std::uint32_t result, Output &out,
                 const MachineProgress &progress) {
     const std::uint64_t total = record.result.steps;
-    const Nails nails(reader, record.result.layout);
+    const Nails nails(reader, result);
     std::vector<LastStep> last(record.result.spools.size());
     bool first = true;
     out.add("[");
@@ -324,7 +325,7 @@ void write_json(const ProjectReader &reader, const ResultRecord &record, std::ui
 void write_machine_csv(const ProjectReader &reader, const ResultRecord &record, std::uint32_t result,
                        Output &out, const MachineProgress &progress) {
     const std::uint64_t total = record.result.steps;
-    const Nails nails(reader, record.result.layout);
+    const Nails nails(reader, result);
     std::vector<LastStep> last(record.result.spools.size());
     out.add("step,from_nail,from_side,to_nail,to_side,spool_id,type,level,label\r\n");
     walk(reader, result, total, 0, total, progress, [&](std::uint64_t number, const SequenceStep &s) {

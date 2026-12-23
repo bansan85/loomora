@@ -138,6 +138,8 @@ EntryClass classify_entry(const std::string &name) {
             c.role = kRoleResultThumb;
         else if (p[2] == "settings.json")
             c.role = kRoleSettings;
+        else if (p[2] == "nails.json")
+            c.role = kRoleResultNails;
     }
     if (c.role == kRoleUnknown) {
         c.id = 0;
@@ -255,24 +257,39 @@ std::size_t ProjectReader::read_entry(const std::string &name, std::uint64_t off
 }
 
 namespace {
+
+bool frame_is_3d(const ProjectReader &r, std::uint32_t frame_id) {
+    const FrameRecord *f = r.frame(frame_id);
+    return f != nullptr && f->frame.kind == model::kFrame3D;
+}
+
 bool layout_is_3d(const ProjectReader &r, const LayoutRecord &l) {
     const FrameRecord *f = r.frame(l.layout.frame);
     if (f == nullptr)
         f = r.frame(l.folder_frame);
     return f != nullptr && f->frame.kind == model::kFrame3D;
 }
+
+// The archive entry of an index, or NOT_FOUND for `owner` (a layout or a result) without one.
+const ZipEntry &nails_entry_of(const ZipReader &zip, const NailIndex &ix, const char *owner) {
+    const ZipEntry *e = ix.entry.empty() ? nullptr : zip.find(ix.entry);
+    if (e == nullptr)
+        not_found(std::string("no nails for this ") + owner);
+    return *e;
+}
+
 } // namespace
 
 void ProjectReader::load_nails(std::uint32_t layout_id, model::NailTable &out) const {
     const LayoutRecord *l = layout(layout_id);
-    const ZipEntry *e = (l == nullptr || l->nails_entry.empty()) ? nullptr : zip_.find(l->nails_entry);
-    if (e == nullptr)
+    if (l == nullptr)
         not_found("no nails for this layout");
+    const ZipEntry &e = nails_entry_of(zip_, l->nails, "layout");
     const bool is3d = layout_is_3d(*this, *l);
-    std::unique_ptr<ZipEntryStream> s = zip_.open_entry(*e, nullptr);
+    std::unique_ptr<ZipEntryStream> s = zip_.open_entry(e, nullptr);
     StreamByteReader br(*s);
     model::NailTable t(is3d);
-    codec::read_nails(br, is3d, t, e->name, codec::kAnyNailCount);
+    codec::read_nails(br, is3d, t, e.name, codec::kAnyNailCount);
     out = std::move(t);
 }
 
@@ -280,13 +297,13 @@ void ProjectReader::load_nails(std::uint32_t layout_id, model::NailTable &out) c
 // the inflate stream, and the text of the block of nails read last. A block is the bytes of nails.json
 // from the offset of nail j * 1,024 to the offset of nail (j + 1) * 1,024 (or the end of the entry).
 struct NailCursor {
-    std::uint32_t layout;
+    std::string entry;                      // the nails.json the cursor belongs to
     std::unique_ptr<ZipEntryStream> stream; // deflated entries only
     std::uint64_t stream_pos;               // uncompressed offset the stream stands at
     bool have_block;
     std::size_t block;
     std::vector<char> bytes;                // the text of `block`
-    NailCursor() : layout(0), stream_pos(0), have_block(false), block(0) {}
+    NailCursor() : stream_pos(0), have_block(false), block(0) {}
 };
 
 ProjectReader::~ProjectReader() { delete nail_cursor_.exchange(nullptr); }
@@ -318,12 +335,12 @@ class CursorLease {
     bool keep_;
 };
 
-// The text of block `j` of the nails.json of layout `layout_id`, in the cursor. A deflated entry is
-// inflated from where the stream stands when the block lies at or after it, else again from byte 0.
-const std::vector<char> &load_nail_block(const ZipReader &zip, const ZipEntry &e, const LayoutRecord &l,
-                                         std::uint32_t layout_id, std::size_t j, NailCursor &c) {
-    if (c.layout != layout_id) {
-        c.layout = layout_id;
+// The text of block `j` of the nails.json `e`, in the cursor. A deflated entry is inflated from
+// where the stream stands when the block lies at or after it, else again from byte 0.
+const std::vector<char> &load_nail_block(const ZipReader &zip, const ZipEntry &e,
+                                         const NailIndex &ix, std::size_t j, NailCursor &c) {
+    if (c.entry != e.name) {
+        c.entry = e.name;
         c.stream.reset();
         c.stream_pos = 0;
         c.have_block = false;
@@ -331,10 +348,10 @@ const std::vector<char> &load_nail_block(const ZipReader &zip, const ZipEntry &e
     if (c.have_block && c.block == j)
         return c.bytes;
     c.have_block = false;
-    if (j >= l.nail_offsets.size())
+    if (j >= ix.offsets.size())
         throw FormatError(LOOMORA_ERR_INTERNAL, "the nail index is shorter than the nail count");
-    const std::uint64_t start = l.nail_offsets[j];
-    const std::uint64_t end = j + 1 < l.nail_offsets.size() ? l.nail_offsets[j + 1] : e.size;
+    const std::uint64_t start = ix.offsets[j];
+    const std::uint64_t end = j + 1 < ix.offsets.size() ? ix.offsets[j + 1] : e.size;
     if (start > end || end > e.size)
         throw FormatError(LOOMORA_ERR_INTERNAL, "the nail index is not inside the entry");
     const std::size_t len = static_cast<std::size_t>(end - start);
@@ -370,7 +387,7 @@ void parse_nail_block(const std::vector<char> &bytes, bool is3d, std::size_t cou
     codec::read_nail_range(br, is3d, count, t, entry);
 }
 
-// The number of nails that block `j` holds in a layout of `total` nails.
+// The number of nails that block `j` holds in an entry of `total` nails.
 std::size_t nails_in_block(std::uint64_t total, std::size_t j) {
     const std::uint64_t before = static_cast<std::uint64_t>(j) * model::kNailsPerIndexEntry;
     return before >= total ? 0
@@ -379,28 +396,25 @@ std::size_t nails_in_block(std::uint64_t total, std::size_t j) {
 
 } // namespace
 
-void ProjectReader::read_nails(std::uint32_t layout_id, std::uint64_t first, std::size_t count,
+void ProjectReader::read_index(const NailIndex &ix, bool is3d, const char *owner,
+                               std::uint64_t first, std::size_t count,
                                model::NailTable &out) const {
-    const LayoutRecord *l = layout(layout_id);
-    const ZipEntry *e = (l == nullptr || l->nails_entry.empty()) ? nullptr : zip_.find(l->nails_entry);
-    if (e == nullptr)
-        not_found("no nails for this layout");
-    const bool is3d = layout_is_3d(*this, *l);
+    const ZipEntry &e = nails_entry_of(zip_, ix, owner);
     out = model::NailTable(is3d);
-    const std::uint64_t total = l->nails_parsed;
+    const std::uint64_t total = ix.nails_parsed;
     if (first >= total || count == 0)
         return;
     if (static_cast<std::uint64_t>(count) > total - first)
         count = static_cast<std::size_t>(total - first);
     const std::uint64_t k = first / model::kNailsPerIndexEntry;
-    if (k >= l->nail_offsets.size())
+    if (k >= ix.offsets.size())
         throw FormatError(LOOMORA_ERR_INTERNAL, "the nail index is shorter than the nail count");
     const std::uint64_t head = first - k * model::kNailsPerIndexEntry;
     model::NailTable t(is3d);
-    if (e->method == 0) {
-        const std::uint64_t at = l->nail_offsets[static_cast<std::size_t>(k)];
-        json::SourceByteReader br(zip_.source(), e->data_offset + at, e->size > at ? e->size - at : 0);
-        codec::read_nail_range(br, is3d, static_cast<std::size_t>(head) + count, t, e->name);
+    if (e.method == 0) {
+        const std::uint64_t at = ix.offsets[static_cast<std::size_t>(k)];
+        json::SourceByteReader br(zip_.source(), e.data_offset + at, e.size > at ? e.size - at : 0);
+        codec::read_nail_range(br, is3d, static_cast<std::size_t>(head) + count, t, e.name);
         out.reserve(count);
         for (std::size_t i = static_cast<std::size_t>(head); i < t.size(); ++i)
             out.add(t.get(i));
@@ -414,11 +428,11 @@ void ProjectReader::read_nails(std::uint32_t layout_id, std::uint64_t first, std
     std::size_t skip = static_cast<std::size_t>(head);
     std::size_t j = static_cast<std::size_t>(k);
     while (need > 0) {
-        const std::vector<char> &bytes = load_nail_block(zip_, *e, *l, layout_id, j, c);
+        const std::vector<char> &bytes = load_nail_block(zip_, e, ix, j, c);
         const std::size_t n = std::min<std::size_t>(need, nails_in_block(total, j));
         if (n == 0)
             throw FormatError(LOOMORA_ERR_INTERNAL, "the nail index is shorter than the nail count");
-        parse_nail_block(bytes, is3d, n, t, e->name);
+        parse_nail_block(bytes, is3d, n, t, e.name);
         for (std::size_t i = skip; i < t.size(); ++i)
             out.add(t.get(i));
         skip = 0;
@@ -428,25 +442,75 @@ void ProjectReader::read_nails(std::uint32_t layout_id, std::uint64_t first, std
     lease.keep();
 }
 
+void ProjectReader::read_nails(std::uint32_t layout_id, std::uint64_t first, std::size_t count,
+                               model::NailTable &out) const {
+    const LayoutRecord *l = layout(layout_id);
+    if (l == nullptr)
+        not_found("no nails for this layout");
+    read_index(l->nails, layout_is_3d(*this, *l), "layout", first, count, out);
+}
+
+std::uint64_t ProjectReader::result_nail_count(std::uint32_t result_id) const {
+    const ResultRecord *rr = result(result_id);
+    if (rr == nullptr)
+        not_found("result " + dec(result_id) + " does not exist");
+    if (rr->result.has_nails)
+        return rr->nails.nails_parsed;
+    const LayoutRecord *l = rr->result.has_layout ? layout(rr->result.layout) : nullptr;
+    return l == nullptr ? 0 : l->nails.nails_parsed;
+}
+
+void ProjectReader::read_result_nails(std::uint32_t result_id, std::uint64_t first,
+                                      std::size_t count, model::NailTable &out) const {
+    const ResultRecord *rr = result(result_id);
+    if (rr == nullptr)
+        not_found("result " + dec(result_id) + " does not exist");
+    if (!rr->result.has_nails) {
+        read_nails(rr->result.layout, first, count, out);
+        return;
+    }
+    read_index(rr->nails, frame_is_3d(*this, rr->result.frame), "result", first, count, out);
+}
+
+void ProjectReader::load_result_nails(std::uint32_t result_id, model::NailTable &out) const {
+    read_result_nails(result_id, 0, static_cast<std::size_t>(result_nail_count(result_id)), out);
+}
+
 bool ProjectReader::read_nail_label(std::uint32_t layout_id, std::uint32_t nail_id, std::string &label,
                                     bool &has_label) const {
     const LayoutRecord *l = layout(layout_id);
-    const ZipEntry *e = (l == nullptr || l->nails_entry.empty()) ? nullptr : zip_.find(l->nails_entry);
-    if (e == nullptr)
+    if (l == nullptr)
         not_found("no nails for this layout");
-    const bool is3d = layout_is_3d(*this, *l);
-    const std::uint64_t total = l->nails_parsed;
-    const std::size_t blocks = l->nail_block_min.size();
-    if (blocks != l->nail_offsets.size() || l->nail_block_max.size() != blocks)
+    return read_index_label(l->nails, layout_is_3d(*this, *l), "layout", nail_id, label, has_label);
+}
+
+bool ProjectReader::read_result_nail_label(std::uint32_t result_id, std::uint32_t nail_id,
+                                           std::string &label, bool &has_label) const {
+    const ResultRecord *rr = result(result_id);
+    if (rr == nullptr)
+        not_found("result " + dec(result_id) + " does not exist");
+    if (!rr->result.has_nails)
+        return read_nail_label(rr->result.layout, nail_id, label, has_label);
+    return read_index_label(rr->nails, frame_is_3d(*this, rr->result.frame), "result", nail_id,
+                            label, has_label);
+}
+
+bool ProjectReader::read_index_label(const NailIndex &ix, bool is3d, const char *owner,
+                                     std::uint32_t nail_id, std::string &label,
+                                     bool &has_label) const {
+    const ZipEntry &e = nails_entry_of(zip_, ix, owner);
+    const std::uint64_t total = ix.nails_parsed;
+    const std::size_t blocks = ix.block_min.size();
+    if (blocks != ix.offsets.size() || ix.block_max.size() != blocks)
         throw FormatError(LOOMORA_ERR_INTERNAL, "the nail index is inconsistent");
     CursorLease lease(nail_cursor_);
     NailCursor &c = lease.get();
     for (std::size_t j = 0; j < blocks; ++j) {
-        if (nail_id < l->nail_block_min[j] || nail_id > l->nail_block_max[j])
+        if (nail_id < ix.block_min[j] || nail_id > ix.block_max[j])
             continue;
-        const std::vector<char> &bytes = load_nail_block(zip_, *e, *l, layout_id, j, c);
+        const std::vector<char> &bytes = load_nail_block(zip_, e, ix, j, c);
         model::NailTable t(is3d);
-        parse_nail_block(bytes, is3d, nails_in_block(total, j), t, e->name);
+        parse_nail_block(bytes, is3d, nails_in_block(total, j), t, e.name);
         for (std::size_t i = 0; i < t.id.size(); ++i) {
             if (t.id[i] != nail_id)
                 continue;
@@ -523,6 +587,32 @@ struct ReaderPass {
         }
         report.add(is);
         return true;
+    }
+
+    // Reads the nails.json `e` of an item of `kind` into `ix`: the nails are checked (against
+    // `triangles` when a mesh is known) and the index that range reads need is built. Throws
+    // FormatError when the entry cannot be read.
+    void index_nails(const ZipEntry &e, bool is3d, std::uint64_t expected, ItemKind kind,
+                     std::uint32_t id, NailIndex &ix) {
+        // face.triangle against the mesh is a rule of the validator (nail.outside_frame)
+        std::unique_ptr<ZipEntryStream> s = r.zip_.open_entry(e, nullptr);
+        StreamByteReader br(*s);
+        model::NailTable t(is3d);
+        codec::read_nails(br, is3d, t, e.name, expected);
+        ix.offsets.swap(t.offsets);
+        ix.nails_parsed = t.size();
+        for (std::size_t b = 0; b < ix.offsets.size(); ++b) {
+            const std::size_t lo = b * model::kNailsPerIndexEntry;
+            const std::size_t hi = std::min(t.id.size(), lo + model::kNailsPerIndexEntry);
+            std::uint32_t mn = t.id[lo], mx = t.id[lo];
+            for (std::size_t i = lo + 1; i < hi; ++i) {
+                mn = std::min(mn, t.id[i]);
+                mx = std::max(mx, t.id[i]);
+            }
+            ix.block_min.push_back(mn);
+            ix.block_max.push_back(mx);
+        }
+        model::check_item_nails(t, e.name, kind, id, report, model::kAnyTriangleCount);
     }
 
     void report_missing(const std::string &name) {
@@ -897,34 +987,15 @@ void ReaderPass::load_layouts() {
             if (r.zip_.find(nails) == nullptr) {
                 report_missing(nails);
             } else {
-                rec.nails_entry = nails;
+                rec.nails.entry = nails;
                 if (bad.count(nails) == 0) {
                     const FrameRecord *fr = r.frame(rec.layout.frame);
                     if (fr == nullptr)
                         fr = r.frame(c.parent);
                     const bool is3d = fr != nullptr && fr->frame.kind == model::kFrame3D;
-                    // face.triangle against the mesh is a rule of the validator (nail.outside_frame)
-                    const std::uint64_t triangles = model::kAnyTriangleCount;
-                    const ZipEntry *ne = r.zip_.find(nails);
                     try {
-                        std::unique_ptr<ZipEntryStream> s = r.zip_.open_entry(*ne, nullptr);
-                        StreamByteReader br(*s);
-                        model::NailTable t(is3d);
-                        codec::read_nails(br, is3d, t, nails, rec.layout.nail_count);
-                        rec.nail_offsets.swap(t.offsets);
-                        rec.nails_parsed = t.size();
-                        for (std::size_t b = 0; b < rec.nail_offsets.size(); ++b) {
-                            const std::size_t lo = b * model::kNailsPerIndexEntry;
-                            const std::size_t hi = std::min(t.id.size(), lo + model::kNailsPerIndexEntry);
-                            std::uint32_t mn = t.id[lo], mx = t.id[lo];
-                            for (std::size_t i = lo + 1; i < hi; ++i) {
-                                mn = std::min(mn, t.id[i]);
-                                mx = std::max(mx, t.id[i]);
-                            }
-                            rec.nail_block_min.push_back(mn);
-                            rec.nail_block_max.push_back(mx);
-                        }
-                        model::check_nails(t, nails, rec.layout.id, report, triangles);
+                        index_nails(*r.zip_.find(nails), is3d, rec.layout.nail_count, kItemLayout,
+                                    c.id, rec.nails);
                     } catch (const FormatError &ex) {
                         if (!recover(ex, "schema.nail_count", nails, kItemLayout, c.id))
                             throw;
@@ -1003,6 +1074,26 @@ void ReaderPass::load_results() {
                 report_missing(seq);
             } else {
                 rec.sequence_entry = seq;
+            }
+            const std::string nails = "results/" + id_text(c.id) + "/nails.json";
+            if (rec.result.has_nails) {
+                if (rec.result.nails.entry != nails)
+                    error("schema.value", e.name, "nails.entry must be " + nails, kItemResult,
+                          c.id);
+                if (r.zip_.find(nails) == nullptr) {
+                    report_missing(nails);
+                } else {
+                    rec.nails.entry = nails;
+                    if (bad.count(nails) == 0) {
+                        try {
+                            index_nails(*r.zip_.find(nails), is3d, codec::kAnyNailCount,
+                                        kItemResult, c.id, rec.nails);
+                        } catch (const FormatError &ex) {
+                            if (!recover(ex, "schema.nail_count", nails, kItemResult, c.id))
+                                throw;
+                        }
+                    }
+                }
             }
             std::map<std::uint32_t, ResultRecord>::iterator it =
                 r.results_.insert(std::make_pair(c.id, rec)).first;

@@ -936,8 +936,8 @@ def tools_tests():
     return found
 
 
-def composition_dll(ctx):
-    """The loomora.dll that tools/test_composition_placements.py loads (the host build of the core as a DLL), None when
+def string_dll(ctx):
+    """The loomora.dll that tools/test_string_placements.py loads (the host build of the core as a DLL), None when
     there is none: LOOMORA_DLL, else the DLL of the default build, else the one of the host-msvc preset."""
     if not IS_WINDOWS:
         return None
@@ -948,15 +948,15 @@ def composition_dll(ctx):
 
 def step_tools_tests(ctx):
     """tools-tests (all): each Python test of the repository and each script self-test, one process each, one line.
-    A test that cannot run on this host (test_composition_placements needs loomora.dll) is counted and named in the
+    A test that cannot run on this host (test_string_placements needs loomora.dll) is counted and named in the
     line, never silently left out; a failing line names the failing tests."""
     name = "tools tests"
     log = ctx.log("tools-tests")
-    dll = composition_dll(ctx)
+    dll = string_dll(ctx)
     ran, failed, not_run = [], [], []
     for test in tools_tests():
         env = dict(os.environ, PYTHONUNBUFFERED="1")
-        if test.label == "test_composition_placements":
+        if test.label == "test_string_placements":
             if dll is None:
                 not_run.append("%s (needs loomora.dll of a Windows host build)" % test.label)
                 continue
@@ -1219,7 +1219,7 @@ CHANGE_MAP = (
     ("ui/legacy/windows-win32/*", ("build", "run-vectors-legacy", "ui-project")),
     ("ui/modern/windows-winui3/*", ("build-windows-modern", "ui-selftest", "ui-test-usual-project-timing")),
 )
-PAGE_PREFIX = {"ShapeConfigPanel": "shape", "NailsPage": "nails"}  # other pages: the lower-case name without Page
+PAGE_PREFIX = {"ShapeConfigPanel": "shape"}  # other pages: the lower-case name without Page
 
 
 def page_scenario(page):

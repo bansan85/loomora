@@ -314,7 +314,7 @@ TEST_CASE("placement run: each placement with its image gives a handle", "[place
 }
 
 TEST_CASE("placement run: an image-dependent fill writes no layout to the editor", "[placement][c_api]") {
-    // FR-009: the nails of an image-dependent fill belong to its composition, so a run stores
+    // The nails of an image-dependent fill belong to its String (spec 014), so a run stores
     // nothing in a nailing area.
     Fixture f;
     const char *placements[] = {"edge", "density", "mesh"};

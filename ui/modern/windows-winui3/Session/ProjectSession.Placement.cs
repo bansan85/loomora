@@ -1,7 +1,7 @@
 // The run of the nail placement (loomora_placement_run, spec 005, contracts/ui-generate-nails.md "Running"). The run
 // reads the editor on a worker thread, so the session is busy for its whole length: every other operation is refused
-// meanwhile, and no progress dialog is shown (the Compute nails page shows the progress and its Stop button). Nothing is
-// written to the project here: the page writes the layout when the run succeeded (LayoutStore.SaveAsync).
+// meanwhile, and no progress dialog is shown (the Supports page shows the progress and its Stop button). Nothing is
+// written to the project here: the page saves the fixed nail set when the run succeeded (FixedNailsSession.SaveFixedSetAsync).
 using System;
 using System.Threading;
 using System.Threading.Tasks;

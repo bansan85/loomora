@@ -60,7 +60,7 @@ struct loomora_path_job {
     std::unique_ptr<loomora::path::Job> job;
     loomora::path::Request request;                              // the request as parsed at create (D14)
     bool vector_mode;                                            // the request names "mode":"vector" (spec 010)
-    std::uint32_t start_nail;                                    // the request's start nail, else the first nail
+    std::uint32_t start_nail = 0; // the request's start nail, else the first nail
     double frame_half_width_mm;                                  // the frame box, centre at the origin
     double frame_half_height_mm;
     double opacity;                                              // the spool's opacity (D15)
@@ -321,8 +321,9 @@ bool run_motif_of(const char *text, std::string *token, bool *has_motif, placeme
     return true;
 }
 
-// True when the image of the job is of the type solid_shapes: images.<id>.adjustments.type of compute.json (ADR 0037).
-// checked.image is the image of the request or of the composition. An absent type is not solid shapes.
+// True when the image of the job is of the type solid_shapes: images.<id>.adjustments.type of
+// compute.json (ADR 0037). checked.image is the image of the request or of the String. An absent
+// type is not solid shapes.
 bool image_is_solid(const loomora::path::Checked &checked) {
     const rapidjson::Value *images = member_of(checked.compute, "images");
     const std::string id = loomora::format::json::dec(checked.image);
@@ -332,12 +333,22 @@ bool image_is_solid(const loomora::path::Checked &checked) {
     return type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
 }
 
-// The Maximum number of nails of the layout (compute.json, layouts.<id>.max_nails), or 0 when the layout has no cap.
-std::size_t layout_nail_cap(const loomora::path::Checked &checked) {
-    const rapidjson::Value *layouts = member_of(checked.compute, "layouts");
-    const std::string id = loomora::format::json::dec(checked.layout);
-    const rapidjson::Value *entry = layouts != nullptr ? member_of(*layouts, id.c_str()) : nullptr;
-    const rapidjson::Value *cap = entry != nullptr ? member_of(*entry, "max_nails") : nullptr;
+// The Maximum number of nails of the job: images.<id>.anchored.max_nails of an anchored String,
+// else layouts.<id>.max_nails. 0 when there is no cap.
+std::size_t nail_cap_of(const loomora::path::Checked &checked) {
+    const rapidjson::Value *holder = nullptr;
+    if (checked.anchored) {
+        const rapidjson::Value *images = member_of(checked.compute, "images");
+        const std::string id = loomora::format::json::dec(checked.image);
+        const rapidjson::Value *entry =
+            images != nullptr ? member_of(*images, id.c_str()) : nullptr;
+        holder = entry != nullptr ? member_of(*entry, "anchored") : nullptr;
+    } else {
+        const rapidjson::Value *layouts = member_of(checked.compute, "layouts");
+        const std::string id = loomora::format::json::dec(checked.layout);
+        holder = layouts != nullptr ? member_of(*layouts, id.c_str()) : nullptr;
+    }
+    const rapidjson::Value *cap = holder != nullptr ? member_of(*holder, "max_nails") : nullptr;
     return cap != nullptr && cap->IsUint() ? static_cast<std::size_t>(cap->GetUint()) : 0;
 }
 
@@ -354,6 +365,12 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
     const int32_t checked_rc = loomora::path::check_project(reader, probe, checked, msg, cap);
     if (checked_rc != 0)
         return checked_rc;
+    // A vector run draws the motif of a fixed nail set. An anchored String has none: no code covers
+    // this refusal, so it keeps the photographic text (contracts/c-api-path.md, vector refusals).
+    if (checked->anchored) {
+        write_message("mode: a vector run needs a fixed nail set, not anchored nails", msg, cap);
+        return LOOMORA_ERR_INVALID_ITEM;
+    }
     const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
     const loomora::format::LayoutRecord *layout = reader.layout(checked->layout);
     if (spool == nullptr || layout == nullptr)
@@ -403,7 +420,7 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
 
     // V3 at the run, the part that is known here: the job's nails alone are above the cap. The nails that the run
     // adds to a contour layout are counted where the run places them.
-    const std::size_t nail_cap = layout_nail_cap(*checked);
+    const std::size_t nail_cap = nail_cap_of(*checked);
     if (nail_cap != 0 && !placement::check_run_nail_cap(checked->nails.size(), nail_cap, refusal))
         return refuse_vector(refusal, msg, cap);
     return 0;
@@ -619,26 +636,6 @@ int32_t no_progress(void *user, uint64_t done, uint64_t total) {
     return 0;
 }
 
-// The frame and the layout of the job of `rq`: the request's, or the composition's (research D8). A
-// composition is read by check_project. Returns 0 or the refusal code.
-int32_t image_ids_of(const loomora::format::ProjectReader &reader,
-                       const loomora::path::Request &rq, std::uint32_t *frame_id,
-                       std::uint32_t *layout_id) {
-    *frame_id = rq.frame;
-    *layout_id = rq.layout;
-    if (!rq.has_composition)
-        return 0;
-    loomora::path::Checked checked;
-    char msg[512];
-    msg[0] = '\0';
-    const int32_t rc = loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
-    if (rc != 0)
-        return rc;
-    *frame_id = checked.frame;
-    *layout_id = checked.layout;
-    return 0;
-}
-
 // What the size of the computation of a request depends on, apart from the resolution level: the frame in micrometres,
 // the string diameter in micrometres, the nail count of the job, and the string layers K = max_layers_q8(opacity) + 1
 // (data-model, Memory estimate).
@@ -650,32 +647,30 @@ struct JobGeometry {
     std::uint64_t layers;
 };
 
-// The geometry of the job of `rq`. The frame and the layout are the ids of the job (image_ids_of). Unknown items are
-// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is LOOMORA_ERR_INVALID_ITEM.
-int32_t job_geometry_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
-                        std::uint32_t frame_id, std::uint32_t layout_id, JobGeometry *geometry) {
-    const loomora::format::FrameRecord *frame = reader.frame(frame_id);
-    const loomora::format::LayoutRecord *layout = reader.layout(layout_id);
+// The geometry of the job of `rq` on `checked` (check_project has run). Unknown items are
+// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
+// LOOMORA_ERR_INVALID_ITEM. The nails are those of the checks, or the most an anchored String
+// places: its cap, bounded by the frame at the minimum distance (Job::placeable_nails), which
+// sizes the GPU check.
+int32_t job_geometry_of(const loomora::format::ProjectReader &reader,
+                        const loomora::path::Request &rq, const loomora::path::Checked &checked,
+                        JobGeometry *geometry) {
+    const loomora::format::FrameRecord *frame = reader.frame(checked.frame);
     const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
-    if (frame == nullptr || layout == nullptr || spool == nullptr)
-        return LOOMORA_ERR_NOT_FOUND;
-    if (layout->layout.frame != frame_id)
+    if (frame == nullptr || spool == nullptr)
         return LOOMORA_ERR_NOT_FOUND;
     if (frame->frame.kind != loomora::format::model::kFrame2D)
         return LOOMORA_ERR_INVALID_ITEM;
     geometry->e_um = loomora::path::mm_to_um(spool->spool.diameter_mm);
     if (geometry->e_um < 1)
         return LOOMORA_ERR_INVALID_ITEM;
-    // The job's nails: the request's "nails" member when given, else the layout's (Q33).
-    if (rq.has_nails) {
-        geometry->nails = rq.nails.size();
-    } else {
-        loomora::format::model::NailTable nails;
-        reader.load_nails(layout_id, nails);
-        geometry->nails = nails.size();
-    }
     geometry->width_um = loomora::path::mm_to_um(frame->frame.width_mm);
     geometry->height_um = loomora::path::mm_to_um(frame->frame.height_mm);
+    geometry->nails =
+        checked.anchored
+            ? loomora::path::Job::placeable_nails(nail_cap_of(checked), geometry->width_um,
+                                                  geometry->height_um, checked.min_distance_mm)
+            : checked.nails.size();
     geometry->layers = static_cast<std::uint64_t>(loomora::path::max_layers_q8(spool->spool.opacity)) + 1u;
     return 0;
 }
@@ -695,10 +690,10 @@ loomora::path::gpu::JobSize job_size_on(const JobGeometry &geometry, const loomo
 
 // The size of the computation of the request at one resolution level. Errors are those of job_geometry_of.
 int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
-                    std::uint32_t frame_id, std::uint32_t layout_id, int32_t level,
+                    const loomora::path::Checked &checked, int32_t level,
                     loomora::path::gpu::JobSize *size) {
     JobGeometry geometry;
-    const int32_t rc = job_geometry_of(reader, rq, frame_id, layout_id, &geometry);
+    const int32_t rc = job_geometry_of(reader, rq, checked, &geometry);
     if (rc != 0)
         return rc;
     const loomora::path::CanvasSize canvas =
@@ -713,22 +708,22 @@ int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora:
 // LOOMORA_ERR_INVALID_ITEM (report unusable) or LOOMORA_ERR_NO_MEMORY (memory or size). The size is taken at the level
 // the job runs at for available_bytes (Job::choose_level). When no level fits the memory, the request is accepted here:
 // the memory check refuses it.
-int32_t check_gpu_request(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
-                          std::uint32_t frame_id, std::uint32_t layout_id, uint64_t available_bytes, char *msg,
-                          std::size_t cap) {
+int32_t check_gpu_request(const loomora::format::ProjectReader &reader,
+                          const loomora::path::Request &rq, const loomora::path::Checked &checked,
+                          uint64_t available_bytes, char *msg, std::size_t cap) {
     if (rq.engine != loomora::path::kEngineGpu)
         return 0;
     loomora::path::gpu::CapabilityReport report;
     if (!known_report().load(adapter_kind_of(rq.gpu_adapter), &report))
         return 0;
     JobGeometry geometry;
-    const int32_t geometry_rc = job_geometry_of(reader, rq, frame_id, layout_id, &geometry);
+    const int32_t geometry_rc = job_geometry_of(reader, rq, checked, &geometry);
     if (geometry_rc != 0)
         return geometry_rc;
     std::uint32_t level = 0;
     loomora::path::CanvasSize canvas = loomora::path::CanvasSize();
     if (!loomora::path::Job::choose_level(rq.resolution, geometry.width_um, geometry.height_um, geometry.e_um,
-                                          geometry.nails, available_bytes, &level, &canvas))
+                                          available_bytes, &level, &canvas))
         return 0;
     loomora::path::gpu::EngineQuery query;
     query.requested = rq.engine;
@@ -745,13 +740,58 @@ int32_t check_gpu_request(const loomora::format::ProjectReader &reader, const lo
 // The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the size of the
 // computation (job_size_of) gives the bytes through Job::estimate_bytes. Errors are those of job_size_of.
 int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
-                        const loomora::path::Request &rq, std::uint32_t frame_id,
-                        std::uint32_t layout_id, int32_t level) {
+                        const loomora::path::Request &rq, const loomora::path::Checked &checked,
+                        int32_t level) {
     loomora::path::gpu::JobSize size;
-    const int32_t rc = job_size_of(reader, rq, frame_id, layout_id, level, &size);
+    const int32_t rc = job_size_of(reader, rq, checked, level, &size);
     if (rc != 0)
         return rc;
     return static_cast<int64_t>(loomora::path::Job::estimate_bytes(size.width, size.height, size.nails));
+}
+
+// The bytes of the request at one resolution level that the job knows before its run (Job::fixed_bytes): the memory
+// that validate and create check against the budget. Errors are those of job_size_of.
+int64_t fixed_bytes_of(const loomora::format::ProjectReader &reader,
+                       const loomora::path::Request &rq, const loomora::path::Checked &checked,
+                       int32_t level) {
+    loomora::path::gpu::JobSize size;
+    const int32_t rc = job_size_of(reader, rq, checked, level, &size);
+    if (rc != 0)
+        return rc;
+    return static_cast<int64_t>(loomora::path::Job::fixed_bytes(size.width, size.height));
+}
+
+// The request of a job: its text with the String it names resolved (check.hpp), which the job reads
+// as well, and the request parsed from that text. Returns 0, or the refusal code with its message
+// in msg.
+int32_t request_of(const loomora::format::ProjectReader &reader, const char *request_json,
+                   std::string *text, loomora::path::Request *rq, char *msg, std::size_t cap) {
+    const int32_t resolved = loomora::path::resolve_string(
+        reader, request_json, std::strlen(request_json), text, msg, cap);
+    if (resolved != 0)
+        return resolved;
+    return loomora::path::parse_request(text->data(), text->size(), rq, msg, cap);
+}
+
+// Copies the nails that the anchored fill placed into the handle, once the placement step has ended
+// (spec 014, research R1): the nails of the run, and the start nail, which is the first placed
+// nail. Does nothing while the handle holds nails or the job has placed none.
+void sync_placed_nails(loomora_path_job &h) {
+    const std::vector<loomora::path::JobNail> &placed = h.job->placed_nails();
+    if (placed.empty() || !h.layout_nails.empty())
+        return;
+    double largest_diameter_mm = 0.0;
+    for (std::size_t i = 0; i < placed.size(); ++i) {
+        loomora::path::PreviewPoint at;
+        at.x = placed[i].x_mm;
+        at.y = placed[i].y_mm;
+        at.radius = placed[i].diameter_mm / 2.0;
+        h.nails[placed[i].id] = at;
+        h.layout_nails.push_back(at);
+        largest_diameter_mm = std::max(largest_diameter_mm, placed[i].diameter_mm);
+    }
+    h.start_nail = placed[0].id;
+    h.added_nail_radius_mm = largest_diameter_mm / 2.0;
 }
 
 } // namespace
@@ -766,17 +806,17 @@ int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_
     try {
         char msg[512];
         msg[0] = '\0';
+        std::string text;
         loomora::path::Request rq = loomora::path::Request();
-        const int32_t parsed =
-            loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, sizeof msg);
+        const int32_t parsed = request_of(*p->reader, request_json, &text, &rq, msg, sizeof msg);
         if (parsed != 0)
             return parsed;
-        std::uint32_t frame_id = 0;
-        std::uint32_t layout_id = 0;
-        const int32_t ids_rc = image_ids_of(*p->reader, rq, &frame_id, &layout_id);
-        if (ids_rc != 0)
-            return ids_rc;
-        return canvas_bytes_of(*p->reader, rq, frame_id, layout_id, level);
+        loomora::path::Checked checked;
+        const int32_t checked_rc =
+            loomora::path::check_project(*p->reader, rq, &checked, msg, sizeof msg);
+        if (checked_rc != 0)
+            return checked_rc;
+        return canvas_bytes_of(*p->reader, rq, checked, level);
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
@@ -787,25 +827,26 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
     if (p == nullptr || p->reader == nullptr || request_json == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        // The same checks as Job::create (check.hpp). Then the memory: the estimate of the lowest level (2, low_memory)
-        // must fit available_bytes (contract, Estimate and validation).
+        // The same checks as Job::create (check.hpp). Then the memory known before the run: the canvas of the lowest
+        // level (2, low_memory) must fit available_bytes. The run checks its tables as it goes (Job::advance).
+        std::string text;
         loomora::path::Request rq = loomora::path::Request();
-        const int32_t parsed = loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, cap);
+        const int32_t parsed = request_of(*p->reader, request_json, &text, &rq, msg, cap);
         if (parsed != 0)
             return parsed;
         // A vector request takes the checks of the vector run, which include those of check_project (spec 010).
         loomora::path::Checked checked;
         const int32_t checked_rc =
-            is_vector_request(request_json)
-                ? check_vector_run(*p->reader, rq, request_json, &checked, msg, cap)
+            is_vector_request(text.c_str())
+                ? check_vector_run(*p->reader, rq, text.c_str(), &checked, msg, cap)
                 : loomora::path::check_project(*p->reader, rq, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
         const int32_t gpu_rc =
-            check_gpu_request(*p->reader, rq, checked.frame, checked.layout, available_bytes, msg, cap);
+            check_gpu_request(*p->reader, rq, checked, available_bytes, msg, cap);
         if (gpu_rc != 0)
             return gpu_rc;
-        const int64_t need = canvas_bytes_of(*p->reader, rq, checked.frame, checked.layout, 2);
+        const int64_t need = fixed_bytes_of(*p->reader, rq, checked, 2);
         if (need < 0)
             return static_cast<int32_t>(need);
         return static_cast<uint64_t>(need) > available_bytes ? LOOMORA_ERR_NO_MEMORY : 0;
@@ -824,32 +865,33 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         return LOOMORA_ERR_INVALID;
     try {
         const loomora::format::ProjectReader &reader = *p->reader;
-        const std::size_t len = std::strlen(request_json);
         char msg[512];
         msg[0] = '\0';
 
+        std::string text;
         loomora::path::Request rq = loomora::path::Request();
-        const int32_t parsed = loomora::path::parse_request(request_json, len, &rq, msg, sizeof msg);
+        const int32_t parsed = request_of(reader, request_json, &text, &rq, msg, sizeof msg);
         if (parsed != 0)
             return parsed;
 
-        // The image of the job as the checks give it (check.hpp): the request's ids, or the
-        // composition's (research D8). The preview uses the same nails as the job.
+        // The job's ids and nails as the checks give them (check.hpp). The preview uses the same
+        // nails as the job.
         loomora::path::Checked checked;
         const int32_t checked_rc =
-            is_vector_request(request_json)
-                ? check_vector_run(reader, rq, request_json, &checked, msg, sizeof msg)
+            is_vector_request(text.c_str())
+                ? check_vector_run(reader, rq, text.c_str(), &checked, msg, sizeof msg)
                 : loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
         if (checked_rc != 0)
             return checked_rc;
         const int32_t gpu_rc =
-            check_gpu_request(reader, rq, checked.frame, checked.layout, available_bytes, msg, sizeof msg);
+            check_gpu_request(reader, rq, checked, available_bytes, msg, sizeof msg);
         if (gpu_rc != 0)
             return gpu_rc;
 
         std::unique_ptr<loomora::path::Job> created;
-        const int32_t rc = loomora::path::Job::create(reader, request_json, len, target_rgba, target_w, target_h,
-                                                      available_bytes, &created, msg, sizeof msg, &gpu_runtime());
+        const int32_t rc = loomora::path::Job::create(reader, text.data(), text.size(), target_rgba,
+                                                      target_w, target_h, available_bytes, &created,
+                                                      msg, sizeof msg, &gpu_runtime());
         if (rc != 0)
             return rc;
 
@@ -857,31 +899,36 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
         if (frame == nullptr || spool == nullptr)
             return LOOMORA_ERR_NOT_FOUND;
+        // The nails of an anchored String are placed by the job's first advance call (spec 014,
+        // research R1), so the handle takes them from there.
         const loomora::format::model::NailTable &table = checked.nails;
-        if (table.size() == 0)
+        if (!checked.anchored && table.size() == 0)
             return LOOMORA_ERR_NOT_FOUND;
 
         std::unique_ptr<loomora_path_job> h(new loomora_path_job);
         h->job = std::move(created);
         h->request = rq;
-        h->vector_mode = is_vector_request(request_json);
-        h->start_nail = table.id[checked.start];
+        h->vector_mode = is_vector_request(text.c_str());
         h->frame_half_width_mm = frame->frame.width_mm / 2.0;
         h->frame_half_height_mm = frame->frame.height_mm / 2.0;
         h->opacity = spool->spool.opacity;
         rgb_of(h->job->source().spool_color, h->spool_rgb);
         loomora::path::background_rgb_of(frame->frame.background, h->background_rgb);
-        double largest_diameter_mm = 0.0;
-        for (std::size_t i = 0; i < table.size(); ++i) {
-            loomora::path::PreviewPoint at;
-            at.x = table.x[i];
-            at.y = table.y[i];
-            at.radius = table.diameter[i] / 2.0;
-            h->nails[table.id[i]] = at;
-            h->layout_nails.push_back(at);
-            largest_diameter_mm = std::max(largest_diameter_mm, table.diameter[i]);
+        if (!checked.anchored) {
+            h->start_nail = table.id[checked.start];
+            double largest_diameter_mm = 0.0;
+            for (std::size_t i = 0; i < table.size(); ++i) {
+                loomora::path::PreviewPoint at;
+                at.x = table.x[i];
+                at.y = table.y[i];
+                at.radius = table.diameter[i] / 2.0;
+                h->nails[table.id[i]] = at;
+                h->layout_nails.push_back(at);
+                largest_diameter_mm = std::max(largest_diameter_mm, table.diameter[i]);
+            }
+            // The run sizes the nails it adds as the largest nail of the layout.
+            h->added_nail_radius_mm = largest_diameter_mm / 2.0;
         }
-        h->added_nail_radius_mm = largest_diameter_mm / 2.0; // as the run sizes the nails it adds
         *job = h.release();
         return 0;
     } catch (...) {
@@ -895,7 +942,9 @@ int32_t loomora_path_job_advance(loomora_path_job *job, uint32_t max_lines, loom
     if (job == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        return job->job->advance(max_lines, cb != nullptr ? cb : no_progress, user);
+        const int32_t rc = job->job->advance(max_lines, cb != nullptr ? cb : no_progress, user);
+        sync_placed_nails(*job);
+        return rc;
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
@@ -916,6 +965,16 @@ int32_t loomora_path_job_progress(const loomora_path_job *job, loomora_path_prog
         out->canvas_h = p.canvas_h;
         out->reserved = 0;
         return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int64_t loomora_path_job_nail_count(const loomora_path_job *job) {
+    if (job == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        return static_cast<int64_t>(job->job->nail_count());
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }

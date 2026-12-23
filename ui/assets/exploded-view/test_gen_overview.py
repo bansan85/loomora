@@ -175,7 +175,7 @@ class GenOverviewTest(unittest.TestCase):
                     self.assertLessEqual(math.hypot(x - cx, y - cy), go.BADGE_RADIUS)
 
     def test_written_svgs_are_current(self) -> None:
-        for layer in go.Layer:
+        for layer in go.WRITTEN_LAYERS:
             with self.subTest(layer=layer):
                 path = go.OUT_DIR / f"overview-{layer.value}.svg"
                 self.assertEqual(path.read_text(encoding="utf-8"), go.build_svg(layer))

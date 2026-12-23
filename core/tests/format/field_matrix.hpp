@@ -356,7 +356,8 @@ inline Entries remap(const Entries &in, const IdMaps &ids) {
             } else if (kind == "result") {
                 set_uint(d, "id", ids.get(LOOMORA_KIND_RESULT, d["id"].GetUint()));
                 set_uint(d, "frame", ids.get(LOOMORA_KIND_FRAME, d["frame"].GetUint()));
-                set_uint(d, "layout", ids.get(LOOMORA_KIND_LAYOUT, d["layout"].GetUint()));
+                if (d.HasMember("layout")) // an anchored result has no layout
+                    set_uint(d, "layout", ids.get(LOOMORA_KIND_LAYOUT, d["layout"].GetUint()));
                 for (Value::ValueIterator i = d["images"].Begin(); i != d["images"].End(); ++i)
                     set_uint(*i, "image", ids.get(LOOMORA_KIND_IMAGE, (*i)["image"].GetUint()));
                 for (Value::ValueIterator i = d["spools"].Begin(); i != d["spools"].End(); ++i)
@@ -478,7 +479,7 @@ inline bool same_value(const Value &a, const Value &b) {
     return a.IsNull() && b.IsNull();
 }
 
-// "frame.outline.polyline[2][0]" -> "frame.outline.polyline[][]"; the free keys of jobs.json -> *.
+// "frame.outline.polyline[2][0]" -> "frame.outline.polyline[][]". The item ids of jobs.json (layouts, images, strings) -> *.
 inline std::string normal_key(const std::string &kind, const std::string &path) {
     std::string out;
     std::size_t i = 0;
@@ -493,7 +494,7 @@ inline std::string normal_key(const std::string &kind, const std::string &path) 
     }
     if (kind == "jobs") {
         std::vector<std::string> t = split(out, '.');
-        if (t.size() >= 2 && (t[0] == "layouts" || t[0] == "images"))
+        if (t.size() >= 2 && (t[0] == "layouts" || t[0] == "images" || t[0] == "strings"))
             t[1] = "*";
         out = join(t, '.');
     }

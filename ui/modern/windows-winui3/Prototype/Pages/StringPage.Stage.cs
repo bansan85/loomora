@@ -1,0 +1,45 @@
+// The stage of the Data sub-tab (JobStage in LayoutMode): the support outline filled with its colour, the nails of the chosen
+// fixed nail set, and the image with its placement. No anchored nail is drawn before a run. The stage keeps the rulers, the zoom,
+// the pan and the image handles of the Nails stage. A drag or a key of the stage changes the placement, which is saved with the
+// String.
+using System;
+using System.Threading.Tasks;
+using Loomora.WinUI.Session;
+
+namespace Loomora.WinUI.Prototype.Pages;
+
+public sealed partial class StringPage
+{
+    // The longest side of the stage preview copy, in px: the size of research R5 that the preview benchmark measures (spec 012, Q15).
+    private const int StagePreviewMaxSide = 512;
+
+    // Sets the stage: the layout mode, its automation id and the image preview size. The stage's changes feed the placement.
+    private void ConfigureStage()
+    {
+        Stage.LayoutMode = true;
+        Stage.StageId = "string.stage";
+        Stage.ViewIdPrefix = "string";
+        Stage.PreviewMaxSide = StagePreviewMaxSide;
+        Stage.StoredOf = (geometry, canvas) => StringStage.PlacementOf(geometry, canvas, Stage.ImageBoxSize);
+        Stage.GeometryChanged += Stage_GeometryChanged;
+    }
+
+    private void Stage_GeometryChanged(object? sender, EventArgs e) => PlacementChanged();
+
+    // Draws the support and its fixed nail set, then the image with the placement of the String. A call overtaken by a later
+    // one is dropped, so the stage shows the last choice only.
+    private async Task ShowStageAsync()
+    {
+        int ticket = ++_stageTicket;
+        FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
+        LayoutInfo? layout = _fixedSetId is uint set ? _layouts.Find(item => item.Id == set) : null;
+        Stage.SetSupportColour(frame?.Background);
+        await StringStage.ShowSupportAsync(Stage, Session, frame, layout, () => ticket == _stageTicket);
+        if (ticket != _stageTicket)
+            return;
+        _canvas = await StringStage.ShowImageAsync(Stage, Session, _imageId, _geometry, _adjustments, _placement,
+                                                   () => ticket == _stageTicket);
+        if (ticket == _stageTicket)
+            ShowPlacement();
+    }
+}

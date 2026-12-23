@@ -21,7 +21,7 @@ namespace Loomora.WinUI.Prototype;
 // A result as a row of a list: its record, its thumbnail, the facts, and the state of its menu.
 internal sealed class ResultRow
 {
-    internal ResultRow(ResultRecord record, string idPrefix, ImageSource? thumbnail, string? blocked)
+    internal ResultRow(ResultRecord record, string idPrefix, Microsoft.UI.Xaml.Media.ImageSource? thumbnail, string? blocked)
     {
         Record = record;
         Thumbnail = thumbnail;
@@ -41,7 +41,7 @@ internal sealed class ResultRow
 
     public string Name => Record.Name;
 
-    public ImageSource? Thumbnail { get; }
+    public Microsoft.UI.Xaml.Media.ImageSource? Thumbnail { get; }
 
     public string Facts => Count(Record.Steps, "step") + ", " + Count(Record.SpoolCount, "spool")
                            + (Record.Engine is { } engine ? ", " + engine.Text : string.Empty);
@@ -101,7 +101,7 @@ internal static class ResultRowSource
             string? blocked = record.Is3D
                 ? "3D, planned. " + Unavailable.Find("support.3d")?.Reason
                 : readOnly;
-            ImageSource? thumbnail = await ThumbnailAsync(ResultItems.Thumbnail(session, record));
+            Microsoft.UI.Xaml.Media.ImageSource? thumbnail = await ThumbnailAsync(ResultItems.Thumbnail(session, record));
             rows.Add(new ResultRow(record, idPrefix, thumbnail, blocked));
         }
         return rows;
@@ -207,7 +207,7 @@ internal static class ResultRowSource
                          "Try again when the project is ready.");
     }
 
-    private static async Task<ImageSource?> ThumbnailAsync(byte[]? png)
+    private static async Task<Microsoft.UI.Xaml.Media.ImageSource?> ThumbnailAsync(byte[]? png)
     {
         if (png == null)
             return null;

@@ -80,7 +80,7 @@ std::string cut(const std::string &text, std::size_t max) {
     return text.size() <= max ? text : text.substr(0, max);
 }
 
-// The label of a nail of the layout, looked up once per nail (the reader's lookup reads the block
+// The label of a nail of the result, looked up once per nail (the reader's lookup reads the block
 // of nails that holds the identifier).
 class Labels {
   public:
@@ -90,23 +90,23 @@ class Labels {
         Label() : has(false) {}
     };
 
-    Labels(const ProjectReader &reader, std::uint32_t layout) : reader_(reader), layout_(layout) {}
+    Labels(const ProjectReader &reader, std::uint32_t result) : reader_(reader), result_(result) {}
 
     const Label &get(std::uint32_t nail) {
         const std::map<std::uint32_t, Label>::const_iterator found = cache_.find(nail);
         if (found != cache_.end())
             return found->second;
         Label label;
-        if (!reader_.read_nail_label(layout_, nail, label.text, label.has))
+        if (!reader_.read_result_nail_label(result_, nail, label.text, label.has))
             fail(LOOMORA_ERR_CORRUPT,
-                 "a step refers to nail " + number_of(nail) + ", which the layout does not have");
+                 "a step refers to nail " + number_of(nail) + ", which the result does not have");
         cache_[nail] = label;
         return cache_[nail];
     }
 
   private:
     const ProjectReader &reader_;
-    std::uint32_t layout_;
+    std::uint32_t result_;
     std::map<std::uint32_t, Label> cache_;
 };
 
@@ -153,7 +153,7 @@ void csv_row(std::string &out, std::uint64_t step, const SequenceStep &s, std::u
 void write_list(const ProjectReader &reader, const format::ResultRecord &record,
                 std::uint32_t result, bool csv, Output &out, const InstructionProgress &progress) {
     const std::uint64_t total = record.result.steps;
-    Labels labels(reader, record.result.layout);
+    Labels labels(reader, result);
     StepBlocks blocks(reader, result, total);
     std::vector<SequenceStep> block;
     std::string line;
@@ -253,7 +253,7 @@ Extent extent_of(const format::model::NailTable &nails) {
     return e;
 }
 
-// The layout drawn to scale in the box below the current line: the extent (diameters included)
+// The nails drawn to scale in the box below the current line: the extent (diameters included)
 // fitted in the box and never enlarged. The outline is the rectangle of the extent.
 void draw_layout(Sheet &sheet, const format::model::NailTable &nails, const Extent &e) {
     const double width = std::max(e.maxx - e.minx, 1.0);
@@ -278,7 +278,7 @@ void draw_layout(Sheet &sheet, const format::model::NailTable &nails, const Exte
     sheet.advance(kDrawingHeightMm);
     text_at(c, kLeftMm, sheet.y() + 4, 7,
             "Nails to scale: " + decimal_of(scale * 100) +
-                " % of the actual size; the layout measures " + decimal_of(width) + " x " +
+                " % of the actual size; the result measures " + decimal_of(width) + " x " +
                 decimal_of(height) + " mm with the nail diameters.");
     sheet.advance(kCaptionMm);
 }
@@ -330,8 +330,8 @@ void build_sheet(const ProjectReader &reader, const format::ResultRecord &record
     }
 
     format::model::NailTable nails;
-    reader.load_nails(record.result.layout, nails);
-    Labels labels(reader, record.result.layout);
+    reader.load_result_nails(result, nails);
+    Labels labels(reader, result);
 
     const std::string title =
         reader.manifest().title.empty() ? std::string("(untitled)") : reader.manifest().title;
@@ -344,7 +344,7 @@ void build_sheet(const ProjectReader &reader, const format::ResultRecord &record
             "Result: " + cut(record.result.name, kMaxResultChars) + ", created " +
                 record.result.created_at);
     text_at(first, kLeftMm, 45, 10,
-            "Steps (lines): " + number_of(record.result.steps) + ", nails in the layout: " +
+            "Steps (lines): " + number_of(record.result.steps) + ", nails in the result: " +
                 number_of(nails.size()) + ", nails with a pass: " + number_of(passes.size()));
     sheet.move_to(55);
 
@@ -367,13 +367,13 @@ void build_sheet(const ProjectReader &reader, const format::ResultRecord &record
         sheet.advance(kRowMm);
     }
 
-    // The layout, to scale.
+    // The nails, to scale.
     sheet.advance(kGapMm);
     if (!sheet.fits(kDrawingHeightMm + kCaptionMm)) {
         sheet.new_page();
     }
     if (nails.size() == 0) {
-        text_at(sheet.current(), kLeftMm, sheet.y() + 4, 10, "The layout has no nail.");
+        text_at(sheet.current(), kLeftMm, sheet.y() + 4, 10, "The result has no nail.");
         sheet.advance(kRowMm);
     } else {
         draw_layout(sheet, nails, extent_of(nails));

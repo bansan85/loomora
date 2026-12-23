@@ -21,7 +21,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 internal sealed class RecentRow
 {
     private readonly byte[]? _png;
-    private ImageSource? _thumbnail;
+    private Microsoft.UI.Xaml.Media.ImageSource? _thumbnail;
 
     internal RecentRow(RecentEntry entry, int index)
     {
@@ -50,7 +50,7 @@ internal sealed class RecentRow
     // Whether the pointer is over the row (set by the page): its cross button is then shown.
     public bool PointerOver { get; set; }
 
-    public ImageSource? Thumbnail => _png == null ? null : _thumbnail ??= PngSource.FromPng(_png);
+    public Microsoft.UI.Xaml.Media.ImageSource? Thumbnail => _png == null ? null : _thumbnail ??= PngSource.FromPng(_png);
 
     public override string ToString() => Title;
 }

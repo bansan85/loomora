@@ -38,9 +38,7 @@ int32_t loomora_workshop_open(const loomora_project *p, uint32_t result, loomora
         const loomora::format::ResultRecord *r = p->reader->result(result);
         if (r == nullptr)
             return LOOMORA_ERR_NOT_FOUND;
-        const std::uint32_t layout_id = r->result.layout;
-        const loomora::format::LayoutRecord *layout = p->reader->layout(layout_id);
-        if (layout == nullptr)
+        if (r->result.has_layout && p->reader->layout(r->result.layout) == nullptr)
             return LOOMORA_ERR_CORRUPT;
 
         std::unique_ptr<loomora_workshop> w(new loomora_workshop());
@@ -55,8 +53,9 @@ int32_t loomora_workshop_open(const loomora_project *p, uint32_t result, loomora
             w->seq.steps.push_back(s);
         }
 
+        // The nails the run stores, or the nails of its layout.
         loomora::format::model::NailTable table;
-        p->reader->read_nails(layout_id, 0, static_cast<std::size_t>(layout->nails_parsed), table);
+        p->reader->load_result_nails(result, table);
         for (std::size_t i = 0; i < table.size(); ++i) {
             const loomora::format::model::Nail n = table.get(i);
             loomora::workshop::Point at;

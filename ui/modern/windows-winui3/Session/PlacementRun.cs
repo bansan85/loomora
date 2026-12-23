@@ -8,20 +8,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace Loomora.WinUI.Session;
 
-// What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the fill of the composition with the minimum
-// distance and the nail diameter of the chosen nailing area), the box of the support in mm, its outline and its exclusion
-// polygons, as x, y pairs, and the image of the run (null for the outline placement, which reads none).
+// What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the fill with the minimum distance and the nail
+// diameter of the fixed nail set), the box of the support in mm, its outline and its exclusion polygons, as x, y pairs.
 internal sealed record PlacementRequest(string ParamsJson, double WidthMm, double HeightMm, double[] Outline,
-                                        IReadOnlyList<double[]> Exclusions, PlacementImage? Image = null);
-
-// The image of a run: the adjusted image as 8-bit luminance, row 0 at the top, Width * Height bytes, each side at most
-// 4096 (loomora_placement_input.gray). Type is the image type saved with the image (images.<id>.adjustments.type), null
-// when it cannot be read: the run then gives no image_type member.
-internal sealed record PlacementImage(byte[] Luminance, int Width, int Height, string? Type = null);
+                                        IReadOnlyList<double[]> Exclusions);
 
 // The report of a run (data-model.md, section 4): the nails requested, the nails placed and the first cause of a
 // shortfall (`none` when every nail was placed).
@@ -49,8 +42,6 @@ internal sealed record PlacementReport(long Requested, long Placed, string Reaso
     {
         "no_room" => "there is no room left at the minimum distance",
         "min_distance" => "some nails would have been closer than the minimum distance",
-        "no_edge" => "the image has no edge in the chosen nailing areas",
-        "no_detail" => "the image has no detail, the nails are spread evenly",
         "no_nailing_area" => "the chosen nailing areas are empty",
         "outside_nailing_area" => "some nails would have been outside the nailing area of the layout",
         _ => "the computation stopped before every nail was placed",
@@ -151,10 +142,8 @@ internal static unsafe class PlacementRunBackend
         fixed (Native.LoomoraPoint* outlinePointer = data.Outline)
         fixed (Native.LoomoraPoint* exclusionPointer = data.Exclusions)
         fixed (nuint* countPointer = data.Counts)
-        fixed (byte* grayPointer = data.Image?.Luminance)
         {
-            Native.LoomoraPlacementInput input = Describe(data, paramsPointer, outlinePointer, exclusionPointer,
-                                                          countPointer, grayPointer);
+            Native.LoomoraPlacementInput input = Describe(data, paramsPointer, outlinePointer, exclusionPointer, countPointer);
             code = Native.PlacementRun(editor, &input, bridge.Pointer, 0, out handle, field, (nuint)FieldCapacity);
             bridge.KeepAlive();
         }
@@ -183,7 +172,7 @@ internal static unsafe class PlacementRunBackend
 
     // Checks the whole input of the run of `request` before its computation (loomora_placement_validate): the same input as
     // Run builds, so that the check refuses exactly what the run refuses. Returns the code (0 when every rule holds); the
-    // refusal is written to field and message, as PlacementBackend.Check does.
+    // refusal is written to field and message, as PlacementBackend.Validate does.
     internal static int Validate(nint editor, PlacementRequest request, byte[] field, byte[] message)
     {
         Marshalled data = MarshalRequest(request);
@@ -192,12 +181,10 @@ internal static unsafe class PlacementRunBackend
         fixed (Native.LoomoraPoint* outlinePointer = data.Outline)
         fixed (Native.LoomoraPoint* exclusionPointer = data.Exclusions)
         fixed (nuint* countPointer = data.Counts)
-        fixed (byte* grayPointer = data.Image?.Luminance)
         fixed (byte* fieldPointer = field)
         fixed (byte* messagePointer = message)
         {
-            Native.LoomoraPlacementInput input = Describe(data, paramsPointer, outlinePointer, exclusionPointer,
-                                                          countPointer, grayPointer);
+            Native.LoomoraPlacementInput input = Describe(data, paramsPointer, outlinePointer, exclusionPointer, countPointer);
             code = Native.PlacementValidate(editor, &input, fieldPointer, (nuint)field.Length, messagePointer,
                                             (nuint)message.Length);
         }
@@ -215,30 +202,17 @@ internal static unsafe class PlacementRunBackend
             counts[i] = (nuint)(request.Exclusions[i].Length / 2);
             zones.AddRange(Points(request.Exclusions[i]));
         }
-        return new Marshalled(Encoding.UTF8.GetBytes(ParamsOf(request) + "\0"), Points(request.Outline), zones.ToArray(),
-                              counts, request.WidthMm, request.HeightMm, request.Image);
-    }
-
-    // The parameters text of a run: the request's text, with the member image_type added when the run reads an image
-    // whose type is known. It is a run-time value only: the fill stored in the project never holds it. An
-    // outline-only run, or an image with no known type, gets the text as it is.
-    private static string ParamsOf(PlacementRequest request)
-    {
-        if (request.Image?.Type is not string type)
-            return request.ParamsJson;
-        JsonObject json = JsonNode.Parse(request.ParamsJson) as JsonObject ?? new JsonObject();
-        json["image_type"] = type;
-        return json.ToJsonString();
+        return new Marshalled(Encoding.UTF8.GetBytes(request.ParamsJson + "\0"), Points(request.Outline), zones.ToArray(),
+                              counts, request.WidthMm, request.HeightMm);
     }
 
     // The managed arrays behind a native input; the caller pins them for the call only.
     private sealed record Marshalled(byte[] Parameters, Native.LoomoraPoint[] Outline, Native.LoomoraPoint[] Exclusions,
-                                     nuint[] Counts, double WidthMm, double HeightMm, PlacementImage? Image);
+                                     nuint[] Counts, double WidthMm, double HeightMm);
 
-    // The native input over the pinned arrays. Gray and its sides are those of the image of the request; with no image
-    // (the outline placement) Gray is NULL and the sides are 0.
+    // The native input over the pinned arrays. The run reads no image: the gray members stay NULL and 0.
     private static Native.LoomoraPlacementInput Describe(Marshalled data, byte* parameters, Native.LoomoraPoint* outline,
-                                                         Native.LoomoraPoint* exclusions, nuint* counts, byte* gray)
+                                                         Native.LoomoraPoint* exclusions, nuint* counts)
     {
         return new Native.LoomoraPlacementInput
         {
@@ -250,9 +224,6 @@ internal static unsafe class PlacementRunBackend
             Exclusions = exclusions,
             ExclusionCounts = counts,
             ExclusionTotal = (nuint)data.Counts.Length,
-            Gray = gray,
-            GrayWidth = data.Image == null ? 0u : (uint)data.Image.Width,
-            GrayHeight = data.Image == null ? 0u : (uint)data.Image.Height,
         };
     }
 

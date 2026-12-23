@@ -1,5 +1,7 @@
 # Feature Specification: Nails page interface (three tabs, dropdowns, image edits)
 
+> **Replaced**: the Nails page of this spec is replaced by spec 014 (`docs/implementation/specs/014-string-tab/`), which adds the String tab and moves the nail rules to the Support and Images tabs. This spec stays as history.
+
 **Feature Branch**: `feat/nails-page-interface` (worktree created by T000 in tasks.md)
 
 **Created**: 2026-12-12

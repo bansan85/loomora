@@ -1,4 +1,4 @@
-// Navigation model of the prototype: the three parts, the 12 sections and their pages.
+// Navigation model of the prototype: the three parts, the 11 sections and their pages.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -28,13 +28,11 @@ internal enum FirstRunObject
     Support,
     Image,
     Spool,
-    Composition,
 }
 
 // The first-run flow. A new project shows the Supports page. The first support shows the Images tab, the first image the
-// Spools tab, the first spool the Nails page and the first composition the Compute path tab. The flow starts no add action:
-// the + button of each page adds the element. The Compute path tab has no add action: it is only shown. An object that is
-// not the first of its kind shows nothing.
+// Spools tab and the first spool the String tab. The flow starts no add action: the + button of each page adds the
+// element. An object that is not the first of its kind shows nothing.
 internal static class FirstRunFlow
 {
     // The section a new project opens.
@@ -50,8 +48,7 @@ internal static class FirstRunFlow
         {
             FirstRunObject.Support => "images",
             FirstRunObject.Image => "spools",
-            FirstRunObject.Spool => "nails",
-            FirstRunObject.Composition => "compute",
+            FirstRunObject.Spool => "string",
             _ => throw new ArgumentOutOfRangeException(nameof(added), added, "not an object of the first-run flow"),
         };
     }
@@ -108,8 +105,7 @@ internal static class Navigation
         new Section("images", "Images", Inputs, false, typeof(ImagesPage)),
         new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
         new Section("network", "Network", Computation, false, typeof(NetworkPage)),
-        new Section("nails", "Nails", Computation, false, typeof(NailsPage)),
-        new Section("compute", "Compute path", Computation, false, typeof(ComputePage)),
+        new Section("string", "String", Computation, false, typeof(StringPage)),
         new Section("workshop", "Workshop", Realisation, false, typeof(WorkshopPage)),
         new Section("positioning", "Nail positioning", Realisation, false, typeof(PositioningPage)),
         new Section("pathexport", "Path export", Realisation, false, typeof(PathExportPage)),

@@ -26,7 +26,7 @@ enum class StringKind {
     kJoining,
 };
 
-// The pairing of the odd nodes of a graph pattern (research R-09, data-model.md `compute_path.pairing`).
+// The pairing of the odd nodes of a graph pattern (research R-09, data-model.md, the `pairing` member of the request).
 // `kGreedyLocal` is the shortest pair first, then 2-opt exchanges on the pairs (decision D1). `kExact` is the
 // minimum-weight perfect matching (O-7), computed with LEMON in vector_route.cpp.
 enum class Pairing {

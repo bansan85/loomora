@@ -1315,5 +1315,40 @@ std::vector<CornerPoint> keep_corners(const std::vector<CornerPoint> &corners, c
     return kept;
 }
 
+bool check_motif_request(const MotifRequest &request, Motif &motif, Refusal &refusal) {
+    if (request.photograph) {
+        refusal.code = RefusalCode::kNotSolidShapes;
+        refusal.reason = "the image is not solid shapes";
+        return false;
+    }
+    if (!parse_motif(request.motif_json, motif, refusal))
+        return false;
+    if (request.has_string_diameter &&
+        !check_string_diameter(motif, round_to_um(request.string_diameter_mm), refusal))
+        return false;
+    return check_min_distance(motif, round_to_um(request.min_distance_mm), refusal);
+}
+
+bool run_motif(const MotifRequest &request, const SolidShape &image,
+               const std::vector<CornerPoint> &corners, MotifRun &out, Refusal &refusal) {
+    const std::int64_t min_distance_um = round_to_um(request.min_distance_mm);
+    MotifRun run;
+    if (!check_motif_request(request, run.motif, refusal))
+        return false;
+    if (image.outers.empty()) {
+        refusal.code = RefusalCode::kNoSolidShape;
+        refusal.reason = "no solid shape lies in the image";
+        return false;
+    }
+    if (!place_motif(image, run.motif, min_distance_um, run.placement, refusal))
+        return false;
+    run.corners = keep_corners(corners, run.placement.nails, min_distance_um);
+    const std::size_t nail_count = run.placement.nails.size() + run.corners.size();
+    if (request.max_nails != 0 && !check_nail_cap(nail_count, request.max_nails, refusal))
+        return false;
+    out = std::move(run);
+    return true;
+}
+
 } // namespace placement
 } // namespace loomora

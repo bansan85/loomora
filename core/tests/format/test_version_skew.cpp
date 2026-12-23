@@ -1,12 +1,13 @@
-// T056, User Story 4 (FR-020, FR-021, FR-022, SC-007): files written by another version of the format.
-// A file of format 1.7 (extra fields in the manifest and in the items, an extra entry under `x-acme/`, an
-// extension) opens in this library (1.0), and an edit followed by a save keeps the unknown entry and the
-// extension byte for byte; a file of format 2.0 is refused with LOOMORA_ERR_UNSUPPORTED_VERSION and the
-// message `This file needs Loomora format version 2.0 or newer`; a required feature this library does not
-// know is refused naming it (LOOMORA_ERR_UNSUPPORTED_FEATURE); a project of 2D frames lists no feature that
-// only 3D needs. The files are assembled here from the entries of a `basic` project with the test-side
-// ZIP builder, so no code of the writer is used to make them.
-// The compositions held by compute.json (spec 007, FR-033) are read and rewritten without change (last case).
+// T056, User Story 4 (FR-020, FR-021, FR-022, SC-007): files written by another version of the
+// format. A file of format 1.7 (extra fields in the manifest and in the items, an extra entry under
+// `x-acme/`, an extension) opens in this library (1.0), and an edit followed by a save keeps the
+// unknown entry and the extension byte for byte; a file of format 2.0 is refused with
+// LOOMORA_ERR_UNSUPPORTED_VERSION and the message `This file needs Loomora format version 2.0 or
+// newer`; a required feature this library does not know is refused naming it
+// (LOOMORA_ERR_UNSUPPORTED_FEATURE); a project of 2D frames lists no feature that only 3D needs.
+// The files are assembled here from the entries of a `basic` project with the test-side ZIP
+// builder, so no code of the writer is used to make them. The strings held by compute.json (spec
+// 007, FR-033) are read and rewritten without change (last case).
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -57,7 +58,8 @@ struct Opened {
     loomora_project *p;
     explicit Opened(const Bytes &bytes) : data(bytes), p(nullptr) {
         loomora_report *report = nullptr;
-        REQUIRE(loomora_project_open_memory(data.data(), data.size(), nullptr, nullptr, &p, &report) == 0);
+        REQUIRE(loomora_project_open_memory(data.data(), data.size(), nullptr, nullptr, &p,
+                                            &report) == 0);
         REQUIRE(p != nullptr);
         if (report != nullptr)
             loomora_report_free(report);
@@ -95,7 +97,8 @@ std::string report_text(const loomora_report *r, std::size_t index, int32_t fiel
     REQUIRE(n >= 0);
     std::string s(static_cast<std::size_t>(n), '\0');
     if (n > 0)
-        REQUIRE(loomora_report_text(r, index, field, reinterpret_cast<std::uint8_t *>(&s[0]), s.size()) == n);
+        REQUIRE(loomora_report_text(r, index, field, reinterpret_cast<std::uint8_t *>(&s[0]),
+                                    s.size()) == n);
     return s;
 }
 
@@ -105,22 +108,26 @@ struct Skew {
     std::string min_reader;
     bool set_features;
     std::vector<std::string> features;
-    bool extras;   // extra fields in the manifest and in the items, an extension
-    bool x_entry;  // an entry under x-acme/
-    Skew() : major(1), minor(7), min_reader("1.0"), set_features(false), extras(true), x_entry(true) {}
+    bool extras;  // extra fields in the manifest and in the items, an extension
+    bool x_entry; // an entry under x-acme/
+    Skew()
+        : major(1), minor(7), min_reader("1.0"), set_features(false), extras(true), x_entry(true) {}
 };
 
 const char kXEntryName[] = "x-acme/notes.bin";
-const unsigned char kXEntryBytes[] = {0x00, 0xFF, 0x10, 0x80, 'a', 'c', 'm', 'e', 0x0D, 0x0A, 0x00, 0x7F};
+const unsigned char kXEntryBytes[] = {0x00, 0xFF, 0x10, 0x80, 'a',  'c',
+                                      'm',  'e',  0x0D, 0x0A, 0x00, 0x7F};
 
 Bytes x_entry_bytes() { return Bytes(kXEntryBytes, kXEntryBytes + sizeof kXEntryBytes); }
 
-void add_member(rapidjson::Document &d, rapidjson::Value &obj, const char *key, rapidjson::Value &value) {
+void add_member(rapidjson::Document &d, rapidjson::Value &obj, const char *key,
+                rapidjson::Value &value) {
     obj.AddMember(rapidjson::Value(key, d.GetAllocator()).Move(), value, d.GetAllocator());
 }
 
 // Adds a member to the object of `bytes` (a JSON entry) and returns the compact JSON.
-Bytes with_extra_member(const Bytes &bytes, const char *key, const char *json_value, const char *array_key = nullptr) {
+Bytes with_extra_member(const Bytes &bytes, const char *key, const char *json_value,
+                        const char *array_key = nullptr) {
     rapidjson::Document d;
     parse(bytes, d);
     rapidjson::Document value;
@@ -139,23 +146,30 @@ Bytes with_extra_member(const Bytes &bytes, const char *key, const char *json_va
     return Bytes(s.begin(), s.end());
 }
 
-// Assembles a file from the entries of `base` with the changes of `skew`; sizes and SHA-256 of the manifest follow.
+// Assembles a file from the entries of `base` with the changes of `skew`; sizes and SHA-256 of the
+// manifest follow.
 Bytes make_skewed(const Bytes &base, const Skew &skew) {
     Opened o(base);
     rapidjson::Document manifest;
     parse(read_entry(o.p, "manifest.json"), manifest);
     std::vector<std::string> names;
     std::map<std::string, Bytes> data;
-    for (rapidjson::Value::ConstMemberIterator it = manifest["entries"].MemberBegin(); it != manifest["entries"].MemberEnd(); ++it) {
+    for (rapidjson::Value::ConstMemberIterator it = manifest["entries"].MemberBegin();
+         it != manifest["entries"].MemberEnd(); ++it) {
         names.push_back(it->name.GetString());
         data[names.back()] = read_entry(o.p, names.back());
     }
     if (skew.extras) {
-        data["frames/1/frame.json"] = with_extra_member(data["frames/1/frame.json"], "future_frame", "{\"depth\":[1,2,{\"x\":null}]}");
-        data["frames/1/layouts/1/layout.json"] = with_extra_member(data["frames/1/layouts/1/layout.json"], "tag", "\"acme\"");
-        data["images/1/image.json"] = with_extra_member(data["images/1/image.json"], "license", "\"cc0\"");
-        data["results/1/result.json"] = with_extra_member(data["results/1/result.json"], "rating", "5");
-        data["spools.json"] = with_extra_member(data["spools.json"], "supplier", "\"acme\"", "spools");
+        data["frames/1/frame.json"] = with_extra_member(data["frames/1/frame.json"], "future_frame",
+                                                        "{\"depth\":[1,2,{\"x\":null}]}");
+        data["frames/1/layouts/1/layout.json"] =
+            with_extra_member(data["frames/1/layouts/1/layout.json"], "tag", "\"acme\"");
+        data["images/1/image.json"] =
+            with_extra_member(data["images/1/image.json"], "license", "\"cc0\"");
+        data["results/1/result.json"] =
+            with_extra_member(data["results/1/result.json"], "rating", "5");
+        data["spools.json"] =
+            with_extra_member(data["spools.json"], "supplier", "\"acme\"", "spools");
     }
     if (skew.x_entry) {
         names.push_back(kXEntryName);
@@ -169,13 +183,15 @@ Bytes make_skewed(const Bytes &base, const Skew &skew) {
     if (skew.set_features) {
         manifest["required_features"].SetArray();
         for (std::size_t i = 0; i < skew.features.size(); ++i)
-            manifest["required_features"].PushBack(rapidjson::Value(skew.features[i].c_str(), al).Move(), al);
+            manifest["required_features"].PushBack(
+                rapidjson::Value(skew.features[i].c_str(), al).Move(), al);
     }
     manifest["entries"].SetObject();
     for (std::size_t i = 0; i < names.size(); ++i) {
         rapidjson::Value e(rapidjson::kObjectType);
         e.AddMember("size", static_cast<std::uint64_t>(data[names[i]].size()), al);
-        const std::string hex = loomora::format::sha256_hex(data[names[i]].empty() ? nullptr : &data[names[i]][0], data[names[i]].size());
+        const std::string hex = loomora::format::sha256_hex(
+            data[names[i]].empty() ? nullptr : &data[names[i]][0], data[names[i]].size());
         e.AddMember("sha256", rapidjson::Value(hex.c_str(), al).Move(), al);
         manifest["entries"].AddMember(rapidjson::Value(names[i].c_str(), al).Move(), e, al);
     }
@@ -199,7 +215,8 @@ Bytes make_skewed(const Bytes &base, const Skew &skew) {
         ziptest::Entry e;
         e.name = names[i];
         e.data = data[names[i]];
-        e.method = (names[i].size() > 4 && names[i].compare(names[i].size() - 4, 4, ".png") == 0) ? 0 : 8;
+        e.method =
+            (names[i].size() > 4 && names[i].compare(names[i].size() - 4, 4, ".png") == 0) ? 0 : 8;
         entries.push_back(e);
     }
     return ziptest::build(ziptest::with_mimetype(entries)).bytes;
@@ -209,7 +226,8 @@ Bytes make_skewed(const Bytes &base, const Skew &skew) {
 int32_t refused(const Bytes &bytes, std::string &issue_code, std::string &message) {
     loomora_project *p = nullptr;
     loomora_report *report = nullptr;
-    const int32_t rc = loomora_project_open_memory(bytes.data(), bytes.size(), nullptr, nullptr, &p, &report);
+    const int32_t rc =
+        loomora_project_open_memory(bytes.data(), bytes.size(), nullptr, nullptr, &p, &report);
     CHECK(p == nullptr);
     if (p != nullptr)
         loomora_project_close(p);
@@ -223,11 +241,13 @@ int32_t refused(const Bytes &bytes, std::string &issue_code, std::string &messag
 
 } // namespace
 
-TEST_CASE("version skew: a file of format 1.7 with extra fields and an x-acme entry opens", "[version][format]") {
+TEST_CASE("version skew: a file of format 1.7 with extra fields and an x-acme entry opens",
+          "[version][format]") {
     const Bytes file = make_skewed(basic_bytes(), Skew());
     loomora_project *p = nullptr;
     loomora_report *report = nullptr;
-    REQUIRE(loomora_project_open_memory(file.data(), file.size(), nullptr, nullptr, &p, &report) == 0);
+    REQUIRE(loomora_project_open_memory(file.data(), file.size(), nullptr, nullptr, &p, &report) ==
+            0);
     REQUIRE(p != nullptr);
     REQUIRE(report != nullptr);
     CHECK(loomora_report_error_count(report) == 0);
@@ -254,7 +274,8 @@ TEST_CASE("version skew: a file of format 1.7 with extra fields and an x-acme en
     const Bytes plain = make_skewed(basic_bytes(), minor_only);
     loomora_report *r2 = nullptr;
     loomora_project *q = nullptr;
-    REQUIRE(loomora_project_open_memory(plain.data(), plain.size(), nullptr, nullptr, &q, &r2) == 0);
+    REQUIRE(loomora_project_open_memory(plain.data(), plain.size(), nullptr, nullptr, &q, &r2) ==
+            0);
     if (r2 != nullptr) {
         CHECK(loomora_report_count(r2) == 0);
         loomora_report_free(r2);
@@ -262,7 +283,8 @@ TEST_CASE("version skew: a file of format 1.7 with extra fields and an x-acme en
     loomora_project_close(q);
 }
 
-TEST_CASE("version skew: the unknown entry and the extensions survive an edit and a save", "[version][format]") {
+TEST_CASE("version skew: the unknown entry and the extensions survive an edit and a save",
+          "[version][format]") {
     fstest::ScratchDir dir("skew");
     const std::string path = dir.file("skew.loomora");
     const Bytes file = make_skewed(basic_bytes(), Skew());
@@ -276,9 +298,11 @@ TEST_CASE("version skew: the unknown entry and the extensions survive an edit an
         loomora_report_free(report);
     // An edit: a fourth spool.
     std::uint32_t spool = 0;
-    REQUIRE(loomora_editor_add_spool(e, "{\"name\":\"Spool 4\",\"color\":\"#00aa00\",\"opacity\":1,\"diameter_mm\":0.3,"
-                                        "\"available_length_mm\":1000,\"material\":\"cotton\",\"domain\":\"exterior\"}",
-                                     &spool) == 0);
+    REQUIRE(loomora_editor_add_spool(
+                e,
+                "{\"name\":\"Spool 4\",\"color\":\"#00aa00\",\"opacity\":1,\"diameter_mm\":0.3,"
+                "\"available_length_mm\":1000,\"material\":\"cotton\",\"domain\":\"exterior\"}",
+                &spool) == 0);
     const Bytes saved = save_bytes(e, "2026-11-17T12:00:00Z");
     loomora_editor_close(e);
 
@@ -294,9 +318,11 @@ TEST_CASE("version skew: the unknown entry and the extensions survive an edit an
     // The extensions are kept as they were.
     REQUIRE(ma.HasMember("extensions"));
     CHECK(dump(ma["extensions"]) == dump(mb["extensions"]));
-    CHECK(dump(ma["extensions"]) == "{\"acme.render\":{\"mode\":\"fancy\",\"levels\":[1,2,3]},\"acme.flag\":true}");
+    CHECK(dump(ma["extensions"]) ==
+          "{\"acme.render\":{\"mode\":\"fancy\",\"levels\":[1,2,3]},\"acme.flag\":true}");
     // What was not touched is byte for byte what the other version wrote, extra fields included.
-    for (rapidjson::Value::ConstMemberIterator it = mb["entries"].MemberBegin(); it != mb["entries"].MemberEnd(); ++it) {
+    for (rapidjson::Value::ConstMemberIterator it = mb["entries"].MemberBegin();
+         it != mb["entries"].MemberEnd(); ++it) {
         const std::string name = it->name.GetString();
         if (name == "spools.json")
             continue;
@@ -317,7 +343,8 @@ TEST_CASE("version skew: the unknown entry and the extensions survive an edit an
     CHECK(dump(mc["extensions"]) == dump(mb["extensions"]));
 }
 
-TEST_CASE("version skew: a file of format 2.0 is refused with the minimum reader version", "[version][format]") {
+TEST_CASE("version skew: a file of format 2.0 is refused with the minimum reader version",
+          "[version][format]") {
     Skew s;
     s.major = 2;
     s.minor = 0;
@@ -335,15 +362,18 @@ TEST_CASE("version skew: a file of format 2.0 is refused with the minimum reader
     CHECK(refused(make_skewed(basic_bytes(), s), code, message) == LOOMORA_ERR_UNSUPPORTED_VERSION);
     CHECK(message == "This file needs Loomora format version 3.1 or newer");
 
-    // A file of this major whose min_reader is above what this library reads (1.0) is refused as well.
+    // A file of this major whose min_reader is above what this library reads (1.0) is refused as
+    // well.
     Skew m;
     m.min_reader = "1.9";
     m.minor = 9;
     CHECK(refused(make_skewed(basic_bytes(), m), code, message) == LOOMORA_ERR_UNSUPPORTED_VERSION);
     CHECK(message == "This file needs Loomora format version 1.9 or newer");
 
-    // The version rule comes before the strict parse: a 2.0 manifest shaped differently gets the same answer.
-    const std::string odd = "{\"format\":{\"name\":\"loomora\",\"major\":2,\"minor\":0},\"min_reader\":\"2.0\",\"layout\":[1,2,3]}";
+    // The version rule comes before the strict parse: a 2.0 manifest shaped differently gets the
+    // same answer.
+    const std::string odd = "{\"format\":{\"name\":\"loomora\",\"major\":2,\"minor\":0},\"min_"
+                            "reader\":\"2.0\",\"layout\":[1,2,3]}";
     std::vector<ziptest::Entry> entries;
     entries.push_back(ziptest::file("manifest.json", odd, 8));
     const Bytes shaped = ziptest::build(ziptest::with_mimetype(entries)).bytes;
@@ -359,18 +389,21 @@ TEST_CASE("version skew: a file of format 2.0 is refused with the minimum reader
     REQUIRE(fstest::write_file(path, make_skewed(basic_bytes(), s)));
     loomora_project *p = nullptr;
     loomora_report *report = nullptr;
-    CHECK(loomora_project_open_path(path.c_str(), nullptr, nullptr, &p, &report) == LOOMORA_ERR_UNSUPPORTED_VERSION);
+    CHECK(loomora_project_open_path(path.c_str(), nullptr, nullptr, &p, &report) ==
+          LOOMORA_ERR_UNSUPPORTED_VERSION);
     CHECK(p == nullptr);
     if (report != nullptr)
         loomora_report_free(report);
     loomora_editor *e = nullptr;
     report = nullptr;
-    CHECK(loomora_editor_open_path(path.c_str(), nullptr, nullptr, &e, &report) == LOOMORA_ERR_UNSUPPORTED_VERSION);
+    CHECK(loomora_editor_open_path(path.c_str(), nullptr, nullptr, &e, &report) ==
+          LOOMORA_ERR_UNSUPPORTED_VERSION);
     CHECK(e == nullptr);
     if (report != nullptr)
         loomora_report_free(report);
     report = nullptr;
-    CHECK(loomora_validate_path(path.c_str(), nullptr, nullptr, &report) == LOOMORA_ERR_UNSUPPORTED_VERSION);
+    CHECK(loomora_validate_path(path.c_str(), nullptr, nullptr, &report) ==
+          LOOMORA_ERR_UNSUPPORTED_VERSION);
     if (report != nullptr)
         loomora_report_free(report);
 }
@@ -391,15 +424,16 @@ TEST_CASE("version skew: an unknown required feature is refused naming it", "[ve
     CHECK(refused(make_skewed(basic_bytes(), s), code, message) == LOOMORA_ERR_UNSUPPORTED_FEATURE);
     CHECK(message.find("quantum_knots") != std::string::npos);
 
-    // A known feature listed for a project that does not need it is not refused here (the content check
-    // is the validator's business), and an empty list opens.
+    // A known feature listed for a project that does not need it is not refused here (the content
+    // check is the validator's business), and an empty list opens.
     Skew none;
     none.set_features = true;
     Opened o(make_skewed(basic_bytes(), none));
     CHECK(loomora_project_count(o.p, LOOMORA_KIND_FRAME) == 1);
 }
 
-TEST_CASE("version skew: a project of 2D frames lists no feature that only 3D needs", "[version][format]") {
+TEST_CASE("version skew: a project of 2D frames lists no feature that only 3D needs",
+          "[version][format]") {
     // basic: 2D, one image per result.
     {
         Opened o(basic_bytes());
@@ -419,8 +453,10 @@ TEST_CASE("version skew: a project of 2D frames lists no feature that only 3D ne
         CHECK(std::string(m["required_features"][0u].GetString()) == "surface_mesh");
         CHECK(std::string(m["required_features"][1u].GetString()) == "multi_view_target");
     }
-    // Remove the 3D frame (with its layout and its result): only 2D frames are left, no feature is listed.
-    CHECK(loomora_editor_remove_item(e, LOOMORA_KIND_FRAME, ids.frame_3d, 0) == LOOMORA_ERR_HAS_DEPENDENTS);
+    // Remove the 3D frame (with its layout and its result): only 2D frames are left, no feature is
+    // listed.
+    CHECK(loomora_editor_remove_item(e, LOOMORA_KIND_FRAME, ids.frame_3d, 0) ==
+          LOOMORA_ERR_HAS_DEPENDENTS);
     REQUIRE(loomora_editor_remove_item(e, LOOMORA_KIND_FRAME, ids.frame_3d, 1) == 0);
     {
         Opened o(save_bytes(e));
@@ -436,7 +472,8 @@ TEST_CASE("version skew: a project of 2D frames lists no feature that only 3D ne
     // A 3D frame whose surface is not a mesh (a primitive: no mesh.bin) needs no surface_mesh.
     REQUIRE(basic_project::create(&e, "Primitive") == 0);
     std::uint32_t frame = 0;
-    REQUIRE(multi_project::add_frame_json(e, multi_project::frame3d_json("Ball", "primitive", "solid"), &frame) == 0);
+    REQUIRE(multi_project::add_frame_json(
+                e, multi_project::frame3d_json("Ball", "primitive", "solid"), &frame) == 0);
     {
         Opened o(save_bytes(e));
         rapidjson::Document m;
@@ -448,54 +485,63 @@ TEST_CASE("version skew: a project of 2D frames lists no feature that only 3D ne
 
 namespace {
 
-// A composition of compute.json as the Composition tab writes it (data-model.md): complete over the references given,
-// which may name no item (the composition is then kept, research D4).
-std::string composition_text(const std::string &name, const std::string &frame, const std::string &layout,
-                             const std::string &image) {
+// A String of compute.json (spec 014, data-model.md): complete over the references given, which may
+// name no item (the String is then kept, research D4). Its placement and compute are the members of
+// a String of this spec.
+std::string string_text(const std::string &name, const std::string &frame,
+                        const std::string &layout, const std::string &image) {
     return "{\"name\":\"" + name + "\",\"frame\":" + frame + ",\"layout\":" + layout +
-           ",\"offset\":{\"x\":0,\"y\":0},\"image\":" + image +
-           ",\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
-           "\"zoom\":120,"
-           "\"pan\":{\"x\":0.05,\"y\":-0.02},\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,"
-           "\"height\":0.8}},"
-           "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,\"grayscale\":"
-           "true,"
-           "\"invert\":false,\"invert_mode\":\"auto\"},"
-           "\"fill\":{\"placement\":\"outline\",\"count\":200,\"seed\":\"a3f19c07e5b2d468\"}}";
+           ",\"image\":" + image +
+           ",\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}},\"spools\":[1],"
+           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+           "\"max_length_m\":500,\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
+           "\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
+           "\"result_name\":\"Run 1\",\"seed\":42,\"compare_strategies\":false}}";
 }
+
+// The record of an image of compute.json: the adjustments and the geometry of the image (no
+// anchored rules).
+const char kImageRecord[] =
+    "{\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,\"grayscale\":true,"
+    "\"invert\":false,\"invert_mode\":\"auto\"},"
+    "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false}}";
 
 } // namespace
 
-TEST_CASE("version skew: compositions in compute.json are read and rewritten without change",
-          "[version][format][composition]") {
-    fstest::ScratchDir dir("compositions");
-    const std::string path = dir.file("compositions.loomora");
+TEST_CASE("version skew: strings in compute.json are read and rewritten without change",
+          "[version][format][string]") {
+    fstest::ScratchDir dir("strings");
+    const std::string path = dir.file("strings.loomora");
 
-    // A project whose compute.json holds two compositions: a complete one, whose image is 64 x 64 px (the crop
-    // minimum of 16 px is checked against it), and one whose image is missing.
+    // A project whose compute.json holds two strings: a complete one, whose image is 64 x 64 px
+    // (the crop minimum of 16 px is checked against it), and one whose image is missing.
     multi_project::Ids ids;
     loomora_editor *e = nullptr;
     REQUIRE(multi_project::build_small(&e, &ids) == 0);
     const Bytes source = basic_project::make_png(64, 64, 30);
     const Bytes target = basic_project::make_png(64, 64, 80);
     const Bytes thumb = basic_project::make_png(8, 8, 10);
-    const std::string image = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\",\"width_px\":64,"
-                                "\"height_px\":64}";
+    const std::string image =
+        "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\",\"width_px\":64,"
+        "\"height_px\":64}";
     std::uint32_t big = 0;
-    REQUIRE(loomora_editor_add_image(e, image.c_str(), &source[0], source.size(), &target[0], target.size(),
-                                     &thumb[0], thumb.size(), &big) == 0);
+    REQUIRE(loomora_editor_add_image(e, image.c_str(), &source[0], source.size(), &target[0],
+                                     target.size(), &thumb[0], thumb.size(), &big) == 0);
     const std::string frame = std::to_string(ids.frame_a);
     const std::string layout = std::to_string(ids.layout_a1);
-    const std::string text = "{\"version\":1,\"next_composition_id\":3,\"compositions\":{\"1\":" +
-                             composition_text("Portrait", frame, layout, std::to_string(big)) + ",\"2\":" +
-                             composition_text("Lost image", frame, layout, "4000") + "}}";
-    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const std::uint8_t *>(text.data()), text.size()) == 0);
+    const std::string text = "{\"version\":1,\"next_string_id\":3,\"images\":{\"" +
+                             std::to_string(big) + "\":" + kImageRecord + "},\"strings\":{\"1\":" +
+                             string_text("Portrait", frame, layout, std::to_string(big)) +
+                             ",\"2\":" + string_text("Lost image", frame, layout, "4000") + "}}";
+    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const std::uint8_t *>(text.data()),
+                                       text.size()) == 0);
     const Bytes made = save_bytes(e);
     loomora_editor_close(e);
     REQUIRE(fstest::write_file(path, made));
 
-    // Read as the page reads it: the editor of the file validates its compute.json. The report names the composition
-    // whose image is missing, and nothing is refused.
+    // Read as the page reads it: the editor of the file validates its compute.json. The report
+    // names the String whose image is missing, and nothing is refused.
     Opened before(made);
     const Bytes compute_before = read_entry(before.p, "compute.json");
     const std::string compute_text(compute_before.begin(), compute_before.end());
@@ -508,26 +554,29 @@ TEST_CASE("version skew: compositions in compute.json are read and rewritten wit
     CHECK(loomora_report_error_count(report) == 0);
     CHECK(loomora_report_count(report) == 1);
     if (loomora_report_count(report) == 1)
-        CHECK(report_text(report, 0, 1) == "jobs.composition_incomplete");
+        CHECK(report_text(report, 0, 1) == "jobs.string_incomplete");
     loomora_report_free(report);
 
     // Rewritten by this build: the validated text is stored, the file is edited and saved again.
     std::string normalised(static_cast<std::size_t>(status), '\0');
-    REQUIRE(loomora_jobs_validate(compute_text.c_str(), reader, reinterpret_cast<std::uint8_t *>(&normalised[0]),
+    REQUIRE(loomora_jobs_validate(compute_text.c_str(), reader,
+                                  reinterpret_cast<std::uint8_t *>(&normalised[0]),
                                   normalised.size(), nullptr) == status);
-    REQUIRE(loomora_editor_set_compute(reader, reinterpret_cast<const std::uint8_t *>(normalised.data()),
+    REQUIRE(loomora_editor_set_compute(reader,
+                                       reinterpret_cast<const std::uint8_t *>(normalised.data()),
                                        normalised.size()) == 0);
-    REQUIRE(loomora_editor_set_title(reader, "Compositions") == 0);
+    REQUIRE(loomora_editor_set_title(reader, "Strings") == 0);
     const Bytes rewritten = save_bytes(reader, "2026-11-27T10:00:00Z");
     loomora_editor_close(reader);
 
-    // The compositions are the same in the rewritten file (FR-033), the one whose image is missing is not pruned.
+    // The strings are the same in the rewritten file (FR-033), the one whose image is missing is
+    // not pruned.
     Opened after(rewritten);
     rapidjson::Document mb, ma;
     parse(compute_before, mb);
     parse(read_entry(after.p, "compute.json"), ma);
-    REQUIRE(ma.HasMember("compositions"));
-    CHECK(dump(ma["compositions"]) == dump(mb["compositions"]));
-    CHECK(ma.HasMember("next_composition_id"));
-    CHECK(ma["compositions"].HasMember("2"));
+    REQUIRE(ma.HasMember("strings"));
+    CHECK(dump(ma["strings"]) == dump(mb["strings"]));
+    CHECK(ma.HasMember("next_string_id"));
+    CHECK(ma["strings"].HasMember("2"));
 }

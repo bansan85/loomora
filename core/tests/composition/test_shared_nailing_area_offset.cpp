@@ -1,7 +1,7 @@
-// Shared nailing area of the compositions (spec 011, ADR 0044 point 2, ADR 0038): the nails of a
-// nailing area are stored once, and the nailing area offset moves them for every composition that
-// uses the nailing area. Internal unit test of composition/fit.hpp, which takes the nailing area
-// offset as an argument. Tagged [composition][shared-nailing-area].
+// Shared nailing area of the Strings (spec 014, FR-007, research R7): the nails of a nailing area
+// are stored once, and the nailing area offset moves them for every String that uses the nailing
+// area. Internal unit test of composition/fit.hpp, which takes the nailing area offset as an
+// argument. Tagged [composition][shared-nailing-area].
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -64,12 +64,12 @@ double tolerance_mm() { return loomora::format::limits().nail_in_frame_tolerance
 
 } // namespace
 
-TEST_CASE("two compositions on one nailing area share the nailing area nails shifted by the "
+TEST_CASE("two Strings on one nailing area share the nailing area nails shifted by the "
           "nailing area offset",
           "[composition][shared-nailing-area]") {
     const std::vector<model::Point> support = square_support();
     const model::NailTable nailing_area = nailing_area_nails();
-    // The offset belongs to the nailing area, so both compositions pass the same offset. With
+    // The offset belongs to the nailing area, so both Strings pass the same offset. With
     // offset zero every nail fits. An offset of +0.5 mm on x moves nail 1 (at 100 mm) 0.5 mm beyond
     // its edge, index 0. An offset of -0.5 mm on x moves nail 3 (at -100 mm) 0.5 mm beyond its
     // edge, index 2.
@@ -77,15 +77,15 @@ TEST_CASE("two compositions on one nailing area share the nailing area nails shi
           nailing_area.size());
     CHECK(composition::first_nail_outside(support, nailing_area, 0.5, 0.0, tolerance_mm()) == 0u);
     CHECK(composition::first_nail_outside(support, nailing_area, -0.5, 0.0, tolerance_mm()) == 2u);
-    // The first and the second composition get the same answer, equal to the check of the moved
+    // The first and the second String get the same answer, equal to the check of the moved
     // nailing area nails.
-    const std::size_t first_composition =
+    const std::size_t first_string =
         composition::first_nail_outside(support, nailing_area, 0.5, 0.0, tolerance_mm());
-    const std::size_t second_composition =
+    const std::size_t second_string =
         composition::first_nail_outside(support, nailing_area, 0.5, 0.0, tolerance_mm());
     const model::NailTable moved = shifted(nailing_area, 0.5, 0.0);
-    CHECK(second_composition == first_composition);
-    CHECK(first_composition ==
+    CHECK(second_string == first_string);
+    CHECK(first_string ==
           composition::first_nail_outside(support, moved, 0.0, 0.0, tolerance_mm()));
     // The check does not change the nailing area nails.
     REQUIRE(nailing_area.size() == 4u);

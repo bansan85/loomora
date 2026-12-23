@@ -244,27 +244,18 @@ lp::Geometry geometry_of(const loomora_placement_input &in) {
 
 // ---- Compute nails, method motif (spec 010, T051, contracts/motif-layout.md sections 2 and 3) ----
 
-// The request of the method `motif`, as read from params_json. The member names follow the layout parameters of
-// the jobs module (min_distance_mm, nail_diameter_mm, max_nails) and the spool of a job (string_diameter_mm).
-struct MotifRequest {
-    MotifRequest()
-        : min_distance_mm(0.0), has_string_diameter(false), string_diameter_mm(0.0),
-          nail_diameter_mm(0.0), max_nails(0), photograph(false) {}
-    std::string motif_json;        // the "motif" object, compact, as parse_motif reads it
-    double min_distance_mm;        // required, greater than 0, at most 1000: the layout minimum distance (V2)
-    bool has_string_diameter;      // string_diameter_mm is given (V1 is checked here, else at the run)
-    double string_diameter_mm;     // optional, greater than 0, at most 100: the spool string diameter (V1)
-    double nail_diameter_mm;       // required, greater than 0, at most 100: the nail diameter (as jobs.cpp requires it)
-    std::uint32_t max_nails;       // optional, 1 to 100000: the layout's maximum number of nails (V3), 0 when absent
-    bool photograph;               // image_type is "photograph": refused with not_solid_shapes
-};
-
 // The number of nails above which refused_strings counts only the strings shorter than the minimum distance:
 // the admissibility table holds 4 bits per ordered pair of nails, so it is not built for a larger layout.
 const std::size_t kRefusedCountMaxNails = 5000;
 
 // The unordered nail pairs of one build step of the admissibility table, between two calls of the progress callback.
 const std::size_t kPairsPerStep = 200000;
+// The nails loaded by one build step (build_step counts nails): the largest count whose unordered
+// pairs fit in kPairsPerStep.
+constexpr std::size_t nails_per_step(std::size_t pairs, std::size_t n = 1) {
+    return (n + 1) * n / 2 <= pairs ? nails_per_step(pairs, n + 1) : n;
+}
+const std::size_t kNailsPerStep = nails_per_step(kPairsPerStep);
 
 // A positive finite number of a request member, at most `hi`. Throws the refusal `why` of the member `field`.
 double positive_number(const Value &v, const char *field, double hi, const char *why) {
@@ -281,7 +272,7 @@ double positive_number(const Value &v, const char *field, double hi, const char 
 // the parameters of another placement and that reading refuses what is wrong. Throws the refusal of a member of a
 // motif request that is missing or has the wrong type or range (LOOMORA_ERR_INVALID_ITEM, "<field>: <why>"). The
 // values of the motif itself are not checked here: parse_motif does it and its refusals are answers.
-bool read_motif_request(const char *params_json, MotifRequest &request) {
+bool read_motif_request(const char *params_json, lp::MotifRequest &request) {
     const size_t len = bounded_length(params_json);
     if (len > lp::kMaxParamsBytes || !is_utf8(params_json, len))
         return false;
@@ -462,9 +453,9 @@ loomora_placement *motif_handle(const std::vector<lp::Nail> &nails, const std::v
 // with its holes, so the strings are counted on the placed nails and edges that each component of the image holds
 // (the vector run reads the strings the same way), and the counts are added.
 size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::Motif &motif,
-                                const lp::MotifPlacement &placed, const MotifRequest &request,
-                                std::int64_t min_distance_um, loomora_progress_fn progress, void *user,
-                                bool &cancelled) {
+                                const lp::MotifPlacement &placed, const lp::MotifRequest &request,
+                                std::int64_t min_distance_um, loomora_progress_fn progress,
+                                void *user, bool &cancelled) {
     cancelled = false;
     lpath::RegionGeometry region;
     region.outline = component.outer;
@@ -499,9 +490,11 @@ size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::M
     input.min_step = min_distance_um;
     lpath::AdmissibilityTable table(input);
     const std::uint64_t total = static_cast<std::uint64_t>(count) * (count > 0 ? count - 1 : 0) / 2;
-    std::uint64_t done = 0;
-    while (!table.build_step(kPairsPerStep)) {
-        done = std::min<std::uint64_t>(done + kPairsPerStep, total);
+    std::size_t loaded = 0;
+    while (!table.build_step(kNailsPerStep)) {
+        loaded = std::min(loaded + kNailsPerStep, count);
+        // The callback counts unordered nail pairs: those of the nails loaded so far.
+        const std::uint64_t done = static_cast<std::uint64_t>(loaded) * (loaded - 1) / 2;
         if (progress != NULL && progress(user, done, total) != 0) {
             cancelled = true;
             return 0;
@@ -519,10 +512,10 @@ size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::M
 // its outer ring or within 1 um of it, and outside its holes), and an edge belongs to the component of its first end.
 // The count is the sum over the components of count_refused_strings_in. A candidate nail that no component holds is in
 // none of them. Sets `cancelled` and returns 0 when the progress callback returns non-zero.
-size_t count_refused_strings(const std::vector<lpath::VectorShape> &components, const lp::Motif &motif,
-                             const lp::MotifPlacement &placed, const MotifRequest &request,
-                             std::int64_t min_distance_um, loomora_progress_fn progress, void *user,
-                             bool &cancelled) {
+size_t count_refused_strings(const std::vector<lpath::VectorShape> &components,
+                             const lp::Motif &motif, const lp::MotifPlacement &placed,
+                             const lp::MotifRequest &request, std::int64_t min_distance_um,
+                             loomora_progress_fn progress, void *user, bool &cancelled) {
     cancelled = false;
     std::vector<size_t> owner(placed.nails.size(), components.size());
     std::vector<size_t> local(placed.nails.size(), 0);
@@ -555,78 +548,10 @@ size_t count_refused_strings(const std::vector<lpath::VectorShape> &components, 
     return refused;
 }
 
-// The solid shapes of the image of the input and the corners of their outlines, in micrometres
-// (the frame convention of the outline: origin at the centre of the frame, X right, Y up): the
-// tracer of the vector run (path/image_shapes.hpp, luma below 128) applied to the gray raster,
-// which covers the whole frame box of width_mm by height_mm with its row 0 at the top. The tracer
-// reads row 0 at the bottom, so the rows are turned over, and the box is placed as the run places
-// it: width and height in whole micrometres, the lower left corner at minus half of each. The
-// raster has been checked by geometry_of.
-lpath::TracedImage traced_image_of(const loomora_placement_input &in) {
-    const size_t w = in.gray_width, h = in.gray_height;
-    std::vector<std::uint8_t> luma(w * h);
-    for (size_t y = 0; y < h; ++y)
-        std::memcpy(&luma[(h - 1 - y) * w], in.gray + y * w, w);
-    const std::int64_t width_um = lpath::mm_to_um(in.width_mm);
-    const std::int64_t height_um = lpath::mm_to_um(in.height_mm);
-    return lpath::trace_image(luma, in.gray_width, in.gray_height, width_um, height_um, -(width_um / 2),
-                                -(height_um / 2));
-}
-
-// The corners of a traced image as corner points of the layout: those of the outer rings, then those of the holes.
-std::vector<lp::CornerPoint> corner_points_of(const lpath::TracedImage &image) {
-    std::vector<lp::CornerPoint> points;
-    for (size_t k = 0; k < image.outer_corners.size(); ++k) {
-        const lp::CornerPoint p = {image.outer_corners[k].x, image.outer_corners[k].y, lp::ContourSide::kOuter};
-        points.push_back(p);
-    }
-    for (size_t k = 0; k < image.hole_corners.size(); ++k) {
-        const lp::CornerPoint p = {image.hole_corners[k].x, image.hole_corners[k].y, lp::ContourSide::kHole};
-        points.push_back(p);
-    }
-    return points;
-}
-
-// The one outline of the input (the holes as exclusions) as a component of an image, in micrometres.
-lpath::VectorShape outline_shape_of(const lp::Geometry &geometry) {
-    lpath::VectorShape shape;
-    for (size_t i = 0; i < geometry.outline.size(); ++i) {
-        const lpath::Point p = {lpath::mm_to_um(geometry.outline[i].x), lpath::mm_to_um(geometry.outline[i].y)};
-        shape.outer.push_back(p);
-    }
-    for (size_t h = 0; h < geometry.exclusions.size(); ++h) {
-        lpath::Polygon hole;
-        for (size_t i = 0; i < geometry.exclusions[h].size(); ++i) {
-            const lpath::Point p = {lpath::mm_to_um(geometry.exclusions[h][i].x),
-                                    lpath::mm_to_um(geometry.exclusions[h][i].y)};
-            hole.push_back(p);
-        }
-        shape.holes.push_back(hole);
-    }
-    return shape;
-}
-
-// The checks of a motif request that need no nail, in the order of FR-020: the image is not a photograph, the
-// parameter checks of parse_motif, then V1 when the spool string diameter is given, then V2. Returns false with the
-// refusal set at the first one that fails. Shared by loomora_placement_run and loomora_placement_validate, so both
-// give the same reason.
-bool check_motif_request(const MotifRequest &request, lp::Motif &motif, lp::Refusal &refusal) {
-    if (request.photograph) {
-        refusal.code = lp::RefusalCode::kNotSolidShapes;
-        refusal.reason = "the image is not solid shapes";
-        return false;
-    }
-    if (!lp::parse_motif(request.motif_json, motif, refusal))
-        return false;
-    if (request.has_string_diameter &&
-        !lp::check_string_diameter(motif, lp::round_to_um(request.string_diameter_mm), refusal))
-        return false;
-    return lp::check_min_distance(motif, lp::round_to_um(request.min_distance_mm), refusal);
-}
-
-// The member that a refusal of check_motif_request is about, for the `field` of validate and check: image_type for a
-// photograph, the member that the reason starts with ("hatching.step_mm (0.5 mm) is outside ..."), and motif when the
-// reason starts with the word "the" (the motif is not a JSON object).
+// The member that a refusal of placement::check_motif_request is about, for the `field` of validate
+// and check: image_type for a photograph, the member that the reason starts with ("hatching.step_mm
+// (0.5 mm) is outside ..."), and motif when the reason starts with the word "the" (the motif is not
+// a JSON object).
 std::string motif_refusal_field(const lp::Refusal &refusal) {
     if (refusal.code == lp::RefusalCode::kNotSolidShapes)
         return "image_type";
@@ -634,74 +559,46 @@ std::string motif_refusal_field(const lp::Refusal &refusal) {
     return word == "the" ? std::string("motif") : word;
 }
 
-// Answers a motif request (the method `motif` of loomora_placement_run), after the checks of FR-020 in this
-// order: the image is not a photograph, the parameter checks of parse_motif, V1 when the spool string diameter
-// is given, V2, V4 with its detail (both inside place_motif, which places the nails), then V3 with the cap of the
-// layout's max_nails. The first refusal is the answer. Returns 0 with a handle in *out, or LOOMORA_ERR_CANCELLED.
-// The placement is made on the image as a whole: the solid shapes of the gray raster, traced as the vector run does,
-// when the input has one, and the one outline of the input (the holes as exclusions) otherwise. One bounding box, one
-// hatching family or lattice and one triangulation cover all the shapes, and the nails are one list. An image that holds
-// no solid shape is refused with no_solid_shape. The sharp corners of the outlines of the traced image get one corner
-// nail each (boundary on an outer ring, exclusion_boundary on a hole), kept by keep_corners. The corner nails count in
-// nail_count and in the cap of V3. Without a gray raster the outline has no traced corner, so there is none.
-// Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
-int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in, loomora_progress_fn progress,
-                  void *user, loomora_placement **out) {
+// Answers a motif request (the method `motif` of loomora_placement_run). The run lp::run_motif
+// gives the first refusal of FR-020 as the answer, with no nail. An accepted run counts the strings
+// the engine would refuse, with the progress callback, and gives its nails and corners as the
+// handle. Returns 0 with a handle in *out, or LOOMORA_ERR_CANCELLED. The placement is made on the
+// image as a whole: the solid shapes of the gray raster, traced as the vector run does, when the
+// input has one, and the one outline of the input (the holes as exclusions) otherwise. The corners
+// of the traced outlines get one corner nail each (boundary on an outer ring, exclusion_boundary on
+// a hole). Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
+int32_t answer_motif(const lp::MotifRequest &request, const loomora_placement_input &in,
+                     loomora_progress_fn progress, void *user, loomora_placement **out) {
     const lp::Geometry geometry = geometry_of(in);
+    const lpath::TracedImage image = lpath::trace_geometry(geometry);
+    lp::MotifRun run;
     lp::Refusal refusal;
-    lp::Motif motif;
-    lpath::TracedImage image;
-    lp::MotifPlacement placement;
-    const std::int64_t min_distance_um = lp::round_to_um(request.min_distance_mm);
-
-    bool accepted = check_motif_request(request, motif, refusal);
-    if (accepted) {
-        if (in.gray != NULL)
-            image = traced_image_of(in);
-        else
-            image.shapes.push_back(outline_shape_of(geometry));
-        if (image.shapes.empty()) {
-            refusal.code = lp::RefusalCode::kNoSolidShape;
-            refusal.reason = "no solid shape lies in the image";
-            accepted = false;
-        } else {
-            accepted = lp::place_motif(lpath::solid_image_of(image.shapes), motif, min_distance_um, placement,
-                                       refusal);
-        }
-    }
-
-    std::vector<lp::CornerPoint> corners;
-    if (accepted)
-        corners = lp::keep_corners(corner_points_of(image), placement.nails, min_distance_um);
-    const size_t nail_count = placement.nails.size() + corners.size();
-    const size_t dropped_lines = placement.dropped_lines;
-    if (accepted) {
-        if (request.max_nails != 0 && !lp::check_nail_cap(nail_count, request.max_nails, refusal))
-            accepted = false;
-    }
-    if (!accepted) {
+    if (!lp::run_motif(request, lpath::solid_image_of(image.shapes), lpath::corner_points_of(image),
+                       run, refusal)) {
         *out = motif_handle(std::vector<lp::Nail>(), std::vector<lp::CornerPoint>(), request.nail_diameter_mm,
                             refused_answer(refusal));
         return 0;
     }
-
     bool cancelled = false;
-    const size_t refused =
-        count_refused_strings(image.shapes, motif, placement, request, min_distance_um, progress, user, cancelled);
+    const std::int64_t min_distance_um = lp::round_to_um(request.min_distance_mm);
+    const size_t refused = count_refused_strings(image.shapes, run.motif, run.placement, request,
+                                                 min_distance_um, progress, user, cancelled);
     if (cancelled)
         return LOOMORA_ERR_CANCELLED;
-    *out = motif_handle(placement.nails, corners, request.nail_diameter_mm,
-                        ok_answer(nail_count, dropped_lines, refused, motif));
+    const size_t nail_count = run.placement.nails.size() + run.corners.size();
+    *out = motif_handle(run.placement.nails, run.corners, request.nail_diameter_mm,
+                        ok_answer(nail_count, run.placement.dropped_lines, refused, run.motif));
     return 0;
 }
 
 // The answer of loomora_placement_check and loomora_placement_validate for a motif request, without placing any nail:
 // 0 when the checks of check_motif_request pass, else LOOMORA_ERR_INVALID_ITEM with the member in `field` and the
 // reason that loomora_placement_run gives in its answer in `message`. V4 and V3 need the nails and stay in the run.
-int32_t motif_verdict(const MotifRequest &request, char *field, size_t field_cap, char *message, size_t message_cap) {
+int32_t motif_verdict(const lp::MotifRequest &request, char *field, size_t field_cap, char *message,
+                      size_t message_cap) {
     lp::Motif motif;
     lp::Refusal refusal;
-    if (check_motif_request(request, motif, refusal))
+    if (lp::check_motif_request(request, motif, refusal))
         return 0;
     copy_text(field, field_cap, motif_refusal_field(refusal));
     copy_text(message, message_cap, refusal.reason);
@@ -758,7 +655,7 @@ int32_t loomora_placement_check(const loomora_editor *e, const char *params_json
         return LOOMORA_ERR_INVALID;
     try {
         // A motif request has no "frame" and no image rule: it is checked as the run reads it.
-        MotifRequest motif_request;
+        lp::MotifRequest motif_request;
         if (read_motif_request(params_json, motif_request))
             return motif_verdict(motif_request, field, field_cap, message, message_cap);
         lp::Params params = lp::Params();
@@ -788,7 +685,7 @@ int32_t loomora_placement_validate(const loomora_editor *e, const loomora_placem
         return LOOMORA_ERR_INVALID;
     try {
         // The steps of loomora_placement_run before lp::place, in the same order: the same refusals.
-        MotifRequest motif_request;
+        lp::MotifRequest motif_request;
         if (read_motif_request(in->params_json, motif_request))
             return motif_verdict(motif_request, field, field_cap, message, message_cap);
         lp::Params params = lp::Params();
@@ -829,9 +726,9 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
         return LOOMORA_ERR_INVALID;
     try {
         // The method `motif` has its own request and its own answer (spec 010, T051).
-        MotifRequest motif_request;
+        lp::MotifRequest motif_request;
         if (read_motif_request(in->params_json, motif_request))
-            return run_motif(motif_request, *in, progress, user, out);
+            return answer_motif(motif_request, *in, progress, user, out);
         lp::Params params = lp::Params();
         if (!params_of(in->params_json, params))
             return LOOMORA_ERR_INVALID;

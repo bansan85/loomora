@@ -16,11 +16,11 @@ The pages cached by the navigation frame are not in the visual tree while hidden
 
 Not covered by this list, on purpose:
 
-- the items of a list (rows built from a `DataTemplate`) and the entries of a combo box, except the entries of the shape, fill and image dropdowns of the Nails page, which have their own ids in its section (spec 012, Q8): a test reads or chooses the other entries through the id of the list or combo box (`expect_list`, `set`);
+- the items of a list (rows built from a `DataTemplate`) and the entries of a combo box, except the entries of the shape, fill and image dropdowns of the Supports and Images editors, which have their own ids in their sections (spec 012, Q8): a test reads or chooses the other entries through the id of the list or combo box (`expect_list`, `set`);
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `nails.refusal-text` (Assertive), `nails.report-text`, `nails.export-plan-status-text` (Polite, Assertive for a refusal or a failure), `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `supports.fixed-refusal-text` (Assertive), `supports.fixed-report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `string.job-text`, `string.ready-text`, `string.residual-text`, `string.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
 The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
@@ -41,8 +41,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItem "Spools" | `shell.nav-spools` | ListItem | Spools |
 | NavigationViewItemHeader | `shell.nav-header-computation` | Text | Computation |
 | NavigationViewItem "Network" | `shell.nav-network` | ListItem | Network |
-| NavigationViewItem "Nails" | `shell.nav-nails` | ListItem | Nails |
-| NavigationViewItem "Compute path" | `shell.nav-compute` | ListItem | Compute path |
+| NavigationViewItem "String" | `shell.nav-string` | ListItem | String |
 | NavigationViewItemHeader | `shell.nav-header-realisation` | Text | Realisation |
 | NavigationViewItem "Workshop" | `shell.nav-workshop` | ListItem | Workshop |
 | NavigationViewItem "Nail positioning" | `shell.nav-positioning` | ListItem | Nail positioning |
@@ -123,19 +122,24 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `ImagesIntroImage` (introduction of the list) | `images.intro-image` | Image | The exploded view of the image layer, a heart-shaped plate (`ui/assets/exploded-view/overview-image.svg`) |
-| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image |
+| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image (imports the file, then opens the editor on Anchored nails with no fill chosen) |
 | ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
+| SelectorBar | `images.subtabs` | SelectorBar | Source, Customisation, Anchored nails (the sub-tabs of the editor) |
+| SelectorBarItem "Source" | `images.tab-source` | SelectorBarItem | Source: the controls of the editor below, unchanged |
+| SelectorBarItem "Customisation" | `images.tab-customisation` | SelectorBarItem | Customisation (see its section below) |
+| SelectorBarItem "Anchored nails" | `images.tab-anchored` | SelectorBarItem | Anchored nails (see its section below) |
+| Button "Remove image" (Source) | `images.remove-image-button` | Button | Remove image (removes the image through the dependents dialog; enabled for a new image with no anchored choice too) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
 | MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu; OK stores the changes and shows the list again, Back shows it without storing anything. The editor has no title and no mode.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu. OK stores the changes and shows the list again. Back does the same. For a new image with an anchored choice, Back stores the image as OK does. For an existing image, Back stores nothing. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
+| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images (a new image with an anchored choice is saved, as OK does) |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; OK is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the new image) | `images.edit-image-text` | Text | `New image: <file name>` once a replacement is chosen; collapsed while the image stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
@@ -145,21 +149,54 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 
 The editor has no Cancel button. Its Back button is listed above.
 
+### Customisation sub-tab (`images.tab-customisation`)
+
+Three groups, collapsed by default. Each control updates the preview while it is dragged. Reset all edits restores rotation, mirrors, tones and filters only.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Expander "Orientation" | `images.orientation-section` | Group | Orientation (collapsed by default) |
+| Expander "Tone" | `images.tone-section` | Group | Tone (collapsed by default) |
+| Expander "Filters" | `images.filters-section` | Group | Filters (collapsed by default) |
+| Button | `images.rotate-left-button`, `images.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
+| ToggleButton | `images.mirror-horizontal-toggle`, `images.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
+| Slider | `images.rotation-slider` | Slider | Rotation in degrees (-180 to 180) |
+| Slider | `images.brightness-slider`, `images.contrast-slider`, `images.gamma-slider` | Slider | Brightness, Contrast, Gamma |
+| Slider | `images.blur-slider`, `images.threshold-slider` | Slider | Blur, Threshold |
+| CheckBox | `images.threshold-check` | CheckBox | Threshold |
+| CheckBox | `images.grayscale-check`, `images.invert-check` | CheckBox | Grayscale, Invert |
+| Image | `images.customisation-preview` | Image | The image as customised, on a copy of at most 512 pixels |
+| Button | `images.reset-edits-button` | Button | Reset all edits, outside the groups |
+
+### Anchored nails sub-tab (`images.tab-anchored`)
+
+The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. "+" opens the editor on this sub-tab with no fill chosen. Leaving the editor is refused until a fill or "No anchored nails" is chosen, and the reason appears in `images.edit-problem-text`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails, Edge, Density, Motif, Grid following the contours. Empty after "+". A fill the image type forbids, or that a String blocks, is disabled with its reason as help text |
+| RadioButtons | `images.anchored-density-radio` | RadioButtons | Density method |
+| RadioButton | `images.anchored-density-blue-noise-radio`, `images.anchored-density-voronoi-radio`, `images.anchored-density-poisson-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling |
+| RadioButtons | `images.anchored-motif-radio` | RadioButtons | Motif pattern |
+| RadioButton | `images.anchored-motif-hatching-radio`, `images.anchored-motif-triangulation-radio` | RadioButton | Motif: Hatching, Triangulation |
+| NumberBox | `images.anchored-motif-step-number`, `images.anchored-grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
+| NumberBox | `images.anchored-diameter-number`, `images.anchored-min-distance-number`, `images.anchored-max-number` | NumberBox | Nail diameter, Minimum distance in millimetres, Maximum number of nails (5 to 100,000, default 500, required) |
+
 ## Job stage (`imgedit.`)
 
-Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the image stage and its rail, hosted by the Nails and Compute pages; the ids keep the `imgedit.` prefix, and the Images page edits in the page itself, see above).
+Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the image stage and its rail, hosted by the String tab; the ids keep the `imgedit.` prefix, and the Images page edits in the page itself, see above).
 
-On the Nails page and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`); the wheel does not change the size of the image, which is set with its handles, the Size slider, or the + and - keys (Image tab).
+On the Data stage of a String and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`); the wheel does not change the size of the image, which is set with its handles, the Size slider, or the + and - keys (Data sub-tab).
 
-The outline of the image on the Nails page and its eight handles are drawn in `DrawingStyle.ImageColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
+The outline of the image on the Data stage and its eight handles are drawn in `DrawingStyle.ImageColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the image processed by the backend, inside the "Image preview" border |
-| Buttons of the strip `ViewTools` on the layout stage (Nails page, Compute preview) | `nails.zoom-in-button`, `nails.zoom-out-button`, `nails.reset-view-button`, and `compute.*` for the Compute preview | Button | Zoom in, zoom out, reset the view. The zoom text is not shown on this stage (`ShowZoomText` is off) |
-| Button `ZoomOutButton` (strip `ViewTools`) | `nails.zoom-out-button`, `compute.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
-| Button `ZoomInButton` (strip `ViewTools`) | `nails.zoom-in-button`, `compute.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (strip `ViewTools`) | `nails.reset-view-button`, `compute.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
+| Buttons of the strip `ViewTools` on the layout stage (Data stage of a String) | `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` | Button | Zoom in, zoom out, reset the view. The zoom text is not shown on this stage (`ShowZoomText` is off) |
+| Button `ZoomOutButton` (strip `ViewTools`) | `string.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (strip `ViewTools`) | `string.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (strip `ViewTools`) | `string.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
 | Button `RotateLeftButton` (added id) | `imgedit.rotate-left-button` | Button | Rotate left |
 | Button `RotateRightButton` (added id) | `imgedit.rotate-right-button` | Button | Rotate right |
 
@@ -170,6 +207,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
+| SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor) |
+| SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the controls below, unchanged |
+| SelectorBarItem "Fixed nails" | `supports.tab-fixed-nails` | SelectorBarItem | Fixed nails. Opening it on a new support saves the support first |
 | Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview: the outline in a box of 96 px, centred, twice the list thumbnail. No zone is drawn. |
 | Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and string between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
 | TextBlock `ZoomText` (in the stage) | `supports.stage-zoom-text` | Text | The zoom of the view: `80 %` when a support opens (`100 %` fits the whole support), reset when another support is opened |
@@ -219,9 +259,38 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button `SaveButton` | `supports.save-support-button` | Button | Add support (a new support) or Save support (an existing one), both shown as OK |
 | Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
 
+### Fixed nails sub-tab (`supports.tab-fixed-nails`)
+
+The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only: its shape, sizes, offset and options are shown and cannot change. Its note names the Strings that use it (`supports.fixed-set-note-text`).
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| ListView | `supports.fixed-set-list` | List | Fixed nail sets of the support, then New fixed nail set |
+| TextBox | `supports.fixed-set-name-box` | Edit | Fixed nail set name (unique in the project) |
+| ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area: the eleven shapes, CSV coordinates disabled with its reason |
+| NumberBox | `supports.fixed-area-diameter-number`, `supports.fixed-area-side-number`, `supports.fixed-area-width-number`, `supports.fixed-area-height-number`, `supports.fixed-area-corner-number`, `supports.fixed-area-sides-number`, `supports.fixed-area-points-number`, `supports.fixed-area-inner-number`, `supports.fixed-area-petals-number`, `supports.fixed-area-petal-width-number`, `supports.fixed-area-crescent-number`, `supports.fixed-area-offset-number`, `supports.fixed-area-exponent-number` | Spinner/Edit | The sizes and details of the nailing area, the fields of the shape panel of the Shape sub-tab with the prefix `supports.fixed-area-` |
+| NumberBox | `supports.fixed-area-offset-x-number`, `supports.fixed-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
+| ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Grid (grid spacing shown for Grid) |
+| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
+| Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
+| Buttons | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Button | Rename, Delete (Delete runs the dependents dialog) |
+| TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
+| Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
+| Panel | `supports.fixed-area-shape-panel` | Pane | The shape panel of the nailing area, with the fields `supports.fixed-area-<field>` (the ids above) |
+| Stage | `supports.fixed-stage` | Pane | The stage of the set: the nailing area and the nails of the set |
+| NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Grid fill |
+| TextBlock | `supports.fixed-generate-reason-text` | Text | The reason Generate is disabled, empty when it is enabled |
+| ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
+| ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-grid` | ComboBoxItem | Outline, Grid |
+| Button `ZoomOutButton` (in the stage of the set) | `supports.fixed.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage of the set) | `supports.fixed.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage of the set) | `supports.fixed.reset-view-button` | Button | Reset view (default zoom, no pan) |
+| TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, shown beside the control that caused it |
+| TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |
+
 ## Spools (`spools.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity of a spool is set on the Compute path page (`compute.opacity-number`).
+Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity of a spool is set on the Parameters sub-tab of the String tab (`string.opacity-number`).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -254,121 +323,132 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 | Button "Disconnect" | `network.disconnect-button` | Button | Disconnect |
 | ToggleSwitch "Remote TLS" | `network.remote-tls-toggle` | Toggle | Remote TLS |
 
-## Nails (`nails.`)
+## String (`string.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/NailsPage.xaml`, with `NailsPage.*.cs`. The contract is `specs/012-nails-page-interface/contracts/nails-page.md` (spec 012, which replaces the five-step wizard of spec 011). The page keeps its lists of compositions and nailing areas, and its `+` button opens the editor on a new composition. The editor has three tabs, Source, Image and Nailing area. The stage draws the nailing area outline on every tab, and the nails on the tabs after Source. A `set` on `nails.composition-list` chooses a composition by its name and opens it in the editor, on the Source tab, with every tab enabled. The entries of the combo boxes and the radio buttons of a group are chosen by their accessible name, through the id of their control (see the note at the top of this file).
+Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `StringPage*.cs`. The String tab replaces the Nails and Compute path pages (spec 014, contracts/ui.md section 4). Its ids are new: the controls of the former Compute path page keep their names under `string.`.
 
-| Control | Id | Role | Accessible name |
-|---------|----|------|-----------------|
-| Image `NailsIntroImage` (introduction of the list) | `nails.intro-image` | Image | The exploded view of the nails layer (`ui/assets/exploded-view/overview-nails.svg`) |
-| Button `+` of the list | `nails.add-button` | Button | Add composition (opens the editor on a new composition) |
-| ListView of the compositions | `nails.composition-list` | List | Compositions (name, support, nailing area, image, fill, storage) |
-| ListView of the nailing areas | `nails.nailing-area-list` | List | Nailing areas (name, support, offset, number of compositions that use the nailing area) |
-| Button "Delete nailing area" (under the list of nailing areas) | `nails.nailing-area-delete-button` | Button | Delete nailing area (refused while a composition uses the nailing area) |
-| SelectorBar, three items in this order | `nails.tab-source`, `nails.tab-image`, `nails.tab-nailing-area` | SelectorBarItem | Source, Image, Nailing area. Enabled once the tab is reached (all of them on a saved composition) |
-| Button "Back to the nails" (above the tabs) | `nails.back-to-the-nails-button` | Button | Returns to the list of the compositions and nailing areas, from any tab |
-| Button "Back" (right of the tabs) | `nails.back-button` | Button | Back: the tab before. Off on Source |
-| Button "Next" | `nails.next-button` | Button | Next: the tab after. Off on Nailing area |
-| ComboBox (Source) | `nails.support-combo` | ComboBox | Support of the composition: the supports of the project, each with its thumbnail and its name |
-| ComboBox (Nailing area) | `nails.nailing-area-combo` | ComboBox | Nailing area: New nailing area first, then the stored nailing areas of the support (each with its thumbnail and its use, used by N compositions), a separator (disabled, not a choice), then the shapes of a new nailing area with their thumbnails (CSV coordinates disabled). A new nailing area shows its shape |
-| ComboBox (Source) | `nails.image-combo` | ComboBox | Image: No image first, then each image of the project, with its thumbnail and its name |
-| ComboBoxItem entries (Source) | `nails.image-none` for No image, `nails.image-<id>` for each image, `<id>` its id in the project | ComboBoxItem | The image's name (its type is in the accessible name), or No image |
-| ComboBoxItem entries (Nailing area) | `nails.shape-circle`, `nails.shape-ellipse`, `nails.shape-rectangle`, `nails.shape-square`, `nails.shape-regular-polygon`, `nails.shape-heart`, `nails.shape-drop`, `nails.shape-star`, `nails.shape-clover`, `nails.shape-crescent`, `nails.shape-free` (CSV coordinates, disabled) | ComboBoxItem | The shape's name, as in the Nailing area dropdown above |
-| ShapeConfigPanel `NailingAreaShape` (Nailing area) | `nails.nailing-area-shape-panel` | Group | The sizes and details of a new nailing area: the shape panel of the Supports page, with its shape box hidden (the Nailing area dropdown chooses the shape). Its fields keep the `shape.` ids (section Shape configuration panel). Disabled on a stored nailing area, which shows its values |
-| NumberBox (Nailing area) | `nails.nailing-area-offset-x-number`, `nails.nailing-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
-| TextBlock (Nailing area) | `nails.nailing-area-note-text` | Text | Note on the nailing area: no text for a new nailing area (the note is hidden), or "Nailing area 1 is a stored nailing area, used by 2 compositions: Portrait rectangle and Shapes rectangle. Its shape and size are read only." for a stored nailing area (the names are those of the nailing area and its compositions) |
-| Expander "Position and size" | `nails.image-position-section` | Group | Position and size (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
-| Expander "Orientation" | `nails.image-orientation-section` | Group | Orientation (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
-| Expander "Tone" | `nails.image-tone-section` | Group | Tone (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
-| Expander "Filters" | `nails.image-filters-section` | Group | Filters (collapsed by default: invoke it to show the controls; opening one image group closes the others) |
-| NumberBox (Image) | `nails.image-x-number`, `nails.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the crop frame |
-| Button (Image) | `nails.rotate-left-button`, `nails.rotate-right-button` | Button | Rotate left, Rotate right (90 degrees) |
-| ToggleButton (Image) | `nails.mirror-horizontal-toggle`, `nails.mirror-vertical-toggle` | ToggleButton | Mirror horizontal, Mirror vertical |
-| Slider (Image) | `nails.rotation-slider`, `nails.size-slider` | Slider | Rotation in degrees (-180 to 180), Size in percent (10 to 300, default 100) |
-| Slider (Image) | `nails.brightness-slider`, `nails.contrast-slider`, `nails.gamma-slider`, `nails.blur-slider`, `nails.threshold-slider` | Slider | Brightness, Contrast, Gamma, Blur, Threshold. Each one redraws the stage while it is dragged |
-| CheckBox (Image) | `nails.grayscale-check`, `nails.invert-check` | CheckBox | Grayscale, Invert |
-| Button (Image) | `nails.reset-edits-button` | Button | Reset all edits, outside the groups (visible without expanding any of them) |
-| ComboBox (Nailing area, Fill) | `nails.fill-combo` | ComboBox | Fill: Outline, Grid, Edge, Density, Motif, Grid following the contours, each with its thumbnail and its name. A disabled fill gives its reason as help text |
-| ComboBoxItem entries (Nailing area, Fill) | `nails.fill-outline`, `nails.fill-grid`, `nails.fill-edge`, `nails.fill-density`, `nails.fill-motif`, `nails.fill-mesh` (Grid following the contours) | ComboBoxItem | The fill's name. A disabled fill gives its reason as help text |
-| RadioButtons (Nailing area, Fill) | `nails.density-radio` | RadioButtons | Density method: Blue noise, Voronoi halftoning, Poisson disk sampling |
-| RadioButtons (Nailing area, Fill) | `nails.motif-radio` | RadioButtons | Motif pattern: Hatching, Triangulation |
-| RadioButton entries (Nailing area, Fill) | `nails.density-blue-noise-radio`, `nails.density-voronoi-radio`, `nails.density-poisson-radio`, `nails.motif-hatching-radio`, `nails.motif-triangulation-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling. Motif: Hatching, Triangulation |
-| NumberBox (Nailing area, Fill) | `nails.motif-step-number`, `nails.grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
-| NumberBox (Nailing area, Options) | `nails.count-number`, `nails.diameter-number`, `nails.min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
-| TextBox (Source) | `nails.name-box` | TextBox | Name of the composition (header Name), required by Generate |
-| TextBlock (Nailing area) | `nails.storage-text` | Text | Storage note of the fill |
-| Button "Generate" (Nailing area) | `nails.generate-button` | Button | Generate: saves the composition first, then runs its fill and shows the report. A run that creates the first composition of the project opens Compute path |
-| Buttons "Rename" and "Delete composition" (editor of a saved composition) | `nails.rename-button`, `nails.delete-button` | Button | Rename, Delete composition |
-| TextBlock (live region, Assertive) | `nails.refusal-text` | Text | Reason of a refused value, or of a refused Generate (the name, the save or the run), shown beside the control that caused it. It also shows the notice of a fill set to Outline and the message Composition saved |
-| TextBlock (live region, Polite) | `nails.report-text` | Text | Report of the run: the nails placed and missing, with the reason |
-
-## Compute path (`compute.`)
-
-Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
+### Page
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Image `ComputeIntroImage` (introduction of the page) | `compute.intro-image` | Image | The exploded view of the string layer (`ui/assets/exploded-view/overview-strings.svg`) |
-| TextBlock `StatusText` | `compute.status-text` | Text | Status |
-| TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
-| ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its image, support and nail layout are those of the composition) |
-| TextBlock `CompositionSummaryText` | `compute.composition-summary` | Text | the text itself: the name, the support, the layout and the crop of the chosen composition (collapsed without one) |
-| ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
-| NumberBox `OpacityBox` | `compute.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
-| TextBlock `JobText` | `compute.job-text` | Text | Job summary |
-| TextBlock `ReadyText` | `compute.ready-text` | Text | The reason Start computation is disabled (its text is its accessible name) |
-| Button `StartButton` | `compute.start-computation-button` | Button | Start computation (disabled: the name ends with the reason of `compute.ready-text`) |
-| Button `StopButton` | `compute.stop-button` | Button | Stop (disabled: the name ends with the reason of `compute.ready-text`) |
-| Button `SaveResultButton` | `compute.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `compute.ready-text` and in the button help text) |
-| TextBlock `SourceText` | `compute.source-text` | Text | text shown |
-| JobStage `PathStage` | `compute.path-preview` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
-| Grid `PathViewer` (overlay of the shell window) | `compute.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
-| Image `PathViewerImage` (in the viewer) | `compute.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
-| Button `PathViewerCloseButton` (in the viewer) | `compute.path-viewer-close-button` | Button | Close the path viewer |
-| Button `PathViewerDownloadButton` (in the viewer) | `compute.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
-| Slider `LayerSlider` | `compute.layer-slider` | Slider | Layer |
-| TextBlock `LayerText` | `compute.layer-text` | Text | text shown |
-| ProgressBar `ComputeProgress` | `compute.compute-progress` | ProgressBar | Computation progress |
-| ProgressBar `ResidualGauge` | `compute.residual-gauge` | ProgressBar | Residual contrast gauge |
-| TextBlock `ResidualText` | `compute.residual-text` | Text | Residual contrast |
-| Expander `FillPanel` | `compute.fill-pattern-section` | Group | Fill pattern |
-| RadioButtons `FillPatternRadios` | `compute.fill-pattern-group` | Group | Fill pattern |
-| RadioButton "Hatching" | `compute.hatching-radio` | RadioButton | Hatching |
-| RadioButton "Triangulation" | `compute.triangulation-radio` | RadioButton | Triangulation |
-| RadioButton "Polygonal patterns" | `compute.polygonal-patterns-radio` | RadioButton | Polygonal patterns |
-| RadioButton "Eulerian path" | `compute.eulerian-path-radio` | RadioButton | Eulerian path |
-| NumberBox `HatchAngleBox` | `compute.hatch-angle-number` | Spinner/Edit | Hatching angle |
-| NumberBox `HatchStepBox` | `compute.hatch-step-number` | Spinner/Edit | Hatching step |
-| ComboBox `PolygonShapeBox` | `compute.polygon-shape-combo` | ComboBox | Polygon shape |
-| NumberBox `CellSizeBox` | `compute.cell-size-number` | Spinner/Edit | Cell size (mm) |
-| TextBlock `TriangulationHint` | `compute.triangulation-hint-text` | Text | Fills the shapes with triangles. No extra parameter. |
-| TextBlock `EulerianHint` | `compute.eulerian-hint-text` | Text | One continuous line through the whole shape. No extra parameter. |
-| Expander `PhotoPanel` | `compute.algorithm-section` | Group | Algorithm |
-| ComboBox `AlgorithmBox` | `compute.algorithm-combo` | ComboBox | Algorithm |
-| Expander `AlgorithmParamsPanel` | `compute.algorithm-parameters-section` | Group | Algorithm parameters |
-| TextBlock `GreedyParamsHint` | `compute.greedy-params-hint-text` | Text | Greedy has no extra parameter. |
-| NumberBox "Regularisation lambda" | `compute.regularisation-lambda-number` | Spinner/Edit | Regularisation lambda |
-| CheckBox "Non-negative least squares" | `compute.non-negative-least-squares-check` | CheckBox | Non-negative least squares |
-| RadioButtons "Metaheuristic variant" | `compute.metaheuristic-variant-group` | Group | Metaheuristic variant |
-| RadioButton "Genetic algorithm" | `compute.genetic-algorithm-radio` | RadioButton | Genetic algorithm (added) |
-| RadioButton "Simulated annealing" | `compute.simulated-annealing-radio` | RadioButton | Simulated annealing (added) |
-| NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
-| NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
-| TextBlock `ProblemText` | `compute.problem-text` | Text | The problem message, read from its text (no accessible name) |
-| TextBlock `NotSavedText`, shows "Saved in the project: the image type, the image, the support, the nail layout, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
-| TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
-| Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
-| NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
-| NumberBox `MaxLengthBox` | `compute.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
-| NumberBox `ErrorThresholdBox` | `compute.error-threshold-number` | Spinner/Edit | Error threshold (%) |
-| NumberBox `StartNailBox` | `compute.start-nail-number` | Spinner/Edit | Start nail |
-| CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
-| Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
-| TextBlock `StringDiameterText` | `compute.string-diameter-text` | Text | The diameter of each chosen spool, as "name: diameter mm" (its text is its accessible name) |
-| NumberBox `ContrastBox` | `compute.contrast-number` | Spinner/Edit | Contrast |
-| ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
-| ComboBox `EngineBox` | `compute.engine-combo` | ComboBox | Engine |
-| TextBlock `EngineText` | `compute.engine-text` | Text | The engine line it shows (its text is its accessible name) |
+| TextBlock (live region, Assertive) | `string.refusal-text` | Text | The reason of a refused action on the page, empty when there is none |
+
+### List
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Image (introduction of the list) | `string.intro-image` | Image | The exploded view of the string layer (`ui/assets/exploded-view/overview-strings.svg`) |
+| Button "+" of the list | `string.add-button` | Button | Add String (opens the editor on a new String) |
+| ListView | `string.string-list` | List | Strings (name, support, image) |
+| Button "Rename" (list, acts on the selected row) | `string.rename-button` | Button | Rename |
+| Button "Delete" (list, acts on the selected row) | `string.delete-button` | Button | Delete (keeps its saved results) |
+
+### Editor
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| SelectorBar | `string.subtabs` | SelectorBar | Data, Parameters, Run |
+| SelectorBarItem "Data" | `string.tab-data` | SelectorBarItem | Data |
+| SelectorBarItem "Parameters" | `string.tab-parameters` | SelectorBarItem | Parameters |
+| SelectorBarItem "Run" | `string.tab-run` | SelectorBarItem | Run |
+| Button "Back to the strings" | `string.back-to-the-strings-button` | Button | Back to the strings |
+
+### Data sub-tab
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
+| ComboBox | `string.support-combo` | ComboBox | Support. A support with fixed nails is disabled while the chosen image has anchored nails, with the reason as help text |
+| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Disabled and empty when the support has none |
+| ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
+| NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
+| Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |
+| Button | `string.reset-placement-button` | Button | Reset position and size (0, 0, 100) |
+| ListView | `string.spool-list` | List | Spools of the String (multiple selection) |
+| Stage | `string.stage` | Pane | The support outline, the image as customised and placed, and the nails of the chosen fixed nail set. Rulers, zoom, pan and the image handles. Zoom buttons: `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` (see the imgedit section) |
+
+### Parameters sub-tab
+
+Every parameter of the former Compute path page, with the same members, ranges and defaults. Its ids are renamed from `compute.` to `string.` (for example `string.lines-number`). A String without a line count or a maximum length shows the values of `loomora_jobs_string_defaults`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| TextBlock `StatusText` | `string.status-text` | Text | Status |
+| TextBox `ResultNameBox` | `string.result-name-box` | Edit | Name of the result |
+| ListView `SpoolPicker` | `string.spool-list` | List | Spools of the job |
+| NumberBox `OpacityBox` | `string.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
+| TextBlock `JobText` | `string.job-text` | Text | Job summary |
+| TextBlock `ReadyText` | `string.ready-text` | Text | The reason Start computation is disabled (its text is its accessible name) |
+| Button `StartButton` | `string.start-button` | Button | Start computation (disabled: the name ends with the reason of `string.ready-text`) |
+| Button `StopButton` | `string.stop-button` | Button | Stop (disabled: the name ends with the reason of `string.ready-text`) |
+| Button `SaveResultButton` | `string.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `string.ready-text` and in the button help text) |
+| TextBlock `SourceText` | `string.source-text` | Text | text shown |
+| JobStage `PathStage` | `string.path-stage` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
+| Canvas `PathStrings` (child of PathStage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`; the layer slider sets the lines shown |
+| Path `SupportFill` (child of PathStage, the support background) | `string.support-fill` | Path | Name `Support fill`; drawn in layout mode only |
+| Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
+| Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
+| Button `PathViewerCloseButton` (in the viewer) | `string.path-viewer-close-button` | Button | Close the path viewer |
+| Button `PathViewerDownloadButton` (in the viewer) | `string.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
+| Slider `LayerSlider` | `string.layer-slider` | Slider | Layer |
+| TextBlock `LayerText` | `string.layer-text` | Text | text shown |
+| ProgressBar `ComputeProgress` | `string.compute-progress` | ProgressBar | Computation progress |
+| ProgressBar `ResidualGauge` | `string.residual-gauge` | ProgressBar | Residual contrast gauge |
+| TextBlock `ResidualText` | `string.residual-text` | Text | Residual contrast |
+| Expander `FillPanel` | `string.fill-pattern-section` | Group | Fill pattern |
+| RadioButtons `FillPatternRadios` | `string.fill-pattern-group` | Group | Fill pattern |
+| RadioButton "Hatching" | `string.hatching-radio` | RadioButton | Hatching |
+| RadioButton "Triangulation" | `string.triangulation-radio` | RadioButton | Triangulation |
+| RadioButton "Polygonal patterns" | `string.polygonal-patterns-radio` | RadioButton | Polygonal patterns |
+| RadioButton "Eulerian path" | `string.eulerian-path-radio` | RadioButton | Eulerian path |
+| NumberBox `HatchAngleBox` | `string.hatch-angle-number` | Spinner/Edit | Hatching angle |
+| NumberBox `HatchStepBox` | `string.hatch-step-number` | Spinner/Edit | Hatching step |
+| ComboBox `PolygonShapeBox` | `string.polygon-shape-combo` | ComboBox | Polygon shape |
+| NumberBox `CellSizeBox` | `string.cell-size-number` | Spinner/Edit | Cell size (mm) |
+| TextBlock `TriangulationHint` | `string.triangulation-hint-text` | Text | Fills the shapes with triangles. No extra parameter. |
+| TextBlock `EulerianHint` | `string.eulerian-hint-text` | Text | One continuous line through the whole shape. No extra parameter. |
+| Expander `PhotoPanel` | `string.algorithm-section` | Group | Algorithm |
+| ComboBox `AlgorithmBox` | `string.algorithm-combo` | ComboBox | Algorithm |
+| Expander `AlgorithmParamsPanel` | `string.algorithm-parameters-section` | Group | Algorithm parameters |
+| TextBlock `GreedyParamsHint` | `string.greedy-params-hint-text` | Text | Greedy has no extra parameter. |
+| NumberBox "Regularisation lambda" | `string.regularisation-lambda-number` | Spinner/Edit | Regularisation lambda |
+| CheckBox "Non-negative least squares" | `string.non-negative-least-squares-check` | CheckBox | Non-negative least squares |
+| RadioButtons "Metaheuristic variant" | `string.metaheuristic-variant-group` | Group | Metaheuristic variant |
+| RadioButton "Genetic algorithm" | `string.genetic-algorithm-radio` | RadioButton | Genetic algorithm (added) |
+| RadioButton "Simulated annealing" | `string.simulated-annealing-radio` | RadioButton | Simulated annealing (added) |
+| NumberBox "Iterations" | `string.iterations-number` | Spinner/Edit | Iterations |
+| NumberBox `SeedBox` | `string.seed-number` | Spinner/Edit | Seed |
+| TextBlock `ProblemText` | `string.problem-text` | Text | The problem message, read from its text (no accessible name) |
+| TextBlock `NotSavedText`, shows "Saved in the project: the image type, the image, the support, the nail layout, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `string.not-saved-text` | Text | What is saved |
+| TextBlock `NailsText` | `string.nails-text` | Text | Nails of the job |
+| Expander "Weaving and limits" | `string.weaving-and-limits-section` | Group | Weaving and limits |
+| NumberBox `LinesBox` | `string.lines-number` | Spinner/Edit | Number of lines |
+| NumberBox `MaxLengthBox` | `string.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
+| NumberBox `ErrorThresholdBox` | `string.error-threshold-number` | Spinner/Edit | Error threshold (%) |
+| NumberBox `StartNailBox` | `string.start-nail-number` | Spinner/Edit | Start nail |
+| CheckBox `CompareCheck` | `string.compare-check` | CheckBox | Compare sequential and interleaved |
+| Expander "Quality and engine" | `string.quality-and-engine-section` | Group | Quality and engine |
+| TextBlock `StringDiameterText` | `string.string-diameter-text` | Text | The diameter of each chosen spool, as "name: diameter mm" (its text is its accessible name) |
+| ComboBox `ResolutionBox` | `string.resolution-combo` | ComboBox | Resolution |
+| ComboBox `EngineBox` | `string.engine-combo` | ComboBox | Engine |
+| TextBlock `EngineText` | `string.engine-text` | Text | The engine line it shows (its text is its accessible name) |
+
+### Run sub-tab
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| TextBox | `string.result-name-box` | Edit | Name of the result |
+| Button | `string.start-button` | Button | Start: saves the String, then starts the run. Disabled with the reason of the first missing item (`string.ready-text`) |
+| Button | `string.stop-button` | Button | Stop |
+| Button | `string.save-result-button` | Button | Save computation |
+| StackPanel | `string.progress-panel` | Pane | Computation progress: the texts below |
+| TextBlock (live region, Polite) | `string.progress-phase` | Text | The phase of the run |
+| TextBlock | `string.progress-lines` | Text | `Lines: <n>` |
+| TextBlock | `string.progress-length` | Text | `String used: <n> mm` |
+| TextBlock | `string.progress-error` | Text | `Error: <n> %` |
+| TextBlock (live region, Polite) | `string.progress-reason` | Text | The reason the run stopped or failed, empty when there is none |
+| TextBlock (live region, Polite) | `string.progress-level` | Text | Resolution used, when the run uses a lower level than requested (name: Resolution used) |
+| TextBlock | `string.anchored-count-text` | Text | Anchored nails placed: <n> of <max>, once the placement ends (anchored nails only) |
 
 ## Workshop (`workshop.`)
 
@@ -552,11 +632,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 
 ## Shape configuration panel (`shape.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user control hosted by the Supports page (`supports.support-shape-panel`) and by the Nails page (`nails.nailing-area-shape-panel`, with its shape box hidden). Its ids keep the `shape.` prefix.
+Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user control hosted by the Shape sub-tab of the Supports page (`supports.support-shape-panel`) and by the Fixed nails sub-tab (with its shape box hidden). On the Shape sub-tab its ids keep the `shape.` prefix. On the Fixed nails sub-tab the same fields take the prefix `supports.fixed-area-` (section Fixed nails sub-tab), so that every id stays unique.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker, and on the Nails page, where the Nailing area dropdown chooses it), the label of the box (a text on its left when the options column is wide, above the box when it is narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page for an existing support (hidden for a new support: its shape comes from the picker, and on the Fixed nails sub-tab, where the Nailing area dropdown chooses it), the label of the box (a text on its left when the options column is wide, above the box when it is narrow), set by the page. Each item shows a pictogram and its shape name, which is the accessible name of the item |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |
@@ -606,13 +686,13 @@ Source: `ui/modern/windows-winui3/Session/ProjectCommands.cs`. The ContentDialog
 
 ## Dependents dialog (`dependents.`)
 
-Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialog shown by `ProjectSession.EditWithDependentsAsync` before a change or a removal that would also remove the layouts and results that depend on the item (the backend decides: a change of a name, a label or `available_length_mm` removes nothing and shows no dialog). It lists the dependent layouts and results by name. The buttons are parts of the dialog template, named when the dialog opens. Cancel (or Escape) changes nothing; "Remove the results" runs the change with `confirm_dependents` set.
+Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialog shown before a removal that would also remove the items that depend on it (`loomora_editor_dependents`): the Strings, fixed nail sets and results. Its title reads Remove <kind> "<name>"?. It lists one line per item: Fixed nail set "<name>", String "<name>" or Result "<name>". The buttons are parts of the dialog template, named when the dialog opens. Cancel (or Escape) changes nothing; "Remove all" runs the removal with the cascade confirmed. A removal with no dependent shows no dialog.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button (primary) "Remove the results" | `dependents.confirm-button` | Button | Remove the results |
+| Button (primary) "Remove all" | `dependents.confirm-button` | Button | Remove all |
 | Button (close) "Cancel" | `dependents.cancel-button` | Button | Cancel |
-| StackPanel of the items | `dependents.results-list` | Group | Results that will be removed |
+| StackPanel of the items | `dependents.results-list` | Group | Items that will be removed |
 
 ## Progress dialog (`progress.`)
 
@@ -623,4 +703,4 @@ Source: `ui/modern/windows-winui3/Session/OperationProgress.cs`. The ContentDial
 | ProgressBar | `progress.operation-progress` | ProgressBar | Opening the file, or Validating the file |
 | Button (close) "Cancel" | `progress.cancel-button` | Button | Cancel |
 
-Total: 355 ids on 21 files.
+Total: 453 ids.

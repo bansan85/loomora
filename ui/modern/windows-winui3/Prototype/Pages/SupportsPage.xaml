@@ -3,6 +3,7 @@
     x:Class="Loomora.WinUI.Prototype.Pages.SupportsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype"
     xmlns:pages="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
@@ -247,9 +248,10 @@
                       HorizontalScrollBarVisibility="Disabled">
             <Grid x:Name="EditorGrid" Padding="24,8,24,24" RowSpacing="12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="280" MaxWidth="{StaticResource SupportOptionsWidth}" />
+                    <ColumnDefinition Width="*" MinWidth="280" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -264,11 +266,26 @@
 
                 <!-- The refusal of the shape module (the field and the reason), shown while a value is not valid. -->
                 <InfoBar x:Name="ProblemBar" Grid.Row="1" Severity="Error" IsClosable="False" IsOpen="False"
-                         Title="Not valid" HorizontalAlignment="Stretch"
+                         Title="Not valid" HorizontalAlignment="Left" MaxWidth="{StaticResource SupportOptionsWidth}"
                          AutomationProperties.Name="Shape problem" AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.AutomationId="supports.shape-problem-notice" />
 
-                <ScrollViewer x:Name="OptionsScroll" Grid.Row="2"
+                <!-- The sub-tabs of the editor: Shape holds the editor of the support, Fixed nails its fixed nail sets. The items
+                     follow SupportTab in order. -->
+                <SelectorBar x:Name="SupportTabBar" Grid.Row="2" HorizontalAlignment="Left"
+                             SelectionChanged="SupportTabBar_SelectionChanged"
+                             AutomationProperties.Name="Support tabs"
+                             AutomationProperties.AutomationId="supports.subtabs">
+                    <SelectorBarItem x:Name="TabShape" Text="Shape" Tag="0"
+                                     AutomationProperties.Name="Shape"
+                                     AutomationProperties.AutomationId="supports.tab-shape" />
+                    <SelectorBarItem x:Name="TabFixedNails" Text="Fixed nails" Tag="1"
+                                     AutomationProperties.Name="Fixed nails"
+                                     AutomationProperties.AutomationId="supports.tab-fixed-nails" />
+                </SelectorBar>
+
+                <ScrollViewer x:Name="OptionsScroll" Grid.Row="3" MaxWidth="{StaticResource SupportOptionsWidth}"
+                              HorizontalAlignment="Left"
                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               SizeChanged="OptionsScroll_SizeChanged">
                     <StackPanel x:Name="EditorPanel" Spacing="16" Padding="0,0,12,0">
@@ -473,6 +490,134 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
+
+                <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support. The stage is at the top on a wide
+                     page, beside the rail; a stored set is read only, with its note and Rename and Delete. -->
+                <Grid x:Name="FixedHost" Grid.Row="3" Visibility="Collapsed" RowSpacing="12"
+                      AutomationProperties.AutomationId="supports.fixed-nails-panel">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="FixedRefusalText" Grid.Row="0" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.AutomationId="supports.fixed-refusal-text" />
+
+                    <Grid x:Name="FixedGrid" Grid.Row="1" ColumnSpacing="24" RowSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="FixedRailColumn" Width="340" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid x:Name="FixedStageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
+                            <local:JobStage x:Name="FixedStage" />
+                        </Grid>
+
+                        <ScrollViewer x:Name="FixedRailScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="FixedRail" Spacing="16" Margin="0,0,12,0">
+                                <TextBlock Text="Fixed nail sets" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <!-- The fixed nail sets of the support, then New fixed nail set. -->
+                                <ListView x:Name="FixedSetList" SelectionMode="Single" MaxHeight="240"
+                                          SelectionChanged="FixedSetList_SelectionChanged"
+                                          ContainerContentChanging="FixedSetList_ContainerContentChanging"
+                                          AutomationProperties.Name="Fixed nail sets"
+                                          AutomationProperties.HelpText="Select a fixed nail set to read it, or New fixed nail set to make one."
+                                          AutomationProperties.AutomationId="supports.fixed-set-list">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+
+                                <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
+                                         HorizontalAlignment="Stretch" TextChanged="FixedNameBox_TextChanged"
+                                         AutomationProperties.Name="Fixed nail set name"
+                                         AutomationProperties.HelpText="Unique in the project."
+                                         AutomationProperties.AutomationId="supports.fixed-set-name-box" />
+
+                                <ComboBox x:Name="FixedAreaBox" Header="Nailing area" HorizontalAlignment="Stretch"
+                                          SelectionChanged="FixedAreaBox_SelectionChanged"
+                                          AutomationProperties.Name="Nailing area"
+                                          AutomationProperties.AutomationId="supports.fixed-area-combo" />
+
+                                <!-- The sizes and the details of the shape, as the shape panel of the Shape tab. The Nailing area
+                                     dropdown chooses the shape, so the shape box of the panel is hidden. -->
+                                <pages:ShapeConfigPanel x:Name="FixedAreaShape" ShowShape="False"
+                                                        SpecChanged="FixedAreaShape_SpecChanged"
+                                                        AutomationProperties.Name="Fixed nail set shape"
+                                                        AutomationProperties.AutomationId="supports.fixed-area-shape-panel" />
+
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <NumberBox x:Name="FixedOffsetXBox" Header="Nailing area x (mm)" Width="140" SmallChange="0.1"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                               AutomationProperties.Name="Nailing area x offset in millimetres"
+                                               AutomationProperties.AutomationId="supports.fixed-area-offset-x-number" />
+                                    <NumberBox x:Name="FixedOffsetYBox" Header="Nailing area y (mm)" Width="140" SmallChange="0.1"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                               AutomationProperties.Name="Nailing area y offset in millimetres"
+                                               AutomationProperties.AutomationId="supports.fixed-area-offset-y-number" />
+                                </StackPanel>
+
+                                <!-- A new set: its fill, its options and Generate. Only Outline and Grid are offered. -->
+                                <StackPanel x:Name="FixedNewPanel" Spacing="16">
+                                    <ComboBox x:Name="FixedFillBox" Header="Fill" HorizontalAlignment="Stretch"
+                                              SelectionChanged="FixedFillBox_SelectionChanged"
+                                              AutomationProperties.Name="Fill"
+                                              AutomationProperties.AutomationId="supports.fixed-fill-combo" />
+                                    <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" Width="160" SmallChange="0.5"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
+                                               AutomationProperties.Name="Grid spacing in millimetres"
+                                               AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
+                                    <TextBlock Text="Options" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <NumberBox x:Name="FixedCountBox" Header="Number of nails" Width="200" SmallChange="1" LargeChange="100"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                               AutomationProperties.Name="Number of nails"
+                                               AutomationProperties.AutomationId="supports.fixed-count-number" />
+                                    <NumberBox x:Name="FixedDiameterBox" Header="Nail diameter (mm)" Width="200" SmallChange="0.1"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                               AutomationProperties.Name="Nail diameter in millimetres"
+                                               AutomationProperties.AutomationId="supports.fixed-diameter-number" />
+                                    <NumberBox x:Name="FixedMinDistanceBox" Header="Minimum distance (mm)" Width="200" SmallChange="0.1"
+                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                               AutomationProperties.Name="Minimum distance in millimetres"
+                                               AutomationProperties.AutomationId="supports.fixed-min-distance-number" />
+                                    <!-- Why Generate is off: the Strings that block the support, or the field that is missing. -->
+                                    <TextBlock x:Name="FixedGenerateReason" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="supports.fixed-generate-reason-text" />
+                                    <Button x:Name="FixedGenerateButton" Content="Generate" Style="{StaticResource AccentButtonStyle}"
+                                            IsEnabled="False" Click="FixedGenerate_Click"
+                                            AutomationProperties.Name="Generate"
+                                            AutomationProperties.AutomationId="supports.fixed-generate-button" />
+                                    <TextBlock x:Name="FixedReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                               AutomationProperties.AutomationId="supports.fixed-report-text" />
+                                </StackPanel>
+
+                                <!-- A stored set: read only, with the Strings that use it. Rename and Delete act on the stored set. -->
+                                <StackPanel x:Name="FixedStoredPanel" Spacing="12" Visibility="Collapsed">
+                                    <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="supports.fixed-set-note-text" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="FixedRenameButton" Content="Rename" Click="FixedRename_Click"
+                                                AutomationProperties.Name="Rename"
+                                                AutomationProperties.AutomationId="supports.fixed-rename-button" />
+                                        <Button x:Name="FixedDeleteButton" Content="Delete" Click="FixedDelete_Click"
+                                                AutomationProperties.Name="Delete"
+                                                AutomationProperties.HelpText="Deletes the fixed nail set. The dependents dialog lists the Strings and results it removes."
+                                                AutomationProperties.AutomationId="supports.fixed-delete-button" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
             </Grid>
         </ScrollViewer>
     </Grid>

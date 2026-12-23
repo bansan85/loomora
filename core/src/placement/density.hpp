@@ -28,22 +28,23 @@ struct DensityField {
     std::uint32_t width;     // columns of the working grid
     std::uint32_t height;    // rows of the working grid
     std::vector<double> rho; // width times height values, row-major, row 0 at the top
-    // True when the field has no variation (its minimum equals its maximum: a flat image, at any density).
-    // The report gives no_detail. rho keeps its values, except in the all-zero case (a white image at
-    // 100 %): rho is then set to 1 everywhere.
+    // True when the field has no variation (its minimum equals its maximum: a flat image, at any
+    // density). The report gives no_detail. rho keeps its values, except in the all-zero case (a
+    // white image at 100 %): rho is then set to 1 on every placeable cell.
     bool no_detail;
 };
 
 // The density field of a valid image (is_valid_raster) at density_percent, from 0 to 100. The
 // image is reduced to its working grid by working_grid (the box rule of R7). At 0 % rho is 1 for
-// every cell; at 100 % rho is the darkness of the cell.
+// every cell. At 100 % rho is the darkness of the cell. Both are scaled by the placeable share of
+// the cell (Raster::placeable), so a cell with no placeable pixel has rho 0 and holds no nail.
 DensityField density_field(const Raster &image, double density_percent);
 
 // The value of rho used for a radius: rho, floored at kDensityFloor.
 double density_for_radius(double rho);
 
-// The bounding box of the frame, in millimetres, centred on (centre_x_mm, centre_y_mm): the origin for a layout with
-// no composition offset (research D7). The working grid of the field covers it: cell (column, row) spans the box in
+// The bounding box of the frame, in millimetres, centred on (centre_x_mm, centre_y_mm), which is
+// the origin. The working grid of the field covers it: cell (column, row) spans the box in
 // equal parts, row 0 at the top (cell_centre, raster.hpp, shifted by the centre).
 struct FrameBox {
     FrameBox(double width = 0.0, double height = 0.0, double centre_x = 0.0, double centre_y = 0.0)

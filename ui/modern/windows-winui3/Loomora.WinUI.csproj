@@ -84,8 +84,6 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-image.svg" Link="Assets\overview-image.svg"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-nails.svg" Link="Assets\overview-nails.svg"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-strings.svg" Link="Assets\overview-strings.svg"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(MSBuildThisFileDirectory)..\..\..\ui\assets\exploded-view\overview-spool.svg" Link="Assets\overview-spool.svg"

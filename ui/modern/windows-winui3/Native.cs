@@ -134,6 +134,7 @@ internal static unsafe partial class Native
     internal const int KindImage = 3;  // LOOMORA_KIND_IMAGE
     internal const int KindSpool = 4;  // LOOMORA_KIND_SPOOL
     internal const int KindResult = 5; // LOOMORA_KIND_RESULT
+    internal const int KindString = 6; // LOOMORA_KIND_STRING (spec 014): only in dependents and reports
 
     internal const int OpRemove = 1; // LOOMORA_OP_REMOVE
     internal const int OpChange = 2; // LOOMORA_OP_CHANGE
@@ -219,6 +220,16 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long LayoutReadNails(nint project, uint layout, ulong first, nuint count,
                                                  LoomoraNail* output);
+
+    // The nails of a result (spec 014, contracts/c-api.md section 5): its stored nails for an anchored run, else its layout's.
+    [LibraryImport(Library, EntryPoint = "loomora_result_nail_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ResultNailCount(nint project, uint result);
+
+    [LibraryImport(Library, EntryPoint = "loomora_result_read_nails")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ResultReadNails(nint project, uint result, ulong first, nuint count,
+                                                        LoomoraNail* output);
 
     [LibraryImport(Library, EntryPoint = "loomora_layout_nail_label")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
@@ -513,6 +524,27 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long JobsValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
                                               byte* buffer, nuint capacity, out nint report);
+
+    // The nail sources of the frames and images (loomora_project.h, spec 014, contracts/c-api.md section 3). Pure: the editor is
+    // only read. The string results follow the buffer convention of JobsValidate.
+    [LibraryImport(Library, EntryPoint = "loomora_jobs_nail_sources")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long JobsNailSources([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
+                                                        byte* buffer, nuint capacity);
+
+    // The default length and lines of a String (contracts/c-api.md section 7.1). Pure.
+    [LibraryImport(Library, EntryPoint = "loomora_jobs_string_defaults")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long JobsStringDefaults([MarshalAs(UnmanagedType.LPUTF8Str)] string stringJson, nint editor,
+                                                           byte* buffer, nuint capacity);
+
+    // Sets the type of an image in the compute.json text and resets an anchored fill it forbids (contracts/c-api.md section 7.2).
+    // The report holds the warnings (jobs.fill_reset). Free it with ProjectBackend.TakeReport. Pure.
+    [LibraryImport(Library, EntryPoint = "loomora_jobs_set_image_type")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long JobsSetImageType([MarshalAs(UnmanagedType.LPUTF8Str)] string json, uint image,
+                                                         [MarshalAs(UnmanagedType.LPUTF8Str)] string type, byte* buffer,
+                                                         nuint capacity, out nint report);
 
     // The nail placement check (loomora_placement.h, spec 005): 0 when every rule of the parameters holds, otherwise
     // the code, with the JSON name of the refused member in field and the English reason in message (both NUL-terminated).
@@ -818,6 +850,12 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "loomora_path_job_step_count")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathJobStepCount(nint job);
+
+    // The nails of the job (spec 014, contracts/c-api.md section 2): the layout nails, or the anchored nails placed once the
+    // placement step has ended. Negative when the job is null.
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_nail_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobNailCount(nint job);
 
     [LibraryImport(Library, EntryPoint = "loomora_path_job_read_steps")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]

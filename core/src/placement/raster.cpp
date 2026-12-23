@@ -14,8 +14,42 @@ bool is_valid_raster(const Raster &raster) {
     if (raster.width > kMaxRasterSide || raster.height > kMaxRasterSide)
         return false;
     const std::uint64_t pixels = static_cast<std::uint64_t>(raster.width) * raster.height;
-    return raster.luma.size() == pixels;
+    if (raster.luma.size() != pixels)
+        return false;
+    return raster.placeable.empty() || raster.placeable.size() == pixels;
 }
+
+namespace {
+
+// The mean of each cell of a grid of grid_width by grid_height cells over `values`, width by height
+// bytes, row 0 at the top. The cell (column, row) covers box by box pixels, cut short at the right
+// and bottom edges.
+std::vector<std::uint8_t> cell_means(const std::vector<std::uint8_t> &values, std::uint32_t width,
+                                     std::uint32_t height, std::uint32_t box,
+                                     std::uint32_t grid_width, std::uint32_t grid_height) {
+    std::vector<std::uint8_t> means(static_cast<std::size_t>(grid_width) * grid_height);
+    for (std::uint32_t row = 0; row < grid_height; ++row) {
+        const std::uint32_t top = row * box;
+        const std::uint32_t bottom = top + box < height ? top + box : height;
+        for (std::uint32_t column = 0; column < grid_width; ++column) {
+            const std::uint32_t left = column * box;
+            const std::uint32_t right = left + box < width ? left + box : width;
+            std::uint64_t sum = 0;
+            for (std::uint32_t y = top; y < bottom; ++y)
+                for (std::uint32_t x = left; x < right; ++x)
+                    sum += values[static_cast<std::size_t>(y) * width + x];
+            // The cell holds at least one pixel, since top < height and left < width.
+            const std::uint64_t count = static_cast<std::uint64_t>(bottom - top) * (right - left);
+            // round(sum / count) half up, in integers: floor((2 sum + count) / (2 count)).
+            const std::uint64_t mean = (2 * sum + count) / (2 * count);
+            means[static_cast<std::size_t>(row) * grid_width + column] =
+                static_cast<std::uint8_t>(mean);
+        }
+    }
+    return means;
+}
+
+} // namespace
 
 Raster working_grid(const Raster &raster) {
     // Square cells: one box side for both axes, the smallest that brings the longer side down to at
@@ -30,25 +64,10 @@ Raster working_grid(const Raster &raster) {
     Raster grid;
     grid.width = (raster.width + box - 1) / box;
     grid.height = (raster.height + box - 1) / box;
-    grid.luma.resize(static_cast<std::size_t>(grid.width) * grid.height);
-    for (std::uint32_t row = 0; row < grid.height; ++row) {
-        const std::uint32_t top = row * box;
-        const std::uint32_t bottom = top + box < raster.height ? top + box : raster.height;
-        for (std::uint32_t column = 0; column < grid.width; ++column) {
-            const std::uint32_t left = column * box;
-            const std::uint32_t right = left + box < raster.width ? left + box : raster.width;
-            std::uint64_t sum = 0;
-            for (std::uint32_t y = top; y < bottom; ++y)
-                for (std::uint32_t x = left; x < right; ++x)
-                    sum += raster.luma[static_cast<std::size_t>(y) * raster.width + x];
-            // The cell holds at least one pixel, since top < height and left < width.
-            const std::uint64_t count = static_cast<std::uint64_t>(bottom - top) * (right - left);
-            // round(sum / count) half up, in integers: floor((2 sum + count) / (2 count)).
-            const std::uint64_t mean = (2 * sum + count) / (2 * count);
-            grid.luma[static_cast<std::size_t>(row) * grid.width + column] =
-                static_cast<std::uint8_t>(mean);
-        }
-    }
+    grid.luma = cell_means(raster.luma, raster.width, raster.height, box, grid.width, grid.height);
+    if (!raster.placeable.empty())
+        grid.placeable =
+            cell_means(raster.placeable, raster.width, raster.height, box, grid.width, grid.height);
     return grid;
 }
 

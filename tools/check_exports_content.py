@@ -564,7 +564,7 @@ def sheet_texts(project, margin=DEFAULT_MARGIN_PERCENT):
     title = project.title or "(untitled)"
     out = [SHEET_TITLE, "Project: " + ascii_text(title, 90),
            "Result: " + ascii_text(result["name"], 80) + ", created " + ascii_text(result["created_at"]),
-           "Steps (lines): %d, nails in the layout: %d, nails with a pass: %d" % (
+           "Steps (lines): %d, nails in the result: %d, nails with a pass: %d" % (
                len(project.steps), len(project.nails), len(passes))]
     out += spool_header
     for k, spool in enumerate(result["spools"]):
@@ -572,7 +572,7 @@ def sheet_texts(project, margin=DEFAULT_MARGIN_PERCENT):
                 Pattern("{}", spool["length_mm"]), Pattern("{}", spool["length_mm"] * (1 + margin / 100.0)),
                 str(steps_of.get(k, 0))]
     if not project.nails:
-        out.append("The layout has no nail.")
+        out.append("The result has no nail.")
     else:
         ex = [n for n in project.nails.values()]
         minx = min(n.x - n.diameter / 2 for n in ex)
@@ -581,7 +581,7 @@ def sheet_texts(project, margin=DEFAULT_MARGIN_PERCENT):
         maxy = max(n.y + n.diameter / 2 for n in ex)
         width, height = max(maxx - minx, 1.0), max(maxy - miny, 1.0)
         scale = min(1.0, min(180.0 / width, 120.0 / height))
-        out.append(Pattern("Nails to scale: {} % of the actual size; the layout measures {} x {} mm with the nail diameters.",
+        out.append(Pattern("Nails to scale: {} % of the actual size; the result measures {} x {} mm with the nail diameters.",
                            scale * 100, width, height))
     out.append("Passes per nail (nails with at least one pass)")
     out += nail_header
@@ -922,11 +922,11 @@ def selftest_sheet():
     """The sheet of selftest_project(): written line by line from the list of texts of its page."""
     pt = PT_PER_MM
     texts = ["Loomora data sheet", "Project: Small", "Result: Result t, created 2026-11-17T09:30:00Z",
-             "Steps (lines): 5, nails in the layout: 5, nails with a pass: 5",
+             "Steps (lines): 5, nails in the result: 5, nails with a pass: 5",
              "Spool", "Name", "Length (mm)", "With 10 % margin (mm)", "Steps",
              "1", "Cotton", "1000.5", "1100.55", "3",
              "2", "", "250", "275", "2",
-             "Nails to scale: 100 % of the actual size; the layout measures 103 x 83 mm with the nail diameters.",
+             "Nails to scale: 100 % of the actual size; the result measures 103 x 83 mm with the nail diameters.",
              "Passes per nail (nails with at least one pass)",
              "Nail", "Label", "Passes", "Nail", "Label", "Passes", "Nail", "Label", "Passes",
              "1", "A", "1", "2", "", "1", "3", 'B,"q"', "1",

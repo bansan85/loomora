@@ -13,13 +13,15 @@
     {"pick": "refgen/multi-light.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+    {"expect": "project.warnings-list", "value": "warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)", "timeout_ms": 10000},
     {"expect": "project.notes-list", "contains": "Profile: light", "timeout_ms": 10000},
     {"expect_absent": "project.errors-list"},
     {"expect": "project.warnings-list", "contains": "warn.light_project", "timeout_ms": 10000},
+    {"invoke": "project.close-report-button"},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"expect_enabled": "project.read-only-button"},
     {"expect_disabled": "project.save-button", "reason": "light copy"},
     {"expect_disabled": "project.save-as-button", "reason": "light copy"},
-    {"invoke": "project.close-report-button"},
     {"expect_file": "refgen/multi-light.loomora", "check": "same-bytes"}
   ]
 }

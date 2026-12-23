@@ -46,10 +46,13 @@ internal sealed class FieldGate
         return box.Visibility == Visibility.Visible && frame.Visibility == Visibility.Visible;
     }
 
-    // Frames the field in the error colour with the message as its help text. A field that takes its value has neither.
+    // Frames the field in the error colour with the message as its help text. A field that takes its value has neither. A disabled
+    // field keeps the reason its page gave it as its help text (a run in progress), so only its frame is set.
     internal static void Mark(NumberBox box, Border frame, string? problem)
     {
         frame.BorderBrush = problem == null ? null : (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        if (!box.IsEnabled)
+            return;
         AutomationProperties.SetHelpText(box, problem ?? string.Empty);
         ToolTipService.SetToolTip(box, problem);
     }

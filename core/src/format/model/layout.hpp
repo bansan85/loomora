@@ -123,6 +123,11 @@ const std::uint64_t kAnyTriangleCount = ~static_cast<std::uint64_t>(0);
 // nails does not make a report of 500,000 lines): the last one then says that more were left out.
 void check_nails(const NailTable &nails, const std::string &entry, std::uint32_t layout_id, Report &report,
                  std::uint64_t triangle_count = kAnyTriangleCount);
+// The same rules for the nails of an item of `kind`: a layout, or a result that stores its nails
+// (issues name it).
+void check_item_nails(const NailTable &nails, const std::string &entry, ItemKind kind,
+                      std::uint32_t item_id, Report &report,
+                      std::uint64_t triangle_count = kAnyTriangleCount);
 
 } // namespace model
 } // namespace format

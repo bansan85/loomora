@@ -26,11 +26,11 @@ TEST_CASE("the outline of the support is clipped to the nailing area of the layo
     g.outline = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
     loomora::placement::Params p = loomora::placement::Params();
     p.nailing_area = {{-50.0, -50.0}, {50.0, -50.0}, {50.0, 50.0}, {-50.0, 50.0}};
-    const loomora::placement::Geometry moved = loomora::placement::geometry_at_offset(g, p);
-    REQUIRE(moved.outline.size() == 4);
-    for (std::size_t i = 0; i < moved.outline.size(); ++i) {
-        CHECK(std::fabs(moved.outline[i].x) <= 50.0 + 1e-6);
-        CHECK(std::fabs(moved.outline[i].y) <= 50.0 + 1e-6);
+    const loomora::placement::Geometry clipped = loomora::placement::geometry_in_nailing_area(g, p);
+    REQUIRE(clipped.outline.size() == 4);
+    for (std::size_t i = 0; i < clipped.outline.size(); ++i) {
+        CHECK(std::fabs(clipped.outline[i].x) <= 50.0 + 1e-6);
+        CHECK(std::fabs(clipped.outline[i].y) <= 50.0 + 1e-6);
     }
 }
 

@@ -116,6 +116,7 @@
     {"pick": "corpus/valid-basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Reference", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"pick": "corpus/invalid-entry.size.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.errors-list", "contains": "entry.size", "timeout_ms": 10000},

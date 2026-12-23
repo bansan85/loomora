@@ -1,6 +1,6 @@
 // The nail plan of the Nail positioning page (spec 013, FR-002 to FR-004 and FR-018, User Stories 1 to 4): the PDF of the
 // nails of the layout the page exports from, at actual size, on the outline of its nailing area. The nails, their labels and the
-// nailing area are read from the saved layout (CompositionStage.ReadNailsAsync, ProjectSession.StoredNailLabels and
+// nailing area are read from the saved layout (StringStage.ReadNailsAsync, ProjectSession.StoredNailLabels and
 // ProjectSession.NailingAreaShapeJsonAsync), and the session writes the file (ProjectSession.ExportNailingAreaPlanAsync). The page holds
 // the state of the command and its texts only.
 using System.Collections.Generic;
@@ -79,7 +79,7 @@ public sealed partial class PositioningPage
     // Null when the nails or the nailing area cannot be read.
     private async Task<NailingAreaPlan?> PlanOfAsync(uint layout)
     {
-        List<LayoutNailMm>? nails = await CompositionStage.ReadNailsAsync(Session, layout);
+        List<LayoutNailMm>? nails = await StringStage.ReadNailsAsync(Session, layout);
         string? shape = await Session.NailingAreaShapeJsonAsync(layout);
         if (nails == null || shape == null)
             return null;

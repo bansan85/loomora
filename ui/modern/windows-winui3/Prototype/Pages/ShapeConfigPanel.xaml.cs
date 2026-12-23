@@ -15,6 +15,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 internal sealed partial class ShapeConfigPanel : UserControl
 {
     private const string FreeSilhouette = "CSV coordinates";
+    private const string ShapeIdPrefix = "shape.";
     private const double DefaultSize = 200;
     private string _shapeHeader = "Shape";
 
@@ -36,6 +37,22 @@ internal sealed partial class ShapeConfigPanel : UserControl
         RegisterFields();
         ApplyShapeHeader();
         Refresh();
+    }
+
+    // A host that shows the panel with its own id prefix (the Fixed nails sub-tab) renames the fields: shape.<field> becomes
+    // <prefix><field>, so that the ids stay unique on the page (automation-ids.md, Shape configuration panel).
+    public void SetIdPrefix(string prefix) => RenameIds(this, prefix);
+
+    private static void RenameIds(DependencyObject parent, string prefix)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (child is UIElement element && AutomationProperties.GetAutomationId(element) is { } id
+                && id.StartsWith(ShapeIdPrefix, StringComparison.Ordinal))
+                AutomationProperties.SetAutomationId(element, prefix + id.Substring(ShapeIdPrefix.Length));
+            RenameIds(child, prefix);
+        }
     }
 
     // The number fields and the rule of each one (ShapeFieldRules). A field out of range is flagged and not taken.

@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
+
 #include "format/json/json_in.hpp"
 #include "format/limits.hpp"
 #include "format/model/frame.hpp"
@@ -19,6 +22,7 @@
 #include "loomora.h"
 #include "path/geometry.hpp"
 #include "path/request.hpp"
+#include "placement/fill_rules.hpp"
 
 namespace loomora {
 namespace path {
@@ -60,8 +64,8 @@ void read_compute(const format::ProjectReader &project, json::Document &doc) {
     ids.layouts.insert(layouts.begin(), layouts.end());
     ids.images.insert(images.begin(), images.end());
     ids.spools.insert(spools.begin(), spools.end());
-    // What the compositions are checked against (spec 007): the 3D frames, the frame of each layout, the size of each
-    // image. Without them the composition checks of jobs::validate would be incomplete.
+    // What the Strings are checked against (spec 014): the 3D frames, the frame of each layout, the
+    // size of each image. Without them the checks of jobs::validate would be incomplete.
     for (std::size_t i = 0; i < frames.size(); ++i) {
         const format::FrameRecord *f = project.frame(frames[i]);
         if (f != nullptr && f->frame.kind == format::model::kFrame3D)
@@ -103,52 +107,74 @@ double min_distance_of(const json::Document &doc, std::uint32_t layout) {
     return value->GetDouble();
 }
 
-// A member of a composition of compute.json, which must be present (jobs::validate has checked it;
-// this is a guard).
-const json::Value &composition_member(const json::Value &composition, const char *name) {
-    const json::Value *v = member(composition, name);
-    if (v == nullptr)
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
-                                  std::string("composition: the member ") + name + " is missing");
-    return *v;
+// The anchored rules of an image (images.<id>.anchored of the normalised compute.json), or null
+// when it has none.
+const json::Value *anchored_of(const json::Document &doc, std::uint32_t image) {
+    const json::Value *images = member(doc, "images");
+    const json::Value *entry =
+        images != nullptr ? member(*images, json::dec(image).c_str()) : nullptr;
+    return entry != nullptr ? member(*entry, "anchored") : nullptr;
 }
 
-// The composition the request names (spec 007, research D8): its frame, layout and image become the
-// ids of the job. A member of the request that is also given must agree with the composition, else
-// the refusal has the field composition. The composition is read from the normalised compute.json
-// (out->compute).
-void resolve_composition(const Request &rq, Checked *out) {
-    const json::Value *compositions = member(out->compute, "compositions");
-    const json::Value *c = nullptr;
-    if (compositions != nullptr)
-        c = member(*compositions, json::dec(rq.composition).c_str());
-    if (c == nullptr)
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
-                                  "composition: no such composition in the project");
-    const json::Value &frame = composition_member(*c, "frame");
-    const json::Value &layout = composition_member(*c, "layout");
-    const json::Value &image = composition_member(*c, "image");
-    if (!frame.IsUint() || !layout.IsUint() || !image.IsUint())
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
-                                  "composition: the frame, layout and image must be ids");
-    if (rq.has_frame && rq.frame != frame.GetUint())
-        throw format::FormatError(
-            LOOMORA_ERR_INVALID_ITEM,
-            "composition: the frame of the request is not the frame of the composition");
-    if (rq.has_layout && rq.layout != layout.GetUint())
-        throw format::FormatError(
-            LOOMORA_ERR_INVALID_ITEM,
-            "composition: the layout of the request is not the layout of the composition");
-    if (rq.has_image && rq.image != image.GetUint())
-        throw format::FormatError(
-            LOOMORA_ERR_INVALID_ITEM,
-            "composition: the image of the request is not the image of the composition");
+// True when the image is solid shapes (images.<id>.adjustments.type of the normalised
+// compute.json).
+bool is_solid_image(const json::Document &doc, std::uint32_t image) {
+    const json::Value *images = member(doc, "images");
+    const json::Value *entry =
+        images != nullptr ? member(*images, json::dec(image).c_str()) : nullptr;
+    const json::Value *adjustments = entry != nullptr ? member(*entry, "adjustments") : nullptr;
+    const json::Value *type = adjustments != nullptr ? member(*adjustments, "type") : nullptr;
+    return type != nullptr && type->IsString() &&
+           std::strcmp(type->GetString(), "solid_shapes") == 0;
+}
 
-    out->has_composition = true;
-    out->composition = rq.composition;
-    out->frame = frame.GetUint();
-    out->layout = layout.GetUint();
-    out->image = image.GetUint();
+// The number of the member `name` of `object`. jobs::validate has checked the normalised
+// compute.json, so a missing member is a FormatError.
+double number_member(const json::Value &object, const char *name) {
+    const json::Value *value = member(object, name);
+    if (value == nullptr || !value->IsNumber())
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                  std::string(name) + ": the member is missing");
+    return value->GetDouble();
+}
+
+// True when two JSON values are equal: numbers compare as doubles, arrays and objects member by
+// member.
+bool same_value(const json::Value &a, const json::Value &b) {
+    if (a.IsNumber() && b.IsNumber())
+        return a.GetDouble() == b.GetDouble();
+    if (a.GetType() != b.GetType())
+        return false;
+    if (a.IsString())
+        return a.GetStringLength() == b.GetStringLength() &&
+               std::memcmp(a.GetString(), b.GetString(), a.GetStringLength()) == 0;
+    if (a.IsArray()) {
+        if (a.Size() != b.Size())
+            return false;
+        for (rapidjson::SizeType i = 0; i < a.Size(); ++i)
+            if (!same_value(a[i], b[i]))
+                return false;
+        return true;
+    }
+    if (a.IsObject()) {
+        if (a.MemberCount() != b.MemberCount())
+            return false;
+        for (json::Value::ConstMemberIterator it = a.MemberBegin(); it != a.MemberEnd(); ++it) {
+            json::Value::ConstMemberIterator other = b.FindMember(it->name);
+            if (other == b.MemberEnd() || !same_value(it->value, other->value))
+                return false;
+        }
+        return true;
+    }
+    return true; // null, true or false: the type is the value
+}
+
+// Adds a copy of `value` to the object `object` under `name`.
+void add_copy(json::Document &object, const char *name, const json::Value &value) {
+    json::Value key(name, object.GetAllocator());
+    json::Value copy;
+    copy.CopyFrom(value, object.GetAllocator());
+    object.AddMember(key, copy, object.GetAllocator());
 }
 
 // True when the centre (x, y) of a nail lies inside the support, or at most `tolerance` beyond its
@@ -167,102 +193,197 @@ void set_nails(const std::vector<format::model::Nail> &from, format::model::Nail
 
 } // namespace
 
+std::int32_t resolve_string(const format::ProjectReader &project, const char *json_text,
+                            std::size_t len, std::string *out, char *msg, std::size_t cap) {
+    out->assign(json_text, len);
+    try {
+        json::Document request;
+        request.Parse<rapidjson::kParseFullPrecisionFlag | rapidjson::kParseIterativeFlag>(
+            out->c_str());
+        if (request.HasParseError() || !request.IsObject())
+            return 0;
+        const json::Value *name = member(request, "string");
+        if (name == nullptr || name->IsNull() || !name->IsUint())
+            return 0;
+
+        json::Document compute;
+        read_compute(project, compute);
+        const json::Value *strings = member(compute, "strings");
+        const json::Value *string_object =
+            strings != nullptr ? member(*strings, json::dec(name->GetUint()).c_str()) : nullptr;
+        if (string_object == nullptr)
+            return refuse(msg, cap, "string", "no such String in the project");
+
+        // The ids: a given one must equal the String's, a missing one takes it.
+        static const char *const kIds[] = {"frame", "layout", "image", "spools"};
+        for (std::size_t i = 0; i < sizeof kIds / sizeof kIds[0]; ++i) {
+            const char *field = kIds[i];
+            const json::Value *from = member(*string_object, field);
+            const json::Value *given = member(request, field);
+            if (given == nullptr) {
+                if (from != nullptr)
+                    add_copy(request, field, *from);
+            } else if (from == nullptr || !same_value(*given, *from)) {
+                const std::string reason =
+                    std::string(field) + " of the request differs from the String";
+                return refuse(msg, cap, std::strcmp(field, "spools") == 0 ? "spools" : "string",
+                              reason.c_str());
+            }
+        }
+
+        // The compute parameters: a given member must equal the String's, a missing one takes it.
+        const json::Value *parameters = member(*string_object, "compute");
+        if (parameters == nullptr || !parameters->IsObject())
+            return refuse(msg, cap, "string", "the String has no compute parameters");
+        for (json::Value::ConstMemberIterator it = parameters->MemberBegin();
+             it != parameters->MemberEnd(); ++it) {
+            const std::string key(it->name.GetString(), it->name.GetStringLength());
+            const json::Value *given = member(request, key.c_str());
+            if (given == nullptr)
+                add_copy(request, key.c_str(), it->value);
+            else if (!same_value(*given, it->value))
+                return refuse(msg, cap, key.c_str(), "differs from the String");
+        }
+
+        // The nails of a String come from its layout or its anchored rules, never from the request.
+        if (member(request, "nails") != nullptr)
+            return refuse(msg, cap, "nails",
+                          "a request that names a String takes its nails from the String");
+
+        rapidjson::StringBuffer text;
+        rapidjson::Writer<rapidjson::StringBuffer> writer(text);
+        request.Accept(writer);
+        out->assign(text.GetString(), text.GetSize());
+        return 0;
+    } catch (const format::FormatError &e) {
+        copy_message(msg, cap, e.what());
+        return e.code();
+    }
+}
+
 std::int32_t check_project(const format::ProjectReader &project, const Request &rq, Checked *out, char *msg,
                            std::size_t cap) {
     try {
-        // The composition, when the request names one (research D8): compute.json is read first,
-        // since the composition gives the frame, the layout and the image. Otherwise the ids are
-        // the request's, and compute.json is read below.
-        if (rq.has_composition) {
-            read_compute(project, out->compute);
-            resolve_composition(rq, out);
-        } else {
-            out->has_composition = false;
-            out->composition = 0;
-            out->frame = rq.frame;
-            out->layout = rq.layout;
-            out->image = rq.image;
-        }
-        out->offset_x_mm = 0.0;
-        out->offset_y_mm = 0.0;
+        read_compute(project, out->compute);
+        out->has_string = rq.has_string;
+        out->string_id = rq.string_id;
 
         // The frame: 2D only (a 3D frame is planned, not supported yet).
+        if (!rq.has_frame)
+            return refuse(msg, cap, "frame", "a required member is missing");
+        out->frame = rq.frame;
         const format::FrameRecord *frame = project.frame(out->frame);
         if (frame == nullptr)
             return refuse(msg, cap, "frame", "no such frame in the project");
         if (frame->frame.kind != format::model::kFrame2D)
             return refuse(msg, cap, "frame", "3D, planned: only a 2D frame is supported");
 
-        // The layout of the frame.
-        const format::LayoutRecord *layout = project.layout(out->layout);
-        if (layout == nullptr || layout->layout.frame != out->frame)
-            return refuse(msg, cap, "layout", "no such layout of the frame");
-        // With a composition, the offset is the position of its layout on the support (0 without one).
-        if (rq.has_composition) {
-            out->offset_x_mm = layout->layout.x_mm;
-            out->offset_y_mm = layout->layout.y_mm;
-        }
-
         // The image: it has a target. Its proportions are not checked: the job takes the part that fits the frame box
         // (frame_window), so an image of any shape is accepted, and what lies outside the box is ignored.
+        if (!rq.has_image)
+            return refuse(msg, cap, "image", "a required member is missing");
+        out->image = rq.image;
         const format::ImageRecord *image = project.image(out->image);
         if (image == nullptr)
             return refuse(msg, cap, "image", "no such image in the project");
         if (!image->image.has_target)
             return refuse(msg, cap, "image", "the image has no target");
 
+        // A String whose image has anchored rules gets its nails from the job, and has no layout
+        // (spec 014, research R1).
+        const json::Value *rules =
+            out->has_string ? anchored_of(out->compute, out->image) : nullptr;
+        out->anchored = rules != nullptr;
+        // The motif fill needs solid shapes (ADR 0044, point 4), as the placement checks it.
+        const json::Value *fill = rules != nullptr ? member(*rules, "placement") : nullptr;
+        if (fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0) {
+            const placement::ImageKind kind = is_solid_image(out->compute, out->image)
+                                                  ? placement::ImageKind::kSolidShapes
+                                                  : placement::ImageKind::kPhotograph;
+            if (const char *reason =
+                    placement::fill_refusal_reason(kind, placement::FillKind::kMotif))
+                return refuse(msg, cap, "image_type", reason);
+        }
+
+        // The layout of the frame, for the fixed nails.
+        const format::LayoutRecord *layout = nullptr;
+        if (!out->anchored) {
+            if (!rq.has_layout)
+                return refuse(msg, cap, "layout",
+                              out->has_string
+                                  ? "the String has no fixed nail set and no anchored rules"
+                                  : "a required member is missing");
+            layout = project.layout(rq.layout);
+            if (layout == nullptr || layout->layout.frame != out->frame)
+                return refuse(msg, cap, "layout", "no such layout of the frame");
+            out->layout = rq.layout;
+        } else {
+            out->layout = 0;
+        }
+
         // The spool.
+        if (!rq.has_spool)
+            return refuse(msg, cap, "spools", "a required member is missing");
         const format::SpoolRecord *spool = project.spool(rq.spool);
         if (spool == nullptr)
             return refuse(msg, cap, "spools", "no such spool in the project");
 
-        // The nails of the job: the nails of the request when it gives them (research Q5), else those of the layout.
-        // At least 2 of them, and the start nail among them.
-        const bool given = rq.has_nails;
-        if (given)
-            set_nails(rq.nails, out->nails);
-        else
-            project.load_nails(out->layout, out->nails);
-        if (out->nails.size() < 2)
-            return refuse(msg, cap, given ? "nails" : "layout", "at least 2 nails are needed");
-        // The layout nails are stored relative to the support centre (research D1, D6): the offset of a composition
-        // moves them to their place on the support. The nails of the request are already on the support.
-        if (rq.has_composition && !given) {
-            for (std::size_t i = 0; i < out->nails.size(); ++i) {
-                out->nails.x[i] += out->offset_x_mm;
-                out->nails.y[i] += out->offset_y_mm;
-            }
-        }
-        // The centre of each nail must lie inside the support (FR-011), as the format requires of a layout on its
-        // frame. The nails of the request get the same check: no layout check covers them.
-        if (rq.has_composition || given) {
-            const format::Polygon outline(frame->frame.outline.polyline);
-            const double tolerance = format::limits().nail_in_frame_tolerance_mm;
-            for (std::size_t i = 0; i < out->nails.size(); ++i) {
-                if (!inside_support(outline, out->nails.x[i], out->nails.y[i], tolerance)) {
-                    const std::string reason =
-                        "nail " + json::dec(out->nails.id[i]) + " would leave the support.";
-                    return refuse(msg, cap, given ? "nails" : "offset", reason.c_str());
-                }
-            }
-        }
+        // The nails of the job: the nails of the request when it gives them (research Q5), else
+        // those of the layout, moved to the layout offset of a String. An anchored String has none
+        // here: the job places them.
         out->start = 0;
-        if (rq.has_start_nail) {
-            bool found = false;
-            for (std::size_t i = 0; i < out->nails.size() && !found; ++i) {
-                if (out->nails.id[i] == rq.start_nail) {
-                    out->start = i;
-                    found = true;
+        out->nails = format::model::NailTable(false);
+        if (out->anchored) {
+            if (rq.has_start_nail)
+                return refuse(msg, cap, "start_nail", "must be null with anchored nails");
+        } else {
+            const bool given = rq.has_nails;
+            if (given)
+                set_nails(rq.nails, out->nails);
+            else
+                project.load_nails(out->layout, out->nails);
+            // At least 2 of them, and the start nail among them.
+            if (out->nails.size() < 2)
+                return refuse(msg, cap, given ? "nails" : "layout", "at least 2 nails are needed");
+            // The layout nails are stored relative to the support centre (research D1, D6): the
+            // offset of the layout moves them to their place on the support. The nails of the
+            // request are already on the support.
+            if (out->has_string && !given) {
+                for (std::size_t i = 0; i < out->nails.size(); ++i) {
+                    out->nails.x[i] += layout->layout.x_mm;
+                    out->nails.y[i] += layout->layout.y_mm;
                 }
             }
-            if (!found)
-                return refuse(msg, cap, "start_nail", "no such nail in the layout");
+            // The centre of each nail must lie inside the support (FR-011), as the format requires
+            // of a layout on its frame. The nails of the request and of a String get the same
+            // check: no layout check covers them.
+            if (out->has_string || given) {
+                const format::Polygon outline(frame->frame.outline.polyline);
+                const double tolerance = format::limits().nail_in_frame_tolerance_mm;
+                for (std::size_t i = 0; i < out->nails.size(); ++i) {
+                    if (!inside_support(outline, out->nails.x[i], out->nails.y[i], tolerance)) {
+                        const std::string reason =
+                            "nail " + json::dec(out->nails.id[i]) + " would leave the support.";
+                        return refuse(msg, cap, given ? "nails" : "offset", reason.c_str());
+                    }
+                }
+            }
+            if (rq.has_start_nail) {
+                bool found = false;
+                for (std::size_t i = 0; i < out->nails.size() && !found; ++i) {
+                    if (out->nails.id[i] == rq.start_nail) {
+                        out->start = i;
+                        found = true;
+                    }
+                }
+                if (!found)
+                    return refuse(msg, cap, "start_nail", "no such nail in the layout");
+            }
         }
 
-        // compute.json: the minimum step of the layout (read above with a composition).
-        if (!rq.has_composition)
-            read_compute(project, out->compute);
-        out->min_distance_mm = min_distance_of(out->compute, out->layout);
+        // The minimum step: the anchored rule of the image, or the layout's.
+        out->min_distance_mm = out->anchored ? number_member(*rules, "min_distance_mm")
+                                             : min_distance_of(out->compute, out->layout);
 
         // The string is the diameter of the spool of the job (research D15), at least 1 micrometre. The request's
         // string_diameter_mm is range-checked by the request and not used.
