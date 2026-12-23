@@ -1,7 +1,7 @@
 // The stage of the Data sub-tab (JobStage in LayoutMode): the support outline filled with its colour, the nails of the chosen
 // fixed nail set, and the image with its placement. No anchored nail is drawn before a run. The stage keeps the rulers, the zoom,
-// the pan and the image handles of the Nails stage. A drag or a key of the stage changes the placement, which is saved with the
-// String.
+// the pan and the image handles of the Nails stage. A drag or a key of the image changes the placement, which is saved with the
+// String. The nails do not move on their own: the fixed nails stay with their support (ADR 0046, point 4).
 using System;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
@@ -17,6 +17,7 @@ public sealed partial class StringPage
     private void ConfigureStage()
     {
         Stage.LayoutMode = true;
+        Stage.LayoutMovable = false;
         Stage.StageId = "string.stage";
         Stage.ViewIdPrefix = "string";
         Stage.PreviewMaxSide = StagePreviewMaxSide;

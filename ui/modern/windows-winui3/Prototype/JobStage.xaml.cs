@@ -273,6 +273,10 @@ public sealed partial class JobStage : UserControl
 
     private bool _readOnly;
 
+    // False keeps the layout (its nails and its nailing area) where the page puts it: a press and the arrow keys then move the image
+    // only. The String tab sets it off, since its fixed nails stay with their support (ADR 0046, point 4).
+    public bool LayoutMovable { get; set; } = true;
+
     // The message of the last failure to show the image: a read-only stage has no caption of its own, so it shows this.
     private string _message = string.Empty;
 
@@ -1167,9 +1171,9 @@ public sealed partial class JobStage : UserControl
     private StageDrag DragAt(Point p)
     {
         (double x, double y) = ToMm(p);
-        if (NailAt(x, y) >= 0)
+        if (LayoutMovable && NailAt(x, y) >= 0)
             return StageDrag.Layout;
-        if (AreaBounds() is { } area)
+        if (LayoutMovable && AreaBounds() is { } area)
         {
             if (OutlineHandles.At(area, p).Any)
                 return StageDrag.AreaScale;
@@ -1352,9 +1356,9 @@ public sealed partial class JobStage : UserControl
     private InputSystemCursorShape HoverCursor(Point p)
     {
         (double x, double y) = ToMm(p);
-        if (NailAt(x, y) >= 0)
+        if (LayoutMovable && NailAt(x, y) >= 0)
             return InputSystemCursorShape.SizeAll;
-        if (AreaBounds() is { } area)
+        if (LayoutMovable && AreaBounds() is { } area)
         {
             if (OutlineHandles.Cursor(OutlineHandles.At(area, p)) is { } areaResize)
                 return areaResize;
@@ -1531,7 +1535,7 @@ public sealed partial class JobStage : UserControl
             return;
         bool shift = IsShiftDown();
         // After a press on the image or on one of its handles, the arrow keys move the image under the frame.
-        if (_nudgeTarget is StageDrag.Image or StageDrag.Scale)
+        if (_nudgeTarget is StageDrag.Image or StageDrag.Scale || !LayoutMovable)
         {
             double px = (shift ? ImageNudgeShiftPx : ImageNudgePx) / _view.Zoom;
             Apply(_edit with { PanX = _edit.PanX + dx * px, PanY = _edit.PanY + dy * px });
