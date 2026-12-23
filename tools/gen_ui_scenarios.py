@@ -2053,7 +2053,7 @@ def check_engine_time():
 # The ids that the scenarios name are those of contracts/ui.md, section 4, and of tests/ui/automation-ids.md (String section).
 # The run state is read from the controls of contracts/ui.md (run_finished_steps, run_running_steps, run_stopped_steps):
 # a finished run has Save computation enabled and Stop disabled, a running one has Stop enabled, a stopped one has Start
-# enabled and Stop disabled. The lines shown and the support fill are read from the name of string.path-stage.
+# enabled and Stop disabled. The lines shown and the colour are read from the name of string.path-strings, a child of the stage.
 # Open point (T014): contracts/ui.md has no id for the progress text, the stop reason, the lines shown or the support fill.
 def run_finished_steps(timeout_ms):
     """A finished run: Save computation enabled (a computation is done), then Stop disabled (no run in progress)."""
@@ -2432,11 +2432,12 @@ STRING_SCENARIOS = (
         [
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished "
             "run holds 500 lines, and the canvas is 2500 by 2500 px.",
-            "the support fill is read from string.path-stage, a Path of the job stage (open "
-            "point). Its colour is not checked: the page gives the support background in a later change.",
+            "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its colour "
+            "is not checked: the page gives the support background in a later change.",
             "the image is imgedit.preview-image, inside the Image border, collapsed in the normal view: expect_absent expects "
             "the runner not to find it there.",
-            "the strings are string.path-stage, read through their name (lines shown N), as in string-preview-layer.json.",
+            "the strings are string.path-strings, a child of string.path-stage, read through their name (lines shown N), as in "
+            "string-preview-layer.json.",
         ],
         [PATH_FIXTURES[0]],
         string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
@@ -2447,8 +2448,8 @@ STRING_SCENARIOS = (
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "Support fill", "timeout_ms": 10000},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.support-fill", "contains": "Support fill", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"expect_absent": "imgedit.preview-image"},
             {"expect_absent": "string.path-viewer"},
             {"tap": "string.path-stage", "timeout_ms": 10000},
@@ -2456,7 +2457,7 @@ STRING_SCENARIOS = (
             {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
             {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"expect_absent": "imgedit.preview-image"},
         ],
     ),
@@ -2469,8 +2470,8 @@ STRING_SCENARIOS = (
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json. The page asks for 500 lines "
             "(string.lines-number, on Parameters), a count the run reaches: with the fixture's 3000 lines it stops at its maximum "
             "length of 300 m, after 893 lines, and the slider's maximum is the number of lines of the path.",
-            "the number of strings is read from the stage's name (string.path-stage reads lines shown N, an open point of "
-            "contracts/ui.md). Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
+            "the number of strings is read from the name of string.path-strings (lines shown N), a child of the stage. "
+            "Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
             "range, which string.layer-text does not show here.",
             "the run is short and finishes (progress phase Finished). The 60 s timeout covers a slow machine.",
         ],
@@ -2483,19 +2484,19 @@ STRING_SCENARIOS = (
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 250},
-            {"expect": "string.path-stage", "contains": "lines shown 250", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 250", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 2},
-            {"expect": "string.path-stage", "contains": "lines shown 2", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 2", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 1},
-            {"expect": "string.path-stage", "contains": "lines shown 1", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 1", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 7},
-            {"expect": "string.path-stage", "contains": "lines shown 7", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 7", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 0},
-            {"expect": "string.path-stage", "contains": "lines shown 0", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 0", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
         ],
     ),
     (
@@ -2509,8 +2510,8 @@ STRING_SCENARIOS = (
             "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved "
             "like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog "
             "is asked.",
-            "the strings are string.path-stage, whose name carries the colour, the opacity and the number of lines shown. "
-            "The name must be read by the runner (open point, as in string-preview-layer.json).",
+            "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. "
+            "The runner reads that name.",
         ],
         [PATH_FIXTURES[0]],
         string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
@@ -2523,8 +2524,8 @@ STRING_SCENARIOS = (
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "#101010", "timeout_ms": 10000},
-            {"expect": "string.path-stage", "contains": "opacity 0.5", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000},
         ],
     ),
     (
