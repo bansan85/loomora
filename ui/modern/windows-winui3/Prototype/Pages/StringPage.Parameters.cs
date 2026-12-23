@@ -34,6 +34,9 @@ public sealed partial class StringPage
     // The image type of an image (images.<id>.adjustments.type) that is a solid-shapes image.
     private const string SolidShapesType = "solid_shapes";
 
+    // The text of the graphics card item until the backend answers (GpuInfo.Checked).
+    private const string CheckingGpu = "Checking the graphics card...";
+
     // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes image is computed in the
     // vector mode with its fill pattern. Set to false to compute such an image as a photograph again.
     private const bool VectorDelivered = true;
