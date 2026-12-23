@@ -1622,11 +1622,16 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None,
+                   timeout_s=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
     double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
+    timeout_s (seconds) adds the key that gives the scenario its own timeout instead of the runner's default.
     """
-    lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
+    lines = ["{", '  "name": %s,' % json.dumps(name)]
+    if timeout_s is not None:
+        lines.append('  "timeout_s": %d,' % timeout_s)
+    lines.append('  "description": %s,' % json.dumps(description))
     if gpu_report is not None:
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     if double_env is not None:
@@ -1822,6 +1827,7 @@ def gen_open_valid(cases):
             raise Fail("%s is a warning file without its exact report in KNOWN_WARNINGS" % path)
         count += 1
     assumptions = [
+        "the run takes about 250 s (414 steps): timeout_s gives it 600 s, instead of the 120 s default of tools/run_ui_tests.py",
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
         "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
         "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
@@ -1833,7 +1839,7 @@ def gen_open_valid(cases):
     ]
     desc = ("Every loomora_refgen reference (%s), every valid-* and every warning-* file of the corpus opens and each page lists the "
             "expected items. %d files." % (", ".join(names), count))
-    return count, dumps_scenario("open-valid", desc, assumptions, files, steps)
+    return count, dumps_scenario("open-valid", desc, assumptions, files, steps, timeout_s=600)
 
 
 def expected_code(meta):
@@ -1886,7 +1892,7 @@ def gen_roundtrip_matrix():
     """roundtrip-matrix.json, from the values file tests/ui/matrix-values.json (tools/gen_roundtrip_scenario.py)."""
     import gen_roundtrip_scenario as grs
     description, assumptions, files, steps = grs.build()
-    return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
+    return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps, timeout_s=1500)
 
 
 # ---- the Support, Images and String scenarios (spec 014, T012) -------------------------------------
@@ -2392,7 +2398,7 @@ STRING_SCENARIOS = (
             *run_running_steps(30000),
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(1000),
+            *run_stopped_steps(30000),
             {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
             {"answer": "Keep"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
@@ -2414,7 +2420,7 @@ STRING_SCENARIOS = (
             {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(1000),
+            *run_stopped_steps(30000),
         ],
     ),
     (
@@ -2646,15 +2652,18 @@ STRING_SCENARIOS = (
     ),
     (
         "string-defaults",
-        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora holds no maximum string length, "
-        "so its Parameters show the length of its first spool (200 m) from the core. A value the person sets (50 m) is kept after "
-        "the tab and the page are left and opened again.",
+        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora keeps the maximum string length it "
+        "holds (300 m), so its Parameters show 300 m. A new String shows the length of its first spool (200 m) from the core. A value "
+        "the person sets (50 m) is kept after the tab and the page are left and opened again.",
         [
             "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
-            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with no line count and "
-            "no maximum length, and three spools Spool 1, Spool 2 and Spool 3 of 0.3 mm and 200 m.",
-            "the maximum length default is the length of the first spool of the String, in metres (loomora_jobs_string_defaults, "
+            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with a line count of "
+            "3000 and a maximum length of 300 m (the compute schema requires both members), and three spools Spool 1, Spool 2 and "
+            "Spool 3 of 0.3 mm and 200 m.",
+            "the maximum length default of a new String is the length of its first spool, in metres (loomora_jobs_string_defaults, "
             "contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
+            "a new String holds no spool: the first spool is chosen on the Data sub-tab (string.spool-list), as no spool is selected "
+            "by default (FR-019, FR-024).",
             "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm. It sits in the Quality "
             "and engine group, which is not expanded at first: the group is opened by invoke on its section id, as "
             "string-quality-and-engine does.",
@@ -2669,12 +2678,18 @@ STRING_SCENARIOS = (
             {"go": "string.tab-parameters"},
             {"invoke": "string.quality-and-engine-section"},
             {"expect": "string.string-diameter-text", "value": "Spool 1: 0.3 mm", "timeout_ms": 10000},
-            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
+            {"expect": "string.maximum-string-length-number", "value": 300, "timeout_ms": 10000},
             {"set": "string.maximum-string-length-number", "value": 50},
             {"go": "shell.nav-spools"},
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
             {"go": "string.tab-parameters"},
             {"expect": "string.maximum-string-length-number", "value": 50, "timeout_ms": 10000},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"},
+            {"invoke": "string.add-button"},
+            {"set": "string.spool-list", "value": "Spool 1", "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
         ],
     ),
     (

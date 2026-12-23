@@ -270,7 +270,7 @@ DESCRIPTION = (
     "three rounds with a restart between them and read back, and no settings.json is written next to a saved "
     "project. Nothing of compute.json is typed or compared, Compute nails and Compute path are not covered and "
     "Network has no field outside compute.json: see the blocked and fields members of the values file. Run it with a "
-    "longer timeout than the default (python tools/run_ui_tests.py --timeout 1500 roundtrip-matrix)."
+    "longer timeout than the default (timeout_s of this file gives it 1500 s)."
 )
 
 ASSUMPTIONS = [
