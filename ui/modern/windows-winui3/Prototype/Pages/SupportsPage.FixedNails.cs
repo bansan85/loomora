@@ -86,7 +86,7 @@ public sealed partial class SupportsPage
     // against.
     private FixedSetDraft? _fixedLoadedDraft;
 
-    // The blocks of the fields of a set (Dimension and position, Options): one open at a time, the first when a set is chosen.
+    // The blocks of the fields of a set (Dimension and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
 
     // True while the Fixed nails controls are set from the state: their events then change nothing.
@@ -112,7 +112,7 @@ public sealed partial class SupportsPage
         FixedCountBox.Minimum = NailCountMin;
         FixedCountBox.Maximum = NailCountMax;
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
-        _fixedBlocks = new Accordion(FixedAreaBlock, FixedOptionsBlock);
+        _fixedBlocks = new Accordion(FixedAreaBlock, FixedNailsBlock);
     }
 
     // The shape tokens of the Nailing area dropdown, in the order of the support picker (CSV coordinates last, disabled).
@@ -320,7 +320,7 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
         ShowFixedActions(generateShown: !usedSet);
         FixedFillBox.Visibility = Show(!usedSet);
-        FixedOptionsBlock.Visibility = Show(!usedSet);
+        FixedNailsBlock.Visibility = Show(!usedSet);
         FixedNoteText.Visibility = Show(usedSet);
         bool canGenerate = !usedSet && problem == null && _editing != null;
         FixedGenerateButton.IsEnabled = canGenerate;
