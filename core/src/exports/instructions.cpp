@@ -253,7 +253,7 @@ Extent extent_of(const format::model::NailTable &nails) {
     return e;
 }
 
-// The layout drawn to scale in the box below the current line: the extent (diameters included)
+// The nails drawn to scale in the box below the current line: the extent (diameters included)
 // fitted in the box and never enlarged. The outline is the rectangle of the extent.
 void draw_layout(Sheet &sheet, const format::model::NailTable &nails, const Extent &e) {
     const double width = std::max(e.maxx - e.minx, 1.0);
@@ -278,7 +278,7 @@ void draw_layout(Sheet &sheet, const format::model::NailTable &nails, const Exte
     sheet.advance(kDrawingHeightMm);
     text_at(c, kLeftMm, sheet.y() + 4, 7,
             "Nails to scale: " + decimal_of(scale * 100) +
-                " % of the actual size; the layout measures " + decimal_of(width) + " x " +
+                " % of the actual size; the result measures " + decimal_of(width) + " x " +
                 decimal_of(height) + " mm with the nail diameters.");
     sheet.advance(kCaptionMm);
 }
@@ -367,13 +367,13 @@ void build_sheet(const ProjectReader &reader, const format::ResultRecord &record
         sheet.advance(kRowMm);
     }
 
-    // The layout, to scale.
+    // The nails, to scale.
     sheet.advance(kGapMm);
     if (!sheet.fits(kDrawingHeightMm + kCaptionMm)) {
         sheet.new_page();
     }
     if (nails.size() == 0) {
-        text_at(sheet.current(), kLeftMm, sheet.y() + 4, 10, "The layout has no nail.");
+        text_at(sheet.current(), kLeftMm, sheet.y() + 4, 10, "The result has no nail.");
         sheet.advance(kRowMm);
     } else {
         draw_layout(sheet, nails, extent_of(nails));
