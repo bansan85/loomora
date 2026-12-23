@@ -248,7 +248,7 @@ def adjusted_target(core, target, width, height, adjustments):
 
 
 def luminance_of(core, target, width, height):
-    """ImageEditPipeline.LuminanceAsync: the grey of the target, white where it is transparent."""
+    """The grey of the target, white where it is transparent: the luminance the placement reads."""
     if max(width, height) > IMAGE_MAX_SIDE:
         raise NotImplementedError("an image over %d px is scaled down by the UI first" % IMAGE_MAX_SIDE)
     luma = core.adjust(target, width, height, 0, 0, 1, 0, 0, ADJ_GRAYSCALE)
