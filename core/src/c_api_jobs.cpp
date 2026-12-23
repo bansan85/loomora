@@ -239,13 +239,15 @@ int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_
         return LOOMORA_ERR_INVALID;
     try {
         // A saved next_string_id is never lowered: a String id is never reused (spec 014,
-        // data-model.md, rule 2). The text is stored as it is given otherwise (the caller validates
-        // it with loomora_jobs_validate).
+        // data-model.md, rule 2). The layouts are refused as loomora_jobs_validate refuses them (ADR
+        // 0025). The rest of the text is stored as it is given (the caller validates it with
+        // loomora_jobs_validate).
         if (data != nullptr) {
             const std::uint64_t saved = stored_next_string_id(e);
             if (saved != 0 && loomora::jobs::lowers_next_string_id(
                                   reinterpret_cast<const char *>(data), len, saved))
                 return LOOMORA_ERR_INVALID_ITEM;
+            loomora::jobs::check_layouts_text(reinterpret_cast<const char *>(data), len);
         }
         e->editor.set_compute(loomora::format::ByteSpan(data, len));
         return 0;

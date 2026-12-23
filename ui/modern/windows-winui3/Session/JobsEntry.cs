@@ -167,6 +167,13 @@ internal static class JobsEntry
     public static IReadOnlyList<StringParams> Strings(ProjectSession session) =>
         ReadRoot(session) is JsonObject root ? ReadStrings(root) : Array.Empty<StringParams>();
 
+    // Whether the stored String `id` holds the compute member `member` (strings.<id>.compute.<member>). A member it lacks reads as
+    // the page's fallback in Strings, so the page asks the core for its default instead (StringDefaultsOf).
+    public static bool HoldsComputeMember(ProjectSession session, uint id, string member) =>
+        ReadRoot(session) is JsonObject root && root["strings"] is JsonObject strings
+        && strings[id.ToString(CultureInfo.InvariantCulture)] is JsonObject item
+        && Child(item, "compute")[member] is not null;
+
     // The Strings of compute.json (strings.<id>). An entry that cannot be read is left out.
     internal static IReadOnlyList<StringParams> ReadStrings(JsonObject root)
     {

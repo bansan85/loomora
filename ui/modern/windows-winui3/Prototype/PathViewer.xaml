@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Visibility="Collapsed"
     KeyDown="Root_KeyDown"
-    AutomationProperties.AutomationId="compute.path-viewer"
+    AutomationProperties.AutomationId="string.path-viewer"
     AutomationProperties.Name="Path viewer">
 
     <!-- The 5 / 90 / 5 star grid centres the panel at 90 % of the window in both directions. The scrim outside the panel closes
@@ -40,10 +40,10 @@
                                VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                         <Button x:Name="DownloadButton" Content="Download at computation size" Click="Download_Click"
-                                AutomationProperties.AutomationId="compute.path-viewer-download-button"
+                                AutomationProperties.AutomationId="string.path-viewer-download-button"
                                 AutomationProperties.Name="Download at computation size" />
                         <Button x:Name="CloseButton" Content="Close" Click="Close_Click"
-                                AutomationProperties.AutomationId="compute.path-viewer-close-button"
+                                AutomationProperties.AutomationId="string.path-viewer-close-button"
                                 AutomationProperties.Name="Close" />
                     </StackPanel>
                 </Grid>
@@ -55,7 +55,7 @@
                     <Image x:Name="ImageView" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
                            ImageOpened="ImageView_ImageOpened" ImageFailed="ImageView_ImageFailed"
                            SizeChanged="ImageView_SizeChanged"
-                           AutomationProperties.AutomationId="compute.path-viewer-image" />
+                           AutomationProperties.AutomationId="string.path-viewer-image" />
                 </ScrollViewer>
             </Grid>
         </Border>

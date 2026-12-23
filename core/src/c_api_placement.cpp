@@ -250,6 +250,12 @@ const std::size_t kRefusedCountMaxNails = 5000;
 
 // The unordered nail pairs of one build step of the admissibility table, between two calls of the progress callback.
 const std::size_t kPairsPerStep = 200000;
+// The nails loaded by one build step (build_step counts nails): the largest count whose unordered
+// pairs fit in kPairsPerStep.
+constexpr std::size_t nails_per_step(std::size_t pairs, std::size_t n = 1) {
+    return (n + 1) * n / 2 <= pairs ? nails_per_step(pairs, n + 1) : n;
+}
+const std::size_t kNailsPerStep = nails_per_step(kPairsPerStep);
 
 // A positive finite number of a request member, at most `hi`. Throws the refusal `why` of the member `field`.
 double positive_number(const Value &v, const char *field, double hi, const char *why) {
@@ -484,9 +490,11 @@ size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::M
     input.min_step = min_distance_um;
     lpath::AdmissibilityTable table(input);
     const std::uint64_t total = static_cast<std::uint64_t>(count) * (count > 0 ? count - 1 : 0) / 2;
-    std::uint64_t done = 0;
-    while (!table.build_step(kPairsPerStep)) {
-        done = std::min<std::uint64_t>(done + kPairsPerStep, total);
+    std::size_t loaded = 0;
+    while (!table.build_step(kNailsPerStep)) {
+        loaded = std::min(loaded + kNailsPerStep, count);
+        // The callback counts unordered nail pairs: those of the nails loaded so far.
+        const std::uint64_t done = static_cast<std::uint64_t>(loaded) * (loaded - 1) / 2;
         if (progress != NULL && progress(user, done, total) != 0) {
             cancelled = true;
             return 0;

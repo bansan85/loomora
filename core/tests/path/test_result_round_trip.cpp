@@ -224,6 +224,23 @@ void store_job(loomora_editor *editor, loomora_path_job *job, const char *name,
 
 } // namespace
 
+namespace {
+
+// compute.json of the String "Reference" on the fixed nail set of `ids`, as a run reads it: the minimum step of the
+// layout (layouts.<id>.min_distance_mm, read when the job starts), the image record of the String and no error
+// threshold, so that the run stops at its line limit.
+std::string reference_compute(const path_reference::Ids &ids) {
+    const std::string strings = multi_project::string_member(1, "Reference", ids.frame, ids.layout, ids.image,
+                                                             ids.spool, kLineCount, 0);
+    const std::string text =
+        multi_project::compute_text(strings, 2, multi_project::photo_image_member(ids.image));
+    const std::string head = "{\"version\":1,";
+    return head + "\"layouts\":{\"" + std::to_string(ids.layout) +
+           "\":{\"min_distance_mm\":1,\"nail_diameter_mm\":2}}," + text.substr(head.size());
+}
+
+} // namespace
+
 // A run named by a String: the stored result keeps the String snapshot and the layout of the
 // String, and holds no nails of its own (spec 014, contracts/c-api.md section 2 and data-model.md
 // Result).
@@ -237,11 +254,7 @@ TEST_CASE("a result of a String run keeps the String snapshot and its layout, wi
     loomora_editor *editor = nullptr;
     REQUIRE(path_reference::build_reference_project(&editor, path_reference::kSmallNailCount,
                                                     &ids) == 0);
-    REQUIRE(path_reference::set_compute_text(
-                editor, multi_project::compute_text(
-                            multi_project::string_member(1, "Reference", ids.frame, ids.layout,
-                                                         ids.image, ids.spool, kLineCount),
-                            2)) == 0);
+    REQUIRE(path_reference::set_compute_text(editor, reference_compute(ids)) == 0);
     REQUIRE(path_reference::save_project(editor, reference_path.c_str()) == 0);
     loomora_project *project = nullptr;
     loomora_report *report = nullptr;

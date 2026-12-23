@@ -16,6 +16,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -180,7 +182,7 @@ void for_each_covered(const GreedyCanvas &canvas, std::int64_t e, const Candidat
 
 class Search {
 public:
-    explicit Search(GreedyInput input);
+    Search(GreedyInput input, MemoryBudget *budget);
     StopReason run(std::size_t max_lines, GreedyCallback callback, void *user);
     const std::vector<GreedyStep> &steps() const { return steps_; }
     std::size_t lines() const { return lines_; }
@@ -189,7 +191,7 @@ public:
     double error_percent() const { return static_cast<double>(error_q32()) / 4294967296.0; }
 
 private:
-    void build(std::size_t state);
+    void build(std::size_t state, MemoryBudget &budget);
     void subtract_layer(const Candidate &c);
     StringState string_state() const;
     bool select(std::size_t state, Candidate &best, bool &positive);
@@ -197,6 +199,9 @@ private:
 
     // The input: the canvas is moved into canvas_ (in_ keeps the rest).
     GreedyInput in_;
+    // The budget of the run: the caller's, or unlimited_ when the caller gives none.
+    MemoryBudget unlimited_;
+    MemoryBudget &budget_;
     std::size_t nails_;
     std::int64_t e_;
     std::uint64_t coefficient_;         // c = -ln(1 - a) in Q32 (layer_coefficient_q32): T = exp(-c k / 256)
@@ -227,8 +232,10 @@ private:
     StopReason stop_;
 };
 
-Search::Search(GreedyInput input)
+Search::Search(GreedyInput input, MemoryBudget *budget)
     : in_(std::move(input)),
+      unlimited_(std::numeric_limits<std::uint64_t>::max()),
+      budget_(budget != nullptr ? *budget : unlimited_),
       nails_(in_.nails.size()),
       e_(in_.string_diameter),
       coefficient_(layer_coefficient_q32(layer_transparency_q32(in_.transparency))),
@@ -249,6 +256,9 @@ Search::Search(GreedyInput input)
       lines_(0),
       cancelled_(false),
       stop_(kStopNone) {
+    // One vector and one flag for each of the two states of a nail.
+    if (!budget_.charge(2 * nails_ * (sizeof(std::vector<Candidate>) + sizeof(char))))
+        throw MemoryBudgetExceeded("the search tables of " + std::to_string(nails_) + " nails");
     const detail::ErrorSum initial = detail::initial_error_sum(canvas_, in_.transparency);
     masked_ = initial.count;
     diff_sum_ = initial.sum;
@@ -261,7 +271,7 @@ Search::Search(GreedyInput input)
 
 // Builds the heap of a state from the admissible candidates with a positive gain on the current residual. A later
 // residual can only lower these gains, so the keys stay upper bounds.
-void Search::build(std::size_t state) {
+void Search::build(std::size_t state, MemoryBudget &budget) {
     built_[state] = static_cast<char>(1);
     if (in_.admissibility == nullptr)
         return;
@@ -284,6 +294,14 @@ void Search::build(std::size_t state) {
         }
     }
     std::make_heap(heap.begin(), heap.end(), LowerPriority());
+    // shortcut: the heap is charged once built, so one heap can pass the limit before its charge is refused. Charge
+    // each growth of the vector instead, when a run must stay within the limit to the byte.
+    if (!budget.charge(heap.capacity() * sizeof(Candidate))) {
+        std::vector<Candidate>().swap(heap);
+        throw MemoryBudgetExceeded("the candidate heap of nail " + std::to_string(i) + ", " +
+                                   (ri == kClockwise ? "clockwise" : "counter-clockwise") + ", at line " +
+                                   std::to_string(lines_));
+    }
 }
 
 // Subtracts one layer (kLayer) from each masked pixel the segment of c covers, and updates the transmittance error
@@ -365,7 +383,7 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
 
         const std::size_t state = 2 * cur_ + static_cast<std::size_t>(cur_rot_);
         if (!built_[state])
-            build(state);
+            build(state, budget_);
         Candidate best = Candidate();
         bool positive = false;
         if (!select(state, best, positive)) {
@@ -540,10 +558,11 @@ ErrorSum initial_error_sum(const GreedyCanvas &canvas, double transparency) {
 // The pimpl of GreedySearch: the search of the anonymous namespace, owned by the public class.
 struct GreedySearch::Impl {
     Search search;
-    explicit Impl(GreedyInput input) : search(std::move(input)) {}
+    Impl(GreedyInput input, MemoryBudget *budget) : search(std::move(input), budget) {}
 };
 
-GreedySearch::GreedySearch(GreedyInput input) : impl_(new Impl(std::move(input))) {}
+GreedySearch::GreedySearch(GreedyInput input, MemoryBudget *budget)
+    : impl_(new Impl(std::move(input), budget)) {}
 
 GreedySearch::~GreedySearch() {}
 

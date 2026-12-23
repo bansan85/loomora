@@ -54,8 +54,11 @@ def file_id(item_id):
     return MAX_ID_FILE if item_id == MAX_ID else item_id
 
 
-# The steps that open the matrix project and read its title.
+# The steps that open the matrix project and read its title. The matrix holds two warnings, so the report popup opens and is
+# closed here: an open popup refuses the next dialog, a dependents question of a later save.
 def open_matrix():
+    # The report of the matrix (its two warnings) is checked and closed by the report check that follows the Open
+    # (gen_ui_scenarios.with_report_checks, KNOWN_WARNINGS), so nothing closes it here.
     return [{"pick": MATRIX},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": OPEN_MS}]
@@ -94,8 +97,12 @@ def part_images(values):
     rows = [[name, summary] for _, name in imports]
     steps = new_over_saved() + [{"set": "project.title-box", "value": "Images"}, {"go": "shell.nav-images"}]
     for k, (path, name) in enumerate(imports):
+        # "+" opens the editor of the new image on Anchored nails (spec 014 FR-010): its fill is chosen, then Back closes it
         steps += [{"pick": path},
-                  {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS}]
+                  {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS},
+                  {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": OPEN_MS},
+                  {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+                  {"invoke": "images.back-to-the-images-button"}]
         if k == 0:
             # the first image opens the Spools tab on its list (FirstRunFlow): the Images tab is shown again
             steps += [{"expect": "shell.page-title", "value": "Spools", "timeout_ms": OPEN_MS}, {"go": "shell.nav-images"}]
@@ -160,7 +167,11 @@ def part_supports(values):
     steps = open_matrix() + [{"go": "shell.nav-supports"}]
 
     def scramble(item):
-        return scramble_shape(item) if item["shape_typed"] else []
+        # The heart keeps its outline: results depend on it (11 dependents), and a changed outline would ask the
+        # dependents question, which no step answers. The heart is renamed only.
+        if not item["shape_typed"] or item["controls"][0]["value"] == "Heart":
+            return []
+        return scramble_shape(item)
 
     def restore(item):
         return [(c["id"], c["value"]) for c in item["controls"]] if item["shape_typed"] else []
@@ -259,7 +270,7 @@ DESCRIPTION = (
     "three rounds with a restart between them and read back, and no settings.json is written next to a saved "
     "project. Nothing of compute.json is typed or compared, Compute nails and Compute path are not covered and "
     "Network has no field outside compute.json: see the blocked and fields members of the values file. Run it with a "
-    "longer timeout than the default (python tools/run_ui_tests.py --timeout 1500 roundtrip-matrix)."
+    "longer timeout than the default (timeout_s of this file gives it 1500 s)."
 )
 
 ASSUMPTIONS = [
@@ -267,12 +278,13 @@ ASSUMPTIONS = [
     "New over a saved project opens its replace question, answered Create: the answer is armed before each New that follows a saved project (parts project and images); the first New of the scenario has no project open and asks nothing",
     "case on expect_file names the variant of the field matrix the produced file is compared with; matrix:project compares the entries of the project kind only (mimetype and manifest.json, without the members that summarize the other entries); ignore lists the fields the application sets on its own and the Project page does not edit (the identifier, the two dates, the generator, the extensions), so the title is what is compared",
     "parts 3 and 4 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295; the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
-    "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
+    "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of the star support, which no result uses (the heart keeps its outline, its results depend on it), the names of supports and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
     "the controls are first set to values that differ from the matrix (a scrambled name, other sizes), the item is saved, then selected again by its scrambled name and set to the matrix values: a control that is not wired to its field leaves the scrambled value and fails the comparison with the matrix",
     "set on a list id selects the row whose name is the value and opens nothing; the editor of a row of the Supports and Spools lists is opened with the \"...\" button of the row (supports.support<N>-actions-button, spools.spool<N>-actions-button, N the identifier of the item) and supports.edit-menu-item or spools.edit-menu-item; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",
     "the star of the matrix (5 points, 300 x 300 mm, inner radius 40 %) is typed as such; the file stores the parameters the application writes (shape, width_mm, height_mm and, for the star, points and inner_percent: no outer or inner diameter) and the polyline the backend shape module resolves from them (192 points for the heart, 10 for the star), compared with the independent values of the matrix",
     "a spool length is typed in metres; the name '  padded  text  ' keeps its leading and trailing spaces in the controls of the editors",
     "no dialog is expected from the editors: no step edits a field that removes a result, so an unexpected dependents dialog leaves the next step on a blocked page and fails it",
+    "Images part: each import of the + button opens the editor of the new image on Anchored nails (spec 014 FR-010), so the scenario chooses No anchored nails and leaves it with Back, which stores nothing (images-plus-choice-saved-later). The first image then opens the Spools tab on its list (FirstRunFlow, after Back as after OK). The later imports return to the Images list with Back",
     "Images part: Import image reads the image from the picker answer and adds it with the type and the mode that the detection gives (no dialog: they are fields of compute.json, not compared, and the person changes the type in the editor of the row); the image is named after the file without its extension, which is why the images of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the images (16 x 32 px after the orientation is applied, for the 32 x 16 px stored image) is read from the saved file by image-fields and image-upright, the page has no control that shows it",
     "matrix:images with the case ui-images (python tools/gen_field_matrix.py --check <file> --variant ui-images --kind images) compares the image.name, image.width_px and image.height_px of every images/<id>/image.json of the saved project with the images.expected member of tests/ui/matrix-values.json (written by --write-values: the EXIF image first, then one image per name variant of the matrix, each 16 x 32 px upright, in the order of the import) and names each field that differs in the failure (images/2/image.json: image.name: expected ..., got ...) and a different number of images; the images of the matrix are not the expected ones because each has its own size and mode, and the other fields of image.json are the application's own (image-upright and validate check them)",
     "image-fields is an expect_file check with an images member (the expected name, width_px and height_px of each image, in the order of the import): python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json> compares image.name, image.width_px and image.height_px of every image.json of the saved project with it and names each field that differs (image.name: expected ..., got ...), so that the lossy-double scenario can tell which field was lost; the values come from the names of the images of tests/ui/matrix-values.json and from the 16 x 32 px upright size",

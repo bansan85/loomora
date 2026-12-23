@@ -34,6 +34,9 @@ public sealed partial class StringPage
     // The image type of an image (images.<id>.adjustments.type) that is a solid-shapes image.
     private const string SolidShapesType = "solid_shapes";
 
+    // The text of the graphics card item until the backend answers (GpuInfo.Checked).
+    private const string CheckingGpu = "Checking the graphics card...";
+
     // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes image is computed in the
     // vector mode with its fill pattern. Set to false to compute such an image as a photograph again.
     private const bool VectorDelivered = true;
@@ -50,7 +53,9 @@ public sealed partial class StringPage
     // True when the image of the String is a solid-shapes image, which computes in the vector mode.
     private bool SolidImage => _imageId is uint image && JobsEntry.ImageType(Session, image) == SolidShapesType;
 
-    private bool VectorMode => VectorDelivered && SolidImage;
+    // A vector run draws the motif of a fixed nail set, so an image with anchored nails runs in the photographic mode: the core
+    // refuses a vector run with anchored nails (c_api_path.cpp, check_vector_run).
+    private bool VectorMode => VectorDelivered && SolidImage && !ImageIsAnchored(_imageId);
 
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
@@ -86,9 +91,10 @@ public sealed partial class StringPage
     private static string? EditingReason() =>
         ReadOnly.Reason(Session) ?? (PathComputationSession.Shared.IsRunning ? RunningReason : null);
 
-    private static void ApplyEditing(Control control, string normalHelp)
+    // The control is disabled with the editing reason, else with its own reason (ownReason), else enabled.
+    private static void ApplyEditing(Control control, string normalHelp, string? ownReason)
     {
-        string? reason = EditingReason();
+        string? reason = EditingReason() ?? ownReason;
         control.IsEnabled = reason == null;
         AutomationProperties.SetHelpText(control, reason ?? normalHelp);
     }
@@ -335,7 +341,6 @@ public sealed partial class StringPage
     // The number fields and their rules. A field of a pattern or of an algorithm that is not chosen is not checked, as it is not saved.
     private void RegisterFields()
     {
-        _gate.Add(OpacityBox, OpacityFrame, FieldRules.Opacity.Problem);
         _gate.Add(HatchAngleBox, HatchAngleFrame, FieldRules.HatchingAngle("Hatching angle (degrees)").Problem,
                   () => FillPatternChosen() == JobsEntry.HatchingPattern);
         _gate.Add(HatchStepBox, HatchStepFrame, FieldRules.HatchingStep("Hatching step (mm)").Problem,
@@ -352,9 +357,9 @@ public sealed partial class StringPage
         _gate.Add(StartNailBox, StartNailFrame, FieldRules.StartNail.Problem);
     }
 
-    // The reason a value cannot be saved: the first field out of range (FieldGate), then the name of the result; null when every
-    // value is acceptable.
-    private string? Problem()
+    // The reason the String cannot be saved: the first field out of range (FieldGate), then the name of the result. Null when
+    // every value is acceptable. The opacity is not a member of the String (it is saved in its spool), so it is not part of this.
+    private string? StringProblem()
     {
         string? field = _gate.Check();
         if (field != null)
@@ -363,6 +368,27 @@ public sealed partial class StringPage
         if (Encoding.UTF8.GetByteCount(ResultNameBox.Text) > 256)
             return "Name of the result must be at most 256 bytes in UTF-8.";
         return null;
+    }
+
+    // The reason the parameters are not valid: the opacity first, then the String. Start needs valid parameters, so it is
+    // refused with the opacity too. Shown as the text of the Parameters sub-tab.
+    private string? Problem() => OpacityProblem() ?? StringProblem();
+
+    // The opacity of the first spool chosen, from 0.001 to 1. A value out of range is framed, and its message is returned with a
+    // period. A hidden field (no spool chosen) is not checked.
+    private string? OpacityProblem()
+    {
+        string? problem = OpacityFrame.Visibility == Visibility.Visible ? FieldRules.Opacity.Problem(OpacityBox.Value) : null;
+        FieldGate.Mark(OpacityBox, OpacityFrame, problem);
+        return problem == null ? null : problem + ".";
+    }
+
+    // Shows the problem of Problem() as the text of the Parameters sub-tab (string.problem-text), collapsed when there is none.
+    private void ShowProblem()
+    {
+        string problem = Problem() ?? string.Empty;
+        ProblemText.Text = problem;
+        ProblemText.Visibility = VisibleIf(problem.Length > 0);
     }
 
     // The fill pattern saved: the one chosen for solid shapes, "none" for a photograph.
@@ -400,6 +426,26 @@ public sealed partial class StringPage
         {
             MaxLengthBox.Value = maxLength is double length ? length : double.NaN;
             LinesBox.Value = lines is int count ? count : double.NaN;
+        });
+    }
+
+    // A saved String that holds no line count or no maximum length shows the core's default for each of them, as a new String does.
+    // Without an editor (a light project) the default is empty, as it is for a String with no spool.
+    private void ShowMissingCoreDefaults(StringParams stored, bool editorReady)
+    {
+        bool holdsLength = JobsEntry.HoldsComputeMember(Session, stored.Id, "max_length_m");
+        bool holdsLines = JobsEntry.HoldsComputeMember(Session, stored.Id, "line_count");
+        if (holdsLength && holdsLines)
+            return;
+        (double? maxLength, int? lines) = editorReady
+            ? JobsEntry.StringDefaultsOf(Session, CurrentString())
+            : ((double?)null, (int?)null);
+        Quietly(() =>
+        {
+            if (!holdsLength)
+                MaxLengthBox.Value = maxLength is double length ? length : double.NaN;
+            if (!holdsLines)
+                LinesBox.Value = lines is int count ? count : double.NaN;
         });
     }
 
@@ -445,7 +491,7 @@ public sealed partial class StringPage
     // false with the reason shown when the core refuses it or the page holds a value out of range.
     private async Task<bool> SaveAsync()
     {
-        string? problem = Problem();
+        string? problem = StringProblem();
         if (problem != null)
         {
             ShowRefusal(SaveFailed(problem));
@@ -484,19 +530,23 @@ public sealed partial class StringPage
             }
             else
             {
-                ApplyEditing(control, help);
+                ApplyEditing(control, help, control == FixedSetBox ? FixedSetReason() : null);
             }
         }
     }
 
     // The reason the String cannot run, from the page's own range check, then the first refusal of loomora_path_validate for the
-    // request, verbatim (spec 006 D-UI2). Null when the request is valid. The project is read, not changed.
+    // stored String, verbatim (spec 006 D-UI2). The core checks the saved String only: an unsaved edit is checked when Start saves
+    // it. A new String has nothing stored yet, so only the page's check applies. Null when valid. The project is read, not changed.
     private async Task<string?> CurrentRefusalAsync()
     {
         string? problem = Problem();
         if (problem != null)
             return problem;
-        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(CurrentString()));
+        StringParams? stored = JobsEntry.Strings(Session).FirstOrDefault(item => item.Id == _stringId);
+        if (stored == null)
+            return null;
+        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(stored));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.

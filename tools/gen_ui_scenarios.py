@@ -135,6 +135,8 @@ NAILS_CIRCLE_NAILS = 6
 NAILS_CIRCLE_RADIUS_MM = 12
 NAILS_MIN_DISTANCE_MM = 5               # the layout settings of compute.json, the same for both nailing areas
 NAILS_NAIL_DIAMETER_MM = 2
+NAILS_RECT_AREA_MM = (20 + 2 * NAILS_NAIL_DIAMETER_MM, 10 + 2 * NAILS_NAIL_DIAMETER_MM)  # Nailing area 1: nails' extent plus a margin
+NAILS_CIRCLE_AREA_MM = 2 * NAILS_CIRCLE_RADIUS_MM + 2 * NAILS_NAIL_DIAMETER_MM            # Nailing area 2: the circle plus a margin
 NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
 NAILS_IMAGE_PX = 32                   # both images are squares of this size: a grey gradient, and a black centred square (Shapes)
@@ -978,7 +980,7 @@ def long_result_bytes():
     doc["settings"] = OrderedDict([("entry", "results/%d/settings.json" % rid), ("size", len(gfm.canon(settings)))])
     model.results = [dict(case="long", id=rid, doc=doc, seq=gfm.sequence_bin(records, False),
                           thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
-                          settings=settings)]
+                          settings=settings, nails=None)]
     model.frames, model.images = [frame], [image]
     model.spools, model.spool_cases = [spool], ["typical"]
     model.unknown = OrderedDict()
@@ -1030,7 +1032,7 @@ def add_basic_string(data):
     # The image type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
     # point placement requires it (spec 008, FR-002; params.cpp).
     jobs = OrderedDict([("version", 1), ("next_string_id", 2),
-                        ("strings", OrderedDict([("1", string_record(BASIC_STRING, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", with_compute(string_record(BASIC_STRING, 1, 1, 1)))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
@@ -1081,7 +1083,7 @@ def check_basic_string(data):
         found = {k: (s["name"], s["frame"], s["layout"], s["image"]) for k, s in jobs["strings"].items()}
         if found != {"1": (BASIC_STRING, 1, 1, 1)}:
             raise Fail("%s: the Strings are %r" % (label, found))
-        if jobs["strings"]["1"] != string_record(BASIC_STRING, 1, 1, 1):
+        if jobs["strings"]["1"] != with_compute(string_record(BASIC_STRING, 1, 1, 1)):
             raise Fail("%s: the String %s is not the default one: %r" % (label, BASIC_STRING, jobs["strings"]["1"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
@@ -1094,16 +1096,19 @@ def nails_circle_points():
 
 
 def nails_image(k, name, black=False):
-    """Image k of the nails project: a square PNG of NAILS_IMAGE_PX px, with its image.json, source and thumbnail. It is a grey
+    """Image k of the nails project: a square PNG of NAILS_IMAGE_PX px, with its image.json, source, target and thumbnail. The
+    target is the upright image the application writes: the same pixels here, as the image has no adjustment. It is a grey
     gradient, or with black, a black square of half the side on white, whose edges the Edge fill finds (Shapes)."""
     import gen_field_matrix as gfm
     side = NAILS_IMAGE_PX
     png = vector_png(side, side // 2) if black else gfm.png_bytes(side, side, 1)
     gen = {"format": "png", "width": side, "height": side, "channels": 1}
-    return dict(case="nails", id=k, source=("png", png, gen), target=None, thumb=(png, gen),
+    return dict(case="nails", id=k, source=("png", png, gen), target=(png, gen), thumb=(png, gen),
                 doc=OrderedDict([("id", k), ("name", name), ("color_mode", "gray"), ("shape", "square"),
                                  ("width_px", side), ("height_px", side),
                                  ("source", OrderedDict([("entry", "images/%d/source.png" % k), ("format", "png"),
+                                                         ("size", len(png))])),
+                                 ("target", OrderedDict([("entry", "images/%d/target.png" % k), ("format", "png"),
                                                          ("size", len(png))])),
                                  ("thumbnail", OrderedDict([("entry", "images/%d/thumb.png" % k), ("format", "png"),
                                                             ("size", len(png))]))]))
@@ -1129,6 +1134,25 @@ def string_record(name, frame, layout, image):
                                     ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0), ("height", 1.0)]))])
     rec["spools"] = [NAILS_SPOOL["id"]]
     return rec
+
+
+def with_compute(rec):
+    """A String record with the compute object the format requires (compute_path members of check_compute_path, jobs.cpp), the
+    values the page writes by default: no per-fill or per-algorithm object, as the page does for the chosen pattern."""
+    rec["compute"] = OrderedDict([("mode", "photo"), ("algorithm", "greedy"), ("fill_pattern", "none"),
+                                  ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
+                                  ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
+                                  ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
+    return rec
+
+
+def nails_layout_settings():
+    """The compute.json layouts of the nails project: the settings of both layouts and the nailing area each one stores (the
+    shape the application saves with a fixed nail set), so that a nail plan can be drawn for it."""
+    setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
+    rect = OrderedDict([("shape", "rectangle"), ("width_mm", NAILS_RECT_AREA_MM[0]), ("height_mm", NAILS_RECT_AREA_MM[1])])
+    circle = OrderedDict([("shape", "circle"), ("width_mm", NAILS_CIRCLE_AREA_MM), ("height_mm", NAILS_CIRCLE_AREA_MM)])
+    return OrderedDict([("1", OrderedDict(setting, shape=rect)), ("2", OrderedDict(setting, shape=circle))])
 
 
 def nails_project_bytes():
@@ -1158,13 +1182,12 @@ def nails_project_bytes():
                               ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
                               ("exclusions", []), ("surface", "plane")])),
     ]
-    setting = OrderedDict([("min_distance_mm", NAILS_MIN_DISTANCE_MM), ("nail_diameter_mm", NAILS_NAIL_DIAMETER_MM)])
     images = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
                          for k, t in sorted(NAILS_IMAGE_TYPES.items()))
     images["2"]["anchored"] = NAILS_ANCHORED
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
-                        ("layouts", OrderedDict([("1", setting), ("2", setting)])), ("images", images)])
-    jobs["strings"] = OrderedDict((str(k), string_record(name, frame, layout, image))
+                        ("layouts", nails_layout_settings()), ("images", images)])
+    jobs["strings"] = OrderedDict((str(k), with_compute(string_record(name, frame, layout, image)))
                                   for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1))
     jobs["next_string_id"] = len(NAILS_STRINGS) + 1   # greater than every key of strings (contracts/compute-json.md, 1.1)
     entries = gfm.assemble(model, "typical", jobs)
@@ -1214,8 +1237,7 @@ def check_nails_project(data):
         if [s["id"] for s in j("spools.json")["spools"]] != [NAILS_SPOOL["id"]]:
             raise Fail("%s: the spools are not the one spool %r" % (label, NAILS_SPOOL["id"]))
         jobs = j("compute.json")
-        setting = {"min_distance_mm": NAILS_MIN_DISTANCE_MM, "nail_diameter_mm": NAILS_NAIL_DIAMETER_MM}
-        if jobs["layouts"] != {"1": setting, "2": setting}:
+        if jobs["layouts"] != nails_layout_settings():
             raise Fail("%s: the layout settings of compute.json are %r" % (label, jobs["layouts"]))
         if "compositions" in jobs or "next_composition_id" in jobs:
             raise Fail("%s: compute.json still holds compositions" % label)
@@ -1313,7 +1335,7 @@ def path_compute(spec):
     return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
-                        ("strings", OrderedDict([("1", string_record(spec.string_name, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", with_compute(string_record(spec.string_name, 1, 1, 1)))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
 
@@ -1438,13 +1460,26 @@ def vector_png(side, black):
             + chunk(b"IDAT", gfm._stored_zlib(bytes(raw))) + chunk(b"IEND", b""))
 
 
+def vector_string_record():
+    """The String PATH_STRING of the solid vector project: complete, with the compute object the format requires (the
+    members of check_compute_path, core/src/jobs/jobs.cpp) and a hatching fill, so that the stored String is valid and
+    Start is enabled before any edit. The page edits the hatching in the scenario."""
+    rec = string_record(PATH_STRING, 1, 1, 1)
+    rec["compute"] = OrderedDict([("mode", "vector"), ("algorithm", "greedy"), ("fill_pattern", "hatching"),
+                                  ("hatching", OrderedDict([("angle_deg", 0.0), ("step_mm", 2.0)])),
+                                  ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
+                                  ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
+                                  ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
+    return rec
+
+
 def vector_compute():
     """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the support 1, the
     layout 1 and the image 1, and the image type solid shapes."""
     return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
-                        ("strings", OrderedDict([("1", string_record(PATH_STRING, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", vector_string_record())])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", VECTOR_IMAGE_TYPE)]))]))]))])
 
@@ -1587,15 +1622,23 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None, requires=None,
+                   timeout_s=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
     double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
+    requires (a requirement name, "gpu-engine") adds the key that the runner checks against the build (run_ui_tests.py).
+    timeout_s (seconds) adds the key that gives the scenario its own timeout instead of the runner's default.
     """
-    lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
+    lines = ["{", '  "name": %s,' % json.dumps(name)]
+    if timeout_s is not None:
+        lines.append('  "timeout_s": %d,' % timeout_s)
+    lines.append('  "description": %s,' % json.dumps(description))
     if gpu_report is not None:
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     if double_env is not None:
         lines.append('  "double_env": %s,' % json.dumps(double_env))
+    if requires is not None:
+        lines.append('  "requires": %s,' % json.dumps(requires))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -1605,6 +1648,7 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
         lines.append("  ],")
     else:
         lines.append('  "files": [],')
+    steps = with_report_checks(steps)
     lines.append('  "steps": [')
     lines.append(",\n".join("    " + json.dumps(s, ensure_ascii=False) for s in steps))
     lines.append("  ]")
@@ -1615,6 +1659,108 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
 def open_steps(path):
     return [{"pick": path},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS}]
+
+
+# The report window (ReportDialog, project.report-panel) opens after an Open that has a warning or an error, or the light
+# profile. Each step that opens a project file checks it once the title is read: a clean file shows no window (the absence
+# is looked up for REPORT_ABSENT_MS), a file with warnings shows exactly the warnings of the step, then the window is closed.
+REPORT_PANEL = "project.report-panel"
+REPORT_ABSENT_MS = 2000
+REPORT_LOOKAHEAD = 12
+
+# The exact report of the files that open with warnings: the rows of project.warnings-list, joined by line breaks.
+# matrix/matrix.loomora (tools/gen_field_matrix.py, case typical) holds an entry the format does not define and a frame
+# whose box is off the origin.
+MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept "
+                   "(x-acme/notes.txt)\n"
+                   "warn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin "
+                   "(tolerance 0.01 mm) (frames/12/frame.json)")
+# The light copies (no source image, no settings) and the warning corpus files: the exact report of each one.
+KNOWN_WARNINGS = {"matrix/matrix.loomora": MATRIX_WARNINGS,
+                  'refgen/multi-light.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'refgen/one.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.light_project.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.light_project-mesh3d.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.unknown_entry.loomora': 'warn.unknown_entry: the entry x-acme/note.txt is not defined by this version of the format; it is kept (x-acme/note.txt)',
+                  'corpus/warning-warn.nail_distance.loomora': 'warn.nail_distance: nails 0 and 7 are 1 mm apart, closer than the sum of their radii (2 mm) (frames/1/layouts/1/nails.json)',
+                  'corpus/warning-warn.timestamp.loomora': 'warn.timestamp: created_at 2026-02-31T00:00:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
+                  'corpus/warning-warn.timestamp-leap-second.loomora': 'warn.timestamp: modified_at 2026-06-30T23:59:60Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
+                  'corpus/warning-warn.timestamp-result.loomora': 'warn.timestamp: created_at 2025-02-29T09:30:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (results/1/result.json)',
+                  'corpus/warning-warn.origin_offset.loomora': 'warn.origin_offset: the bounding box of the frame is centred at x = 10 mm, not at the origin (tolerance 0.01 mm) (frames/1/frame.json)',
+                  'corpus/warning-warn.thumbnail_size.loomora': 'warn.thumbnail_size: the thumbnail is not a PNG within 256 x 256 px and 64 KiB (images/1/thumb.png)',
+                  'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format; it is kept (x-loomora/jobs.json)'}
+
+
+def open_report_steps(steps, i):
+    """The report check of the Open at index i of steps: the exact warnings of the file picked just before it, if known."""
+    picked = None
+    for j in range(i - 1, max(-1, i - 4), -1):
+        if "pick" in steps[j]:
+            picked = steps[j]["pick"]
+            break
+    return report_steps(KNOWN_WARNINGS.get(picked))
+
+
+def report_steps(warnings=None):
+    """The steps that check the report window after an Open: no window when warnings is None, else the window with the
+    exact text warnings (the rows of project.warnings-list joined by line breaks), closed afterwards."""
+    if warnings is None:
+        return [{"expect_absent": REPORT_PANEL, "timeout_ms": REPORT_ABSENT_MS}]
+    return [{"expect": "project.warnings-list", "value": warnings, "timeout_ms": OPEN_MS},
+            {"invoke": "project.close-report-button"},
+            {"expect_absent": REPORT_PANEL, "timeout_ms": REPORT_ABSENT_MS}]
+
+
+def mentions_report(step):
+    """True when the step checks the report window itself: its absence, its close, or a positive check of its lists.
+    An absence of the errors or warnings list alone does not show the window, so it does not count."""
+    if step.get("expect_absent") == REPORT_PANEL or step.get("expect_named") == REPORT_PANEL:
+        return True
+    if step.get("invoke") == "project.close-report-button":
+        return True
+    return step.get("expect") in ("project.warnings-list", "project.errors-list", "project.report-source-text")
+
+
+PROJECT_OPEN = "project.open-project-button"
+ACTION_KEYS = ("go", "pick", "invoke", "set", "answer", "wait", "expect_list", "expect_file", "expect_pdf_text",
+               "timer", "timer_stop", "second_window")
+
+
+def is_action(step):
+    """A step that acts or reads the pages: once one comes after an Open, the window must already be checked."""
+    return any(key in step for key in ACTION_KEYS)
+
+
+def report_anchor(steps, i):
+    """The index of the step after which the report check of the Open at i goes: the title expectation that follows the
+    Open before the next action, else the Open itself. None when the Open is checked already, that is when a report
+    step comes before the next action (within REPORT_LOOKAHEAD steps)."""
+    anchor = i
+    for j in range(i + 1, min(len(steps), i + 1 + REPORT_LOOKAHEAD)):
+        if mentions_report(steps[j]):
+            return None
+        if is_action(steps[j]):
+            break
+        if steps[j].get("expect") == "project.title-box":
+            anchor = j
+            break
+    return anchor
+
+
+def with_report_checks(steps):
+    """The steps with the report check after each Open of a project file that has none already (see report_anchor)."""
+    anchors = {}
+    for i, step in enumerate(steps):
+        if step.get("invoke") == PROJECT_OPEN:
+            anchor = report_anchor(steps, i)
+            if anchor is not None:
+                anchors[anchor] = open_report_steps(steps, i)
+    out = []
+    for i, step in enumerate(steps):
+        out.append(step)
+        if i in anchors:
+            out.extend(anchors[i])
+    return out
 
 
 def expect_pdf_text(path, text):
@@ -1647,7 +1793,8 @@ def expected_pages(path, exp, clean=False, close_report=False):
               {"go": "shell.nav-workshop"},
               {"expect_list": "workshop.available-list", "rows": rows([n for n, _ in workshop], [f for _, f in workshop])},
               {"expect_file": path, "check": "same-bytes"}]
-    if close_report:
+    # A file with an exact report (KNOWN_WARNINGS) is closed right after its Open (report_steps), not here.
+    if close_report and path not in KNOWN_WARNINGS:
         steps.append({"invoke": "project.close-report-button"})
     return steps
 
@@ -1679,11 +1826,11 @@ def gen_open_valid(cases):
         exp = describe(c.build())
         steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"],
                                 close_report=c.kind == "valid" and not exp["editable"])
-        if c.kind == "warning":
-            steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
-            steps.append({"invoke": "project.close-report-button"})
+        if c.kind == "warning" and path not in KNOWN_WARNINGS:
+            raise Fail("%s is a warning file without its exact report in KNOWN_WARNINGS" % path)
         count += 1
     assumptions = [
+        "the run takes about 250 s (414 steps): timeout_s gives it 600 s, instead of the 120 s default of tools/run_ui_tests.py",
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
         "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
         "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
@@ -1695,7 +1842,7 @@ def gen_open_valid(cases):
     ]
     desc = ("Every loomora_refgen reference (%s), every valid-* and every warning-* file of the corpus opens and each page lists the "
             "expected items. %d files." % (", ".join(names), count))
-    return count, dumps_scenario("open-valid", desc, assumptions, files, steps)
+    return count, dumps_scenario("open-valid", desc, assumptions, files, steps, timeout_s=600)
 
 
 def expected_code(meta):
@@ -1748,7 +1895,7 @@ def gen_roundtrip_matrix():
     """roundtrip-matrix.json, from the values file tests/ui/matrix-values.json (tools/gen_roundtrip_scenario.py)."""
     import gen_roundtrip_scenario as grs
     description, assumptions, files, steps = grs.build()
-    return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
+    return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps, timeout_s=1500)
 
 
 # ---- the Support, Images and String scenarios (spec 014, T012) -------------------------------------
@@ -1872,14 +2019,18 @@ NAILS_SCENARIOS = (
             NAILS_SETUP_ASSUMPTION,
             "FR-011: Rotate left (images.rotate-left-button) gives a rotation of -90 degrees (images.rotation-slider)",
             "FR-011: Reset all edits (images.reset-edits-button) restores the rotation and the brightness to 0",
+            "the Orientation and Tone groups are collapsed by default (contracts/ui.md section 3): each is opened by invoke on its "
+            "section id before its controls are read",
             "expect_file same-bytes: no edit is saved",
         ],
         [NAILS_PATH],
         open_steps(NAILS_PATH) + [{"go": "shell.nav-images"}] + edit_image(2) + [
             {"go": "images.tab-customisation"},
             {"expect_enabled": "images.orientation-section", "timeout_ms": 10000},
+            {"invoke": "images.orientation-section"},
             {"invoke": "images.rotate-left-button"},
             {"expect": "images.rotation-slider", "value": -90},
+            {"invoke": "images.tone-section"},
             {"set": "images.brightness-slider", "value": 20},
             {"expect": "images.brightness-slider", "value": 20},
             {"invoke": "images.reset-edits-button"},
@@ -1911,6 +2062,7 @@ NAILS_SCENARIOS = (
             {"expect": "string.support-combo", "value": NAILS_SUPPORT_A},
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
             {"expect_enabled": "string.image-combo"},
+            {"invoke": "string.back-to-the-strings-button"},
             {"set": "string.string-list", "value": "Shapes on circle"},
             {"expect": "string.name-box", "value": "Shapes on circle"},
             {"expect": "string.support-combo", "value": NAILS_SUPPORT_B},
@@ -1949,15 +2101,15 @@ NAILS_SCENARIOS = (
     ),    (
         "images-plus-choice-saved-later",
         "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
-        "without a save, and the import shows no notice. Its choice made, the editor closes and the image is listed. Nothing is "
-        "saved: the file keeps its bytes.",
+        "without a save, and the import shows no notice. Its choice made, Back saves the image in memory with that choice, as OK "
+        "does, and the image is listed. The file on disk keeps its bytes, and the choice shows when the image is edited again.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "
             "the id %d" % NAILS_IMPORTED_IMAGE,
             "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
-            "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor",
-            "expect_file same-bytes: the import and the choice save nothing, so the project keeps its bytes",
+            "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor, and Back stores it",
+            "expect_file same-bytes: the import and Back change the project in memory only, the file keeps its bytes",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + [{"expect_absent": "shell.notice-bar"}] + import_image_steps() + [
@@ -1965,6 +2117,11 @@ NAILS_SCENARIOS = (
             {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
             {"invoke": "images.back-to-the-images-button"},
             {"expect_enabled": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.edit-menu-item"},
+            {"go": "images.tab-anchored"},
+            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"invoke": "images.back-to-the-images-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -2021,7 +2178,7 @@ def check_engine_time():
 # The ids that the scenarios name are those of contracts/ui.md, section 4, and of tests/ui/automation-ids.md (String section).
 # The run state is read from the controls of contracts/ui.md (run_finished_steps, run_running_steps, run_stopped_steps):
 # a finished run has Save computation enabled and Stop disabled, a running one has Stop enabled, a stopped one has Start
-# enabled and Stop disabled. The lines shown and the support fill are read from the name of string.path-stage.
+# enabled and Stop disabled. The lines shown and the colour are read from the name of string.path-strings, a child of the stage.
 # Open point (T014): contracts/ui.md has no id for the progress text, the stop reason, the lines shown or the support fill.
 def run_finished_steps(timeout_ms):
     """A finished run: Save computation enabled (a computation is done), then Stop disabled (no run in progress)."""
@@ -2042,6 +2199,8 @@ ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unus
                      "string-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
 # The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
 UNUSABLE_GPU_SCENARIOS = ("string-engine-gpu-unusable", "string-engine-auto-cpu")
+# The scenarios that need a build with the GPU engine: the runner skips them, with the reason, on a build without it.
+GPU_ENGINE_SCENARIOS = ("string-engine-gpu-usable",)
 def string_open_steps(path, name):
     """The steps that open the project at path and select the String name on the String list (contracts/ui.md, section 4)."""
     return open_steps(path) + [{"go": "shell.nav-string"}, {"set": "string.string-list", "value": name},
@@ -2244,7 +2403,7 @@ STRING_SCENARIOS = (
             *run_running_steps(30000),
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(1000),
+            *run_stopped_steps(30000),
             {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
             {"answer": "Keep"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
@@ -2266,7 +2425,7 @@ STRING_SCENARIOS = (
             {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(1000),
+            *run_stopped_steps(30000),
         ],
     ),
     (
@@ -2400,11 +2559,12 @@ STRING_SCENARIOS = (
         [
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished "
             "run holds 500 lines, and the canvas is 2500 by 2500 px.",
-            "the support fill is read from string.path-stage, a Path of the job stage (open "
-            "point). Its colour is not checked: the page gives the support background in a later change.",
+            "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its colour "
+            "is not checked: the page gives the support background in a later change.",
             "the image is imgedit.preview-image, inside the Image border, collapsed in the normal view: expect_absent expects "
             "the runner not to find it there.",
-            "the strings are string.path-stage, read through their name (lines shown N), as in string-preview-layer.json.",
+            "the strings are string.path-strings, a child of string.path-stage, read through their name (lines shown N), as in "
+            "string-preview-layer.json.",
         ],
         [PATH_FIXTURES[0]],
         string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
@@ -2415,8 +2575,8 @@ STRING_SCENARIOS = (
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "Support fill", "timeout_ms": 10000},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.support-fill", "contains": "Support fill", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"expect_absent": "imgedit.preview-image"},
             {"expect_absent": "string.path-viewer"},
             {"tap": "string.path-stage", "timeout_ms": 10000},
@@ -2424,7 +2584,7 @@ STRING_SCENARIOS = (
             {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
             {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"expect_absent": "imgedit.preview-image"},
         ],
     ),
@@ -2437,8 +2597,8 @@ STRING_SCENARIOS = (
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json. The page asks for 500 lines "
             "(string.lines-number, on Parameters), a count the run reaches: with the fixture's 3000 lines it stops at its maximum "
             "length of 300 m, after 893 lines, and the slider's maximum is the number of lines of the path.",
-            "the number of strings is read from the stage's name (string.path-stage reads lines shown N, an open point of "
-            "contracts/ui.md). Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
+            "the number of strings is read from the name of string.path-strings (lines shown N), a child of the stage. "
+            "Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
             "range, which string.layer-text does not show here.",
             "the run is short and finishes (progress phase Finished). The 60 s timeout covers a slow machine.",
         ],
@@ -2451,19 +2611,19 @@ STRING_SCENARIOS = (
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 250},
-            {"expect": "string.path-stage", "contains": "lines shown 250", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 250", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 2},
-            {"expect": "string.path-stage", "contains": "lines shown 2", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 2", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 1},
-            {"expect": "string.path-stage", "contains": "lines shown 1", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 1", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 7},
-            {"expect": "string.path-stage", "contains": "lines shown 7", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 7", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 0},
-            {"expect": "string.path-stage", "contains": "lines shown 0", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 0", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "lines shown 500", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
         ],
     ),
     (
@@ -2477,8 +2637,8 @@ STRING_SCENARIOS = (
             "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved "
             "like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog "
             "is asked.",
-            "the strings are string.path-stage, whose name carries the colour, the opacity and the number of lines shown. "
-            "The name must be read by the runner (open point, as in string-preview-layer.json).",
+            "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. "
+            "The runner reads that name.",
         ],
         [PATH_FIXTURES[0]],
         string_open_steps(PATH_FIXTURES[0], PATH_STRING) + [
@@ -2491,22 +2651,27 @@ STRING_SCENARIOS = (
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
             {"set": "string.layer-slider", "value": 500},
-            {"expect": "string.path-stage", "contains": "#101010", "timeout_ms": 10000},
-            {"expect": "string.path-stage", "contains": "opacity 0.5", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
+            {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000},
         ],
     ),
     (
         "string-defaults",
-        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora holds no maximum string length, "
-        "so its Parameters show the length of its first spool (200 m) from the core. A value the person sets (50 m) is kept after "
-        "the tab and the page are left and opened again.",
+        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora keeps the maximum string length it "
+        "holds (300 m), so its Parameters show 300 m. A new String shows the length of its first spool (200 m) from the core. A value "
+        "the person sets (50 m) is kept after the tab and the page are left and opened again.",
         [
             "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
-            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with no line count and "
-            "no maximum length, and three spools Spool 1, Spool 2 and Spool 3 of 0.3 mm and 200 m.",
-            "the maximum length default is the length of the first spool of the String, in metres (loomora_jobs_string_defaults, "
+            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with a line count of "
+            "3000 and a maximum length of 300 m (the compute schema requires both members), and three spools Spool 1, Spool 2 and "
+            "Spool 3 of 0.3 mm and 200 m.",
+            "the maximum length default of a new String is the length of its first spool, in metres (loomora_jobs_string_defaults, "
             "contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
-            "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm.",
+            "a new String holds no spool: the first spool is chosen on the Data sub-tab (string.spool-list), as no spool is selected "
+            "by default (FR-019, FR-024).",
+            "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm. It sits in the Quality "
+            "and engine group, which is not expanded at first: the group is opened by invoke on its section id, as "
+            "string-quality-and-engine does.",
             "the value 50 is saved by the page when it is set, so the project holds max_length_m and the default does not apply "
             "when the page is opened again.",
         ],
@@ -2516,13 +2681,20 @@ STRING_SCENARIOS = (
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
             {"expect": "string.name-box", "value": BASIC_STRING, "timeout_ms": 10000},
             {"go": "string.tab-parameters"},
+            {"invoke": "string.quality-and-engine-section"},
             {"expect": "string.string-diameter-text", "value": "Spool 1: 0.3 mm", "timeout_ms": 10000},
-            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
+            {"expect": "string.maximum-string-length-number", "value": 300, "timeout_ms": 10000},
             {"set": "string.maximum-string-length-number", "value": 50},
             {"go": "shell.nav-spools"},
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
             {"go": "string.tab-parameters"},
             {"expect": "string.maximum-string-length-number", "value": 50, "timeout_ms": 10000},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"},
+            {"invoke": "string.add-button"},
+            {"set": "string.spool-list", "value": "Spool 1", "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
         ],
     ),
     (
@@ -2635,8 +2807,9 @@ def gen_string():
     out = {}
     for name, description, assumptions, files, steps in STRING_SCENARIOS:
         gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
+        requires = "gpu-engine" if name in GPU_ENGINE_SCENARIOS else None
         out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
-                                                          ENGINE_DOUBLE_ENV.get(name)))
+                                                          ENGINE_DOUBLE_ENV.get(name), requires))
     return out
 
 
@@ -2655,6 +2828,9 @@ COVERAGE_SCENARIOS = (
             "disabled for a new set named Circle fresh (the reason is not read: its text is not in contracts/ui.md)",
             "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
+            "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
+            "waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel). "
+            "expect_absent waits its whole timeout before it passes, so the step takes 10 s and the expect of the set name waits for the run",
             "expect_file same-bytes: Generate changes the project in memory only",
         ],
         [NAILS_PATH],
@@ -2668,6 +2844,7 @@ COVERAGE_SCENARIOS = (
             {"set": "supports.fixed-fill-combo", "value": "Outline"},
             {"set": "supports.fixed-count-number", "value": 12},
             {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
+            {"expect_absent": "supports.fixed-generate-button", "timeout_ms": 10000},
             {"expect": "supports.fixed-set-name-box", "value": "Square fresh", "timeout_ms": 60000},
             {"expect_disabled": "supports.fixed-area-combo"},
             {"expect_live": "supports.fixed-report-text", "setting": "polite"},

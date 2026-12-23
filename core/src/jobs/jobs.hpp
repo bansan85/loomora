@@ -70,6 +70,12 @@ std::uint64_t next_string_id(const char *json, std::size_t len);
 // is not well-formed is not reported here: the store refuses it.
 bool lowers_next_string_id(const char *json, std::size_t len, std::uint64_t than);
 
+// Refuses the layouts member of the text `json` as validate does, such as a missing min_distance_mm.
+// A text that is not a well-formed JSON object passes here: the store refuses it. Throws
+// format::FormatError (LOOMORA_ERR_INVALID_ITEM) whose message starts with the field, such as
+// "layouts.1.min_distance_mm".
+void check_layouts_text(const char *json, std::size_t len);
+
 // The kinds of item a String refers to (spec 014, S1).
 enum class ItemKind { frame, layout, image };
 

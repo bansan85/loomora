@@ -2167,7 +2167,7 @@ def selftest():
             for name in [n for n in cp.entries if n.startswith(("frames/1/layouts/", "results/"))]:
                 cp.remove(name)
         cp.set("compute.json", doc)
-        return cl.check_bytes(cp.build(), "compute")
+        return check_bytes(cp.build(), "compute")
 
     for doc, want in (({"version": 1}, []), ({"version": 2}, ["jobs.value"]),
                       ({"version": 1, "layouts": {"4294967295": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, []),
@@ -2184,11 +2184,11 @@ def selftest():
     check(rep.codes() == ["jobs.string_incomplete"], "String without its layout on a frame with layouts: %s" % rep.codes())
     for doc, want in ((jobs(rules), []),
                       (jobs(rules, kind="solid_shapes"), []),
-                      (jobs(dict(rules, placement="mesh", mesh=mesh), "solid_shapes"), []),
-                      (jobs(dict(rules, placement="motif", motif=motif), "solid_shapes"), []),
-                      (jobs(dict(rules, placement="mesh", mesh=mesh)), ["jobs.fill_not_allowed"]),
-                      (jobs(dict(rules, placement="motif", motif=motif)), ["jobs.fill_not_allowed"]),
-                      (jobs(dict(rules, placement="mesh", mesh=dict(mesh, contours=True)), "solid_shapes"), ["jobs.unknown"]),
+                      (jobs(dict(without(rules, "edge"), placement="mesh", mesh=mesh), "solid_shapes"), []),
+                      (jobs(dict(without(rules, "edge"), placement="motif", motif=motif), "solid_shapes"), []),
+                      (jobs(dict(without(rules, "edge"), placement="mesh", mesh=mesh)), ["jobs.fill_not_allowed"]),
+                      (jobs(dict(without(rules, "edge"), placement="motif", motif=motif)), ["jobs.fill_not_allowed"]),
+                      (jobs(dict(without(rules, "edge"), placement="mesh", mesh=dict(mesh, contours=True)), "solid_shapes"), ["jobs.unknown"]),
                       (jobs(dict(rules, nails=[])), ["jobs.unknown"]),
                       (jobs(without(rules, "max_nails")), ["jobs.missing"]),
                       (jobs(dict(rules, max_nails=4)), ["jobs.value"]),

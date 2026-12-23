@@ -18,6 +18,7 @@ public sealed partial class StringPage
 {
     private const string SupportFixedReason = "This support has fixed nails. The image has anchored nails.";
     private const string ImageAnchoredReason = "This image has anchored nails. The support has fixed nails.";
+    private const string NoFixedSetReason = "This support has no fixed nail set.";
 
     // The spools the String takes, in the order the core stores them (Spools is at least one for a computation).
     private IReadOnlyList<uint> _spools = Array.Empty<uint>();
@@ -50,6 +51,10 @@ public sealed partial class StringPage
         });
     }
 
+    // The image as the dropdown names it: its name, then its type (FR-006), as "Portrait, Photograph".
+    private static string ImageChoiceText(ImageItem image) =>
+        image.TypeName.Length == 0 ? image.Name : image.Name + ", " + image.TypeName;
+
     // Fills the image dropdown. An image with anchored rules is disabled while the chosen support has fixed nail sets.
     private void ShowImageBox()
     {
@@ -59,7 +64,7 @@ public sealed partial class StringPage
             foreach (ImageItem image in _images)
             {
                 bool blocked = SupportHasFixed(_supportId) && ImageIsAnchored(image.Id);
-                var item = new ComboBoxItem { Content = image.Name, Tag = image.Id, IsEnabled = !blocked };
+                var item = new ComboBoxItem { Content = ImageChoiceText(image), Tag = image.Id, IsEnabled = !blocked };
                 AutomationProperties.SetHelpText(item, blocked ? ImageAnchoredReason : string.Empty);
                 ImageBox.Items.Add(item);
                 if (image.Id == _imageId)
@@ -70,12 +75,11 @@ public sealed partial class StringPage
         });
     }
 
-    // Fills the fixed nail set dropdown with the sets of the support: disabled and empty when it has none, the chosen one selected.
+    // Fills the fixed nail set dropdown with the sets of the support, the chosen one selected. Its enabled state and reason
+    // come from FixedSetReason, applied with the other controls.
     private void ShowFixedSetBox()
     {
-        IReadOnlyList<FixedSetSummary> sets = _supportId is uint support
-            ? Fixed.FixedSetsOf((int)support)
-            : Array.Empty<FixedSetSummary>();
+        IReadOnlyList<FixedSetSummary> sets = FixedSetsOfSupport();
         Quietly(() =>
         {
             FixedSetBox.Items.Clear();
@@ -86,10 +90,17 @@ public sealed partial class StringPage
                 if (set.Id == _fixedSetId)
                     FixedSetBox.SelectedItem = item;
             }
-            FixedSetBox.IsEnabled = sets.Count > 0 && !ImageIsAnchored(_imageId);
-            AutomationProperties.SetHelpText(FixedSetBox, sets.Count == 0 ? "This support has no fixed nail set." : string.Empty);
         });
+        ApplyEditableState();
     }
+
+    private IReadOnlyList<FixedSetSummary> FixedSetsOfSupport() =>
+        _supportId is uint support ? Fixed.FixedSetsOf((int)support) : Array.Empty<FixedSetSummary>();
+
+    // The reason the fixed nail set dropdown is disabled (contracts/ui.md section 4, FR-020): the support has no fixed nail
+    // set, or the image has anchored rules. Null when a set can be chosen.
+    private string? FixedSetReason() =>
+        FixedSetsOfSupport().Count == 0 ? NoFixedSetReason : ImageIsAnchored(_imageId) ? ImageAnchoredReason : null;
 
     // A support change clears the fixed nail set, and the new support selects its set when it has exactly one.
     private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -254,6 +265,7 @@ public sealed partial class StringPage
         {
             OpacityFrame.Visibility = Show(spool != null);
             OpacityBox.Value = spool?.Opacity ?? double.NaN;
+            OpacityProblem(); // the stored value takes off the frame of a refused value
         }
         finally
         {
@@ -261,10 +273,11 @@ public sealed partial class StringPage
         }
     }
 
-    // A valid value is saved in the spool at once. A value out of range is flagged by the gate (FieldGate) and not saved.
+    // A valid value is saved in the spool at once. A value out of range is framed (OpacityProblem) and not saved. It is not kept
+    // when the String is left (UpdateOpacity shows the stored value again).
     private void Opacity_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_loading || FieldRules.Opacity.Problem(OpacityBox.Value) != null)
+        if (_loading || OpacityProblem() != null)
             return;
         _ = SaveOpacityAsync();
     }

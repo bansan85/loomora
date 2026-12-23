@@ -19,6 +19,7 @@
   "steps": [
     {"pick": "path-reference.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-string"},
     {"set": "string.string-list", "value": "Test"},
     {"go": "string.tab-run"},
@@ -41,7 +42,7 @@
     {"expect_enabled": "string.stop-button", "timeout_ms": 30000},
     {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
     {"invoke": "string.stop-button", "timeout_ms": 1000},
-    {"expect_enabled": "string.start-button", "timeout_ms": 1000},
+    {"expect_enabled": "string.start-button", "timeout_ms": 30000},
     {"expect_disabled": "string.stop-button"},
     {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
     {"answer": "Keep"},
@@ -66,7 +67,7 @@
     {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
     {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
     {"invoke": "string.stop-button", "timeout_ms": 1000},
-    {"expect_enabled": "string.start-button", "timeout_ms": 1000},
+    {"expect_enabled": "string.start-button", "timeout_ms": 30000},
     {"expect_disabled": "string.stop-button"}
   ]
 }

@@ -4,7 +4,7 @@
   "assumptions": [
     "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: its spool is Black 0.2 mm, colour #101010, opacity 0.6, the only spool of the project and the spool of the job (the String Test uses it).",
     "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog is asked.",
-    "the strings are string.path-stage, whose name carries the colour, the opacity and the number of lines shown. The name must be read by the runner (open point, as in string-preview-layer.json)."
+    "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. The runner reads that name."
   ],
   "files": [
     "path-reference.loomora"
@@ -12,6 +12,7 @@
   "steps": [
     {"pick": "path-reference.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-string"},
     {"set": "string.string-list", "value": "Test"},
     {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
@@ -25,7 +26,7 @@
     {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
     {"expect_disabled": "string.stop-button"},
     {"set": "string.layer-slider", "value": 500},
-    {"expect": "string.path-stage", "contains": "#101010", "timeout_ms": 10000},
-    {"expect": "string.path-stage", "contains": "opacity 0.5", "timeout_ms": 10000}
+    {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
+    {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000}
   ]
 }

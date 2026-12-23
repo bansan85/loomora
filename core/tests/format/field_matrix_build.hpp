@@ -317,11 +317,19 @@ class Builder {
         Document d;
         d.CopyFrom(doc, d.GetAllocator());
         d["frame"].SetUint(ids_.get(LOOMORA_KIND_FRAME, doc["frame"].GetUint()));
-        d["layout"].SetUint(ids_.get(LOOMORA_KIND_LAYOUT, doc["layout"].GetUint()));
+        if (doc.HasMember("layout"))
+            d["layout"].SetUint(ids_.get(LOOMORA_KIND_LAYOUT, doc["layout"].GetUint()));
         for (Value::ValueIterator i = d["images"].Begin(); i != d["images"].End(); ++i)
             (*i)["image"].SetUint(ids_.get(LOOMORA_KIND_IMAGE, (*i)["image"].GetUint()));
         for (Value::ValueIterator i = d["spools"].Begin(); i != d["spools"].End(); ++i)
             (*i)["spool"].SetUint(ids_.get(LOOMORA_KIND_SPOOL, (*i)["spool"].GetUint()));
+        // An anchored run has no layout: its nails are given inline, as the list of its nails.json (the editor
+        // stores them in that entry and writes the entry object in result.json).
+        if (doc.HasMember("nails")) {
+            Value nails;
+            nails.CopyFrom((*spec(base + "nails.json").doc)["nails"], d.GetAllocator());
+            d["nails"] = nails;
+        }
         d.RemoveMember("id");
         d.RemoveMember("steps");
         d.RemoveMember("thumbnail");

@@ -16,9 +16,9 @@ namespace Loomora.WinUI.Session;
 
 internal static class StringsSelfTest
 {
-    // A 2 by 2 pixel PNG, the source and the target of the image of the fixture.
+    // A 32 by 32 pixel PNG, the source and the target of the image of the fixture: a crop must be at least 16 px of its image (jobs.cpp).
     private const string PngBase64 =
-        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGNgYGD4//8/nERwAImQC/UzkUEHAAAAAElFTkSuQmCC";
+        "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAAAAABWESUoAAAAF0lEQVR42mNg+E8hZBg1YdSEUROGqQkAIcT+EOjNkAAAAAAASUVORK5CYII=";
     // The seed of the anchored rules of the checks: 16 lowercase hexadecimal digits.
     private const string AnchoredSeed = "0123456789abcdef";
     private const string SolidShapes = "solid_shapes";
@@ -211,7 +211,7 @@ internal static class StringsSelfTest
 
         string imageJson = new JsonObject
         {
-            ["name"] = "Image", ["color_mode"] = "bw", ["shape"] = "square", ["width_px"] = 2, ["height_px"] = 2,
+            ["name"] = "Image", ["color_mode"] = "bw", ["shape"] = "square", ["width_px"] = 32, ["height_px"] = 32,
         }.ToJsonString();
         byte[] png = Convert.FromBase64String(PngBase64);
         uint image = 0;

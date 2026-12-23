@@ -45,13 +45,14 @@ Bytes save_bytes(loomora_editor *e, const char *modified = basic_project::kModif
 // Opens `bytes` and requires an empty report: the reader finds nothing to say about what the writer wrote.
 struct Opened {
     loomora_project *p;
-    explicit Opened(const Bytes &bytes) : p(nullptr) {
+    explicit Opened(const Bytes &bytes, int64_t warnings = 0) : p(nullptr) {
         loomora_report *report = nullptr;
         const int32_t rc = loomora_project_open_memory(bytes.data(), bytes.size(), nullptr, nullptr, &p, &report);
         REQUIRE(rc == 0);
         REQUIRE(p != nullptr);
         if (report != nullptr) {
-            CHECK(loomora_report_count(report) == 0);
+            // The warnings of the reader: warn.light_project for a light copy, none otherwise.
+            CHECK(loomora_report_count(report) == warnings);
             CHECK(loomora_report_error_count(report) == 0);
             loomora_report_free(report);
         }
@@ -461,7 +462,7 @@ TEST_CASE("the nails of an anchored result are written in the full and the light
                                               basic_project::kModifiedAt, 0, collect, &out,
                                               &report) == 0);
         loomora_report_free(report);
-        const Opened exported(out);
+        const Opened exported(out, profile == LOOMORA_PROFILE_LIGHT ? 1 : 0);
         CHECK(loomora_project_is_light(exported.p) == (profile == LOOMORA_PROFILE_LIGHT ? 1 : 0));
         CHECK(loomora_project_entry_size(exported.p, entry.c_str()) > 0);
         CHECK(loomora_result_nail_count(exported.p, result) == 12);

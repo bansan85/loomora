@@ -181,6 +181,17 @@ internal sealed unsafe class NailSet : IDisposable
         }
     }
 
+    // A private copy of the nails the caller gives (a fixed nail set being saved, or the stored nails of a result). The
+    // copy carries no labels. Throws OutOfMemoryException when the memory cannot be allocated.
+    internal static NailSet FromNails(IReadOnlyList<Native.LoomoraNail> nails)
+    {
+        var set = new NailSet(nails.Count);
+        for (int i = 0; i < nails.Count; i++)
+            set.items[i] = nails[i];
+        set.count = nails.Count;
+        return set;
+    }
+
     // A private copy: what the copy changes never reaches this set. The base labels are copied too, so the copy
     // reports the same label changes this set would.
     internal NailSet Clone()

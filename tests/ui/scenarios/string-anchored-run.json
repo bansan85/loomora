@@ -13,6 +13,7 @@
   "steps": [
     {"pick": "nails/nails-project.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-string"},
     {"set": "string.string-list", "value": "Shapes on circle"},
     {"expect": "string.name-box", "value": "Shapes on circle", "timeout_ms": 10000},

@@ -137,8 +137,10 @@ public:
     // limit), then runs at most max_lines lines, calling cb after each new line with (lines drawn, line limit).
     // It returns 0. It returns LOOMORA_ERR_CANCELLED when cb returns non-zero, during the placement, the
     // preparation or the run (the lines drawn stay and the job is stopped). It returns
-    // LOOMORA_ERR_INVALID_ITEM when the placement places fewer than 2 nails. A finished or stopped job,
-    // or max_lines 0, changes nothing and returns 0.
+    // LOOMORA_ERR_INVALID_ITEM when the placement places fewer than 2 nails. It returns LOOMORA_ERR_NO_MEMORY
+    // when a step of the run does not fit the budget of create: the table, the search tables or a candidate heap.
+    // The job then stops (phase stopped, stop reason 0), keeps the lines of the earlier calls, and placement_failure
+    // names the step. A finished or stopped job, or max_lines 0, changes nothing and returns 0.
     std::int32_t advance(std::uint32_t max_lines, JobCallback cb, void *user);
 
     JobProgress progress() const;
@@ -170,7 +172,8 @@ public:
     std::size_t nail_count() const;
     // The nails the anchored fill placed, in id order. Empty for a fixed String and before the placement step ends.
     const std::vector<JobNail> &placed_nails() const;
-    // The refusal of the placement step, "string: <reason>" (fewer than 2 nails placed). Empty when there is none.
+    // The refusal of the job: "string: <reason>" when the placement step placed fewer than 2 nails, or
+    // "memory: <reason>" when a step of the run did not fit the budget (advance). Empty when there is none.
     const std::string &placement_failure() const;
 
     // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes. The job
@@ -182,15 +185,31 @@ public:
     std::int32_t result_json(const std::string &name, const std::string &created_at, std::string *out, char *msg,
                              std::size_t cap) const;
 
-    // Estimate in bytes of a computation with a canvas of nx by ny pixels and nails nails (data-model "Memory estimate").
+    // Worst-case estimate in bytes of a computation with a canvas of nx by ny pixels and nails nails (data-model
+    // "Memory estimate"): fixed_bytes plus the tables of the nails. The canvas estimate of the C API reads it. Create
+    // and validate do not refuse on it: they check fixed_bytes, and the run charges its tables (MemoryBudget).
     static std::uint64_t estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails);
 
+    // Bytes of a computation known at creation, before any nail is placed: the canvas (residual, target copy and mask)
+    // and the grid base of a canvas of nx by ny pixels. Create and validate check it against the budget.
+    static std::uint64_t fixed_bytes(std::uint64_t nx, std::uint64_t ny);
+
     // The resolution level a job runs at (research D9): the highest level, not above `requested`, whose canvas of a
-    // frame of width_um by height_um micrometres and a string of e_um micrometres fits `available` bytes with nails
-    // nails (estimate_bytes). Returns false when no level fits. Otherwise fills *level (the Resolution value) and *size
-    // (its canvas). create and the GPU check of the C API use it, so both size the request alike.
+    // frame of width_um by height_um micrometres and a string of e_um micrometres has fixed_bytes within `available`
+    // bytes. Returns false when no level fits. Otherwise fills *level (the Resolution value) and *size (its canvas).
+    // create and the GPU check of the C API use it, so both size the request alike.
     static bool choose_level(Resolution requested, std::int64_t width_um, std::int64_t height_um, std::int64_t e_um,
-                             std::uint64_t nails, std::uint64_t available, std::uint32_t *level, CanvasSize *size);
+                             std::uint64_t available, std::uint32_t *level, CanvasSize *size);
+
+    // The nails of an anchored String that the job is sized for (the GPU size): the smaller of max_nails and
+    // the most nails that the frame box of width_um by height_um micrometres holds at
+    // min_distance_mm between centres. The bound is Oler's inequality for a convex region: points
+    // at least d apart in a convex region of area A and perimeter P number at most 2A / (sqrt(3)
+    // d^2) + P / (2d) + 1. The first term is one hexagonal cell per nail, the second counts the
+    // nails along the edge of the box. The box is convex and holds every nail of the placement.
+    // Rounded up. The distance is rounded as the placement rounds it, and is at least 1 micrometre.
+    static std::uint64_t placeable_nails(std::uint64_t max_nails, std::int64_t width_um,
+                                         std::int64_t height_um, double min_distance_mm);
 
 private:
     Job();

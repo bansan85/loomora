@@ -2,7 +2,7 @@
   "version": 1,
   "generator": "tools/gen_field_matrix.py --write (do not edit by hand)",
   "rules": {
-    "cases": "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, text-longest, plus rows for the enumeration values those do not reach",
+    "cases": "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, text-longest, levels and view-* (fixed nails), plus rows for the enumeration values those do not reach. anchored-* results: anchored String, no layout, nails in results/<id>/nails.json",
     "exclusive minimum": "the smallest value used is 0.001",
     "unbounded": "numbers without upper bound: lengths up to 100000 mm, string length up to 1000000000 mm, images up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
     "text": "free text: maxLength of the schema, 1024 when it sets none",
@@ -191,7 +191,18 @@
       {"case": "levels", "id": 7, "entry": "results/7/result.json"},
       {"case": "view-typical", "id": 8, "entry": "results/8/result.json"},
       {"case": "view-min", "id": 9, "entry": "results/9/result.json"},
-      {"case": "view-max", "id": 10, "entry": "results/10/result.json"}
+      {"case": "view-max", "id": 10, "entry": "results/10/result.json"},
+      {"case": "anchored-typical", "id": 11, "entry": "results/11/result.json"},
+      {"case": "anchored-min", "id": 12, "entry": "results/12/result.json"},
+      {"case": "anchored-density-min", "id": 13, "entry": "results/13/result.json"},
+      {"case": "anchored-density-max", "id": 14, "entry": "results/14/result.json"},
+      {"case": "anchored-edge-min", "id": 15, "entry": "results/15/result.json"},
+      {"case": "anchored-edge-optional", "id": 16, "entry": "results/16/result.json"},
+      {"case": "anchored-edge-typical", "id": 17, "entry": "results/17/result.json"},
+      {"case": "anchored-max", "id": 18, "entry": "results/18/result.json"},
+      {"case": "anchored-mesh-typical", "id": 19, "entry": "results/19/result.json"},
+      {"case": "anchored-mesh-max", "id": 20, "entry": "results/20/result.json"},
+      {"case": "anchored-motif", "id": 21, "entry": "results/21/result.json"}
     ],
     "nail": {
       "2D nails": "in the nails.json of layout `typical`: typical, min, max, absent (no label), text-*, exclusion boundary, interior",
@@ -334,6 +345,54 @@
     "result.created_at",
     "result.frame",
     "result.layout",
+    "result.string",
+    "result.string.id",
+    "result.string.name",
+    "result.string.placement",
+    "result.string.placement.zoom",
+    "result.string.placement.pan",
+    "result.string.placement.pan.x",
+    "result.string.placement.pan.y",
+    "result.string.placement.crop",
+    "result.string.placement.crop.left",
+    "result.string.placement.crop.top",
+    "result.string.placement.crop.width",
+    "result.string.placement.crop.height",
+    "result.string.geometry",
+    "result.string.geometry.rotation",
+    "result.string.geometry.flip_horizontal",
+    "result.string.geometry.flip_vertical",
+    "result.string.adjustments",
+    "result.string.adjustments.brightness",
+    "result.string.adjustments.contrast",
+    "result.string.adjustments.gamma",
+    "result.string.adjustments.blur",
+    "result.string.adjustments.threshold",
+    "result.string.adjustments.grayscale",
+    "result.string.adjustments.invert",
+    "result.string.adjustments.invert_mode",
+    "result.string.adjustments.type",
+    "result.string.adjustments.mode",
+    "result.string.anchored",
+    "result.string.anchored.placement",
+    "result.string.anchored.max_nails",
+    "result.string.anchored.seed",
+    "result.string.anchored.min_distance_mm",
+    "result.string.anchored.nail_diameter_mm",
+    "result.string.anchored.edge",
+    "result.string.anchored.edge.detector",
+    "result.string.anchored.edge.low_threshold",
+    "result.string.anchored.edge.high_threshold",
+    "result.string.anchored.edge.black_white_threshold",
+    "result.string.anchored.density",
+    "result.string.anchored.density.method",
+    "result.string.anchored.density.percent",
+    "result.string.anchored.mesh",
+    "result.string.anchored.mesh.method",
+    "result.string.anchored.mesh.grid_spacing_mm",
+    "result.string.anchored.motif",
+    "result.nails",
+    "result.nails.entry",
     "result.images",
     "result.images[]",
     "result.images[].image",
@@ -412,25 +471,6 @@
     "jobs.images.*.anchored.mesh.method",
     "jobs.images.*.anchored.mesh.grid_spacing_mm",
     "jobs.images.*.anchored.motif",
-    "jobs.compute_nails",
-    "jobs.compute_nails.frame",
-    "jobs.compute_nails.layout",
-    "jobs.compute_nails.image",
-    "jobs.compute_nails.placement",
-    "jobs.compute_nails.computed_name",
-    "jobs.compute_nails.count",
-    "jobs.compute_nails.seed",
-    "jobs.compute_nails.edge",
-    "jobs.compute_nails.edge.detector",
-    "jobs.compute_nails.edge.low_threshold",
-    "jobs.compute_nails.edge.high_threshold",
-    "jobs.compute_nails.edge.black_white_threshold",
-    "jobs.compute_nails.density",
-    "jobs.compute_nails.density.method",
-    "jobs.compute_nails.density.percent",
-    "jobs.compute_nails.mesh",
-    "jobs.compute_nails.mesh.method",
-    "jobs.compute_nails.mesh.grid_spacing_mm",
     "jobs.next_string_id",
     "jobs.strings",
     "jobs.strings.*",
@@ -488,8 +528,8 @@
     },
     "manifest.json": {
       "compare": "json",
-      "size": 15194,
-      "sha256": "11c98b94c63d50d4abe99c3fd16689d736dae52ffca5756dc487f5fa1344bc3f",
+      "size": 21501,
+      "sha256": "4ef6e3918c645e7155fefae08e58532aa02a85f5c7491f9c60f97e1cedc7f343",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -500,14 +540,14 @@
         "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
         "profile": "full",
         "editable": true,
-        "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+        "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
         "next_id": {"frame": 4294967296, "layout": 4294967296, "image": 4294967296, "spool": 4294967296, "result": 4294967296},
         "order": {
           "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
           "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
           "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
           "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-          "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+          "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
         },
         "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
         "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -2162,8 +2202,8 @@
     },
     "results/0/result.json": {
       "compare": "json",
-      "size": 399,
-      "sha256": "951373f51e7a6d6927c4cd93fec0d490ef46bb2e2ae0d20a8b3bfba383857575",
+      "size": 785,
+      "sha256": "ef9c8d3af22a27290d2674d65bbe8329cebc44408f7b6f24aa093286c1c0c447",
       "json": {
         "id": 0,
         "name": "",
@@ -2174,6 +2214,28 @@
         "spools": [{"spool": 0, "length_mm": 0.001}],
         "steps": 0,
         "levels": false,
+        "string": {
+          "id": 0,
+          "name": "x",
+          "placement": {
+            "zoom": 5,
+            "pan": {"x": -1000, "y": -1000},
+            "crop": {"left": -10, "top": -10, "width": 0.001, "height": 0.001}
+          },
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": -100,
+            "contrast": -100,
+            "gamma": 0.1,
+            "blur": 0,
+            "threshold": 0,
+            "grayscale": false,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "solid_shapes",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/0/thumb.png"},
         "added_nails": [{"index": 0, "x_um": -2147483648, "y_um": -2147483648}],
         "added_strings": 0,
@@ -2209,8 +2271,8 @@
     },
     "results/1/result.json": {
       "compare": "json",
-      "size": 468,
-      "sha256": "42d85f9966e699a1c4c7535285a934aa2533e37488941731d7586e56af710eae",
+      "size": 847,
+      "sha256": "c47f869087d4a72ac04e5d7742b2ac367706667ef9f04c10a14f15e2559d069c",
       "json": {
         "id": 1,
         "name": "Result typical",
@@ -2221,6 +2283,24 @@
         "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
         "steps": 12,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/1/thumb.png", "format": "png", "size": 1124},
         "added_nails": [{"index": 9, "x_um": 1500, "y_um": -2500}],
         "added_strings": 1,
@@ -2289,8 +2369,8 @@
     },
     "results/3/result.json": {
       "compare": "json",
-      "size": 355,
-      "sha256": "130608f37b3bc147a514f2074f52b0b36ad1bf827987b2661d1aac2443e88cbf",
+      "size": 747,
+      "sha256": "ff4f12b76b292a2145727e40a5dd418518ba4dac0505337541ae07f662b0c812",
       "json": {
         "id": 3,
         "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
@@ -2301,6 +2381,24 @@
         "spools": [{"spool": 1, "length_mm": 100}],
         "steps": 3,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/3/thumb.png"},
         "added_nails": [],
         "added_strings": 0,
@@ -2335,8 +2433,8 @@
     },
     "results/4/result.json": {
       "compare": "json",
-      "size": 359,
-      "sha256": "7907605a2848850279b6f78ff5bb9cd000a46c823b55bf8bab245191764f11c1",
+      "size": 755,
+      "sha256": "a4e5311f42ba8bc1ea1379421df23fca4bc885b23daae6e498cfcc7be681837c",
       "json": {
         "id": 4,
         "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
@@ -2347,6 +2445,24 @@
         "spools": [{"spool": 1, "length_mm": 100}],
         "steps": 3,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/4/thumb.png"},
         "added_nails": [],
         "added_strings": 0,
@@ -2381,8 +2497,8 @@
     },
     "results/5/result.json": {
       "compare": "json",
-      "size": 350,
-      "sha256": "db6eb02234611e42f78064dd98e85c9523b234765ff0ad0163ee1c2da577b5b5",
+      "size": 737,
+      "sha256": "a073e5f4265ea28d244ef8571a948fc14bae6fe58c48f4d1f077921b267e2f66",
       "json": {
         "id": 5,
         "name": "  padded  text  ",
@@ -2393,6 +2509,24 @@
         "spools": [{"spool": 1, "length_mm": 100}],
         "steps": 3,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "  padded  text  ",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/5/thumb.png"},
         "added_nails": [],
         "added_strings": 0,
@@ -2427,8 +2561,8 @@
     },
     "results/6/result.json": {
       "compare": "json",
-      "size": 590,
-      "sha256": "076cb3fda3ae148d9c77435f022e24824ecdc07b1f7b46aa5c6b762d3ab2addc",
+      "size": 1217,
+      "sha256": "f361d5bf38880d85cf1a4f35507b6edd777cec8158e69ac3411c93ac4c4133eb",
       "json": {
         "id": 6,
         "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -2439,6 +2573,24 @@
         "spools": [{"spool": 1, "length_mm": 100}],
         "steps": 3,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/6/thumb.png"},
         "added_nails": [],
         "added_strings": 0,
@@ -2473,8 +2625,8 @@
     },
     "results/7/result.json": {
       "compare": "json",
-      "size": 421,
-      "sha256": "19601ebb8a684a415350b409a68452f511ffd41f85bcd96a5512cbc3f1bf5638",
+      "size": 800,
+      "sha256": "3511745f6f671e38b18a9b14fca61d2dde4069cc8e9271854691c43dd7ec742d",
       "json": {
         "id": 7,
         "name": "Result levels",
@@ -2485,6 +2637,24 @@
         "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
         "steps": 12,
         "levels": true,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/7/thumb.png", "format": "png", "size": 1124},
         "added_nails": [],
         "added_strings": 0,
@@ -2520,8 +2690,8 @@
     },
     "results/8/result.json": {
       "compare": "json",
-      "size": 607,
-      "sha256": "b266194ae44d6533ab83e85b613149a9958916917549933455a3e232840508b4",
+      "size": 986,
+      "sha256": "ea06e7284529ecd73d63d43e54674290126afa579f0b7963b49d8afff9ecdb08",
       "json": {
         "id": 8,
         "name": "Result view-typical",
@@ -2555,6 +2725,24 @@
         "spools": [{"spool": 1, "length_mm": 100}],
         "steps": 3,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/8/thumb.png"},
         "added_nails": [],
         "added_strings": 0,
@@ -2590,8 +2778,8 @@
     },
     "results/9/result.json": {
       "compare": "json",
-      "size": 650,
-      "sha256": "cfbe4a77f0d2eaad2c1544bc20aa221edafa13e0a157dd6db5d4cdb41091deca",
+      "size": 1029,
+      "sha256": "66f73987fb9178e37aa5037358ca50bd7f2001d7f68990555fb45c1494ebd853",
       "json": {
         "id": 9,
         "name": "Result view-min",
@@ -2625,6 +2813,24 @@
         "spools": [{"spool": 1, "length_mm": 100}],
         "steps": 3,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/9/thumb.png"},
         "added_nails": [],
         "added_strings": 0,
@@ -2660,8 +2866,8 @@
     },
     "results/10/result.json": {
       "compare": "json",
-      "size": 661,
-      "sha256": "e1062060843cc7ef571c1e7ffd090a2814cbe4a3e56e9ce115e1b420ca128def",
+      "size": 1040,
+      "sha256": "35b9a41d5a20513a533ca2f34d88e1be1763bdc8ea7b3a035436dc9e3b687bc4",
       "json": {
         "id": 10,
         "name": "Result view-max",
@@ -2695,6 +2901,24 @@
         "spools": [{"spool": 1, "length_mm": 100}],
         "steps": 3,
         "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 10,
+            "contrast": -5,
+            "gamma": 1.2,
+            "blur": 0.5,
+            "threshold": 128,
+            "grayscale": true,
+            "invert": false,
+            "invert_mode": "auto",
+            "type": "photograph",
+            "mode": "gray"
+          }
+        },
         "thumbnail": {"entry": "results/10/thumb.png"},
         "added_nails": [],
         "added_strings": 0,
@@ -2727,10 +2951,1000 @@
         "engine_versions": {"loomora": "0.1.0"}
       }
     },
+    "results/11/result.json": {
+      "compare": "json",
+      "size": 935,
+      "sha256": "3b8c873e07cb24bf241564e42e2027a3bb9cbf41d249cd4d4b87349eba22e79d",
+      "json": {
+        "id": 11,
+        "name": "Result anchored-typical",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/11/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "density",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "density": {"method": "blue_noise", "percent": 60}
+          }
+        },
+        "thumbnail": {"entry": "results/11/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/11/settings.json"}
+      }
+    },
+    "results/11/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/11/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/11/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/11/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "a1d681477e54a848256879e40a51b283accca90ef3a224bb71e04bb9121e96e5",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 53,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/12/result.json": {
+      "compare": "json",
+      "size": 941,
+      "sha256": "1839bc481da4651056890492dff14790d06f01b5d75ca04a93e540d442568fbe",
+      "json": {
+        "id": 12,
+        "name": "Result anchored-min",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/12/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "mesh",
+            "max_nails": 5,
+            "seed": "0000000000000000",
+            "min_distance_mm": 0.001,
+            "nail_diameter_mm": 0.001,
+            "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 1}
+          }
+        },
+        "thumbnail": {"entry": "results/12/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/12/settings.json"}
+      }
+    },
+    "results/12/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/12/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/12/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/12/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "050911931e5ccdad17f9f873f63308c15eb6f4b5b8b28fca5b0040e2ed10eda1",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 54,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/13/result.json": {
+      "compare": "json",
+      "size": 946,
+      "sha256": "2e3a9489f394bc67ca4425e8b9e0a1ace4f5ea89870f8d45e445e5c7338a4817",
+      "json": {
+        "id": 13,
+        "name": "Result anchored-density-min",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/13/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "density",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "density": {"method": "voronoi_halftoning", "percent": 0}
+          }
+        },
+        "thumbnail": {"entry": "results/13/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/13/settings.json"}
+      }
+    },
+    "results/13/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/13/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/13/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/13/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "429e6bdcceabeeea2b3f3532423b460f70a7c8ef5a142bbf90abf0efe6059a09",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 55,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/14/result.json": {
+      "compare": "json",
+      "size": 951,
+      "sha256": "9628e58a59644f07c0ba57535008ea308d1c34519bd006a3402f9cd04531bf32",
+      "json": {
+        "id": 14,
+        "name": "Result anchored-density-max",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/14/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "density",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "density": {"method": "poisson_disk_sampling", "percent": 100}
+          }
+        },
+        "thumbnail": {"entry": "results/14/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/14/settings.json"}
+      }
+    },
+    "results/14/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/14/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/14/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/14/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "3248ff9baf5cf50b951ee8915b8406d5beec712060d97191a4f1912082b89175",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 56,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/15/result.json": {
+      "compare": "json",
+      "size": 978,
+      "sha256": "8b43141210e7d672401d443ff57cb59e0b3576ec0a34588356a424c644bda22e",
+      "json": {
+        "id": 15,
+        "name": "Result anchored-edge-min",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/15/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "edge",
+            "max_nails": 50,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 0.5,
+            "nail_diameter_mm": 1,
+            "edge": {"detector": "sobel", "low_threshold": 0, "high_threshold": 0, "black_white_threshold": 0}
+          }
+        },
+        "thumbnail": {"entry": "results/15/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/15/settings.json"}
+      }
+    },
+    "results/15/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/15/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/15/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/15/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "9cba3070e6ffe36f5b8ed1092f7c775b3033119aff3745e4aee4fc3de833ee81",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 57,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/16/result.json": {
+      "compare": "json",
+      "size": 961,
+      "sha256": "4c5059982d4cb40a19c22e3fb5d39d37cc4c651005ee39046bc4ca453e616c36",
+      "json": {
+        "id": 16,
+        "name": "Result anchored-edge-optional",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/16/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "edge",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 0.5,
+            "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
+          }
+        },
+        "thumbnail": {"entry": "results/16/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/16/settings.json"}
+      }
+    },
+    "results/16/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/16/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/16/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/16/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "310ed96ad5091ca316545d86803b8d23e9109b58751a4ecd12702b448746b546",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 58,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/17/result.json": {
+      "compare": "json",
+      "size": 986,
+      "sha256": "2429b0d94c98da4e0b2c8fc068da9e7f015b5fd88220d0ab1aa3a9a13e1a104d",
+      "json": {
+        "id": 17,
+        "name": "Result anchored-edge-typical",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/17/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "edge",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
+          }
+        },
+        "thumbnail": {"entry": "results/17/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/17/settings.json"}
+      }
+    },
+    "results/17/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/17/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/17/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/17/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "93d5af1ea3e89ffa4e091cca3d4edbef152c0609372c56e5175f539523f78f52",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 59,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/18/result.json": {
+      "compare": "json",
+      "size": 986,
+      "sha256": "39a639d56c6516a51f2426045cdd7427369c35208e1f9e3a5a6cf41a98419723",
+      "json": {
+        "id": 18,
+        "name": "Result anchored-max",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/18/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "edge",
+            "max_nails": 100000,
+            "seed": "ffffffffffffffff",
+            "min_distance_mm": 1000,
+            "nail_diameter_mm": 100,
+            "edge": {"detector": "canny", "low_threshold": 255, "high_threshold": 255, "black_white_threshold": 255}
+          }
+        },
+        "thumbnail": {"entry": "results/18/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/18/settings.json"}
+      }
+    },
+    "results/18/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/18/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/18/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/18/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "0eacf452af8a72486ad71ff1abe9a37135546de087d78957c2c9441c35386d59",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 60,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/19/result.json": {
+      "compare": "json",
+      "size": 945,
+      "sha256": "136b5514141ac3242e689c0d11850321c83802c79eada9cbd2c13818636cd68b",
+      "json": {
+        "id": 19,
+        "name": "Result anchored-mesh-typical",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/19/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "mesh",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 10}
+          }
+        },
+        "thumbnail": {"entry": "results/19/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/19/settings.json"}
+      }
+    },
+    "results/19/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/19/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/19/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/19/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "2e456191bef3e84a4cd87c7bb4a9921a83107901a071314e5477b0849bd46de2",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 61,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/20/result.json": {
+      "compare": "json",
+      "size": 951,
+      "sha256": "2ab6838ba04b448a0391c95503c2d4843790a0359fd3f16db043a61c7d7f4d4a",
+      "json": {
+        "id": 20,
+        "name": "Result anchored-mesh-max",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/20/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+          "adjustments": {
+            "brightness": 0,
+            "contrast": 0,
+            "gamma": 1,
+            "blur": 0,
+            "threshold": 100,
+            "grayscale": false,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "solid_shapes",
+            "mode": "color"
+          },
+          "anchored": {
+            "placement": "mesh",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "mesh": {"method": "delaunay_triangulation", "grid_spacing_mm": 100}
+          }
+        },
+        "thumbnail": {"entry": "results/20/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/20/settings.json"}
+      }
+    },
+    "results/20/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/20/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/20/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/20/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "8a987a126fedbe6e78e819d555f0e324a46bfe69ca1904545212b565581b244a",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 62,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/21/result.json": {
+      "compare": "json",
+      "size": 743,
+      "sha256": "883761f74c4ebf90515093e6e36d16e0a7e61148b828e594e15f9f05f11bc450",
+      "json": {
+        "id": 21,
+        "name": "Result anchored-motif",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 7,
+        "nails": {"entry": "results/21/nails.json"},
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "string": {
+          "id": 1,
+          "name": "Portrait",
+          "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+          "geometry": {},
+          "adjustments": {},
+          "anchored": {
+            "placement": "motif",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "motif": {"pattern": "hatching", "hatching": {"angle_deg": 45, "step_mm": 5}}
+          }
+        },
+        "thumbnail": {"entry": "results/21/thumb.png"},
+        "added_nails": [],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
+        "settings": {"entry": "results/21/settings.json"}
+      }
+    },
+    "results/21/nails.json": {
+      "compare": "json",
+      "size": 681,
+      "sha256": "69c9ecd3a3f22f114c5cd8af7fd2452f571267f793c00917e9c0e23c0aa0bb89",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 0, "y": -52.13449, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 29.643478, "y": -89.018338, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 127.363523, "y": -83.595903, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 131.445536, "y": -6.874085, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 33.840178, "y": 62.014992, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 0, "y": 100, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": -29.643478, "y": 65.157193, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": -127.363523, "y": -2.803467, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": -131.445536, "y": -80.448008, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": -33.840178, "y": -91.211551, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "results/21/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/21/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/21/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "8f10a6fb432cad9b3e1a119c634b81531b714d32fdfe1803eab1061891f366ef",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 63,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
     "results/4294967295/result.json": {
       "compare": "json",
-      "size": 854,
-      "sha256": "fe5e0e77e978ee190753f91def5fcfba891433466aec6fbb7204719a4a0ec7b7",
+      "size": 1500,
+      "sha256": "61a60c2f9e22c4d742d935d7bee1699feec64be3814d29a20ae4003872fd2e11",
       "json": {
         "id": 4294967295,
         "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -2745,6 +3959,24 @@
         ],
         "steps": 200,
         "levels": false,
+        "string": {
+          "id": 4294967295,
+          "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+          "placement": {"zoom": 2000, "pan": {"x": 1000, "y": 1000}, "crop": {"left": 10, "top": 10, "width": 10, "height": 10}},
+          "geometry": {"rotation": 359.999, "flip_horizontal": true, "flip_vertical": true},
+          "adjustments": {
+            "brightness": 100,
+            "contrast": 100,
+            "gamma": 3,
+            "blur": 100,
+            "threshold": 255,
+            "grayscale": true,
+            "invert": true,
+            "invert_mode": "manual",
+            "type": "photograph",
+            "mode": "color"
+          }
+        },
         "thumbnail": {"entry": "results/4294967295/thumb.png", "format": "png", "size": 1124},
         "added_nails": [{"index": 4294967295, "x_um": 2147483647, "y_um": 2147483647}],
         "added_strings": 100000,
@@ -2786,8 +4018,8 @@
     },
     "compute.json": {
       "compare": "json",
-      "size": 1671,
-      "sha256": "1eeacda7e65e3f8e598e880484670fb41bfca169ad4ab38138a08d418e68b4de",
+      "size": 1436,
+      "sha256": "ad1c080f9d56284e4575030bde2807ef7b44ea025379fbe77965804f39712794",
       "json": {
         "version": 1,
         "network": {"mode": "local"},
@@ -2860,17 +4092,7 @@
             }
           }
         },
-        "next_string_id": 2,
-        "compute_nails": {
-          "frame": 1,
-          "layout": 1,
-          "image": 1,
-          "placement": "edge",
-          "computed_name": "Computed nails",
-          "count": 200,
-          "seed": "a3f19c07e5b2d468",
-          "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-        }
+        "next_string_id": 2
       }
     }
   },
@@ -2881,8 +4103,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15263,
-          "sha256": "9e94653cfbf7fda3e0748839cd78f2078994e6ba79772e82c531450218dcbfaa",
+          "size": 21570,
+          "sha256": "6f96c57ae61dd07059d81dd5d2da5e9aa267317e602e810cda4730e2d15d51bd",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2898,7 +4120,7 @@
             },
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -2911,7 +4133,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -2919,8 +4141,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1729,
-          "sha256": "77b808f28d14ffef0953e555d1644c112b54043ba7d3bd6127bbca6ae31628d1",
+          "size": 1487,
+          "sha256": "74d41b30ab83089535ed768d5925bbccde5a6fd39604ce4c0183e7e0f1617140",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -2997,17 +4219,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -3018,8 +4230,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15283,
-          "sha256": "66c7c11ba40a907848f659c50832086a8b3fcef42f9fba6fe4926c6134dd217e",
+          "size": 21590,
+          "sha256": "08b01ca342436ab4afae96ff8044d96cf74d52268a936e087990b7cd5ed0f7f7",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3035,7 +4247,7 @@
             },
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -3048,7 +4260,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -3056,8 +4268,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1741,
-          "sha256": "ead05523a3c6cb8917de6a7b35112538081e3982323dddd6850b7a39c3ce8364",
+          "size": 1495,
+          "sha256": "97eece1baa18f148abfc445cf86c6688a0ebbe10ab6cf0a117b746f1d0085cf8",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -3134,17 +4346,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -3155,8 +4357,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15238,
-          "sha256": "2089e0724ffa51a2662d14165ea5d3846383e04d6314d9b02b42387adb53cf61",
+          "size": 21545,
+          "sha256": "31810d7df485337904337d365c9b92456878d73be9476003887e53ebf336239e",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3172,7 +4374,7 @@
             },
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -3185,7 +4387,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -3193,8 +4395,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1714,
-          "sha256": "0a747e057957b2dbfcf33950de9a2d4cb26ab1b8236844c58cd0529dbfd23006",
+          "size": 1477,
+          "sha256": "56a72d6d3dc490be72e93363d5e0d9e801380b29462d7ae541d9183f94efea6d",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -3271,17 +4473,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "  padded  text  ",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -3292,8 +4484,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 20278,
-          "sha256": "4e337d23f14fca1923122f4314dae000637a734da854ff0dd45ef5fb81b3f7cc",
+          "size": 26585,
+          "sha256": "e77a49dc3bc8138c1a770f341fb7189192b53b547c6f867ce0e7e3ed04791432",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3309,7 +4501,7 @@
             },
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -3322,7 +4514,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -3330,8 +4522,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 2434,
-          "sha256": "aca4845c0ef65682492942d381da3f207570196316e20cbcf9b7a963aaf75766",
+          "size": 1957,
+          "sha256": "6ee784f11e63a22d7c10edb552c85abf1acfbfc6ba8d83b998438fd371a74031",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -3408,29 +4600,19 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
     },
     "min": {
-      "description": "smallest values of the manifest and of compute.json (the first value of each closed token list), no extensions member",
+      "description": "smallest values of the manifest and of compute.json (the first value of each closed token list, the smallest anchored rules of image 2, which no String takes), no extensions member, String 0 with next_string_id 1",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15098,
-          "sha256": "f21b75b65ce3d0d69f60d705fff7957fa9be4d6016e0494115902d575e3c7114",
+          "size": 21405,
+          "sha256": "912f707e965e4530c6dbbbb2f2115419519e30d83c3c9283ad3e36cff0ac25ab",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3441,7 +4623,7 @@
             "generator": {"application": "", "version": "", "platform": "", "architecture": ""},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -3454,15 +4636,15 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"]
           }
         },
         "compute.json": {
           "compare": "json",
-          "size": 1234,
-          "sha256": "5bc5adcec55d81cfd789508ead939299ff2e67d158c2c93023c846938c06d758",
+          "size": 1309,
+          "sha256": "a8bb44055fede21eacbe3d61107f2bd24b8e349465769a559529dd2624db572b",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -3481,6 +4663,21 @@
                   "type": "solid_shapes",
                   "mode": "gray"
                 },
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
+              },
+              "2": {
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "gamma": 1,
+                  "blur": 0,
+                  "threshold": 100,
+                  "grayscale": false,
+                  "invert": true,
+                  "invert_mode": "manual",
+                  "type": "solid_shapes",
+                  "mode": "color"
+                },
                 "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
                 "anchored": {
                   "placement": "mesh",
@@ -3493,7 +4690,7 @@
               }
             },
             "strings": {
-              "1": {
+              "0": {
                 "frame": 0,
                 "layout": 0,
                 "image": 0,
@@ -3502,7 +4699,7 @@
                 "placement": {
                   "zoom": 5,
                   "pan": {"x": -1000, "y": -1000},
-                  "crop": {"left": 0, "top": 0, "width": 0.001, "height": 0.001}
+                  "crop": {"left": -10, "top": -10, "width": 0.001, "height": 0.001}
                 },
                 "compute": {
                   "mode": "photo",
@@ -3523,29 +4720,19 @@
                 }
               }
             },
-            "next_string_id": 1,
-            "compute_nails": {
-              "frame": 0,
-              "layout": 0,
-              "image": 0,
-              "placement": "mesh",
-              "computed_name": "x",
-              "count": 5,
-              "seed": "0000000000000000",
-              "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 1}
-            }
+            "next_string_id": 1
           }
         }
       }
     },
     "max": {
-      "description": "largest values of the manifest and of compute.json (the last value of each closed token list)",
+      "description": "largest values of the manifest and of compute.json (the last value of each closed token list, the largest anchored rules of image 1, which no String takes)",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 20296,
-          "sha256": "91025fa56a02d81bf0d36b97e0a36b0586b8fdf3ba8826ffc31d46de6ac2383b",
+          "size": 26603,
+          "sha256": "23a786429fd78fad2e170a108c9eedcd5f309ebbef70e4af847a4523f4959e2b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3561,7 +4748,7 @@
             },
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -3574,7 +4761,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -3582,13 +4769,36 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 2004,
-          "sha256": "c9919d0b5131e23803371c734128c534db9ecac065e5213a8684b84ee1dbb15b",
+          "size": 1781,
+          "sha256": "e3bc9bb5b56aa46a0502f9d906003d13e1dcbd18d48ec8755ea90e828247d6bd",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
             "layouts": {"4294967295": {"min_distance_mm": 1000, "nail_diameter_mm": 100}},
             "images": {
+              "1": {
+                "adjustments": {
+                  "brightness": 10,
+                  "contrast": -5,
+                  "gamma": 1.2,
+                  "blur": 0.5,
+                  "threshold": 128,
+                  "grayscale": true,
+                  "invert": false,
+                  "invert_mode": "auto",
+                  "type": "photograph",
+                  "mode": "gray"
+                },
+                "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+                "anchored": {
+                  "placement": "edge",
+                  "max_nails": 100000,
+                  "seed": "ffffffffffffffff",
+                  "min_distance_mm": 1000,
+                  "nail_diameter_mm": 100,
+                  "edge": {"detector": "canny", "low_threshold": 255, "high_threshold": 255, "black_white_threshold": 255}
+                }
+              },
               "4294967295": {
                 "adjustments": {
                   "brightness": 100,
@@ -3602,15 +4812,7 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 359.999, "flip_horizontal": true, "flip_vertical": true},
-                "anchored": {
-                  "placement": "edge",
-                  "max_nails": 100000,
-                  "seed": "ffffffffffffffff",
-                  "min_distance_mm": 1000,
-                  "nail_diameter_mm": 100,
-                  "edge": {"detector": "canny", "low_threshold": 255, "high_threshold": 255, "black_white_threshold": 255}
-                }
+                "geometry": {"rotation": 359.999, "flip_horizontal": true, "flip_vertical": true}
               }
             },
             "strings": {
@@ -3620,7 +4822,11 @@
                 "image": 4294967295,
                 "spools": [0, 1, 4294967295],
                 "name": "Portrait",
-                "placement": {"zoom": 2000, "pan": {"x": 1000, "y": 1000}, "crop": {"left": 1, "top": 1, "width": 1, "height": 1}},
+                "placement": {
+                  "zoom": 2000,
+                  "pan": {"x": 1000, "y": 1000},
+                  "crop": {"left": 10, "top": 10, "width": 10, "height": 10}
+                },
                 "compute": {
                   "mode": "vector",
                   "algorithm": "metaheuristic",
@@ -3641,17 +4847,7 @@
                 }
               }
             },
-            "next_string_id": 4294967296,
-            "compute_nails": {
-              "frame": 4294967295,
-              "layout": 4294967295,
-              "image": 4294967295,
-              "placement": "mesh",
-              "computed_name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
-              "count": 100000,
-              "seed": "ffffffffffffffff",
-              "mesh": {"method": "delaunay_triangulation", "grid_spacing_mm": 100}
-            }
+            "next_string_id": 4294967296
           }
         }
       }
@@ -3662,8 +4858,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15192,
-          "sha256": "92fbb4958dbe06ae42d8449bd5167204f69d838aced49f38222698f3c6b75dec",
+          "size": 21499,
+          "sha256": "22fa87ae96ce96c3062fd2b144deaaa5c33d382e526f018b50ec3cac4d5fc427",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3674,7 +4870,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -3687,7 +4883,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -3822,6 +5018,61 @@
         "results/10/sequence.bin",
         "results/10/thumb.png",
         "results/10/settings.json",
+        "results/11/result.json",
+        "results/11/nails.json",
+        "results/11/sequence.bin",
+        "results/11/thumb.png",
+        "results/11/settings.json",
+        "results/12/result.json",
+        "results/12/nails.json",
+        "results/12/sequence.bin",
+        "results/12/thumb.png",
+        "results/12/settings.json",
+        "results/13/result.json",
+        "results/13/nails.json",
+        "results/13/sequence.bin",
+        "results/13/thumb.png",
+        "results/13/settings.json",
+        "results/14/result.json",
+        "results/14/nails.json",
+        "results/14/sequence.bin",
+        "results/14/thumb.png",
+        "results/14/settings.json",
+        "results/15/result.json",
+        "results/15/nails.json",
+        "results/15/sequence.bin",
+        "results/15/thumb.png",
+        "results/15/settings.json",
+        "results/16/result.json",
+        "results/16/nails.json",
+        "results/16/sequence.bin",
+        "results/16/thumb.png",
+        "results/16/settings.json",
+        "results/17/result.json",
+        "results/17/nails.json",
+        "results/17/sequence.bin",
+        "results/17/thumb.png",
+        "results/17/settings.json",
+        "results/18/result.json",
+        "results/18/nails.json",
+        "results/18/sequence.bin",
+        "results/18/thumb.png",
+        "results/18/settings.json",
+        "results/19/result.json",
+        "results/19/nails.json",
+        "results/19/sequence.bin",
+        "results/19/thumb.png",
+        "results/19/settings.json",
+        "results/20/result.json",
+        "results/20/nails.json",
+        "results/20/sequence.bin",
+        "results/20/thumb.png",
+        "results/20/settings.json",
+        "results/21/result.json",
+        "results/21/nails.json",
+        "results/21/sequence.bin",
+        "results/21/thumb.png",
+        "results/21/settings.json",
         "results/4294967295/result.json",
         "results/4294967295/sequence.bin",
         "results/4294967295/thumb.png",
@@ -3882,14 +5133,25 @@
         "results/8/settings.json",
         "results/9/settings.json",
         "results/10/settings.json",
+        "results/11/settings.json",
+        "results/12/settings.json",
+        "results/13/settings.json",
+        "results/14/settings.json",
+        "results/15/settings.json",
+        "results/16/settings.json",
+        "results/17/settings.json",
+        "results/18/settings.json",
+        "results/19/settings.json",
+        "results/20/settings.json",
+        "results/21/settings.json",
         "results/4294967295/settings.json",
         "x-acme/notes.txt"
       ],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 12563,
-          "sha256": "c53ac0886e3b97a379b4f52372b52e8437476a3ce8212379c632c6f467220da5",
+          "size": 17592,
+          "sha256": "16568d27c80375666516d970c53dcdbca62dad14a9dcaf914d7cf511347e430d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3900,7 +5162,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "light",
             "editable": false,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -3913,7 +5175,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -4142,8 +5404,8 @@
         },
         "results/0/result.json": {
           "compare": "json",
-          "size": 352,
-          "sha256": "f1e28dca48fb8209fbc5afab01ebec24c722a4caae9da1dd1536f39d4d97bcff",
+          "size": 738,
+          "sha256": "1c68fbb621087662b95f53d9e7b050f068eca7f0f4121e04f1a237bda5600bac",
           "json": {
             "id": 0,
             "name": "",
@@ -4154,6 +5416,28 @@
             "spools": [{"spool": 0, "length_mm": 0.001}],
             "steps": 0,
             "levels": false,
+            "string": {
+              "id": 0,
+              "name": "x",
+              "placement": {
+                "zoom": 5,
+                "pan": {"x": -1000, "y": -1000},
+                "crop": {"left": -10, "top": -10, "width": 0.001, "height": 0.001}
+              },
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": -100,
+                "contrast": -100,
+                "gamma": 0.1,
+                "blur": 0,
+                "threshold": 0,
+                "grayscale": false,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "solid_shapes",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/0/thumb.png"},
             "added_nails": [{"index": 0, "x_um": -2147483648, "y_um": -2147483648}],
             "added_strings": 0,
@@ -4164,8 +5448,8 @@
         },
         "results/1/result.json": {
           "compare": "json",
-          "size": 410,
-          "sha256": "9ae8dc804ed05e03ae2875b1f6fc3075c3836866ae4489d0a9099017f8daa5c7",
+          "size": 789,
+          "sha256": "590dc80940280bf334405feeabf75c12d819862fbe6e44b0a4730c140efe0673",
           "json": {
             "id": 1,
             "name": "Result typical",
@@ -4176,6 +5460,24 @@
             "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
             "steps": 12,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/1/thumb.png", "format": "png", "size": 1124},
             "added_nails": [{"index": 9, "x_um": 1500, "y_um": -2500}],
             "added_strings": 1,
@@ -4186,8 +5488,8 @@
         },
         "results/3/result.json": {
           "compare": "json",
-          "size": 308,
-          "sha256": "c600d701a0779f65c141e0af45c5245b07ffffbec5fe5461b50b589aeddd03b4",
+          "size": 700,
+          "sha256": "cd804c7bea65c16cc1c0a59ccc13e6bc9a4658fe8e017b0cab245a2f0ee40fec",
           "json": {
             "id": 3,
             "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
@@ -4198,6 +5500,24 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/3/thumb.png"},
             "added_nails": [],
             "added_strings": 0,
@@ -4207,8 +5527,8 @@
         },
         "results/4/result.json": {
           "compare": "json",
-          "size": 312,
-          "sha256": "6cdd7e652fc3d99f4820a48aa9bb41364804d537b608230699f8253792f18a73",
+          "size": 708,
+          "sha256": "45c610b1b0a1d75bf0d891407f4d2715ddfaa9b67a8708f85359d5ad2ef95d37",
           "json": {
             "id": 4,
             "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
@@ -4219,6 +5539,24 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/4/thumb.png"},
             "added_nails": [],
             "added_strings": 0,
@@ -4228,8 +5566,8 @@
         },
         "results/5/result.json": {
           "compare": "json",
-          "size": 303,
-          "sha256": "54e6831e49a3a13f20461095769f68720b3b5ea08dcc4aa2e6670b9f75669eee",
+          "size": 690,
+          "sha256": "d438931dff0d4ed7c771f86a7729d98d2bf33b53948d9750ec31c2c703cdfd64",
           "json": {
             "id": 5,
             "name": "  padded  text  ",
@@ -4240,6 +5578,24 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "  padded  text  ",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/5/thumb.png"},
             "added_nails": [],
             "added_strings": 0,
@@ -4249,8 +5605,8 @@
         },
         "results/6/result.json": {
           "compare": "json",
-          "size": 543,
-          "sha256": "35ef7064b8d516e25bd7b870a05c56b7796f3ef20046f3faa33db7ac68fa100c",
+          "size": 1170,
+          "sha256": "340d151d2207b76e6a746b968d44a6235e8498ee67c6986c0d1fd0702f470749",
           "json": {
             "id": 6,
             "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -4261,6 +5617,24 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/6/thumb.png"},
             "added_nails": [],
             "added_strings": 0,
@@ -4270,8 +5644,8 @@
         },
         "results/7/result.json": {
           "compare": "json",
-          "size": 374,
-          "sha256": "5b37cf77886adbd5b19c352453eaebd9370089ad8f84aab945d2933c151cec63",
+          "size": 753,
+          "sha256": "11dfc521acfe4d0508d4d93a688b463259d8e85972b526d50ff86e65f6ae0071",
           "json": {
             "id": 7,
             "name": "Result levels",
@@ -4282,6 +5656,24 @@
             "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
             "steps": 12,
             "levels": true,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/7/thumb.png", "format": "png", "size": 1124},
             "added_nails": [],
             "added_strings": 0,
@@ -4292,8 +5684,8 @@
         },
         "results/8/result.json": {
           "compare": "json",
-          "size": 560,
-          "sha256": "512da3ceee3900c6a7395a07b1e721d26f9c30357b9bfcd235aa69b0460e079b",
+          "size": 939,
+          "sha256": "c47c6d72731e1a6f58c85ea31681cd2ff88cfc895586e1a12bf8127c362858c4",
           "json": {
             "id": 8,
             "name": "Result view-typical",
@@ -4327,6 +5719,24 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/8/thumb.png"},
             "added_nails": [],
             "added_strings": 0,
@@ -4337,8 +5747,8 @@
         },
         "results/9/result.json": {
           "compare": "json",
-          "size": 603,
-          "sha256": "66f3cdbf3b2881bda42dfbb2f448e99a9b19cefc77e9212d5a5b42315edf5c3c",
+          "size": 982,
+          "sha256": "776c9f8f2500985b7941987a10b987b2da5f1681ce44d4c751b2f96bae7cb343",
           "json": {
             "id": 9,
             "name": "Result view-min",
@@ -4372,6 +5782,24 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/9/thumb.png"},
             "added_nails": [],
             "added_strings": 0,
@@ -4382,8 +5810,8 @@
         },
         "results/10/result.json": {
           "compare": "json",
-          "size": 613,
-          "sha256": "5a884ab954cd03c66ae29a867850f3126e9f0d8230718268de6466afa48caf88",
+          "size": 992,
+          "sha256": "52728efedcae48ad636a1372f31dd6b56e0d53e4c56c9c7fa4f6d6783226bdb9",
           "json": {
             "id": 10,
             "name": "Result view-max",
@@ -4417,7 +5845,531 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 10,
+                "contrast": -5,
+                "gamma": 1.2,
+                "blur": 0.5,
+                "threshold": 128,
+                "grayscale": true,
+                "invert": false,
+                "invert_mode": "auto",
+                "type": "photograph",
+                "mode": "gray"
+              }
+            },
             "thumbnail": {"entry": "results/10/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/11/result.json": {
+          "compare": "json",
+          "size": 887,
+          "sha256": "8324e92b6f67bd5d515e6e9e288c6337a327f4a622c2942a739d8d3959c1929c",
+          "json": {
+            "id": 11,
+            "name": "Result anchored-typical",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/11/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "blue_noise", "percent": 60}
+              }
+            },
+            "thumbnail": {"entry": "results/11/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/12/result.json": {
+          "compare": "json",
+          "size": 893,
+          "sha256": "16015d5488b0a731b6f94605ddc72f06e1bcad346bc5c5ebd0859cc0bc10bfd0",
+          "json": {
+            "id": 12,
+            "name": "Result anchored-min",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/12/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "mesh",
+                "max_nails": 5,
+                "seed": "0000000000000000",
+                "min_distance_mm": 0.001,
+                "nail_diameter_mm": 0.001,
+                "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 1}
+              }
+            },
+            "thumbnail": {"entry": "results/12/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/13/result.json": {
+          "compare": "json",
+          "size": 898,
+          "sha256": "71b13928da78dd474337de7667b88587b8480675fa88643510b5b38ba601f01e",
+          "json": {
+            "id": 13,
+            "name": "Result anchored-density-min",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/13/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "voronoi_halftoning", "percent": 0}
+              }
+            },
+            "thumbnail": {"entry": "results/13/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/14/result.json": {
+          "compare": "json",
+          "size": 903,
+          "sha256": "f2fbc07223877726bc92a315c44433cb4d14abda9c6f717e1c19971f9c778dd5",
+          "json": {
+            "id": 14,
+            "name": "Result anchored-density-max",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/14/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "poisson_disk_sampling", "percent": 100}
+              }
+            },
+            "thumbnail": {"entry": "results/14/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/15/result.json": {
+          "compare": "json",
+          "size": 930,
+          "sha256": "872013ba6ee0ddb69aa3a4727068fc4e9041a4a6910556f8ce1d2ada8f60e330",
+          "json": {
+            "id": 15,
+            "name": "Result anchored-edge-min",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/15/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "edge",
+                "max_nails": 50,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 0.5,
+                "nail_diameter_mm": 1,
+                "edge": {"detector": "sobel", "low_threshold": 0, "high_threshold": 0, "black_white_threshold": 0}
+              }
+            },
+            "thumbnail": {"entry": "results/15/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/16/result.json": {
+          "compare": "json",
+          "size": 913,
+          "sha256": "4f06fd26817671b165949d13b017a7e63f0a5c90c61971aeb8ae2437f44d6c1e",
+          "json": {
+            "id": 16,
+            "name": "Result anchored-edge-optional",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/16/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "edge",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 0.5,
+                "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
+              }
+            },
+            "thumbnail": {"entry": "results/16/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/17/result.json": {
+          "compare": "json",
+          "size": 938,
+          "sha256": "e576b70f09ef7e9550a64df2353ed464df6f00241dd96fb2e66c7e90d3c7fae8",
+          "json": {
+            "id": 17,
+            "name": "Result anchored-edge-typical",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/17/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "edge",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
+              }
+            },
+            "thumbnail": {"entry": "results/17/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/18/result.json": {
+          "compare": "json",
+          "size": 938,
+          "sha256": "fab072b8bd7c3a466a8c21064676b378b8daa435f1567b906165f192943b5200",
+          "json": {
+            "id": 18,
+            "name": "Result anchored-max",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/18/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "edge",
+                "max_nails": 100000,
+                "seed": "ffffffffffffffff",
+                "min_distance_mm": 1000,
+                "nail_diameter_mm": 100,
+                "edge": {"detector": "canny", "low_threshold": 255, "high_threshold": 255, "black_white_threshold": 255}
+              }
+            },
+            "thumbnail": {"entry": "results/18/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/19/result.json": {
+          "compare": "json",
+          "size": 897,
+          "sha256": "b99e7e72760bcc43b094ba8f88903d0df619c1bb4039db1e1b3a9476907fb1e5",
+          "json": {
+            "id": 19,
+            "name": "Result anchored-mesh-typical",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/19/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "mesh",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 10}
+              }
+            },
+            "thumbnail": {"entry": "results/19/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/20/result.json": {
+          "compare": "json",
+          "size": 903,
+          "sha256": "0e495eddc574764e92ee96fdcceda011786540b981a2a2fd016973ec03b4c0a2",
+          "json": {
+            "id": 20,
+            "name": "Result anchored-mesh-max",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/20/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "gamma": 1,
+                "blur": 0,
+                "threshold": 100,
+                "grayscale": false,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "solid_shapes",
+                "mode": "color"
+              },
+              "anchored": {
+                "placement": "mesh",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "mesh": {"method": "delaunay_triangulation", "grid_spacing_mm": 100}
+              }
+            },
+            "thumbnail": {"entry": "results/20/thumb.png"},
+            "added_nails": [],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
+          }
+        },
+        "results/21/result.json": {
+          "compare": "json",
+          "size": 695,
+          "sha256": "28795018bc678e445ecbf76e238d6cc8033fe62d200c5245881e9f30d50b8850",
+          "json": {
+            "id": 21,
+            "name": "Result anchored-motif",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 7,
+            "nails": {"entry": "results/21/nails.json"},
+            "images": [{"image": 2}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "string": {
+              "id": 1,
+              "name": "Portrait",
+              "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+              "geometry": {},
+              "adjustments": {},
+              "anchored": {
+                "placement": "motif",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "motif": {"pattern": "hatching", "hatching": {"angle_deg": 45, "step_mm": 5}}
+              }
+            },
+            "thumbnail": {"entry": "results/21/thumb.png"},
             "added_nails": [],
             "added_strings": 0,
             "duplicated_strings": 0,
@@ -4426,8 +6378,8 @@
         },
         "results/4294967295/result.json": {
           "compare": "json",
-          "size": 787,
-          "sha256": "8f40de1a564d14717588154bc5888d22d836eb864f2de9962732d0f63f80626e",
+          "size": 1433,
+          "sha256": "cc462653f96d56fecb625990e0c196e0a6a1573932610ef3225661ade1d107a4",
           "json": {
             "id": 4294967295,
             "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -4442,6 +6394,28 @@
             ],
             "steps": 200,
             "levels": false,
+            "string": {
+              "id": 4294967295,
+              "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+              "placement": {
+                "zoom": 2000,
+                "pan": {"x": 1000, "y": 1000},
+                "crop": {"left": 10, "top": 10, "width": 10, "height": 10}
+              },
+              "geometry": {"rotation": 359.999, "flip_horizontal": true, "flip_vertical": true},
+              "adjustments": {
+                "brightness": 100,
+                "contrast": 100,
+                "gamma": 3,
+                "blur": 100,
+                "threshold": 255,
+                "grayscale": true,
+                "invert": true,
+                "invert_mode": "manual",
+                "type": "photograph",
+                "mode": "color"
+              }
+            },
             "thumbnail": {"entry": "results/4294967295/thumb.png", "format": "png", "size": 1124},
             "added_nails": [{"index": 4294967295, "x_um": 2147483647, "y_um": 2147483647}],
             "added_strings": 100000,
@@ -4453,13 +6427,13 @@
       }
     },
     "jobs-triangulation": {
-      "description": "compute.json: triangulation fill pattern, density placement, nothing chosen for the frame, layout, image and spools",
+      "description": "compute.json: triangulation fill pattern and greedy algorithm, on the fixed nails of layout 1",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "d3176691c6a2466774eed4f46c5bab4042e812f7828969e9a32f169a7949b54c",
+          "size": 21501,
+          "sha256": "3cef0aa0081ab1d6022b0be600470f6c01f57c6da5dc3202a95a4b97234db86d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4470,7 +6444,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -4483,7 +6457,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -4491,133 +6465,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1473,
-          "sha256": "6d216c9f36d10a3331de3c7fc619fb0d4cc63d98f624e768dde7fa75000e04a2",
-          "json": {
-            "version": 1,
-            "network": {"mode": "local"},
-            "layouts": {
-              "1": {"min_distance_mm": 2.5, "nail_diameter_mm": 2},
-              "2": {"min_distance_mm": 3, "nail_diameter_mm": 2.5}
-            },
-            "images": {
-              "1": {
-                "adjustments": {
-                  "brightness": 10,
-                  "contrast": -5,
-                  "gamma": 1.2,
-                  "blur": 0.5,
-                  "threshold": 128,
-                  "grayscale": true,
-                  "invert": false,
-                  "invert_mode": "auto",
-                  "type": "photograph",
-                  "mode": "gray"
-                },
-                "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true}
-              },
-              "2": {
-                "adjustments": {
-                  "brightness": 0,
-                  "contrast": 0,
-                  "gamma": 1,
-                  "blur": 0,
-                  "threshold": 100,
-                  "grayscale": false,
-                  "invert": true,
-                  "invert_mode": "manual",
-                  "type": "solid_shapes",
-                  "mode": "color"
-                },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
-              }
-            },
-            "strings": {
-              "1": {
-                "name": "Portrait",
-                "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
-                "compute": {
-                  "mode": "photo",
-                  "algorithm": "greedy",
-                  "fill_pattern": "triangulation",
-                  "max_length_m": 500,
-                  "error_threshold_pct": 5,
-                  "start_nail": null,
-                  "line_count": 3000,
-                  "string_diameter_mm": 0.3,
-                  "contrast": 10,
-                  "resolution": "standard",
-                  "engine": "auto",
-                  "strategy": "sequential",
-                  "seed": 42,
-                  "compare_strategies": false
-                }
-              }
-            },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "density",
-              "computed_name": "Computed nails",
-              "count": 300,
-              "seed": "0123456789abcdef",
-              "density": {"method": "voronoi_halftoning", "percent": 0}
-            }
-          }
-        }
-      }
-    },
-    "jobs-hatching-min": {
-      "description": "compute.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), edge placement",
-      "remove": [],
-      "replace": {
-        "manifest.json": {
-          "compare": "json",
-          "size": 15194,
-          "sha256": "3bd671f9662f6b7cc933e79ee3767a971b168aa8ac27b61c4c88d60f18d1c6ef",
-          "json": {
-            "format": {"name": "loomora", "major": 1, "minor": 0},
-            "min_reader": "1.0",
-            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-            "title": "Living room",
-            "created_at": "2026-11-17T09:00:00Z",
-            "modified_at": "2026-11-17T09:30:00.5Z",
-            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
-            "profile": "full",
-            "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
-            "next_id": {
-              "frame": 4294967296,
-              "layout": 4294967296,
-              "image": 4294967296,
-              "spool": 4294967296,
-              "result": 4294967296
-            },
-            "order": {
-              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
-              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
-              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-            },
-            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
-            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
-          }
-        },
-        "compute.json": {
-          "compare": "json",
-          "size": 1643,
-          "sha256": "2373e74d83ad90caba420b6c7e89d174394639a326d3fb74cada457dafd2e238",
+          "size": 1321,
+          "sha256": "7cd5b7f85a666042f0522a385de0eed9d923410ceaf720e591e8298cae65fb89",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4670,6 +6519,126 @@
                 "frame": 1,
                 "layout": 1,
                 "image": 1,
+                "spools": [1],
+                "name": "Portrait",
+                "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
+                "compute": {
+                  "mode": "photo",
+                  "algorithm": "greedy",
+                  "fill_pattern": "triangulation",
+                  "max_length_m": 500,
+                  "error_threshold_pct": 5,
+                  "start_nail": null,
+                  "line_count": 3000,
+                  "string_diameter_mm": 0.3,
+                  "contrast": 10,
+                  "resolution": "standard",
+                  "engine": "auto",
+                  "strategy": "sequential",
+                  "seed": 42,
+                  "compare_strategies": false
+                }
+              }
+            },
+            "next_string_id": 2
+          }
+        }
+      }
+    },
+    "jobs-hatching-min": {
+      "description": "compute.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), on the fixed nails of layout 1",
+      "remove": [],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 21501,
+          "sha256": "28cfadc6274f9027dfbef47276938cabe1427e255e8fab23c36b883f384a310f",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Living room",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        },
+        "compute.json": {
+          "compare": "json",
+          "size": 1426,
+          "sha256": "364751163bdb139f6fd63511d88c2ee1fe8d6b573c24b73260ae8bd03c7f761d",
+          "json": {
+            "version": 1,
+            "network": {"mode": "local"},
+            "layouts": {
+              "1": {"min_distance_mm": 2.5, "nail_diameter_mm": 2},
+              "2": {"min_distance_mm": 3, "nail_diameter_mm": 2.5}
+            },
+            "images": {
+              "1": {
+                "adjustments": {
+                  "brightness": 10,
+                  "contrast": -5,
+                  "gamma": 1.2,
+                  "blur": 0.5,
+                  "threshold": 128,
+                  "grayscale": true,
+                  "invert": false,
+                  "invert_mode": "auto",
+                  "type": "photograph",
+                  "mode": "gray"
+                },
+                "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true}
+              },
+              "2": {
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "gamma": 1,
+                  "blur": 0,
+                  "threshold": 100,
+                  "grayscale": false,
+                  "invert": true,
+                  "invert_mode": "manual",
+                  "type": "solid_shapes",
+                  "mode": "color"
+                },
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
+                "anchored": {
+                  "placement": "density",
+                  "max_nails": 300,
+                  "seed": "a3f19c07e5b2d468",
+                  "min_distance_mm": 2,
+                  "nail_diameter_mm": 1,
+                  "density": {"method": "blue_noise", "percent": 60}
+                }
+              }
+            },
+            "strings": {
+              "1": {
+                "frame": 1,
+                "layout": 1,
+                "image": 1,
+                "spools": [1],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
                 "compute": {
@@ -4692,29 +6661,19 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 100,
-              "seed": "fedcba9876543210",
-              "edge": {"detector": "sobel", "low_threshold": 0, "high_threshold": 0, "black_white_threshold": 0}
-            }
+            "next_string_id": 2
           }
         }
       }
     },
     "jobs-hatching-max": {
-      "description": "compute.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one iteration), outline placement",
+      "description": "compute.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one iteration), on the fixed nails of layout 1",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "98325f8738e548b2eb485a4103275162157314649a1d1594f447a1d5d3eac315",
+          "size": 21501,
+          "sha256": "174944280211585fca16de52db1b3b9a010283a91850f323e07ec7a673625311",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4725,7 +6684,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -4738,7 +6697,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -4746,8 +6705,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1548,
-          "sha256": "4cd90123a4434eda52fc7da8c5f23663809e6262943713587459ef798acfd1d4",
+          "size": 1429,
+          "sha256": "4c0ddaeb05ca985b83643c9f9b535c8a8e761071d1c1756ecf64d1256f4fe6e5",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4800,6 +6759,7 @@
                 "frame": 1,
                 "layout": 1,
                 "image": 1,
+                "spools": [1],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
                 "compute": {
@@ -4822,27 +6782,19 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "placement": "outline",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468"
-            }
+            "next_string_id": 2
           }
         }
       }
     },
     "jobs-polygon-squares": {
-      "description": "compute.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, outline placement",
+      "description": "compute.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, on the fixed nails of layout 1",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "09299e9e685036aeb8148d774273f63ed91045a843f560ff47d5a5237f0ea265",
+          "size": 21501,
+          "sha256": "f831d1ae6c9984dfd4cb7ad20e040e515f05718bfa445297e14d0fe39ad97108",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4853,7 +6805,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -4866,7 +6818,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -4874,8 +6826,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1589,
-          "sha256": "8231b792add18e2b2174f84e6855de706f1cd405e849978c69a51acefa892810",
+          "size": 1459,
+          "sha256": "9a4a24dc9ab6959dcda2d7d5282e6689ed686e96b25d3ffee2ac13520efa2836",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4928,6 +6880,7 @@
                 "frame": 1,
                 "layout": 1,
                 "image": 1,
+                "spools": [1],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
                 "compute": {
@@ -4950,28 +6903,19 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "outline",
-              "computed_name": "Computed nails",
-              "count": 1000,
-              "seed": "a3f19c07e5b2d468"
-            }
+            "next_string_id": 2
           }
         }
       }
     },
     "jobs-polygon-diamonds": {
-      "description": "compute.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, 10000 iterations), density placement",
+      "description": "compute.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, 10000 iterations), on the fixed nails of layout 1",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "6f77f6ba43c87fb927c86a509fe24a085672a6d94592fc9787c267bfde69dd97",
+          "size": 21501,
+          "sha256": "f37e15cb7ecd97da788737788980a6d2e51ad5c9adada7572ab4c3bffa4d1104",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4982,7 +6926,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -4995,7 +6939,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5003,8 +6947,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1650,
-          "sha256": "2580805d1fc2805504d798e897f48d8e4466cdcc5704a82eee9a8dcbeb801aed",
+          "size": 1461,
+          "sha256": "a8710008f41f529bb16158132142adcdb1a9bb1075becdb8f6c967cc5d2fc141",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5057,6 +7001,7 @@
                 "frame": 1,
                 "layout": 1,
                 "image": 1,
+                "spools": [1],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
                 "compute": {
@@ -5079,29 +7024,19 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "density",
-              "computed_name": "Computed nails",
-              "count": 2000,
-              "seed": "0f0f0f0f0f0f0f0f",
-              "density": {"method": "poisson_disk_sampling", "percent": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
     },
     "jobs-polygon-honeycomb": {
-      "description": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
+      "description": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, on the fixed nails of layout 1",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "055d8b341f8e85d83cb2b7c4e435f05359ef8d045cac919ba573b95bf9f2928d",
+          "size": 21501,
+          "sha256": "b33e41f2bd0b51757b4dac09d3c9664b7f26c7b671cca4107acd5340962b3e3d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5112,7 +7047,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -5125,7 +7060,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5133,8 +7068,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1610,
-          "sha256": "b6c0254486fc8b550f5395b3276ee06325a366a65121d7e6ff4217b3836ceaa1",
+          "size": 1387,
+          "sha256": "7aaec3ec56e4991fa6c3dc982a12fc312698ced0f0269d966887a8fa0849b3cf",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5187,6 +7122,7 @@
                 "frame": 1,
                 "layout": 1,
                 "image": 1,
+                "spools": [1],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
                 "compute": {
@@ -5208,29 +7144,19 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 255, "high_threshold": 255, "black_white_threshold": 255}
-            }
+            "next_string_id": 2
           }
         }
       }
     },
     "jobs-edge-no-threshold": {
-      "description": "compute.json: edge placement with black_white_threshold left out (an older file, Otsu default)",
+      "description": "compute.json: image 2 with anchored canny edges and black_white_threshold left out (an older file, Otsu default), taken by a String whose support has no layouts",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "8959d4ed8361cc3b73cd9e11a710b78078f9ea4f6426161d8cc280d937220089",
+          "size": 21501,
+          "sha256": "2a50ca61bf458a216b63fc1c1725d73fac3e76cf8a87a4a4b0deae0eaf3a3602",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5241,7 +7167,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -5254,7 +7180,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5262,8 +7188,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1643,
-          "sha256": "62bb11a093489dcbf4f01b852b949869fcab3e6cc3f4c25d2a6e98e3be7cbe67",
+          "size": 1443,
+          "sha256": "d344c59ac68831d7fbfecaef441605731ed61b314851c807dc84f83335a504ce",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5302,20 +7228,19 @@
                 },
                 "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
                 "anchored": {
-                  "placement": "density",
+                  "placement": "edge",
                   "max_nails": 300,
                   "seed": "a3f19c07e5b2d468",
                   "min_distance_mm": 2,
                   "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
+                  "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
                 }
               }
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -5339,17 +7264,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -5360,8 +7275,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "e41fafe94aa96833f7e70014095897f906a852e6390623762688c1f989350db1",
+          "size": 21501,
+          "sha256": "3cea02c59c826ff4cd47275d01b73ca7093030c9cd05328ea290bd7ab7a645ec",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5372,7 +7287,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -5385,7 +7300,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5393,8 +7308,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1561,
-          "sha256": "d2ddfb64b6f7f07ae84fb79a033bdfa8b026e2d3d84ce38621b3396b2419a1fa",
+          "size": 1326,
+          "sha256": "e8f64c7159c375b2b298d63bc3d325e89125485107b601cc451e5caf54e2ea16",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5467,17 +7382,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -5488,8 +7393,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "2e9ae872ff77d823585998057cffaeb9478db6add152769ccc640d7ac7a4977b",
+          "size": 21501,
+          "sha256": "4e3e5f57c36bafc52aeaba9690a38e084c15c15b593d9dbc85d844362be4a48c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5500,7 +7405,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -5513,7 +7418,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5521,8 +7426,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1678,
-          "sha256": "bb063df893e8361ea1be604fee5394ff2ce218995e143f5ec7a3f33d5f61302e",
+          "size": 1432,
+          "sha256": "79f7330011963c694f85c3a273c49c2f90dcdeb7bb6e3a8ab6d5cd96264c6646",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5572,9 +7477,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -5598,17 +7502,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -5619,8 +7513,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "2c6eb52907deb3690385de4a1b0fa3c8c3b265aa5434c0808671d3d86b089237",
+          "size": 21501,
+          "sha256": "afb37490ff415fa1f1454afbf0f024530e1369a4c3d19c4ecec0bd86f96961d0",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5631,7 +7525,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -5644,7 +7538,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5652,8 +7546,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1683,
-          "sha256": "86ca7dda265b888a257fc9d6182062f3fd6f79ee43f8781894fd5686a9440406",
+          "size": 1437,
+          "sha256": "c018e5f03bd47419aa218784b144630c28c11a69d2e5902ea9ba6142cdc001ff",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5703,9 +7597,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -5729,17 +7622,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -5750,8 +7633,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "ed5ebb63dba6aa3999f5819dc1013d4ec10eb7751eff06bc06c2558a5add1ba8",
+          "size": 21501,
+          "sha256": "f0822778f5666ee4149e8f59f5a59be5415d029b38b523be42abef16f74bf9ef",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5762,7 +7645,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -5775,7 +7658,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5783,8 +7666,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1713,
-          "sha256": "75a3a5ba07cf67ac8892fddf1c03c23eb419f93061dfcf4e149d7f60d8421b52",
+          "size": 1467,
+          "sha256": "ddfebbcd0f9407b3345d778d766bf5aa35f2dcf4cf49aaddf5c1a5f89ba82a8e",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5834,9 +7717,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -5860,17 +7742,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -5881,8 +7753,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "8a82ad526925aced31bb64846f75c74d58e497d7eb6176f3c4c036fa2a59d18c",
+          "size": 21501,
+          "sha256": "4a15e3ed2dc50c5f0b5ecd971cbeb8b730ad04bf62889e3e5bbdf9d6d772456a",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5893,7 +7765,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -5906,7 +7778,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -5914,8 +7786,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1691,
-          "sha256": "fe95231ce6602e75c063fe3d4302b01df79047dcc14075e5adbc6958d89fea80",
+          "size": 1445,
+          "sha256": "8aa11743e00177edd638169a4c38affa30b59a02ce2b3dd0b72f8749cd70e25e",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -5965,9 +7837,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -5991,17 +7862,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -6012,8 +7873,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "2bb870e0379175ae8a1a709b186d100cb64d6d9983d4c2693a7a88bb75fd0a59",
+          "size": 21501,
+          "sha256": "fca21a741310112da7b6ca2a767629d1110c2068060828f4fd4d29be389620c5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6024,7 +7885,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -6037,7 +7898,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -6045,8 +7906,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1717,
-          "sha256": "05d652d73be16f201a9241b6d9d3a407a4b0b68550c04dbbf26e824c8e567340",
+          "size": 1471,
+          "sha256": "d5cc54d4284ace06c73d7ff87b1154cf080d03499b38b88f5995bfac1ab16fa0",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6096,9 +7957,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -6122,17 +7982,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -6143,8 +7993,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "c8f3df0fa300bc026c5f92a8a1d2b2526ee17eefca0e845122425fbf8d383487",
+          "size": 21501,
+          "sha256": "edfab1e3c4ad1cfa7e862864d2ce249c3143009875abd5528f59c8af0827bbec",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6155,7 +8005,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -6168,7 +8018,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -6176,8 +8026,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1676,
-          "sha256": "5afb7f7c1065d4312755ae6a736623bbbda50945917e8245e479629e2e141b1b",
+          "size": 1430,
+          "sha256": "d0ecca46f64b69f1ce047d1f116ee22e6d98d070e4e21d0e8c94413d0ac05d48",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6227,9 +8077,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -6253,17 +8102,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -6274,8 +8113,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "f8d6367f57eda0d56126ebcc67ebe57d4f5dabf211db5090878e6ee2b080683d",
+          "size": 21501,
+          "sha256": "d9286106f45d5a1246bd5e14db39733bb8f62cd7c36252ffd29a5af3a27639ba",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6286,7 +8125,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -6299,7 +8138,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -6307,8 +8146,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1686,
-          "sha256": "76da6baa7eccfb6f141316673495da2744896ca4f5e8b5a3d4041a86524085f9",
+          "size": 1440,
+          "sha256": "a9fb62bdee4ab95a45e042c1c8a22a1cfbb246ace678a8f53e38c26fbcc06f6c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6358,9 +8197,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -6384,17 +8222,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -6405,8 +8233,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15194,
-          "sha256": "399d215c033b413f1c5b63f24acd4dc410b5757c27570c4cbc18ebea2daa0a18",
+          "size": 21501,
+          "sha256": "023f3b4a2ea3d3a320af53aef29ea9cb6649edb588dd993225a816e766198fc3",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6417,7 +8245,7 @@
             "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
             "profile": "full",
             "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 23},
             "next_id": {
               "frame": 4294967296,
               "layout": 4294967296,
@@ -6430,7 +8258,7 @@
               "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
               "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
@@ -6438,8 +8266,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1693,
-          "sha256": "d673eab8dcbff2fdf0a9725876199ea424e2474c897741327d49d173550a2099",
+          "size": 1447,
+          "sha256": "0f20f146c9ee62ee092126f510e543bb37adf9fa6d13a390b0527821ad0fd873",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6489,9 +8317,8 @@
             },
             "strings": {
               "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
+                "frame": 7,
+                "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
                 "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
@@ -6515,279 +8342,7 @@
                 }
               }
             },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "edge",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-            }
-          }
-        }
-      }
-    },
-    "matrix-density": {
-      "description": "compute.json of the matrix with the density placement and its density object instead of edge (ADR 0025 decision 6): the project the density field is rewritten in",
-      "remove": [],
-      "replace": {
-        "manifest.json": {
-          "compare": "json",
-          "size": 15194,
-          "sha256": "c6b7bbda7fd3dabcfb586393c0665ccd861bde772d0817141e45a68f90735862",
-          "json": {
-            "format": {"name": "loomora", "major": 1, "minor": 0},
-            "min_reader": "1.0",
-            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-            "title": "Living room",
-            "created_at": "2026-11-17T09:00:00Z",
-            "modified_at": "2026-11-17T09:30:00.5Z",
-            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
-            "profile": "full",
-            "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
-            "next_id": {
-              "frame": 4294967296,
-              "layout": 4294967296,
-              "image": 4294967296,
-              "spool": 4294967296,
-              "result": 4294967296
-            },
-            "order": {
-              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
-              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
-              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-            },
-            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
-            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
-          }
-        },
-        "compute.json": {
-          "compare": "json",
-          "size": 1625,
-          "sha256": "5955c61184cd0a0604aa1740c29652f1bdf4e09ffd0b68d54e63897e61bb124a",
-          "json": {
-            "version": 1,
-            "network": {"mode": "local"},
-            "layouts": {
-              "1": {"min_distance_mm": 2.5, "nail_diameter_mm": 2},
-              "2": {"min_distance_mm": 3, "nail_diameter_mm": 2.5}
-            },
-            "images": {
-              "1": {
-                "adjustments": {
-                  "brightness": 10,
-                  "contrast": -5,
-                  "gamma": 1.2,
-                  "blur": 0.5,
-                  "threshold": 128,
-                  "grayscale": true,
-                  "invert": false,
-                  "invert_mode": "auto",
-                  "type": "photograph",
-                  "mode": "gray"
-                },
-                "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true}
-              },
-              "2": {
-                "adjustments": {
-                  "brightness": 0,
-                  "contrast": 0,
-                  "gamma": 1,
-                  "blur": 0,
-                  "threshold": 100,
-                  "grayscale": false,
-                  "invert": true,
-                  "invert_mode": "manual",
-                  "type": "solid_shapes",
-                  "mode": "color"
-                },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
-              }
-            },
-            "strings": {
-              "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
-                "spools": [1, 2],
-                "name": "Portrait",
-                "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
-                "compute": {
-                  "mode": "photo",
-                  "algorithm": "least_squares",
-                  "fill_pattern": "hatching",
-                  "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
-                  "max_length_m": 500,
-                  "error_threshold_pct": 5,
-                  "start_nail": null,
-                  "line_count": 3000,
-                  "string_diameter_mm": 0.3,
-                  "contrast": 10,
-                  "resolution": "high_quality",
-                  "engine": "auto",
-                  "strategy": "sequential",
-                  "seed": 42,
-                  "compare_strategies": false
-                }
-              }
-            },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "density",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "density": {"method": "blue_noise", "percent": 60}
-            }
-          }
-        }
-      }
-    },
-    "matrix-mesh": {
-      "description": "compute.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 decision 6): the project the mesh field is rewritten in",
-      "remove": [],
-      "replace": {
-        "manifest.json": {
-          "compare": "json",
-          "size": 15194,
-          "sha256": "fb6a731aff17401643e11667f9e97db61a013239fb775aa873f9573d7ba7db95",
-          "json": {
-            "format": {"name": "loomora", "major": 1, "minor": 0},
-            "min_reader": "1.0",
-            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-            "title": "Living room",
-            "created_at": "2026-11-17T09:00:00Z",
-            "modified_at": "2026-11-17T09:30:00.5Z",
-            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
-            "profile": "full",
-            "editable": true,
-            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
-            "next_id": {
-              "frame": 4294967296,
-              "layout": 4294967296,
-              "image": 4294967296,
-              "spool": 4294967296,
-              "result": 4294967296
-            },
-            "order": {
-              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
-              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
-              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
-              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-            },
-            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
-            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
-          }
-        },
-        "compute.json": {
-          "compare": "json",
-          "size": 1630,
-          "sha256": "0b2cac57395214b7e9907d66a51139c31035a13dccffbf845549a4e60b2fbb90",
-          "json": {
-            "version": 1,
-            "network": {"mode": "local"},
-            "layouts": {
-              "1": {"min_distance_mm": 2.5, "nail_diameter_mm": 2},
-              "2": {"min_distance_mm": 3, "nail_diameter_mm": 2.5}
-            },
-            "images": {
-              "1": {
-                "adjustments": {
-                  "brightness": 10,
-                  "contrast": -5,
-                  "gamma": 1.2,
-                  "blur": 0.5,
-                  "threshold": 128,
-                  "grayscale": true,
-                  "invert": false,
-                  "invert_mode": "auto",
-                  "type": "photograph",
-                  "mode": "gray"
-                },
-                "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true}
-              },
-              "2": {
-                "adjustments": {
-                  "brightness": 0,
-                  "contrast": 0,
-                  "gamma": 1,
-                  "blur": 0,
-                  "threshold": 100,
-                  "grayscale": false,
-                  "invert": true,
-                  "invert_mode": "manual",
-                  "type": "solid_shapes",
-                  "mode": "color"
-                },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
-              }
-            },
-            "strings": {
-              "1": {
-                "frame": 1,
-                "layout": 1,
-                "image": 1,
-                "spools": [1, 2],
-                "name": "Portrait",
-                "placement": {"zoom": 100, "pan": {"x": 0, "y": 0}, "crop": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8}},
-                "compute": {
-                  "mode": "photo",
-                  "algorithm": "least_squares",
-                  "fill_pattern": "hatching",
-                  "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
-                  "max_length_m": 500,
-                  "error_threshold_pct": 5,
-                  "start_nail": null,
-                  "line_count": 3000,
-                  "string_diameter_mm": 0.3,
-                  "contrast": 10,
-                  "resolution": "high_quality",
-                  "engine": "auto",
-                  "strategy": "sequential",
-                  "seed": 42,
-                  "compare_strategies": false
-                }
-              }
-            },
-            "next_string_id": 2,
-            "compute_nails": {
-              "frame": 1,
-              "layout": 1,
-              "image": 1,
-              "placement": "mesh",
-              "computed_name": "Computed nails",
-              "count": 200,
-              "seed": "a3f19c07e5b2d468",
-              "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 10}
-            }
+            "next_string_id": 2
           }
         }
       }
@@ -6870,17 +8425,7 @@
             }
           }
         },
-        "next_string_id": 2,
-        "compute_nails": {
-          "frame": 1,
-          "layout": 1,
-          "image": 1,
-          "placement": "edge",
-          "computed_name": "Computed nails",
-          "count": 200,
-          "seed": "a3f19c07e5b2d468",
-          "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-        }
+        "next_string_id": 2
       }
     }
   }

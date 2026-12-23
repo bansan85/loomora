@@ -558,7 +558,7 @@ std::string string_object(const path_reference::Ids &ids, const std::string &nam
            "\"spools\":[" +
            path_reference::uint_text(ids.spool) +
            "],"
-           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
+           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"line_count\":" +
            path_reference::uint_text(line_count) +
            ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
            "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":"
@@ -1146,9 +1146,11 @@ TEST_CASE("vector request: the solid-shapes type is read from the image of the S
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
     std::string vector_string = string_object(ids, "Test", 10);
+    const std::string none = "\"fill_pattern\":\"none\"";
+    vector_string.replace(vector_string.find(none), none.size(), "\"fill_pattern\":\"hatching\"");
     const std::string photo = "\"mode\":\"photo\"";
     vector_string.replace(vector_string.find(photo), photo.size(),
-                          "\"mode\":\"vector\",\"fill_pattern\":\"hatching\"");
+                          "\"mode\":\"vector\"");
     std::string compute = compute_with(ids, {vector_string});
     const std::string photograph = "\"type\":\"photograph\"";
     SECTION("a photograph is refused with not_solid_shapes") {

@@ -38,29 +38,30 @@ struct Placement {
     std::vector<std::pair<std::uint64_t, std::uint64_t>> calls; // (done, total) of each callback
 };
 
-// A black disk of 30 % of the side on white, RGBA8, top row first: its edge gives the Edge
-// placement its nails.
 std::vector<std::uint8_t> disk_rgba() {
-    std::vector<std::uint8_t> px(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 255);
+    return path_reference::disk_rgba(kTargetSide);
+}
+
+// A flat grey RGBA8 target: it has no edge, so the Edge placement finds no nail.
+std::vector<std::uint8_t> flat_rgba() {
+    return std::vector<std::uint8_t>(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 128);
+}
+
+// A solid black disk of radius 30 % of the side, centred, on a transparent background: every pixel
+// outside the disk is RGBA8 (0, 0, 0, 0), so the border of the image is transparent and its centre is
+// solid black.
+std::vector<std::uint8_t> transparent_border_rgba() {
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 0);
     const double half = kTargetSide / 2.0;
     const double radius = 0.3 * kTargetSide;
     for (std::uint32_t y = 0; y < kTargetSide; ++y)
         for (std::uint32_t x = 0; x < kTargetSide; ++x) {
             const double dx = x + 0.5 - half;
             const double dy = y + 0.5 - half;
-            if (dx * dx + dy * dy < radius * radius) {
-                const std::size_t i = (static_cast<std::size_t>(y) * kTargetSide + x) * 4u;
-                px[i] = 0;
-                px[i + 1] = 0;
-                px[i + 2] = 0;
-            }
+            if (dx * dx + dy * dy < radius * radius)
+                px[(static_cast<std::size_t>(y) * kTargetSide + x) * 4u + 3u] = 255;
         }
     return px;
-}
-
-// A flat grey RGBA8 target: it has no edge, so the Edge placement finds no nail.
-std::vector<std::uint8_t> flat_rgba() {
-    return std::vector<std::uint8_t>(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 128);
 }
 
 // Adds the items of an anchored String: a 500 mm support with no layout (the exclusive rule, spec
@@ -94,7 +95,8 @@ std::string anchored_compute(const path_reference::Ids &ids, unsigned max_nails,
            "\"spools\":[" +
            path_reference::uint_text(ids.spool) +
            "],"
-           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":10,\"max_"
+           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+           "\"line_count\":10,\"max_"
            "length_m\":300,"
            "\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":"
            "\"standard\","
@@ -134,20 +136,33 @@ std::string motif_compute(const path_reference::Ids &ids, unsigned max_nails,
         "\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}}");
 }
 
-// Builds the anchored project, with the Edge fill or with the motif fill when `motif` is true,
-// saves it to `path` and opens it read-only into *project. *ids holds its items.
-bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_distance_mm,
-                   path_reference::Ids *ids, loomora_project **project, bool motif = false) {
+// anchored_compute with the density fill: the Edge object becomes a blue-noise density at 20 %.
+std::string density_compute(const path_reference::Ids &ids, unsigned max_nails,
+                            unsigned min_distance_mm) {
+    const std::string text = anchored_compute(ids, max_nails, min_distance_mm);
+    const std::string placed =
+        replace_text(text, "\"placement\":\"edge\"", "\"placement\":\"density\"");
+    return replace_text(
+        placed, "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}",
+        "\"density\":{\"method\":\"blue_noise\",\"percent\":20}");
+}
+
+// The compute text of an anchored project, built from its items (anchored_compute or one of its fills).
+using ComputeText = std::string (*)(const path_reference::Ids &, unsigned, unsigned);
+
+// Builds the anchored project with the compute text `compute`, saves it to `path` and opens it read-only into
+// *project. *ids holds its items.
+bool open_anchored_with(const std::string &path, ComputeText compute, unsigned max_nails,
+                        unsigned min_distance_mm, path_reference::Ids *ids,
+                        loomora_project **project) {
     *project = nullptr;
     loomora_editor *editor = nullptr;
     if (loomora_editor_create(path_reference::project_random(), kName, path_reference::kCreatedAt,
                               &editor) != 0)
         return false;
     const bool added = add_anchored_items(editor, ids) == 0;
-    const bool built =
-        added && path_reference::set_compute_text(
-                     editor, motif ? motif_compute(*ids, max_nails, min_distance_mm)
-                                   : anchored_compute(*ids, max_nails, min_distance_mm)) == 0;
+    const bool built = added && path_reference::set_compute_text(
+                                    editor, compute(*ids, max_nails, min_distance_mm)) == 0;
     const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;
     loomora_editor_close(editor);
     if (!saved)
@@ -156,6 +171,14 @@ bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_dis
     const int32_t rc = loomora_project_open_path(path.c_str(), nullptr, nullptr, project, &report);
     loomora_report_free(report);
     return rc == 0 && *project != nullptr;
+}
+
+// Builds the anchored project, with the Edge fill or with the motif fill when `motif` is true, saves it to `path`
+// and opens it read-only into *project. *ids holds its items.
+bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_distance_mm,
+                   path_reference::Ids *ids, loomora_project **project, bool motif = false) {
+    return open_anchored_with(path, motif ? motif_compute : anchored_compute, max_nails, min_distance_mm, ids,
+                              project);
 }
 
 // Creates a job of the String 1 on `target`, a square of kTargetSide pixels, with 1 GiB available.
@@ -488,12 +511,66 @@ TEST_CASE("anchored String: the result holds the String with its anchored rules 
     loomora_project_close(project);
 }
 
+TEST_CASE("anchored String: a transparent border counts as white, no nail on the border",
+          "[anchored]") {
+    fstest::ScratchDir dir("anchored-transparent");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("transparent.loomora"), 120, 2, &ids, &project));
+    const std::vector<std::uint8_t> target = transparent_border_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    // The image covers the frame: its border is the square of kOutlineRadiusMm around the centre.
+    // Over white the black disk is the only edge, so no nail lands on the transparent border.
+    const std::vector<Nail> nails = result_nails(job);
+    REQUIRE(nails.size() >= 2u);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(kOutlineRadiusMm - std::max(std::fabs(nails[i].x), std::fabs(nails[i].y)) > 1.0);
+    }
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("anchored String: a density fill places no nail on a transparent border and draws lines",
+          "[anchored]") {
+    // The disk of transparent_border_rgba covers 0.3 of the frame side, so its radius is 150 mm. The border is
+    // the uncovered part of the target: it gives no nail (spec 007, data-model geometry.crop), so every nail lies
+    // on the disk and the job draws lines from it.
+    fstest::ScratchDir dir("anchored-density-transparent");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("density.loomora"), density_compute, 50, 2, &ids, &project));
+    const std::vector<std::uint8_t> target = transparent_border_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+    CHECK(progress_of(job).lines > 0u);
+
+    const double disk_radius_mm = 0.3 * 2.0 * kOutlineRadiusMm;
+    const std::vector<Nail> nails = result_nails(job);
+    REQUIRE(nails.size() >= 2u);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(std::hypot(nails[i].x, nails[i].y) <= disk_radius_mm + 1.0);
+    }
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
 TEST_CASE("anchored String: a motif fill of solid shapes places nails inside the frame",
           "[anchored]") {
     fstest::ScratchDir dir("anchored-motif");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored(dir.file("motif.loomora"), 2000, 2, &ids, &project, true));
+    // 200 nails: the pair table of the job (Job::estimate_bytes) must fit the 1 GiB budget of the test.
+    REQUIRE(open_anchored(dir.file("motif.loomora"), 200, 2, &ids, &project, true));
     const std::vector<std::uint8_t> target = disk_rgba();
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, target, &job) == 0);
@@ -509,6 +586,162 @@ TEST_CASE("anchored String: a motif fill of solid shapes places nails inside the
         CHECK(std::hypot(nails[i].x, nails[i].y) <= kOutlineRadiusMm + 1e-6);
         CHECK_FALSE(in_exclusion(nails[i]));
     }
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("anchored String: max_nails of 100000 fits the budget and places nails", "[anchored]") {
+    // The cap of the contract is 100,000 nails. Validate and create check the memory of the frame and the
+    // canvas only, and the run charges its tables and heaps against the budget as it places lines, so the
+    // cap alone must not refuse the job. The disk edge is about 942 mm long, so at most about 470 nails fit
+    // at 2 mm between centres, far below the cap.
+    fstest::ScratchDir dir("anchored-cap-max");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("cap-max.loomora"), 100000, 2, &ids, &project));
+    const std::string request = "{\"string\":1}";
+    char message[256];
+    message[0] = '\0';
+    CHECK(loomora_path_validate(project, request.c_str(), kAvailableBytes, message, sizeof message) == 0);
+    const std::vector<std::uint8_t> target = disk_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    // A run needs at least 2 anchored nails (place_anchored), and the placement never exceeds the cap.
+    const std::vector<Nail> nails = result_nails(job);
+    CHECK(nails.size() >= 2u);
+    CHECK(nails.size() <= 100000u);
+    CHECK(loomora_path_job_nail_count(job) == static_cast<int64_t>(nails.size()));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE(
+    "anchored String: a cap of 100,000 nails at 60 mm fits the budget and places at most the bound",
+    "[anchored]") {
+    // The frame is a 500 mm square (frame_json): at 60 mm between centres at most 98 nails fit, which
+    // is the bound of Job::placeable_nails (97.85 rounded up). The placement stops at that bound, so
+    // the run holds at most 98 nails, whatever the cap.
+    fstest::ScratchDir dir("anchored-cap-sparse");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("cap-sparse.loomora"), 100000, 60, &ids, &project));
+    const std::string request = "{\"string\":1}";
+    char message[256];
+    message[0] = '\0';
+    CHECK(loomora_path_validate(project, request.c_str(), kAvailableBytes, message,
+                                sizeof message) == 0);
+    const std::vector<std::uint8_t> target = disk_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    const std::vector<Nail> nails = result_nails(job);
+    CHECK(nails.size() >= 2u);
+    CHECK(nails.size() <= 98u);
+    CHECK(loomora_path_job_nail_count(job) == static_cast<int64_t>(nails.size()));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+namespace {
+
+// The least available_bytes that loomora_path_validate accepts for `request`, by bisection. `high` must be
+// accepted. Validate accepts a larger budget whenever it accepts a smaller one, so the search is exact.
+uint64_t least_accepted_budget(const loomora_project *project, const std::string &request, uint64_t high) {
+    char msg[256];
+    msg[0] = '\0';
+    REQUIRE(loomora_path_validate(project, request.c_str(), high, msg, sizeof msg) == 0);
+    uint64_t refused = 0; // no canvas fits 0 bytes
+    while (high - refused > 1) {
+        const uint64_t middle = refused + (high - refused) / 2;
+        if (loomora_path_validate(project, request.c_str(), middle, msg, sizeof msg) == 0)
+            high = middle;
+        else
+            refused = middle;
+    }
+    return high;
+}
+
+// Creates the job of the String 1 on `available` bytes and advances it to its end. Returns 0 when the run ends,
+// else the code that advance returned, which must be LOOMORA_ERR_NO_MEMORY. The job is left in *job.
+int32_t run_on_budget(const loomora_project *project, const std::vector<std::uint8_t> &target, uint64_t available,
+                      loomora_path_job **job) {
+    const std::string request = "{\"string\":1}";
+    REQUIRE(loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide, available,
+                                    job) == 0);
+    for (int i = 0; i < 100000 && progress_of(*job).phase < 2u; ++i) {
+        const int32_t rc = loomora_path_job_advance(*job, 100000, nullptr, nullptr);
+        if (rc != 0) {
+            REQUIRE(rc == LOOMORA_ERR_NO_MEMORY);
+            return rc;
+        }
+    }
+    return 0;
+}
+
+// True when the run ends on `available` bytes.
+bool run_ends_on(const loomora_project *project, const std::vector<std::uint8_t> &target, uint64_t available) {
+    loomora_path_job *job = nullptr;
+    const bool ends = run_on_budget(project, target, available, &job) == 0;
+    loomora_path_job_free(job);
+    return ends;
+}
+
+} // namespace
+
+TEST_CASE("anchored String: a budget that holds the canvas but not the run's heaps stops the job with no line",
+          "[anchored]") {
+    fstest::ScratchDir dir("anchored-budget");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("budget.loomora"), 120, 2, &ids, &project));
+    const std::string request = "{\"string\":1}";
+    const std::vector<std::uint8_t> target = disk_rgba();
+    const uint64_t one_mib = 1024ull * 1024ull;
+
+    // The least budget that validate and create accept holds the canvas of the lowest level only. The run
+    // needs more than that: its table and its candidate heaps are charged on top of the canvas.
+    const uint64_t least = least_accepted_budget(project, request, kAvailableBytes);
+    REQUIRE(least < kAvailableBytes);
+    CHECK_FALSE(run_ends_on(project, target, least));
+    REQUIRE(run_ends_on(project, target, least + one_mib));
+
+    // The least budget the run ends on, between the two above: bisection on the budget, with the run's
+    // charges growing with the budget only through the admissible heaps and the table.
+    uint64_t refused = least;
+    uint64_t accepted = least + one_mib;
+    while (accepted - refused > 1) {
+        const uint64_t middle = refused + (accepted - refused) / 2;
+        if (run_ends_on(project, target, middle))
+            accepted = middle;
+        else
+            refused = middle;
+    }
+
+    // One byte less than the least budget that ends the run: create accepts it, and advance stops at the
+    // step that does not fit, before any line is drawn.
+    loomora_path_job *job = nullptr;
+    REQUIRE(run_on_budget(project, target, accepted - 1, &job) == LOOMORA_ERR_NO_MEMORY);
+    const loomora_path_progress p = progress_of(job);
+    CHECK(p.phase == 3u);
+    CHECK(p.stop_reason == 0u);
+    CHECK(p.lines == 0u);
+    CHECK(p.level == 2u);
+    CHECK(loomora_path_job_step_count(job) == 0);
+
+    // The refusal names the step: the candidate heap of a nail, which the job reports through the result.
+    char message[512];
+    message[0] = '\0';
+    CHECK(loomora_path_job_result_json(job, kName, kCreated, nullptr, 0, message, sizeof message) ==
+          LOOMORA_ERR_INVALID_ITEM);
+    CHECK(std::string(message).find("candidate heap") != std::string::npos);
 
     loomora_path_job_free(job);
     loomora_project_close(project);

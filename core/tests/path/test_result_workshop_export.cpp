@@ -213,7 +213,7 @@ TEST_CASE("workshop and machine export of an anchored result read its stored nai
     REQUIRE(fx::set_compute_text(editor,
                                  multi_project::compute_text(
                                      multi_project::string_member(1, "Anchored", ids.frame, 0,
-                                                                  ids.image, ids.spool, kLineCount),
+                                                                  ids.image, ids.spool, kLineCount, 0),
                                      2, multi_project::anchored_image_member(ids.image))) == 0);
     REQUIRE(fx::save_project(editor, reference_path.c_str()) == 0);
     loomora_project *reference = nullptr;
@@ -222,12 +222,21 @@ TEST_CASE("workshop and machine export of an anchored result read its stored nai
                                       &report) == 0);
     loomora_report_free(report);
 
-    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    // A disk gives the Edge placement its nails (a gradient has no edge).
+    const std::vector<std::uint8_t> target = fx::disk_rgba(kTargetSide);
     loomora_path_job *job = nullptr;
     REQUIRE(loomora_path_job_create(reference, "{\"string\":1}", &target[0], kTargetSide,
                                     kTargetSide, kAvailableBytes, &job) == 0);
     loomora_project_close(reference);
-    REQUIRE(loomora_path_job_advance(job, 100000, keep_going, nullptr) == 0);
+    // The anchored placement takes advance calls of its own: run until the job is in phase 2 (as run_to_end does).
+    for (int i = 0; i < 100000; ++i) {
+        loomora_path_progress progress;
+        std::memset(&progress, 0, sizeof progress);
+        REQUIRE(loomora_path_job_progress(job, &progress) == 0);
+        if (progress.phase >= 2u)
+            break;
+        REQUIRE(loomora_path_job_advance(job, 100000, keep_going, nullptr) == 0);
+    }
     const int64_t placed = loomora_path_job_nail_count(job);
     REQUIRE(placed >= 2);
 

@@ -42,6 +42,7 @@ public sealed partial class SupportsPage
     private const string ShapeCsv = "free";
     private const string CsvLabel = "CSV coordinates";
     private const string CsvReason = "Reading a CSV file is not available in this version.";
+    private const string StoredSetReason = "This set is stored, so it is read only.";
     private const string NewSetLabel = "New fixed nail set";
     private const string NewSetName = "Fixed nail set";
     private const string NameMissing = "The name is missing.";
@@ -85,6 +86,7 @@ public sealed partial class SupportsPage
     // number of nails, and the stage of the tab.
     private void InitFixedNails()
     {
+        FixedAreaShape.SetIdPrefix("supports.fixed-area-");
         foreach (string token in NailingAreaKeys)
             FixedAreaBox.Items.Add(ShapeEntryOf(token));
         foreach (string fill in FixedFills)
@@ -265,16 +267,17 @@ public sealed partial class SupportsPage
         bool editable = FixedSetIsEditable(_setId, Session.IsReadOnly) && !_working;
         bool light = Session.IsReadOnly;
         string? problem = stored ? null : GenerateProblem();
+        string offReason = FieldsOffReason(stored) ?? string.Empty;
         FixedNameBox.IsEnabled = !light && !_working;
-        FixedAreaBox.IsEnabled = editable;
-        FixedAreaShape.IsEnabled = editable;
-        FixedOffsetXBox.IsEnabled = editable;
-        FixedOffsetYBox.IsEnabled = editable;
-        FixedFillBox.IsEnabled = editable;
-        FixedGridSpacingBox.IsEnabled = editable;
-        FixedCountBox.IsEnabled = editable;
-        FixedDiameterBox.IsEnabled = editable;
-        FixedMinDistanceBox.IsEnabled = editable;
+        SetFieldEnabled(FixedAreaBox, editable, offReason);
+        SetFieldEnabled(FixedAreaShape, editable, offReason);
+        SetFieldEnabled(FixedOffsetXBox, editable, offReason);
+        SetFieldEnabled(FixedOffsetYBox, editable, offReason);
+        SetFieldEnabled(FixedFillBox, editable, offReason);
+        SetFieldEnabled(FixedGridSpacingBox, editable, offReason);
+        SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
+        SetFieldEnabled(FixedDiameterBox, editable, offReason);
+        SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
         FixedNewPanel.Visibility = Show(!stored);
         FixedStoredPanel.Visibility = Show(stored);
         bool canGenerate = !stored && problem == null && _editing != null;
@@ -283,6 +286,18 @@ public sealed partial class SupportsPage
         FixedGenerateReason.Text = problem ?? string.Empty;
         FixedRenameButton.IsEnabled = stored && !light && !_working && !string.IsNullOrWhiteSpace(FixedNameBox.Text);
         FixedDeleteButton.IsEnabled = stored && !light && !_working;
+    }
+
+    // The reason the fields of the set are off: a light project, a pending operation, or a stored set (read only). Null when they are on.
+    private string? FieldsOffReason(bool stored) =>
+        ReadOnly.Reason(Session) ?? (_working ? BusyReason : stored ? StoredSetReason : null);
+
+    // Turns a field of the set on, with its own help text, or off with the reason as its help text (the accessible description
+    // of a field that is off).
+    private static void SetFieldEnabled(Control field, bool enabled, string offReason, string onHelp = "")
+    {
+        field.IsEnabled = enabled;
+        AutomationProperties.SetHelpText(field, enabled ? onHelp : offReason);
     }
 
     // The reason Generate is off, or null when it can run: a light project, a pending operation, a support that Strings block, a

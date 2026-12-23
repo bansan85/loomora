@@ -30,11 +30,11 @@ const char kAnchored[] =
     "\"min_distance_mm\":5,\"nail_diameter_mm\":2,"
     "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}";
 
-// A String of compute.json with the references given as text, and no placement or compute: the nail
+// A String of compute.json keyed by the id `id`, with the references given as text, and no placement or compute: the nail
 // sources read the references only.
-std::string string_text(const std::string &name, const std::string &frame,
+std::string string_text(const std::string &id, const std::string &name, const std::string &frame,
                         const std::string &layout, const std::string &image) {
-    return "\"" + name + "\":{\"name\":\"" + name + "\",\"frame\":" + frame +
+    return "\"" + id + "\":{\"name\":\"" + name + "\",\"frame\":" + frame +
            (layout.empty() ? std::string() : ",\"layout\":" + layout) + ",\"image\":" + image + "}";
 }
 
@@ -75,7 +75,7 @@ TEST_CASE("nail sources: a String with fixed nails and anchored rules blocks bot
     const std::string compute =
         "{\"version\":1,\"images\":{\"" + image + "\":{\"adjustments\":{\"type\":\"photograph\"}," +
         kAnchored + "}},\"next_string_id\":2,\"strings\":{" +
-        string_text("Portrait", std::to_string(ids.frame_a), std::to_string(ids.layout_a1), image) +
+        string_text("1", "Portrait", std::to_string(ids.frame_a), std::to_string(ids.layout_a1), image) +
         "}}";
     const std::string out = sources_of(e, compute);
     const std::string who = "{\"string\":1,\"name\":\"Portrait\"}";
@@ -98,7 +98,7 @@ TEST_CASE("nail sources: an anchored String on a frame with no layout blocks tha
     const std::string compute =
         "{\"version\":1,\"images\":{\"" + image + "\":{\"adjustments\":{\"type\":\"photograph\"}," +
         kAnchored + "}},\"next_string_id\":3,\"strings\":{" +
-        string_text("Bird", std::to_string(bare), std::string(), image) + "}}";
+        string_text("1", "Bird", std::to_string(bare), std::string(), image) + "}}";
     const std::string out = sources_of(e, compute);
     // The anchored image is no conflict on a frame without layout: the frame lists the String, and
     // no layout is named.

@@ -17,6 +17,7 @@
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
 
     {"go": "shell.nav-supports"},
     {"invoke": "supports.add-support-button"},
@@ -43,7 +44,7 @@
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-regular-polygon"},
     {"set": "shape.sides-number", "value": 4.5},
-    {"expect": "supports.shape-problem-notice", "contains": "Sides: must be a whole number from 3 to 12"},
+    {"expect": "supports.shape-problem-notice", "contains": "Sides: must be a whole number from 3 to 50"},
     {"set": "shape.sides-number", "value": 5},
     {"expect_absent": "supports.shape-problem-notice"},
 

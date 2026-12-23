@@ -5,7 +5,7 @@
 // "No anchored nails" is chosen (spec 014 FR-010), so the refusal shows until then.
 // OK and leaving the tab store what changed, in this order: the name and the file (through the dependents dialog), the
 // anchored rules, the type (through the core, which resets a fill the new type forbids), then the geometry and the
-// adjustments. A reset keeps the editor open on Anchored nails with its notice. Back changes nothing. Leaving the tab
+// adjustments. A reset keeps the editor open on Anchored nails with its notice. Back saves a new image as OK does, and changes nothing else. Leaving the tab
 // stores the same changes, and the editor then shows the image again.
 using System;
 using System.Globalization;
@@ -71,6 +71,9 @@ public sealed partial class ImagesPage
     // The number of images before the "+" that added the image of the editor. Set while the first-run flow waits for
     // the editor to be done. Null otherwise.
     private int? _firstRunCount;
+
+    // True while the editor shows an image added by "+" (ShowEditorOf with newImage). Back saves such an image, as OK does.
+    private bool _editingNew;
 
     // Why a name cannot be kept for an image; null when it can. The name is compared trimmed.
     private static string? NameProblem(string text)
@@ -189,6 +192,7 @@ public sealed partial class ImagesPage
         _choosing = false;
         _dirty = false;
         _tab = tab;
+        _editingNew = newImage;
         _previewSource = null;
         _rules = JobsEntry.AnchoredRulesOf(Session, id);
         _geometry = JobsEntry.ImageGeometryOf(Session, id);
@@ -223,6 +227,7 @@ public sealed partial class ImagesPage
         _replaceProblem = null;
         _resetNotice = null;
         _firstRunCount = null;
+        _editingNew = false;
         _previewSource = null;
         _dirty = false;
         EditorScroll.Visibility = Visibility.Collapsed;
@@ -237,11 +242,26 @@ public sealed partial class ImagesPage
             ShowList();
     }
 
-    // Back leaves the editor without saving. A new image with no anchored choice keeps the editor open: its reason is shown.
+    // Shows the list. The first image of a new project then opens the section of the first-run flow (FirstRunFlow), after OK
+    // and after Back alike.
+    private void CloseEditorToList()
+    {
+        int? firstRun = _firstRunCount;
+        ShowList();
+        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
+            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
+    }
+
+    // Back saves a new image as OK does, with its anchored choice, and leaves an image of the list without saving. A new image
+    // with no anchored choice keeps the editor open: its reason is shown.
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (!_working && ChoiceRefusal(ChoiceUnset) == null)
-            ShowList();
+        if (_working)
+            return;
+        if (_editingNew)
+            EditSave_Click(sender, e);
+        else if (ChoiceRefusal(ChoiceUnset) == null)
+            CloseEditorToList();
     }
 
     // The state of the controls follows the reason editing is blocked (read-only project, another operation), and the
@@ -384,10 +404,7 @@ public sealed partial class ImagesPage
             ReopenEditor(edited.Facts.Id, Tab.Anchored);
             return;
         }
-        int? firstRun = _firstRunCount;
-        ShowList();
-        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
+        CloseEditorToList();
     }
 
     // Stores what the person changed in the editor of `edited`, with the page busy. True when the editor can close.

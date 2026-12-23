@@ -13,6 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Loomora.WinUI.UiTest;
+using Microsoft.UI.Dispatching;
 using Microsoft.Windows.AppLifecycle;
 using Microsoft.Windows.ApplicationModel.DynamicDependency;
 
@@ -54,8 +55,9 @@ internal static partial class Program
     }
 
     // --self-test (tools/verify.py ui-selftest, the UI check of the CI): runs the self-tests of the UI (Settings.SelfTest).
-    // The Windows App Runtime is loaded for the XAML types they touch, no window is made. One line per failing check
-    // and a last line with the count, on standard output, in UTF-8. Returns 0 when every check passed, 1 otherwise.
+    // The checks create XAML objects and read the application resources, which exist on the XAML dispatcher thread only,
+    // so they run there, in the application object of the program, with no window. One line per failing check and a last
+    // line with the count, on standard output, in UTF-8. Returns 0 when every check passed, 1 otherwise.
     private static int RunSelfTest()
     {
         if (!Bootstrap.TryInitialize(WindowsAppSdkMajorMinor, out int result))
@@ -66,19 +68,47 @@ internal static partial class Program
         }
         try
         {
-            IReadOnlyList<string> failures = Settings.SelfTest();
-            var report = new StringBuilder();
-            foreach (string failure in failures)
-                report.Append("FAIL ").Append(failure).Append('\n');
-            report.Append(failures.Count == 0 ? "self-test: all the checks passed" : "self-test: " + failures.Count + " check(s) failed")
-                  .Append('\n');
-            Probe.WriteToStandardOutput(report.ToString(), new UTF8Encoding(false));
-            return failures.Count == 0 ? 0 : 1;
+            int status = 1;
+            Microsoft.UI.Xaml.Application.Start(p =>
+            {
+                DispatcherQueue queue = DispatcherQueue.GetForCurrentThread();
+                SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
+                _ = new App();
+                // The checks run in the message loop that the exit ends, also when they throw.
+                if (!queue.TryEnqueue(() =>
+                    {
+                        try
+                        {
+                            status = ReportSelfTest(Settings.SelfTest());
+                        }
+                        finally
+                        {
+                            Microsoft.UI.Xaml.Application.Current.Exit();
+                        }
+                    }))
+                {
+                    Fail("The XAML dispatcher cannot run the self-test.");
+                    Microsoft.UI.Xaml.Application.Current.Exit();
+                }
+            });
+            return status;
         }
         finally
         {
             Bootstrap.Shutdown();
         }
+    }
+
+    // Writes one FAIL line per failing check and the count, and returns the status of the self-test.
+    private static int ReportSelfTest(IReadOnlyList<string> failures)
+    {
+        var report = new StringBuilder();
+        foreach (string failure in failures)
+            report.Append("FAIL ").Append(failure).Append('\n');
+        report.Append(failures.Count == 0 ? "self-test: all the checks passed" : "self-test: " + failures.Count + " check(s) failed")
+              .Append('\n');
+        Probe.WriteToStandardOutput(report.ToString(), new UTF8Encoding(false));
+        return failures.Count == 0 ? 0 : 1;
     }
 
     // The key of the single instance of the application (Windows App SDK AppInstance).
