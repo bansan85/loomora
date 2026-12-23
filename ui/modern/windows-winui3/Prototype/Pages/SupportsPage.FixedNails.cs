@@ -1,8 +1,8 @@
 // The Fixed nails sub-tab of the support editor (spec 014, contracts/ui.md section 2, spec FR-004 to FR-008, FR-043): the fixed
-// nail sets of the support. A stored set is read only, with a note that names the Strings that use it, and Rename and Delete.
-// A new set takes a name, a nailing area shape, an offset, a fill (Outline or Grid) and its options. Generate runs the fill, then
-// stores the set with its nails. The sets and their storage come from FixedNailsSession, the Strings that block a support come
-// from JobsEntry.NailSourcesOf. This file holds the page side only.
+// nail sets of the support, in a dropdown with + and -. A set that a String uses is read only, with a note that names those
+// Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Grid) and its options. Generate runs the fill,
+// then stores the set with its nails, and OK stores what changed. The sets and their storage come from FixedNailsSession, the
+// Strings that block a support come from JobsEntry.NailSourcesOf. This file holds the page side only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -431,7 +431,7 @@ public sealed partial class SupportsPage
 
     private void FixedNumber_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => FixedChanged();
 
-    // The name is typed: it changes no stage, only the state of Generate and Rename.
+    // The name is typed: it changes no stage, only the state of Generate.
     private void FixedNameBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (!_fixedLoading)
