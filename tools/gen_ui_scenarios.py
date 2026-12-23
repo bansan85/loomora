@@ -1094,16 +1094,19 @@ def nails_circle_points():
 
 
 def nails_image(k, name, black=False):
-    """Image k of the nails project: a square PNG of NAILS_IMAGE_PX px, with its image.json, source and thumbnail. It is a grey
+    """Image k of the nails project: a square PNG of NAILS_IMAGE_PX px, with its image.json, source, target and thumbnail. The
+    target is the upright image the application writes: the same pixels here, as the image has no adjustment. It is a grey
     gradient, or with black, a black square of half the side on white, whose edges the Edge fill finds (Shapes)."""
     import gen_field_matrix as gfm
     side = NAILS_IMAGE_PX
     png = vector_png(side, side // 2) if black else gfm.png_bytes(side, side, 1)
     gen = {"format": "png", "width": side, "height": side, "channels": 1}
-    return dict(case="nails", id=k, source=("png", png, gen), target=None, thumb=(png, gen),
+    return dict(case="nails", id=k, source=("png", png, gen), target=(png, gen), thumb=(png, gen),
                 doc=OrderedDict([("id", k), ("name", name), ("color_mode", "gray"), ("shape", "square"),
                                  ("width_px", side), ("height_px", side),
                                  ("source", OrderedDict([("entry", "images/%d/source.png" % k), ("format", "png"),
+                                                         ("size", len(png))])),
+                                 ("target", OrderedDict([("entry", "images/%d/target.png" % k), ("format", "png"),
                                                          ("size", len(png))])),
                                  ("thumbnail", OrderedDict([("entry", "images/%d/thumb.png" % k), ("format", "png"),
                                                             ("size", len(png))]))]))
