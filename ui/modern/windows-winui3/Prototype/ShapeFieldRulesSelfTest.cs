@@ -40,7 +40,7 @@ internal static class ShapeFieldRulesSelfTest
                        shape + ": the module must take " + petals + " petals");
             }
         }
-        Expect(failures, Array.IndexOf(NailsSession.NailingAreaShapes, "clover_disk") < 0,
+        Expect(failures, Array.IndexOf(FixedNailsSession.NailingAreaShapes, "clover_disk") < 0,
                "the removed token clover_disk is not a nailing area shape");
     }
 
