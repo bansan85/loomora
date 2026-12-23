@@ -10,7 +10,7 @@
 { "string": 2, "line_count": 900, "max_length_m": 60, "mode": "vector", "spools": [1], "start_nail": null }
 ```
 
-- The frame, the layout, the image, the spools and every member of `strings.<id>.compute` come from the String. A member also given in the request must agree, else the refusal names the field (as `resolve_composition` does, `core/src/path/check.cpp:120-152`).
+- The frame, the layout, the image, the spools and every member of `strings.<id>.compute` come from the String. A member also given in the request must agree, else the refusal names the field (as `resolve_string` does, `core/src/path/check.cpp`).
 - Fixed nails: the job uses the layout nails shifted by the layout offset, as today.
 - Anchored nails: the job places them (section 2). `start_nail` must be null.
 - `nails` (explicit list) stays for a request without `string`.
@@ -27,10 +27,11 @@
    - `min_distance_mm` and `nail_diameter_mm` of the rules,
    - the frame outline as the outline, with the exclusion polygons of the frame (`exclusions` of `frame.json`), and no nailing area. No nail lies in an exclusion zone.
    The progress callback receives (placed nails, `max_nails`). A non-zero return stops the job (phase 3) with no nail.
+   The motif fills do not call the placement: their nails come from the motif run, which reports progress once, after all its nails are placed.
 2. Fewer than 2 nails placed: the job fails with `LOOMORA_ERR_INVALID_ITEM`, field `string`, message `image <name>: <n> anchored nails placed, at least 2 are needed` (research R3).
 3. Phase 0 continues with the admissibility table, then phase 1 (run), as today.
 
-The preview, the steps, the segments and the result read the placed nails (`checked.nails`, `core/src/c_api_path.cpp:836-883`).
+The preview, the steps, the segments and the result read the placed nails (`checked.nails`, `core/src/c_api_path.cpp`).
 
 **Nail count of a job** (`core/include/loomora_path.h`, new):
 
@@ -51,7 +52,7 @@ The Run sub-tab shows the count placed over `max_nails` from it (contracts/ui.md
 /* The nail sources of the project for the dropdowns and the edits of the UI (spec 014, FR-007, FR-014a, FR-020).
    compute_json: the compute.json text the UI holds (NUL-terminated). e: the editor (frames, layouts, images).
    Writes a compact UTF-8 JSON object to buf when cap is large enough, and returns its length in bytes, or a
-   negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM when compute_json is not valid JSON). Pure: changes nothing.
+   negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM when compute_json is not a JSON object). Pure: changes nothing.
    Thread-safety: as loomora_jobs_validate. */
 LOOMORA_API int64_t loomora_jobs_nail_sources(const char *compute_json, const loomora_editor *e,
                                               uint8_t *buf, size_t cap);
@@ -77,7 +78,7 @@ Output:
 | Function | Change |
 |---|---|
 | `loomora_editor_add_layout` | Refuses a layout on a frame whose `blocked_by` list is not empty: `LOOMORA_ERR_INVALID_ITEM`, report code `jobs.fixed_nails_blocked`, message naming the Strings (research R7) |
-| `loomora_editor_dependents` | Lists the Strings that use the item, with the new kind `LOOMORA_KIND_STRING` (6). Frame: layouts, Strings, results. Layout and image: Strings, results |
+| `loomora_editor_dependents` | Lists the results of an item for both operations. For a removal it also lists the layouts of a frame and the Strings that use a frame, layout or image, with the new kind `LOOMORA_KIND_STRING` (6) |
 | `loomora_editor_remove_item`, `loomora_editor_remove_item_report` | With `confirm_dependents`, also remove the listed Strings from compute.json. The refusal `jobs.nailing_area_in_use` is deleted (research R9) |
 | `loomora_editor_add_result` | Accepts `nails` (the inline list of section 2) and `string`. Refuses a result with both or neither of `layout` and `nails` |
 
@@ -96,7 +97,7 @@ Output:
 ## 6. Breaking JSON contracts
 
 1. compute.json: `compositions`, `next_composition_id` and `compute_path` are removed (contracts/compute-json.md §1.1).
-2. Path request: `composition` is refused as an unknown member.
+2. Path request: `composition` is no longer read. A request without `string` that names only it is refused for its missing `frame`.
 3. Report code `jobs.nailing_area_in_use` disappears. `composition.duplicate_name` becomes `string.duplicate_name`, and `jobs.composition_incomplete` becomes `jobs.string_incomplete`.
 
 ## 7. Rules moved from the UI (`core/include/loomora_project.h`, new)
