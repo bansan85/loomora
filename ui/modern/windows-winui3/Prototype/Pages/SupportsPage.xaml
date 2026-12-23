@@ -572,7 +572,7 @@
                                               SelectionChanged="FixedFillBox_SelectionChanged"
                                               AutomationProperties.Name="Fill"
                                               AutomationProperties.AutomationId="supports.fixed-fill-combo" />
-                                    <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
+                                    <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" Width="160" SmallChange="0.5"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
                                                AutomationProperties.Name="Grid spacing in millimetres"
                                                AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
