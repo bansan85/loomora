@@ -264,8 +264,8 @@ The fixed nail sets of the support, with the controls that create and generate o
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Fixed nails opens on the first set, or on a new set when the support has none |
-| Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown |
+| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Fixed nails opens on the first set. Empty when the support has no set: no field is shown until + starts one |
+| Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown. The main action, in the accent colour, while the support has no set shown |
 | Button "−" | `supports.fixed-remove-set-button` | Button | Delete fixed nail set: deletes the chosen stored set through the dependents dialog, then shows the first set left |
 | TextBox | `supports.fixed-set-name-box` | Edit | Fixed nail set name (unique in the project) |
 | Expanders | `supports.fixed-area-block`, `supports.fixed-nails-block` | Group | Dimension and position (the name, the shape, the fill, the grid spacing, the sizes and the position), Nails (the maximum number of nails, the diameter and the minimum distance): the blocks of the fields of a set. One is open at a time, the first when a set is chosen. A field of a closed block is not shown |

@@ -485,10 +485,11 @@
                             <ScrollViewer x:Name="FixedRailScroll" VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
-                                    <TextBlock Text="Set here the nails whose position does not depend on the image. Nails that follow the image are set when you add the image."
+                                    <TextBlock Text="Optionally, set here the nails whose position does not depend on the image. Otherwise, set the nails when you add the image. Choose one of the two."
                                                Style="{StaticResource Lead}" />
                                     <!-- The fixed nail sets of the support in a dropdown, with New fixed nail set while a new set is made. +
-                                         starts a new set, - deletes the chosen stored set. -->
+                                         starts a new set, - deletes the chosen stored set. A support with no set shows the dropdown empty
+                                         and + as the main action, with no field. -->
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />

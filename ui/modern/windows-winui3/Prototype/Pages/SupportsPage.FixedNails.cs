@@ -77,7 +77,9 @@ public sealed partial class SupportsPage
     private IReadOnlyList<FixedSetSummary> _sets = Array.Empty<FixedSetSummary>();
     private string? _blockReason;
 
-    // The set shown: null for a new one. The fill and the shape token of a new set.
+    // Whether a set is shown (_setOpen), and which: null for a new one. No set is shown while the support has none and + was
+    // not pressed: _setId is then null too (ChooseFixedSet, ShowNoFixedSet). The fill and the shape token of a new set.
+    private bool _setOpen;
     private int? _setId;
     private string _fill = FillOutline;
     private string _shape = ShapeRectangle;
@@ -174,6 +176,7 @@ public sealed partial class SupportsPage
     // Shows the chosen set, on its first block: a new set takes the defaults, a stored one shows its values.
     private void ChooseFixedSet(int? setId)
     {
+        _setOpen = true;
         _setId = setId;
         _fixedBlocks?.OpenFirst();
         ReadFixedSets();
@@ -194,12 +197,31 @@ public sealed partial class SupportsPage
         _ = ShowFixedStageAsync();
     }
 
-    // The first fixed nail set of the support, or null when it has none: Fixed nails opens on it, else on a new set.
-    private int? FirstFixedSetId() =>
-        _editing is SupportItem support && Session.HasProject ? Fixed.FixedSetsOf((int)support.Id).FirstOrDefault()?.Id : null;
+    // Shows the first set of the support, or no set when it has none: the dropdown is then empty and + starts a set.
+    private void ChooseFirstFixedSet()
+    {
+        int? first = _editing is SupportItem support && Session.HasProject
+            ? Fixed.FixedSetsOf((int)support.Id).FirstOrDefault()?.Id
+            : null;
+        if (first != null)
+            ChooseFixedSet(first);
+        else
+            ShowNoFixedSet();
+    }
+
+    // Shows no set: the dropdown empty, no field, and + as the main action. OK then closes the editor and stores nothing.
+    private void ShowNoFixedSet()
+    {
+        _setOpen = false;
+        _setId = null;
+        ReadFixedSets();
+        _fixedLoadedDraft = null;
+        ApplyFixedState();
+        _ = ShowFixedStageAsync();
+    }
 
     // Reads the sets of the support and the Strings that block it, and fills the dropdown: the sets, then New fixed nail set while
-    // a new set is made. A set that is gone leaves the selection on the first set, or on a new set when none is left.
+    // a new set is made. A set that is gone leaves the selection on the first set, or on no set when none is left.
     private void ReadFixedSets()
     {
         if (_editing is not SupportItem support || !Session.HasProject)
@@ -213,16 +235,19 @@ public sealed partial class SupportsPage
             _blockReason = GenerateBlockReason(JobsEntry.NailSourcesOf(Session), support.Id);
         }
         if (_setId != null && !_sets.Any(set => set.Id == _setId))
+        {
             _setId = _sets.FirstOrDefault()?.Id;
+            _setOpen = _setId != null;
+        }
         _fixedLoading = true;
         try
         {
             FixedSetBox.Items.Clear();
             foreach (FixedSetSummary set in _sets)
                 FixedSetBox.Items.Add(EntryOf(set.Id, set.Name, new TextBlock { Text = set.Name }, null, null));
-            if (_setId == null)
+            if (_setOpen && _setId == null)
                 FixedSetBox.Items.Add(EntryOf(NewSetKey, NewSetLabel, new TextBlock { Text = NewSetLabel }, null, null));
-            SelectEntry(FixedSetBox, _setId is int id ? id : NewSetKey);
+            SelectEntry(FixedSetBox, !_setOpen ? null : _setId is int id ? id : NewSetKey);
         }
         finally
         {
@@ -231,9 +256,15 @@ public sealed partial class SupportsPage
     }
 
     // Fills the fields from the chosen set. A stored set shows its name, its nailing area, its offset and its options, with its note
-    // while a String uses it. Its fill is not stored, so it shows Outline. A new set takes the defaults and a free name.
+    // while a String uses it. Its fill is not stored, so it shows Outline. A new set takes the defaults and a free name. With no
+    // set shown, the fields are hidden and keep their values.
     private void FillFixedFields()
     {
+        if (!_setOpen)
+        {
+            _fixedLoadedDraft = null;
+            return;
+        }
         FixedSetSummary? stored = _sets.FirstOrDefault(set => set.Id == _setId);
         ShapeSpec? spec = stored == null ? null : Fixed.ShapeOfFixedSet(stored.Id);
         _fixedLoading = true;
@@ -298,7 +329,7 @@ public sealed partial class SupportsPage
 
     // The enabled state of the Fixed nails controls. A set that a String uses is read only, a light project is read only, and a
     // pending operation turns the controls off. A new set and a stored set in no use are editable: Generate computes their nails,
-    // and shows why it is off in FixedGenerateReason.
+    // and shows why it is off in FixedGenerateReason. With no set shown, only the dropdown, + (the main action) and OK are shown.
     private void ApplyFixedState()
     {
         FixedSetSummary? set = ShownSet();
@@ -318,20 +349,28 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
-        ShowFixedActions(generateShown: !usedSet);
+        ShowFixedActions(generateShown: _setOpen && !usedSet);
         FixedFillBox.Visibility = Show(!usedSet);
-        FixedNailsBlock.Visibility = Show(!usedSet);
+        FixedAreaBlock.Visibility = Show(_setOpen);
+        FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);
-        bool canGenerate = !usedSet && problem == null && _editing != null;
+        bool canGenerate = _setOpen && !usedSet && problem == null && _editing != null;
         FixedGenerateButton.IsEnabled = canGenerate;
         AutomationProperties.SetHelpText(FixedGenerateButton, problem ?? string.Empty);
         FixedGenerateReason.Text = problem ?? string.Empty;
         FixedOkButton.IsEnabled = !_working;
-        // + starts a new set from a stored one (a new set is already open otherwise), and - deletes the stored set shown.
+        // + starts a new set from a stored one or from no set (a new set is already open otherwise), and - deletes the stored set
+        // shown. With no set shown, + is the main action of the rail, in the accent colour in place of OK.
         FixedSetBox.IsEnabled = !_working;
-        FixedAddSetButton.IsEnabled = stored && !light && !_working;
+        FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
+        SetAccent(FixedAddSetButton, !_setOpen);
+        SetAccent(FixedOkButton, _setOpen);
     }
+
+    // Gives a button the accent style of the main action of its view, or the default style.
+    private static void SetAccent(Button button, bool accent) =>
+        button.Style = accent ? (Style)Application.Current.Resources["AccentButtonStyle"] : null;
 
     // Shows Generate, its reason and its report with OK beside it, each button in one half of the row, or hides them, and OK then
     // takes the whole row.
@@ -453,7 +492,7 @@ public sealed partial class SupportsPage
     // String uses is read only, and the stage of Shape has no nailing area.
     private void FixedStage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset)
     {
-        if (!FixedSetIsEditable(ShownSet(), Session.IsReadOnly) || _tab != SupportTab.FixedNails)
+        if (!_setOpen || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly) || _tab != SupportTab.FixedNails)
             return;
         _fixedLoading = true;
         try
@@ -475,7 +514,7 @@ public sealed partial class SupportsPage
     // when the set is stored.
     private async Task<bool> GenerateFixedAsync()
     {
-        if (_editing is not SupportItem support || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly))
+        if (!_setOpen || _editing is not SupportItem support || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly))
             return false;
         if (GenerateProblem() is string problem)
         {
@@ -658,15 +697,16 @@ public sealed partial class SupportsPage
         }
         FixedSetSummary? stored = ShownSet();
         bool usedSet = !FixedSetIsEditable(stored, lightProject: false);
-        SupportOutlineMm? area;
+        // With no set shown, the stage draws the support alone.
+        SupportOutlineMm? area = null;
         var nails = new List<LayoutNailMm>();
-        (double X, double Y) offset;
-        if (!usedSet)
+        (double X, double Y) offset = (0, 0);
+        if (_setOpen && !usedSet)
         {
             area = NewSetArea();
             offset = (Number(FixedOffsetXBox), Number(FixedOffsetYBox));
         }
-        else
+        else if (_setOpen)
         {
             ShapeSpec? spec = Fixed.ShapeOfFixedSet(stored!.Id);
             double[]? flat = spec == null ? null : SupportStore.Resolve(spec, null, out _);

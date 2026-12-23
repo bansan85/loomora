@@ -2829,7 +2829,8 @@ COVERAGE_SCENARIOS = (
             "FR-008: a fixed nail set is read only only while a String uses it: the generated set keeps its name and stays editable "
             "(supports.fixed-area-combo is enabled), while Nailing area 1, which a String uses, is read only",
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has "
-            "no set, so its Fixed nails opens on a new set, which the dropdown names New fixed nail set",
+            "no set, so its Fixed nails opens with no set: the dropdown is empty, no field is shown (supports.fixed-set-name-box is "
+            "absent), and + starts a new set, which the dropdown names New fixed nail set",
             "the fields are in two blocks that open one at a time, the first open: Dimension and position "
             "(supports.fixed-area-block), which holds the fill under the shape, and Nails (supports.fixed-nails-block). A field "
             "of a closed block is not shown, so the steps open its block first, and opening a block closes the one that was open",
@@ -2863,6 +2864,9 @@ COVERAGE_SCENARIOS = (
             {"invoke": "supports.back-to-the-supports-button"},
         ] + edit_support(2) + [
             {"go": "supports.tab-fixed-nails"},
+            {"expect_enabled": "supports.fixed-add-set-button", "timeout_ms": 10000},
+            {"expect_absent": "supports.fixed-set-name-box", "timeout_ms": 1000},
+            {"invoke": "supports.fixed-add-set-button"},
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
             {"set": "supports.fixed-set-name-box", "value": "Circle fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
