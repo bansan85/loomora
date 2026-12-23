@@ -269,7 +269,7 @@ public sealed partial class StringPage
         }
     }
 
-    // A valid value is saved in the spool at once. A value out of range is framed (OpacityProblem) and not saved; it is not kept
+    // A valid value is saved in the spool at once. A value out of range is framed (OpacityProblem) and not saved. It is not kept
     // when the String is left (UpdateOpacity shows the stored value again).
     private void Opacity_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {

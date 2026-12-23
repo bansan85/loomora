@@ -357,7 +357,7 @@ public sealed partial class StringPage
         _gate.Add(StartNailBox, StartNailFrame, FieldRules.StartNail.Problem);
     }
 
-    // The reason the String cannot be saved: the first field out of range (FieldGate), then the name of the result; null when
+    // The reason the String cannot be saved: the first field out of range (FieldGate), then the name of the result. Null when
     // every value is acceptable. The opacity is not a member of the String (it is saved in its spool), so it is not part of this.
     private string? StringProblem()
     {
