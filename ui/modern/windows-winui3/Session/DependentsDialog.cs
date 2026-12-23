@@ -28,16 +28,32 @@ internal static class DependentsDialog
     // with the confirmation: nothing is asked when no result depends on the change. `description` is the
     // change in words, for example "Removing the frame \"Heart\"", and `title` the dialog title (null for
     // "Remove the dependent results?"). A result that is Cancelled was refused by the person: nothing changed
-    // and nothing is to be reported.
-    internal static Task<SessionResult> EditAsync(XamlRoot root, ProjectSession session, Func<nint, int, int> call,
-                                                  int kind, uint id, DependentsChange change, string description, string? title = null)
+    // and nothing is to be reported. A question refused because another dialog is open is a refusal with its reason.
+    internal static async Task<SessionResult> EditAsync(XamlRoot root, ProjectSession session, Func<nint, int, int> call,
+                                                        int kind, uint id, DependentsChange change, string description, string? title = null)
     {
         // The removal of an item a running computation uses asks first (FR-015), after the dependents dialog.
         Func<Task<bool>>? stopRun = change == DependentsChange.Remove && PathComputationSession.Shared.Uses(kind, id)
             ? () => ConfirmStopRunAsync(root, description)
             : null;
-        return session.EditWithDependentsAsync(call, kind, id, change,
-                                               items => AskAsync(root, description, items, title: title), stopRun);
+        try
+        {
+            return await session.EditWithDependentsAsync(call, kind, id, change,
+                                                         items => ShowQuestionAsync(root, description, items, title: title), stopRun);
+        }
+        catch (DialogBusyException)
+        {
+            return SessionResult.Fail(ProjectSession.ErrRefused, OtherDialogReason, ProjectSession.LeftAsIs);
+        }
+    }
+
+    // The reason a question is refused while another dialog is open (Q22): the page shows it in its message area.
+    internal const string OtherDialogReason = "Close the open dialog first, then save again.";
+
+    // Raised when the question cannot be shown because another dialog is open. Nothing is asked and nothing is changed.
+    private sealed class DialogBusyException : Exception
+    {
+        public DialogBusyException(Exception? cause = null) : base("Another dialog is open.", cause) { }
     }
 
     // The prompt of a removal during a run: confirmed, the run is stopped and nothing from it is saved.
@@ -57,8 +73,23 @@ internal static class DependentsDialog
                                               string? title = null, string? bodyText = null,
                                               string primaryText = "Remove all", string cancelText = "Cancel")
     {
-        if (open)
+        try
+        {
+            return await ShowQuestionAsync(root, description, items, title, bodyText, primaryText, cancelText);
+        }
+        catch (DialogBusyException)
+        {
             return false;
+        }
+    }
+
+    // The dialog itself. Throws DialogBusyException when another dialog is open.
+    private static async Task<bool> ShowQuestionAsync(XamlRoot root, string description, IReadOnlyList<DependentItem> items,
+                                                      string? title, string? bodyText = null,
+                                                      string primaryText = "Remove all", string cancelText = "Cancel")
+    {
+        if (open)
+            throw new DialogBusyException();
         var list = new StackPanel { Spacing = 4 };
         AutomationProperties.SetAutomationId(list, ListId);
         AutomationProperties.SetName(list, "Results that will be removed");
@@ -104,7 +135,7 @@ internal static class DependentsDialog
         catch (Exception failure) when (failure is COMException || failure is InvalidOperationException)
         {
             // Another dialog is open (the report of an Open, for one): the change is not asked, so it is not made.
-            return false;
+            throw new DialogBusyException(failure);
         }
         finally
         {

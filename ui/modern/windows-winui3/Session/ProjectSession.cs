@@ -160,7 +160,7 @@ internal sealed partial class ProjectSession : IDisposable
     internal const string FileReadOnlyReason =
         "This file is read-only. Use Save as to keep your changes in another file.";
 
-    private const string LeftAsIs = "The current project is unchanged.";
+    internal const string LeftAsIs = "The current project is unchanged.";
     private const string PreviousFileIntact = "The previous file, if there was one, was left intact.";
     private const string ExportLeftAsIs =
         "The open project is unchanged and no export file was written, and a file already at that place was left intact.";
