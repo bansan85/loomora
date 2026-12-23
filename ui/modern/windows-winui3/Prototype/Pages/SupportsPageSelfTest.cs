@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
@@ -21,6 +22,7 @@ internal static class SupportsPageSelfTest
     {
         CheckWorkbench(failures);
         CheckShapeReadout(failures);
+        CheckFieldFrameAlignment(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
@@ -270,6 +272,19 @@ internal static class SupportsPageSelfTest
             "the stage must name a 200 by 150 mm support as Support 200.0 \u00d7 150.0 mm");
         Expect(failures, JobStage.SupportSizeText((12.34, 500)) == "Support 12.3 \u00d7 500.0 mm",
             "the stage must round the size of the support to one decimal");
+    }
+
+    // A number field of the rail has its frame (the outline of a refused value) outside the field: the margin of the frame takes
+    // back the thickness of its border on each side, so the field lines up with the name box and the other fields of the rail.
+    private static void CheckFieldFrameAlignment(List<string> failures)
+    {
+        var frame = new Border { Style = (Style)Application.Current.Resources["RailFieldFrame"] };
+        Thickness border = frame.BorderThickness;
+        Thickness margin = frame.Margin;
+        Expect(failures, border.Left > 0, "the frame of a rail field must have a border");
+        Expect(failures, margin.Left == -border.Left && margin.Top == -border.Top && margin.Right == -border.Right
+                         && margin.Bottom == -border.Bottom,
+            "the frame of a rail field must lie outside the field, so that the field lines up with the fields that have no frame");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;

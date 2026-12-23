@@ -37,6 +37,13 @@
                 <Setter Property="CornerRadius" Value="4" />
             </Style>
 
+            <!-- The frame of a number field in the rail of the Supports editor: drawn outside the field, so that the field lines up
+                 with the fields that have no frame (the name, the colour, the dropdowns). The rail keeps a gutter as wide as the border
+                 on its left, where the frame of a refused value is drawn. -->
+            <Style x:Key="RailFieldFrame" TargetType="Border" BasedOn="{StaticResource FieldFrame}">
+                <Setter Property="Margin" Value="-2" />
+            </Style>
+
             <!-- The row of the Supports, Images and Spools lists: the same padding and column spacing in each, and one thumbnail
                  box of ListThumbnailSize px, so that every row is as high as its box. -->
             <x:Double x:Key="ListThumbnailSize">48</x:Double>

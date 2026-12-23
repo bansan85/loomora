@@ -301,7 +301,7 @@
                     <!-- Each field has its label above it and takes the width of the rail. Two fields of a pair share a row. -->
                     <ScrollViewer x:Name="OptionsScroll" Grid.Row="1" Grid.Column="1"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel x:Name="EditorPanel" Spacing="16" Margin="0,0,12,0">
+                        <StackPanel x:Name="EditorPanel" Spacing="16" Margin="2,0,12,0">
                             <TextBlock Text="Set the name, the colour and the size of the support. The stage draws it at scale, in millimetres."
                                        Style="{StaticResource Lead}" />
                             <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
@@ -438,7 +438,7 @@
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
                                                 <TextBlock Text="X (mm from the centre)" Style="{StaticResource FieldLabel}" />
-                                                <Border x:Name="ZoneXFrame" Grid.Row="1" Style="{StaticResource FieldFrame}">
+                                                <Border x:Name="ZoneXFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                                                     <NumberBox x:Name="ZoneXBox" Value="0"
                                                                SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone X (mm)"
                                                                AutomationProperties.AutomationId="supports.zone-x-number" />
@@ -450,7 +450,7 @@
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
                                                 <TextBlock Text="Y (mm from the centre)" Style="{StaticResource FieldLabel}" />
-                                                <Border x:Name="ZoneYFrame" Grid.Row="1" Style="{StaticResource FieldFrame}">
+                                                <Border x:Name="ZoneYFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                                                     <NumberBox x:Name="ZoneYBox" Value="0"
                                                                SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone Y (mm)"
                                                                AutomationProperties.AutomationId="supports.zone-y-number" />
@@ -504,7 +504,7 @@
 
                         <ScrollViewer x:Name="FixedRailScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel x:Name="FixedRail" Spacing="16" Margin="0,0,12,0">
+                            <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
                                 <TextBlock Text="Fixed nail sets" Style="{ThemeResource SubtitleTextBlockStyle}"
                                            AutomationProperties.HeadingLevel="Level2" />
                                 <TextBlock Text="A fixed nail set stays on the support, and the Strings on this support can use it. Choose a nailing area and a fill, then Generate."
