@@ -333,7 +333,7 @@ def run_lossy_double(name, path, args, scenarios_dir, emit=None):
         folder = re.compile(re.escape(args.log_dir) + r"[\\/]" + re.escape(name) + r"-[^\\/]+")
         return [folder.sub("<run>", line) for line in out if line.startswith("FAIL ")]
 
-    base_status, base_out = run_scenario(args.double_exe, name + "-baseline", target, args.log_dir, args.timeout,
+    base_status, base_out = run_scenario(args.double_exe, name + "-baseline", target, args.log_dir, scenario_timeout(target, args.timeout),
                                          args.fixtures)
     if base_status == SKIP:
         return SKIP, [line for line in base_out if line.startswith("SKIP ")] + [
@@ -351,7 +351,7 @@ def run_lossy_double(name, path, args, scenarios_dir, emit=None):
     statuses = [PASS]
     for field in fields:
         safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in field)
-        status, out = run_scenario(args.double_exe, "%s-%s" % (name, safe), target, args.log_dir, args.timeout,
+        status, out = run_scenario(args.double_exe, "%s-%s" % (name, safe), target, args.log_dir, scenario_timeout(target, args.timeout),
                                    args.fixtures, ["--lossy", field])
         failures = failures_of(out)
         new = [line for line in failures if line not in baseline]
