@@ -3,7 +3,7 @@
   "description": "Spec 014 sub-windows of the pages (Supports, Images, Spools, String): the page title reads Title > sub-window, with no back button under it. A click on the title returns the page to its main window, as the back button did. The project is not saved.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
-    "the page title is shell.page-title (its text is the page name). While a sub-window is shown, the title is a button (shell.page-title-button) and the sub-window name is shell.page-subtitle, after the separator shell.page-subtitle-separator",
+    "the page title is shell.page-title (its text is the page name). While a sub-window is shown, the title is a button (shell.page-title-button) and the sub-window name is shell.page-subtitle, after the decorative separator shell.page-subtitle-separator, which no step reads (it is hidden from assistive technology)",
     "Add support (supports.add-support-button) opens the shape picker: the sub-window name is Add support, and the picker has no back button (supports.shape-picker-back-button is removed)",
     "a click on the title (shell.page-title-button) returns to the main window of the Supports page, the list: the sub-window name is no longer shown",
     "the colour of the title (greyed while a sub-window is shown, its own colour again on pointer enter, the hand cursor) is not checked by a scenario step: the steps read the text and the presence of the controls only"
@@ -16,7 +16,6 @@
     {"invoke": "supports.add-support-button", "timeout_ms": 10000},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"expect": "shell.page-subtitle", "value": "Add support", "timeout_ms": 10000},
-    {"expect": "shell.page-subtitle-separator", "value": ">", "timeout_ms": 10000},
     {"expect_absent": "supports.shape-picker-back-button", "timeout_ms": 1000},
     {"expect_enabled": "shell.page-title-button", "timeout_ms": 10000},
     {"invoke": "shell.page-title-button", "timeout_ms": 10000},
