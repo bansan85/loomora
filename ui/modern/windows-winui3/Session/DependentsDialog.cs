@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -99,6 +100,11 @@ internal static class DependentsDialog
         try
         {
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (Exception failure) when (failure is COMException || failure is InvalidOperationException)
+        {
+            // Another dialog is open (the report of an Open, for one): the change is not asked, so it is not made.
+            return false;
         }
         finally
         {
