@@ -2818,14 +2818,16 @@ COVERAGE_SCENARIOS = (
     (
         "support-fixed-nails-generate",
         "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is generated on a support, and Generate is disabled on a support "
-        "that a String uses with an image that has anchored rules. Once generated, the set is read only. Nothing is saved.",
+        "that a String uses with an image that has anchored rules. Once generated, the set stays editable while no String uses it. "
+        "Nothing is saved.",
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-007: Square 50 is used by the Strings Portrait rectangle and Portrait circle with the photograph Portrait, which has no "
             "anchored rules, so Generate is enabled for a new set named Square fresh",
             "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so Generate is "
             "disabled for a new set named Circle fresh (the reason is not read: its text is not in contracts/ui.md)",
-            "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
+            "FR-008: a fixed nail set is read only only while a String uses it: the generated set keeps its name and stays editable "
+            "(supports.fixed-area-combo is enabled), while Nailing area 1, which a String uses, is read only",
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has "
             "no set, so its Fixed nails opens on a new set, which the dropdown names New fixed nail set",
             "the fields are in three blocks that open one at a time, the first open: Nailing area (supports.fixed-area-block), Fill "
@@ -2833,8 +2835,7 @@ COVERAGE_SCENARIOS = (
             "steps open its block first, and opening a block closes the one that was open",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
             "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
-            "waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel). "
-            "expect_absent waits its whole timeout before it passes, so the step takes 10 s and the expect of the set name waits for the run",
+            "waits until the dropdown of the sets (supports.fixed-set-combo) shows the stored set Square fresh",
             "expect_file same-bytes: Generate changes the project in memory only",
         ],
         [NAILS_PATH],
@@ -2854,9 +2855,11 @@ COVERAGE_SCENARIOS = (
             {"invoke": "supports.fixed-options-block"},
             {"set": "supports.fixed-count-number", "value": 12},
             {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
-            {"expect_absent": "supports.fixed-generate-button", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "Square fresh", "timeout_ms": 60000},
             {"expect": "supports.fixed-set-name-box", "value": "Square fresh", "timeout_ms": 60000},
-            {"expect_disabled": "supports.fixed-area-combo"},
+            {"expect_enabled": "supports.fixed-area-combo"},
+            {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
+            {"expect_disabled": "supports.fixed-area-combo", "timeout_ms": 10000},
             {"expect_live": "supports.fixed-report-text", "setting": "polite"},
             {"invoke": "supports.back-to-the-supports-button"},
         ] + edit_support(2) + [

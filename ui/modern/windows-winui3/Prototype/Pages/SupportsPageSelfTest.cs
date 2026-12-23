@@ -88,17 +88,23 @@ internal static class SupportsPageSelfTest
             "Generate must not be off for a support the project does not list");
     }
 
-    // A stored fixed nail set is read only: its values are not editable, also in a light project, and its note names the Strings
-    // that use it. A new set is editable in a project that is not light.
+    // A fixed nail set is read only while a String uses it, and every set of a light project is. A new set and a stored set that no
+    // String uses are editable. The note of a set in use says it is read only and names the Strings. A set in no use has no note.
     private static void CheckStoredSetReadOnly(List<string> failures)
     {
+        var used = new FixedSetSummary(5, "Ring", 2, 0, 0, new[] { "Logo" });
+        var unused = new FixedSetSummary(6, "Spare", 2, 0, 0, Array.Empty<string>());
         Expect(failures, SupportsPage.FixedSetIsEditable(null, lightProject: false), "a new fixed nail set must be editable");
-        Expect(failures, !SupportsPage.FixedSetIsEditable(5, lightProject: false), "a stored fixed nail set must be read only");
-        Expect(failures, !SupportsPage.FixedSetIsEditable(null, lightProject: true),
+        Expect(failures, SupportsPage.FixedSetIsEditable(unused, lightProject: false),
+            "a stored fixed nail set that no String uses must be editable");
+        Expect(failures, !SupportsPage.FixedSetIsEditable(used, lightProject: false),
+            "a stored fixed nail set that a String uses must be read only");
+        Expect(failures, !SupportsPage.FixedSetIsEditable(null, lightProject: true) && !SupportsPage.FixedSetIsEditable(unused, lightProject: true),
             "a fixed nail set of a light project must be read only");
-        string note = SupportsPage.StoredSetNote(new FixedSetSummary(5, "Ring", 2, 0, 0, new[] { "Logo" }));
+        string note = SupportsPage.StoredSetNote(used);
         Expect(failures, note.Contains("read only") && note.Contains("Logo"),
-            "the note of a stored fixed nail set must say it is read only and name the Strings that use it");
+            "the note of a fixed nail set in use must say it is read only and name the Strings that use it");
+        Expect(failures, SupportsPage.StoredSetNote(unused).Length == 0, "a fixed nail set that no String uses must have no note");
     }
 
     // The Nailing area dropdown of Fixed nails lists the eleven shapes of the support picker, in its order, CSV coordinates last.

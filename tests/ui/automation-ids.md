@@ -260,7 +260,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 
 ### Fixed nails sub-tab (`supports.tab-fixed-nails`)
 
-The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only: its shape, sizes, offset and options are shown and cannot change. Its note names the Strings that use it (`supports.fixed-used-by-text`).
+The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only while a String uses it: its shape, sizes and offset are shown and cannot change. A stored set that no String uses stays editable, and Generate computes its nails again. Its note names the Strings that use it (`supports.fixed-used-by-text`).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|

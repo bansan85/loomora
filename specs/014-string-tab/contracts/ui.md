@@ -28,7 +28,7 @@ The first-run flow opens the String list after the first spool (`FirstRunFlow.Se
 | Generate | `supports.fixed-generate-button` | `loomora_placement_run`, then `loomora_editor_add_layout`. Disabled with the reason when `frames.<id>.blocked_by` is not empty (`loomora_jobs_nail_sources`) |
 | Rename | `supports.fixed-rename-button` | Renames the stored set |
 
-A stored set is read only, with a note naming the Strings that use it.
+A stored set is read only while a String uses it, with a note naming those Strings. A set that no String uses stays editable.
 
 ## 3. Images tab: sub-tabs and the "+" flow
 

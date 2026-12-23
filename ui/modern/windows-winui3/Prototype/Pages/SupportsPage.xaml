@@ -476,7 +476,7 @@
                         </ScrollViewer>
 
                         <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support, in a dropdown with + and -.
-                             A stored set is read only, with its note and Rename. -->
+                             A set that a String uses is read only, with its note. -->
                         <!-- The rail starts at the same distance under the sub-tabs as the rail of Shape: its first control is the first
                              child of the rail, as there. -->
                         <Grid x:Name="FixedHost" Grid.Row="1" Visibility="Collapsed"
@@ -511,7 +511,7 @@
                                     </Grid>
 
                                     <!-- The fields of the set, in three blocks that open one at a time (Accordion), the first open. The Fill and Options
-                                         blocks are the ones of a new set. -->
+                                         blocks are the ones of an editable set. -->
                                     <Expander x:Name="FixedAreaBlock" Header="Nailing area" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                               AutomationProperties.Name="Nailing area"
                                               AutomationProperties.AutomationId="supports.fixed-area-block">
@@ -585,7 +585,7 @@
                                         </StackPanel>
                                     </Expander>
 
-                                    <!-- The actions of a new set: why Generate is off, Generate and the report of its run. -->
+                                    <!-- The actions of an editable set: why Generate is off, Generate and the report of its run. -->
                                     <StackPanel x:Name="FixedNewPanel" Spacing="16">
                                         <!-- Why Generate is off: the Strings that block the support, or the field that is missing. -->
                                         <TextBlock x:Name="FixedGenerateReason" Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -598,7 +598,7 @@
                                                    AutomationProperties.AutomationId="supports.fixed-report-text" />
                                     </StackPanel>
 
-                                    <!-- A stored set: read only, with the Strings that use it. Rename acts on the stored set. -->
+                                    <!-- A stored set: its note while Strings use it (read only), and Rename. -->
                                     <StackPanel x:Name="FixedStoredPanel" Spacing="12" Visibility="Collapsed">
                                         <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                    AutomationProperties.AutomationId="supports.fixed-set-note-text" />
