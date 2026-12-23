@@ -15,6 +15,7 @@
   "steps": [
     {"pick": "nails/nails-project.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"expect_absent": "shell.notice-bar"},
     {"go": "shell.nav-images"},
     {"pick": "images/exif-orientation-6.jpg"},

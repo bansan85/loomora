@@ -14,6 +14,7 @@
     {"pick": "path/solid-vector.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Solid vector", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-string"},
     {"set": "string.string-list", "value": "Test"},
     {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},

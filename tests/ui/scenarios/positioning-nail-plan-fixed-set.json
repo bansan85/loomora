@@ -14,6 +14,7 @@
   "steps": [
     {"pick": "nails/nails-project.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-positioning"},
     {"set": "nails-positioning-layout-combo", "value": "Nailing area 2", "timeout_ms": 10000},
     {"invoke": "positioning.nail-plan-button", "timeout_ms": 10000},

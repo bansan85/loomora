@@ -17,6 +17,7 @@
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
 
     {"go": "shell.nav-supports"},
     {"invoke": "supports.add-support-button"},

@@ -14,6 +14,7 @@
   "steps": [
     {"pick": "nails/nails-project.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-images"},
     {"invoke": "images.image2-actions-button", "timeout_ms": 10000},
     {"invoke": "images.edit-menu-item"},

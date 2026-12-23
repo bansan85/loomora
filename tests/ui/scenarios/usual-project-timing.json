@@ -16,6 +16,7 @@
     {"timer": "open"},
     {"invoke": "project.open-project-button", "timeout_ms": 30000},
     {"expect": "project.title-box", "value": "Usual project", "timeout_ms": 30000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"timer_stop": "open", "max_ms": 3000},
     {"expect_absent": "project.errors-list"},
     {"go": "shell.nav-images"},

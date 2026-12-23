@@ -19,6 +19,7 @@
     {"pick": "large/large-project.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 120000},
     {"expect": "project.title-box", "value": "Large project", "timeout_ms": 120000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"timer_stop": "open"},
     {"expect_absent": "project.errors-list"},
     {"expect_absent": "project.warnings-list"},

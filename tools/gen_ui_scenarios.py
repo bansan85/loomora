@@ -1631,6 +1631,7 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
         lines.append("  ],")
     else:
         lines.append('  "files": [],')
+    steps = with_report_checks(steps)
     lines.append('  "steps": [')
     lines.append(",\n".join("    " + json.dumps(s, ensure_ascii=False) for s in steps))
     lines.append("  ]")
@@ -1641,6 +1642,108 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
 def open_steps(path):
     return [{"pick": path},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS}]
+
+
+# The report window (ReportDialog, project.report-panel) opens after an Open that has a warning or an error, or the light
+# profile. Each step that opens a project file checks it once the title is read: a clean file shows no window (the absence
+# is looked up for REPORT_ABSENT_MS), a file with warnings shows exactly the warnings of the step, then the window is closed.
+REPORT_PANEL = "project.report-panel"
+REPORT_ABSENT_MS = 2000
+REPORT_LOOKAHEAD = 12
+
+# The exact report of the files that open with warnings: the rows of project.warnings-list, joined by line breaks.
+# matrix/matrix.loomora (tools/gen_field_matrix.py, case typical) holds an entry the format does not define and a frame
+# whose box is off the origin.
+MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept "
+                   "(x-acme/notes.txt)\n"
+                   "warn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin "
+                   "(tolerance 0.01 mm) (frames/12/frame.json)")
+# The light copies (no source image, no settings) and the warning corpus files: the exact report of each one.
+KNOWN_WARNINGS = {"matrix/matrix.loomora": MATRIX_WARNINGS,
+                  'refgen/multi-light.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'refgen/one.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.light_project.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.light_project-mesh3d.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
+                  'corpus/warning-warn.unknown_entry.loomora': 'warn.unknown_entry: the entry x-acme/note.txt is not defined by this version of the format; it is kept (x-acme/note.txt)',
+                  'corpus/warning-warn.nail_distance.loomora': 'warn.nail_distance: nails 0 and 7 are 1 mm apart, closer than the sum of their radii (2 mm) (frames/1/layouts/1/nails.json)',
+                  'corpus/warning-warn.timestamp.loomora': 'warn.timestamp: created_at 2026-02-31T00:00:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
+                  'corpus/warning-warn.timestamp-leap-second.loomora': 'warn.timestamp: modified_at 2026-06-30T23:59:60Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
+                  'corpus/warning-warn.timestamp-result.loomora': 'warn.timestamp: created_at 2025-02-29T09:30:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (results/1/result.json)',
+                  'corpus/warning-warn.origin_offset.loomora': 'warn.origin_offset: the bounding box of the frame is centred at x = 10 mm, not at the origin (tolerance 0.01 mm) (frames/1/frame.json)',
+                  'corpus/warning-warn.thumbnail_size.loomora': 'warn.thumbnail_size: the thumbnail is not a PNG within 256 x 256 px and 64 KiB (images/1/thumb.png)',
+                  'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format; it is kept (x-loomora/jobs.json)'}
+
+
+def open_report_steps(steps, i):
+    """The report check of the Open at index i of steps: the exact warnings of the file picked just before it, if known."""
+    picked = None
+    for j in range(i - 1, max(-1, i - 4), -1):
+        if "pick" in steps[j]:
+            picked = steps[j]["pick"]
+            break
+    return report_steps(KNOWN_WARNINGS.get(picked))
+
+
+def report_steps(warnings=None):
+    """The steps that check the report window after an Open: no window when warnings is None, else the window with the
+    exact text warnings (the rows of project.warnings-list joined by line breaks), closed afterwards."""
+    if warnings is None:
+        return [{"expect_absent": REPORT_PANEL, "timeout_ms": REPORT_ABSENT_MS}]
+    return [{"expect": "project.warnings-list", "value": warnings, "timeout_ms": OPEN_MS},
+            {"invoke": "project.close-report-button"},
+            {"expect_absent": REPORT_PANEL, "timeout_ms": REPORT_ABSENT_MS}]
+
+
+def mentions_report(step):
+    """True when the step checks the report window itself: its absence, its close, or a positive check of its lists.
+    An absence of the errors or warnings list alone does not show the window, so it does not count."""
+    if step.get("expect_absent") == REPORT_PANEL or step.get("expect_named") == REPORT_PANEL:
+        return True
+    if step.get("invoke") == "project.close-report-button":
+        return True
+    return step.get("expect") in ("project.warnings-list", "project.errors-list", "project.report-source-text")
+
+
+PROJECT_OPEN = "project.open-project-button"
+ACTION_KEYS = ("go", "pick", "invoke", "set", "answer", "wait", "expect_list", "expect_file", "expect_pdf_text",
+               "timer", "timer_stop", "second_window")
+
+
+def is_action(step):
+    """A step that acts or reads the pages: once one comes after an Open, the window must already be checked."""
+    return any(key in step for key in ACTION_KEYS)
+
+
+def report_anchor(steps, i):
+    """The index of the step after which the report check of the Open at i goes: the title expectation that follows the
+    Open before the next action, else the Open itself. None when the Open is checked already, that is when a report
+    step comes before the next action (within REPORT_LOOKAHEAD steps)."""
+    anchor = i
+    for j in range(i + 1, min(len(steps), i + 1 + REPORT_LOOKAHEAD)):
+        if mentions_report(steps[j]):
+            return None
+        if is_action(steps[j]):
+            break
+        if steps[j].get("expect") == "project.title-box":
+            anchor = j
+            break
+    return anchor
+
+
+def with_report_checks(steps):
+    """The steps with the report check after each Open of a project file that has none already (see report_anchor)."""
+    anchors = {}
+    for i, step in enumerate(steps):
+        if step.get("invoke") == PROJECT_OPEN:
+            anchor = report_anchor(steps, i)
+            if anchor is not None:
+                anchors[anchor] = open_report_steps(steps, i)
+    out = []
+    for i, step in enumerate(steps):
+        out.append(step)
+        if i in anchors:
+            out.extend(anchors[i])
+    return out
 
 
 def expect_pdf_text(path, text):
@@ -1673,7 +1776,8 @@ def expected_pages(path, exp, clean=False, close_report=False):
               {"go": "shell.nav-workshop"},
               {"expect_list": "workshop.available-list", "rows": rows([n for n, _ in workshop], [f for _, f in workshop])},
               {"expect_file": path, "check": "same-bytes"}]
-    if close_report:
+    # A file with an exact report (KNOWN_WARNINGS) is closed right after its Open (report_steps), not here.
+    if close_report and path not in KNOWN_WARNINGS:
         steps.append({"invoke": "project.close-report-button"})
     return steps
 
@@ -1705,9 +1809,8 @@ def gen_open_valid(cases):
         exp = describe(c.build())
         steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"],
                                 close_report=c.kind == "valid" and not exp["editable"])
-        if c.kind == "warning":
-            steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
-            steps.append({"invoke": "project.close-report-button"})
+        if c.kind == "warning" and path not in KNOWN_WARNINGS:
+            raise Fail("%s is a warning file without its exact report in KNOWN_WARNINGS" % path)
         count += 1
     assumptions = [
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
