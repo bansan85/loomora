@@ -136,20 +136,33 @@ std::string motif_compute(const path_reference::Ids &ids, unsigned max_nails,
         "\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}}");
 }
 
-// Builds the anchored project, with the Edge fill or with the motif fill when `motif` is true,
-// saves it to `path` and opens it read-only into *project. *ids holds its items.
-bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_distance_mm,
-                   path_reference::Ids *ids, loomora_project **project, bool motif = false) {
+// anchored_compute with the density fill: the Edge object becomes a blue-noise density at 20 %.
+std::string density_compute(const path_reference::Ids &ids, unsigned max_nails,
+                            unsigned min_distance_mm) {
+    const std::string text = anchored_compute(ids, max_nails, min_distance_mm);
+    const std::string placed =
+        replace_text(text, "\"placement\":\"edge\"", "\"placement\":\"density\"");
+    return replace_text(
+        placed, "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}",
+        "\"density\":{\"method\":\"blue_noise\",\"percent\":20}");
+}
+
+// The compute text of an anchored project, built from its items (anchored_compute or one of its fills).
+using ComputeText = std::string (*)(const path_reference::Ids &, unsigned, unsigned);
+
+// Builds the anchored project with the compute text `compute`, saves it to `path` and opens it read-only into
+// *project. *ids holds its items.
+bool open_anchored_with(const std::string &path, ComputeText compute, unsigned max_nails,
+                        unsigned min_distance_mm, path_reference::Ids *ids,
+                        loomora_project **project) {
     *project = nullptr;
     loomora_editor *editor = nullptr;
     if (loomora_editor_create(path_reference::project_random(), kName, path_reference::kCreatedAt,
                               &editor) != 0)
         return false;
     const bool added = add_anchored_items(editor, ids) == 0;
-    const bool built =
-        added && path_reference::set_compute_text(
-                     editor, motif ? motif_compute(*ids, max_nails, min_distance_mm)
-                                   : anchored_compute(*ids, max_nails, min_distance_mm)) == 0;
+    const bool built = added && path_reference::set_compute_text(
+                                    editor, compute(*ids, max_nails, min_distance_mm)) == 0;
     const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;
     loomora_editor_close(editor);
     if (!saved)
@@ -158,6 +171,14 @@ bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_dis
     const int32_t rc = loomora_project_open_path(path.c_str(), nullptr, nullptr, project, &report);
     loomora_report_free(report);
     return rc == 0 && *project != nullptr;
+}
+
+// Builds the anchored project, with the Edge fill or with the motif fill when `motif` is true, saves it to `path`
+// and opens it read-only into *project. *ids holds its items.
+bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_distance_mm,
+                   path_reference::Ids *ids, loomora_project **project, bool motif = false) {
+    return open_anchored_with(path, motif ? motif_compute : anchored_compute, max_nails, min_distance_mm, ids,
+                              project);
 }
 
 // Creates a job of the String 1 on `target`, a square of kTargetSide pixels, with 1 GiB available.
@@ -509,6 +530,34 @@ TEST_CASE("anchored String: a transparent border counts as white, no nail on the
     for (std::size_t i = 0; i < nails.size(); ++i) {
         INFO("nail " << i);
         CHECK(kOutlineRadiusMm - std::max(std::fabs(nails[i].x), std::fabs(nails[i].y)) > 1.0);
+    }
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("anchored String: a density fill places no nail on a transparent border and draws lines",
+          "[anchored]") {
+    // The disk of transparent_border_rgba covers 0.3 of the frame side, so its radius is 150 mm. The border is
+    // the uncovered part of the target: it gives no nail (spec 007, data-model geometry.crop), so every nail lies
+    // on the disk and the job draws lines from it.
+    fstest::ScratchDir dir("anchored-density-transparent");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("density.loomora"), density_compute, 50, 2, &ids, &project));
+    const std::vector<std::uint8_t> target = transparent_border_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+    CHECK(progress_of(job).lines > 0u);
+
+    const double disk_radius_mm = 0.3 * 2.0 * kOutlineRadiusMm;
+    const std::vector<Nail> nails = result_nails(job);
+    REQUIRE(nails.size() >= 2u);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(std::hypot(nails[i].x, nails[i].y) <= disk_radius_mm + 1.0);
     }
 
     loomora_path_job_free(job);
