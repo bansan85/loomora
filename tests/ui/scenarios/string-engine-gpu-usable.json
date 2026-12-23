@@ -1,6 +1,7 @@
 {
   "name": "string-engine-gpu-usable",
   "description": "String tab engine control with a usable GPU (spec 009, US2, on the Parameters sub-tab of spec 014): Auto chooses the GPU, the text before the run names it, GPU can be chosen, and the text after the run names the GPU and the time.",
+  "requires": "gpu-engine",
   "assumptions": [
     "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
     "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to this tool: each expect checks the fixed part of the text with contains.",

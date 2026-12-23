@@ -1622,10 +1622,11 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None,
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None, requires=None,
                    timeout_s=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
     double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
+    requires (a requirement name, "gpu-engine") adds the key that the runner checks against the build (run_ui_tests.py).
     timeout_s (seconds) adds the key that gives the scenario its own timeout instead of the runner's default.
     """
     lines = ["{", '  "name": %s,' % json.dumps(name)]
@@ -1636,6 +1637,8 @@ def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     if double_env is not None:
         lines.append('  "double_env": %s,' % json.dumps(double_env))
+    if requires is not None:
+        lines.append('  "requires": %s,' % json.dumps(requires))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -2196,6 +2199,8 @@ ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unus
                      "string-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
 # The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
 UNUSABLE_GPU_SCENARIOS = ("string-engine-gpu-unusable", "string-engine-auto-cpu")
+# The scenarios that need a build with the GPU engine: the runner skips them, with the reason, on a build without it.
+GPU_ENGINE_SCENARIOS = ("string-engine-gpu-usable",)
 def string_open_steps(path, name):
     """The steps that open the project at path and select the String name on the String list (contracts/ui.md, section 4)."""
     return open_steps(path) + [{"go": "shell.nav-string"}, {"set": "string.string-list", "value": name},
@@ -2802,8 +2807,9 @@ def gen_string():
     out = {}
     for name, description, assumptions, files, steps in STRING_SCENARIOS:
         gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
+        requires = "gpu-engine" if name in GPU_ENGINE_SCENARIOS else None
         out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
-                                                          ENGINE_DOUBLE_ENV.get(name)))
+                                                          ENGINE_DOUBLE_ENV.get(name), requires))
     return out
 
 
