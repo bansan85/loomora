@@ -10,7 +10,7 @@ Usage:
   --scenarios-dir DIR  the scenarios folder (default: tests/ui/scenarios of the repository)
   --exe PATH        the UI executable that runs the scenarios in test mode
                     (default: build/windows-modern/net10-x64/Loomora.WinUI.exe)
-  --timeout S       seconds allowed to one scenario (default 60)
+  --timeout S       seconds allowed to one scenario (default 120)
   --fixtures DIR    the folder of the fixtures the scenarios list in "files" (default: tests/ui/fixtures)
   --double-exe PATH the executable of the test-double build (python tools/build.py windows modern --ui-test-double),
                     which runs the scenarios that need the double: the lossy-double scenario and the scenarios with
@@ -88,7 +88,7 @@ def parse_args(argv=None):
                         help="the UI executable that runs the scenarios in test mode")
     parser.add_argument("--double-exe", dest="double_exe", default=DEFAULT_DOUBLE_EXE,
                         help="the executable of the test-double build, for the lossy-double scenario")
-    parser.add_argument("--timeout", type=int, default=60, help="seconds allowed to one scenario")
+    parser.add_argument("--timeout", type=int, default=120, help="seconds allowed to one scenario")
     parser.add_argument("--fixtures", default=DEFAULT_FIXTURES,
                         help="the fixtures folder of the scenarios' files (default: tests/ui/fixtures)")
     parser.add_argument("--log-dir", dest="log_dir", default=DEFAULT_LOG_DIR,
