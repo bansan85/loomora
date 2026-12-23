@@ -26,7 +26,7 @@
     {"set": "string.string-list", "value": "Shapes on circle"},
     {"expect": "string.name-box", "value": "Shapes on circle"},
     {"expect": "string.support-combo", "value": "Circle 200"},
-    {"expect": "string.image-combo", "value": "Shapes"},
+    {"expect": "string.image-combo", "value": "Shapes, Solid shapes"},
     {"expect_disabled": "string.fixed-set-combo"},
     {"go": "string.tab-run"},
     {"expect_enabled": "string.start-button"},

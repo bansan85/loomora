@@ -150,7 +150,7 @@ NAILS_ANCHORED = OrderedDict([("placement", "edge"), ("max_nails", 300), ("seed"
 # The one spool of the nails project, chosen by every String.
 NAILS_SPOOL = OrderedDict([("id", 1), ("name", "Spool 1"), ("color", "#336699"), ("opacity", 0.5), ("diameter_mm", 0.3),
                            ("available_length_mm", 200000)])
-NAILS_SOLID_ENTRY = "Shapes"
+NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
 
 # The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
@@ -2429,7 +2429,7 @@ STRING_SCENARIOS = (
             "one image named Photo (a photograph, square) and one spool named Cotton string of 0.3 mm. It is written by "
             "tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes).",
             "the String is added with string.add-button: the one support, the one image and the one fixed nail set of the project "
-            "are selected by the editor (contracts/ui.md, FR-019): Circle 200, Photo and Ring are expected. Its name is "
+            "are selected by the editor (contracts/ui.md, FR-019): Circle 200, Photo, Photograph and Ring are expected. Its name is "
             "typed in string.name-box: Ring outline. The spool is chosen on the Data sub-tab (string.spool-list), as no spool is "
             "selected by default.",
             "Start saves the String into the editor and runs on the project as it stands: no save of the file between the String "
@@ -2452,7 +2452,7 @@ STRING_SCENARIOS = (
             {"set": "string.name-box", "value": "Ring outline"},
             {"expect": "string.support-combo", "value": PATH_SUPPORT, "timeout_ms": 10000},
             {"expect": "string.fixed-set-combo", "value": PATH_LAYOUT},
-            {"expect": "string.image-combo", "value": PATH_IMAGE},
+            {"expect": "string.image-combo", "value": "%s, Photograph" % PATH_IMAGE},
             {"set": "string.spool-list", "value": "Cotton string"},
             {"go": "string.tab-run"},
             {"expect": "string.result-name-box", "value": "New path", "timeout_ms": 10000},
@@ -2919,8 +2919,8 @@ COVERAGE_SCENARIOS = (
             {"expect_enabled": "string.fixed-set-combo"},
             {"set": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
-            {"set": "string.image-combo", "value": NAILS_IMAGE},
-            {"expect": "string.image-combo", "value": NAILS_IMAGE},
+            {"set": "string.image-combo", "value": "%s, Photograph" % NAILS_IMAGE},
+            {"expect": "string.image-combo", "value": "%s, Photograph" % NAILS_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
