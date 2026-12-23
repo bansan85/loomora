@@ -895,11 +895,12 @@ public sealed partial class JobStage : UserControl
     // The middle of the stage: the point the buttons of the zoom strip zoom around.
     private Point StageMiddle() => new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2);
 
-    // A point in mm from the centre of the support, in the stage's pixels, and back. The mm are y up, as the nails and the
-    // outlines of the project (the pixels are y down).
-    private Point ToStage(double x, double y) => new Point(CentreX + x * MmScale, CentreY - y * MmScale);
+    // A point in mm from the centre of the support, in the stage's pixels, and back (StageMapping).
+    private Point ToStage(double x, double y) =>
+        new Point(StageMapping.PixelX(CentreX, x, MmScale), StageMapping.PixelY(CentreY, y, MmScale));
 
-    private (double X, double Y) ToMm(Point p) => ((p.X - CentreX) / MmScale, (CentreY - p.Y) / MmScale);
+    private (double X, double Y) ToMm(Point p) =>
+        (StageMapping.MmX(CentreX, p.X, MmScale), StageMapping.MmY(CentreY, p.Y, MmScale));
 
     // The side of the support in mm: the longer side of the extent of its outline, or the default when it has none.
     private static double SupportSideMm(SupportOutlineMm outline)
@@ -1044,8 +1045,9 @@ public sealed partial class JobStage : UserControl
     // and shows the readout of Readout.
     private void ApplyLayoutOffset()
     {
-        double x = _offset.X * MmScale;
-        double y = -_offset.Y * MmScale; // y up in mm, down in pixels
+        // The offset moves the nails and the shape from the centre: a positive y moves them up.
+        double x = StageMapping.PixelX(0, _offset.X, MmScale);
+        double y = StageMapping.PixelY(0, _offset.Y, MmScale);
         NailsMove.X = x;
         NailsMove.Y = y;
         NailingAreaMove.X = x;
@@ -1544,12 +1546,14 @@ public sealed partial class JobStage : UserControl
         if (_outline == null && _nails.Count == 0)
             return;
         double step = shift ? 1.0 : 0.1;
-        // The offset is kept to 0.001 mm, so that repeated steps do not drift.
-        // The arrow Up (dy -1) raises the layout: y is up in mm.
-        (double X, double Y) candidate = (Math.Round(_offset.X + dx * step, 3), Math.Round(_offset.Y - dy * step, 3));
-        if (TryMove(candidate))
+        if (TryMove(NudgedOffset(_offset, dx, dy, step)))
             LayoutOffsetCommitted?.Invoke(this, _offset);
     }
+
+    // The layout offset after one arrow key: the arrow moves it by `step` mm in its direction, Right and Up raising x and y (mm,
+    // y up). The offset is kept to 0.001 mm, so that repeated steps do not drift.
+    internal static (double X, double Y) NudgedOffset((double X, double Y) offset, double dx, double dy, double step) =>
+        (Math.Round(offset.X + dx * step, 3), Math.Round(offset.Y - dy * step, 3));
 
     // The rectangle the image takes in the box once fitted (Stretch Uniform, centred on the box: no offset from its centre), for a
     // image of width x height pixels. StringStage's ScaleOf takes the same fit for the conversion of the stored fractions.

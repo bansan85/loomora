@@ -118,7 +118,12 @@ internal static class LayoutDrawing
         double centre = size / 2 + margin;
         var group = new GeometryGroup();
         foreach ((double x, double y) in nails)
-            group.Children.Add(new EllipseGeometry { Center = new Point(centre + x * scale, centre - y * scale), RadiusX = radius, RadiusY = radius });
+            group.Children.Add(new EllipseGeometry
+            {
+                Center = new Point(StageMapping.PixelX(centre, x, scale), StageMapping.PixelY(centre, y, scale)),
+                RadiusX = radius,
+                RadiusY = radius,
+            });
         return group;
     }
 
