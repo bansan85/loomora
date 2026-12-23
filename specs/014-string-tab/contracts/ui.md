@@ -24,7 +24,7 @@ The first-run flow opens the String list after the first spool (`FirstRunFlow.Se
 | Nailing area ComboBox | `supports.fixed-area-combo` | The eleven shapes, CSV disabled with its reason |
 | Size, details, offset fields | `supports.fixed-area-<field>` | As the Nailing area tab of spec 012 |
 | Fill ComboBox | `supports.fixed-fill-combo` | Outline, Grid |
-| Number of nails, Nail diameter, Minimum distance | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | Ranges of data-model.md |
+| Maximum number of nails, Nail diameter, Minimum distance | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | Ranges of data-model.md |
 | Generate | `supports.fixed-generate-button` | `loomora_placement_run`, then `loomora_editor_add_layout`. Disabled with the reason when `frames.<id>.blocked_by` is not empty (`loomora_jobs_nail_sources`) |
 | Rename, Delete | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Delete runs the dependents dialog (section 5) |
 

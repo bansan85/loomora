@@ -29,7 +29,7 @@ public sealed partial class SupportsPage
     private const string FillGrid = "grid";
     internal static readonly IReadOnlyList<string> FixedFills = new[] { FillOutline, FillGrid };
 
-    // The range of the number of nails of a fixed nail set, and its value for a new set.
+    // The range of the maximum number of nails of a fixed nail set, and its value for a new set.
     internal const int NailCountMin = 5;
     internal const int NailCountMax = 100000;
     internal const int NailCountDefault = 500;
@@ -84,7 +84,7 @@ public sealed partial class SupportsPage
     // ---- the sub-tab and the controls ----
 
     // Sets the controls that do not change with the project: the shapes of the Nailing area dropdown, the fills, the range of the
-    // number of nails, and the stage of the tab.
+    // maximum number of nails, and the stage of the tab.
     private void InitFixedNails()
     {
         FixedAreaShape.SetIdPrefix("supports.fixed-area-");

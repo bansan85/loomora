@@ -58,13 +58,13 @@ internal static class SupportsPageSelfTest
             "the Fill list of Fixed nails must be Outline and Grid only");
     }
 
-    // The number of nails of a fixed nail set is 5 to 100,000, and 500 by default.
+    // The maximum number of nails of a fixed nail set is 5 to 100,000, and 500 by default.
     private static void CheckNailCount(List<string> failures)
     {
         Expect(failures, SupportsPage.NailCountMin == 5 && SupportsPage.NailCountMax == 100000 && SupportsPage.NailCountDefault == 500,
-            "the number of nails must range from 5 to 100,000, with 500 by default");
+            "the maximum number of nails must range from 5 to 100,000, with 500 by default");
         Expect(failures, SupportsPage.NailCountRange == "5 to 100,000, default 500",
-            "the number of nails must be described as 5 to 100,000, default 500");
+            "the maximum number of nails must be described as 5 to 100,000, default 500");
     }
 
     // Generate is off, with the reason, when a String uses the support with an image that has anchored nails. The reason names

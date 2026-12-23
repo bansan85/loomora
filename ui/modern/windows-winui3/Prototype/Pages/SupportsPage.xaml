@@ -564,9 +564,9 @@
                                                AutomationProperties.Name="Grid spacing in millimetres"
                                                AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
                                     <TextBlock Text="Options" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <NumberBox x:Name="FixedCountBox" Header="Number of nails" SmallChange="1" LargeChange="100"
+                                    <NumberBox x:Name="FixedCountBox" Header="Maximum number of nails" SmallChange="1" LargeChange="100"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
-                                               AutomationProperties.Name="Number of nails"
+                                               AutomationProperties.Name="Maximum number of nails"
                                                AutomationProperties.AutomationId="supports.fixed-count-number" />
                                     <NumberBox x:Name="FixedDiameterBox" Header="Nail diameter (mm)" SmallChange="0.1"
                                                SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
