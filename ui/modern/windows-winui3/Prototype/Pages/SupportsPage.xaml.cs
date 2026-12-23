@@ -97,7 +97,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     public SupportsPage()
     {
         InitializeComponent();
-        InitShapeStage();
+        InitStage();
         InitFixedNails();
         // The images of the introduction of the list (ExplodedView).
         IntroImage.Source = ExplodedView.Source(ExplodedView.SupportFile);
@@ -132,14 +132,16 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ExplodedView.Blink(IntroImage, IntroPlainImage);
     }
 
-    // The stage of Shape draws the support alone and names its size. It is read only: the fields set the support.
-    private void InitShapeStage()
+    // The one stage of the editor, shared by the sub-tabs: Shape draws the support alone (DrawShapeStage), Fixed nails adds the
+    // nailing area and the nails of the chosen set (ShowFixedStageAsync). A drag of the nailing area moves the set of Fixed nails.
+    private void InitStage()
     {
-        ShapeStage.StageId = "supports.shape-stage";
-        ShapeStage.ViewIdPrefix = "supports";
-        ShapeStage.Readout = StageReadout.SupportSize;
-        ShapeStage.ReadOnly = true;
-        ShapeStage.LayoutMode = true;
+        SupportStage.StageId = "supports.stage";
+        SupportStage.ViewIdPrefix = "supports";
+        SupportStage.Readout = StageReadout.SupportSize;
+        SupportStage.ReadOnly = true;
+        SupportStage.LayoutMode = true;
+        SupportStage.LayoutOffsetCommitted += FixedStage_LayoutOffsetCommitted;
     }
 
     private static string ProjectKey() => Session.HasProject ? Session.Path + "|" + Session.ProjectId : string.Empty;
@@ -198,8 +200,11 @@ public sealed partial class SupportsPage : Page, IEditorTab
     private void ShellWindow_ThemeChanged(ElementTheme theme)
     {
         Reload();
-        if (EditorOpen)
-            RedrawShape();
+        if (!EditorOpen)
+            return;
+        RedrawShape();
+        if (_tab == SupportTab.FixedNails)
+            _ = ShowFixedStageAsync();
     }
 
     // A light project is read-only (Session/ReadOnly.cs): every editing control is disabled, with the reason as help.
@@ -397,12 +402,17 @@ public sealed partial class SupportsPage : Page, IEditorTab
         ShowEditor();
     }
 
-    // Shows one sub-tab of the editor: the Shape editor or the Fixed nails panel. The SelectorBar follows without its change event.
+    // Shows one sub-tab of the editor: the rail of Shape or of Fixed nails, and the stage drawn for it. The SelectorBar follows
+    // without its change event.
     private void ShowTab(SupportTab tab)
     {
         _tab = tab;
-        ShapeGrid.Visibility = Show(tab == SupportTab.Shape);
+        OptionsScroll.Visibility = Show(tab == SupportTab.Shape);
         FixedHost.Visibility = Show(tab == SupportTab.FixedNails);
+        if (tab == SupportTab.Shape)
+            RedrawShape();
+        else
+            _ = ShowFixedStageAsync();
         _tabLoading = true;
         try
         {
@@ -446,14 +456,13 @@ public sealed partial class SupportsPage : Page, IEditorTab
     {
         LayoutShapeTiles(e.NewSize.Width);
         bool besideStage = RailBesideStageAt(e.NewSize.Width);
-        PlaceWorkbench(ShapeGrid, ShapeRailColumn, ShapeStageHost, OptionsScroll, besideStage);
-        PlaceWorkbench(FixedGrid, FixedRailColumn, FixedStageHost, FixedRailScroll, besideStage);
+        PlaceWorkbench(Workbench, RailColumn, StageHost, RailHost, besideStage);
     }
 
-    // Whether the rail of a sub-tab stands beside its stage on a page of this width (px).
+    // Whether the rail stands beside the stage on a page of this width (px).
     internal static bool RailBesideStageAt(double pageWidth) => pageWidth >= TwoColumnsMinWidth;
 
-    // Places the stage and the rail of a sub-tab, whose grid has the column of the rail and two rows. Beside the stage, the rail
+    // Places the stage and the rail in the workbench, whose grid has the column of the rail and two rows. Beside the stage, the rail
     // is RailWidth px wide in the second row. Under the stage, the stage takes the first row and the rail the second, both as
     // wide as the grid.
     private static void PlaceWorkbench(Grid grid, ColumnDefinition railColumn, FrameworkElement stage, FrameworkElement rail,
@@ -725,7 +734,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
     // Shows the CSV row for CSV coordinates, and redraws the preview, from the shape panel.
     private void RedrawShape()
     {
-        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || ShapeStage == null || ProblemBar == null)
+        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || SupportStage == null || ProblemBar == null)
             return;
         ShapeSpec spec = SupportShape.Spec;
         FreeCsvPanel.Visibility = Show(spec.Shape == FreeSilhouette);
@@ -740,18 +749,31 @@ public sealed partial class SupportsPage : Page, IEditorTab
                      "The outline is unchanged.", "CSV coordinates keep the outline stored in the project file.");
     }
 
-    // Draws the support on the stage of Shape, filled with its colour, from the outline the shape module resolves. A value the
-    // module refuses is shown by its field and reason, with no support drawn.
+    // Draws the support on the stage while Shape is shown, from the outline the shape module resolves. A value the module refuses
+    // is shown by its field and reason, with no support drawn.
     private void RedrawPreview(ShapeSpec spec)
     {
         double[]? outline = SupportStore.Resolve(spec, _polyline, out string? problem);
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
-        ShapeStage.SetSupportColour(_background);
-        ShapeStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>());
+        if (_tab == SupportTab.Shape)
+            DrawShapeStage(outline);
         ShowColour();
         if (outline != null)
             problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _background, spec, _polyline, _zones));
         ShowProblem(FieldProblem() ?? problem);
+    }
+
+    // The stage of Shape: the support alone, filled with its colour and named after its size, read only. A drawing of Fixed
+    // nails still pending is dropped (the stage ticket).
+    private void DrawShapeStage(double[]? outline)
+    {
+        _stageTicket++;
+        SupportStage.Readout = StageReadout.SupportSize;
+        SupportStage.ReadOnly = true;
+        SupportStage.SetSupportColour(_background);
+        SupportStage.SetLayoutNailingArea(null);
+        SupportStage.LayoutOffsetMm = (0, 0);
+        SupportStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>());
     }
 
     // The message of the first field of the editor that holds a value out of range (the shape or the zone position), or null.

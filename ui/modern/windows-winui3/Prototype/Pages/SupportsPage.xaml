@@ -282,333 +282,321 @@
                                      AutomationProperties.AutomationId="supports.tab-fixed-nails" />
                 </SelectorBar>
 
-                <!-- Shape: the stage draws the support at scale, filled with its colour, and the rail holds its name, colour, shape and
-                     zones. The stage is read only: the fields set the support. -->
-                <Grid x:Name="ShapeGrid" Grid.Row="3" ColumnSpacing="24" RowSpacing="24">
+                <!-- The workbench: one stage of the support for both sub-tabs, and the rail of the sub-tab shown beside it. Shape
+                     draws the support alone, at scale and filled with its colour, read only. Fixed nails adds the nailing area and the
+                     nails of the chosen set (ShowFixedStageAsync). -->
+                <Grid x:Name="Workbench" Grid.Row="3" ColumnSpacing="24" RowSpacing="24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition x:Name="ShapeRailColumn" Width="340" />
+                        <ColumnDefinition x:Name="RailColumn" Width="340" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Grid x:Name="ShapeStageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
-                        <local:JobStage x:Name="ShapeStage" />
+                    <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
+                        <local:JobStage x:Name="SupportStage" />
                     </Grid>
 
-                    <!-- Each field has its label above it and takes the width of the rail. Two fields of a pair share a row. -->
-                    <ScrollViewer x:Name="OptionsScroll" Grid.Row="1" Grid.Column="1"
-                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel x:Name="EditorPanel" Spacing="16" Margin="2,0,12,0">
-                            <TextBlock Text="Set the name, the colour and the size of the support. The stage draws it at scale, in millimetres."
-                                       Style="{StaticResource Lead}" />
-                            <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
-                                       Text="No preview for CSV coordinates: the outline comes from a CSV file."
-                                       TextWrapping="Wrap"
-                                       AutomationProperties.AutomationId="supports.free-shape-text" />
-                            <Grid x:Name="NameRow" RowSpacing="4">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
-                                <TextBox x:Name="NameBox" Grid.Row="1"
-                                         AutomationProperties.Name="Support name"
-                                         AutomationProperties.AutomationId="supports.name-box" />
-                            </Grid>
-
-                            <!-- The colour of the support, as on the Spools page: the button opens the colour picker, and shows the swatch
-                                 and the hex text of the colour. -->
-                            <Grid x:Name="ColourRow" RowSpacing="4">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
-                                <Button x:Name="ColourButton" Grid.Row="1" Tag="window" Click="Colour_Click"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                        AutomationProperties.Name="Colour"
-                                        AutomationProperties.HelpText="Opens the colour picker. The support takes the colour you confirm."
-                                        AutomationProperties.AutomationId="supports.colour-button">
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <Border x:Name="ColourSwatch" Width="24" Height="24" CornerRadius="4"
-                                                BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
-                                        <TextBlock x:Name="ColourHex" VerticalAlignment="Center"
-                                                   AutomationProperties.AutomationId="supports.colour-hex-text" />
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-
-                            <StackPanel x:Name="Shape2DPanel" Spacing="16">
-                                <pages:ShapeConfigPanel x:Name="SupportShape"
-                                    AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />
-
-                                <!-- CSV coordinates take their outline from a CSV file. This version reads no file: the
-                                     picker only says so (ChooseCsv_Click), and the outline stays the one of the project. -->
-                                <StackPanel x:Name="FreeCsvPanel" Spacing="8" Visibility="Collapsed">
-                                    <Button x:Name="ChooseCsvButton" Content="Choose CSV file…" Tag="window" Click="ChooseCsv_Click"
-                                            HorizontalAlignment="Left" AutomationProperties.Name="Choose CSV file"
-                                            AutomationProperties.AutomationId="supports.choose-csv-file-button" />
-                                    <TextBlock x:Name="CsvNameText" Text="No file chosen" Style="{StaticResource Hint}"
-                                               AutomationProperties.Name="Chosen CSV file"
-                                               AutomationProperties.AutomationId="supports.csv-name-text" />
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel x:Name="Shape3DPanel" Spacing="24" Visibility="Collapsed">
-                                <RadioButtons Header="Support type" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Support type"
-                                    AutomationProperties.HelpText="3D supports are planned and not available in this version."
-                                    AutomationProperties.AutomationId="supports.support-type-group">
-                                    <RadioButtons.Items>
-                                        <x:String>Solid: the whole volume is filled</x:String>
-                                        <x:String>Shell: only a thin outer wall is kept</x:String>
-                                        <x:String>Guide: a thin frame only guides the strings</x:String>
-                                    </RadioButtons.Items>
-                                </RadioButtons>
-                                <RadioButtons Header="Nail side" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Nail side"
-                                    AutomationProperties.HelpText="3D supports are planned and not available in this version."
-                                    AutomationProperties.AutomationId="supports.nail-side-group">
-                                    <RadioButtons.Items>
-                                        <x:String>Exterior</x:String>
-                                        <x:String>Interior</x:String>
-                                    </RadioButtons.Items>
-                                </RadioButtons>
-                                <Button Content="Import mesh…" IsEnabled="False" AutomationProperties.Name="Import mesh"
-                                        AutomationProperties.HelpText="Accepts STL or OBJ files. 3D supports are planned and not available in this version." HorizontalAlignment="Left"
-                                        AutomationProperties.AutomationId="supports.import-mesh-button" />
-                            </StackPanel>
-
-                            <Expander Header="Exclusion zones (not implemented)" HorizontalAlignment="Stretch" IsExpanded="False"
-                                      IsEnabled="False"
-                                      AutomationProperties.Name="Exclusion zones (not implemented)"
-                                      AutomationProperties.AutomationId="supports.exclusion-zones-section">
-                                <StackPanel Spacing="16">
-                                    <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
-                                              CanReorderItems="True" AllowDrop="True"
-                                              AutomationProperties.Name="Exclusion zones of the support"
-                                              AutomationProperties.HelpText="Select a zone to choose its support and its position. Drag a row, or press Alt+Shift+Up or Down, to change the order."
-                                              AutomationProperties.AutomationId="supports.zone-list">
-                                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
-                                    </ListView>
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button x:Name="AddZoneButton" Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone"
-                                            AutomationProperties.AutomationId="supports.add-zone-button" />
-                                        <Button x:Name="RemoveZoneButton" Content="Remove zone" Tag="window" Click="RemoveZone_Click" AutomationProperties.Name="Remove zone"
-                                                AutomationProperties.HelpText="Removes the zone selected in the list."
-                                                AutomationProperties.AutomationId="supports.remove-zone-button" />
-                                    </StackPanel>
-
-                                    <!-- The selected zone: the support it excludes (a support of the list, not a loop back to this one)
-                                         and its centre. -->
-                                    <StackPanel x:Name="ZoneEditor" Spacing="20" Visibility="Collapsed">
-                                        <Grid x:Name="ZoneSupportRow" RowSpacing="4">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Text="Support" Style="{StaticResource FieldLabel}" />
-                                            <ComboBox x:Name="ZoneSupportBox" Grid.Row="1" HorizontalAlignment="Stretch"
-                                                      DisplayMemberPath="Name" PlaceholderText="Choose a support"
-                                                      SelectionChanged="ZoneSupportBox_SelectionChanged"
-                                                      AutomationProperties.Name="Zone support"
-                                                      AutomationProperties.HelpText="A support already defined in the list: its shape is copied to the zone."
-                                                      AutomationProperties.AutomationId="supports.zone-support-combo" />
-                                        </Grid>
-                                        <!-- The X and Y fields share a row, each in one half. -->
-                                        <Grid x:Name="ZoneFields" ColumnSpacing="16">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <!-- No bound here: a position out of range is flagged by its frame and not taken (ShapeFieldRules). -->
-                                            <Grid x:Name="ZoneXRow" RowSpacing="4">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Text="X (mm from the centre)" Style="{StaticResource FieldLabel}" />
-                                                <Border x:Name="ZoneXFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
-                                                    <NumberBox x:Name="ZoneXBox" Value="0"
-                                                               SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone X (mm)"
-                                                               AutomationProperties.AutomationId="supports.zone-x-number" />
-                                                </Border>
-                                            </Grid>
-                                            <Grid x:Name="ZoneYRow" Grid.Column="1" RowSpacing="4">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Text="Y (mm from the centre)" Style="{StaticResource FieldLabel}" />
-                                                <Border x:Name="ZoneYFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
-                                                    <NumberBox x:Name="ZoneYBox" Value="0"
-                                                               SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone Y (mm)"
-                                                               AutomationProperties.AutomationId="supports.zone-y-number" />
-                                                </Border>
-                                            </Grid>
-                                        </Grid>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Expander>
-
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button x:Name="SaveButton" Content="OK" Style="{StaticResource AccentButtonStyle}"
-                                        Tag="window" Click="SaveSupport_Click" ToolTipService.ToolTip="Add support"
-                                        AutomationProperties.Name="Add support"
-                                        AutomationProperties.AutomationId="supports.save-support-button" />
-                                <Button x:Name="RemoveButton" Content="Remove support" Tag="window" Click="RemoveSupport_Click"
-                                        AutomationProperties.Name="Remove support"
-                                        AutomationProperties.HelpText="Asks for confirmation first."
-                                        AutomationProperties.AutomationId="supports.remove-support-button" />
-                            </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-
-                <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support, laid out as Shape. A stored set
-                     is read only, with its note and Rename and Delete. -->
-                <Grid x:Name="FixedHost" Grid.Row="3" Visibility="Collapsed" RowSpacing="12"
-                      AutomationProperties.AutomationId="supports.fixed-nails-panel">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <TextBlock x:Name="FixedRefusalText" Grid.Row="0" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               AutomationProperties.LiveSetting="Assertive"
-                               AutomationProperties.AutomationId="supports.fixed-refusal-text" />
-
-                    <Grid x:Name="FixedGrid" Grid.Row="1" ColumnSpacing="24" RowSpacing="24">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition x:Name="FixedRailColumn" Width="340" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <Grid x:Name="FixedStageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
-                            <local:JobStage x:Name="FixedStage" />
-                        </Grid>
-
-                        <ScrollViewer x:Name="FixedRailScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
-                                <TextBlock Text="Fixed nail sets" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                           AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="A fixed nail set stays on the support, and the Strings on this support can use it. Choose a nailing area and a fill, then Generate."
+                    <Grid x:Name="RailHost" Grid.Row="1" Grid.Column="1">
+                        <!-- Each field has its label above it and takes the width of the rail. Two fields of a pair share a row. -->
+                        <ScrollViewer x:Name="OptionsScroll"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="EditorPanel" Spacing="16" Margin="2,0,12,0">
+                                <TextBlock Text="Set the name, the colour and the size of the support. The stage draws it at scale, in millimetres."
                                            Style="{StaticResource Lead}" />
-                                <!-- The fixed nail sets of the support, then New fixed nail set. -->
-                                <ListView x:Name="FixedSetList" SelectionMode="Single" MaxHeight="240"
-                                          SelectionChanged="FixedSetList_SelectionChanged"
-                                          ContainerContentChanging="FixedSetList_ContainerContentChanging"
-                                          AutomationProperties.Name="Fixed nail sets"
-                                          AutomationProperties.HelpText="Select a fixed nail set to read it, or New fixed nail set to make one."
-                                          AutomationProperties.AutomationId="supports.fixed-set-list">
-                                    <ListView.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                                        </DataTemplate>
-                                    </ListView.ItemTemplate>
-                                </ListView>
-
-                                <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
-                                         HorizontalAlignment="Stretch" TextChanged="FixedNameBox_TextChanged"
-                                         AutomationProperties.Name="Fixed nail set name"
-                                         AutomationProperties.HelpText="Unique in the project."
-                                         AutomationProperties.AutomationId="supports.fixed-set-name-box" />
-
-                                <ComboBox x:Name="FixedAreaBox" Header="Nailing area" HorizontalAlignment="Stretch"
-                                          SelectionChanged="FixedAreaBox_SelectionChanged"
-                                          AutomationProperties.Name="Nailing area"
-                                          AutomationProperties.AutomationId="supports.fixed-area-combo" />
-
-                                <!-- The sizes and the details of the shape, as the shape panel of the Shape tab. The Nailing area
-                                     dropdown chooses the shape, so the shape box of the panel is hidden. -->
-                                <pages:ShapeConfigPanel x:Name="FixedAreaShape" ShowShape="False"
-                                                        SpecChanged="FixedAreaShape_SpecChanged"
-                                                        AutomationProperties.Name="Fixed nail set shape"
-                                                        AutomationProperties.AutomationId="supports.fixed-area-shape-panel" />
-
-                                <!-- Every control of the rail takes its width. The x and the y of the nailing area share the row, each in
-                                     one half, as the width and the height of the shape panel. -->
-                                <Grid ColumnSpacing="16">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <NumberBox x:Name="FixedOffsetXBox" Header="Nailing area x (mm)" SmallChange="0.1"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
-                                               AutomationProperties.Name="Nailing area x offset in millimetres"
-                                               AutomationProperties.AutomationId="supports.fixed-area-offset-x-number" />
-                                    <NumberBox x:Name="FixedOffsetYBox" Grid.Column="1" Header="Nailing area y (mm)" SmallChange="0.1"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
-                                               AutomationProperties.Name="Nailing area y offset in millimetres"
-                                               AutomationProperties.AutomationId="supports.fixed-area-offset-y-number" />
+                                <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
+                                           Text="No preview for CSV coordinates: the outline comes from a CSV file."
+                                           TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="supports.free-shape-text" />
+                                <Grid x:Name="NameRow" RowSpacing="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Name" Style="{StaticResource FieldLabel}" />
+                                    <TextBox x:Name="NameBox" Grid.Row="1"
+                                             AutomationProperties.Name="Support name"
+                                             AutomationProperties.AutomationId="supports.name-box" />
                                 </Grid>
 
-                                <!-- A new set: its fill, its options and Generate. Only Outline and Grid are offered. -->
-                                <StackPanel x:Name="FixedNewPanel" Spacing="16">
-                                    <ComboBox x:Name="FixedFillBox" Header="Fill" HorizontalAlignment="Stretch"
-                                              SelectionChanged="FixedFillBox_SelectionChanged"
-                                              AutomationProperties.Name="Fill"
-                                              AutomationProperties.AutomationId="supports.fixed-fill-combo" />
-                                    <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
-                                               AutomationProperties.Name="Grid spacing in millimetres"
-                                               AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
-                                    <TextBlock Text="Options" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <NumberBox x:Name="FixedCountBox" Header="Maximum number of nails" SmallChange="1" LargeChange="100"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
-                                               AutomationProperties.Name="Maximum number of nails"
-                                               AutomationProperties.AutomationId="supports.fixed-count-number" />
-                                    <NumberBox x:Name="FixedDiameterBox" Header="Nail diameter (mm)" SmallChange="0.1"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
-                                               AutomationProperties.Name="Nail diameter in millimetres"
-                                               AutomationProperties.AutomationId="supports.fixed-diameter-number" />
-                                    <NumberBox x:Name="FixedMinDistanceBox" Header="Minimum distance (mm)" SmallChange="0.1"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
-                                               AutomationProperties.Name="Minimum distance in millimetres"
-                                               AutomationProperties.AutomationId="supports.fixed-min-distance-number" />
-                                    <!-- Why Generate is off: the Strings that block the support, or the field that is missing. -->
-                                    <TextBlock x:Name="FixedGenerateReason" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                               AutomationProperties.AutomationId="supports.fixed-generate-reason-text" />
-                                    <Button x:Name="FixedGenerateButton" Content="Generate" Style="{StaticResource AccentButtonStyle}"
-                                            HorizontalAlignment="Stretch" IsEnabled="False" Click="FixedGenerate_Click"
-                                            AutomationProperties.Name="Generate"
-                                            AutomationProperties.AutomationId="supports.fixed-generate-button" />
-                                    <TextBlock x:Name="FixedReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                                               AutomationProperties.AutomationId="supports.fixed-report-text" />
+                                <!-- The colour of the support, as on the Spools page: the button opens the colour picker, and shows the swatch
+                                     and the hex text of the colour. -->
+                                <Grid x:Name="ColourRow" RowSpacing="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
+                                    <Button x:Name="ColourButton" Grid.Row="1" Tag="window" Click="Colour_Click"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            AutomationProperties.Name="Colour"
+                                            AutomationProperties.HelpText="Opens the colour picker. The support takes the colour you confirm."
+                                            AutomationProperties.AutomationId="supports.colour-button">
+                                        <StackPanel Orientation="Horizontal" Spacing="12">
+                                            <Border x:Name="ColourSwatch" Width="24" Height="24" CornerRadius="4"
+                                                    BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                            <TextBlock x:Name="ColourHex" VerticalAlignment="Center"
+                                                       AutomationProperties.AutomationId="supports.colour-hex-text" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <StackPanel x:Name="Shape2DPanel" Spacing="16">
+                                    <pages:ShapeConfigPanel x:Name="SupportShape"
+                                        AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />
+
+                                    <!-- CSV coordinates take their outline from a CSV file. This version reads no file: the
+                                         picker only says so (ChooseCsv_Click), and the outline stays the one of the project. -->
+                                    <StackPanel x:Name="FreeCsvPanel" Spacing="8" Visibility="Collapsed">
+                                        <Button x:Name="ChooseCsvButton" Content="Choose CSV file…" Tag="window" Click="ChooseCsv_Click"
+                                                HorizontalAlignment="Left" AutomationProperties.Name="Choose CSV file"
+                                                AutomationProperties.AutomationId="supports.choose-csv-file-button" />
+                                        <TextBlock x:Name="CsvNameText" Text="No file chosen" Style="{StaticResource Hint}"
+                                                   AutomationProperties.Name="Chosen CSV file"
+                                                   AutomationProperties.AutomationId="supports.csv-name-text" />
+                                    </StackPanel>
                                 </StackPanel>
 
-                                <!-- A stored set: read only, with the Strings that use it. Rename and Delete act on the stored set. -->
-                                <StackPanel x:Name="FixedStoredPanel" Spacing="12" Visibility="Collapsed">
-                                    <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                               AutomationProperties.AutomationId="supports.fixed-set-note-text" />
+                                <StackPanel x:Name="Shape3DPanel" Spacing="24" Visibility="Collapsed">
+                                    <RadioButtons Header="Support type" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Support type"
+                                        AutomationProperties.HelpText="3D supports are planned and not available in this version."
+                                        AutomationProperties.AutomationId="supports.support-type-group">
+                                        <RadioButtons.Items>
+                                            <x:String>Solid: the whole volume is filled</x:String>
+                                            <x:String>Shell: only a thin outer wall is kept</x:String>
+                                            <x:String>Guide: a thin frame only guides the strings</x:String>
+                                        </RadioButtons.Items>
+                                    </RadioButtons>
+                                    <RadioButtons Header="Nail side" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Nail side"
+                                        AutomationProperties.HelpText="3D supports are planned and not available in this version."
+                                        AutomationProperties.AutomationId="supports.nail-side-group">
+                                        <RadioButtons.Items>
+                                            <x:String>Exterior</x:String>
+                                            <x:String>Interior</x:String>
+                                        </RadioButtons.Items>
+                                    </RadioButtons>
+                                    <Button Content="Import mesh…" IsEnabled="False" AutomationProperties.Name="Import mesh"
+                                            AutomationProperties.HelpText="Accepts STL or OBJ files. 3D supports are planned and not available in this version." HorizontalAlignment="Left"
+                                            AutomationProperties.AutomationId="supports.import-mesh-button" />
+                                </StackPanel>
+
+                                <Expander Header="Exclusion zones (not implemented)" HorizontalAlignment="Stretch" IsExpanded="False"
+                                          IsEnabled="False"
+                                          AutomationProperties.Name="Exclusion zones (not implemented)"
+                                          AutomationProperties.AutomationId="supports.exclusion-zones-section">
+                                    <StackPanel Spacing="16">
+                                        <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
+                                                  CanReorderItems="True" AllowDrop="True"
+                                                  AutomationProperties.Name="Exclusion zones of the support"
+                                                  AutomationProperties.HelpText="Select a zone to choose its support and its position. Drag a row, or press Alt+Shift+Up or Down, to change the order."
+                                                  AutomationProperties.AutomationId="supports.zone-list">
+                                            <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                                        </ListView>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Name="AddZoneButton" Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone"
+                                                AutomationProperties.AutomationId="supports.add-zone-button" />
+                                            <Button x:Name="RemoveZoneButton" Content="Remove zone" Tag="window" Click="RemoveZone_Click" AutomationProperties.Name="Remove zone"
+                                                    AutomationProperties.HelpText="Removes the zone selected in the list."
+                                                    AutomationProperties.AutomationId="supports.remove-zone-button" />
+                                        </StackPanel>
+
+                                        <!-- The selected zone: the support it excludes (a support of the list, not a loop back to this one)
+                                             and its centre. -->
+                                        <StackPanel x:Name="ZoneEditor" Spacing="20" Visibility="Collapsed">
+                                            <Grid x:Name="ZoneSupportRow" RowSpacing="4">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Text="Support" Style="{StaticResource FieldLabel}" />
+                                                <ComboBox x:Name="ZoneSupportBox" Grid.Row="1" HorizontalAlignment="Stretch"
+                                                          DisplayMemberPath="Name" PlaceholderText="Choose a support"
+                                                          SelectionChanged="ZoneSupportBox_SelectionChanged"
+                                                          AutomationProperties.Name="Zone support"
+                                                          AutomationProperties.HelpText="A support already defined in the list: its shape is copied to the zone."
+                                                          AutomationProperties.AutomationId="supports.zone-support-combo" />
+                                            </Grid>
+                                            <!-- The X and Y fields share a row, each in one half. -->
+                                            <Grid x:Name="ZoneFields" ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <!-- No bound here: a position out of range is flagged by its frame and not taken (ShapeFieldRules). -->
+                                                <Grid x:Name="ZoneXRow" RowSpacing="4">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock Text="X (mm from the centre)" Style="{StaticResource FieldLabel}" />
+                                                    <Border x:Name="ZoneXFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
+                                                        <NumberBox x:Name="ZoneXBox" Value="0"
+                                                                   SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone X (mm)"
+                                                                   AutomationProperties.AutomationId="supports.zone-x-number" />
+                                                    </Border>
+                                                </Grid>
+                                                <Grid x:Name="ZoneYRow" Grid.Column="1" RowSpacing="4">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock Text="Y (mm from the centre)" Style="{StaticResource FieldLabel}" />
+                                                    <Border x:Name="ZoneYFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
+                                                        <NumberBox x:Name="ZoneYBox" Value="0"
+                                                                   SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone Y (mm)"
+                                                                   AutomationProperties.AutomationId="supports.zone-y-number" />
+                                                    </Border>
+                                                </Grid>
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Expander>
+
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="SaveButton" Content="OK" Style="{StaticResource AccentButtonStyle}"
+                                            Tag="window" Click="SaveSupport_Click" ToolTipService.ToolTip="Add support"
+                                            AutomationProperties.Name="Add support"
+                                            AutomationProperties.AutomationId="supports.save-support-button" />
+                                    <Button x:Name="RemoveButton" Content="Remove support" Tag="window" Click="RemoveSupport_Click"
+                                            AutomationProperties.Name="Remove support"
+                                            AutomationProperties.HelpText="Asks for confirmation first."
+                                            AutomationProperties.AutomationId="supports.remove-support-button" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support. A stored set is read
+                             only, with its note and Rename and Delete. -->
+                        <Grid x:Name="FixedHost" Visibility="Collapsed" RowSpacing="12"
+                              AutomationProperties.AutomationId="supports.fixed-nails-panel">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock x:Name="FixedRefusalText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Assertive"
+                                       AutomationProperties.AutomationId="supports.fixed-refusal-text" />
+
+                            <ScrollViewer x:Name="FixedRailScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
+                                    <TextBlock Text="Fixed nail sets" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                               AutomationProperties.HeadingLevel="Level2" />
+                                    <TextBlock Text="A fixed nail set stays on the support, and the Strings on this support can use it. Choose a nailing area and a fill, then Generate."
+                                               Style="{StaticResource Lead}" />
+                                    <!-- The fixed nail sets of the support, then New fixed nail set. -->
+                                    <ListView x:Name="FixedSetList" SelectionMode="Single" MaxHeight="240"
+                                              SelectionChanged="FixedSetList_SelectionChanged"
+                                              ContainerContentChanging="FixedSetList_ContainerContentChanging"
+                                              AutomationProperties.Name="Fixed nail sets"
+                                              AutomationProperties.HelpText="Select a fixed nail set to read it, or New fixed nail set to make one."
+                                              AutomationProperties.AutomationId="supports.fixed-set-list">
+                                        <ListView.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </ListView.ItemTemplate>
+                                    </ListView>
+
+                                    <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
+                                             HorizontalAlignment="Stretch" TextChanged="FixedNameBox_TextChanged"
+                                             AutomationProperties.Name="Fixed nail set name"
+                                             AutomationProperties.HelpText="Unique in the project."
+                                             AutomationProperties.AutomationId="supports.fixed-set-name-box" />
+
+                                    <ComboBox x:Name="FixedAreaBox" Header="Nailing area" HorizontalAlignment="Stretch"
+                                              SelectionChanged="FixedAreaBox_SelectionChanged"
+                                              AutomationProperties.Name="Nailing area"
+                                              AutomationProperties.AutomationId="supports.fixed-area-combo" />
+
+                                    <!-- The sizes and the details of the shape, as the shape panel of the Shape tab. The Nailing area
+                                         dropdown chooses the shape, so the shape box of the panel is hidden. -->
+                                    <pages:ShapeConfigPanel x:Name="FixedAreaShape" ShowShape="False"
+                                                            SpecChanged="FixedAreaShape_SpecChanged"
+                                                            AutomationProperties.Name="Fixed nail set shape"
+                                                            AutomationProperties.AutomationId="supports.fixed-area-shape-panel" />
+
+                                    <!-- Every control of the rail takes its width. The x and the y of the nailing area share the row, each in
+                                         one half, as the width and the height of the shape panel. -->
                                     <Grid ColumnSpacing="16">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Button x:Name="FixedRenameButton" Content="Rename" Click="FixedRename_Click"
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="Rename"
-                                                AutomationProperties.AutomationId="supports.fixed-rename-button" />
-                                        <Button x:Name="FixedDeleteButton" Grid.Column="1" Content="Delete" Click="FixedDelete_Click"
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="Delete"
-                                                AutomationProperties.HelpText="Deletes the fixed nail set. The dependents dialog lists the Strings and results it removes."
-                                                AutomationProperties.AutomationId="supports.fixed-delete-button" />
+                                        <NumberBox x:Name="FixedOffsetXBox" Header="Nailing area x (mm)" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                   AutomationProperties.Name="Nailing area x offset in millimetres"
+                                                   AutomationProperties.AutomationId="supports.fixed-area-offset-x-number" />
+                                        <NumberBox x:Name="FixedOffsetYBox" Grid.Column="1" Header="Nailing area y (mm)" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                   AutomationProperties.Name="Nailing area y offset in millimetres"
+                                                   AutomationProperties.AutomationId="supports.fixed-area-offset-y-number" />
                                     </Grid>
+
+                                    <!-- A new set: its fill, its options and Generate. Only Outline and Grid are offered. -->
+                                    <StackPanel x:Name="FixedNewPanel" Spacing="16">
+                                        <ComboBox x:Name="FixedFillBox" Header="Fill" HorizontalAlignment="Stretch"
+                                                  SelectionChanged="FixedFillBox_SelectionChanged"
+                                                  AutomationProperties.Name="Fill"
+                                                  AutomationProperties.AutomationId="supports.fixed-fill-combo" />
+                                        <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
+                                                   AutomationProperties.Name="Grid spacing in millimetres"
+                                                   AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
+                                        <TextBlock Text="Options" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <NumberBox x:Name="FixedCountBox" Header="Maximum number of nails" SmallChange="1" LargeChange="100"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                   AutomationProperties.Name="Maximum number of nails"
+                                                   AutomationProperties.AutomationId="supports.fixed-count-number" />
+                                        <NumberBox x:Name="FixedDiameterBox" Header="Nail diameter (mm)" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                   AutomationProperties.Name="Nail diameter in millimetres"
+                                                   AutomationProperties.AutomationId="supports.fixed-diameter-number" />
+                                        <NumberBox x:Name="FixedMinDistanceBox" Header="Minimum distance (mm)" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                   AutomationProperties.Name="Minimum distance in millimetres"
+                                                   AutomationProperties.AutomationId="supports.fixed-min-distance-number" />
+                                        <!-- Why Generate is off: the Strings that block the support, or the field that is missing. -->
+                                        <TextBlock x:Name="FixedGenerateReason" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                                   AutomationProperties.AutomationId="supports.fixed-generate-reason-text" />
+                                        <Button x:Name="FixedGenerateButton" Content="Generate" Style="{StaticResource AccentButtonStyle}"
+                                                HorizontalAlignment="Stretch" IsEnabled="False" Click="FixedGenerate_Click"
+                                                AutomationProperties.Name="Generate"
+                                                AutomationProperties.AutomationId="supports.fixed-generate-button" />
+                                        <TextBlock x:Name="FixedReportText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                                   AutomationProperties.AutomationId="supports.fixed-report-text" />
+                                    </StackPanel>
+
+                                    <!-- A stored set: read only, with the Strings that use it. Rename and Delete act on the stored set. -->
+                                    <StackPanel x:Name="FixedStoredPanel" Spacing="12" Visibility="Collapsed">
+                                        <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                                   AutomationProperties.AutomationId="supports.fixed-set-note-text" />
+                                        <Grid ColumnSpacing="16">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button x:Name="FixedRenameButton" Content="Rename" Click="FixedRename_Click"
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Rename"
+                                                    AutomationProperties.AutomationId="supports.fixed-rename-button" />
+                                            <Button x:Name="FixedDeleteButton" Grid.Column="1" Content="Delete" Click="FixedDelete_Click"
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Delete"
+                                                    AutomationProperties.HelpText="Deletes the fixed nail set. The dependents dialog lists the Strings and results it removes."
+                                                    AutomationProperties.AutomationId="supports.fixed-delete-button" />
+                                        </Grid>
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
+                            </ScrollViewer>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Grid>

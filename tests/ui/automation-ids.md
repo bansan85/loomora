@@ -209,12 +209,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor) |
 | SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the stage of the support and the rail of the controls below. Fixed nails has the same layout: the rail beside the stage from a page of 960 px, under it on a narrower page |
 | SelectorBarItem "Fixed nails" | `supports.tab-fixed-nails` | SelectorBarItem | Fixed nails. Opening it on a new support saves the support first |
-| Stage `ShapeStage` | `supports.shape-stage` | Pane | The support at scale, filled with its colour, with the support outline, the millimetre rulers, zoom (wheel around the pointer, buttons) and pan (drag of the empty area). Read only: the fields set the support. Named after the size of the support, `Support 200.0 × 150.0 mm` (`No support outline` while a field is refused). No zone is drawn |
-| Path `SupportFill` (in the stage of Shape) | `supports.support-fill` | Path | Name `Support fill`: the support filled with its colour |
+| Stage `SupportStage` | `supports.stage` | Pane | The one stage of the editor, shared by Shape and Fixed nails: the support at scale, filled with its colour, with the support outline, the millimetre rulers, zoom (wheel around the pointer, buttons) and pan (drag of the empty area). On Shape it draws the support alone, read only (the fields set the support), and it is named after the size of the support, `Support 200.0 × 150.0 mm` (`No support outline` while a field is refused). On Fixed nails it adds the nailing area and the nails of the chosen set, and it is named after the position of the set, `Layout x 0.0 mm, y 0.0 mm`. No zone is drawn |
+| Path `SupportFill` (in the stage) | `supports.support-fill` | Path | Name `Support fill`: the support filled with its colour |
+| Path `NailingAreaPath` (in the stage) | `supports.nailing-area` | Path | Name `Nail layout shape`: the nailing area of the chosen set, dashed. Fixed nails only: collapsed while the stage has no nailing area |
+| Path `NailsPath` (in the stage) | `supports.nails` | Path | Name `Nails`: the nails of the chosen set. Fixed nails only: collapsed while the stage has no nails |
 | Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and string between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
-| Button `ZoomOutButton` (in the stage of Shape) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
-| Button `ZoomInButton` (in the stage of Shape) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (in the stage of Shape) | `supports.reset-view-button` | Button | Reset view (default zoom, no pan). Another size of the support resets the view too |
+| Button `ZoomOutButton` (in the stage) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (default zoom, no pan). Another size of the support resets the view too |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for CSV coordinates: the outline comes from a CSV file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project (a click on a row does nothing: Edit and Remove are in the menu of the row) |
 | Button "…" of a row | `supports.support<N>-actions-button` | Button | Edit or remove <name of the support> (`<N>` is the identifier of the support; disabled with the reason of `support.3d` as help text for a 3D support) |
@@ -272,9 +274,6 @@ The fixed nail sets of the support, with the controls that create and generate o
 | Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
 | Buttons | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Button | Rename, Delete (Delete runs the dependents dialog) |
 | TextBlock | `supports.fixed-used-by-text` | Text | The Strings that use the stored set |
-| Button `ZoomOutButton` (in the stage of the set) | `supports.fixed.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
-| Button `ZoomInButton` (in the stage of the set) | `supports.fixed.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (in the stage of the set) | `supports.fixed.reset-view-button` | Button | Reset view (default zoom, no pan) |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, shown beside the control that caused it |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |
 
@@ -370,6 +369,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | JobStage `PathStage` | `string.path-stage` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
 | Canvas `PathStrings` (child of PathStage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`; the layer slider sets the lines shown |
 | Path `SupportFill` (child of PathStage, the support background) | `string.support-fill` | Path | Name `Support fill`; drawn in layout mode only |
+| Path `NailingAreaPath`, Path `NailsPath` (children of the stage) | `string.nailing-area`, `string.nails` | Path | Names `Nail layout shape` and `Nails`: the nailing area and the nails of the fixed nail set, in layout mode only, each collapsed while the stage has none |
 | Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
 | Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
 | Button `PathViewerCloseButton` (in the viewer) | `string.path-viewer-close-button` | Button | Close the path viewer |

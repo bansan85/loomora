@@ -1930,13 +1930,17 @@ NAILS_SCENARIOS = (
     (
         "support-fixed-nails-tabs",
         "US1 of spec 014, FR-003, FR-004 and FR-008: the support editor opens on Shape, the Fixed nails sub-tab lists the fixed nail "
-        "sets of the support, and a stored set is read only. Nothing is saved: the file keeps its bytes.",
+        "sets of the support, and a stored set is read only. Both sub-tabs show one stage of the support: Shape draws the support "
+        "alone, Fixed nails adds the nailing area and the nails of the chosen set. Nothing is saved: the file keeps its bytes.",
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-003: the sub-tabs are supports.tab-shape and supports.tab-fixed-nails, in this order, and Shape holds the name box "
             "(supports.name-box)",
             "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and Rename "
             "and Delete stay available",
+            "the stage supports.stage is the one stage of the editor. On Shape it is named after the size of the support and draws "
+            "no nailing area (supports.nailing-area) and no nails (supports.nails): JobStage collapses both while it has none. On "
+            "Fixed nails it draws the nailing area and the 4 nails of Nailing area 1",
             "expect_file same-bytes: no value is changed and nothing is saved",
         ],
         [NAILS_PATH],
@@ -1944,13 +1948,20 @@ NAILS_SCENARIOS = (
             {"expect_enabled": "supports.tab-shape", "timeout_ms": 10000},
             {"expect_enabled": "supports.tab-fixed-nails"},
             {"expect_enabled": "supports.name-box"},
+            {"expect": "supports.stage", "contains": "Support ", "timeout_ms": 10000},
+            {"expect_absent": "supports.nailing-area", "timeout_ms": 1000},
+            {"expect_absent": "supports.nails", "timeout_ms": 1000},
             {"go": "supports.tab-fixed-nails"},
             {"expect_enabled": "supports.fixed-set-list"},
             {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_RECT},
             {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_RECT},
+            {"expect": "supports.nailing-area", "timeout_ms": 10000},
+            {"expect": "supports.nails", "timeout_ms": 10000},
             {"expect_disabled": "supports.fixed-area-combo"},
             {"expect_enabled": "supports.fixed-rename-button"},
             {"expect_enabled": "supports.fixed-delete-button"},
+            {"go": "supports.tab-shape"},
+            {"expect_absent": "supports.nails", "timeout_ms": 2000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),

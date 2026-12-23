@@ -78,13 +78,13 @@ public sealed partial class SupportsPage
     // True while the Fixed nails controls are set from the state: their events then change nothing.
     private bool _fixedLoading;
 
-    // The number of the last stage request: an answer that arrives after a newer one is dropped.
+    // The number of the last stage request (of either sub-tab): an answer that arrives after a newer one is dropped.
     private int _stageTicket;
 
     // ---- the sub-tab and the controls ----
 
     // Sets the controls that do not change with the project: the shapes of the Nailing area dropdown, the fills, the range of the
-    // maximum number of nails, and the stage of the tab.
+    // maximum number of nails.
     private void InitFixedNails()
     {
         FixedAreaShape.SetIdPrefix("supports.fixed-area-");
@@ -98,10 +98,6 @@ public sealed partial class SupportsPage
         FixedCountBox.Minimum = NailCountMin;
         FixedCountBox.Maximum = NailCountMax;
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
-        FixedStage.LayoutMode = true;
-        FixedStage.StageId = "supports.fixed-stage";
-        FixedStage.ViewIdPrefix = "supports.fixed";
-        FixedStage.LayoutOffsetCommitted += FixedStage_LayoutOffsetCommitted;
     }
 
     // The shape tokens of the Nailing area dropdown, in the order of the support picker (CSV coordinates last, disabled).
@@ -393,10 +389,11 @@ public sealed partial class SupportsPage
             ApplyFixedState();
     }
 
-    // A drag or a keyboard nudge of the stage moves a new set's nailing area: its offset goes to the boxes. A stored set is read only.
+    // A drag or a keyboard nudge of the stage moves a new set's nailing area: its offset goes to the boxes. A stored set is read only,
+    // and the stage of Shape has no nailing area.
     private void FixedStage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset)
     {
-        if (_setId != null)
+        if (_setId != null || _tab != SupportTab.FixedNails)
             return;
         _fixedLoading = true;
         try
@@ -527,15 +524,17 @@ public sealed partial class SupportsPage
 
     // ---- the stage ----
 
-    // Draws the support, the nailing area of the set and its nails. A stored set draws its shape at its offset, with its nails read
-    // from the project. A new set draws the shape of its fields and no nail until Generate stores it.
+    // Draws the support, the nailing area of the set and its nails, while Fixed nails is shown. A stored set draws its shape at its
+    // offset, with its nails read from the project. A new set draws the shape of its fields and no nail until Generate stores it.
     private async Task ShowFixedStageAsync()
     {
         int ticket = ++_stageTicket;
+        if (_tab != SupportTab.FixedNails)
+            return;
         if (_editing is not SupportItem support)
         {
-            FixedStage.SetLayoutShapes(NoOutline, Array.Empty<LayoutNailMm>());
-            FixedStage.SetLayoutNailingArea(null);
+            SupportStage.SetLayoutShapes(NoOutline, Array.Empty<LayoutNailMm>());
+            SupportStage.SetLayoutNailingArea(null);
             return;
         }
         FixedSetSummary? stored = _sets.FirstOrDefault(set => set.Id == _setId);
@@ -555,13 +554,14 @@ public sealed partial class SupportsPage
             nails = await ReadNailsAsync((uint)stored.Id) ?? new List<LayoutNailMm>();
             offset = (stored.OffsetXmm, stored.OffsetYmm);
         }
-        if (ticket != _stageTicket)
+        if (ticket != _stageTicket || _tab != SupportTab.FixedNails)
             return;
-        FixedStage.ReadOnly = stored != null || Session.IsReadOnly;
-        FixedStage.SetSupportColour(support.Background);
-        FixedStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
-        FixedStage.SetLayoutNailingArea(area);
-        FixedStage.LayoutOffsetMm = offset;
+        SupportStage.Readout = StageReadout.LayoutOffset;
+        SupportStage.ReadOnly = stored != null || Session.IsReadOnly;
+        SupportStage.SetSupportColour(support.Background);
+        SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
+        SupportStage.SetLayoutNailingArea(area);
+        SupportStage.LayoutOffsetMm = offset;
     }
 
     // The nailing area of a new set, outlined at the origin of the stage. Null while the shape fields hold a value out of range.

@@ -215,8 +215,9 @@ public sealed partial class JobStage : UserControl
     internal StageReadout Readout { get; set; } = StageReadout.LayoutOffset;
 
     // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
-    // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button") and of the support fill ("<prefix>.support-fill"):
-    // the page's own, set before the stage is used. The image editor keeps the ids of the markup.
+    // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button"), of the support fill ("<prefix>.support-fill"), of the nailing
+    // area ("<prefix>.nailing-area") and of the nails ("<prefix>.nails"): the page's own, set before the stage is used. The image
+    // editor keeps the ids of the markup.
     public string ViewIdPrefix
     {
         get => ViewTools.IdPrefix;
@@ -224,7 +225,11 @@ public sealed partial class JobStage : UserControl
         {
             ViewTools.IdPrefix = value;
             if (value.Length > 0)
+            {
                 AutomationProperties.SetAutomationId(SupportFill, value + ".support-fill");
+                AutomationProperties.SetAutomationId(NailingAreaPath, value + ".nailing-area");
+                AutomationProperties.SetAutomationId(NailsPath, value + ".nails");
+            }
         }
     }
 
@@ -885,8 +890,9 @@ public sealed partial class JobStage : UserControl
         RulerLabels.Visibility = visibility;
         SupportFill.Visibility = visibility;
         SupportPath.Visibility = visibility;
-        NailingAreaPath.Visibility = visibility;
-        NailsPath.Visibility = visibility;
+        // A stage with no nailing area or no nails collapses its layer, so that it is not reported as drawn.
+        NailingAreaPath.Visibility = _layoutMode && _nailingArea is { Points.Count: >= 3 } ? Visibility.Visible : Visibility.Collapsed;
+        NailsPath.Visibility = _layoutMode && _nails.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ReadoutText.Visibility = visibility;
         ViewTools.Visibility = visibility;
         // The caption and the readout keep clear of the rulers on the String tab.

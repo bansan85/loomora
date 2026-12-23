@@ -5,7 +5,7 @@
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50, as in supports-default-name.json",
     "a new support starts on the Rectangle tile of the picker (supports.shape-rectangle): a Rectangle of 200 mm by 200 mm with the colour #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenNewEditor)",
     "the hex text (supports.colour-hex-text) reads the colour in lower case, #rrggbb",
-    "the stage (supports.shape-stage) draws the new support filled with its colour: its support fill (supports.support-fill) is shown",
+    "the stage (supports.stage) draws the new support filled with its colour: its support fill (supports.support-fill) is shown",
     "the colour button is enabled in an editable project (ReadOnly.Apply, the reason of a light project is its help text)",
     "the project is left unchanged and not saved. The editor is closed by Back, which returns to the picker, and the picker is closed by its own Back, so no prompt"
   ],
