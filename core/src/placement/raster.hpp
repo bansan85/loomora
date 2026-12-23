@@ -18,22 +18,27 @@ namespace placement {
 // Side of the working grid of the density placement, in cells (research R3, R7).
 constexpr std::uint32_t kMaxWorkingSide = 1024;
 
-// An 8-bit luminance raster: width times height bytes, row-major, row 0 at the top.
+// An 8-bit luminance raster: width times height bytes, row-major, row 0 at the top. `placeable`
+// holds the share of each pixel that may hold a nail, 255 for all of it and 0 for none: the
+// uncovered part of a target gives no nail (spec 007, data-model geometry.crop). Empty: every pixel
+// may hold a nail.
 struct Raster {
     std::uint32_t width;
     std::uint32_t height;
     std::vector<std::uint8_t> luma;
+    std::vector<std::uint8_t> placeable;
 };
 
-// True when both sides are between 1 and kMaxRasterSide (limits.hpp) and luma holds exactly width
-// times height bytes.
+// True when both sides are between 1 and kMaxRasterSide (limits.hpp), luma holds exactly width
+// times height bytes, and placeable is empty or holds as many.
 bool is_valid_raster(const Raster &raster);
 
-// The working grid of a valid raster, with square cells: box = ceil(max(width, height) / 1024) pixels
-// per cell side, and the grid is ceil(width / box) by ceil(height / box) cells, so its longer side is at
-// most 1024. Cell (column, row) covers the pixels [column * box, min((column + 1) * box, width)) by
-// [row * box, min((row + 1) * box, height)): the last row or column of cells may be partial. A cell
-// holds the mean of its pixels, rounded half up. A raster whose sides are at most 1024 is its own grid.
+// The working grid of a valid raster, with square cells: box = ceil(max(width, height) / 1024)
+// pixels per cell side, and the grid is ceil(width / box) by ceil(height / box) cells, so its
+// longer side is at most 1024. Cell (column, row) covers the pixels [column * box, min((column + 1)
+// * box, width)) by [row * box, min((row + 1) * box, height)): the last row or column of cells may
+// be partial. A cell holds the mean of its pixels, rounded half up, and the mean of their placeable
+// shares. A raster whose sides are at most 1024 is its own grid.
 Raster working_grid(const Raster &raster);
 
 // Darkness d = 1 - Y / 255 of a luma value (research R3): 1 for black, 0 for white.

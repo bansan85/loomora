@@ -269,11 +269,13 @@ Polygon polygon_um(const format::model::Shape &shape) {
     return out;
 }
 
-// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
-// proportions (frame_window, so that the image is not stretched), as luma over white with the rows turned upside
-// down: row 0 is the bottom of the frame. The result has win.w by win.h entries.
-std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
-                                         const ImageWindow &win, const Adjustments &adj) {
+// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
+// the frame's proportions (frame_window, so that the image is not stretched), as luma over white
+// with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
+// entries. `alpha` receives the alpha of each of these pixels, in the same order.
+std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
+                                         std::uint32_t th, const ImageWindow &win,
+                                         const Adjustments &adj, std::vector<std::uint8_t> &alpha) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
     std::vector<std::uint8_t> adjusted(bytes);
     std::vector<std::uint8_t> scratch(adj.blur >= kMinBlur ? bytes : 0);
@@ -285,11 +287,13 @@ std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t
         throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "images: the adjustments cannot be applied to the target");
 
     std::vector<std::uint8_t> luma(static_cast<std::size_t>(win.w) * win.h);
+    alpha.assign(luma.size(), 0);
     for (std::uint32_t y = 0; y < win.h; ++y) {
         const std::size_t row = static_cast<std::size_t>(win.h - 1 - y) * win.w;
         for (std::uint32_t x = 0; x < win.w; ++x) {
             const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(win.y + y) * tw + win.x + x) * 4];
             luma[row + x] = luma_over_white(p);
+            alpha[row + x] = p[3];
         }
     }
     return luma;
@@ -486,10 +490,11 @@ bool motif_nails_of(const placement::MotifRequest &request, const placement::Geo
     return true;
 }
 
-// The placement raster of the target (placement/raster.hpp): the luma of the frame window with row
-// 0 at the top, and at most kMaxRasterSide pixels on the longer side. `luma` is the window with its
-// bottom row first (luma_of_target).
+// The placement raster of the target (placement/raster.hpp): the luma and the alpha of the frame
+// window with row 0 at the top, and at most kMaxRasterSide pixels on the longer side. `luma` and
+// `alpha` are the window with its bottom row first (luma_of_target).
 placement::Raster placement_raster_of(const std::vector<std::uint8_t> &luma,
+                                      const std::vector<std::uint8_t> &alpha,
                                       const ImageWindow &win) {
     std::uint32_t nw = win.w;
     std::uint32_t nh = win.h;
@@ -500,15 +505,21 @@ placement::Raster placement_raster_of(const std::vector<std::uint8_t> &luma,
         nh = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(win.h * side / longest));
     }
     std::vector<std::uint8_t> small = luma;
-    if (nw != win.w || nh != win.h)
+    std::vector<std::uint8_t> small_alpha = alpha;
+    if (nw != win.w || nh != win.h) {
         small = box_resample(luma, win.w, win.h, nw, nh);
+        small_alpha = box_resample(alpha, win.w, win.h, nw, nh);
+    }
     placement::Raster raster;
     raster.width = nw;
     raster.height = nh;
     raster.luma.resize(static_cast<std::size_t>(nw) * nh);
+    raster.placeable.resize(static_cast<std::size_t>(nw) * nh);
     for (std::uint32_t row = 0; row < nh; ++row) {
-        const std::uint8_t *source = &small[static_cast<std::size_t>(nh - 1 - row) * nw];
-        std::memcpy(&raster.luma[static_cast<std::size_t>(row) * nw], source, nw);
+        const std::size_t source = static_cast<std::size_t>(nh - 1 - row) * nw;
+        std::memcpy(&raster.luma[static_cast<std::size_t>(row) * nw], &small[source], nw);
+        std::memcpy(&raster.placeable[static_cast<std::size_t>(row) * nw], &small_alpha[source],
+                    nw);
     }
     return raster;
 }
@@ -1696,7 +1707,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         canvas.origin_x = origin_x;
         canvas.origin_y = origin_y;
         const ImageWindow window = frame_window(tw, th, width_um, height_um);
-        const std::vector<std::uint8_t> luma = luma_of_target(target, tw, th, window, adjustments);
+        std::vector<std::uint8_t> alpha;
+        const std::vector<std::uint8_t> luma =
+            luma_of_target(target, tw, th, window, adjustments, alpha);
         canvas.residual = layers_of_luma(luma, window, adjustments.solid, size.nx, size.ny, opacity);
         if (s.vector_mode) {
             // The solid shapes of the image and their pixels on the canvas. The residual error of the run counts
@@ -1728,7 +1741,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             s.anchored = true;
             s.image_name = project.image(checked.image)->image.name;
             s.placement_geometry =
-                placement_geometry_of(frame->frame, placement_raster_of(luma, window));
+                placement_geometry_of(frame->frame, placement_raster_of(luma, alpha, window));
             if (is_motif_fill(*rules)) {
                 s.anchored_motif = true;
                 s.motif_request = motif_request_of(*rules, adjustments.solid, diameter_mm);
