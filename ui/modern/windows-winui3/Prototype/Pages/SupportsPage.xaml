@@ -341,11 +341,6 @@
                                 </Button>
                             </Grid>
 
-                            <InfoBar x:Name="PlannedBar" Severity="Informational" IsClosable="False" IsOpen="False"
-                                     Message="Planned for a later version. Nothing here is connected."
-                                     AutomationProperties.Name="Planned notice" AutomationProperties.LiveSetting="Polite"
-                                     AutomationProperties.AutomationId="supports.planned-notice" />
-
                             <StackPanel x:Name="Shape2DPanel" Spacing="16">
                                 <pages:ShapeConfigPanel x:Name="SupportShape"
                                     AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />

@@ -379,7 +379,6 @@ public sealed partial class SupportsPage : Page, IEditorTab
     // The rest of the editor, once its support is loaded. Remove and the label of OK depend on whether the support is new.
     private void ShowEditorContent(IEnumerable<ZoneItem> zones)
     {
-        PlannedBar.IsOpen = false;
         Shape2DPanel.Visibility = Visibility.Visible;
         Shape3DPanel.Visibility = Visibility.Collapsed;
         _zones.Clear();
