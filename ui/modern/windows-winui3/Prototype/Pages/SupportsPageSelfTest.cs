@@ -44,6 +44,7 @@ internal static class SupportsPageSelfTest
         CheckIconNails(failures);
         CheckDefaultSetName(failures);
         CheckFit(failures);
+        CheckStarTipAtTop(failures);
         CheckStageOrientation(failures);
     }
 
@@ -191,30 +192,48 @@ internal static class SupportsPageSelfTest
         var rectangle = new (double X, double Y)[] { (-100, -75), (100, -75), (100, 75), (-100, 75) };
         List<Point> fitted = ShapeThumbnails.FitPoints(rectangle, 40, 2);
         Expect(failures, fitted.Count == 4, "the fit must keep every point of the outline");
-        Expect(failures, NearExact(fitted[0].X, 2) && NearExact(fitted[0].Y, 6.5), "the fit must place the top left corner at (2, 6.5)");
-        Expect(failures, NearExact(fitted[2].X, 38) && NearExact(fitted[2].Y, 33.5), "the fit must place the bottom right corner at (38, 33.5)");
-        Expect(failures, NearExact(fitted[2].X - fitted[0].X, 36) && NearExact(fitted[2].Y - fitted[0].Y, 27),
+        Expect(failures, NearExact(fitted[0].X, 2) && NearExact(fitted[0].Y, 33.5),
+               "the fit must place the bottom left corner (y = -75) at (2, 33.5)");
+        Expect(failures, NearExact(fitted[2].X, 38) && NearExact(fitted[2].Y, 6.5),
+               "the fit must place the top right corner (y = +75) at (38, 6.5)");
+        Expect(failures, NearExact(fitted[2].X - fitted[0].X, 36) && NearExact(fitted[0].Y - fitted[2].Y, 27),
                "the fit must draw a 200 by 150 outline as 36 by 27 px");
     }
 
     private static bool NearExact(double read, double expected) => Math.Abs(read - expected) < 1e-9;
 
-    // The tip of a heart (the point lowest on the support picker) is drawn below the centre in the core (y down). The stage takes
-    // y up, as the nails are, so the stage outline is the core outline with y negated.
+    // The top tip of a star is the point highest on the support picker: the core is y up, so the tip has the greatest y, lies
+    // above the centre, and the picker draws it above the centre too (centre - y * scale).
+    private static void CheckStarTipAtTop(List<string> failures)
+    {
+        double[] star = SupportStore.Resolve(new ShapeSpec("Star", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
+        int top = 0;
+        for (int i = 0; i + 1 < star.Length; i += 2)
+        {
+            if (star[i + 1] > star[2 * top + 1])
+                top = i / 2;
+        }
+        Expect(failures, star[2 * top + 1] > 0, "the top tip of a star must lie above the centre in the core (y up)");
+        var drawn = LayoutDrawing.PolylinePoints(star, 1, 100);
+        Expect(failures, drawn[top].Y < 100, "the picker must draw the top tip of a star above the centre");
+    }
+
+    // The tip of a heart (the point lowest on the support picker) is drawn below the centre in the core (y up): the tip has the
+    // least y. The stage takes y up, as the nails do, so the stage outline is the core outline.
     private static void CheckStageOrientation(List<string> failures)
     {
         double[] heart = SupportStore.Resolve(new ShapeSpec("Heart", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
         int tip = 0;
         for (int i = 0; i + 1 < heart.Length; i += 2)
         {
-            if (heart[i + 1] > heart[2 * tip + 1])
+            if (heart[i + 1] < heart[2 * tip + 1])
                 tip = i / 2;
         }
         double lowest = heart[2 * tip + 1];
-        Expect(failures, lowest > 0, "the tip of the heart must lie below the centre in the core (y down)");
+        Expect(failures, lowest < 0, "the tip of the heart must lie below the centre in the core (y up)");
         SupportOutlineMm stage = SupportsPage.StagePointsOf(heart);
-        Expect(failures, Near(stage.Points[tip].Y, -lowest), "the Fixed nails stage outline must be the core outline with y negated");
-        Expect(failures, Near(0 - stage.Points[tip].Y, lowest), "the Fixed nails stage must draw the heart tip where the picker does");
+        Expect(failures, Near(stage.Points[tip].Y, lowest), "the Fixed nails stage outline must be the core outline");
+        Expect(failures, Near(0 - stage.Points[tip].Y, -lowest), "the Fixed nails stage must draw the heart tip below the centre");
     }
 
     // The exploded views (ExplodedView) are shown from Assets, next to the executable. The build copies them from ui/assets/exploded-view.
