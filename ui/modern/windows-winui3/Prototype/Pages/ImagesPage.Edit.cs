@@ -237,11 +237,21 @@ public sealed partial class ImagesPage
             ShowList();
     }
 
+    // Shows the list. The first image of a new project then opens the section of the first-run flow (FirstRunFlow), after OK
+    // and after Back alike.
+    private void CloseEditorToList()
+    {
+        int? firstRun = _firstRunCount;
+        ShowList();
+        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
+            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
+    }
+
     // Back leaves the editor without saving. A new image with no anchored choice keeps the editor open: its reason is shown.
     private void Back_Click(object sender, RoutedEventArgs e)
     {
         if (!_working && ChoiceRefusal(ChoiceUnset) == null)
-            ShowList();
+            CloseEditorToList();
     }
 
     // The state of the controls follows the reason editing is blocked (read-only project, another operation), and the
@@ -384,10 +394,7 @@ public sealed partial class ImagesPage
             ReopenEditor(edited.Facts.Id, Tab.Anchored);
             return;
         }
-        int? firstRun = _firstRunCount;
-        ShowList();
-        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
+        CloseEditorToList();
     }
 
     // Stores what the person changed in the editor of `edited`, with the page busy. True when the editor can close.
