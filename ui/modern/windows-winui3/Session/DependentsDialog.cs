@@ -92,7 +92,7 @@ internal static class DependentsDialog
             throw new DialogBusyException();
         var list = new StackPanel { Spacing = 4 };
         AutomationProperties.SetAutomationId(list, ListId);
-        AutomationProperties.SetName(list, "Results that will be removed");
+        AutomationProperties.SetName(list, "Items that will be removed");
         foreach (DependentItem item in items)
             list.Children.Add(new TextBlock { Text = ItemText(item), TextWrapping = TextWrapping.Wrap });
         var body = new StackPanel { Spacing = 12 };

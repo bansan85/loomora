@@ -1,7 +1,9 @@
 {
   "name": "open-valid",
+  "timeout_s": 600,
   "description": "Every loomora_refgen reference (basic, empty, escape40, multi, multi-light, one), every valid-* and every warning-* file of the corpus opens and each page lists the expected items. 27 files.",
   "assumptions": [
+    "the run takes about 250 s (414 steps): timeout_s gives it 600 s, instead of the 120 s default of tools/run_ui_tests.py",
     "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
     "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
     "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",

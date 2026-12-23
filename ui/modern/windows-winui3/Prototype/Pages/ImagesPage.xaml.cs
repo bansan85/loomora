@@ -30,8 +30,8 @@ namespace Loomora.WinUI.Prototype.Pages;
 // One image of the project as the list shows it. ToString is the name, which is what assistive technology reads
 // for the row (a record would otherwise read "ImageItem { Id = 1, ... }").
 // The thumbnail (PNG) and the state of the "…" button are not part of the identity of a row: two rows of the same
-// image are equal.
-internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? ThumbnailPng = null)
+// image are equal. TypeName is the type alone ("Photograph"), as the image dropdown of a String shows it (FR-006).
+internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? ThumbnailPng = null, string TypeName = "")
 {
     private Microsoft.UI.Xaml.Media.ImageSource? _thumbnail;
 
@@ -139,7 +139,9 @@ public sealed partial class ImagesPage : Page, IEditorTab
         return Session.Items(Native.KindImage).Select(id =>
         {
             ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Image " + id, 0, 0);
-            return new ImageItem(id, known.Name, Summary(jobs, known), Session.ImageThumbnail(id));
+            string? type = Token(jobs, id, "type");
+            return new ImageItem(id, known.Name, Summary(jobs, known), Session.ImageThumbnail(id),
+                                 type == null ? string.Empty : TypeText(type));
         }).ToArray();
     }
 

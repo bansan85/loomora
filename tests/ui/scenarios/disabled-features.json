@@ -66,7 +66,6 @@
     {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
     {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
     {"go": "string.tab-parameters"},
-    {"invoke": "string.weaving-and-limits-section"},
     {"set": "string.lines-number", "value": 400},
     {"expect": "string.lines-number", "value": 400},
     {"invoke": "string.quality-and-engine-section"},

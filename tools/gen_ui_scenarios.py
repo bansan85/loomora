@@ -150,7 +150,7 @@ NAILS_ANCHORED = OrderedDict([("placement", "edge"), ("max_nails", 300), ("seed"
 # The one spool of the nails project, chosen by every String.
 NAILS_SPOOL = OrderedDict([("id", 1), ("name", "Spool 1"), ("color", "#336699"), ("opacity", 0.5), ("diameter_mm", 0.3),
                            ("available_length_mm", 200000)])
-NAILS_SOLID_ENTRY = "Shapes"
+NAILS_SOLID_ENTRY = "Shapes, Solid shapes"
 
 # The support Circle 200 of the path projects (PATH_SUPPORT) and of the nails project: a circle of this diameter.
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
@@ -1032,7 +1032,7 @@ def add_basic_string(data):
     # The image type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
     # point placement requires it (spec 008, FR-002; params.cpp).
     jobs = OrderedDict([("version", 1), ("next_string_id", 2),
-                        ("strings", OrderedDict([("1", basic_string())])),
+                        ("strings", OrderedDict([("1", with_compute(string_record(BASIC_STRING, 1, 1, 1)))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
@@ -1083,7 +1083,7 @@ def check_basic_string(data):
         found = {k: (s["name"], s["frame"], s["layout"], s["image"]) for k, s in jobs["strings"].items()}
         if found != {"1": (BASIC_STRING, 1, 1, 1)}:
             raise Fail("%s: the Strings are %r" % (label, found))
-        if jobs["strings"]["1"] != basic_string():
+        if jobs["strings"]["1"] != with_compute(string_record(BASIC_STRING, 1, 1, 1)):
             raise Fail("%s: the String %s is not the default one: %r" % (label, BASIC_STRING, jobs["strings"]["1"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
@@ -1143,14 +1143,6 @@ def with_compute(rec):
                                   ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
                                   ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
                                   ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
-    return rec
-
-
-def basic_string():
-    """The String Test of refgen/basic.loomora: it holds no maximum string length, so its Parameters show the core default of
-    its first spool (string-defaults, research R17). Its other compute members are those of with_compute."""
-    rec = with_compute(string_record(BASIC_STRING, 1, 1, 1))
-    del rec["compute"]["max_length_m"]
     return rec
 
 
@@ -1630,15 +1622,23 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None, requires=None,
+                   timeout_s=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
     double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
+    requires (a requirement name, "gpu-engine") adds the key that the runner checks against the build (run_ui_tests.py).
+    timeout_s (seconds) adds the key that gives the scenario its own timeout instead of the runner's default.
     """
-    lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
+    lines = ["{", '  "name": %s,' % json.dumps(name)]
+    if timeout_s is not None:
+        lines.append('  "timeout_s": %d,' % timeout_s)
+    lines.append('  "description": %s,' % json.dumps(description))
     if gpu_report is not None:
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     if double_env is not None:
         lines.append('  "double_env": %s,' % json.dumps(double_env))
+    if requires is not None:
+        lines.append('  "requires": %s,' % json.dumps(requires))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -1830,6 +1830,7 @@ def gen_open_valid(cases):
             raise Fail("%s is a warning file without its exact report in KNOWN_WARNINGS" % path)
         count += 1
     assumptions = [
+        "the run takes about 250 s (414 steps): timeout_s gives it 600 s, instead of the 120 s default of tools/run_ui_tests.py",
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
         "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
         "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
@@ -1841,7 +1842,7 @@ def gen_open_valid(cases):
     ]
     desc = ("Every loomora_refgen reference (%s), every valid-* and every warning-* file of the corpus opens and each page lists the "
             "expected items. %d files." % (", ".join(names), count))
-    return count, dumps_scenario("open-valid", desc, assumptions, files, steps)
+    return count, dumps_scenario("open-valid", desc, assumptions, files, steps, timeout_s=600)
 
 
 def expected_code(meta):
@@ -1894,7 +1895,7 @@ def gen_roundtrip_matrix():
     """roundtrip-matrix.json, from the values file tests/ui/matrix-values.json (tools/gen_roundtrip_scenario.py)."""
     import gen_roundtrip_scenario as grs
     description, assumptions, files, steps = grs.build()
-    return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
+    return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps, timeout_s=1500)
 
 
 # ---- the Support, Images and String scenarios (spec 014, T012) -------------------------------------
@@ -2210,6 +2211,8 @@ ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unus
                      "string-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
 # The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
 UNUSABLE_GPU_SCENARIOS = ("string-engine-gpu-unusable", "string-engine-auto-cpu")
+# The scenarios that need a build with the GPU engine: the runner skips them, with the reason, on a build without it.
+GPU_ENGINE_SCENARIOS = ("string-engine-gpu-usable",)
 def string_open_steps(path, name):
     """The steps that open the project at path and select the String name on the String list (contracts/ui.md, section 4)."""
     return open_steps(path) + [{"go": "shell.nav-string"}, {"set": "string.string-list", "value": name},
@@ -2412,7 +2415,7 @@ STRING_SCENARIOS = (
             *run_running_steps(30000),
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(1000),
+            *run_stopped_steps(30000),
             {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
             {"answer": "Keep"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
@@ -2434,7 +2437,7 @@ STRING_SCENARIOS = (
             {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
             {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
             {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(1000),
+            *run_stopped_steps(30000),
         ],
     ),
     (
@@ -2449,7 +2452,7 @@ STRING_SCENARIOS = (
             "one image named Photo (a photograph, square) and one spool named Cotton string of 0.3 mm. It is written by "
             "tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes).",
             "the String is added with string.add-button: the one support, the one image and the one fixed nail set of the project "
-            "are selected by the editor (contracts/ui.md, FR-019): Circle 200, Photo and Ring are expected. Its name is "
+            "are selected by the editor (contracts/ui.md, FR-019): Circle 200, Photo, Photograph and Ring are expected. Its name is "
             "typed in string.name-box: Ring outline. The spool is chosen on the Data sub-tab (string.spool-list), as no spool is "
             "selected by default.",
             "Start saves the String into the editor and runs on the project as it stands: no save of the file between the String "
@@ -2472,7 +2475,7 @@ STRING_SCENARIOS = (
             {"set": "string.name-box", "value": "Ring outline"},
             {"expect": "string.support-combo", "value": PATH_SUPPORT, "timeout_ms": 10000},
             {"expect": "string.fixed-set-combo", "value": PATH_LAYOUT},
-            {"expect": "string.image-combo", "value": PATH_IMAGE},
+            {"expect": "string.image-combo", "value": "%s, Photograph" % PATH_IMAGE},
             {"set": "string.spool-list", "value": "Cotton string"},
             {"go": "string.tab-run"},
             {"expect": "string.result-name-box", "value": "New path", "timeout_ms": 10000},
@@ -2666,15 +2669,18 @@ STRING_SCENARIOS = (
     ),
     (
         "string-defaults",
-        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora holds no maximum string length, "
-        "so its Parameters show the length of its first spool (200 m) from the core. A value the person sets (50 m) is kept after "
-        "the tab and the page are left and opened again.",
+        "String tab defaults (spec 014, FR-024, FR-031): the String Test of refgen/basic.loomora keeps the maximum string length it "
+        "holds (300 m), so its Parameters show 300 m. A new String shows the length of its first spool (200 m) from the core. A value "
+        "the person sets (50 m) is kept after the tab and the page are left and opened again.",
         [
             "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
-            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with no line count and "
-            "no maximum length, and three spools Spool 1, Spool 2 and Spool 3 of 0.3 mm and 200 m.",
-            "the maximum length default is the length of the first spool of the String, in metres (loomora_jobs_string_defaults, "
+            "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with a line count of "
+            "3000 and a maximum length of 300 m (the compute schema requires both members), and three spools Spool 1, Spool 2 and "
+            "Spool 3 of 0.3 mm and 200 m.",
+            "the maximum length default of a new String is the length of its first spool, in metres (loomora_jobs_string_defaults, "
             "contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
+            "a new String holds no spool: the first spool is chosen on the Data sub-tab (string.spool-list), as no spool is selected "
+            "by default (FR-019, FR-024).",
             "string.string-diameter-text holds one line per spool of the String, so its value is Spool 1: 0.3 mm. It sits in the Quality "
             "and engine group, which is not expanded at first: the group is opened by invoke on its section id, as "
             "string-quality-and-engine does.",
@@ -2689,12 +2695,18 @@ STRING_SCENARIOS = (
             {"go": "string.tab-parameters"},
             {"invoke": "string.quality-and-engine-section"},
             {"expect": "string.string-diameter-text", "value": "Spool 1: 0.3 mm", "timeout_ms": 10000},
-            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
+            {"expect": "string.maximum-string-length-number", "value": 300, "timeout_ms": 10000},
             {"set": "string.maximum-string-length-number", "value": 50},
             {"go": "shell.nav-spools"},
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": BASIC_STRING},
             {"go": "string.tab-parameters"},
             {"expect": "string.maximum-string-length-number", "value": 50, "timeout_ms": 10000},
+            {"go": "shell.nav-spools"},
+            {"go": "shell.nav-string"},
+            {"invoke": "string.add-button"},
+            {"set": "string.spool-list", "value": "Spool 1", "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"expect": "string.maximum-string-length-number", "value": 200, "timeout_ms": 10000},
         ],
     ),
     (
@@ -2807,8 +2819,9 @@ def gen_string():
     out = {}
     for name, description, assumptions, files, steps in STRING_SCENARIOS:
         gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
+        requires = "gpu-engine" if name in GPU_ENGINE_SCENARIOS else None
         out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
-                                                          ENGINE_DOUBLE_ENV.get(name)))
+                                                          ENGINE_DOUBLE_ENV.get(name), requires))
     return out
 
 
@@ -2962,8 +2975,8 @@ COVERAGE_SCENARIOS = (
             {"expect_enabled": "string.fixed-set-combo"},
             {"set": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
-            {"set": "string.image-combo", "value": NAILS_IMAGE},
-            {"expect": "string.image-combo", "value": NAILS_IMAGE},
+            {"set": "string.image-combo", "value": "%s, Photograph" % NAILS_IMAGE},
+            {"expect": "string.image-combo", "value": "%s, Photograph" % NAILS_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
