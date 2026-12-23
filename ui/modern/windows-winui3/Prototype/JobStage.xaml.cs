@@ -26,6 +26,26 @@ namespace Loomora.WinUI.Prototype;
 public sealed record StageAdjustments(double Brightness, double Contrast, double Gamma, double Blur, int? Threshold,
     bool Grayscale, bool Invert);
 
+// What the readout of a layout stage shows while no pointer is over it: the offset of the layout (the String tab and Fixed nails),
+// or the size of the support (the Shape sub-tab of the support editor).
+internal enum StageReadout
+{
+    LayoutOffset,
+    SupportSize,
+}
+
+// How the pointer edits the nailing area of a layout stage (Fixed nails): not at all, or moved by a press inside its box and resized
+// by the handles of the box, each edge on its own (Free) or keeping the ratio of the area (KeepRatio, a shape with one size).
+internal enum NailingAreaHandles
+{
+    None,
+    Free,
+    KeepRatio,
+}
+
+// A resize of the nailing area by its handles: the scale of its width and of its height, and its new layout offset in mm.
+internal readonly record struct NailingAreaResize(double ScaleX, double ScaleY, (double X, double Y) OffsetMm);
+
 // The stage of a job, hosted by the String and Compute pages: the image processed by the backend under the frame
 // of the support's shape, with the rotation, zoom and adjustments of one computation.
 public sealed partial class JobStage : UserControl
@@ -99,6 +119,12 @@ public sealed partial class JobStage : UserControl
     private (double X, double Y) _dragOffset;
     private (double X, double Y) _lastValid;
 
+    // A resize of the nailing area by its handles: the scale of the area drawn while it runs ((1, 1) otherwise), the box of the
+    // area at the press (stage px) and the handles the press grabbed.
+    private (double X, double Y) _areaScale = (1, 1);
+    private (double Left, double Top, double Right, double Bottom) _areaStart;
+    private OutlineHandles.Grab _areaGrab;
+
     // The pointer and the edit at the press of an image or a scale drag, and the edges of the image outline the press grabbed.
     private Point _dragStart;
     private ImageEdit _dragEdit = ImageEdit.None;
@@ -120,6 +146,9 @@ public sealed partial class JobStage : UserControl
 
     // The size of a support whose outline has no extent, in mm.
     private const double DefaultSupportMm = 200;
+
+    // The smallest side of the box of a nailing area that its handles resize, in px.
+    private const double MinAreaSidePx = 8;
 
     // Above this number of nails the layout is checked on release only, not on each move (research D6).
     private const int CheckPerMoveLimit = 20000;
@@ -151,6 +180,7 @@ public sealed partial class JobStage : UserControl
         Layout,
         Image,
         Scale,
+        AreaScale,
         View,
     }
 
@@ -189,13 +219,16 @@ public sealed partial class JobStage : UserControl
         SupportPath.StrokeThickness = DrawingStyle.SupportThickness;
         CropFrame.BorderBrush = DrawingStyle.SupportOutlineDefault;
         CropFrame.BorderThickness = new Thickness(DrawingStyle.SupportThickness);
-        NailingAreaPath.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
-        NailingAreaPath.StrokeThickness = DrawingStyle.ShapeThickness;
-        NailingAreaPath.StrokeDashArray = DrawingStyle.ShapeDashes();
+        NailingAreaPath.Stroke = DrawingStyle.Brush(DrawingStyle.NailingAreaColor);
+        NailingAreaPath.StrokeThickness = DrawingStyle.NailingAreaThickness;
+        NailingAreaPath.StrokeDashArray = DrawingStyle.NailingAreaDashes();
         NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
         ImageOutline.BorderBrush = DrawingStyle.Brush(DrawingStyle.ImageColor);
         ImageOutline.BorderThickness = new Thickness(DrawingStyle.ImageThickness);
         GripsPath.Fill = DrawingStyle.Brush(DrawingStyle.ImageColor);
+        AreaFramePath.Stroke = DrawingStyle.Brush(DrawingStyle.NailingAreaColor);
+        AreaFramePath.StrokeThickness = DrawingStyle.NailingAreaBoxThickness;
+        AreaGripsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailingAreaColor);
     }
 
     // True on the String tab: the stage draws the layout (its support outline, nails and outline at the offset) and
@@ -203,9 +236,13 @@ public sealed partial class JobStage : UserControl
     // The automation id of the stage on the String tab; the Compute nails preview gives its own.
     public string StageId { get; set; } = "string.stage";
 
+    // What the readout shows while no pointer is over the stage, LayoutOffset by default. The page sets it before LayoutMode.
+    internal StageReadout Readout { get; set; } = StageReadout.LayoutOffset;
+
     // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
-    // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button") and of the support fill ("<prefix>.support-fill"):
-    // the page's own, set before the stage is used. The image editor keeps the ids of the markup.
+    // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button"), of the support fill ("<prefix>.support-fill"), of the nailing
+    // area ("<prefix>.nailing-area") and of the nails ("<prefix>.nails"): the page's own, set before the stage is used. The image
+    // editor keeps the ids of the markup.
     public string ViewIdPrefix
     {
         get => ViewTools.IdPrefix;
@@ -213,7 +250,11 @@ public sealed partial class JobStage : UserControl
         {
             ViewTools.IdPrefix = value;
             if (value.Length > 0)
+            {
                 AutomationProperties.SetAutomationId(SupportFill, value + ".support-fill");
+                AutomationProperties.SetAutomationId(NailingAreaPath, value + ".nailing-area");
+                AutomationProperties.SetAutomationId(NailsPath, value + ".nails");
+            }
         }
     }
 
@@ -283,7 +324,7 @@ public sealed partial class JobStage : UserControl
             if (value)
             {
                 AutomationProperties.SetAutomationId(StageFocus, StageId);
-                ShowReadout(LayoutText());
+                ShowReadout(IdleText());
             }
             Render();
         }
@@ -334,6 +375,25 @@ public sealed partial class JobStage : UserControl
         _nailingArea = nailingArea;
         RenderLayout();
     }
+
+    // How the pointer edits the nailing area (None by default: the String tab). With Free or KeepRatio, and a stage that is not
+    // read only, the box of the area shows its handles: a press inside the box moves the area as a press on a nail moves the
+    // layout (LayoutOffsetCommitted), and a handle resizes it (NailingAreaResized).
+    internal NailingAreaHandles AreaHandles
+    {
+        get => _areaHandles;
+        set
+        {
+            _areaHandles = value;
+            RenderAreaHandles();
+        }
+    }
+
+    private NailingAreaHandles _areaHandles = NailingAreaHandles.None;
+
+    // Raised once when a drag of a handle of the nailing area ends with another size: the area drawn keeps the new size until the
+    // page sets the area again (SetLayoutNailingArea).
+    internal event EventHandler<NailingAreaResize>? NailingAreaResized;
 
     // Raised on each change of the image's geometry on the String tab: by the controls, by a drag of the image or the
     // crop frame, and by a reset. The adjustments are not part of the geometry.
@@ -414,12 +474,15 @@ public sealed partial class JobStage : UserControl
         _support = support;
         _input = input;
         // The decoded image of the previous input is dropped: until the new one is decoded, no preview is made from the old one.
+        // The icon stands for the image while none is shown yet.
         if (input != null)
         {
             _image = null;
             _previewCopy = null;
             _canvas = null;
             ClearBlurs();
+            if (PreviewImage.Source == null)
+                PreviewIcon.Visibility = Visibility.Visible;
         }
         _edit = StartEdit(start);
         LoadControls(_edit);
@@ -874,14 +937,18 @@ public sealed partial class JobStage : UserControl
         RulerLabels.Visibility = visibility;
         SupportFill.Visibility = visibility;
         SupportPath.Visibility = visibility;
-        NailingAreaPath.Visibility = visibility;
-        NailsPath.Visibility = visibility;
+        // A stage with no nailing area or no nails collapses its layer, so that it is not reported as drawn.
+        NailingAreaPath.Visibility = _layoutMode && _nailingArea is { Points.Count: >= 3 } ? Visibility.Visible : Visibility.Collapsed;
+        NailsPath.Visibility = _layoutMode && _nails.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ReadoutText.Visibility = visibility;
         ViewTools.Visibility = visibility;
         // The caption and the readout keep clear of the rulers on the String tab.
         StageCaption.Margin = _layoutMode ? new Thickness(MmRulers.LeftPx + 8, MmRulers.TopPx + 8, 20, 20) : new Thickness(20);
         if (!_layoutMode)
+        {
+            RenderAreaHandles();
             return;
+        }
         SyncView();
         ViewTools.Show(_view.Zoom);
         ViewTools.PlaceTopRight(Stage.ActualWidth);
@@ -891,7 +958,7 @@ public sealed partial class JobStage : UserControl
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         SupportFill.Data = OutlineGeometry(_outline);
         SupportPath.Data = OutlineGeometry(_outline);
-        NailingAreaPath.Data = OutlineGeometry(_nailingArea);
+        NailingAreaPath.Data = OutlineGeometry(DrawnArea());
         NailsPath.Data = NailsGeometry();
         GripsPath.Data = OutlineGripsGeometry();
         RenderRulers();
@@ -902,11 +969,75 @@ public sealed partial class JobStage : UserControl
     // The handles of the image outline (OutlineHandles.Grips), or null while the outline is not shown.
     private Geometry? OutlineGripsGeometry() => OutlineBounds() is { } outline ? OutlineHandles.Grips(outline) : null;
 
+    // The nailing area as it is drawn, in mm from its origin: the area at the scale of a resize in progress (each point times the
+    // scale of its axis), the area itself otherwise. Null when there is none.
+    private SupportOutlineMm? DrawnArea()
+    {
+        if (_nailingArea == null || _areaScale == (1, 1))
+            return _nailingArea;
+        var points = new List<(double X, double Y)>(_nailingArea.Points.Count);
+        foreach ((double x, double y) in _nailingArea.Points)
+            points.Add((x * _areaScale.X, y * _areaScale.Y));
+        return new SupportOutlineMm(points);
+    }
+
+    // The box of the nailing area on the stage, in px (y down), at the layout offset, or null while the pointer cannot edit the area:
+    // no handles (AreaHandles None), a read-only stage, or no area with an extent.
+    private (double Left, double Top, double Right, double Bottom)? AreaBounds()
+    {
+        if (!_layoutMode || _readOnly || _areaHandles == NailingAreaHandles.None || AreaExtentMm(DrawnArea()) is not { } extent)
+            return null;
+        Point topLeft = ToStage(extent.MinX + _offset.X, extent.MaxY + _offset.Y);
+        Point bottomRight = ToStage(extent.MaxX + _offset.X, extent.MinY + _offset.Y);
+        return (topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y);
+    }
+
+    // The box of an area in mm from its origin (y up), or null when it has fewer than three points or no width or no height.
+    private static (double MinX, double MinY, double MaxX, double MaxY)? AreaExtentMm(SupportOutlineMm? area)
+    {
+        if (area == null || area.Points.Count < 3)
+            return null;
+        double minX = double.MaxValue;
+        double minY = double.MaxValue;
+        double maxX = double.MinValue;
+        double maxY = double.MinValue;
+        foreach ((double x, double y) in area.Points)
+        {
+            minX = Math.Min(minX, x);
+            minY = Math.Min(minY, y);
+            maxX = Math.Max(maxX, x);
+            maxY = Math.Max(maxY, y);
+        }
+        return maxX > minX && maxY > minY ? (minX, minY, maxX, maxY) : null;
+    }
+
+    // Draws the box of the nailing area and its handles at the offset, or hides them while the pointer cannot edit the area.
+    private void RenderAreaHandles()
+    {
+        if (AreaBounds() is not { } box)
+        {
+            AreaFramePath.Visibility = Visibility.Collapsed;
+            AreaGripsPath.Visibility = Visibility.Collapsed;
+            return;
+        }
+        AreaFramePath.Data = new RectangleGeometry { Rect = new Rect(box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top) };
+        AreaGripsPath.Data = OutlineHandles.Grips(box);
+        AreaFramePath.Visibility = Visibility.Visible;
+        AreaGripsPath.Visibility = Visibility.Visible;
+    }
+
+    // The layout offset (mm) that puts an area, scaled by `scale` about its origin, with the bottom left corner of its box at
+    // `boundsMm` (Left, Bottom), given the bottom left corner of the box of the unscaled area from its origin (`areaMin`). Pure.
+    internal static (double X, double Y) AreaOffsetAfter((double X, double Y) areaMin, (double X, double Y) scale,
+                                                         (double Left, double Bottom) boundsMm) =>
+        (boundsMm.Left - areaMin.X * scale.X, boundsMm.Bottom - areaMin.Y * scale.Y);
+
     // The millimetre rulers: the top ruler and the left one, marked from the centre of the support (0 mm), every 10 mm at the
     // usual scale, with a label every fifth mark (MmRulers).
     private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, MmScale);
 
-    // Moves the nails and the shape of the layout to the offset, in the stage's pixels, and shows the layout position.
+    // Moves the nails and the shape of the layout to the offset, in the stage's pixels, with the box of the area and its handles,
+    // and shows the readout of Readout.
     private void ApplyLayoutOffset()
     {
         double x = _offset.X * MmScale;
@@ -915,10 +1046,24 @@ public sealed partial class JobStage : UserControl
         NailsMove.Y = y;
         NailingAreaMove.X = x;
         NailingAreaMove.Y = y;
-        ShowReadout(LayoutText());
+        RenderAreaHandles();
+        ShowReadout(IdleText());
+    }
+
+    // The readout while no pointer is over the stage: the layout position, or the size of the support (Readout). A support with
+    // no outline has no size.
+    private string IdleText()
+    {
+        if (Readout == StageReadout.LayoutOffset)
+            return LayoutText();
+        return _outline is { Points.Count: >= 3 } ? SupportSizeText(_supportMm) : "No support outline";
     }
 
     private string LayoutText() => "Layout x " + Millimetres(_offset.X) + " mm, y " + Millimetres(_offset.Y) + " mm";
+
+    // "Support 200.0 × 150.0 mm": the width and the height of the extent of a support outline, in mm, with one decimal.
+    internal static string SupportSizeText((double Width, double Height) extentMm) =>
+        "Support " + Millimetres(extentMm.Width) + " × " + Millimetres(extentMm.Height) + " mm";
 
     private static string Millimetres(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 
@@ -997,9 +1142,10 @@ public sealed partial class JobStage : UserControl
         return found;
     }
 
-    // On the String tab a press starts a drag: on a nail, the layout; else on a handle of the image outline, the scale; on
-    // on the image, the image moves; on the empty stage, or with the middle button anywhere, the view (as the support editor). A
-    // read-only stage only moves its view. The Compute path has no pointer edit.
+    // On the String tab a press starts a drag: on a nail, the layout; on a handle of the box of the nailing area, its resize;
+    // inside that box, the layout; else on a handle of the image outline, the scale; on the image, the image moves; on the empty
+    // stage, or with the middle button anywhere, the view (as the support editor). A read-only stage only moves its view. The
+    // Compute path has no pointer edit.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (!_layoutMode)
@@ -1023,11 +1169,22 @@ public sealed partial class JobStage : UserControl
         (double x, double y) = ToMm(p);
         if (NailAt(x, y) >= 0)
             return StageDrag.Layout;
+        if (AreaBounds() is { } area)
+        {
+            if (OutlineHandles.At(area, p).Any)
+                return StageDrag.AreaScale;
+            if (Within(area, p))
+                return StageDrag.Layout;
+        }
         HandlesAt(p, out bool left, out bool right, out bool top, out bool bottom);
         if (left || right || top || bottom)
             return StageDrag.Scale;
         return OnImage(p) ? StageDrag.Image : StageDrag.View;
     }
+
+    // True when the point lies inside the bounds.
+    private static bool Within((double Left, double Top, double Right, double Bottom) bounds, Point p) =>
+        p.X >= bounds.Left && p.X <= bounds.Right && p.Y >= bounds.Top && p.Y <= bounds.Bottom;
 
     // Starts `drag` at the pixel `p`: keeps what its move, its end and its cancellation need.
     private void BeginDrag(StageDrag drag, Point p)
@@ -1045,6 +1202,11 @@ public sealed partial class JobStage : UserControl
                 HandlesAt(p, out _grabLeft, out _grabRight, out _grabTop, out _grabBottom);
                 _dragStart = p;
                 _dragEdit = _edit;
+                break;
+            case StageDrag.AreaScale:
+                _areaStart = AreaBounds()!.Value;
+                _areaGrab = OutlineHandles.At(_areaStart, p);
+                _dragOffset = _offset;
                 break;
             case StageDrag.View:
                 _view.BeginPan(p);
@@ -1081,9 +1243,27 @@ public sealed partial class JobStage : UserControl
             MoveLayout(pointer);
         else if (_drag == StageDrag.Image)
             MoveImage(pointer);
+        else if (_drag == StageDrag.AreaScale)
+            MoveAreaScale(pointer);
         else
             MoveScale(pointer);
         e.Handled = true;
+    }
+
+    // The nailing area follows the handle the press grabbed (OutlineHandles.Resized): the edges it did not grab stay, and a shape
+    // with one size keeps its ratio. The area is drawn at its new scale and offset, and the nails move with the offset.
+    private void MoveAreaScale(Point pointer)
+    {
+        if (AreaExtentMm(_nailingArea) is not { } extent)
+            return;
+        (double Left, double Top, double Right, double Bottom) start = _areaStart;
+        (double left, double top, double right, double bottom) = OutlineHandles.Resized(start, _areaGrab, pointer,
+            _areaHandles == NailingAreaHandles.KeepRatio, MinAreaSidePx);
+        _areaScale = ((right - left) / (start.Right - start.Left), (bottom - top) / (start.Bottom - start.Top));
+        (double leftMm, double bottomMm) = ToMm(new Point(left, bottom));
+        _offset = AreaOffsetAfter((extent.MinX, extent.MinY), _areaScale, (leftMm, bottomMm));
+        NailingAreaPath.Data = OutlineGeometry(DrawnArea());
+        ApplyLayoutOffset();
     }
 
     // The layout follows the pointer: up to CheckPerMoveLimit nails every move is checked; above it, the position is checked
@@ -1167,12 +1347,20 @@ public sealed partial class JobStage : UserControl
                                       || Math.Abs(p.Y - outline.Top) <= GrabPx || Math.Abs(p.Y - outline.Bottom) <= GrabPx);
     }
 
-    // The cursor over the stage: a move over the layout, a resize over a handle of the image outline, else the arrow.
+    // The cursor over the stage: a move over the layout or inside the box of the nailing area, a resize over a handle of that box or
+    // of the image outline, else the arrow.
     private InputSystemCursorShape HoverCursor(Point p)
     {
         (double x, double y) = ToMm(p);
         if (NailAt(x, y) >= 0)
             return InputSystemCursorShape.SizeAll;
+        if (AreaBounds() is { } area)
+        {
+            if (OutlineHandles.Cursor(OutlineHandles.At(area, p)) is { } areaResize)
+                return areaResize;
+            if (Within(area, p))
+                return InputSystemCursorShape.SizeAll;
+        }
         HandlesAt(p, out bool left, out bool right, out bool top, out bool bottom);
         if (OutlineHandles.Cursor(new OutlineHandles.Grab(left, right, top, bottom)) is { } resize)
             return resize;
@@ -1223,13 +1411,16 @@ public sealed partial class JobStage : UserControl
     }
 
     // Ends the drag in progress. A layout above the check limit is checked now; a refusal puts it back on its last valid
-    // position. The committed event is raised once, when the offset has changed.
+    // position. The committed event is raised once, when the offset has changed. A resize of the nailing area ends with its own
+    // event (EndAreaScale).
     private void EndDrag()
     {
         StageDrag drag = _drag;
         _drag = StageDrag.None;
         _view.EndPan();
         Stage.ReleasePointerCaptures();
+        if (drag == StageDrag.AreaScale)
+            EndAreaScale();
         if (drag != StageDrag.Layout)
             return;
         if (_nails.Count > CheckPerMoveLimit && _offset != _lastValid && !TryMove(_offset))
@@ -1241,13 +1432,27 @@ public sealed partial class JobStage : UserControl
             LayoutOffsetCommitted?.Invoke(this, _offset);
     }
 
+    // A resize of the nailing area ends: the area keeps its new size, drawn until the page sets the area again, and
+    // NailingAreaResized gives the page the scale and the offset. A resize that changed nothing raises nothing.
+    private void EndAreaScale()
+    {
+        (double X, double Y) scale = _areaScale;
+        _nailingArea = DrawnArea();
+        _areaScale = (1, 1);
+        if (scale == (1, 1) && _offset == _dragOffset)
+            return;
+        NailingAreaResized?.Invoke(this, new NailingAreaResize(scale.X, scale.Y, _offset));
+    }
+
     // Cancels the drag in progress: the layout goes back to where the drag started, and no event is raised. A drag of the view
     // just ends, the view stays where it is.
     private void CancelDrag()
     {
-        if (_drag == StageDrag.Layout)
+        if (_drag is StageDrag.Layout or StageDrag.AreaScale)
         {
             _offset = _dragOffset;
+            _areaScale = (1, 1);
+            NailingAreaPath.Data = OutlineGeometry(DrawnArea());
             ApplyLayoutOffset();
         }
         else if ((_drag == StageDrag.Image || _drag == StageDrag.Scale) && _edit != _dragEdit)

@@ -197,6 +197,7 @@ internal sealed class Settings
             DefaultsSelfTest.Run(failures);
             NoStringSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
+            OutlineHandlesSelfTest.Run(failures);
             LatestRunnerSelfTest.Run(failures);
             InputThreadMouseMoveFilterSelfTest.Run(failures);
             BlurCacheSelfTest.Run(failures);

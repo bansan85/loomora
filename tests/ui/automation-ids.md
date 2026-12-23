@@ -20,7 +20,7 @@ Not covered by this list, on purpose:
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `supports.fixed-refusal-text` (Assertive), `supports.fixed-report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `string.job-text`, `string.ready-text`, `string.residual-text`, `string.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `supports.fixed-refusal-text` (Assertive), `supports.fixed-report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `string.job-text`, `string.ready-text`, `string.residual-text`, `string.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
 The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
@@ -207,16 +207,17 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
-| SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor) |
-| SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the controls below, unchanged |
+| SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor, above the rail of fields they switch; the stage beside the rail belongs to the whole editor) |
+| SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the stage of the support and the rail of the controls below. Fixed nails has the same layout: the rail beside the stage from a page of 960 px, under it on a narrower page |
 | SelectorBarItem "Fixed nails" | `supports.tab-fixed-nails` | SelectorBarItem | Fixed nails. Opening it on a new support saves the support first |
-| Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview: the outline in a box of 96 px, centred, twice the list thumbnail. No zone is drawn. |
+| Stage `SupportStage` | `supports.stage` | Pane | The one stage of the editor, shared by Shape and Fixed nails: the support at scale, filled with its colour, with the support outline, the millimetre rulers, zoom (wheel around the pointer, buttons) and pan (drag of the empty area). On Shape it draws the support alone, read only (the fields set the support), and it is named after the size of the support, `Support 200.0 × 150.0 mm` (`No support outline` while a field is refused). On Fixed nails it adds the nailing area and the nails of the chosen set, and it is named after the position of the set, `Layout x 0.0 mm, y 0.0 mm`. The nailing area of an editable set shows its box with eight handles: a press inside the box moves the area, a handle resizes it, and the fields follow. No zone is drawn |
+| Path `SupportFill` (in the stage) | `supports.support-fill` | Path | Name `Support fill`: the support filled with its colour |
+| Path `NailingAreaPath` (in the stage) | `supports.nailing-area` | Path | Name `Nail layout shape`: the nailing area of the chosen set, dashed. Fixed nails only: collapsed while the stage has no nailing area |
+| Path `NailsPath` (in the stage) | `supports.nails` | Path | Name `Nails`: the nails of the chosen set. Fixed nails only: collapsed while the stage has no nails |
 | Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and string between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
-| TextBlock `ZoomText` (in the stage) | `supports.stage-zoom-text` | Text | The zoom of the view: `80 %` when a support opens (`100 %` fits the whole support), reset when another support is opened |
 | Button `ZoomOutButton` (in the stage) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (zoom 80 %, no pan) |
-| Polygon (in the preview) | `supports.support-outline` | Image | Support outline, solid line |
+| Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (default zoom, no pan). Another size of the support resets the view too |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for CSV coordinates: the outline comes from a CSV file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project (a click on a row does nothing: Edit and Remove are in the menu of the row) |
 | Button "…" of a row | `supports.support<N>-actions-button` | Button | Edit or remove <name of the support> (`<N>` is the identifier of the support; disabled with the reason of `support.3d` as help text for a 3D support) |
@@ -240,7 +241,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | Button `ColourButton` | `supports.colour-button` | Button | Colour (opens the colour picker; the support takes the colour confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the colour |
 | TextBlock `ColourHex` | `supports.colour-hex-text` | Text | The colour of the support, `#rrggbb` (lower case) |
-| InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
 | ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
@@ -256,36 +256,35 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | ComboBox `ZoneSupportBox` | `supports.zone-support-combo` | ComboBox | Zone support |
 | NumberBox `ZoneXBox` | `supports.zone-x-number` | Spinner/Edit | Zone X (mm) |
 | NumberBox `ZoneYBox` | `supports.zone-y-number` | Spinner/Edit | Zone Y (mm) |
-| Button `SaveButton` | `supports.save-support-button` | Button | Add support (a new support) or Save support (an existing one), both shown as OK |
+| Button `NextButton` | `supports.next-button` | Button | Next: saves the support (adds a new one) and opens Fixed nails |
 | Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
 
 ### Fixed nails sub-tab (`supports.tab-fixed-nails`)
 
-The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only: its shape, sizes, offset and options are shown and cannot change. Its note names the Strings that use it (`supports.fixed-set-note-text`).
+The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only while a String uses it: its shape, sizes and offset are shown and cannot change. A stored set that no String uses stays editable, and Generate computes its nails again. Its note names the Strings that use it (`supports.fixed-set-note-text`).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ListView | `supports.fixed-set-list` | List | Fixed nail sets of the support, then New fixed nail set |
+| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Fixed nails opens on the first set. Empty when the support has no set: no field is shown until + starts one |
+| Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown. The main action, in the accent colour, while the support has no set shown |
+| Button "−" | `supports.fixed-remove-set-button` | Button | Delete fixed nail set: deletes the chosen stored set through the dependents dialog, then shows the first set left |
 | TextBox | `supports.fixed-set-name-box` | Edit | Fixed nail set name (unique in the project) |
-| ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area: the eleven shapes, CSV coordinates disabled with its reason |
+| Expanders | `supports.fixed-area-block`, `supports.fixed-nails-block` | Group | Dimension and position (the name, the shape, the fill, the grid spacing, the sizes and the position), Nails (the maximum number of nails, the diameter and the minimum distance): the blocks of the fields of a set. One is open at a time, the first when a set is chosen. A field of a closed block is not shown |
+| ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area shape (labelled Shape in the Dimension and position block): the eleven shapes, CSV coordinates disabled with its reason |
 | NumberBox | `supports.fixed-area-diameter-number`, `supports.fixed-area-side-number`, `supports.fixed-area-width-number`, `supports.fixed-area-height-number`, `supports.fixed-area-corner-number`, `supports.fixed-area-sides-number`, `supports.fixed-area-points-number`, `supports.fixed-area-inner-number`, `supports.fixed-area-petals-number`, `supports.fixed-area-petal-width-number`, `supports.fixed-area-crescent-number`, `supports.fixed-area-offset-number`, `supports.fixed-area-exponent-number` | Spinner/Edit | The sizes and details of the nailing area, the fields of the shape panel of the Shape sub-tab with the prefix `supports.fixed-area-` |
-| NumberBox | `supports.fixed-area-offset-x-number`, `supports.fixed-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres |
-| ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Grid (grid spacing shown for Grid) |
-| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
+| NumberBox | `supports.fixed-area-offset-x-number`, `supports.fixed-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres (labelled X (mm) and Y (mm)) |
+| ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Grid (grid spacing shown for Grid), under the shape. Hidden on a set that a String uses |
+| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres |
 | Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
-| Buttons | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Button | Rename, Delete (Delete runs the dependents dialog) |
+| Button | `supports.fixed-ok-button` | Button | OK: stores what changed in the set shown, then returns to the supports: its name, its position, and its nails computed again when its shape, its sizes, its fill or its options changed. A set that a String uses can change its name only, and a new set that was not touched is not created |
+| TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, under the actions of the rail |
 | TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
 | Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
 | Panel | `supports.fixed-area-shape-panel` | Pane | The shape panel of the nailing area, with the fields `supports.fixed-area-<field>` (the ids above) |
-| Stage | `supports.fixed-stage` | Pane | The stage of the set: the nailing area and the nails of the set |
 | NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Grid fill |
 | TextBlock | `supports.fixed-generate-reason-text` | Text | The reason Generate is disabled, empty when it is enabled |
 | ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
 | ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-grid` | ComboBoxItem | Outline, Grid |
-| Button `ZoomOutButton` (in the stage of the set) | `supports.fixed.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
-| Button `ZoomInButton` (in the stage of the set) | `supports.fixed.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
-| Button `ResetViewButton` (in the stage of the set) | `supports.fixed.reset-view-button` | Button | Reset view (default zoom, no pan) |
-| TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, shown beside the control that caused it |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |
 
 ## Spools (`spools.`)
@@ -386,6 +385,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | JobStage `PathStage` | `string.path-stage` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
 | Canvas `PathStrings` (child of PathStage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`; the layer slider sets the lines shown |
 | Path `SupportFill` (child of PathStage, the support background) | `string.support-fill` | Path | Name `Support fill`; drawn in layout mode only |
+| Path `NailingAreaPath`, Path `NailsPath` (children of the stage) | `string.nailing-area`, `string.nails` | Path | Names `Nail layout shape` and `Nails`: the nailing area and the nails of the fixed nail set, in layout mode only, each collapsed while the stage has none |
 | Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
 | Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
 | Button `PathViewerCloseButton` (in the viewer) | `string.path-viewer-close-button` | Button | Close the path viewer |

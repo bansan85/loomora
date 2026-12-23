@@ -144,21 +144,21 @@ def open_from_row_menu(prefix, noun):
                                {"invoke": "%s.edit-menu-item" % prefix}]
 
 
-def edit_items(kind, open_item, name_box, save, items, scramble_of, restore_of):
+def edit_items(kind, open_item, name_box, save_steps, items, scramble_of, restore_of):
     """Every item is first set to other values (opened by its matrix name, in list order: an item whose name is
     the one of an earlier item is reached once that one has been renamed), then set to its matrix values (opened
     by the other name). `open_item(item, name)` gives the steps that open the editor of the item, listed under
     `name`; `scramble_of(item)` and `restore_of(item)` are lists of (control id, value) set between the opening and
-    the name."""
+    the name. `save_steps` are the steps that save the item and close its editor."""
     steps = []
     for item in items:
         steps += open_item(item, item["name"])
         steps += [{"set": i, "value": v} for i, v in scramble_of(item)]
-        steps += [{"set": name_box, "value": scrambled(kind, item)}, {"invoke": save}, {"wait": SETTLE_MS}]
+        steps += [{"set": name_box, "value": scrambled(kind, item)}] + save_steps + [{"wait": SETTLE_MS}]
     for item in items:
         steps += open_item(item, scrambled(kind, item))
         steps += [{"set": i, "value": v} for i, v in restore_of(item)]
-        steps += [{"set": name_box, "value": item["name"]}, {"invoke": save}, {"wait": SETTLE_MS}]
+        steps += [{"set": name_box, "value": item["name"]}] + save_steps + [{"wait": SETTLE_MS}]
     return steps
 
 
@@ -175,7 +175,9 @@ def part_supports(values):
 
     def restore(item):
         return [(c["id"], c["value"]) for c in item["controls"]] if item["shape_typed"] else []
-    steps += edit_items("Support", open_from_row_menu("supports", "support"), f["name-box"], "supports.save-support-button", f["items"], scramble,
+    # Next saves the support and opens Fixed nails, whose OK closes the editor (no fixed nail set is changed).
+    save_support = [{"invoke": "supports.next-button"}, {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000}]
+    steps += edit_items("Support", open_from_row_menu("supports", "support"), f["name-box"], save_support, f["items"], scramble,
                         restore)
     steps += save_and_restart() + open_matrix() + [{"go": "shell.nav-supports"}]
     for item in f["items"]:
@@ -208,7 +210,7 @@ def part_spools(values):
         if "length_m" in item:
             out.append((sp["length-number"], item["length_m"]))
         return out
-    steps += edit_items("Spool", open_from_row_menu("spools", "spool"), sp["name-box"], "spools.save-spool-button", sp["items"], scramble, restore)
+    steps += edit_items("Spool", open_from_row_menu("spools", "spool"), sp["name-box"], [{"invoke": "spools.save-spool-button"}], sp["items"], scramble, restore)
     steps += save_and_restart() + open_matrix() + [{"go": "shell.nav-spools"}]
     for item in sp["items"]:
         if not item["read_back"]:

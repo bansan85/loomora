@@ -26,7 +26,7 @@ internal static class PlacementIcons
 
     // Draws the icon of a placement index (the order of the radio buttons) in the canvas of its icon: the support, the
     // shape and the nails. The support has no fill here, so its outline is the default one of DrawingStyle. The nails take the
-    // orange of the layout shape (DrawingStyle.ShapeColor). The shape keeps black.
+    // nailing area colour (DrawingStyle.NailingAreaColor). The shape keeps black.
     public static void Fill(Canvas icon, int placement)
     {
         icon.Children.Clear();
@@ -44,7 +44,7 @@ internal static class PlacementIcons
         icon.Children.Add(new Path
         {
             Data = Nails(placement),
-            Fill = new SolidColorBrush(DrawingStyle.ShapeColor),
+            Fill = new SolidColorBrush(DrawingStyle.NailingAreaColor),
         });
     }
 

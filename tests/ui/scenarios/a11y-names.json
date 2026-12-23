@@ -47,7 +47,6 @@
     {"set": "shape.width-number", "value": 0},
     {"expect_live": "supports.shape-problem-notice", "setting": "assertive"},
     {"expect_live": "supports.read-only-notice", "setting": "polite"},
-    {"expect_live": "supports.planned-notice", "setting": "polite"},
     {"set": "shape.width-number", "value": 50},
     {"expect_absent": "supports.shape-problem-notice"},
     {"invoke": "supports.back-to-the-supports-button"},

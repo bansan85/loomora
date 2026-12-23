@@ -193,6 +193,14 @@ internal sealed class FixedNailsSession
         return nailingAreaJson == null ? null : Prototype.SupportStore.ShapeFromParamsJson(nailingAreaJson, out _);
     }
 
+    // The options of a stored fixed nail set: its nail diameter and its minimum distance (mm), and its maximum number of nails (0:
+    // no maximum).
+    public (double NailDiameterMm, double MinDistanceMm, int MaxNails) OptionsOfFixedSet(int id)
+    {
+        LayoutParams options = store.ParamsOf((uint)id);
+        return (options.NailDiameterMm, options.MinDistanceMm, options.MaxNails);
+    }
+
     // The shape module's name of a nailing area token ("circle" to Circle), or null for a token the page does not draw.
     internal static string? ShapeNameOf(string token) => ShapeNames.GetValueOrDefault(token);
 

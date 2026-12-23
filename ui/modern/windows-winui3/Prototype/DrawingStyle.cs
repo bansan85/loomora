@@ -33,9 +33,14 @@ internal static class DrawingStyle
         return accentLine ? accent : new SolidColorBrush(line);
     }
 
-    // The shape of a nail layout (the area its nails may lie in): a dashed line.
-    internal static readonly Color ShapeColor = Color.FromArgb(255, 0xD5, 0x5E, 0x00);
-    internal const double ShapeThickness = 2;
+    // The nailing area of a fixed nail set (the area its nails may lie in): a dashed line in the one nailing area colour of the
+    // app. The thumbnails of the Nailing area dropdown and the nails of the fill icons take this colour too.
+    internal static readonly Color NailingAreaColor = Color.FromArgb(255, 0xD5, 0x5E, 0x00);
+    internal const double NailingAreaThickness = 2;
+
+    // The box of a nailing area that is dragged to move and resize it, with its handles: a thin solid line in the nailing area colour,
+    // so the dashed outline of the area stays readable inside it.
+    internal const double NailingAreaBoxThickness = 1;
 
     // The nails of a layout: filled dots.
     internal static readonly Color NailColor = Color.FromArgb(255, 0xCC, 0x79, 0xA7);
@@ -44,12 +49,12 @@ internal static class DrawingStyle
     // orange: on the blue-orange axis, which stays distinct for the common colour blindnesses, so it cannot be taken for the support
     // outline whatever the accent colour of the theme is (blue by default, but also teal or green, which a bluish green
     // is too close to). It reads on the light and on the dark stage, and it is a lighter, yellower orange than the vermillion of
-    // the layout shape, which is dashed. Every tab that draws the image outline takes this one colour.
+    // the nailing area, which is dashed. Every tab that draws the image outline takes this one colour.
     internal static readonly Color ImageColor = Color.FromArgb(255, 0xE6, 0x9F, 0x00);
     internal const double ImageThickness = 2;
 
-    // A new dash array for each shape: a shape keeps its own collection.
-    internal static DoubleCollection ShapeDashes() => new DoubleCollection { 4, 3 };
+    // A new dash array for each nailing area drawing: a drawing keeps its own collection.
+    internal static DoubleCollection NailingAreaDashes() => new DoubleCollection { 4, 3 };
 
     // A new brush for each element that draws the colour.
     internal static SolidColorBrush Brush(Color color) => new SolidColorBrush(color);

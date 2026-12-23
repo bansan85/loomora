@@ -1,8 +1,7 @@
-// The checks of the Supports editor that need no UI: the width of the options column is the one of App.xaml
-// (SupportOptionsWidth), two fields of a pair share a row from that width and not below it, and the outline of a support
+// The checks of the Supports editor that need no UI: the Shape and Fixed nails sub-tabs share one layout (the rail beside the
+// stage on a wide page, under it on a narrow one), the stage of Shape names the size of the support, and the outline of a support
 // is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
-// (DrawingStyle.SupportThickness). The preview of a support fits its outline in the 96 px preview box
-// (SupportsPage.PreviewPoints). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
+// (DrawingStyle.SupportThickness). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
 // shapes and the default specs of a nailing area, and the stage orientation are checked here too.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
@@ -10,8 +9,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -20,8 +21,12 @@ internal static class SupportsPageSelfTest
 {
     internal static void Run(List<string> failures)
     {
-        CheckOptionsWidth(failures);
-        CheckPreview(failures);
+        CheckWorkbench(failures);
+        CheckShapeReadout(failures);
+        CheckFieldFrameAlignment(failures);
+        CheckAccordion(failures);
+        CheckFixedSetChange(failures);
+        CheckAreaHandles(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
@@ -32,6 +37,7 @@ internal static class SupportsPageSelfTest
         CheckGenerateReason(failures);
         CheckStoredSetReadOnly(failures);
         CheckNailingAreaKeys(failures);
+        CheckNailingAreaThumbnails(failures);
         CheckShapeBoxes(failures);
         CheckDefaultSpecs(failures);
         CheckFillIcons(failures);
@@ -55,13 +61,13 @@ internal static class SupportsPageSelfTest
             "the Fill list of Fixed nails must be Outline and Grid only");
     }
 
-    // The number of nails of a fixed nail set is 5 to 100,000, and 500 by default.
+    // The maximum number of nails of a fixed nail set is 5 to 100,000, and 500 by default.
     private static void CheckNailCount(List<string> failures)
     {
         Expect(failures, SupportsPage.NailCountMin == 5 && SupportsPage.NailCountMax == 100000 && SupportsPage.NailCountDefault == 500,
-            "the number of nails must range from 5 to 100,000, with 500 by default");
+            "the maximum number of nails must range from 5 to 100,000, with 500 by default");
         Expect(failures, SupportsPage.NailCountRange == "5 to 100,000, default 500",
-            "the number of nails must be described as 5 to 100,000, default 500");
+            "the maximum number of nails must be described as 5 to 100,000, default 500");
     }
 
     // Generate is off, with the reason, when a String uses the support with an image that has anchored nails. The reason names
@@ -84,17 +90,23 @@ internal static class SupportsPageSelfTest
             "Generate must not be off for a support the project does not list");
     }
 
-    // A stored fixed nail set is read only: its values are not editable, also in a light project, and its note names the Strings
-    // that use it. A new set is editable in a project that is not light.
+    // A fixed nail set is read only while a String uses it, and every set of a light project is. A new set and a stored set that no
+    // String uses are editable. The note of a set in use says it is read only and names the Strings. A set in no use has no note.
     private static void CheckStoredSetReadOnly(List<string> failures)
     {
+        var used = new FixedSetSummary(5, "Ring", 2, 0, 0, new[] { "Logo" });
+        var unused = new FixedSetSummary(6, "Spare", 2, 0, 0, Array.Empty<string>());
         Expect(failures, SupportsPage.FixedSetIsEditable(null, lightProject: false), "a new fixed nail set must be editable");
-        Expect(failures, !SupportsPage.FixedSetIsEditable(5, lightProject: false), "a stored fixed nail set must be read only");
-        Expect(failures, !SupportsPage.FixedSetIsEditable(null, lightProject: true),
+        Expect(failures, SupportsPage.FixedSetIsEditable(unused, lightProject: false),
+            "a stored fixed nail set that no String uses must be editable");
+        Expect(failures, !SupportsPage.FixedSetIsEditable(used, lightProject: false),
+            "a stored fixed nail set that a String uses must be read only");
+        Expect(failures, !SupportsPage.FixedSetIsEditable(null, lightProject: true) && !SupportsPage.FixedSetIsEditable(unused, lightProject: true),
             "a fixed nail set of a light project must be read only");
-        string note = SupportsPage.StoredSetNote(new FixedSetSummary(5, "Ring", 2, 0, 0, new[] { "Logo" }));
+        string note = SupportsPage.StoredSetNote(used);
         Expect(failures, note.Contains("read only") && note.Contains("Logo"),
-            "the note of a stored fixed nail set must say it is read only and name the Strings that use it");
+            "the note of a fixed nail set in use must say it is read only and name the Strings that use it");
+        Expect(failures, SupportsPage.StoredSetNote(unused).Length == 0, "a fixed nail set that no String uses must have no note");
     }
 
     // The Nailing area dropdown of Fixed nails lists the eleven shapes of the support picker, in its order, CSV coordinates last.
@@ -105,6 +117,27 @@ internal static class SupportsPageSelfTest
         Expect(failures, SupportsPage.NailingAreaKeys[^1] == "free",
             "CSV coordinates must be the last shape of the Nailing area dropdown, where it is disabled");
     }
+
+    // The thumbnails of the Nailing area dropdown draw the nailing area as the stage does: its outline only, dashed, in the one
+    // nailing area colour of the app (DrawingStyle.NailingAreaColor), which the nails of the fill icons take too.
+    private static void CheckNailingAreaThumbnails(List<string> failures)
+    {
+        foreach (string token in SupportsPage.NailingAreaKeys.Where(token => token != "free"))
+        {
+            Polygon? outline = SupportsPage.ShapeThumbnail(token) is Canvas canvas && canvas.Children.Count == 1
+                ? canvas.Children[0] as Polygon
+                : null;
+            Expect(failures, outline != null, "the thumbnail of the " + token + " nailing area must draw its outline");
+            if (outline == null)
+                continue;
+            Expect(failures, outline.Stroke is Microsoft.UI.Xaml.Media.SolidColorBrush stroke && SameArgb(stroke.Color, DrawingStyle.NailingAreaColor),
+                "the outline of the " + token + " thumbnail must take the nailing area colour");
+            Expect(failures, outline.StrokeDashArray.Count > 0, "the outline of the " + token + " thumbnail must be dashed");
+            Expect(failures, outline.Fill == null, "the " + token + " thumbnail must draw the outline only, with no fill");
+        }
+    }
+
+    private static bool SameArgb(Windows.UI.Color colour, Windows.UI.Color expected) => colour.A == expected.A && SameRgb(colour, expected);
 
     // A shape thumbnail takes the nailing area defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
     private static void CheckShapeBoxes(List<string> failures)
@@ -255,32 +288,83 @@ internal static class SupportsPageSelfTest
     private static bool SameRgb(Windows.UI.Color colour, Windows.UI.Color expected) =>
         colour.R == expected.R && colour.G == expected.G && colour.B == expected.B;
 
-    // One width is both the breakpoint of the two-field rows and the widest the column grows to, so the rows share a field pair
-    // exactly when the column is at its widest.
-    private static void CheckOptionsWidth(List<string> failures)
+    // The Shape and Fixed nails sub-tabs are laid out alike: the stage, then a rail of RailWidth px beside it from a page of
+    // 960 px, or under it on a narrower page.
+    private static void CheckWorkbench(List<string> failures)
     {
-        Expect(failures, SupportsPage.OptionsWidth == 440, "the options column is 440 px wide at most (App.xaml SupportOptionsWidth)");
-        Expect(failures, SupportsPage.SideBySideAt(440), "two fields share a row at 440 px");
-        Expect(failures, !SupportsPage.SideBySideAt(439.5), "two fields are stacked below 440 px");
+        Expect(failures, SupportsPage.RailWidth == 340, "the rail of the editor must be 340 px wide");
+        Expect(failures, SupportsPage.RailBesideStageAt(960), "the rail must stand beside the stage on a page of 960 px");
+        Expect(failures, !SupportsPage.RailBesideStageAt(959.5), "the rail must go under the stage on a page narrower than 960 px");
     }
 
-    // The preview fits the outline in the 96 px preview box, centred. An outline with fewer than 3 points has no preview.
-    private static void CheckPreview(List<string> failures)
+    // The stage of Shape names the width and the height of the support it draws, in mm, with one decimal.
+    private static void CheckShapeReadout(List<string> failures)
     {
-        Expect(failures, SupportsPage.PreviewPoints(null) is null, "the preview of a support without outline must be null");
-        Expect(failures, SupportsPage.PreviewPoints(new double[] { 0, 0, 10, 10 }) is null,
-            "the preview of an outline with fewer than 3 points must be null");
-        Microsoft.UI.Xaml.Media.PointCollection? rectangle = SupportsPage.PreviewPoints(new double[] { -100, -50, 100, -50, 100, 50, -100, 50 });
-        Expect(failures, rectangle is not null && rectangle.Count == 4, "a 200 x 100 mm rectangle must give 4 preview points");
-        if (rectangle is null || rectangle.Count != 4)
-            return;
-        Expect(failures, Near(rectangle.Min(p => p.X), 0) && Near(rectangle.Max(p => p.X), 96),
-            "the preview of a 200 x 100 mm rectangle must span x 0 to 96 px");
-        Expect(failures, Near(rectangle.Min(p => p.Y), 24) && Near(rectangle.Max(p => p.Y), 72),
-            "the preview of a 200 x 100 mm rectangle must span y 24 to 72 px");
+        Expect(failures, JobStage.SupportSizeText((200, 150)) == "Support 200.0 \u00d7 150.0 mm",
+            "the stage must name a 200 by 150 mm support as Support 200.0 \u00d7 150.0 mm");
+        Expect(failures, JobStage.SupportSizeText((12.34, 500)) == "Support 12.3 \u00d7 500.0 mm",
+            "the stage must round the size of the support to one decimal");
+    }
+
+    // A number field of the rail has its frame (the outline of a refused value) outside the field: the margin of the frame takes
+    // back the thickness of its border on each side, so the field lines up with the name box and the other fields of the rail.
+    private static void CheckFieldFrameAlignment(List<string> failures)
+    {
+        var frame = new Border { Style = (Style)Application.Current.Resources["RailFieldFrame"] };
+        Thickness border = frame.BorderThickness;
+        Thickness margin = frame.Margin;
+        Expect(failures, border.Left > 0, "the frame of a rail field must have a border");
+        Expect(failures, margin.Left == -border.Left && margin.Top == -border.Top && margin.Right == -border.Right
+                         && margin.Bottom == -border.Bottom,
+            "the frame of a rail field must lie outside the field, so that the field lines up with the fields that have no frame");
+    }
+
+    // The blocks of Fixed nails open one at a time: opening a block closes the others, and OpenFirst opens the first block alone.
+    private static void CheckAccordion(List<string> failures)
+    {
+        var first = new Expander();
+        var second = new Expander();
+        var third = new Expander();
+        var blocks = new Accordion(first, second, third);
+        blocks.OpenFirst();
+        Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "only the first block must be open at first");
+        second.IsExpanded = true;
+        Expect(failures, !first.IsExpanded && second.IsExpanded && !third.IsExpanded, "opening a block must close the others");
+        blocks.OpenFirst();
+        Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "OpenFirst must open the first block alone");
+    }
+
+    // OK stores what changed in a set since it was shown: nothing, its name or its position alone (its nails stay), or its nails too
+    // when its shape, its sizes, its fill or its options changed.
+    private static void CheckFixedSetChange(List<string> failures)
+    {
+        var loaded = new FixedSetDraft(4, 1, "Ring", new ShapeSpec("Circle", 200, 200, new ShapeDetails()), 0, 0, "outline", 5, 500, 1, 1);
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded) == FixedSetChange.None, "an untouched set must have nothing to store");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Name = "Halo" }) == FixedSetChange.NameOrPosition,
+            "a new name alone must keep the nails");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { OffsetXmm = 12, OffsetYmm = -3 }) == FixedSetChange.NameOrPosition,
+            "a new position alone must keep the nails");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Shape = new ShapeSpec("Circle", 150, 150, new ShapeDetails()) })
+                         == FixedSetChange.Nails, "a new size must compute the nails again");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Fill = "grid" }) == FixedSetChange.Nails,
+            "a new fill must compute the nails again");
+        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { MinDistanceMm = 2 }) == FixedSetChange.Nails,
+            "a new option must compute the nails again");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;
+
+    // The stage lets the pointer move and resize the nailing area of an editable set only. A shape with one size keeps its ratio,
+    // a shape with a width and a height takes each edge on its own.
+    private static void CheckAreaHandles(List<string> failures)
+    {
+        Expect(failures, SupportsPage.AreaHandlesOf(false, "Rectangle") == NailingAreaHandles.None,
+            "the nailing area of a set that is not editable must take no pointer edit");
+        Expect(failures, SupportsPage.AreaHandlesOf(true, "Circle") == NailingAreaHandles.KeepRatio,
+            "a circular nailing area must keep its ratio when its handles resize it");
+        Expect(failures, SupportsPage.AreaHandlesOf(true, "Rectangle") == NailingAreaHandles.Free,
+            "a rectangular nailing area must take its width and its height from its handles on their own");
+    }
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

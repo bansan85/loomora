@@ -139,23 +139,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
         }
     }
 
-    // Places the height beside the width (sideBySide), or under it, and each label beside its field or above it. A hidden field
-    // takes no room, so the gap above the height shows only while the height does. Set by the page that hosts the panel.
-    public void SetSizesSideBySide(bool sideBySide)
-    {
-        Grid.SetRow(HeightRow, sideBySide ? 0 : 1);
-        Grid.SetColumn(HeightRow, sideBySide ? 1 : 0);
-        SizePanel.ColumnSpacing = sideBySide ? 16 : 0;
-        HeightRow.Margin = sideBySide ? new Thickness(0) : new Thickness(0, 16, 0, 0);
-        foreach (Grid row in FieldRows())
-            FieldPairs.Place(row, sideBySide);
-    }
-
-    // The rows of the fields, each a label and its field. Every row is placed, shown or not, so a row shown later is laid out.
-    private Grid[] FieldRows() =>
-        new[] { ShapeRow, WidthRow, HeightRow, DiameterRow, SideRow, SidesRow, PointsRow, InnerRow, PetalsRow, PetalWidthRow,
-                CrescentRow, OffsetRow, CornerRow, ExponentRow };
-
     // Loads a spec into the fields, with their defaults for the details the spec does not give.
     public void SetSpec(ShapeSpec spec)
     {

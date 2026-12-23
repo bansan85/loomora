@@ -14,29 +14,24 @@
             <Setter Property="StrokeThickness" Value="1.25" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <!-- The label of a field: beside the field, or above it in a narrow column (FieldPairs.Place). -->
+        <!-- The label of a field, above the field. -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
     </UserControl.Resources>
 
     <!-- The shape fields of a support, copied from the 2D editor of the supports page. Only the fields of the chosen
-         shape show. Each field is a row: its label, then the field. -->
+         shape show. Each field is a row: its label above the field, which takes the width of the panel. -->
     <StackPanel Spacing="16">
         <Grid x:Name="ShapeRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock x:Name="ShapeLabel" Text="Shape" Style="{StaticResource FieldLabel}" />
             <!-- Each item holds its English shape name in Tag (the name the code and the tests use), and the name as its accessible name. -->
-            <ComboBox x:Name="ShapeBox" Grid.Row="1" SelectedIndex="0" MinWidth="240"
-                      HorizontalAlignment="Left" SelectionChanged="Shape_SelectionChanged"
+            <ComboBox x:Name="ShapeBox" Grid.Row="1" SelectedIndex="0"
+                      HorizontalAlignment="Stretch" SelectionChanged="Shape_SelectionChanged"
                       AutomationProperties.AutomationId="shape.shape-combo">
                 <ComboBoxItem Tag="Circle" AutomationProperties.Name="Circle">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -111,8 +106,8 @@
                    Text="Coordinates come from a CSV file (x, y in mm)." TextWrapping="Wrap"
                    AutomationProperties.AutomationId="shape.free-shape-hint-text" />
 
-        <!-- The size fields: the width and the height, beside each other in two halves or one under the other (SetSizesSideBySide).
-             The diameter or the side takes both columns. -->
+        <!-- The size fields: the width and the height share the row, each in one half. The diameter or the side takes both
+             columns. -->
         <Grid x:Name="SizePanel" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -123,70 +118,54 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid x:Name="WidthRow" RowSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="Width (mm)" Style="{StaticResource FieldLabel}" />
-                <Border x:Name="WidthFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <Border x:Name="WidthFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                     <NumberBox x:Name="WidthBox" Value="200"
-                               SpinButtonPlacementMode="Compact" Width="200"
+                               SpinButtonPlacementMode="Compact"
                                ValueChanged="Size_ValueChanged" AutomationProperties.Name="Width (mm)"
                                AutomationProperties.AutomationId="shape.width-number" />
                 </Border>
             </Grid>
             <Grid x:Name="HeightRow" Grid.Column="1" RowSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="Height (mm)" Style="{StaticResource FieldLabel}" />
-                <Border x:Name="HeightFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <Border x:Name="HeightFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                     <NumberBox x:Name="HeightBox" Value="200"
-                               SpinButtonPlacementMode="Compact" Width="200"
+                               SpinButtonPlacementMode="Compact"
                                ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)"
                                AutomationProperties.AutomationId="shape.height-number" />
                 </Border>
             </Grid>
             <!-- The one size of a single-size shape: the width and the height are both this value. -->
             <Grid x:Name="DiameterRow" Grid.ColumnSpan="2" RowSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="Diameter (mm)" Style="{StaticResource FieldLabel}" />
-                <Border x:Name="DiameterFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <Border x:Name="DiameterFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                     <NumberBox x:Name="DiameterBox" Value="200"
-                               SpinButtonPlacementMode="Compact" Width="200"
+                               SpinButtonPlacementMode="Compact"
                                ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Diameter (mm)"
                                AutomationProperties.AutomationId="shape.diameter-number" />
                 </Border>
             </Grid>
             <Grid x:Name="SideRow" Grid.ColumnSpan="2" RowSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="Side (mm)" Style="{StaticResource FieldLabel}" />
-                <Border x:Name="SideFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <Border x:Name="SideFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                     <NumberBox x:Name="SideBox" Value="200"
-                               SpinButtonPlacementMode="Compact" Width="200"
+                               SpinButtonPlacementMode="Compact"
                                ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Side (mm)"
                                AutomationProperties.AutomationId="shape.side-number" />
                 </Border>
@@ -194,163 +173,131 @@
         </Grid>
 
         <Grid x:Name="SidesRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Sides (3 to 50)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="SidesFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="SidesFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="SidesBox" Value="5"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Sides"
                            AutomationProperties.AutomationId="shape.sides-number" />
             </Border>
         </Grid>
         <Grid x:Name="PointsRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Points (4 to 50)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="PointsFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="PointsFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="PointsBox" Value="5"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Points"
                            AutomationProperties.AutomationId="shape.points-number" />
             </Border>
         </Grid>
         <Grid x:Name="InnerRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Inner radius (%)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="InnerFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="InnerFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="InnerBox" Value="50"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner radius (%)"
                            AutomationProperties.AutomationId="shape.inner-number" />
             </Border>
         </Grid>
         <Grid x:Name="PetalsRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Petals (3 to 20)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="PetalsFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="PetalsFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="PetalsBox" Value="3"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals"
                            AutomationProperties.AutomationId="shape.petals-number" />
             </Border>
         </Grid>
         <Grid x:Name="PetalWidthRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Petal width (%)" Style="{StaticResource FieldLabel}" />
-            <StackPanel x:Name="PetalWidthInput" Grid.Row="1" Orientation="Horizontal" Spacing="8">
-                <Border x:Name="PetalWidthFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Grid x:Name="PetalWidthInput" Grid.Row="1" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="PetalWidthFrame" Style="{StaticResource RailFieldFrame}">
                     <NumberBox x:Name="PetalWidthBox" Value="NaN"
-                               SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                               SpinButtonPlacementMode="Compact"
                                ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petal width (%)"
                                AutomationProperties.HelpText="Empty: the petals keep their default shape, with no set width."
                                AutomationProperties.AutomationId="shape.petal-width-number" />
                 </Border>
-                <Button x:Name="ClearPetalWidthButton" Click="ClearPetalWidth_Click" VerticalAlignment="Center"
+                <Button x:Name="ClearPetalWidthButton" Grid.Column="1" Click="ClearPetalWidth_Click" VerticalAlignment="Center"
                         ToolTipService.ToolTip="Clear the petal width: the petals keep their default shape"
                         AutomationProperties.Name="Clear petal width"
                         AutomationProperties.AutomationId="shape.petal-width-clear-button">
                     <SymbolIcon Symbol="Cancel" />
                 </Button>
-            </StackPanel>
+            </Grid>
         </Grid>
         <Grid x:Name="CrescentRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Circle radius (%)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="CrescentFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="CrescentFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="CrescentBox" Value="80"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Circle radius (%)"
                            AutomationProperties.AutomationId="shape.crescent-number" />
             </Border>
         </Grid>
         <Grid x:Name="OffsetRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Circle offset (%)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="OffsetFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="OffsetFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="OffsetBox" Value="50"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Circle offset (%)"
                            AutomationProperties.AutomationId="shape.offset-number" />
             </Border>
         </Grid>
         <Grid x:Name="CornerRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Corner radius (%)" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="CornerFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="CornerFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="CornerBox" Value="0"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Corner radius (%)"
                            AutomationProperties.AutomationId="shape.corner-number" />
             </Border>
         </Grid>
         <Grid x:Name="ExponentRow" RowSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="Exponent m" Style="{StaticResource FieldLabel}" />
-            <Border x:Name="ExponentFrame" Grid.Row="1" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+            <Border x:Name="ExponentFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="ExponentBox" Value="1" SmallChange="0.1"
-                           SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact"
                            ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m"
                            AutomationProperties.AutomationId="shape.exponent-number" />
             </Border>
