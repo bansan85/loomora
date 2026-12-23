@@ -54,11 +54,13 @@ def file_id(item_id):
     return MAX_ID_FILE if item_id == MAX_ID else item_id
 
 
-# The steps that open the matrix project and read its title.
+# The steps that open the matrix project and read its title. The matrix holds two warnings, so the report popup opens and is
+# closed here: an open popup refuses the next dialog, a dependents question of a later save.
 def open_matrix():
     return [{"pick": MATRIX},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
-            {"expect": "project.title-box", "value": "Living room", "timeout_ms": OPEN_MS}]
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": OPEN_MS},
+            {"invoke": "project.close-report-button", "timeout_ms": OPEN_MS}]
 
 
 def save_and_restart():
