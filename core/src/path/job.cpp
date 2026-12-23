@@ -60,7 +60,13 @@ namespace {
 
 namespace json = format::json;
 
-const std::size_t kChunkPairs = 4096; // unordered nail pairs per build_step call (research D6)
+const std::size_t kChunkPairs = 4096; // unordered nail pairs per prepare block (research D6)
+// The nails loaded per build_step call: the largest count whose unordered pairs fit in kChunkPairs (the table loads
+// nails, not pairs).
+constexpr std::size_t nails_for_pairs(std::size_t pairs, std::size_t n = 1) {
+    return (n + 1) * n / 2 <= pairs ? nails_for_pairs(pairs, n + 1) : n;
+}
+const std::size_t kChunkNails = nails_for_pairs(kChunkPairs);
 const double kMinBlur = 0.01;         // below this blur is off (loomora_image.h)
 
 // The levels from the highest pixel density to the lowest (research D2, D9).
@@ -1835,7 +1841,7 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
         // is complete. After each chunk cb is called with 0 lines drawn, so that a stop is seen within one chunk
         // (FR-007); a non-zero return stops the job with the same transition as the run.
         if (!s.table->complete()) {
-            s.table->build_step(kChunkPairs);
+            s.table->build_step(kChunkNails);
             if (cb != nullptr && cb(user, 0, s.line_count) != 0) {
                 s.phase = kJobStopped;
                 s.stop_reason = 5;
