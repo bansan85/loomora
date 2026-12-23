@@ -250,8 +250,8 @@ const std::size_t kRefusedCountMaxNails = 5000;
 
 // The unordered nail pairs of one build step of the admissibility table, between two calls of the progress callback.
 const std::size_t kPairsPerStep = 200000;
-// The nails loaded by one build step (build_step counts nails): the largest count whose unordered pairs fit in
-// kPairsPerStep.
+// The nails loaded by one build step (build_step counts nails): the largest count whose unordered
+// pairs fit in kPairsPerStep.
 constexpr std::size_t nails_per_step(std::size_t pairs, std::size_t n = 1) {
     return (n + 1) * n / 2 <= pairs ? nails_per_step(pairs, n + 1) : n;
 }

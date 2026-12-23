@@ -1625,11 +1625,13 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         // The canvas at the level used (research D2, D9) and its mask: the frame, within the nail outline.
         const std::int64_t width_um = mm_to_um(frame->frame.width_mm);
         const std::int64_t height_um = mm_to_um(frame->frame.height_mm);
-        // The nails the run is sized for: the layout nails, or the most an anchored String places, which is its cap
-        // or the bound of the frame at the minimum distance, whichever is smaller (Job::placeable_nails).
+        // The nails the run is sized for: the layout nails, or the most an anchored String places,
+        // which is its cap or the bound of the frame at the minimum distance, whichever is smaller
+        // (Job::placeable_nails).
         std::size_t nail_budget = nails_table.size();
         if (rules != nullptr) {
-            const std::uint64_t max_nails = static_cast<std::uint64_t>(number_of(*rules, "max_nails", 0.0));
+            const std::uint64_t max_nails =
+                static_cast<std::uint64_t>(number_of(*rules, "max_nails", 0.0));
             nail_budget = static_cast<std::size_t>(
                 placeable_nails(max_nails, width_um, height_um, min_distance_mm));
         }
@@ -2278,13 +2280,15 @@ bool Job::choose_level(Resolution requested, std::int64_t width_um, std::int64_t
     return false;
 }
 
-std::uint64_t Job::placeable_nails(std::uint64_t max_nails, std::int64_t width_um, std::int64_t height_um,
-                                   double min_distance_mm) {
-    const double d = static_cast<double>(std::max<std::int64_t>(1, placement::round_to_um(min_distance_mm)));
+std::uint64_t Job::placeable_nails(std::uint64_t max_nails, std::int64_t width_um,
+                                   std::int64_t height_um, double min_distance_mm) {
+    const double d =
+        static_cast<double>(std::max<std::int64_t>(1, placement::round_to_um(min_distance_mm)));
     const double w = static_cast<double>(width_um);
     const double h = static_cast<double>(height_um);
     const double bound = 2.0 * w * h / (std::sqrt(3.0) * d * d) + (w + h) / d + 1.0;
-    // The sum is rounded in floating point: the count is an integer, so rounding up keeps it an upper bound.
+    // The sum is rounded in floating point: the count is an integer, so rounding up keeps it an
+    // upper bound.
     return std::min(max_nails, static_cast<std::uint64_t>(std::ceil(bound)));
 }
 
