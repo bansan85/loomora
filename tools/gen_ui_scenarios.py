@@ -2692,7 +2692,8 @@ COVERAGE_SCENARIOS = (
             "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
             "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
-            "waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel)",
+            "waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel). "
+            "expect_absent waits its whole timeout before it passes, so the step takes 10 s and the expect of the set name waits for the run",
             "expect_file same-bytes: Generate changes the project in memory only",
         ],
         [NAILS_PATH],
@@ -2706,7 +2707,7 @@ COVERAGE_SCENARIOS = (
             {"set": "supports.fixed-fill-combo", "value": "Outline"},
             {"set": "supports.fixed-count-number", "value": 12},
             {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
-            {"expect_absent": "supports.fixed-generate-button", "timeout_ms": 60000},
+            {"expect_absent": "supports.fixed-generate-button", "timeout_ms": 10000},
             {"expect": "supports.fixed-set-name-box", "value": "Square fresh", "timeout_ms": 60000},
             {"expect_disabled": "supports.fixed-area-combo"},
             {"expect_live": "supports.fixed-report-text", "setting": "polite"},
