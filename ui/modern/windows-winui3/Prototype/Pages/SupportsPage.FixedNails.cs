@@ -361,9 +361,10 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(FixedGenerateButton, problem ?? string.Empty);
         FixedGenerateReason.Text = problem ?? string.Empty;
         FixedOkButton.IsEnabled = !_working;
-        // + starts a new set from a stored one or from no set (a new set is already open otherwise), and - deletes the stored set
-        // shown. With no set shown, + is the main action of the rail, in the accent colour in place of OK.
-        FixedSetBox.IsEnabled = !_working;
+        // The dropdown is enabled while it lists a set: a stored one, or the new set being made. + starts a new set from a stored one or
+        // from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the main
+        // action of the rail, in the accent colour in place of OK.
+        FixedSetBox.IsEnabled = FixedSetBox.Items.Count > 0 && !_working;
         FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
         SetAccent(FixedAddSetButton, !_setOpen);
