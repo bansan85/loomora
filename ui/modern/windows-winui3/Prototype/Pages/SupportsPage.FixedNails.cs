@@ -85,6 +85,7 @@ public sealed partial class SupportsPage
     // number of nails, and the stage of the tab.
     private void InitFixedNails()
     {
+        FixedAreaShape.SetIdPrefix("supports.fixed-area-");
         foreach (string token in NailingAreaKeys)
             FixedAreaBox.Items.Add(ShapeEntryOf(token));
         foreach (string fill in FixedFills)
