@@ -55,9 +55,8 @@ public sealed partial class SupportsPage
     private const double DefaultMinDistanceMm = 1;
     private const double ThumbnailSize = 40;
     private const double ThumbnailMargin = 2;
-    // The line of a nailing area thumbnail (px), and the alpha of the tint of the nailing area colour that fills it.
+    // The line of a nailing area thumbnail (px).
     private const double ThumbnailStroke = 1.5;
-    private const byte ThumbnailTintAlpha = 0x33;
     private const double FillIconSize = 36;
 
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
@@ -736,19 +735,17 @@ public sealed partial class SupportsPage
     }
 
     // An outline in a square of ThumbnailSize pixels, with its proportions and centred, drawn as the stage draws a nailing area:
-    // dashed, in the nailing area colour, on a light tint of it. An outline of fewer than three points is empty.
+    // the outline only, dashed, in the nailing area colour. An outline of fewer than three points is empty.
     private static UIElement OutlineThumbnail(IReadOnlyList<(double X, double Y)> points)
     {
         var canvas = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
         if (points.Count < 3)
             return canvas;
-        Windows.UI.Color colour = DrawingStyle.NailingAreaColor;
         var polygon = new Polygon
         {
-            Stroke = DrawingStyle.Brush(colour),
+            Stroke = DrawingStyle.Brush(DrawingStyle.NailingAreaColor),
             StrokeThickness = ThumbnailStroke,
             StrokeDashArray = DrawingStyle.NailingAreaDashes(),
-            Fill = DrawingStyle.Brush(Windows.UI.Color.FromArgb(ThumbnailTintAlpha, colour.R, colour.G, colour.B)),
         };
         foreach (Point point in ShapeThumbnails.FitPoints(points, ThumbnailSize, ThumbnailMargin))
             polygon.Points.Add(point);

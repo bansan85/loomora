@@ -109,8 +109,8 @@ internal static class SupportsPageSelfTest
             "CSV coordinates must be the last shape of the Nailing area dropdown, where it is disabled");
     }
 
-    // The thumbnails of the Nailing area dropdown draw the nailing area as the stage does: dashed, in the one nailing area colour of
-    // the app (DrawingStyle.NailingAreaColor), which the nails of the fill icons take too.
+    // The thumbnails of the Nailing area dropdown draw the nailing area as the stage does: its outline only, dashed, in the one
+    // nailing area colour of the app (DrawingStyle.NailingAreaColor), which the nails of the fill icons take too.
     private static void CheckNailingAreaThumbnails(List<string> failures)
     {
         foreach (string token in SupportsPage.NailingAreaKeys.Where(token => token != "free"))
@@ -124,6 +124,7 @@ internal static class SupportsPageSelfTest
             Expect(failures, outline.Stroke is Microsoft.UI.Xaml.Media.SolidColorBrush stroke && SameArgb(stroke.Color, DrawingStyle.NailingAreaColor),
                 "the outline of the " + token + " thumbnail must take the nailing area colour");
             Expect(failures, outline.StrokeDashArray.Count > 0, "the outline of the " + token + " thumbnail must be dashed");
+            Expect(failures, outline.Fill == null, "the " + token + " thumbnail must draw the outline only, with no fill");
         }
     }
 
