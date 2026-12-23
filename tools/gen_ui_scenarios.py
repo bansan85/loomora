@@ -1343,7 +1343,7 @@ def path_compute(spec):
     return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
-                        ("strings", OrderedDict([("1", string_record(spec.string_name, 1, 1, 1))])),
+                        ("strings", OrderedDict([("1", with_compute(string_record(spec.string_name, 1, 1, 1)))])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
                             [("type", BASIC_IMAGE_TYPE)]))]))]))])
 
