@@ -1937,7 +1937,8 @@ NAILS_SCENARIOS = (
             "FR-003: the sub-tabs are supports.tab-shape and supports.tab-fixed-nails, in this order, and Shape holds the name box "
             "(supports.name-box)",
             "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and Rename "
-            "and Delete stay available",
+            "and - (supports.fixed-remove-set-button) stay available",
+            "the fixed nail sets are in the dropdown supports.fixed-set-combo, which opens on the first set of the support",
             "the stage supports.stage is the one stage of the editor. On Shape it is named after the size of the support and draws "
             "no nailing area (supports.nailing-area) and no nails (supports.nails): JobStage collapses both while it has none. On "
             "Fixed nails it draws the nailing area and the 4 nails of Nailing area 1",
@@ -1952,14 +1953,14 @@ NAILS_SCENARIOS = (
             {"expect_absent": "supports.nailing-area", "timeout_ms": 1000},
             {"expect_absent": "supports.nails", "timeout_ms": 1000},
             {"go": "supports.tab-fixed-nails"},
-            {"expect_enabled": "supports.fixed-set-list"},
-            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_RECT},
+            {"expect": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT, "timeout_ms": 10000},
+            {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
             {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_RECT},
             {"expect": "supports.nailing-area", "timeout_ms": 10000},
             {"expect": "supports.nails", "timeout_ms": 10000},
             {"expect_disabled": "supports.fixed-area-combo"},
             {"expect_enabled": "supports.fixed-rename-button"},
-            {"expect_enabled": "supports.fixed-delete-button"},
+            {"expect_enabled": "supports.fixed-remove-set-button"},
             {"go": "supports.tab-shape"},
             {"expect_absent": "supports.nails", "timeout_ms": 2000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
@@ -2825,6 +2826,8 @@ COVERAGE_SCENARIOS = (
             "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so Generate is "
             "disabled for a new set named Circle fresh (the reason is not read: its text is not in contracts/ui.md)",
             "FR-008: the generated set is read only (supports.fixed-area-combo is disabled) and keeps its name",
+            "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has "
+            "no set, so its Fixed nails opens on a new set, which the dropdown names New fixed nail set",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
             "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
             "waits until supports.fixed-generate-button leaves the tree, which the new set panel does once the set is stored (FixedNewPanel). "
@@ -2834,7 +2837,8 @@ COVERAGE_SCENARIOS = (
         [NAILS_PATH],
         open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
             {"go": "supports.tab-fixed-nails"},
-            {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+            {"invoke": "supports.fixed-add-set-button", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set"},
             {"set": "supports.fixed-set-name-box", "value": "Square fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
             {"expect": "supports.fixed-area-combo", "value": "Circle"},
@@ -2849,7 +2853,7 @@ COVERAGE_SCENARIOS = (
             {"invoke": "supports.back-to-the-supports-button"},
         ] + edit_support(2) + [
             {"go": "supports.tab-fixed-nails"},
-            {"set": "supports.fixed-set-list", "value": "New fixed nail set"},
+            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
             {"set": "supports.fixed-set-name-box", "value": "Circle fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
             {"expect_disabled": "supports.fixed-generate-button"},
@@ -2859,13 +2863,14 @@ COVERAGE_SCENARIOS = (
     ),
     (
         "support-fixed-nails-rename-delete",
-        "FR-008 and FR-043 of spec 014: a fixed nail set is renamed from its name box and Rename. Delete asks through the dependents "
-        "dialog: Cancel keeps the set, and Remove all removes it with the String that uses it. Nothing is saved.",
+        "FR-008 and FR-043 of spec 014: a fixed nail set is renamed from its name box and Rename. The - button beside the dropdown "
+        "of the sets deletes the chosen set through the dependents dialog: Cancel keeps the set, and Remove all removes it with the "
+        "String that uses it. Nothing is saved.",
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-008: Rename (supports.fixed-rename-button) stores the name typed in supports.fixed-set-name-box, and the set is then "
             "selected under its new name",
-            "FR-044: Nailing area 2 is used by the String Portrait circle, so Delete (supports.fixed-delete-button) lists it in "
+            "FR-044: Nailing area 2 is used by the String Portrait circle, so - (supports.fixed-remove-set-button) lists it in "
             "dependents.results-list, and Cancel (dependents.cancel-button) keeps the set",
             "Remove all (dependents.confirm-button) removes the set and the String in memory only",
             "expect_file same-bytes: the removal is not saved",
@@ -2873,17 +2878,17 @@ COVERAGE_SCENARIOS = (
         [NAILS_PATH],
         open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
             {"go": "supports.tab-fixed-nails"},
-            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_RECT},
+            {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
             {"set": "supports.fixed-set-name-box", "value": "Rectangle nails"},
             {"invoke": "supports.fixed-rename-button", "timeout_ms": 10000},
-            {"set": "supports.fixed-set-list", "value": "Rectangle nails", "timeout_ms": 10000},
+            {"set": "supports.fixed-set-combo", "value": "Rectangle nails", "timeout_ms": 10000},
             {"expect": "supports.fixed-set-name-box", "value": "Rectangle nails", "timeout_ms": 10000},
-            {"set": "supports.fixed-set-list", "value": NAILS_NAILING_AREA_CIRCLE},
-            {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+            {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
+            {"invoke": "supports.fixed-remove-set-button", "timeout_ms": 10000},
             {"expect": "dependents.results-list", "contains": "\"Portrait circle\"", "timeout_ms": 10000},
             {"invoke": "dependents.cancel-button"},
             {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_CIRCLE, "timeout_ms": 10000},
-            {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+            {"invoke": "supports.fixed-remove-set-button", "timeout_ms": 10000},
             {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],

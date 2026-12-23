@@ -264,7 +264,9 @@ The fixed nail sets of the support, with the controls that create and generate o
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ListView | `supports.fixed-set-list` | List | Fixed nail sets of the support, then New fixed nail set |
+| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Fixed nails opens on the first set, or on a new set when the support has none |
+| Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown |
+| Button "−" | `supports.fixed-remove-set-button` | Button | Delete fixed nail set: deletes the chosen stored set through the dependents dialog, then shows the first set left |
 | TextBox | `supports.fixed-set-name-box` | Edit | Fixed nail set name (unique in the project) |
 | ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area: the eleven shapes, CSV coordinates disabled with its reason |
 | NumberBox | `supports.fixed-area-diameter-number`, `supports.fixed-area-side-number`, `supports.fixed-area-width-number`, `supports.fixed-area-height-number`, `supports.fixed-area-corner-number`, `supports.fixed-area-sides-number`, `supports.fixed-area-points-number`, `supports.fixed-area-inner-number`, `supports.fixed-area-petals-number`, `supports.fixed-area-petal-width-number`, `supports.fixed-area-crescent-number`, `supports.fixed-area-offset-number`, `supports.fixed-area-exponent-number` | Spinner/Edit | The sizes and details of the nailing area, the fields of the shape panel of the Shape sub-tab with the prefix `supports.fixed-area-` |
@@ -272,7 +274,7 @@ The fixed nail sets of the support, with the controls that create and generate o
 | ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Grid (grid spacing shown for Grid) |
 | NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres, Minimum distance in millimetres |
 | Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
-| Buttons | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Button | Rename, Delete (Delete runs the dependents dialog) |
+| Button | `supports.fixed-rename-button` | Button | Rename |
 | TextBlock | `supports.fixed-used-by-text` | Text | The Strings that use the stored set |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, under the actions of the rail |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |

@@ -1,10 +1,10 @@
 {
   "name": "support-fixed-nails-rename-delete",
-  "description": "FR-008 and FR-043 of spec 014: a fixed nail set is renamed from its name box and Rename. Delete asks through the dependents dialog: Cancel keeps the set, and Remove all removes it with the String that uses it. Nothing is saved.",
+  "description": "FR-008 and FR-043 of spec 014: a fixed nail set is renamed from its name box and Rename. The - button beside the dropdown of the sets deletes the chosen set through the dependents dialog: Cancel keeps the set, and Remove all removes it with the String that uses it. Nothing is saved.",
   "assumptions": [
     "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
     "FR-008: Rename (supports.fixed-rename-button) stores the name typed in supports.fixed-set-name-box, and the set is then selected under its new name",
-    "FR-044: Nailing area 2 is used by the String Portrait circle, so Delete (supports.fixed-delete-button) lists it in dependents.results-list, and Cancel (dependents.cancel-button) keeps the set",
+    "FR-044: Nailing area 2 is used by the String Portrait circle, so - (supports.fixed-remove-set-button) lists it in dependents.results-list, and Cancel (dependents.cancel-button) keeps the set",
     "Remove all (dependents.confirm-button) removes the set and the String in memory only",
     "expect_file same-bytes: the removal is not saved"
   ],
@@ -19,17 +19,17 @@
     {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
     {"invoke": "supports.edit-menu-item"},
     {"go": "supports.tab-fixed-nails"},
-    {"set": "supports.fixed-set-list", "value": "Nailing area 1"},
+    {"set": "supports.fixed-set-combo", "value": "Nailing area 1"},
     {"set": "supports.fixed-set-name-box", "value": "Rectangle nails"},
     {"invoke": "supports.fixed-rename-button", "timeout_ms": 10000},
-    {"set": "supports.fixed-set-list", "value": "Rectangle nails", "timeout_ms": 10000},
+    {"set": "supports.fixed-set-combo", "value": "Rectangle nails", "timeout_ms": 10000},
     {"expect": "supports.fixed-set-name-box", "value": "Rectangle nails", "timeout_ms": 10000},
-    {"set": "supports.fixed-set-list", "value": "Nailing area 2"},
-    {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+    {"set": "supports.fixed-set-combo", "value": "Nailing area 2"},
+    {"invoke": "supports.fixed-remove-set-button", "timeout_ms": 10000},
     {"expect": "dependents.results-list", "contains": "\"Portrait circle\"", "timeout_ms": 10000},
     {"invoke": "dependents.cancel-button"},
     {"expect": "supports.fixed-set-name-box", "value": "Nailing area 2", "timeout_ms": 10000},
-    {"invoke": "supports.fixed-delete-button", "timeout_ms": 10000},
+    {"invoke": "supports.fixed-remove-set-button", "timeout_ms": 10000},
     {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]

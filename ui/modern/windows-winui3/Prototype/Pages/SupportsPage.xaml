@@ -475,8 +475,8 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support. A stored set is read
-                             only, with its note and Rename and Delete. -->
+                        <!-- Fixed nails (spec 014, contracts/ui.md section 2): the fixed nail sets of the support, in a dropdown with + and -.
+                             A stored set is read only, with its note and Rename. -->
                         <!-- The rail starts at the same distance under the sub-tabs as the rail of Shape: its first control is the first
                              child of the rail, as there. -->
                         <Grid x:Name="FixedHost" Grid.Row="1" Visibility="Collapsed"
@@ -486,19 +486,29 @@
                                 <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
                                     <TextBlock Text="A fixed nail set stays on the support, and the Strings on this support can use it. Choose a nailing area and a fill, then Generate."
                                                Style="{StaticResource Lead}" />
-                                    <!-- The fixed nail sets of the support, then New fixed nail set. -->
-                                    <ListView x:Name="FixedSetList" SelectionMode="Single" MaxHeight="240"
-                                              SelectionChanged="FixedSetList_SelectionChanged"
-                                              ContainerContentChanging="FixedSetList_ContainerContentChanging"
-                                              AutomationProperties.Name="Fixed nail sets"
-                                              AutomationProperties.HelpText="Select a fixed nail set to read it, or New fixed nail set to make one."
-                                              AutomationProperties.AutomationId="supports.fixed-set-list">
-                                        <ListView.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                                            </DataTemplate>
-                                        </ListView.ItemTemplate>
-                                    </ListView>
+                                    <!-- The fixed nail sets of the support in a dropdown, with New fixed nail set while a new set is made. +
+                                         starts a new set, - deletes the chosen stored set. -->
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="FixedSetBox" Header="Fixed nail set" HorizontalAlignment="Stretch"
+                                                  SelectionChanged="FixedSetBox_SelectionChanged"
+                                                  AutomationProperties.Name="Fixed nail set"
+                                                  AutomationProperties.HelpText="Choose a fixed nail set of the support."
+                                                  AutomationProperties.AutomationId="supports.fixed-set-combo" />
+                                        <Button x:Name="FixedAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
+                                                Click="FixedAddSet_Click" ToolTipService.ToolTip="New fixed nail set"
+                                                AutomationProperties.Name="New fixed nail set"
+                                                AutomationProperties.AutomationId="supports.fixed-add-set-button" />
+                                        <Button x:Name="FixedRemoveSetButton" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
+                                                Click="FixedRemoveSet_Click" ToolTipService.ToolTip="Delete fixed nail set"
+                                                AutomationProperties.Name="Delete fixed nail set"
+                                                AutomationProperties.HelpText="Deletes the chosen fixed nail set. The dependents dialog lists the Strings and results it removes."
+                                                AutomationProperties.AutomationId="supports.fixed-remove-set-button" />
+                                    </Grid>
 
                                     <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
                                              HorizontalAlignment="Stretch" TextChanged="FixedNameBox_TextChanged"
@@ -569,28 +579,17 @@
                                                    AutomationProperties.AutomationId="supports.fixed-report-text" />
                                     </StackPanel>
 
-                                    <!-- A stored set: read only, with the Strings that use it. Rename and Delete act on the stored set. -->
+                                    <!-- A stored set: read only, with the Strings that use it. Rename acts on the stored set. -->
                                     <StackPanel x:Name="FixedStoredPanel" Spacing="12" Visibility="Collapsed">
                                         <TextBlock x:Name="FixedNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                    AutomationProperties.AutomationId="supports.fixed-set-note-text" />
-                                        <Grid ColumnSpacing="16">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Button x:Name="FixedRenameButton" Content="Rename" Click="FixedRename_Click"
-                                                    HorizontalAlignment="Stretch"
-                                                    AutomationProperties.Name="Rename"
-                                                    AutomationProperties.AutomationId="supports.fixed-rename-button" />
-                                            <Button x:Name="FixedDeleteButton" Grid.Column="1" Content="Delete" Click="FixedDelete_Click"
-                                                    HorizontalAlignment="Stretch"
-                                                    AutomationProperties.Name="Delete"
-                                                    AutomationProperties.HelpText="Deletes the fixed nail set. The dependents dialog lists the Strings and results it removes."
-                                                    AutomationProperties.AutomationId="supports.fixed-delete-button" />
-                                        </Grid>
+                                        <Button x:Name="FixedRenameButton" Content="Rename" Click="FixedRename_Click"
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="Rename"
+                                                AutomationProperties.AutomationId="supports.fixed-rename-button" />
                                     </StackPanel>
 
-                                    <!-- The reason of a refused value, a refused Generate, Rename or Delete, under the actions. -->
+                                    <!-- The reason of a refused value, a refused Generate, Rename or deletion, under the actions. -->
                                     <TextBlock x:Name="FixedRefusalText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                                AutomationProperties.LiveSetting="Assertive"
                                                AutomationProperties.AutomationId="supports.fixed-refusal-text" />

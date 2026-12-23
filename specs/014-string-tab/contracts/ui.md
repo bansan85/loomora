@@ -19,14 +19,14 @@ The first-run flow opens the String list after the first spool (`FirstRunFlow.Se
 | SelectorBar | `supports.subtabs` | Shape, then Fixed nails |
 | SelectorBarItem Shape | `supports.tab-shape` | Today's editor controls, unchanged ids, with the stage `supports.stage` in place of the preview `supports.support-preview-canvas`. Shape and Fixed nails share that one stage and its layout: the rail of fields beside it or under it on a narrow page. Shape draws the support alone, Fixed nails adds the nailing area and the nails of the chosen set |
 | SelectorBarItem Fixed nails | `supports.tab-fixed-nails` | Opening it on a new support saves the support first (spec FR-004) |
-| Fixed nail set list | `supports.fixed-set-list` | The layouts of the support, then New fixed nail set |
+| Fixed nail set dropdown, + and − | `supports.fixed-set-combo`, `supports.fixed-add-set-button`, `supports.fixed-remove-set-button` | The layouts of the support, then New fixed nail set while a new set is made. + starts a new set, − deletes the chosen set and runs the dependents dialog (section 5) |
 | Name | `supports.fixed-set-name-box` | Unique in the project |
 | Nailing area ComboBox | `supports.fixed-area-combo` | The eleven shapes, CSV disabled with its reason |
 | Size, details, offset fields | `supports.fixed-area-<field>` | As the Nailing area tab of spec 012 |
 | Fill ComboBox | `supports.fixed-fill-combo` | Outline, Grid |
 | Maximum number of nails, Nail diameter, Minimum distance | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | Ranges of data-model.md |
 | Generate | `supports.fixed-generate-button` | `loomora_placement_run`, then `loomora_editor_add_layout`. Disabled with the reason when `frames.<id>.blocked_by` is not empty (`loomora_jobs_nail_sources`) |
-| Rename, Delete | `supports.fixed-rename-button`, `supports.fixed-delete-button` | Delete runs the dependents dialog (section 5) |
+| Rename | `supports.fixed-rename-button` | Renames the stored set |
 
 A stored set is read only, with a note naming the Strings that use it.
 

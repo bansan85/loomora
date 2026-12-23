@@ -398,7 +398,7 @@ public sealed partial class SupportsPage : Page, IEditorTab
         _loadedSignature = Signature();
         RefreshShape();
         ShowTab(SupportTab.Shape);
-        ChooseFixedSet(null);
+        ChooseFixedSet(FirstFixedSetId());
         ShowEditor();
     }
 

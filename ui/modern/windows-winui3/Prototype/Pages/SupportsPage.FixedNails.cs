@@ -19,9 +19,6 @@ using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// A row of the fixed nail set list: the set (null for New fixed nail set), its accessible name and the text it shows.
-internal sealed record FixedSetRow(int? Id, string Name, string Text);
-
 public sealed partial class SupportsPage
 {
     // The fills of a fixed nail set, by their names in the core: the two fills of the nailing area.
@@ -44,6 +41,8 @@ public sealed partial class SupportsPage
     private const string CsvReason = "Reading a CSV file is not available in this version.";
     private const string StoredSetReason = "This set is stored, so it is read only.";
     private const string NewSetLabel = "New fixed nail set";
+    // The key of the New fixed nail set entry of the dropdown of the sets (a stored set has its identifier as its key).
+    private const string NewSetKey = "new";
     private const string NewSetName = "Fixed nail set";
     private const string NameMissing = "The name is missing.";
     private const string NumbersNeeded = "Type a number in every field of Fixed nails.";
@@ -172,8 +171,12 @@ public sealed partial class SupportsPage
         _ = ShowFixedStageAsync();
     }
 
-    // Reads the sets of the support and the Strings that block it, and fills the list: the sets, then New fixed nail set. A set
-    // that is gone leaves the selection on New fixed nail set.
+    // The first fixed nail set of the support, or null when it has none: Fixed nails opens on it, else on a new set.
+    private int? FirstFixedSetId() =>
+        _editing is SupportItem support && Session.HasProject ? Fixed.FixedSetsOf((int)support.Id).FirstOrDefault()?.Id : null;
+
+    // Reads the sets of the support and the Strings that block it, and fills the dropdown: the sets, then New fixed nail set while
+    // a new set is made. A set that is gone leaves the selection on the first set, or on a new set when none is left.
     private void ReadFixedSets()
     {
         if (_editing is not SupportItem support || !Session.HasProject)
@@ -187,14 +190,16 @@ public sealed partial class SupportsPage
             _blockReason = GenerateBlockReason(JobsEntry.NailSourcesOf(Session), support.Id);
         }
         if (_setId != null && !_sets.Any(set => set.Id == _setId))
-            _setId = null;
-        var rows = _sets.Select(set => new FixedSetRow(set.Id, set.Name, set.Name)).ToList();
-        rows.Add(new FixedSetRow(null, NewSetLabel, NewSetLabel));
+            _setId = _sets.FirstOrDefault()?.Id;
         _fixedLoading = true;
         try
         {
-            FixedSetList.ItemsSource = rows;
-            FixedSetList.SelectedItem = rows.First(row => row.Id == _setId);
+            FixedSetBox.Items.Clear();
+            foreach (FixedSetSummary set in _sets)
+                FixedSetBox.Items.Add(EntryOf(set.Id, set.Name, new TextBlock { Text = set.Name }, null, null));
+            if (_setId == null)
+                FixedSetBox.Items.Add(EntryOf(NewSetKey, NewSetLabel, new TextBlock { Text = NewSetLabel }, null, null));
+            SelectEntry(FixedSetBox, _setId is int id ? id : NewSetKey);
         }
         finally
         {
@@ -281,7 +286,10 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(FixedGenerateButton, problem ?? string.Empty);
         FixedGenerateReason.Text = problem ?? string.Empty;
         FixedRenameButton.IsEnabled = stored && !light && !_working && !string.IsNullOrWhiteSpace(FixedNameBox.Text);
-        FixedDeleteButton.IsEnabled = stored && !light && !_working;
+        // + starts a new set from a stored one (a new set is already open otherwise), and - deletes the stored set shown.
+        FixedSetBox.IsEnabled = !_working;
+        FixedAddSetButton.IsEnabled = stored && !light && !_working;
+        FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
     }
 
     // The reason the fields of the set are off: a light project, a pending operation, or a stored set (read only). Null when they are on.
@@ -334,20 +342,20 @@ public sealed partial class SupportsPage
 
     // ---- the handlers ----
 
-    // The list of sets: a click chooses a stored set or New fixed nail set.
-    private void FixedSetList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // The dropdown of the sets: the choice of a stored set shows it. New fixed nail set is the set being made, already shown.
+    private void FixedSetBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_fixedLoading || FixedSetList.SelectedItem is not FixedSetRow row)
+        if (_fixedLoading || FixedSetBox.SelectedItem is not ComboBoxItem { Tag: int id } || id == _setId)
             return;
         ShowFixedRefusal(null);
-        ChooseFixedSet(row.Id);
+        ChooseFixedSet(id);
     }
 
-    // The accessible name of a row is the name of its set, or New fixed nail set.
-    private void FixedSetList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    // + starts a new set with the defaults.
+    private void FixedAddSet_Click(object sender, RoutedEventArgs e)
     {
-        if (!args.InRecycleQueue && args.Item is FixedSetRow row)
-            AutomationProperties.SetName(args.ItemContainer, row.Name);
+        ShowFixedRefusal(null);
+        ChooseFixedSet(null);
     }
 
     // A shape of the Nailing area dropdown: a new set takes the default box of the shape. CSV coordinates is disabled, so never chosen.
@@ -487,10 +495,10 @@ public sealed partial class SupportsPage
             RefreshFixedNails();
     }
 
-    private async void FixedDelete_Click(object sender, RoutedEventArgs e) => await DeleteFixedAsync();
+    private async void FixedRemoveSet_Click(object sender, RoutedEventArgs e) => await DeleteFixedAsync();
 
-    // Deletes the stored set. The dependents dialog of the session lists the Strings and the results it removes, and its Cancel
-    // deletes nothing.
+    // Deletes the stored set (- beside the dropdown). The dependents dialog of the session lists the Strings and the results it
+    // removes, and its Cancel deletes nothing. The first set left is then shown, or a new set when none is left.
     private async Task DeleteFixedAsync()
     {
         if (_setId is not int id || _working)
@@ -512,7 +520,7 @@ public sealed partial class SupportsPage
         }
         ShowFixedRefusal(deleted.Succeeded ? null : deleted.Message);
         if (deleted.Succeeded)
-            ChooseFixedSet(null);
+            ChooseFixedSet(_setId);
     }
 
     private void SetFixedBusy(bool busy)
