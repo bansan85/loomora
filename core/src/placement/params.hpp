@@ -66,6 +66,12 @@ struct Params {
     std::uint32_t max_nails;                     // the layout's maximum (1 to 100000), 0 when it has none
     std::vector<std::pair<double, double>>
         nailing_area; // the layout's nailing area (closed polygon, x y), empty when it has none
+    // The offset of the layout on its support, in mm, y up (layout_offset of params_json). The run
+    // shifts the support by it when has_layout_offset is true, else by the stored offset of the
+    // layout (zero when the layout is not stored).
+    bool has_layout_offset;
+    double layout_x_mm;
+    double layout_y_mm;
 };
 
 // The nailing areas of a placement (FR-012): outline takes the outer and exclusion contours; edge,

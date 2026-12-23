@@ -176,6 +176,15 @@ Params parse_params(const char *json, std::size_t len) {
 
     p.frame = id_in(required(doc, "", "frame"), "frame");
     p.layout = id_in(required(doc, "", "layout"), "layout");
+    // The offset of the layout on its support: a set that is not stored yet has none to read.
+    if (const Value *offset = optional(doc, "layout_offset")) {
+        object_at(*offset, "layout_offset");
+        p.has_layout_offset = true;
+        p.layout_x_mm = number_in(required(*offset, "layout_offset", "x_mm"), "layout_offset.x_mm",
+                                  -kMaxFrameCoordinateMm, kMaxFrameCoordinateMm, false);
+        p.layout_y_mm = number_in(required(*offset, "layout_offset", "y_mm"), "layout_offset.y_mm",
+                                  -kMaxFrameCoordinateMm, kMaxFrameCoordinateMm, false);
+    }
     if (const Value *image = optional(doc, "image")) {
         p.has_image = true;
         p.image = id_in(*image, "image");
