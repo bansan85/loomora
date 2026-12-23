@@ -484,8 +484,6 @@
                             <ScrollViewer x:Name="FixedRailScroll" VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
-                                    <TextBlock Text="Fixed nail sets" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                               AutomationProperties.HeadingLevel="Level2" />
                                     <TextBlock Text="A fixed nail set stays on the support, and the Strings on this support can use it. Choose a nailing area and a fill, then Generate."
                                                Style="{StaticResource Lead}" />
                                     <!-- The fixed nail sets of the support, then New fixed nail set. -->
