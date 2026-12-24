@@ -138,6 +138,8 @@ const char *const kDensityMethods[] = {"blue_noise", "voronoi_halftoning", "pois
 const char *const kMeshMethods[] = {"adaptive_grid", "delaunay_triangulation", nullptr};
 // The interior placement of a layout (spec 011, data-model.md, nailing area table): absent is grid.
 const char *const kLayoutMethods[] = {"delaunay", "grid", nullptr};
+// The fill of a layout (spec 011, data-model.md, nailing area table): absent is outline.
+const char *const kLayoutFills[] = {"interior", "outline", nullptr};
 const char *const kPolygonShapes[] = {"squares", "diamonds", "honeycomb", nullptr};
 const char *const kVariants[] = {"genetic_algorithm", "simulated_annealing", nullptr};
 
@@ -557,6 +559,12 @@ void check_layouts(const Value &layouts) {
         // The interior placement, apart from the outline: absent is grid.
         if (const Value *method = find(it->value, "method"))
             token_in(*method, join(path, "method"), kLayoutMethods);
+        // The fill of the set: absent is outline.
+        if (const Value *fill = find(it->value, "fill"))
+            token_in(*fill, join(path, "fill"), kLayoutFills);
+        // The grid spacing of the set, in mm: absent means that none is stored.
+        if (const Value *spacing = find(it->value, "grid_spacing_mm"))
+            number_in(*spacing, join(path, "grid_spacing_mm"), 0, 100, true);
         // The nailing area and the number of nails the layout allows (optional; the same shape
         // parameters as a frame).
         if (const Value *max_nails = find(it->value, "max_nails"))
