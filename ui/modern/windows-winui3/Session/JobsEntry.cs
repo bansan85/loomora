@@ -96,16 +96,16 @@ internal sealed record StringParams(
 // fixed nail set. Frame, Layout and Image name its items, and ComputedName names the computed nails of a run. Image is null when
 // the project has no image. BlackWhiteThreshold is null when the fill holds none (the page then computes the automatic threshold).
 // Motif is the object of a motif fill (spec 010), null for the other placements. Seed is 16 lowercase hexadecimal digits (ADR 0033),
-// null while the run has none.
+// null while the run has none. Outline is the top-level outline flag of a run: true only for a grid combined with its outline.
 internal sealed record ComputeNailsParams(
     uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
     int? BlackWhiteThreshold, string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm, bool Contours,
-    string ComputedName, int Count, string? Seed, JsonObject? Motif)
+    string ComputedName, int Count, string? Seed, JsonObject? Motif, bool Outline)
 {
     // The values of a fill the project does not hold yet (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
         0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "voronoi_halftoning", 50, "adaptive_grid", 10, true,
-        "Computed nails", 200, null, null);
+        "Computed nails", 200, null, null, false);
 }
 
 internal static class JobsEntry
@@ -670,6 +670,9 @@ internal static class JobsEntry
         if (!hasImage)
             json.Remove("image");
         json["computed_name"] = parameters.ComputedName;
+        // The outline of a combined grid: the core runs the Delaunay mesh with it, and refuses it with the adaptive grid.
+        if (parameters.Outline)
+            json["outline"] = true;
         if (parameters.Placement == PlacementMotif)
             json["method"] = PlacementMotif;
         json["min_distance_mm"] = layout.MinDistanceMm;

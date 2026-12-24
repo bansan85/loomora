@@ -217,17 +217,28 @@ internal sealed class FixedNailsSession
 
     // ---- run input ----
 
-    // The parameters of a run for a draft: the fill with its grid spacing and count, and no image.
-    private static ComputeNailsParams ParametersOf(FixedSetDraft draft) => ComputeNailsParams.Default with
+    // The mesh method and the outline flag of a run. The Interior fill (grid) combined with the outline runs the Delaunay mesh with the
+    // flag, and the adaptive grid without it (the core refuses the flag with the adaptive grid). The Outline fill takes neither.
+    internal static (string MeshMethod, bool Outline) RunMeshOf(string fill, bool combined) =>
+        fill == "grid" && combined ? ("delaunay_triangulation", true) : ("adaptive_grid", false);
+
+    // The parameters of a run for a draft: the fill with its grid spacing and count, the mesh of RunMeshOf, and no image.
+    internal static ComputeNailsParams ParametersOf(FixedSetDraft draft)
     {
-        Frame = (uint)draft.FrameId,
-        Layout = (uint)(draft.Id ?? 0),
-        Placement = draft.Fill == "grid" ? JobsEntry.PlacementMesh : JobsEntry.PlacementOutline,
-        Contours = false,
-        GridSpacingMm = draft.GridSpacingMm,
-        Count = draft.Count,
-        Seed = JobsEntry.NewSeed(),
-    };
+        (string meshMethod, bool outline) = RunMeshOf(draft.Fill, draft.Outline);
+        return ComputeNailsParams.Default with
+        {
+            Frame = (uint)draft.FrameId,
+            Layout = (uint)(draft.Id ?? 0),
+            Placement = draft.Fill == "grid" ? JobsEntry.PlacementMesh : JobsEntry.PlacementOutline,
+            MeshMethod = meshMethod,
+            Outline = outline,
+            Contours = false,
+            GridSpacingMm = draft.GridSpacingMm,
+            Count = draft.Count,
+            Seed = JobsEntry.NewSeed(),
+        };
+    }
 
     // The request of a run: the parameters with the nailing area as its shape (the placement resolves it in its own frame), the
     // offset of the set shown (the set may not be stored yet, so the core cannot read it), and the box, the outline and the

@@ -3,6 +3,7 @@
 // list as a sentence.
 using System.Collections.Generic;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading;
 
 namespace Loomora.WinUI.Session;
@@ -22,6 +23,8 @@ internal static class FixedNailsSelfTest
                 "a fixed nail set run must refuse the fill \"" + fill + "\" with the reason of the fills");
         }
         CheckStoredOutline(failures);
+        CheckRunMesh(failures);
+        CheckRunRequest(failures);
 
         Expect(failures, DependentsDialog.ItemText(new DependentItem(Native.KindLayout, 3, "Top")) == "Fixed nail set \"Top\"",
             "a dependent fixed nail set must be named Fixed nail set \"<name>\"");
@@ -42,10 +45,45 @@ internal static class FixedNailsSelfTest
             "a stored fixed nail set with outline true must read checked");
     }
 
-    // A draft of a circle of 150 mm on frame 1 at offset 0, with the given fill.
-    private static FixedSetDraft DraftWithFill(string fill) =>
+    // The Interior fill follows the check box: combined with the outline it runs the Delaunay mesh with the outline flag, alone the
+    // adaptive grid without it. The Outline fill runs as before, with no flag (RunMeshOf).
+    private static void CheckRunMesh(List<string> failures)
+    {
+        Expect(failures, FixedNailsSession.RunMeshOf("grid", true) == ("delaunay_triangulation", true),
+            "an Interior fixed nail set combined with the outline must run the Delaunay mesh with the outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("grid", false) == ("adaptive_grid", false),
+            "an Interior fixed nail set alone must run the adaptive grid with no outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("outline", true) == ("adaptive_grid", false)
+            && FixedNailsSession.RunMeshOf("outline", false) == ("adaptive_grid", false),
+            "the Outline fill must run with no outline flag, whatever the check box");
+    }
+
+    // The run request of a set: the top-level outline flag and the Delaunay mesh when combined, no flag otherwise.
+    private static void CheckRunRequest(List<string> failures)
+    {
+        var layout = new LayoutParams(10, 1.2, Stored: true);
+        JsonObject combined = RequestOf(DraftWithFill("grid", true), layout);
+        JsonObject alone = RequestOf(DraftWithFill("grid", false), layout);
+        JsonObject outlined = RequestOf(DraftWithFill("outline", true), layout);
+        Expect(failures, combined["outline"]?.GetValue<bool>() == true
+            && combined["placement"]?.GetValue<string>() == "mesh"
+            && combined["mesh"]?["method"]?.GetValue<string>() == "delaunay_triangulation"
+            && combined["mesh"]?["contours"]?.GetValue<bool>() == false,
+            "a combined Interior run request must hold the outline flag and the Delaunay mesh with no contours");
+        Expect(failures, alone["outline"] == null && alone["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
+            "an Interior run request alone must hold the adaptive grid and no outline flag");
+        Expect(failures, outlined["outline"] == null && outlined["placement"]?.GetValue<string>() == "outline",
+            "an Outline run request must hold no outline flag");
+    }
+
+    // The run request of a draft as the placement check and run take it (JobsEntry.PlacementJson always returns an object).
+    private static JsonObject RequestOf(FixedSetDraft draft, LayoutParams layout) =>
+        (JsonObject)JsonNode.Parse(JobsEntry.PlacementJson(FixedNailsSession.ParametersOf(draft), layout, false))!;
+
+    // A draft of a circle of 150 mm on frame 1 at offset 0, with the given fill and check box.
+    private static FixedSetDraft DraftWithFill(string fill, bool outline = false) =>
         new FixedSetDraft(null, 1, "Top", new Prototype.ShapeSpec("Circle", 150, 150, new Prototype.ShapeDetails()), 0, 0, fill,
-                          10, 5, 1.2, 2, false);
+                          10, 5, 1.2, 2, outline);
 
     private static void Expect(List<string> failures, bool condition, string what)
     {
