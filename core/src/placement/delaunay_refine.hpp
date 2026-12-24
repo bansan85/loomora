@@ -61,11 +61,15 @@ struct DelaunayInput {
     // triangles, and they take no place in the minimum distance either. Only the outer ring: the
     // contours of the exclusion zones stay nails.
     bool outline_nails = true;
+    // Node rule (minimum distance to the outer contour): true when a vertex may be a nail.
+    // A refused vertex is dropped before the spacing check, so it blocks no other vertex.
+    // Empty accepts every vertex.
+    std::function<bool(const PointUm &)> node_accepts;
 };
 
 // The result of the refinement. nails are the vertices kept, in the order Triangle gives them (the same
-// input gives the same order). dropped_min_distance counts the vertices dropped for being closer than s to a
-// vertex already kept (research R8, reason min_distance).
+// input gives the same order). dropped_min_distance counts the vertices refused by node_accepts and
+// the vertices closer than s to a vertex already kept (research R8, reason min_distance).
 struct DelaunayResult {
     std::vector<PointUm> nails;
     std::uint32_t dropped_min_distance;

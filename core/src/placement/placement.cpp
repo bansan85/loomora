@@ -203,7 +203,8 @@ Reason place_density(Context &ctx) {
 
 // The mesh placement (T064; research R8): the nodes of the adaptive grid or of the Delaunay triangulation after the
 // count cap (mesh_placement). The nodes lie in the layout: inside it, or on its outer and exclusion contours (spec 008,
-// FR-012), and each nail takes the kind of its node. Reason: no_room when no node is kept, min_distance when fewer
+// FR-012), and at least the minimum distance from the outer contour of the support. Each nail
+// takes the kind of its node. Reason: no_room when no node is kept, min_distance when fewer
 // nails than requested were placed, none otherwise.
 Reason place_mesh(Context &ctx) {
     const Params &params = ctx.params();

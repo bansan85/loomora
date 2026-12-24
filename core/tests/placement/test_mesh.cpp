@@ -657,3 +657,132 @@ TEST_CASE("loop_samples: an open chain shorter than a spacing gets one node at i
     const std::vector<PointUm> single(1, PointUm{0, 0});
     CHECK(loop_samples(ShapeLoop{single, false}, 5000).empty());
 }
+
+namespace {
+
+// A circle of radius_mm millimetres centred on the origin: a polygon of 128 vertices,
+// counter-clockwise from (radius, 0). A support without an image.
+Geometry round_support(double radius_mm) {
+    Geometry g;
+    g.width_mm = 2.0 * radius_mm;
+    g.height_mm = 2.0 * radius_mm;
+    g.centre_x_mm = 0.0;
+    g.centre_y_mm = 0.0;
+    g.raster.width = 0;
+    g.raster.height = 0;
+    for (int k = 0; k < 128; ++k) {
+        const double angle = 2.0 * kPi * static_cast<double>(k) / 128.0;
+        g.outline.push_back(Point{radius_mm * std::cos(angle), radius_mm * std::sin(angle)});
+    }
+    return g;
+}
+
+// The distance in micrometres from p to the outline of a polygon in millimetres: the least
+// distance to a side.
+double distance_to_outline_um(const PointUm &p, const std::vector<Point> &polygon) {
+    double best = 1.0e30;
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[(i + 1) % polygon.size()];
+        const double ax = 1000.0 * a.x;
+        const double ay = 1000.0 * a.y;
+        const double dx = 1000.0 * b.x - ax;
+        const double dy = 1000.0 * b.y - ay;
+        const double px = static_cast<double>(p.x) - ax;
+        const double py = static_cast<double>(p.y) - ay;
+        const double t = std::max(0.0, std::min(1.0, (px * dx + py * dy) / (dx * dx + dy * dy)));
+        const double ex = px - t * dx;
+        const double ey = py - t * dy;
+        best = std::min(best, std::sqrt(ex * ex + ey * ey));
+    }
+    return best;
+}
+
+// The vertices of a polygon as integer micrometres, as the mesh walks its outer contour.
+std::vector<PointUm> outline_um(const std::vector<Point> &polygon) {
+    std::vector<PointUm> loop;
+    for (std::size_t i = 0; i < polygon.size(); ++i)
+        loop.push_back(PointUm{static_cast<std::int64_t>(std::lround(1000.0 * polygon[i].x)),
+                               static_cast<std::int64_t>(std::lround(1000.0 * polygon[i].y))});
+    return loop;
+}
+
+const auto kAlways = []() { return true; };
+
+} // namespace
+
+TEST_CASE("the adaptive grid keeps no nail closer than the minimum distance to the outer contour",
+          "[placement][mesh]") {
+    const Geometry geometry = round_support(50.0);
+    const loomora::placement::Params params =
+        solid_mesh_params(loomora::placement::kAdaptiveGrid, false);
+    const loomora::placement::MeshPlacement far =
+        loomora::placement::mesh_placement(params, geometry, 10000, 3000, kAlways);
+    // A minimum distance of 1 micrometre refuses only the nodes on the outline: the reference run
+    // visits the same nodes.
+    const loomora::placement::MeshPlacement reference =
+        loomora::placement::mesh_placement(params, geometry, 10000, 1, kAlways);
+    REQUIRE_FALSE(far.cancelled);
+    REQUIRE(far.dropped_min_distance > 0u);
+    for (std::size_t i = 0; i < far.nails.size(); ++i) {
+        INFO("nail " << i << " at " << far.nails[i].x_um << ", " << far.nails[i].y_um);
+        const PointUm at{far.nails[i].x_um, far.nails[i].y_um};
+        CHECK(distance_to_outline_um(at, geometry.outline) >= 3000.0);
+    }
+    // The nails kept are the reference nails that are 3 mm from the outline, in the same order.
+    std::vector<PlacedNail> expected;
+    for (std::size_t i = 0; i < reference.nails.size(); ++i)
+        if (distance_to_outline_um(PointUm{reference.nails[i].x_um, reference.nails[i].y_um},
+                                   geometry.outline) >= 3000.0)
+            expected.push_back(reference.nails[i]);
+    REQUIRE(far.nails.size() == expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        CHECK(far.nails[i].x_um == expected[i].x_um);
+        CHECK(far.nails[i].y_um == expected[i].y_um);
+    }
+    // Each visited node is a nail or a refusal, so both runs count the same nodes.
+    CHECK(far.nails.size() + far.dropped_min_distance ==
+          reference.nails.size() + reference.dropped_min_distance);
+}
+
+TEST_CASE("the outline nodes lie on the support edge, so they are dropped too",
+          "[placement][mesh]") {
+    const Geometry geometry = round_support(50.0);
+    loomora::placement::Params params = solid_mesh_params(loomora::placement::kAdaptiveGrid, false);
+    params.outline = true;
+    const loomora::placement::MeshPlacement mesh =
+        loomora::placement::mesh_placement(params, geometry, 10000, 3000, kAlways);
+    REQUIRE_FALSE(mesh.cancelled);
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+        INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+        const PointUm at{mesh.nails[i].x_um, mesh.nails[i].y_um};
+        CHECK(distance_to_outline_um(at, geometry.outline) >= 3000.0);
+    }
+    // Every outline node of the spacing is refused, and counted with the distance refusals.
+    const std::size_t samples =
+        loop_samples(ShapeLoop{outline_um(geometry.outline), true}, 10000).size();
+    REQUIRE(samples > 0u);
+    CHECK(mesh.dropped_min_distance >= samples);
+}
+
+TEST_CASE("a solid shape far from the outer contour keeps its contour nails at 3 mm",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshMethod methods[2] = {loomora::placement::kAdaptiveGrid,
+                                                       loomora::placement::kDelaunayTriangulation};
+    for (int m = 0; m < 2; ++m) {
+        INFO("method " << m);
+        // The shape lies 30 mm inside the outer contour: no contour node of the shape is refused.
+        const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+            solid_mesh_params(methods[m], true), solid_square(), 10000, 3000, kAlways);
+        REQUIRE_FALSE(mesh.cancelled);
+        CHECK(!mesh.nails.empty());
+        std::size_t on_contour = 0;
+        for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+            INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+            CHECK(reach_um(mesh.nails[i]) <= 20001);
+            if (reach_um(mesh.nails[i]) >= 19999)
+                ++on_contour;
+        }
+        CHECK(on_contour >= 4u);
+    }
+}

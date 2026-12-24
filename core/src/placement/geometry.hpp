@@ -50,6 +50,10 @@ double closed_polygon_area(const std::vector<Point> &polygon);
 // specified.
 bool point_in_polygon(double x, double y, const std::vector<Point> &polygon);
 
+// Distance in millimetres from (x, y) to the outline of the closed polygon, the least
+// distance to one of its sides. A huge value for a polygon with no side.
+double distance_to_contour_mm(double x, double y, const std::vector<Point> &polygon);
+
 // Rounds a coordinate in millimetres to the nearest micrometre, ties away from zero (research R4,
 // rule 4): 62.5 um gives 63 and -62.5 um gives -63. The value must be finite and its magnitude in
 // micrometres below 2^63; the frame limit of 1,000,000 mm (research R5) is far below that.

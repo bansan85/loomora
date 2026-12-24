@@ -401,3 +401,57 @@ TEST_CASE("contour mode: an open chain gives nails on the chain only",
         CHECK(p.y >= -1);
     }
 }
+
+namespace {
+
+// The distance in micrometres from p to the contour of a square of half side half_um, for a point
+// inside it: the nearest of its four sides.
+std::int64_t square_margin_um(const PointUm &p, std::int64_t half_um) {
+    const std::int64_t ax = p.x < 0 ? -p.x : p.x;
+    const std::int64_t ay = p.y < 0 ? -p.y : p.y;
+    return half_um - (ax > ay ? ax : ay);
+}
+
+} // namespace
+
+TEST_CASE("the node rule refuses the nails too close to the outline, and counts them",
+          "[delaunay][placement]") {
+    // The 100 mm square of square_input: a node 3 mm from the outline is refused, and so are the
+    // nodes on the outline.
+    DelaunayInput in = square_input(50.0, 10000.0);
+    in.node_accepts = [](const PointUm &p) -> bool { return square_margin_um(p, 50000) >= 3000; };
+    placement::Prng prng(20261225u);
+    const DelaunayResult r = placement::delaunay_refine(in, prng);
+    REQUIRE(r.nails.size() > 20u);
+    for (std::size_t i = 0; i < r.nails.size(); ++i) {
+        INFO("nail " << i << " at " << r.nails[i].x << ", " << r.nails[i].y);
+        CHECK(square_margin_um(r.nails[i], 50000) >= 3000);
+    }
+    // Without the rule, the same run keeps nails under 3 mm from the outline.
+    DelaunayInput unruled_input = square_input(50.0, 10000.0);
+    placement::Prng unruled_prng(20261225u);
+    const DelaunayResult unruled = placement::delaunay_refine(unruled_input, unruled_prng);
+    std::size_t near_edge = 0;
+    for (std::size_t i = 0; i < unruled.nails.size(); ++i)
+        if (square_margin_um(unruled.nails[i], 50000) < 3000)
+            ++near_edge;
+    CHECK(near_edge > 0u);
+    CHECK(r.dropped_min_distance > 0u);
+}
+
+TEST_CASE("a node rule that accepts every node leaves the nails and the count as they are",
+          "[delaunay][placement]") {
+    DelaunayInput plain = square_input(50.0, 10000.0);
+    DelaunayInput accepting = square_input(50.0, 10000.0);
+    accepting.node_accepts = [](const PointUm &) -> bool { return true; };
+    placement::Prng plain_prng(20261225u);
+    placement::Prng accepting_prng(20261225u);
+    const DelaunayResult a = placement::delaunay_refine(plain, plain_prng);
+    const DelaunayResult b = placement::delaunay_refine(accepting, accepting_prng);
+    REQUIRE(a.nails.size() == b.nails.size());
+    for (std::size_t i = 0; i < a.nails.size(); ++i) {
+        CHECK(a.nails[i].x == b.nails[i].x);
+        CHECK(a.nails[i].y == b.nails[i].y);
+    }
+    CHECK(a.dropped_min_distance == b.dropped_min_distance);
+}

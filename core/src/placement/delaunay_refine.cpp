@@ -777,6 +777,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     // (DelaunayInput::outline_nails), the vertices of the outer ring are not kept.
     std::vector<PointUm> candidates;
     std::vector<std::size_t> near_sides;
+    std::uint32_t refused = 0; // vertices refused by node_accepts
     for (int i = 0; i < output.numberofpoints; ++i) {
         const PointUm p = PointUm{round_um(output.pointlist[2 * i]), round_um(output.pointlist[2 * i + 1])};
         const bool contour = output.pointmarkerlist != NULL && output.pointmarkerlist[i] != 0;
@@ -791,6 +792,10 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
             keep = in.shape_inside(p) || on_shape_side(p, grid, edges, rings.size(), near_sides);
         else
             keep = inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um) && in.shape_inside(p);
+        if (keep && in.node_accepts && !in.node_accepts(p)) {
+            keep = false;
+            ++refused;
+        }
         if (keep)
             candidates.push_back(p);
     }
@@ -799,7 +804,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     // A vertex closer than s to a nail already kept is dropped (research R8, reason min_distance). The
     // spatial hash has cells of side s: a neighbour of a point lies in the 3 by 3 cells around it.
     DelaunayResult result;
-    result.dropped_min_distance = 0;
+    result.dropped_min_distance = refused;
     result.dropped_constraint_sides = dropped_sides;
     std::map<std::pair<std::int64_t, std::int64_t>, std::vector<std::size_t> > hash;
     for (std::size_t c = 0; c < candidates.size(); ++c) {

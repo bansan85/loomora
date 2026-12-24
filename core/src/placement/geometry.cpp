@@ -1,5 +1,6 @@
 #include "placement/geometry.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 
@@ -68,6 +69,23 @@ bool point_in_polygon(double x, double y, const std::vector<Point> &polygon) {
         }
     }
     return inside;
+}
+
+double distance_to_contour_mm(double x, double y, const std::vector<Point> &polygon) {
+    double best = 1.0e30;
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[(i + 1) % polygon.size()];
+        const double dx = b.x - a.x;
+        const double dy = b.y - a.y;
+        const double len2 = dx * dx + dy * dy;
+        double t = len2 > 0.0 ? ((x - a.x) * dx + (y - a.y) * dy) / len2 : 0.0;
+        t = std::max(0.0, std::min(1.0, t));
+        const double px = a.x + t * dx - x;
+        const double py = a.y + t * dy - y;
+        best = std::min(best, px * px + py * py);
+    }
+    return best < 1.0e30 ? std::sqrt(best) : best;
 }
 
 std::int64_t round_to_um(double mm) {

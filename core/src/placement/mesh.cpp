@@ -213,6 +213,16 @@ std::vector<PointUm> outer_contour_um(const Geometry &support) {
     return loop;
 }
 
+// True when a node lies at least min_um from the outer contour of the geometry: the outline of the
+// support before its clip to the nailing area. Every node of the mesh keeps this distance, outline
+// nodes included. Positions in micrometres.
+bool clear_of_outer_contour(const Geometry &geometry, std::int64_t min_um, const PointUm &p) {
+    const double x_mm = static_cast<double>(p.x) / 1000.0;
+    const double y_mm = static_cast<double>(p.y) / 1000.0;
+    const double distance_um = 1000.0 * distance_to_contour_mm(x_mm, y_mm, geometry.outline);
+    return distance_um >= static_cast<double>(min_um);
+}
+
 // The candidate nodes of one run. The lattice of the nodes has half the spacing: the fine column p counts the
 // half steps from the left edge of the box and the fine row q the half steps down from its top edge, so the
 // corners of the cells lie on the even rows and columns. Each node is visited once, in row-major order.
@@ -395,17 +405,19 @@ DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_u
 }
 
 // The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points,
-// whose radii follow the density field (rule R7), sized by the field through target_size_um; then
-// the nodes closer than the minimum distance to a node kept before are dropped, in generation
-// order.
+// whose radii follow the density field (rule R7), sized by the field through target_size_um. The
+// refinement refuses the nodes that clear rejects (the distance to the outer contour). Then the
+// nodes closer than the minimum distance to a node kept before are dropped, in generation order.
 std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field,
                                        const FrameBox &frame, std::int64_t spacing_um,
                                        std::int64_t min_distance_um, std::uint64_t seed,
                                        std::uint64_t &dropped, const ShapeDomain *shape,
-                                       std::uint64_t &constraint_dropped, bool outline_nails) {
+                                       std::uint64_t &constraint_dropped, bool outline_nails,
+                                       const std::function<bool(const PointUm &)> &clear) {
     DelaunayInput input = delaunay_input_of(geometry, spacing_um);
     input.density = &field;
     input.outline_nails = outline_nails;
+    input.node_accepts = clear;
     // The contour mode (ADR 0036): the nails lie in the solid shape, and its outline is a constraint of the triangulation.
     if (shape != NULL) {
         input.contour_domain = true;
@@ -493,6 +505,11 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     const ShapeDomain shape = contours ? solid_shape(geometry, support) : ShapeDomain();
     if (contours)
         check_shape_in_layout(shape, support);
+    // Every node of the mesh keeps the minimum distance from the outer contour of the support: the
+    // distance rule of the nodes (clear_of_outer_contour).
+    const auto clear = [&geometry, min_distance_um](const PointUm &p) {
+        return clear_of_outer_contour(geometry, min_distance_um, p);
+    };
 
     for (;;) {
         out.nails.clear();
@@ -525,6 +542,10 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                                      : static_cast<std::uint32_t>(kKindBoundary);
                         if (kind == 0)
                             continue;
+                        if (!clear(samples[i])) {
+                            ++refused;
+                            continue;
+                        }
                         if (!kept.accepts(samples[i].x, samples[i].y)) {
                             ++refused;
                             continue;
@@ -538,9 +559,14 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                     }
                 }
                 if (contours) {
-                    hooks.accepts = [&shape, &support, &kept, &refused](const PointUm &p) -> bool {
+                    hooks.accepts = [&shape, &support, &clear, &kept,
+                                     &refused](const PointUm &p) -> bool {
                         if (!in_shape(shape, support, p))
                             return false;
+                        if (!clear(p)) {
+                            ++refused;
+                            return false;
+                        }
                         if (!kept.accepts(p.x, p.y)) {
                             ++refused;
                             return false;
@@ -550,10 +576,14 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 } else {
                     // The grid leaves the outline to the samples above, so a node on it takes no
                     // nail here.
-                    hooks.accepts = [&support, &band_mm, &kept,
+                    hooks.accepts = [&support, &band_mm, &clear, &kept,
                                      &refused](const PointUm &p) -> bool {
                         if (layout_kind(support, band_mm, p.x, p.y) == kKindBoundary)
                             return false;
+                        if (!clear(p)) {
+                            ++refused;
+                            return false;
+                        }
                         if (!kept.accepts(p.x, p.y)) {
                             ++refused;
                             return false;
@@ -566,7 +596,13 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                     out.nails.push_back(nail);
                 };
             } else {
-                hooks.accepts = [](const PointUm &) { return true; };
+                hooks.accepts = [&clear, &refused](const PointUm &p) -> bool {
+                    if (!clear(p)) {
+                        ++refused;
+                        return false;
+                    }
+                    return true;
+                };
                 hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
             }
             const MeshRun run = adaptive_grid(support, edges, out.spacing_um, min_distance_um, hooks);
@@ -586,7 +622,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
             out.nails =
                 delaunay_nodes(support, field, frame, out.spacing_um, min_distance_um, params.seed,
                                out.dropped_min_distance, contours ? &shape : NULL,
-                               out.dropped_constraint_sides, contours || params.outline);
+                               out.dropped_constraint_sides, contours || params.outline, clear);
         }
         // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).
         if (out.nails.size() <= static_cast<std::size_t>(params.count))
