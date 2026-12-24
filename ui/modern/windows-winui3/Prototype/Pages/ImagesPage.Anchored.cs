@@ -40,7 +40,6 @@ public sealed partial class ImagesPage
     private const double DefaultMotifStepMm = 5;
 
     private const string NumbersNeeded = "The anchored nails need a value in each number box.";
-    private const string RecomputedOnUse = "Recomputed on use";
 
     // The side of the placement icon of a fill, and the square it is centred in, in px (PlacementIcons draws in 36 px).
     private const double FillIconSize = 36;
@@ -94,8 +93,8 @@ public sealed partial class ImagesPage
         _ => throw new ArgumentOutOfRangeException(nameof(fill), fill, "There is no icon for this fill."),
     };
 
-    // A Fill entry: the icon of an anchored fill, its text, and the line that says the fill is recomputed on use. The text is
-    // the name of the entry for assistive technology, and holds the reason of a disabled fill.
+    // A Fill entry: the icon of an anchored fill and its text. The text is the name of the entry for assistive technology, and
+    // holds the reason of a disabled fill.
     private static ComboBoxItem FillEntry(AnchoredChoice choice)
     {
         var labels = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
@@ -104,10 +103,7 @@ public sealed partial class ImagesPage
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(FillThumbnailSize) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         if (choice.Fill != NoAnchoredFill)
-        {
-            labels.Children.Add(new TextBlock { Text = RecomputedOnUse, Opacity = 0.7 });
             row.Children.Add(FillIcon(choice.Fill));
-        }
         Grid.SetColumn(labels, 1);
         row.Children.Add(labels);
         var item = new ComboBoxItem { Tag = choice.Fill, Content = row, IsEnabled = choice.Allowed };
