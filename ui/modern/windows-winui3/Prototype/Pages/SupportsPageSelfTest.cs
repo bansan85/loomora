@@ -38,6 +38,7 @@ internal static class SupportsPageSelfTest
         CheckIntroBlink(failures);
         CheckSubTabs(failures);
         CheckFixedFills(failures);
+        CheckFillLabels(failures);
         CheckNailCount(failures);
         CheckFixedBlockReason(failures);
         CheckStoredSetReadOnly(failures);
@@ -74,6 +75,13 @@ internal static class SupportsPageSelfTest
     {
         Expect(failures, SupportsPage.FixedFills.SequenceEqual(new[] { "outline", "grid" }),
             "the Fill list of Fixed nails must be Outline and Grid only");
+    }
+
+    // The grid fill is shown as Interior, the antonym of Outline. Its value stays grid in the core and in the stored sets.
+    private static void CheckFillLabels(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FillLabel("outline") == "Outline" && SupportsPage.FillLabel("grid") == "Interior",
+            "the Fill list of Fixed nails must show Outline and Interior (the grid fill)");
     }
 
     // The maximum number of nails of a fixed nail set is 5 to 100,000, and 500 by default.

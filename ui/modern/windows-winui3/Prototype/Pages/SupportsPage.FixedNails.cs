@@ -909,11 +909,11 @@ public sealed partial class SupportsPage
         return null;
     }
 
-    // The fill of a stored or a new set in the Fill dropdown and in the run.
-    private static string FillLabel(string fill) => fill switch
+    // The name of a fill in the Fill dropdown (its accessible name too). The grid fill is shown as Interior, the antonym of Outline.
+    internal static string FillLabel(string fill) => fill switch
     {
         FillOutline => "Outline",
-        FillGrid => "Grid",
+        FillGrid => "Interior",
         _ => fill,
     };
 
