@@ -1,4 +1,4 @@
-// The checks of the Images page that need no UI: the sub-tabs of the editor and the tab a new image opens on, the anchored
+// The checks of the Images page that need no UI: the sub-tabs of the editor and the tab it opens on, the anchored
 // fill list with its disabled fills (the fill checks read the core), the range of the maximum number of nails, the refusal to
 // leave a new image with no anchored choice, the reset of the customisation, the threshold of
 // the image, and the notice of a fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added
@@ -36,11 +36,14 @@ internal static class ImagesPageSelfTest
                "the sub-tabs of the image editor must be Source, Customisation and Anchored nails, in this order");
     }
 
-    // "+" opens the editor of the new image on Anchored nails. An image opened from the list opens on Source.
+    // The editor of an image opens on Source, a new one as a listed one. Without a stored fill the Fill list shows No anchored
+    // nails; a stored fill is shown as it is.
     private static void CheckStartTab(List<string> failures)
     {
-        Expect(failures, ImagesPage.StartTab(newImage: true) == ImagesPage.Tab.Anchored, "a new image must open on Anchored nails");
-        Expect(failures, ImagesPage.StartTab(newImage: false) == ImagesPage.Tab.Source, "an image opened from the list must open on Source");
+        Expect(failures, ImagesPage.StartTab() == ImagesPage.Tab.Source, "the editor of an image must open on Source");
+        Expect(failures, ImagesPage.OpeningFill(null) == ImagesPage.NoAnchoredFill,
+               "an image with no stored fill must show No anchored nails in the Fill list");
+        Expect(failures, ImagesPage.OpeningFill("edge") == "edge", "an image with a stored fill must show that fill");
     }
 
     // The Fill dropdown lists No anchored nails first, then Edge, Density, Motif and Grid following the contours, whatever

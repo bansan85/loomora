@@ -147,8 +147,11 @@ public sealed partial class ImagesPage
         ? "Choose a fill of anchored nails, or No anchored nails, first."
         : null;
 
-    // A new image opens on Anchored nails, an image of the list on Source.
-    internal static Tab StartTab(bool newImage) => newImage ? Tab.Anchored : Tab.Source;
+    // The editor opens on Source, for a new image as for an image of the list.
+    internal static Tab StartTab() => Tab.Source;
+
+    // The fill the Fill list shows first: the stored one, else No anchored nails (a new image, or an image with no rules).
+    internal static string OpeningFill(string? storedFill) => storedFill ?? NoAnchoredFill;
 
     // True while the editor shows an image whose anchored choice is not made yet (a new image, after "+").
     private bool ChoiceUnset => _edited != null && CurrentFill() == null;
@@ -164,7 +167,7 @@ public sealed partial class ImagesPage
             return;
         _resetNotice = null;
         _firstRunCount = null;
-        ShowEditorOf(image.Id, StartTab(newImage: false), newImage: false, choiceMade: true);
+        ShowEditorOf(image.Id, StartTab(), newImage: false, choiceMade: true);
     }
 
     // Fills the editor with the image `id` as the project holds it now, and shows the `tab`. `choiceMade` tells whether the
@@ -201,7 +204,7 @@ public sealed partial class ImagesPage
             EditNameBox.Text = facts.Name;
             EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
         });
-        ShowAnchoredChoices(id, TypeToken(current.Type), choiceMade ? (_rules?.Fill.Placement ?? NoAnchoredFill) : null);
+        ShowAnchoredChoices(id, TypeToken(current.Type), OpeningFill(choiceMade ? _rules?.Fill.Placement : null));
         ShowCustomisation();
         ShowAnchored();
         ListScroll.Visibility = Visibility.Collapsed;
