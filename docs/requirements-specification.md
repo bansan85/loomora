@@ -1102,6 +1102,7 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 
 | Date | Version | Change | Source |
 |---|---|---|---|
+| 2026-12-24 | V6.8 (no version bump) | §12: the Windows Modern UI (WinUI 3) Supports and Images editors follow the current code. The Fixed nails fill is Outline or Interior (Combine with outline, Delaunay or Grid placement). Adding an object opens no other tab, and an added image opens on Source. The Images editor has the Width (cm) box and the anchored nails preview, and the Fill list shows only the fills of the image type. Density is for photographs only (spec 014, FR-014) | Owner decisions of 2026-12-24, ADR 0044 (amended 2026-12-24) |
 | 2026-12-06 | V6.8 (spec 009, no version bump) | §2.3: GPU engine of the path computation not available on the other platforms (table). §2.4: owner decisions of 2026-12-06 (whole loop on the GPU, results may differ, Direct3D 12 only on Windows 10 and 11), exception to the equivalence rule | Owner decisions of 2026-12-06, ADR 0041 |
 | 2026-12-03 | V6.8 (no version bump) | §7.2: the Windows Modern UI (WinUI 3) Compute path and Spools tabs no longer offer the weaving strategy choice (sequential only) | Owner decision of 2026-12-03 |
 | 2026-12-03 | V6.8 (no version bump) | §7.1: the Windows Modern UI (WinUI 3) Spools tab no longer offers the CMYK, grayscale and custom palettes | Owner decision of 2026-12-03 |
