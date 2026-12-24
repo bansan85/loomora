@@ -659,9 +659,11 @@ std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::i
             return 0;
         nearest_exclusion = std::min(nearest_exclusion, to_hole);
     }
-    if (to_outer <= half_pixel_mm)
+    // Never less than on_contour: a support without a pixel passes a half_pixel_mm of zero.
+    const double boundary_mm = std::max(half_pixel_mm, on_contour);
+    if (to_outer <= boundary_mm)
         return static_cast<std::uint32_t>(kKindBoundary);
-    if (nearest_exclusion <= half_pixel_mm)
+    if (nearest_exclusion <= boundary_mm)
         return static_cast<std::uint32_t>(kKindExclusionBoundary);
     return static_cast<std::uint32_t>(kKindInterior);
 }
