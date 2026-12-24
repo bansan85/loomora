@@ -304,7 +304,7 @@ internal sealed class FixedNailsSession
     private static string ComputedNameOf(string name) => name.Length > 0 ? name : DefaultComputedName;
 
     // A copy of the nails of a set, for the caller. The set keeps its nails and is disposed by its owner.
-    private static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)
+    internal static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)
     {
         var copy = new Native.LoomoraNail[nails.Count];
         for (int i = 0; i < copy.Length; i++)
@@ -312,7 +312,7 @@ internal sealed class FixedNailsSession
         return copy;
     }
 
-    private static string RunRefusal(PlacementRunOutcome outcome)
+    internal static string RunRefusal(PlacementRunOutcome outcome)
     {
         if (outcome.Code == Native.ErrCancelled)
             return "Stopped. No nails were created.";

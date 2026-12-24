@@ -189,8 +189,13 @@ public sealed partial class ImagesPage
 
     // ---- the preview ----
 
-    // Shows the image as customised. A request that a newer one overtakes shows nothing.
-    private void RefreshPreview() => _ = UpdatePreviewAsync();
+    // Shows the image as customised, and the anchored nails of it when their sub-tab is shown. A request that a newer one overtakes
+    // shows nothing.
+    private void RefreshPreview()
+    {
+        _ = UpdatePreviewAsync();
+        RefreshAnchoredPreview();
+    }
 
     private async Task UpdatePreviewAsync()
     {

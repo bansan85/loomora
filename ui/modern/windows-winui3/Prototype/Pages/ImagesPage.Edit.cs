@@ -217,6 +217,8 @@ public sealed partial class ImagesPage
         _resetNotice = null;
         _editingNew = false;
         _previewSource = null;
+        _anchoredShown = null;
+        DrawAnchoredPreview();
         EditorScroll.Visibility = Visibility.Collapsed;
         ListScroll.Visibility = Visibility.Visible;
         ShellWindow.Current?.RefreshHeader();
@@ -287,6 +289,7 @@ public sealed partial class ImagesPage
         {
             _tab = (Tab)number;
             ApplyEditorState();
+            RefreshAnchoredPreview();
         }
     }
 

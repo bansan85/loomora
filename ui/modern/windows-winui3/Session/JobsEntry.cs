@@ -657,14 +657,16 @@ internal static class JobsEntry
 
     // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the layout and
     // the computed name, the image left out when there is no image, and the minimum distance and the nail diameter of the layout
-    // (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif").
+    // (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif"). With an image, its type
+    // ("solid_shapes" or "photograph") is sent too: the core requires it for edge and for the contours of a mesh.
     internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage,
-                                         (double X, double Y)? layoutOffset = null)
+                                         (double X, double Y)? layoutOffset = null, string? imageType = null)
     {
         JsonObject json = FillObject(parameters);
         json["frame"] = parameters.Frame;
         json["layout"] = parameters.Layout;
         SetOrRemove(json, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
+        SetOrRemove(json, "image_type", hasImage && imageType != null ? JsonValue.Create(imageType) : null);
         if (!hasImage)
             json.Remove("image");
         json["computed_name"] = parameters.ComputedName;

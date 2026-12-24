@@ -375,6 +375,7 @@ public sealed partial class ImagesPage
         _rules = fill == NoAnchoredFill ? null : DefaultRules(fill);
         ShowAnchored();
         ApplyEditorState();
+        RefreshAnchoredPreview();
         await CommitAsync(StoreAnchoredAsync);
     }
 
@@ -392,6 +393,7 @@ public sealed partial class ImagesPage
             return;
         HeightCmText.Text = HeightLabel(HeightCmOf(WidthCmBox.Value, edited.Facts.Width, edited.Facts.Height));
         ApplyEditorState();
+        RefreshAnchoredPreview();
         await CommitAsync(StoreWidthAsync);
     }
 
@@ -405,6 +407,7 @@ public sealed partial class ImagesPage
         if (_quiet || _edited == null)
             return;
         ApplyEditorState();
+        RefreshAnchoredPreview();
         await CommitAsync(StoreAnchoredAsync);
     }
 }

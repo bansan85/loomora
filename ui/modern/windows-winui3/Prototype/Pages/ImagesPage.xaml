@@ -117,9 +117,21 @@
                     <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
                     <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
                             VerticalAlignment="Top">
-                        <Image x:Name="CustomisationPreview" Stretch="Uniform"
-                               AutomationProperties.Name="Preview of the customised image"
-                               AutomationProperties.AutomationId="images.customisation-preview" />
+                        <Grid RowDefinitions="*,Auto">
+                            <Image x:Name="CustomisationPreview" Stretch="Uniform"
+                                   AutomationProperties.Name="Preview of the customised image"
+                                   AutomationProperties.AutomationId="images.customisation-preview" />
+                            <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
+                            <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
+                                    SizeChanged="AnchoredPreviewCanvas_SizeChanged"
+                                    AutomationProperties.Name="Anchored nails preview"
+                                    AutomationProperties.AutomationId="images.anchored-preview-canvas" />
+                            <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
+                            <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       AutomationProperties.AutomationId="images.anchored-preview-text" />
+                        </Grid>
                     </Border>
 
                     <StackPanel x:Name="RailHost" Grid.Column="1" Spacing="24">

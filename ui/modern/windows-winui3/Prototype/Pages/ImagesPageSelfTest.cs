@@ -1,11 +1,12 @@
 // The checks of the Images page that need no UI: the sub-tabs of the editor and the tab it opens on, the anchored
 // fill list (the fill checks read the core), the options group of a fill, the range of the maximum number of nails, the reset of the
-// customisation, the threshold of
-// the image, and the notice of a fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added
-// to the list as a sentence.
+// customisation, the threshold of the image, the notice of a fill reset on an image type change, and the pure parts of the
+// anchored nails preview (the luminance, the size cap, the frame of the image box and the fit of the box on the stage).
+// Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -27,6 +28,44 @@ internal static class ImagesPageSelfTest
         CheckFillResetNotice(failures);
         CheckThreshold(failures);
         CheckWidth(failures);
+        CheckAnchoredPreview(failures);
+    }
+
+    // The anchored nails preview. The luminance of a pixel is Rec. 601 over white for its alpha. A transparent pixel reads as white
+    // (no solid). The image sent to the placement keeps at most 4096 px a side (nearest sampling). The box of the image is its width
+    // in mm and the height of the image as customised. The box is fitted on the stage with the same scale in both directions.
+    private static void CheckAnchoredPreview(List<string> failures)
+    {
+        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 255) == 76, "a pure red opaque pixel must have the luminance 76");
+        Expect(failures, ImagesPage.LumaOf(255, 255, 255, 255) == 255, "a white opaque pixel must have the luminance 255");
+        Expect(failures, ImagesPage.LumaOf(0, 0, 0, 255) == 0, "a black opaque pixel must have the luminance 0");
+        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 0) == 255, "a transparent pixel must read as white whatever its colour");
+        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 128) == 165, "a half transparent red pixel must blend over white to 165");
+
+        Expect(failures, ImagesPage.CapSize(300, 200, 4096) == (300, 200), "an image within the cap must keep its size");
+        Expect(failures, ImagesPage.CapSize(5000, 2500, 4096) == (4096, 2048), "a 5000 by 2500 image must be capped to 4096 by 2048");
+        Expect(failures, ImagesPage.CapSize(8192, 1, 4096) == (4096, 1), "a side of 1 px must stay 1 px when the other side is capped");
+        Expect(failures, ImagesPage.CapSize(4097, 4097, 4096) == (4096, 4096), "a square one pixel over the cap must be capped to it");
+
+        Expect(failures, ImagesPage.PreviewFrameMm(10, 400, 200) == (100, 50),
+               "a 10 cm image of 400 by 200 px must frame a box of 100 by 50 mm");
+        Expect(failures, ImagesPage.PreviewFrameMm(10, 200, 400) == (100, 200),
+               "a 10 cm image of 200 by 400 px must frame a box of 100 by 200 mm");
+
+        Expect(failures, ImagesPage.StageFit(100, 50, 200, 200) == (2, 0, 50),
+               "a 100 by 50 mm box on a 200 by 200 stage must scale 2 px per mm and centre vertically");
+        Expect(failures, ImagesPage.StageFit(50, 100, 200, 200) == (2, 50, 0),
+               "a 50 by 100 mm box on a 200 by 200 stage must scale 2 px per mm and centre horizontally");
+
+        var pixels = new byte[] { 255, 0, 0, 255, 0, 0, 0, 0 };
+        PlacementGray pair = ImagesPage.PlacementGrayOf(new RgbaImage(pixels, 2, 1), 4096);
+        Expect(failures, pair.Width == 2 && pair.Height == 1 && pair.Luma.SequenceEqual(new byte[] { 76, 255 }),
+               "a red pixel and a transparent pixel must give the luminances 76 and 255");
+
+        var row = new byte[] { 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+        PlacementGray capped = ImagesPage.PlacementGrayOf(new RgbaImage(row, 4, 1), 2);
+        Expect(failures, capped.Width == 2 && capped.Height == 1 && capped.Luma.SequenceEqual(new byte[] { 0, 255 }),
+               "an image of 4 by 1 px capped to 2 px must keep the pixels 0 and 2 of its row");
     }
 
     // The width of an image is 10 cm when it holds none. A width is valid when it is a finite number above 0 and at most 1000 cm.
