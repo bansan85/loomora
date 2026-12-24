@@ -2,7 +2,7 @@
 // contour takes a nail first, the other nails of the contour are spaced by equal arc length between the corners,
 // and the count is shared between the selected contours by length. The nails are checked against the minimum
 // distance on their stored positions. The tests run place_outline through run_method, the dispatch of place(),
-// and the two helpers of outline.hpp (place_on_contour and allocate_by_length).
+// and the helpers of outline.hpp (place_on_contour, place_on_open_arc and allocate_by_length).
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -27,6 +27,7 @@ using loomora::placement::method_of;
 using loomora::placement::Params;
 using loomora::placement::place;
 using loomora::placement::place_on_contour;
+using loomora::placement::place_on_open_arc;
 using loomora::placement::place_outline;
 using loomora::placement::PlacedNail;
 using loomora::placement::Point;
@@ -52,6 +53,18 @@ std::vector<Point> circle(double radius_mm, std::size_t vertices) {
         polygon.push_back(p);
     }
     return polygon;
+}
+
+// The points of a half circle of radius_mm from angle 0 to angle pi, in `segments` segments: an open chain whose
+// two ends lie on the diameter.
+std::vector<Point> half_circle(double radius_mm, std::size_t segments) {
+    std::vector<Point> arc;
+    for (std::size_t i = 0; i <= segments; ++i) {
+        const double angle = kPi * static_cast<double>(i) / static_cast<double>(segments);
+        const Point p = {radius_mm * std::cos(angle), radius_mm * std::sin(angle)};
+        arc.push_back(p);
+    }
+    return arc;
 }
 
 // The four corners of a rectangle, from the bottom-left one, counter-clockwise.
@@ -362,6 +375,56 @@ TEST_CASE("place_on_contour: the nails sit at half a step and on the segments", 
 TEST_CASE("place_on_contour: no count gives no nail", "[placement][outline]") {
     const std::vector<Point> square = rectangle(0.0, 0.0, 10.0, 10.0);
     REQUIRE(place_on_contour(square, 0).empty());
+}
+
+TEST_CASE("place_on_open_arc: the ends sit half a step in from the first and last point",
+          "[placement][outline]") {
+    // A straight open chain of 10 mm with uneven vertices and 3 nails: the nails sit at 10 / 6 mm, 5 mm and
+    // 10 - 10 / 6 mm, so the spacing is 10 / 3 mm and the margin at each end is half of it.
+    const std::vector<Point> chain = {{0.0, 0.0}, {1.0, 0.0}, {4.0, 0.0}, {10.0, 0.0}};
+    const std::vector<PointUm> nails = place_on_open_arc(chain, 3);
+    REQUIRE(nails.size() == 3u);
+    REQUIRE(nails[0].x == 1667);
+    REQUIRE(nails[1].x == 5000);
+    REQUIRE(nails[2].x == 8333);
+    for (std::size_t k = 0; k < nails.size(); ++k)
+        REQUIRE(nails[k].y == 0);
+    // The two spacings are equal to the micrometre.
+    REQUIRE(nails[1].x - nails[0].x == nails[2].x - nails[1].x);
+}
+
+TEST_CASE("place_on_open_arc: a half circle gets no nail on its chord", "[placement][outline]") {
+    // A half circle of 10 mm radius from (10, 0) over the top to (-10, 0), 180 segments of 1 degree: its
+    // chord is the diameter on the x axis. Nine nails sit at 10, 30, ..., 170 degrees, which is half a step
+    // from each end of the arc. Each nail lies on the arc, strictly above the chord.
+    const double radius_mm = 10.0;
+    const std::vector<PointUm> nails = place_on_open_arc(half_circle(radius_mm, 180), 9);
+    REQUIRE(nails.size() == 9u);
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        const double x = static_cast<double>(nails[k].x) / 1000.0;
+        const double y = static_cast<double>(nails[k].y) / 1000.0;
+        const double angle = (2.0 * static_cast<double>(k) + 1.0) * kPi / 18.0;
+        CHECK(std::fabs(x - radius_mm * std::cos(angle)) < 0.01);
+        CHECK(std::fabs(y - radius_mm * std::sin(angle)) < 0.01);
+        CHECK(y > 0.0);
+    }
+}
+
+TEST_CASE("place_on_open_arc: one nail sits at the middle of the arc", "[placement][outline]") {
+    const std::vector<Point> chain = {{0.0, 0.0}, {4.0, 0.0}};
+    const std::vector<PointUm> nails = place_on_open_arc(chain, 1);
+    REQUIRE(nails.size() == 1u);
+    REQUIRE(nails[0].x == 2000);
+    REQUIRE(nails[0].y == 0);
+}
+
+TEST_CASE("place_on_open_arc: no count, or fewer than two points, gives no nail",
+          "[placement][outline]") {
+    const std::vector<Point> chain = {{0.0, 0.0}, {10.0, 0.0}};
+    REQUIRE(place_on_open_arc(chain, 0).empty());
+    REQUIRE(place_on_open_arc(std::vector<Point>(), 3).empty());
+    const std::vector<Point> single = {{1.0, 1.0}};
+    REQUIRE(place_on_open_arc(single, 3).empty());
 }
 
 TEST_CASE("allocation by length: largest remainder, ties by index, zero lengths get nothing",

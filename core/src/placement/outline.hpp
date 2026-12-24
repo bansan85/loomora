@@ -24,6 +24,12 @@ namespace placement {
 // n is 0 or the polygon has no length.
 std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::uint32_t n);
 
+// The n nails of one open chain, from its first vertex to its last one (the chain has no closing segment). Nail k
+// sits at arc length (k + 0.5) L / n from the first vertex, where L is the length of the chain (open_arc_length),
+// so each end has half a step of margin and no nail lies on the chord between the ends. The positions are rounded
+// as in place_on_contour, and the result is empty when n is 0 or the chain has no length.
+std::vector<PointUm> place_on_open_arc(const std::vector<Point> &chain, std::uint32_t n);
+
 // Shares n nails between contours of the given lengths in micrometres (research R5): contour i gets
 // floor(n L_i / T) nails, where T is the sum of the lengths, and the leftover nails go to the largest
 // remainders, ties to the smaller index. A contour of zero length gets no nail. The sum of the result is n

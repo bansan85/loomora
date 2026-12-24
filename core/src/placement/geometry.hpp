@@ -1,5 +1,5 @@
 // Polygon geometry of the placement (spec 005, research R4 and R5): arc length of a closed polyline
-// and the even-odd point-in-polygon test, in millimetres, and the rounding of a millimetre
+// or an open one and the even-odd point-in-polygon test, in millimetres, and the rounding of a millimetre
 // coordinate to the integer micrometre grid, half away from zero. Only + - * / and sqrt are used:
 // no transcendental function (research R4, rule 1). Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_GEOMETRY_HPP
@@ -28,6 +28,10 @@ struct PointUm {
 // Length of the closed polyline in millimetres: the last vertex is joined to the first one. A
 // polygon with fewer than two vertices has length 0.
 double closed_arc_length(const std::vector<Point> &polygon);
+
+// Length of the open polyline in millimetres: the sum of its segments from the first vertex to the last one,
+// with no closing segment. A polyline with fewer than two vertices has length 0.
+double open_arc_length(const std::vector<Point> &chain);
 
 // Area of the closed polygon in square millimetres (shoelace formula, the absolute value, so the orientation
 // does not matter). A polygon with fewer than three vertices has area 0.

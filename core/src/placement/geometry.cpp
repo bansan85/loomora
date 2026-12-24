@@ -6,12 +6,14 @@
 namespace loomora {
 namespace placement {
 
-double closed_arc_length(const std::vector<Point> &polygon) {
+namespace {
+
+// Sum of the lengths of the first `segments` segments, in order: segment i runs from polygon[i] to
+// polygon[(i + 1) % n].
+double sum_of_segments(const std::vector<Point> &polygon, std::size_t segments) {
     const std::size_t n = polygon.size();
-    if (n < 2)
-        return 0.0;
     double total = 0.0;
-    for (std::size_t i = 0; i < n; ++i) {
+    for (std::size_t i = 0; i < segments; ++i) {
         const Point &a = polygon[i];
         const Point &b = polygon[(i + 1) % n];
         const double dx = b.x - a.x;
@@ -19,6 +21,20 @@ double closed_arc_length(const std::vector<Point> &polygon) {
         total += std::sqrt(dx * dx + dy * dy);
     }
     return total;
+}
+
+} // namespace
+
+double closed_arc_length(const std::vector<Point> &polygon) {
+    if (polygon.size() < 2)
+        return 0.0;
+    return sum_of_segments(polygon, polygon.size());
+}
+
+double open_arc_length(const std::vector<Point> &chain) {
+    if (chain.size() < 2)
+        return 0.0;
+    return sum_of_segments(chain, chain.size() - 1);
 }
 
 double closed_polygon_area(const std::vector<Point> &polygon) {

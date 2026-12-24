@@ -17,8 +17,8 @@ namespace placement {
 
 namespace {
 
-// Length in millimetres of the segment from a to b. The operations are those of closed_arc_length, in
-// the same order, so the walk over the segments ends exactly at the length of the polygon.
+// Length in millimetres of the segment from a to b. The operations are those of closed_arc_length and
+// open_arc_length, in the same order, so the walk over the segments ends exactly at the length of the chain.
 double segment_length(const Point &a, const Point &b) {
     const double dx = b.x - a.x;
     const double dy = b.y - a.y;
@@ -338,28 +338,15 @@ std::vector<PointUm> place_with_corners(const std::vector<Point> &polygon, std::
     return nails;
 }
 
-} // namespace
-
-void selected_contours(const Params &params, const Geometry &geometry,
-                       std::vector<const std::vector<Point> *> &contours,
-                       std::vector<std::uint32_t> &kinds) {
-    if (params.targets.outer) {
-        contours.push_back(&geometry.outline);
-        kinds.push_back(kKindBoundary);
-    }
-    if (params.targets.exclusions) {
-        for (std::size_t i = 0; i < geometry.exclusions.size(); ++i) {
-            contours.push_back(&geometry.exclusions[i]);
-            kinds.push_back(kKindExclusionBoundary);
-        }
-    }
-}
-
-std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::uint32_t n) {
+// The n nails of a chain of `segments` segments at equal arc length (research R5): nail k sits at arc length
+// (k + 0.5) length / n from the first vertex, where length is the total length of those segments. Segment i runs
+// from polygon[i] to polygon[(i + 1) % m], so a closed polygon has m segments and an open chain m - 1. The result
+// is empty when n is 0 or the chain has no segment or no length.
+std::vector<PointUm> place_on_segments(const std::vector<Point> &polygon, std::size_t segments,
+                                       double length, std::uint32_t n) {
     std::vector<PointUm> nails;
     const std::size_t m = polygon.size();
-    const double length = closed_arc_length(polygon);
-    if (n == 0 || m < 2 || !(length > 0.0))
+    if (n == 0 || m < 2 || segments == 0 || !(length > 0.0))
         return nails;
     nails.reserve(n);
 
@@ -370,7 +357,7 @@ std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::ui
     double seg_len = segment_length(polygon[0], polygon[1]);
     for (std::uint32_t k = 0; k < n; ++k) {
         const double target = (static_cast<double>(k) + 0.5) * length / static_cast<double>(n);
-        while (seg + 1 < m && seg_start + seg_len < target) {
+        while (seg + 1 < segments && seg_start + seg_len < target) {
             seg_start += seg_len;
             ++seg;
             seg_len = segment_length(polygon[seg], polygon[(seg + 1) % m]);
@@ -389,6 +376,33 @@ std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::ui
         nails.push_back(nail);
     }
     return nails;
+}
+
+} // namespace
+
+void selected_contours(const Params &params, const Geometry &geometry,
+                       std::vector<const std::vector<Point> *> &contours,
+                       std::vector<std::uint32_t> &kinds) {
+    if (params.targets.outer) {
+        contours.push_back(&geometry.outline);
+        kinds.push_back(kKindBoundary);
+    }
+    if (params.targets.exclusions) {
+        for (std::size_t i = 0; i < geometry.exclusions.size(); ++i) {
+            contours.push_back(&geometry.exclusions[i]);
+            kinds.push_back(kKindExclusionBoundary);
+        }
+    }
+}
+
+std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::uint32_t n) {
+    return place_on_segments(polygon, polygon.size(), closed_arc_length(polygon), n);
+}
+
+std::vector<PointUm> place_on_open_arc(const std::vector<Point> &chain, std::uint32_t n) {
+    if (chain.size() < 2)
+        return std::vector<PointUm>();
+    return place_on_segments(chain, chain.size() - 1, open_arc_length(chain), n);
 }
 
 std::vector<std::uint32_t> allocate_by_length(std::uint32_t n,
