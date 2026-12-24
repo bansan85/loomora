@@ -149,7 +149,7 @@
                                              AutomationProperties.AutomationId="images.tab-anchored" />
                         </SelectorBar>
 
-                        <!-- Source: the name, the file and the type of the image, and its removal. -->
+                        <!-- Source: the name, the file and the type of the image. -->
                         <StackPanel x:Name="SourcePanel" Spacing="24">
                             <TextBlock Text="Rename the image, change its type or replace its file."
                                        Style="{StaticResource Lead}" />
