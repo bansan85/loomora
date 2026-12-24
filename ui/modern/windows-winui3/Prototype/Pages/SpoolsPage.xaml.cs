@@ -343,7 +343,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     }
 
     // The reason the editor cannot be saved as it is: no name, or a number field out of range (FieldRules). Null when it can.
-    private string? InputProblem() => string.IsNullOrWhiteSpace(NameBox.Text) ? "The colour has no name" : _gate.Check();
+    private string? InputProblem() => string.IsNullOrWhiteSpace(NameBox.Text) ? "The spool has no name" : _gate.Check();
 
     private async Task<uint?> SaveNewAsync(string name)
     {
