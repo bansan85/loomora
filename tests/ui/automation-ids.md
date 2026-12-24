@@ -180,9 +180,12 @@ Two groups below the Fill list: Nails, open at first, and the options of the cho
 | NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, above the Fill list: 10 by default, stored on commit (Enter or lost focus). A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
 | TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
 | Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
-| Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden for No anchored nails and Edge) |
+| Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden for No anchored nails) |
+| ComboBox | `images.anchored-edge-detector-combo` | ComboBox | Edge detector: Canny (the default), Sobel. Shown for Edge only |
+| NumberBox | `images.anchored-edge-low-number`, `images.anchored-edge-high-number` | NumberBox | Edge low and high thresholds, whole numbers from 0 to 255 (50 and 150 by default). High below low is not stored, and its reason shows in `images.edit-problem-text`. Shown for Edge only |
 | RadioButtons | `images.anchored-density-radio` | RadioButtons | Density method |
 | RadioButton | `images.anchored-density-blue-noise-radio`, `images.anchored-density-voronoi-radio`, `images.anchored-density-poisson-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling |
+| NumberBox | `images.anchored-density-percent-number` | NumberBox | Density percent, from 0 to 100 (50 by default). Shown for Density only |
 | RadioButtons | `images.anchored-motif-radio` | RadioButtons | Motif pattern |
 | RadioButton | `images.anchored-motif-hatching-radio`, `images.anchored-motif-triangulation-radio` | RadioButton | Motif: Hatching, Triangulation |
 | NumberBox | `images.anchored-motif-step-number`, `images.anchored-grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
