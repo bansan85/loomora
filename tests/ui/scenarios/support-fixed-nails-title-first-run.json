@@ -1,9 +1,9 @@
 {
-  "name": "support-next-back-first-run",
-  "description": "Next on the Shape sub-tab saves a new support and opens Fixed nails. The page title from there closes the editor as OK does: the first support of the project opens the Images tab on its list. The project is not saved.",
+  "name": "support-fixed-nails-title-first-run",
+  "description": "The Rectangle tile adds a new support at once. The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, whose OK button closes the editor, or the page title (shell.page-title-button) closes it from the Shape sub-tab alike: the first support of the project opens the Images tab on its list. The project is not saved.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
-    "Next (supports.next-button) adds the Rectangle of 200 mm (SupportsPage.SaveAsync) and opens Fixed nails, whose OK button (supports.fixed-ok-button) is shown",
+    "The Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm and opens its editor; the Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, whose OK button (supports.fixed-ok-button) is shown",
     "The page title (shell.page-title-button) closes the editor of the saved support, and the support is the first of the project, so the Images tab opens on its list (FirstRunFlow, SupportsPage.CloseEditorToList)"
   ],
   "files": [],
@@ -13,7 +13,7 @@
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-    {"invoke": "supports.next-button", "timeout_ms": 10000},
+    {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
     {"expect": "supports.fixed-ok-button", "timeout_ms": 10000},
     {"invoke": "shell.page-title-button"},
     {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},

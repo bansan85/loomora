@@ -176,7 +176,7 @@ def part_supports(values):
     def restore(item):
         return [(c["id"], c["value"]) for c in item["controls"]] if item["shape_typed"] else []
     # Next saves the support and opens Fixed nails, whose OK closes the editor (no fixed nail set is changed).
-    save_support = [{"invoke": "supports.next-button"}, {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000}]
+    save_support = [{"go": "supports.tab-fixed-nails"}, {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000}]
     steps += edit_items("Support", open_from_row_menu("supports", "support"), f["name-box"], save_support, f["items"], scramble,
                         restore)
     steps += save_and_restart() + open_matrix() + [{"go": "shell.nav-supports"}]

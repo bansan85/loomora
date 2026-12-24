@@ -3,7 +3,7 @@
   "description": "When the object is not the first one, the flow does not change: a second support and a second spool keep the page shown, with its list. The project is refgen/basic.loomora, which holds one support and three spools.",
   "assumptions": [
     "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
-    "the Clover tile of the picker (supports.shape-clover) saves a second support with Next and OK on Fixed nails, and the Supports page stays shown with its Add support button enabled",
+    "the Clover tile of the picker (supports.shape-clover) adds a second support at once, then OK on Fixed nails, and the Supports page stays shown with its Add support button enabled",
     "the spool saved with OK (spools.save-spool-button, name Spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled"
   ],
   "files": [
@@ -18,8 +18,8 @@
     {"invoke": "supports.add-support-button", "timeout_ms": 10000},
     {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
     {"invoke": "supports.shape-clover", "timeout_ms": 10000},
-    {"expect": "supports.next-button", "timeout_ms": 10000},
-    {"invoke": "supports.next-button", "timeout_ms": 10000},
+    {"expect": "supports.tab-fixed-nails", "timeout_ms": 10000},
+    {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
     {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
     {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},

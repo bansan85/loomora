@@ -256,8 +256,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | ComboBox `ZoneSupportBox` | `supports.zone-support-combo` | ComboBox | Zone support |
 | NumberBox `ZoneXBox` | `supports.zone-x-number` | Spinner/Edit | Zone X (mm) |
 | NumberBox `ZoneYBox` | `supports.zone-y-number` | Spinner/Edit | Zone Y (mm) |
-| Button `NextButton` | `supports.next-button` | Button | Next: saves the support (adds a new one) and opens Fixed nails |
-| Button `FinishButton` | `supports.finish-button` | Button | Finish: saves the support (adds a new one) without fixed nails and closes the editor |
 
 ### Fixed nails sub-tab (`supports.tab-fixed-nails`)
 
