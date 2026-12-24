@@ -33,9 +33,10 @@ bool fill_allowed(ImageKind image, FillKind fill);
 // contours).
 bool fill_is_dependent(FillKind fill);
 
-// The reason `fill` is refused for `image`: "a fill needs an image" without an image, otherwise "needs solid
-// shapes" (the notice of the Nails page reads "Motif needs solid shapes"). Returns nullptr when the fill is allowed.
-// The string is a literal, never freed.
+// The reason `fill` is refused for `image`: "a fill needs an image" without an image, "needs a
+// photograph" for density on solid shapes, otherwise "needs solid shapes" (the notice of the Nails
+// page reads "Motif needs solid shapes"). Returns nullptr when the fill is allowed. The string is a
+// literal, never freed.
 const char *fill_refusal_reason(ImageKind image, FillKind fill);
 
 } // namespace placement

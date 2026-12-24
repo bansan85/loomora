@@ -22,11 +22,12 @@ const char *const kFills[] = {"outline", "grid", "edge", "density", "motif", "me
 // Rows are the images of kImages, columns the fills of kFills. 1 when the fill is allowed, 0 when refused.
 const int kExpected[3][6] = {
     {1, 1, 1, 1, 0, 0}, // photograph
-    {1, 1, 1, 1, 1, 1}, // solid_shapes
+    {1, 1, 1, 0, 1, 1}, // solid_shapes
     {1, 1, 0, 0, 0, 0}, // none
 };
 
 const char kSolidShapesReason[] = "needs solid shapes";
+const char kPhotographReason[] = "needs a photograph";
 const char kNoImageReason[] = "a fill needs an image";
 
 } // namespace
@@ -58,6 +59,13 @@ TEST_CASE("c_api_fill: mesh is refused on a photograph with its reason", "[place
 TEST_CASE("c_api_fill: mesh is allowed on solid shapes", "[placement][c_api_fill]") {
     char reason[64] = {0};
     CHECK(loomora_fill_check("solid_shapes", "mesh", reason, sizeof reason) == 1);
+}
+
+TEST_CASE("c_api_fill: density is refused on solid shapes with its reason",
+          "[placement][c_api_fill]") {
+    char reason[64] = {0};
+    REQUIRE(loomora_fill_check("solid_shapes", "density", reason, sizeof reason) == 0);
+    CHECK(std::string(reason) == kPhotographReason);
 }
 
 TEST_CASE("c_api_fill: a dependent fill without an image gives 'a fill needs an image'",

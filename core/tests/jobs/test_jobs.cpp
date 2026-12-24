@@ -1893,9 +1893,8 @@ TEST_CASE("fill: every placement the image type allows is accepted in its image"
     // A photograph allows the edge and the density placements (spec 014, data-model.md, ADR 0044 point 4).
     d.accept(d.valid());
     d.accept(d.placed("density", kDensity));
-    // A solid shape allows all four anchored placements.
+    // A solid shape allows the edge, mesh and motif placements, not density.
     d.accept(d.solid_placed("edge", kEdge));
-    d.accept(d.solid_placed("density", kDensity));
     d.accept(d.solid_placed("mesh", kMesh));
     d.accept(d.solid_placed("motif", kMotifObject));
     // The outline is a fixed nail fill, not an anchored placement: refused on both.
@@ -1922,6 +1921,9 @@ TEST_CASE("fill: a placement the image type does not allow is refused (jobs.fill
     d.accept(placed_on(solid, "edge", kEdge));
     d.accept(placed_on(solid, "mesh", kMesh));
     d.accept(d.placed("density", kDensity));
+    // Density is a fill of the photograph only: refused on a solid shape (spec 011, ADR 0044 point
+    // 4).
+    refuse_code(d, d.solid_placed("density", kDensity), "jobs.fill_not_allowed");
 }
 
 TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-model.md)", "[anchored]") {

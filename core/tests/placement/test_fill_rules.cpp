@@ -29,11 +29,14 @@ TEST_CASE("fill_rules: a photograph allows outline, grid, edge and density only"
     CHECK_FALSE(fill_allowed(ImageKind::kPhotograph, FillKind::kMeshContours));
 }
 
-TEST_CASE("fill_rules: solid shapes allow every fill", "[placement][fill_rules]") {
-    for (std::size_t i = 0; i < sizeof kFills / sizeof kFills[0]; ++i) {
-        INFO("fill " << static_cast<int>(kFills[i]));
-        CHECK(fill_allowed(ImageKind::kSolidShapes, kFills[i]));
-    }
+TEST_CASE("fill_rules: solid shapes allow outline, grid, edge, motif and mesh, not density",
+          "[placement][fill_rules]") {
+    CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kOutline));
+    CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kGrid));
+    CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kEdge));
+    CHECK_FALSE(fill_allowed(ImageKind::kSolidShapes, FillKind::kDensity));
+    CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kMotif));
+    CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kMeshContours));
 }
 
 TEST_CASE("fill_rules: no image allows outline and grid only", "[placement][fill_rules]") {
@@ -80,4 +83,11 @@ TEST_CASE("fill_rules: a photograph refused for solid shapes gives 'needs solid 
     REQUIRE(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMotif) != nullptr);
     CHECK(std::string(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMotif)) == "needs solid shapes");
     CHECK(std::string(fill_refusal_reason(ImageKind::kPhotograph, FillKind::kMeshContours)) == "needs solid shapes");
+}
+
+TEST_CASE("fill_rules: density refused for solid shapes gives 'needs a photograph'",
+          "[placement][fill_rules]") {
+    REQUIRE(fill_refusal_reason(ImageKind::kSolidShapes, FillKind::kDensity) != nullptr);
+    CHECK(std::string(fill_refusal_reason(ImageKind::kSolidShapes, FillKind::kDensity)) ==
+          "needs a photograph");
 }

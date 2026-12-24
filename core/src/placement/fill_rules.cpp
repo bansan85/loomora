@@ -13,7 +13,7 @@ bool fill_allowed(ImageKind image, FillKind fill) {
         return true;
     switch (image) {
     case ImageKind::kSolidShapes:
-        return true;
+        return fill != FillKind::kDensity;
     case ImageKind::kPhotograph:
         return fill == FillKind::kEdge || fill == FillKind::kDensity;
     case ImageKind::kNone:
@@ -25,7 +25,9 @@ bool fill_allowed(ImageKind image, FillKind fill) {
 const char *fill_refusal_reason(ImageKind image, FillKind fill) {
     if (fill_allowed(image, fill))
         return nullptr;
-    return image == ImageKind::kNone ? "a fill needs an image" : "needs solid shapes";
+    if (image == ImageKind::kNone)
+        return "a fill needs an image";
+    return fill == FillKind::kDensity ? "needs a photograph" : "needs solid shapes";
 }
 
 } // namespace placement
