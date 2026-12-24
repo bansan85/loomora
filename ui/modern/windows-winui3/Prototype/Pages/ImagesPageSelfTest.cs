@@ -1,8 +1,8 @@
-// The checks of the Images page that need no UI: the sub-tabs of the editor and the tab it opens on, the anchored
-// fill list (the fill checks read the core), the options group of a fill, the range of the maximum number of nails, the reset of the
-// customisation, the threshold of the image, the notice of a fill reset on an image type change, and the pure parts of the
-// anchored nails preview (the luminance, the size cap, the frame of the image box and the fit of the box on the stage), the nail
-// colour, and the reason that disables the Import button.
+// The checks of the Images page: the sub-tabs of the editor and the tab it opens on, the anchored fill list (the fill checks
+// read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
+// the maximum number of nails, the reset of the customisation, the threshold of the image, the notice of a fill reset on an image
+// type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
+// fit of the box on the stage), the nail colour, and the reason that disables the Import button.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -24,6 +24,7 @@ internal static class ImagesPageSelfTest
         CheckSolidShapesFills(failures);
         CheckBlockedFills(failures);
         CheckFillOptionsHeader(failures);
+        CheckAnchoredGroups(failures);
         CheckEdgeThresholds(failures);
         CheckFillOptionsMapping(failures);
         CheckDensityOptions(failures);
@@ -245,6 +246,30 @@ internal static class ImagesPageSelfTest
                "the options group of Motif must be named Motif");
         Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementMesh) == "Grid following the contours",
                "the options group of Grid following the contours must be named Grid following the contours");
+    }
+
+    // The groups of the anchored nails keep their expanded state on a value change: the Nails group and the options group of the
+    // fill stay as the person left them. A fill pick or the opening of an image lays them out: Nails opens, the options group closes.
+    private static void CheckAnchoredGroups(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("NailsSection") is not Microsoft.UI.Xaml.Controls.Expander nails
+            || page.FindName("FillOptionsSection") is not Microsoft.UI.Xaml.Controls.Expander options
+            || page.FindName("AnchoredFillBox") is not Microsoft.UI.Xaml.Controls.ComboBox fills)
+        {
+            failures.Add("images page, the Nails group, the fill options group and the Fill list must exist on the page");
+            return;
+        }
+        nails.IsExpanded = false;
+        options.IsExpanded = true;
+        page.ShowAnchoredValues();
+        Expect(failures, !nails.IsExpanded && options.IsExpanded,
+               "a value change must keep the expanded state of the Nails group and of the fill options group");
+        fills.Items.Add(new Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag = JobsEntry.PlacementEdge });
+        fills.SelectedIndex = 0;
+        page.ShowAnchoredFields();
+        Expect(failures, nails.IsExpanded && !options.IsExpanded,
+               "a fill pick must open the Nails group and close the fill options group");
     }
 
     // The thresholds of Edge are whole numbers from 0 to 255, and the high one is at least the low one (the core checks the same).

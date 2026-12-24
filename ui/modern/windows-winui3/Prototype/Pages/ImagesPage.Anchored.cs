@@ -267,8 +267,9 @@ public sealed partial class ImagesPage
             ? source.BlockedBy.Select(block => block.Name).ToArray()
             : Array.Empty<string>();
 
-    // The controls show `_rules`, or the defaults of a fill when the image holds none.
-    private void ShowAnchored()
+    // The controls show `_rules`, or the defaults of a fill when the image holds none. Values only: the groups of the fill are laid
+    // out by ShowAnchoredFields, which a value commit does not run.
+    internal void ShowAnchoredValues()
     {
         AnchoredRules? rules = _rules;
         Quietly(() =>
@@ -290,7 +291,6 @@ public sealed partial class ImagesPage
             };
             MotifRadio.SelectedIndex = MotifPatternOf(rules?.Fill.Motif) == MotifTriangulation ? 1 : 0;
         });
-        ShowAnchoredFields();
     }
 
     // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill and
@@ -301,9 +301,10 @@ public sealed partial class ImagesPage
         _ => null,
     };
 
-    // The fields of a chosen fill, and the options of the fill: none while no fill is chosen (FR-014). A shown fill opens the Nails
-    // group and closes the options group.
-    private void ShowAnchoredFields()
+    // The layout of the chosen fill: its fields, its options group and the expanded state of the two groups. None while no fill is
+    // chosen (FR-014). A shown fill opens the Nails group and closes the options group. It runs when the fill changes or the editor
+    // opens an image, never after a value commit.
+    internal void ShowAnchoredFields()
     {
         string? fill = CurrentFill();
         string? options = FillOptionsHeader(fill);
@@ -469,7 +470,8 @@ public sealed partial class ImagesPage
         if (_quiet || _edited == null || CurrentFill() is not { } fill)
             return;
         _rules = fill == NoAnchoredFill ? null : DefaultRules(fill);
-        ShowAnchored();
+        ShowAnchoredValues();
+        ShowAnchoredFields();
         ApplyEditorState();
         RefreshAnchoredPreview();
         await CommitAsync(StoreAnchoredAsync);

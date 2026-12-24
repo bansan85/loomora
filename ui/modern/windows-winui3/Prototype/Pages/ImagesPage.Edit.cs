@@ -158,14 +158,31 @@ public sealed partial class ImagesPage
         ShowEditorOf(image.Id, StartTab(), newImage: false);
     }
 
-    // Fills the editor with the image `id` as the project holds it now, and shows the `tab`. False, with the reason shown, when
-    // the image or the compute parameters of the project cannot be read: the editor is then unchanged.
+    // Opens the editor of the image `id` as the project holds it now, on `tab`: the Fill list and the groups of its fill are laid out
+    // for it. False, with the reason shown, when the image or the compute parameters of the project cannot be read: the editor is
+    // then unchanged.
     private bool ShowEditorOf(uint id, Tab tab, bool newImage)
+    {
+        EditedImage? edited = LoadEditorOf(id, tab, newImage);
+        if (edited == null)
+            return false;
+        ShowAnchoredChoices(id, TypeToken(edited.Current.Type), OpeningFill(_rules?.Fill.Placement));
+        ShowAnchoredFields();
+        ListScroll.Visibility = Visibility.Collapsed;
+        EditorScroll.Visibility = Visibility.Visible;
+        ShellWindow.Current?.RefreshHeader();
+        ShowEditorValues(edited.Facts);
+        return true;
+    }
+
+    // Reads the image `id` and its compute parameters into the editor: the image, its type and mode, the anchored rules, the geometry,
+    // the adjustments, and the name and the type boxes. Null, with the reason shown, when they cannot be read.
+    private EditedImage? LoadEditorOf(uint id, Tab tab, bool newImage)
     {
         if (!ReadImageFacts().TryGetValue(id, out ImageFacts? facts))
         {
             Notice.Error("Edit of the image", "This image is not in the project.", NothingChanged, "Select another image.");
-            return false;
+            return null;
         }
         string operation = "Edit of \"" + facts.Name + "\"";
         JsonObject? jobs = JobsBase(out string? problem);
@@ -173,11 +190,12 @@ public sealed partial class ImagesPage
         {
             Notice.Error(operation, problem ?? "The compute parameters cannot be read.", NothingChanged,
                 "Fix the project file, then edit again.");
-            return false;
+            return null;
         }
 
         (int Type, int Mode) current = CurrentChoice(jobs, facts);
-        _edited = new EditedImage(facts, current, ProjectKey());
+        var edited = new EditedImage(facts, current, ProjectKey());
+        _edited = edited;
         _replaceProblem = null;
         _choosing = false;
         _tab = tab;
@@ -190,25 +208,34 @@ public sealed partial class ImagesPage
             EditNameBox.Text = facts.Name;
             EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
         });
-        ShowAnchoredChoices(id, TypeToken(current.Type), OpeningFill(_rules?.Fill.Placement));
-        ShowCustomisation();
-        ShowAnchored();
-        ShowWidth(facts);
-        ListScroll.Visibility = Visibility.Collapsed;
-        EditorScroll.Visibility = Visibility.Visible;
-        ShellWindow.Current?.RefreshHeader();
-        ApplyEditorState();
-        RefreshPreview();
-        return true;
+        return edited;
     }
 
-    // Shows the editor of the image `id` as the project holds it now: its name may have changed. A type change that reset the
-    // fill opens Anchored nails, with its notice.
+    // The values of the editor: its customisation, its anchored rules and its width, then the state of the controls and the preview.
+    // A reload after a store runs this alone, so the Fill list and the groups keep their state.
+    private void ShowEditorValues(ImageFacts facts)
+    {
+        ShowCustomisation();
+        ShowAnchoredValues();
+        ShowWidth(facts);
+        ApplyEditorState();
+        RefreshPreview();
+    }
+
+    // Shows the editor of the image `id` as the project holds it now: its name may have changed. A type change that reset the fill
+    // opens Anchored nails, with its notice, and lays out the new fill. Any other store refreshes the values only.
     private void ReopenEditor(uint id)
     {
         if (_resetNotice != null)
+        {
             _tab = Tab.Anchored;
-        if (!ShowEditorOf(id, _tab, _editingNew))
+            if (!ShowEditorOf(id, _tab, _editingNew))
+                ShowList();
+            return;
+        }
+        if (LoadEditorOf(id, _tab, _editingNew) is { } edited)
+            ShowEditorValues(edited.Facts);
+        else
             ShowList();
     }
 
@@ -379,9 +406,9 @@ public sealed partial class ImagesPage
     private bool IsEditing(EditedImage edited) =>
         _edited is { } now && now.Facts.Id == edited.Facts.Id && now.ProjectKey == edited.ProjectKey;
 
-    // Stores one change of the editor for the image it shows. The stores run one after the other (_stores), and the page is busy
-    // meanwhile. A refused change is not stored: its reason is shown and the control keeps the value. A stored change shows the
-    // project again, so that the next change is measured against what the project holds.
+    // Stores one change of the editor for the image it shows. The stores run one after the other (_stores). A refused change is not
+    // stored: its reason is shown and the control keeps the value. A stored change shows the project again, so that the next change
+    // is measured against what the project holds.
     private Task<bool> CommitAsync(Func<EditedImage, Task<bool>> store) => _stores.Run(() => RunStoreAsync(store));
 
     // Waits for the stores that are queued before this call.
@@ -399,10 +426,9 @@ public sealed partial class ImagesPage
             ApplyEditorState();
             return false;
         }
-        _working = true;
         _resetNotice = null;
         _replacedFile = null;
-        Refresh(null);
+        ApplyEditorState();
         bool stored;
         try
         {
@@ -410,7 +436,6 @@ public sealed partial class ImagesPage
         }
         finally
         {
-            _working = false;
             Refresh(edited.Facts.Id);
         }
         if (stored && IsEditing(edited))
