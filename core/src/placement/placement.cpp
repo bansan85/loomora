@@ -134,9 +134,9 @@ Reason place_density(Context &ctx) {
     const double area = interior ? interior_area_mm2(support) : 0.0;
     const double mean = area > 0.0 ? interior_mean_rho(field, support) : 0.0;
 
-    // The contour nails are checked against the distance only; the interior nails also against the
-    // support and the nailing areas. A contour nail takes the kind of its nailing area, which
-    // begin_nailing_area announces.
+    // Every nail is checked by ctx.accepts (the minimum distance and the support edge). The
+    // interior nails also against the support and the exclusion zones. A contour nail takes the
+    // kind of its nailing area, which begin_nailing_area announces.
     bool interior_phase = false;
     std::uint32_t nailing_area_kind = static_cast<std::uint32_t>(kKindBoundary);
     DensityHooks hooks;
@@ -429,7 +429,7 @@ nailing_area_parts(const std::vector<Point> &polygon,
 // arc length (FR-007a), on the same minimum distance. Reason: no_singular when the image has no
 // singular point and no shape outline (a uniform image), outside_nailing_area when a candidate
 // lies outside the layout, min_distance when a candidate or a fill nail is refused by the minimum
-// distance, no_room otherwise.
+// distance to another nail or to the support edge, no_room otherwise.
 Reason place_singular(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
@@ -470,13 +470,18 @@ Reason place_singular(Context &ctx) {
     if (outlines.empty() && candidates.empty())
         return kNoSingular;
 
+    // The singular points are not checked by Context::accepts: they are added before any fill nail,
+    // so only the support edge is checked here (clear_of_edge). Their spacing is select_singular's.
     bool dropped_outside = false;
+    bool refused_edge = false;
     std::vector<SingularPoint> inside;
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         if (!ctx.attempt())
             return kNone; // cancelled: no reason is kept
         if (layout_kind(support, half_pixel_mm, candidates[i].x_um, candidates[i].y_um) == 0)
             dropped_outside = true;
+        else if (!ctx.clear_of_edge(candidates[i].x_um, candidates[i].y_um))
+            refused_edge = true;
         else
             inside.push_back(candidates[i]);
     }
@@ -567,7 +572,7 @@ Reason place_singular(Context &ctx) {
         return kNone;
     if (dropped_outside)
         return kOutsideNailingArea;
-    if (refused_spacing)
+    if (refused_spacing || refused_edge)
         return kMinDistance;
     return kNoRoom;
 }
@@ -669,9 +674,18 @@ bool Progress::call() {
 
 Context::Context(const Params &params, const Geometry &geometry, Progress &progress)
     : params_(params), geometry_(geometry), progress_(progress),
+      min_distance_um_(std::max<std::int64_t>(1, round_to_um(params.min_distance_mm))),
       grid_(round_to_um(params.min_distance_mm)), nails_(),
       spacing_um_(round_to_um(params.grid_spacing_mm)), placed_singular_(0), placed_outline_(0),
       dropped_constraint_sides_(0) {}
+
+bool Context::accepts(std::int64_t x_um, std::int64_t y_um) const {
+    return grid_.accepts(x_um, y_um) && clear_of_edge(x_um, y_um);
+}
+
+bool Context::clear_of_edge(std::int64_t x_um, std::int64_t y_um) const {
+    return clear_of_outer_contour(geometry_.outline, min_distance_um_, PointUm{x_um, y_um});
+}
 
 void Context::add_nail(std::uint32_t kind, std::int64_t x_um, std::int64_t y_um) {
     const PlacedNail nail = {kind, x_um, y_um};

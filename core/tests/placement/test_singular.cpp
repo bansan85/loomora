@@ -66,6 +66,10 @@ const double kPi = 3.14159265358979323846;
 // The frame is a square of 24 mm centred on the origin; the layout outline is the frame.
 const double kFrameMm = 24.0;
 const double kLayoutMm = 12.0;
+// A support wider than the image: the image border lies inside the support, so the nails on it keep
+// their
+// distance from the support edge.
+const double kWideLayoutMm = 20.0;
 // Raster sides: 0.25 mm per pixel for the Solid shapes, 0.125 mm for the Photographs (SC-003 needs 0.48 mm).
 const std::uint32_t kSolidSide = 96;
 const std::uint32_t kPhotoSide = 192;
@@ -838,7 +842,8 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
 TEST_CASE("singular: a disc cut by the image border is an open arc (FR-002b)",
           "[placement][singular]") {
     // Centred on the top edge, the disc gives an open chain with both ends on the border.
-    // The border is not part of the shape: the arc stays open and no nail lies on the top edge.
+    // The border is not part of the shape: the arc stays open and no nail lies on the top edge of
+    // the image.
     const Shape shape = disc(0.0, kFrameMm / 2.0, 8.0);
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
     const std::vector<Outline> outlines = placement::trace_solid_outlines(raster);
@@ -850,7 +855,7 @@ TEST_CASE("singular: a disc cut by the image border is an open arc (FR-002b)",
         CHECK_FALSE(fills[i].closed);
     }
     const Result result =
-        run(singular_params(40, placement::kSolidShapes, 0.5), geometry_of(raster, kLayoutMm));
+        run(singular_params(40, placement::kSolidShapes, 0.5), geometry_of(raster, kWideLayoutMm));
     REQUIRE(result.nails.size() == 40u);
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         INFO("nail " << i);
@@ -899,7 +904,7 @@ TEST_CASE("singular: a solid shape touching the left and right borders keeps its
     const Shape shape = union_of(disc(-6.0, 0.0, 8.0), disc(6.0, 0.0, 8.0));
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
     const Result result =
-        run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(raster, kLayoutMm));
+        run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(raster, kWideLayoutMm));
     CHECK(result.nails.size() >= 30u);
     std::size_t left = 0;
     std::size_t right = 0;
@@ -947,4 +952,40 @@ TEST_CASE("singular: a node on a slanted outline is an outline node with no half
     CHECK(placement::layout_kind(geometry, 0.0, 3333, 2334) == placement::kKindBoundary);
     // A point well inside the triangle keeps the interior kind.
     CHECK(placement::layout_kind(geometry, 0.0, 5000, 2000) == placement::kKindInterior);
+}
+
+// ----------------------------------------------------------------------------------------------
+// Support edge: no singular point or fill nail lies within the minimum distance of the edge.
+
+TEST_CASE("singular: a singular point on the support edge is refused, the rest keep the distance",
+          "[placement][singular][edge]") {
+    // A black block in a corner of the frame, from (-12, -12) to (0, 0) mm: its corners (-12, -12),
+    // (0, -12) and
+    // (-12, 0) lie on the support edge and are refused. The corner (0, 0) is 12 mm from the edge
+    // and is kept.
+    const Raster raster = raster_of(box(-12.0, -12.0, 0.0, 0.0), kSolidSide, 0, 255);
+    const Geometry geometry = geometry_of(raster, kLayoutMm);
+    const Result result = run(singular_params(6, placement::kSolidShapes), geometry);
+    REQUIRE_FALSE(result.nails.empty());
+    CHECK_FALSE(has_nail_at(result, -12.0, -12.0, kCornerTol));
+    CHECK(has_nail_at(result, 0.0, 0.0, kCornerTol));
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        INFO("nail " << i << " at " << to_mm(result.nails[i].x_um) << ", "
+                     << to_mm(result.nails[i].y_um));
+        const double edge_mm = distance_to_outline(to_mm(result.nails[i].x_um),
+                                                   to_mm(result.nails[i].y_um), geometry.outline);
+        CHECK(edge_mm >= 1.0 - 0.001);
+    }
+}
+
+TEST_CASE("singular: points all within the minimum distance of the edge give reason min_distance",
+          "[placement][singular][edge]") {
+    // A black square of 0.5 mm in a corner of the frame: each of its points lies within 1 mm of the
+    // support edge.
+    const Raster raster = raster_of(box(-12.0, -12.0, -11.5, -11.5), kSolidSide, 0, 255);
+    const Result result =
+        run(singular_params(4, placement::kSolidShapes), geometry_of(raster, kLayoutMm));
+    CHECK(result.nails.empty());
+    CHECK(result.report.placed == 0u);
+    CHECK(result.report.reason == placement::kMinDistance);
 }

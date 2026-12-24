@@ -113,8 +113,13 @@ class Context {
     // Counts one candidate attempt. A method checks it after each attempt and returns when it is false.
     bool attempt() { return progress_.attempt(); }
 
-    // True when (x_um, y_um) is at least the minimum distance away from every nail accepted so far.
-    bool accepts(std::int64_t x_um, std::int64_t y_um) const { return grid_.accepts(x_um, y_um); }
+    // True when (x_um, y_um) is at least the minimum distance away from every nail accepted so far
+    // and from the support edge (clear_of_edge).
+    bool accepts(std::int64_t x_um, std::int64_t y_um) const;
+
+    // True when (x_um, y_um) is at least the minimum distance away from the outline of the support,
+    // the physical edge before the clip to the nailing area.
+    bool clear_of_edge(std::int64_t x_um, std::int64_t y_um) const;
 
     // Keeps a nail of the given NailKind at (x_um, y_um), in generation order. The caller checks
     // accepts() first.
@@ -140,6 +145,7 @@ class Context {
     const Params &params_;
     const Geometry &geometry_;
     Progress &progress_;
+    std::int64_t min_distance_um_; // the minimum distance, at least 1 micrometre
     DistanceGrid grid_;
     std::vector<PlacedNail> nails_;
     std::int64_t spacing_um_;

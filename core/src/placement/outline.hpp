@@ -64,9 +64,9 @@ void selected_contours(const Params &params, const Geometry &geometry,
 // (allocate_by_length), and each stretch takes its share at the half steps of place_on_contour,
 // strictly inside it. A contour without a corner is spaced as place_on_contour does. A corner
 // refused by the minimum distance is dropped. Each nail is kept only when the minimum distance
-// holds against every nail accepted before it. The nails of a contour are generated in position
-// order along it. Reason: no_nailing_area when no selected contour has a length, min_distance when
-// fewer nails than requested were placed, none otherwise.
+// holds against every nail accepted before it and against the support edge. The nails of a contour
+// are generated in position order along it. Reason: no_nailing_area when no selected contour has a
+// length, min_distance when fewer nails than requested were placed, none otherwise.
 Reason place_outline(Context &ctx);
 
 // The sampling step of the edge weight, in micrometres (research R6): min(d_min, nail diameter) / 10 in whole
