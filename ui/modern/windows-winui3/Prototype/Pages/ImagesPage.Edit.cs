@@ -95,6 +95,10 @@ public sealed partial class ImagesPage
         MaxNailsBox.Minimum = MaxNailsMinimum;
         MaxNailsBox.Maximum = MaxNailsMaximum;
         AutomationProperties.SetHelpText(MaxNailsBox, MaxNailsHint);
+        // Wired in code, after the XAML is loaded: a handler set in the XAML runs while the groups are being
+        // created, when the other group does not exist yet (its IsExpanded="True" would throw on load).
+        NailsSection.Expanding += AnchoredGroup_Expanding;
+        FillOptionsSection.Expanding += AnchoredGroup_Expanding;
         WireSliders();
     }
 

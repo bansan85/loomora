@@ -295,7 +295,6 @@
                                 <!-- Nails: the diameter, the minimum distance and the maximum number of nails. Open at first. -->
                                 <Expander x:Name="NailsSection" Header="Nails" HorizontalAlignment="Stretch"
                                           HorizontalContentAlignment="Stretch" IsExpanded="True"
-                                          Expanding="AnchoredGroup_Expanding"
                                           AutomationProperties.Name="Nails"
                                           AutomationProperties.AutomationId="images.anchored-nails-section">
                                     <StackPanel Spacing="12">
@@ -318,7 +317,6 @@
                                 <!-- The options of the chosen fill, named after the fill. Hidden for a fill with no option, closed at first. -->
                                 <Expander x:Name="FillOptionsSection" HorizontalAlignment="Stretch"
                                           HorizontalContentAlignment="Stretch" IsExpanded="False" Visibility="Collapsed"
-                                          Expanding="AnchoredGroup_Expanding"
                                           AutomationProperties.AutomationId="images.anchored-options-section">
                                     <StackPanel Spacing="12">
                                         <!-- The detector and the thresholds of Edge: the thresholds are whole numbers from 0 to 255. -->
