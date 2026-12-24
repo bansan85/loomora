@@ -50,7 +50,9 @@
 
 namespace placement = loomora::placement;
 using placement::Geometry;
+using placement::Outline;
 using placement::Params;
+using placement::PixelPoint;
 using placement::PlacedNail;
 using placement::Point;
 using placement::Raster;
@@ -325,6 +327,20 @@ double distance_to_outline(double x, double y, const std::vector<Point> &polygon
         best = std::min(best, std::sqrt(px * px + py * py));
     }
     return best;
+}
+
+// True when an outline of the list starts or ends at the pixel corner (x, y).
+bool chain_ends_at(const std::vector<Outline> &outlines, std::int32_t x, std::int32_t y) {
+    for (std::size_t i = 0; i < outlines.size(); ++i) {
+        const std::vector<PixelPoint> &points = outlines[i].points;
+        if (points.empty())
+            continue;
+        const PixelPoint &front = points.front();
+        const PixelPoint &back = points.back();
+        if ((front.x == x && front.y == y) || (back.x == x && back.y == y))
+            return true;
+    }
+    return false;
 }
 
 SingularPoint candidate(std::int64_t x_um, std::int64_t y_um, std::int64_t strength) {
@@ -811,6 +827,32 @@ TEST_CASE("singular: a disc cut by the image border is filled along the border t
     for (std::size_t i = 0; i < result.nails.size(); ++i)
         on_top_edge = on_top_edge || std::fabs(to_mm(result.nails[i].y_um) - kFrameMm / 2.0) <= half_pixel;
     CHECK(on_top_edge);
+}
+
+TEST_CASE("singular: two lobes cut by the top edge are not closed along the light gap between them "
+          "(FR-002b)",
+          "[placement][singular]") {
+    // A heart-like shape: two discs cut by the top edge, and a block below them. The background
+    // between the lobes reaches the top edge in the pixel columns 45 to 50 (the lobes end at the
+    // corners 45 and 51). The chains of the lobes must not be closed along that gap, so no node of
+    // the fill lies on the top edge between the lobes.
+    const Shape heart =
+        union_of(disc(-4.0, 10.0, 3.8), union_of(disc(4.0, 10.0, 3.8), box(-8, -6, 8, 10)));
+    const Raster raster = raster_of(heart, kSolidSide, 0, 255);
+    const std::vector<Outline> outlines = placement::trace_solid_outlines(raster);
+    // The lobes stay outlined: their chains start at the sides of the gap on the top edge.
+    CHECK(chain_ends_at(outlines, 45, 0));
+    CHECK(chain_ends_at(outlines, 51, 0));
+    const std::vector<Outline> fills = placement::closed_fill_outlines(
+        outlines, placement::solid_shape_mask(raster), kSolidSide, kSolidSide);
+    bool on_gap = false;
+    for (std::size_t i = 0; i < fills.size(); ++i) {
+        for (std::size_t k = 0; k < fills[i].points.size(); ++k) {
+            const PixelPoint &p = fills[i].points[k];
+            on_gap = on_gap || (p.y == 0 && p.x > 45 && p.x < 51);
+        }
+    }
+    CHECK_FALSE(on_gap);
 }
 
 TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[placement][singular]") {

@@ -580,35 +580,82 @@ bool on_border(const PixelPoint &p, std::int64_t width, std::int64_t height) {
     return p.x == 0 || p.x == width || p.y == 0 || p.y == height;
 }
 
-// The closed loop of an open chain: the chain, then the walk along the image border from its last corner back to
-// its first corner. The walk is the shorter of the two (by its length in pixels); when both are equal, the clockwise
-// one. The corners strictly inside the walk are added; the first corner closes the loop.
-Outline close_on_border(const Outline &chain, std::int64_t width, std::int64_t height) {
+// The walk of an open chain along the image border, from its last corner back to its first corner.
+// The walk is the shorter of the two (by its length in perimeter segments), the clockwise one on a
+// tie.
+struct BorderWalk {
+    std::int64_t last;      // perimeter position of the last corner of the chain
+    std::int64_t direction; // 1 clockwise, -1 counter-clockwise
+    std::int64_t length;    // number of perimeter segments of the walk
+};
+
+BorderWalk border_walk(const Outline &chain, std::int64_t width, std::int64_t height) {
     const std::int64_t perimeter = 2 * (width + height);
     const std::int64_t last = border_position(chain.points.back(), width, height);
     const std::int64_t first = border_position(chain.points.front(), width, height);
     const std::int64_t clockwise = (first - last + perimeter) % perimeter;
     const std::int64_t counter = perimeter - clockwise;
     const bool use_clockwise = clockwise <= counter;
-    const std::int64_t length = use_clockwise ? clockwise : counter;
-    const std::int64_t direction = use_clockwise ? 1 : -1;
+    BorderWalk walk;
+    walk.last = last;
+    walk.direction = use_clockwise ? 1 : -1;
+    walk.length = use_clockwise ? clockwise : counter;
+    return walk;
+}
+
+// The row-major index of the pixel that a perimeter segment runs along. Segment p joins the corners
+// at the perimeter positions p and p + 1, so it is one side of a pixel of the border row or column.
+std::int64_t border_segment_pixel(std::int64_t segment, std::int64_t width, std::int64_t height) {
+    if (segment < width)
+        return segment;
+    if (segment < width + height)
+        return (segment - width) * width + width - 1;
+    if (segment < 2 * width + height)
+        return (height - 1) * width + (2 * width + height - 1 - segment);
+    return (2 * width + 2 * height - 1 - segment) * width;
+}
+
+// True when every pixel along the walk belongs to the shape, so the walk crosses no background.
+bool walk_on_shape(const BorderWalk &walk, const std::vector<std::uint8_t> &shape,
+                   std::int64_t width, std::int64_t height) {
+    const std::int64_t perimeter = 2 * (width + height);
+    for (std::int64_t k = 0; k < walk.length; ++k) {
+        const std::int64_t segment = walk.direction > 0 ? walk.last + k : walk.last - 1 - k;
+        const std::int64_t pixel =
+            border_segment_pixel((segment % perimeter + perimeter) % perimeter, width, height);
+        if (shape[static_cast<std::size_t>(pixel)] == 0)
+            return false;
+    }
+    return true;
+}
+
+// The closed loop of an open chain: the chain, then the corners strictly inside its walk. The first
+// corner of the chain closes the loop.
+Outline close_on_border(const Outline &chain, const BorderWalk &walk, std::int64_t width,
+                        std::int64_t height) {
+    const std::int64_t perimeter = 2 * (width + height);
     Outline loop;
     loop.points = chain.points;
     loop.closed = true;
-    for (std::int64_t k = 1; k < length; ++k)
-        loop.points.push_back(border_corner((last + direction * k + perimeter) % perimeter, width, height));
+    for (std::int64_t k = 1; k < walk.length; ++k)
+        loop.points.push_back(
+            border_corner((walk.last + walk.direction * k + perimeter) % perimeter, width, height));
     return loop;
 }
 
 } // namespace
 
-// The loops of the outline fill (FR-007a, FR-002b): a closed outline is kept as it is, and an open chain whose two ends
-// lie on the image border is closed along the border (close_on_border). The chains that do not end on the border are
-// left out. The singular points keep the outlines as they are: the border corners never become singular points.
-std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, std::uint32_t width,
-                                          std::uint32_t height) {
+// The loops of the outline fill (FR-007a, FR-002b): a closed outline is kept as it is. An open
+// chain whose two ends lie on the image border is closed along its walk on the border, when every
+// pixel of that walk belongs to the shape (`shape`: row-major, 1 for the shape, as shape_mask gives
+// it). The other chains are left out, and so is every chain when `shape` does not hold width times
+// height values. The singular points keep the traced outlines.
+std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines,
+                                          const std::vector<std::uint8_t> &shape,
+                                          std::uint32_t width, std::uint32_t height) {
     const std::int64_t w = static_cast<std::int64_t>(width);
     const std::int64_t h = static_cast<std::int64_t>(height);
+    const bool shape_fits = shape.size() == static_cast<std::size_t>(width) * height;
     std::vector<Outline> loops;
     for (std::size_t i = 0; i < outlines.size(); ++i) {
         const Outline &outline = outlines[i];
@@ -616,10 +663,12 @@ std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, 
             loops.push_back(outline);
             continue;
         }
-        if (outline.points.size() < 2 || !on_border(outline.points.front(), w, h) ||
+        if (!shape_fits || outline.points.size() < 2 || !on_border(outline.points.front(), w, h) ||
             !on_border(outline.points.back(), w, h))
             continue;
-        loops.push_back(close_on_border(outline, w, h));
+        const BorderWalk walk = border_walk(outline, w, h);
+        if (walk_on_shape(walk, shape, w, h))
+            loops.push_back(close_on_border(outline, walk, w, h));
     }
     return loops;
 }

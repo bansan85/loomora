@@ -151,11 +151,15 @@ std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, 
 // The outline of a closed loop in millimetres, for the fill of FR-007a (place_on_contour of outline.hpp).
 std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &frame);
 
-// The loops of the outline fill (FR-007a, FR-002b): a closed outline as it is, and an open chain whose two ends lie on
-// the image border closed along the border (the shorter walk, the clockwise one on a tie). The chains that do not
-// end on the border are left out. The singular points keep the traced outlines.
-std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, std::uint32_t width,
-                                          std::uint32_t height);
+// The loops of the outline fill (FR-007a, FR-002b): a closed outline as it is. An open chain whose
+// two ends lie on the image border is closed along its walk on the border (the shorter one, the
+// clockwise one on a tie) when every pixel of the walk belongs to the shape. `shape` is the shape
+// mask of the raster the outlines were traced from (shape_mask: width times height values,
+// row-major). The other chains are left out, and so is every chain when `shape` has another size.
+// The singular points keep the traced outlines.
+std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines,
+                                          const std::vector<std::uint8_t> &shape,
+                                          std::uint32_t width, std::uint32_t height);
 
 // The selection (research R4, FR-006, FR-007): the candidates sorted by strength, largest first, ties by reading order
 // (the top row first, then the left column, as in the image),
