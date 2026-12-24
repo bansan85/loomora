@@ -39,6 +39,7 @@ internal static class SupportsPageSelfTest
         CheckSubTabs(failures);
         CheckFixedFills(failures);
         CheckFillLabels(failures);
+        CheckOutlineBox(failures);
         CheckNailCount(failures);
         CheckFixedBlockReason(failures);
         CheckStoredSetReadOnly(failures);
@@ -82,6 +83,16 @@ internal static class SupportsPageSelfTest
     {
         Expect(failures, SupportsPage.FillLabel("outline") == "Outline" && SupportsPage.FillLabel("grid") == "Interior",
             "the Fill list of Fixed nails must show Outline and Interior (the grid fill)");
+    }
+
+    // The check box Combine with outline is checked for a new set, and it is shown for the Interior fill only. A stored set without
+    // the member reads unchecked (FixedNailsSelfTest).
+    private static void CheckOutlineBox(List<string> failures)
+    {
+        Expect(failures, SupportsPage.DefaultOutline,
+            "the Combine with outline check box of a new fixed nail set must be checked");
+        Expect(failures, SupportsPage.OutlineBoxShown("grid") && !SupportsPage.OutlineBoxShown("outline"),
+            "the Combine with outline check box must be shown for the Interior fill only");
     }
 
     // The maximum number of nails of a fixed nail set is 5 to 100,000, and 500 by default.

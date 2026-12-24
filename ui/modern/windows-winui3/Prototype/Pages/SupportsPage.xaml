@@ -501,6 +501,10 @@
                                                       SelectionChanged="FixedFillBox_SelectionChanged"
                                                       AutomationProperties.Name="Fill"
                                                       AutomationProperties.AutomationId="supports.fixed-fill-combo" />
+                                            <CheckBox x:Name="FixedOutlineBox" Content="Combine with outline" Visibility="Collapsed"
+                                                      Click="FixedOutlineBox_Click"
+                                                      AutomationProperties.Name="Combine with outline"
+                                                      AutomationProperties.AutomationId="supports.fixed-outline-check" />
                                             <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
                                                        SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
                                                        AutomationProperties.Name="Grid spacing in millimetres"

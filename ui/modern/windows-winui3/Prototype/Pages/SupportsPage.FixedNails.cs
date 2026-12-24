@@ -62,6 +62,8 @@ public sealed partial class SupportsPage
     private const double DefaultDiameterMm = 1;
     // The minimum distance between the centres of two nails of a new set: 1 cm.
     internal const double DefaultMinDistanceMm = 10;
+    // The check box Combine with outline of a new set is checked. A stored set takes its stored member (an absent member: unchecked).
+    internal const bool DefaultOutline = true;
     // The label and the accessible name of the minimum distance: the distance is measured between the centres of the nails.
     internal const string FixedMinDistanceLabel = "Minimum centre-to-centre distance (mm)";
     internal const string FixedMinDistanceName = "Minimum centre-to-centre distance in millimetres";
@@ -295,6 +297,7 @@ public sealed partial class SupportsPage
         FixedCountBox.Value = NailCountDefault;
         FixedDiameterBox.Value = DefaultDiameterMm;
         FixedMinDistanceBox.Value = DefaultMinDistanceMm;
+        FixedOutlineBox.IsChecked = DefaultOutline;
         FixedNoteText.Text = string.Empty;
         ShowDescriptionName();
     }
@@ -302,7 +305,7 @@ public sealed partial class SupportsPage
     private void FillStoredSetFields(FixedSetSummary stored, ShapeSpec? spec)
     {
         string? token = spec == null ? null : FixedNailsSession.TokenOfShape(spec.Shape);
-        (double diameter, double minDistance, int maxNails) = Fixed.OptionsOfFixedSet(stored.Id);
+        (double diameter, double minDistance, int maxNails, bool outline) = Fixed.OptionsOfFixedSet(stored.Id);
         _fill = FillOutline;
         _shape = token ?? ShapeRectangle;
         _shownDescription = null;
@@ -317,6 +320,7 @@ public sealed partial class SupportsPage
         FixedCountBox.Value = maxNails > 0 ? maxNails : NailCountDefault;
         FixedDiameterBox.Value = diameter;
         FixedMinDistanceBox.Value = minDistance;
+        FixedOutlineBox.IsChecked = outline;
         FixedNoteText.Text = StoredSetNote(stored);
     }
 
@@ -345,7 +349,9 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
+        SetFieldEnabled(FixedOutlineBox, editable, offReason);
         FixedFillBox.Visibility = Show(!usedSet);
+        FixedOutlineBox.Visibility = Show(!usedSet && OutlineBoxShown(_fill));
         FixedAreaBlock.Visibility = Show(_setOpen);
         FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);
@@ -468,6 +474,8 @@ public sealed partial class SupportsPage
     }
 
     private void FixedNumber_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => FixedChanged();
+
+    private void FixedOutlineBox_Click(object sender, RoutedEventArgs e) => FixedChanged();
 
     // The name in the dropdown is stored when the dropdown loses focus or Enter is pressed (CommitFixedName).
     private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
@@ -631,7 +639,8 @@ public sealed partial class SupportsPage
     // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one.
     private FixedSetDraft DraftOf(SupportItem support) => new FixedSetDraft(
         _setId, (int)support.Id, NameOfDraft(), FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
-        Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox));
+        Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox),
+        FixedOutlineBox.IsChecked == true);
 
     // The name a run carries: the text of the dropdown. A new set with a blank text takes the description.
     private string NameOfDraft() => _setId == null ? NameOrDescription(FixedSetBox.Text, DescriptionNow()) : FixedSetBox.Text;
@@ -916,6 +925,9 @@ public sealed partial class SupportsPage
         FillGrid => "Interior",
         _ => fill,
     };
+
+    // The check box Combine with outline is shown for the Interior fill only: the outline is combined with the grid.
+    internal static bool OutlineBoxShown(string fill) => fill == FillGrid;
 
     // The icon of a fill in the placement icons (PlacementIcons.Fill): Outline 0, Grid 3.
     internal static int IconIndexOf(string fill) => fill switch

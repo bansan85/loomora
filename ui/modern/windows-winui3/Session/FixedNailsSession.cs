@@ -27,9 +27,11 @@ internal sealed record SaveResult(bool Succeeded, string Message);
 
 // The values of a fixed nail set as the page shows them. Id is null for a new set. Shape is the shape with its sizes and its details,
 // as the shape panel holds them (a circle and a square have one size, which is the width and the height). Fill is "outline" or
-// "grid" (the UI names). GridSpacingMm is read for the grid only, Count is the number of nails asked for.
+// "grid" (the UI names). GridSpacingMm is read for the grid only, Count is the number of nails asked for. Outline is the check box
+// Combine with outline: it is stored with the set, and it changes the run of the grid only.
 internal sealed record FixedSetDraft(int? Id, int FrameId, string Name, Prototype.ShapeSpec Shape, double OffsetXmm, double OffsetYmm,
-                                     string Fill, double GridSpacingMm, int Count, double NailDiameterMm, double MinDistanceMm);
+                                     string Fill, double GridSpacingMm, int Count, double NailDiameterMm, double MinDistanceMm,
+                                     bool Outline);
 
 // The fixed nail sets of a project: the session of the Fixed nails sub-tab of the Support editor.
 internal sealed class FixedNailsSession
@@ -149,7 +151,7 @@ internal sealed class FixedNailsSession
             layoutNails.MarkReplaced(existing is { NailCount: > 0 });
         SessionResult saved = await store.SaveAsync(root, new LayoutEdit(existing, (uint)draft.FrameId, draft.Name, layoutNails,
             draft.MinDistanceMm, draft.NailDiameterMm, current.MaxNails, Prototype.SupportStore.ShapeJson(draft.Shape, null),
-            WritesNails: writesNails));
+            WritesNails: writesNails, Outline: draft.Outline));
         if (!saved.Succeeded)
             return new SaveResult(false, NameMessage(Text(saved)));
         if (existing != null && writesNails)
@@ -171,7 +173,8 @@ internal sealed class FixedNailsSession
         LayoutParams current = await store.ParamsOfAsync(existing.Id);
         using NailSet none = NailSet.Empty();
         SessionResult renamed = await store.SaveAsync(root, new LayoutEdit(existing, existing.Frame, name, none,
-            current.MinDistanceMm, current.NailDiameterMm, current.MaxNails, current.NailingAreaJson, WritesNails: false));
+            current.MinDistanceMm, current.NailDiameterMm, current.MaxNails, current.NailingAreaJson, WritesNails: false,
+            Outline: current.Outline));
         return renamed.Succeeded ? Ok() : new SaveResult(false, NameMessage(Text(renamed)));
     }
 
@@ -193,12 +196,12 @@ internal sealed class FixedNailsSession
         return nailingAreaJson == null ? null : Prototype.SupportStore.ShapeFromParamsJson(nailingAreaJson, out _);
     }
 
-    // The options of a stored fixed nail set: its nail diameter and its minimum distance (mm), and its maximum number of nails (0:
-    // no maximum).
-    public (double NailDiameterMm, double MinDistanceMm, int MaxNails) OptionsOfFixedSet(int id)
+    // The options of a stored fixed nail set: its nail diameter and its minimum distance (mm), its maximum number of nails (0: no
+    // maximum), and whether it combines the outline (false when the entry has no such member).
+    public (double NailDiameterMm, double MinDistanceMm, int MaxNails, bool Outline) OptionsOfFixedSet(int id)
     {
         LayoutParams options = store.ParamsOf((uint)id);
-        return (options.NailDiameterMm, options.MinDistanceMm, options.MaxNails);
+        return (options.NailDiameterMm, options.MinDistanceMm, options.MaxNails, options.Outline);
     }
 
     // The shape module's name of a nailing area token ("circle" to Circle), or null for a token the page does not draw.

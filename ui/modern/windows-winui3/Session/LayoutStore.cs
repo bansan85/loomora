@@ -102,15 +102,18 @@ internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
 // The parameters of a layout in compute.json ("layouts"), in mm. Stored is false when the project has no entry for it
 // (the defaults are shown).
 // MaxNails is the number of nails the layout allows (0: no maximum) and NailingAreaJson the shape parameters of the nailing area the
-// nails must lie in (null: no nailing area), both optional members of the entry.
+// nails must lie in (null: no nailing area). Outline is the "Combine with outline" member (false when the entry has none). All
+// are optional members of the entry.
 internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm, bool Stored, int MaxNails = 0,
-                                    string? NailingAreaJson = null);
+                                    string? NailingAreaJson = null, bool Outline = false);
 
 // What the page asks to save: Existing is null for a layout that is not in the project yet.
 // WritesNails false keeps the nails of the layout: the nails of the edit are ignored and nothing is staged for them. Only a
-// save of a fixed nail set with a new run writes nails (spec 014).
+// save of a fixed nail set with a new run writes nails (spec 014). Outline is written as the outline member of the entry only
+// when true.
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
-                                  double NailDiameterMm, int MaxNails = 0, string? NailingAreaJson = null, bool WritesNails = true);
+                                  double NailDiameterMm, int MaxNails = 0, string? NailingAreaJson = null, bool WritesNails = true,
+                                  bool Outline = false);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
 // line, then warnings) and, on a refusal, the reason in one sentence.
@@ -243,13 +246,14 @@ internal sealed class LayoutStore
     internal async Task<LayoutParams> ParamsOfAsync(uint layout) =>
         ParseParams(await session.ReadEntryAsync(JobsEntry), layout);
 
-    private static LayoutParams ParseParams(byte[]? bytes, uint layout)
+    internal static LayoutParams ParseParams(byte[]? bytes, uint layout)
     {
         double min = DefaultMinDistanceMm;
         double diameter = DefaultNailDiameterMm;
         bool stored = false;
         int maxNails = 0;
         string? nailingArea = null;
+        bool outline = false;
         if (bytes != null)
         {
             try
@@ -275,6 +279,7 @@ internal sealed class LayoutStore
                         maxNails = max;
                     if (entry.TryGetProperty("shape", out JsonElement sh) && sh.ValueKind == JsonValueKind.Object)
                         nailingArea = sh.GetRawText();
+                    outline = entry.TryGetProperty("outline", out JsonElement ol) && ol.ValueKind == JsonValueKind.True;
                 }
             }
             catch (JsonException)
@@ -282,7 +287,7 @@ internal sealed class LayoutStore
                 // an unreadable entry shows the defaults
             }
         }
-        return new LayoutParams(min, diameter, stored, maxNails, nailingArea);
+        return new LayoutParams(min, diameter, stored, maxNails, nailingArea, outline);
     }
 
     // The nails of a layout as a private copy to edit, or null when they cannot be read. A layout this session
@@ -386,7 +391,8 @@ internal sealed class LayoutStore
         // 1. The parameters: checked first, nothing is staged yet.
         LayoutParams current = ParamsOf(existing.Id);
         bool paramsChanged = edit.MinDistanceMm != current.MinDistanceMm || edit.NailDiameterMm != current.NailDiameterMm ||
-                             edit.MaxNails != current.MaxNails || !SameNailingArea(edit.NailingAreaJson, current.NailingAreaJson);
+                             edit.MaxNails != current.MaxNails || !SameNailingArea(edit.NailingAreaJson, current.NailingAreaJson) ||
+                             edit.Outline != current.Outline;
         byte[]? normalisedJobs = null;
         if (paramsChanged)
         {
@@ -574,6 +580,10 @@ internal sealed class LayoutStore
             entry["shape"] = nailingArea;
         else
             entry.Remove("shape");
+        if (edit.Outline)
+            entry["outline"] = true;
+        else
+            entry.Remove("outline");
         layouts[key] = entry;
         return root.ToJsonString();
     }
