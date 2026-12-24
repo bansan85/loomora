@@ -275,7 +275,8 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | NumberBox | `supports.fixed-area-diameter-number`, `supports.fixed-area-side-number`, `supports.fixed-area-width-number`, `supports.fixed-area-height-number`, `supports.fixed-area-corner-number`, `supports.fixed-area-sides-number`, `supports.fixed-area-points-number`, `supports.fixed-area-inner-number`, `supports.fixed-area-petals-number`, `supports.fixed-area-petal-width-number`, `supports.fixed-area-crescent-number`, `supports.fixed-area-offset-number`, `supports.fixed-area-exponent-number` | Spinner/Edit | The sizes and details of the nailing area, the fields of the shape panel of the Shape sub-tab with the prefix `supports.fixed-area-` |
 | NumberBox | `supports.fixed-area-offset-x-number`, `supports.fixed-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres (labelled X (mm) and Y (mm)) |
 | ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Interior (grid spacing shown for Interior), under the shape. Hidden on a set that a String uses |
-| CheckBox | `supports.fixed-outline-check` | CheckBox | Combine with outline, under the Fill: shown for Interior only, checked for a new set, unchecked for a stored set without it. Hidden on a set that a String uses |
+| ComboBox | `supports.fixed-placement-combo` | ComboBox | Placement (labelled Placement), under the Fill: Delaunay, Grid. Shown for Interior only, Delaunay for a new set, Grid for a stored set without it. Hidden on a set that a String uses |
+| CheckBox | `supports.fixed-outline-check` | CheckBox | Combine with outline, under the Placement: shown for Interior only, checked for a new set, unchecked for a stored set without it. Hidden on a set that a String uses |
 | NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum centre-to-centre distance in millimetres (labelled Minimum centre-to-centre distance (mm), default 10 mm) |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused run or a refused rename or deletion, under the rail |
 | TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
@@ -285,6 +286,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | TextBlock | `supports.fixed-reason-text` | Text | The reason the nails are not computed (a String blocks the support, or a value is missing or refused), hidden when there is none |
 | ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
 | ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-interior` | ComboBoxItem | Outline, Interior (the interior fill) |
+| ComboBoxItem | `supports.fixed-placement-delaunay`, `supports.fixed-placement-grid` | ComboBoxItem | Delaunay, Grid (the interior placement) |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the last successful run: the nails placed and missing, with the reason. Hidden until a run reports |
 
 ## Spools (`spools.`)
