@@ -1671,7 +1671,7 @@ REPORT_LOOKAHEAD = 12
 # The exact report of the files that open with warnings: the rows of project.warnings-list, joined by line breaks.
 # matrix/matrix.loomora (tools/gen_field_matrix.py, case typical) holds an entry the format does not define and a frame
 # whose box is off the origin.
-MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept "
+MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept "
                    "(x-acme/notes.txt)\n"
                    "warn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin "
                    "(tolerance 0.01 mm) (frames/12/frame.json)")
@@ -1681,14 +1681,14 @@ KNOWN_WARNINGS = {"matrix/matrix.loomora": MATRIX_WARNINGS,
                   'refgen/one.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
                   'corpus/warning-warn.light_project.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
                   'corpus/warning-warn.light_project-mesh3d.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
-                  'corpus/warning-warn.unknown_entry.loomora': 'warn.unknown_entry: the entry x-acme/note.txt is not defined by this version of the format; it is kept (x-acme/note.txt)',
+                  'corpus/warning-warn.unknown_entry.loomora': 'warn.unknown_entry: the entry x-acme/note.txt is not defined by this version of the format. It is kept (x-acme/note.txt)',
                   'corpus/warning-warn.nail_distance.loomora': 'warn.nail_distance: nails 0 and 7 are 1 mm apart, closer than the sum of their radii (2 mm) (frames/1/layouts/1/nails.json)',
                   'corpus/warning-warn.timestamp.loomora': 'warn.timestamp: created_at 2026-02-31T00:00:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
                   'corpus/warning-warn.timestamp-leap-second.loomora': 'warn.timestamp: modified_at 2026-06-30T23:59:60Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
                   'corpus/warning-warn.timestamp-result.loomora': 'warn.timestamp: created_at 2025-02-29T09:30:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (results/1/result.json)',
                   'corpus/warning-warn.origin_offset.loomora': 'warn.origin_offset: the bounding box of the frame is centred at x = 10 mm, not at the origin (tolerance 0.01 mm) (frames/1/frame.json)',
                   'corpus/warning-warn.thumbnail_size.loomora': 'warn.thumbnail_size: the thumbnail is not a PNG within 256 x 256 px and 64 KiB (images/1/thumb.png)',
-                  'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format; it is kept (x-loomora/jobs.json)'}
+                  'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format. It is kept (x-loomora/jobs.json)'}
 
 
 def open_report_steps(steps, i):
@@ -3319,7 +3319,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
@@ -3436,7 +3436,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
@@ -3450,7 +3450,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
@@ -3465,7 +3465,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room edited", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
