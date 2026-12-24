@@ -2844,8 +2844,9 @@ COVERAGE_SCENARIOS = (
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has no "
             "set, so its Fixed nails opens with no set: the dropdown is empty, no field is shown and + starts a new set, which the dropdown "
             "names New fixed nail set until a run stores it",
-            "the fields are in two blocks that open one at a time, the first open: Dimension and position "
-            "(supports.fixed-area-block), which holds the fill under the shape, and Nails (supports.fixed-nails-block). A field "
+            "the fields are in three blocks that open one at a time, the first open: Layout (supports.fixed-layout-block), which "
+            "holds the shape, the fill, the placement and Combine with outline, Size and position (supports.fixed-size-block), which "
+            "holds the grid spacing, the shape sizes and options, X and Y, and Nails (supports.fixed-nails-block). A field "
             "of a closed block is not shown, so the steps open its block first, and opening a block closes the one that was open",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
             "A run starts with each change of a value, so the steps do not wait for a button: the step waits until the dropdown of the "
@@ -2862,8 +2863,9 @@ COVERAGE_SCENARIOS = (
             {"set": "supports.fixed-set-combo", "value": "Square fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
             {"expect": "supports.fixed-area-combo", "value": "Circle"},
-            {"set": "supports.fixed-area-diameter-number", "value": 150},
             {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"invoke": "supports.fixed-size-block"},
+            {"set": "supports.fixed-area-diameter-number", "value": 150},
             {"invoke": "supports.fixed-nails-block"},
             {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
             {"set": "supports.fixed-count-number", "value": 12},
@@ -5272,7 +5274,7 @@ PAGE_SCENARIOS = (
         "support-fixed-nails-set-list",
         "Spec 014, the Fixed nails dropdown: it is disabled while the support has no fixed nail set, enabled "
         "while it has one, and + lists and selects the new set at once, with the dropdown enabled. The Name "
-        "field sits under the dropdown, outside the Dimension and position block. Nothing is saved: the file "
+        "field sits under the dropdown, outside the Layout, Size and position and Nails blocks. Nothing is saved: the file "
         "keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "

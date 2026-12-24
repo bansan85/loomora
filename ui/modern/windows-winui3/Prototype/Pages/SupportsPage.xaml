@@ -486,11 +486,11 @@
                                                 AutomationProperties.AutomationId="supports.fixed-remove-set-button" />
                                     </Grid>
 
-                                    <!-- The fields of the set, in two blocks that open one at a time (Accordion), the first open. The fill and the
+                                    <!-- The fields of the set, in three blocks that open one at a time (Accordion), the first open. The fill and the
                                          Nails block are the ones of an editable set. -->
-                                    <Expander x:Name="FixedAreaBlock" Header="Dimension and position" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                              AutomationProperties.Name="Dimension and position"
-                                              AutomationProperties.AutomationId="supports.fixed-area-block">
+                                    <Expander x:Name="FixedLayoutBlock" Header="Layout" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                              AutomationProperties.Name="Layout"
+                                              AutomationProperties.AutomationId="supports.fixed-layout-block">
                                         <StackPanel Spacing="16">
                                             <ComboBox x:Name="FixedAreaBox" Header="Shape" HorizontalAlignment="Stretch"
                                                       SelectionChanged="FixedAreaBox_SelectionChanged"
@@ -510,6 +510,12 @@
                                                       Click="FixedOutlineBox_Click"
                                                       AutomationProperties.Name="Combine with outline"
                                                       AutomationProperties.AutomationId="supports.fixed-outline-check" />
+                                        </StackPanel>
+                                    </Expander>
+                                    <Expander x:Name="FixedSizeBlock" Header="Size and position" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                              AutomationProperties.Name="Size and position"
+                                              AutomationProperties.AutomationId="supports.fixed-size-block">
+                                        <StackPanel Spacing="16">
                                             <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
                                                        SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
                                                        AutomationProperties.Name="Grid spacing in millimetres"

@@ -105,7 +105,7 @@ public sealed partial class SupportsPage
     // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
     private readonly LatestRunner _fixedRun;
 
-    // The blocks of the fields of a set (Dimension and position, Nails): one open at a time, the first when a set is chosen.
+    // The blocks of the fields of a set (Layout, Size and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
 
     // True while the Fixed nails controls are set from the state: their events then change nothing.
@@ -138,7 +138,7 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
         FixedMinDistanceBox.Header = FixedMinDistanceLabel;
         AutomationProperties.SetName(FixedMinDistanceBox, FixedMinDistanceName);
-        _fixedBlocks = new Accordion(FixedAreaBlock, FixedNailsBlock);
+        _fixedBlocks = new Accordion(FixedLayoutBlock, FixedSizeBlock, FixedNailsBlock);
         // Enter and the loss of focus of the text box of the dropdown store the name typed in it: that box exists once the dropdown is loaded.
         FixedSetBox.Loaded += (_, _) => HookSetNameBox();
     }
@@ -372,7 +372,8 @@ public sealed partial class SupportsPage
         FixedFillBox.Visibility = Show(!usedSet);
         FixedPlacementBox.Visibility = Show(!usedSet && InteriorOptionsShown(_fill));
         FixedOutlineBox.Visibility = Show(!usedSet && InteriorOptionsShown(_fill));
-        FixedAreaBlock.Visibility = Show(_setOpen);
+        FixedLayoutBlock.Visibility = Show(_setOpen);
+        FixedSizeBlock.Visibility = Show(_setOpen);
         FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);
         FixedReason.Text = problem ?? string.Empty;

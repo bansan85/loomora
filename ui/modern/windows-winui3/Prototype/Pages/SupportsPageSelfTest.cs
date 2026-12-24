@@ -65,6 +65,7 @@ internal static class SupportsPageSelfTest
         CheckCommitKey(failures);
         CheckNewSupportSpecs(failures);
         CheckSerialStores(failures);
+        CheckFixedBlocks(failures);
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.
@@ -536,6 +537,52 @@ internal static class SupportsPageSelfTest
         Expect(failures, !first.IsExpanded && second.IsExpanded && !third.IsExpanded, "opening a block must close the others");
         blocks.OpenFirst();
         Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "OpenFirst must open the first block alone");
+    }
+
+    // The fields of a set stand in two blocks of the Fixed nails rail. Layout holds the shape, the fill, the placement and Combine
+    // with outline. Size and position holds the grid spacing, the shape panel (with the diameter and the other shape sizes) and X
+    // and Y. The page is built without a window, so the check reads the XAML tree through the parents of the fields.
+    private static void CheckFixedBlocks(List<string> failures)
+    {
+        var page = new SupportsPage();
+        if (page.FindName("FixedLayoutBlock") is not Expander { Content: StackPanel layoutRows }
+            || page.FindName("FixedSizeBlock") is not Expander { Content: StackPanel sizeRows })
+        {
+            failures.Add("supports editor, the Layout and Size and position blocks must be expanders that hold a stack of fields");
+            return;
+        }
+        foreach (string name in new[] { "FixedAreaBox", "FixedFillBox", "FixedPlacementBox", "FixedOutlineBox" })
+            Expect(failures, InPanel(page.FindName(name), layoutRows), name + " must be in the Layout block");
+        foreach (string name in new[] { "FixedGridSpacingBox", "FixedAreaShape", "FixedOffsetXBox", "FixedOffsetYBox" })
+            Expect(failures, InPanel(page.FindName(name), sizeRows), name + " must be in the Size and position block");
+        Expect(failures, page.FindName("FixedAreaShape") is ShapeConfigPanel shape
+                         && FindById(shape, "supports.fixed-area-diameter-number") != null,
+            "the Diameter field must be in the shape panel of the Size and position block");
+    }
+
+    // True when the parents of the element, through FrameworkElement.Parent, reach the panel.
+    private static bool InPanel(object? element, DependencyObject panel)
+    {
+        for (DependencyObject? node = element as DependencyObject; node != null; node = (node as FrameworkElement)?.Parent)
+        {
+            if (node == panel)
+                return true;
+        }
+        return false;
+    }
+
+    // The element of the visual tree under the root that has the automation id, or null.
+    private static DependencyObject? FindById(DependencyObject root, string id)
+    {
+        for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement element && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(element) == id)
+                return element;
+            if (FindById(child, id) is { } found)
+                return found;
+        }
+        return null;
     }
 
     // A run of the set shown starts only when a set is shown, the set is editable (a set that a String uses is not), and no reason
