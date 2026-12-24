@@ -10,6 +10,7 @@
     "a tile click raises no notice: shell.notice-bar (the notice bar of the window, closed until a notice opens it) is absent after the Square tile click, since the tiles are tagged window and are not wired to the disclaimer (Notice.WireAll)",
     "the project is left unchanged and not saved: the editor is closed by its Back, which returns to the picker, and the picker is closed by its own Back, so no prompt"
   ],
+  "files": [],
   "steps": [
     {"invoke": "home.new-project-button"},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},

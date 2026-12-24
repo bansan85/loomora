@@ -4912,6 +4912,560 @@ PAGE_SCENARIOS = (
             {"set": "project.title-box", "value": "Living room, renamed again"},
         ],
     ),
+    (
+        "supports-default-name",
+        "A new support is named after its shape: the description of the shape (ShapeSpec.Description), "
+        "\"Rectangle 200 mm\" for the default 200 mm rectangle, \"Circle 120 mm\" once the diameter changes. A "
+        "circle, a square and the other single-size shapes take one size (diameter or side), which is both the "
+        "width and the height. The name follows the shape while the person has not typed one, and a name typed "
+        "by the person is kept when the size changes. A name emptied by the person follows the shape again. The "
+        "rules of a shape change are checked on the existing support Square 50, whose shape box is shown: a name "
+        "typed by the person is kept, and a rectangle keeps the size of the square it was (Rectangle 60 mm). A "
+        "change of its width gives a size with \" \u00d7 \".",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50, a rectangle of 500 by 500 mm whose shape box reads Rectangle "
+            "(core/tests/basic_project.hpp)",
+            "the Rectangle tile of the picker (supports.shape-rectangle) opens a new support on a Rectangle of 200 "
+            "mm by 200 mm (SupportsPage.OpenNewEditor), whose description is \"Rectangle 200 mm\" (the size has one "
+            "number when the width and the height are equal)",
+            "a new support takes its shape from its tile and hides its shape box (SupportShape.ShowShape false), so "
+            "the shape rules are checked on the existing support Square 50, opened with Edit: a single-size shape "
+            "(Circle, Square) takes the shorter of the width and the height as its one size, in "
+            "shape.diameter-number or shape.side-number, so the Circle and the Square start at 500 mm, and the width "
+            "and the height are then equal, so the description has one number",
+            "a size is written with at most one decimal and without trailing zeros (0.#), the unit once at the end, "
+            "the two sizes separated by \" \u00d7 \"",
+            "the project is left unchanged and not saved; the editor is closed without saving, so no prompt",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-circle"},
+            {"expect": "supports.name-box", "value": "Circle 200 mm"},
+            {"set": "shape.diameter-number", "value": 120},
+            {"expect": "supports.name-box", "value": "Circle 120 mm"},
+            {"set": "supports.name-box", "value": "My support"},
+            {"set": "shape.diameter-number", "value": 100},
+            {"expect": "supports.name-box", "value": "My support"},
+            {"set": "supports.name-box", "value": ""},
+            {"set": "shape.diameter-number", "value": 80},
+            {"expect": "supports.name-box", "value": "Circle 80 mm"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"set": "shape.width-number", "value": 120},
+            {"expect": "supports.name-box", "value": "Rectangle 120 \u00d7 200 mm"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_enabled": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"set": "supports.name-box", "value": "My support"},
+            {"set": "shape.shape-combo", "value": "Circle"},
+            {"expect": "supports.name-box", "value": "My support"},
+            {"set": "supports.name-box", "value": ""},
+            {"set": "shape.shape-combo", "value": "Square"},
+            {"expect": "supports.name-box", "value": "Square 500 mm"},
+            {"set": "shape.side-number", "value": 60},
+            {"expect": "supports.name-box", "value": "Square 60 mm"},
+            {"set": "shape.shape-combo", "value": "Rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 60 mm"},
+            {"set": "shape.width-number", "value": 120},
+            {"expect": "supports.name-box", "value": "Rectangle 120 \u00d7 60 mm"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "supports-drawings",
+        "The Supports page draws the outline of a support as a solid line in the accent colour, in the list "
+        "thumbnail and on the stage of the editor (the same line style everywhere). Opening the support shows "
+        "its stage, named after the size of the support, and the list keeps its row. The drawn line itself "
+        "(colour, thickness, dash) is not observable by UI Automation: this scenario guards the flow the drawing "
+        "code runs on.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50 (500 mm square), one fixed nail set Circle 200 (Fixed nails sub-tab)",
+            "the support row is supports.support-list; its menu (supports.support1-actions-button, then "
+            "supports.edit-menu-item) opens its editor, which shows the stage supports.stage with the outline of the "
+            "support. The stage is named after the size of the support it draws (JobStage.SupportSizeText): Square "
+            "50 is a 500 mm square, and a new Rectangle is 200 by 200 mm",
+            "the project is left unchanged and not saved; no close, so no prompt",
+            "a new support is a Rectangle of 200 mm, created from its picker tile (supports.shape-rectangle)",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"wait": 1000},
+            {"expect": "supports.stage", "contains": "Support 500.0 \u00d7 500.0 mm", "timeout_ms": 10000},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.stage", "contains": "Support 200.0 \u00d7 200.0 mm", "timeout_ms": 10000},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "supports-field-range",
+        "Each number field of the support shape holds a value the shape module takes, or it is flagged: its "
+        "frame turns to the error colour and the shape problem notice names the field and the bound. A value out "
+        "of range is never clamped and never taken: the preview keeps the last valid shape, and OK refuses to "
+        "save while a field is flagged. A flagged field is flagged again as soon as the value is out of range, "
+        "and the notice closes when the last flagged field is corrected.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50",
+            "the Rectangle tile of the picker (supports.shape-rectangle) opens a new support on a Rectangle of 200 "
+            "mm by 200 mm (SupportsPage.OpenNewEditor). A new support keeps the shape of its tile and hides its "
+            "shape box, so each shape of this scenario is a new support of its own tile "
+            "(supports.shape-regular-polygon, supports.shape-crescent-moon), reached with the page title "
+            "(shell.page-title-button), which returns to the list and then Add support again",
+            "the messages are those of ShapeFieldRules (Prototype/ShapeFieldRules.cs): the label of the field, then "
+            "the bound, for example 'Corner radius (%): must be from 0 to 50'; the labels are the accessible names "
+            "of the fields",
+            "the bounds are the ones the shape module takes (core/src/shape/shape.cpp, loomora_shape.h): width and "
+            "height 10 to 2000 mm, sides 3 to 12 (whole), corner radius 0 to 50 %, inner circle radius 10 to 100 %, "
+            "offset 0 to 100 % with the circles crossing (inner circle radius + offset above 100)",
+            "the Exclusion zones section of the editor is disabled (not implemented): its header reads Exclusion "
+            "zones (not implemented) and it cannot be expanded or edited, so this scenario checks no zone position",
+            "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the "
+            "reviewer, the scenario checks the value and the notice",
+            "the project is left unchanged and not saved; OK refuses the save while a field is flagged, so the "
+            "editor stays open",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"set": "shape.corner-number", "value": 60},
+            {"expect": "shape.corner-number", "value": 60},
+            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+            {"set": "shape.width-number", "value": 0},
+            {"expect": "shape.width-number", "value": 0},
+            {"expect": "supports.shape-problem-notice", "contains": "Width (mm): must be from 10 to 2000"},
+            {"set": "shape.width-number", "value": 200},
+            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect": "shape.corner-number", "value": 60},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm"},
+            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+            {"set": "shape.corner-number", "value": 50},
+            {"expect_absent": "supports.shape-problem-notice"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-regular-polygon"},
+            {"set": "shape.sides-number", "value": 4.5},
+            {"expect": "supports.shape-problem-notice", "contains": "Sides: must be a whole number from 3 to 50"},
+            {"set": "shape.sides-number", "value": 5},
+            {"expect_absent": "supports.shape-problem-notice"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-crescent-moon"},
+            {"set": "shape.crescent-number", "value": 80},
+            {"set": "shape.offset-number", "value": 20},
+            {
+                "expect": "supports.shape-problem-notice",
+                "contains": "Circle offset (%): must be above 20 so that the two circles cross",
+            },
+            {"go": "supports.tab-fixed-nails"},
+            {"expect": "supports.name-box", "value": "Crescent moon 200 mm"},
+            {"set": "shape.offset-number", "value": 21},
+            {"expect_absent": "supports.shape-problem-notice"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "supports-row-menu",
+        "A click on a row of the Supports list opens the editor of the support, as Edit in the menu of its row "
+        "(the \"...\" button) does, and the support is removed with Remove in the same menu, as the Images page "
+        "does. The \"...\" button of a 3D row is disabled with the reason of support.3d as help text. The runner "
+        "has no click: set on the list is the click of the row and opens the editor. Remove of a support that no "
+        "result depends on takes it out at once; Remove of Square 50, which a fixed nail set, a String and a "
+        "result depend on, asks through the dependents dialog, and Cancel leaves the list unchanged. The project "
+        "is not saved.",
+        [
+            "fixture refgen/multi.loomora (title Several items; frames Square 50 (identifier 1), Wide 60 (identifier "
+            "2) and the 3D frame Cube 100 (identifier 3), named Cube 100, 3D, planned in the list): its row menu "
+            "button is disabled with the reason of support.3d; it is opened first, then refgen/basic.loomora, which "
+            "is not modified so that no prompt appears",
+            "fixture refgen/basic.loomora (title Living room; one frame Square 50 (identifier 1), the fixed nail set "
+            "Circle 200 on it, the String Test and the result Portrait on circle that uses the set): Remove of "
+            "Square 50 asks through the dependents dialog (Session/DependentsDialog.cs), which names Portrait on "
+            "circle",
+            "the \"...\" button of the row of support N is supports.support<N>-actions-button (SupportItem.ActionsId); "
+            "its menu holds supports.edit-menu-item and supports.remove-menu-item, created in code "
+            "(SupportsPage.xaml.cs, ShowMenu)",
+            "set on supports.support-list selects the row and clicks it: the list has IsItemClickEnabled, so the "
+            "runner drives it through the click of the row (Peers.cs), and the click opens the editor of the support "
+            "as Edit does (SupportsPage.xaml.cs, commit cfc58857). supports.name-box is shown afterwards",
+            "Add support opens the shape picker (supports.shape-picker), and its Rectangle tile "
+            "(supports.shape-rectangle) adds Rectangle 200 mm at once and opens its editor (name Rectangle 200 mm). "
+            "The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails of the support after Square 50, "
+            "which has the next identifier, 2, whose page title (shell.page-title-button) shows the list again, so "
+            "its row menu is supports.support2-actions-button",
+            "the Remove of the support with identifier 2 has no dependents, so no dialog is shown; the project is "
+            "left modified in memory and not saved, so the scenario ends without a prompt",
+        ],
+        [
+            "refgen/multi.loomora",
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]]},
+            {
+                "expect_disabled": "supports.support3-actions-button",
+                "reason": "3D supports are planned and not available in this version.",
+            },
+            {"expect_enabled": "supports.support2-actions-button"},
+            {"set": "supports.support-list", "value": "Wide 60"},
+            {"expect": "supports.name-box", "value": "Wide 60", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.name-box", "value": "Wide 60", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]]},
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"expect_enabled": "supports.support1-actions-button"},
+            {"set": "supports.support-list", "value": "Square 50"},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Rectangle 200 mm"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+            {"invoke": "dependents.cancel-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "supports-shape-picker",
+        "Add support opens the shape picker of the Supports page, which replaces the list: a grid of eleven "
+        "shape tiles, each named after its shape. CSV coordinates is shown disabled, with its reason as help "
+        "text. The Square tile opens the editor of a new support on a Square of 200 mm, whose shape box is "
+        "hidden because the tile chose the shape. Back to the supports returns to the picker, and the back "
+        "button of the picker returns to the list.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt "
+            "is asked",
+            "the picker (supports.shape-picker) replaces the list. Its grid (supports.shape-picker-grid) holds one "
+            "tile per shape, supports.shape-<slug>, with the slugs of the tiles listed in the XAML of the page "
+            "(circle, ellipse, rectangle, square, regular-polygon, heart, drop, star, clover, crescent-moon, "
+            "csv-coordinates), in the order of the shape box",
+            "CSV coordinates is disabled, not hidden: its tile has the reason of support.csv "
+            "(Session/Unavailable.cs) as help text, checked by expect_disabled, which also checks that an invoke is "
+            "refused",
+            "expect_named on the picker checks that every button and the grid have an id listed in "
+            "tests/ui/automation-ids.md and an accessible name",
+            "the Square tile opens a new support named Square 200 mm (the description of the shape, "
+            "SupportsPage.OpenNewEditor): its shape box is hidden (ShapeConfigPanel.ShowShape false), so "
+            "shape.shape-combo is absent, and shape.side-number reads 200",
+            "a tile click raises no notice: shell.notice-bar (the notice bar of the window, closed until a notice "
+            "opens it) is absent after the Square tile click, since the tiles are tagged window and are not wired to "
+            "the disclaimer (Notice.WireAll)",
+            "the project is left unchanged and not saved: the editor is closed by its Back, which returns to the "
+            "picker, and the picker is closed by its own Back, so no prompt",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+            {"expect_named": "supports.shape-picker"},
+            {
+                "expect_disabled": "supports.shape-csv-coordinates",
+                "reason": "CSV coordinates supports are not available in this version.",
+            },
+            {"invoke": "supports.shape-square"},
+            {"expect_absent": "shell.notice-bar", "timeout_ms": 1000},
+            {"expect": "supports.name-box", "value": "Square 200 mm", "timeout_ms": 10000},
+            {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
+            {"expect": "shape.side-number", "value": 200},
+            {"invoke": "shell.page-title-button"},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "support-colour-set",
+        "The editor of a support has a colour: a button (supports.colour-button, named Colour) that opens the "
+        "colour picker, and the hex text it shows (supports.colour-hex-text). A new support starts at #ffffff, "
+        "and the stage of the editor fills the support with its colour (supports.support-fill). The colour "
+        "picker is not driven by the runner (no step types or picks a colour, as for the spool colour), so this "
+        "scenario checks the default colour and the button only. The project is left unchanged and not saved.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50, as in supports-default-name.json",
+            "a new support starts on the Rectangle tile of the picker (supports.shape-rectangle): a Rectangle of 200 "
+            "mm by 200 mm with the colour #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenNewEditor)",
+            "the hex text (supports.colour-hex-text) reads the colour in lower case, #rrggbb",
+            "the stage (supports.stage) draws the new support filled with its colour: its support fill "
+            "(supports.support-fill) is shown",
+            "the colour button is enabled in an editable project (ReadOnly.Apply, the reason of a light project is "
+            "its help text)",
+            "the project is left unchanged and not saved. The editor is closed by Back, which returns to the picker, "
+            "and the picker is closed by its own Back, so no prompt",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"expect_enabled": "supports.colour-button"},
+            {"expect": "supports.colour-hex-text", "value": "#ffffff"},
+            {"expect": "supports.support-fill", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "support-fixed-nails-set-list",
+        "Spec 014, the Fixed nails dropdown: it is disabled while the support has no fixed nail set, enabled "
+        "while it has one, and + lists and selects the new set at once, with the dropdown enabled. The Name "
+        "field sits under the dropdown, outside the Dimension and position block. Nothing is saved: the file "
+        "keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "
+            "committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 and Nailing area 2, "
+            "and the support Circle 200 (id 2) with no fixed nail set",
+            "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and it is "
+            "not editable",
+            "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects "
+            "it, the dropdown is enabled and editable, and its whole text, the description of the new set, is "
+            "selected",
+            "on Square 50 the dropdown holds the stored sets and is enabled",
+        ],
+        [
+            "nails/nails-project.loomora",
+        ],
+        [
+            {"pick": "nails/nails-project.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support2-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"invoke": "supports.fixed-add-set-button"},
+            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
+            {"expect_enabled": "supports.fixed-set-combo"},
+            {"go": "supports.tab-shape"},
+            {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "Nailing area 1", "timeout_ms": 10000},
+            {"go": "supports.tab-shape"},
+            {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"},
+        ],
+    ),
+    (
+        "support-title-without-fixed-nails",
+        "A new support is added at once from its picker tile, with no save button on the Shape sub-tab. The page "
+        "title (shell.page-title-button) returns to the list from there: the support is kept with no fixed nail "
+        "set, and the first support of the project opens the Images tab (first-run flow). The project is not "
+        "saved.",
+        [
+            "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
+            "the Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm at once and opens its editor "
+            "on the Shape sub-tab; no Next or Finish button exists there (supports.next-button and "
+            "supports.finish-button are absent)",
+            "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to "
+            "the list; the support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
+            "SupportsPage.CloseEditorToList)",
+            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown disabled and "
+            "empty (support-fixed-nails-set-list.json)",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"expect_absent": "supports.finish-button", "timeout_ms": 2000},
+            {"expect_absent": "supports.next-button", "timeout_ms": 2000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"wait": 3000},
+            {"expect_absent": "supports.fixed-add-set-button", "timeout_ms": 2000},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Rectangle 200 mm"]], "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "large-project",
+        "The generated project of 100,000 nails and 5,000,000 steps (python tools/gen_large_project.py --kind "
+        "large: one frame, one fixed nail set (layout) of 100,000 nails, one image, one String, one spool, one "
+        "result of 5,000,000 steps) opens, is browsed page by page and is saved. The String Large string takes "
+        "the fixed nail set Grid of 100000 nails, shown in the Fixed nail set dropdown of its editor with the "
+        "stored nails drawn on the stage. A heartbeat timer of the UI thread fails the check when the window was "
+        "blocked for more than 1 s during the whole run (SC-004). The times of the open, of the first edit (the "
+        "editor reads the file once more) and of the save are measured and reported, with no limit (the 3 s "
+        "limit is the one of the usual project, usual-project-timing).",
+        [
+            "the file is a fixture: python tools/gen_ui_scenarios.py --fixtures writes "
+            "tests/ui/fixtures/large/large-project.loomora (about 14 MB, about 10 s); it is not committed",
+            "the heartbeat covers the open, the browse and the save: it starts before the Open step and is checked "
+            "once the save has ended; the host steps after it (expect_file) do not run in the application process of "
+            "the heartbeat",
+            "the fixed nail set of the generated project has the identifier 2 (the case absent of the field matrix "
+            "model, tools/gen_field_matrix.py FIXED_IDS), and it is the only fixed nail set of its support. The "
+            "String Large string (String 1 of compute.json, written by tools/gen_large_project.py) takes that "
+            "support, that set, the image Image 1 (a photograph) and the spool of the project, so the Fixed nail set "
+            "dropdown (string.fixed-set-combo) lists the set as Grid of 100000 nails and the image combo "
+            "(string.image-combo) shows Image 1, Photograph",
+            "the limit is 1000 ms between two ticks of the dispatcher timer of the UI thread (100 ms period), the "
+            "largest gap included: the check fails on a long block, never on the work itself, which runs on a worker "
+            "thread behind the progress dialog",
+            "the generated project holds exactly the warning thresholds of the format (100,000 nails, 5,000,000 "
+            "steps), which warn above them: the report lists no warning",
+            "the run needs more than the 60 s default of tools/run_ui_tests.py: python tools/run_ui_tests.py "
+            "--timeout 600 large-project",
+            "same-bytes: browsing leaves the file as it was; validate: the saved file is read back by the backend "
+            "(it holds the new title and the same counts)",
+        ],
+        [
+            "large/large-project.loomora",
+        ],
+        [
+            {"heartbeat": "start"},
+            {"timer": "open"},
+            {"pick": "large/large-project.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 120000},
+            {"expect": "project.title-box", "value": "Large project", "timeout_ms": 120000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"timer_stop": "open"},
+            {"expect_absent": "project.errors-list"},
+            {"expect_absent": "project.warnings-list"},
+            {"go": "shell.nav-images"},
+            {"expect_list": "images.image-list", "rows": [["Image 1", "Photograph, 640 \u00d7 480 px"]]},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Large frame"]]},
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [["Cotton string", "#336699, 0.3 mm, 200 m"]],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-string"},
+            {"expect_list": "string.string-list", "rows": [["Large string"]], "timeout_ms": 30000},
+            {"set": "string.string-list", "value": "Large string", "timeout_ms": 30000},
+            {"expect": "string.support-combo", "value": "Large frame", "timeout_ms": 30000},
+            {"expect": "string.image-combo", "value": "Image 1, Photograph", "timeout_ms": 30000},
+            {"set": "string.fixed-set-combo", "value": "Grid of 100000 nails", "timeout_ms": 30000},
+            {"expect": "string.fixed-set-combo", "value": "Grid of 100000 nails", "timeout_ms": 30000},
+            {"go": "shell.nav-workshop"},
+            {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},
+            {"go": "shell.nav-path-export"},
+            {"expect_absent": "project.results-list", "timeout_ms": 1000},
+            {
+                "expect_disabled": "shell.nav-transfer",
+                "reason": "Transfer to a phone or a machine is not available in this version.",
+            },
+            {"expect_file": "large/large-project.loomora", "check": "same-bytes"},
+            {"timer": "first-edit"},
+            {"set": "project.title-box", "value": "Large project saved"},
+            {"expect_enabled": "project.save-button", "timeout_ms": 120000},
+            {"timer_stop": "first-edit"},
+            {"timer": "save"},
+            {"invoke": "project.save-button", "timeout_ms": 120000},
+            {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 120000},
+            {"timer_stop": "save"},
+            {"heartbeat": "check", "max_ms": 1000},
+            {"expect_file": "large/large-project.loomora", "check": "validate"},
+            {"expect_no_file": "*.tmp-*"},
+        ],
+    ),
 )
 
 

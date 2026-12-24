@@ -18,13 +18,11 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"expect_absent": "project.report-panel", "timeout_ms": 2000},
-
     {"go": "shell.nav-supports"},
     {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-
     {"set": "shape.corner-number", "value": 60},
     {"expect": "shape.corner-number", "value": 60},
     {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
@@ -39,7 +37,6 @@
     {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
     {"set": "shape.corner-number", "value": 50},
     {"expect_absent": "supports.shape-problem-notice"},
-
     {"invoke": "shell.page-title-button"},
     {"invoke": "supports.add-support-button", "timeout_ms": 10000},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
@@ -48,7 +45,6 @@
     {"expect": "supports.shape-problem-notice", "contains": "Sides: must be a whole number from 3 to 50"},
     {"set": "shape.sides-number", "value": 5},
     {"expect_absent": "supports.shape-problem-notice"},
-
     {"invoke": "shell.page-title-button"},
     {"invoke": "supports.add-support-button", "timeout_ms": 10000},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
@@ -60,7 +56,6 @@
     {"expect": "supports.name-box", "value": "Crescent moon 200 mm"},
     {"set": "shape.offset-number", "value": 21},
     {"expect_absent": "supports.shape-problem-notice"},
-
     {"invoke": "shell.page-title-button"},
     {"invoke": "supports.add-support-button", "timeout_ms": 10000},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},

@@ -14,196 +14,49 @@
     "refgen/basic.loomora"
   ],
   "steps": [
-    {
-      "pick": "refgen/multi.loomora"
-    },
-    {
-      "invoke": "project.open-project-button",
-      "timeout_ms": 10000
-    },
-    {
-      "expect": "project.title-box",
-      "value": "Several items",
-      "timeout_ms": 10000
-    },
+    {"pick": "refgen/multi.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
     {"expect_absent": "project.report-panel", "timeout_ms": 2000},
-    {
-      "go": "shell.nav-supports"
-    },
-    {
-      "expect_list": "supports.support-list",
-      "rows": [
-        [
-          "Square 50"
-        ],
-        [
-          "Wide 60"
-        ],
-        [
-          "Cube 100",
-          "3D, planned"
-        ]
-      ]
-    },
-    {
-      "expect_disabled": "supports.support3-actions-button",
-      "reason": "3D supports are planned and not available in this version."
-    },
-    {
-      "expect_enabled": "supports.support2-actions-button"
-    },
-    {
-      "set": "supports.support-list",
-      "value": "Wide 60"
-    },
-    {
-      "expect": "supports.name-box",
-      "value": "Wide 60",
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "shell.page-title-button"
-    },
-    {
-      "invoke": "supports.support2-actions-button"
-    },
-    {
-      "invoke": "supports.edit-menu-item"
-    },
-    {
-      "expect": "supports.name-box",
-      "value": "Wide 60",
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "shell.page-title-button"
-    },
-    {
-      "expect_list": "supports.support-list",
-      "rows": [
-        [
-          "Square 50"
-        ],
-        [
-          "Wide 60"
-        ],
-        [
-          "Cube 100",
-          "3D, planned"
-        ]
-      ]
-    },
-    {
-      "pick": "refgen/basic.loomora"
-    },
-    {
-      "invoke": "project.open-project-button",
-      "timeout_ms": 10000
-    },
-    {
-      "expect": "project.title-box",
-      "value": "Living room",
-      "timeout_ms": 10000
-    },
+    {"go": "shell.nav-supports"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]]},
+    {"expect_disabled": "supports.support3-actions-button", "reason": "3D supports are planned and not available in this version."},
+    {"expect_enabled": "supports.support2-actions-button"},
+    {"set": "supports.support-list", "value": "Wide 60"},
+    {"expect": "supports.name-box", "value": "Wide 60", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button"},
+    {"invoke": "supports.support2-actions-button"},
+    {"invoke": "supports.edit-menu-item"},
+    {"expect": "supports.name-box", "value": "Wide 60", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]]},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"expect_absent": "project.report-panel", "timeout_ms": 2000},
-    {
-      "go": "shell.nav-supports"
-    },
-    {
-      "expect_enabled": "supports.support1-actions-button"
-    },
-    {
-      "set": "supports.support-list",
-      "value": "Square 50"
-    },
-    {
-      "expect": "supports.name-box",
-      "value": "Square 50",
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "shell.page-title-button"
-    },
-    {
-      "invoke": "supports.support1-actions-button"
-    },
-    {
-      "invoke": "supports.edit-menu-item"
-    },
-    {
-      "expect": "supports.name-box",
-      "value": "Square 50",
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "shell.page-title-button"
-    },
-    {
-      "invoke": "supports.add-support-button"
-    },
+    {"go": "shell.nav-supports"},
+    {"expect_enabled": "supports.support1-actions-button"},
+    {"set": "supports.support-list", "value": "Square 50"},
+    {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button"},
+    {"invoke": "supports.support1-actions-button"},
+    {"invoke": "supports.edit-menu-item"},
+    {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button"},
+    {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
-    {
-      "expect": "supports.name-box",
-      "value": "Rectangle 200 mm",
-      "timeout_ms": 10000
-    },
-    {
-      "go": "supports.tab-fixed-nails",
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "shell.page-title-button",
-      "timeout_ms": 10000
-    },
-    {
-      "expect_list": "supports.support-list",
-      "rows": [
-        [
-          "Square 50"
-        ],
-        [
-          "Rectangle 200 mm"
-        ]
-      ],
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "supports.support2-actions-button"
-    },
-    {
-      "invoke": "supports.remove-menu-item"
-    },
-    {
-      "expect_list": "supports.support-list",
-      "rows": [
-        [
-          "Square 50"
-        ]
-      ],
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "supports.support1-actions-button"
-    },
-    {
-      "invoke": "supports.remove-menu-item"
-    },
-    {
-      "expect": "dependents.results-list",
-      "contains": "\"Portrait on circle\"",
-      "timeout_ms": 10000
-    },
-    {
-      "invoke": "dependents.cancel-button"
-    },
-    {
-      "expect_list": "supports.support-list",
-      "rows": [
-        [
-          "Square 50"
-        ]
-      ]
-    }
+    {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+    {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Rectangle 200 mm"]], "timeout_ms": 10000},
+    {"invoke": "supports.support2-actions-button"},
+    {"invoke": "supports.remove-menu-item"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000},
+    {"invoke": "supports.support1-actions-button"},
+    {"invoke": "supports.remove-menu-item"},
+    {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+    {"invoke": "dependents.cancel-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
   ]
 }
