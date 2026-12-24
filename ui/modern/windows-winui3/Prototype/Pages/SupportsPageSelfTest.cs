@@ -167,7 +167,7 @@ internal static class SupportsPageSelfTest
     }
 
     // The thumbnails of the Nailing area dropdown draw the nailing area as the stage does: its outline only, dashed, in the one
-    // nailing area colour of the app (DrawingStyle.NailingAreaColor), which the nails of the fill icons take too.
+    // nailing area colour of the app (DrawingStyle.NailingAreaColor).
     private static void CheckNailingAreaThumbnails(List<string> failures)
     {
         foreach (string token in SupportsPage.NailingAreaKeys.Where(token => token != "free"))

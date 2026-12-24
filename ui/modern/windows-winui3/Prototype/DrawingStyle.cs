@@ -34,7 +34,7 @@ internal static class DrawingStyle
     }
 
     // The nailing area of a fixed nail set (the area its nails may lie in): a dashed line in the one nailing area colour of the
-    // app. The thumbnails of the Nailing area dropdown and the nails of the fill icons take this colour too.
+    // app. The thumbnails of the Nailing area dropdown take this colour too.
     internal static readonly Color NailingAreaColor = Color.FromArgb(255, 0xD5, 0x5E, 0x00);
     internal const double NailingAreaThickness = 2;
 
@@ -42,7 +42,7 @@ internal static class DrawingStyle
     // so the dashed outline of the area stays readable inside it.
     internal const double NailingAreaBoxThickness = 1;
 
-    // The nails of a layout: filled dots.
+    // The nails of every drawing (the stages of the Supports and Images tabs, the fill icons): filled dots, in this one colour.
     internal static readonly Color NailColor = Color.FromArgb(255, 0xCC, 0x79, 0xA7);
 
     // The outline of the image of a composition, which is dragged to resize it: a solid line, with its handles. It is the Okabe-Ito

@@ -1,8 +1,8 @@
 // The checks of the Images page that need no UI: the sub-tabs of the editor and the tab it opens on, the anchored
 // fill list (the fill checks read the core), the options group of a fill, the range of the maximum number of nails, the reset of the
 // customisation, the threshold of the image, the notice of a fill reset on an image type change, and the pure parts of the
-// anchored nails preview (the luminance, the size cap, the frame of the image box and the fit of the box on the stage), and the
-// reason that disables the Import button.
+// anchored nails preview (the luminance, the size cap, the frame of the image box and the fit of the box on the stage), the nail
+// colour, and the reason that disables the Import button.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -33,6 +33,7 @@ internal static class ImagesPageSelfTest
         CheckThreshold(failures);
         CheckWidth(failures);
         CheckAnchoredPreview(failures);
+        CheckNailColour(failures);
         CheckImportBlockReason(failures);
     }
 
@@ -87,6 +88,27 @@ internal static class ImagesPageSelfTest
         Expect(failures, capped.Width == 2 && capped.Height == 1 && capped.Luma.SequenceEqual(new byte[] { 0, 255 }),
                "an image of 4 by 1 px capped to 2 px must keep the pixels 0 and 2 of its row");
     }
+
+    // The nails of the Images tab (the anchored preview dots and the fill icons, shared with the Supports page) take the nail colour
+    // of the Supports stage: the one constant DrawingStyle.NailColor, which JobStage gives its nails too.
+    private static void CheckNailColour(List<string> failures)
+    {
+        Expect(failures, SameColour(ImagesPage.NailDotsPath(new Microsoft.UI.Xaml.Media.GeometryGroup()).Fill, DrawingStyle.NailColor),
+               "the anchored preview dots must take the nail colour of the Supports stage");
+        var fillIcon = new Microsoft.UI.Xaml.Controls.Canvas();
+        PlacementIcons.Fill(fillIcon, 0);
+        Expect(failures, SameColour(fillIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
+               "the nails of an anchored fill icon must take the nail colour of the Supports stage");
+        var fixedIcon = new Microsoft.UI.Xaml.Controls.Canvas();
+        PlacementIcons.FixedSetFill(fixedIcon, 0);
+        Expect(failures, SameColour(fixedIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
+               "the nails of a fixed nail fill icon must take the nail colour of the Supports stage");
+    }
+
+    // True when the brush is a solid brush of the colour `expected`, alpha included.
+    private static bool SameColour(Microsoft.UI.Xaml.Media.Brush? brush, Windows.UI.Color expected) =>
+        brush is Microsoft.UI.Xaml.Media.SolidColorBrush solid && solid.Color.A == expected.A && solid.Color.R == expected.R
+        && solid.Color.G == expected.G && solid.Color.B == expected.B;
 
     // The width of an image is 10 cm when it holds none. A width is valid when it is a finite number above 0 and at most 1000 cm.
     // The height follows the pixel ratio of the image, and a refused width or an image with no pixel width has no height.

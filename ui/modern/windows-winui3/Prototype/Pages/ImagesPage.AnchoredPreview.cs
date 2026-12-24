@@ -236,12 +236,15 @@ public sealed partial class ImagesPage
                 RadiusY = radius,
             });
         }
-        AnchoredPreviewCanvas.Children.Add(new Microsoft.UI.Xaml.Shapes.Path
-        {
-            Data = dots,
-            Fill = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"],
-        });
+        AnchoredPreviewCanvas.Children.Add(NailDotsPath(dots));
     }
+
+    // The path of the nail dots of the preview: the nail colour of the app, as the nails of the Supports stage.
+    internal static Microsoft.UI.Xaml.Shapes.Path NailDotsPath(Geometry dots) => new Microsoft.UI.Xaml.Shapes.Path
+    {
+        Data = dots,
+        Fill = DrawingStyle.Brush(DrawingStyle.NailColor),
+    };
 
     private void AnchoredPreviewCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => DrawAnchoredPreview();
 }
