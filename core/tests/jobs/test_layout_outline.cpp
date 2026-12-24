@@ -43,7 +43,7 @@ struct Project {
 const char kLayout[] = "\"min_distance_mm\":2,\"nail_diameter_mm\":2";
 
 // What loomora_jobs_validate gave back: the status (the length of the normalised text, or a
-// negative code), the normalised text, and the entry path of each error of the report.
+// negative code), the normalised text, and the member path of each error of the report.
 struct Validation {
     int64_t status;
     std::string normalised;
@@ -58,6 +58,12 @@ std::string report_text(const loomora_report *r, std::size_t i, int32_t field) {
         REQUIRE(loomora_report_text(r, i, field, reinterpret_cast<std::uint8_t *>(&s[0]),
                                     s.size()) == n);
     return s;
+}
+
+// The member path of a refusal message "<path>: <why>": the text before its first ": ". A message
+// without ": " is kept whole, so it never matches an expected path.
+std::string member_path(const std::string &message) {
+    return message.substr(0, message.find(": "));
 }
 
 Validation validate(const Project &p, const std::string &text) {
@@ -79,7 +85,8 @@ Validation validate(const Project &p, const std::string &text) {
         REQUIRE(loomora_report_issue(report, static_cast<std::size_t>(i), &severity, &kind, &id) ==
                 0);
         if (severity == 2)
-            v.error_paths.push_back(report_text(report, static_cast<std::size_t>(i), 2));
+            v.error_paths.push_back(
+                member_path(report_text(report, static_cast<std::size_t>(i), 3)));
     }
     loomora_report_free(report);
     return v;
