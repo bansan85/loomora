@@ -62,7 +62,11 @@ public sealed partial class SupportsPage
     private const double DefaultNailingAreaHeightMm = 150;
     private const double DefaultGridSpacingMm = 5;
     private const double DefaultDiameterMm = 1;
-    private const double DefaultMinDistanceMm = 1;
+    // The minimum distance between the centres of two nails of a new set: 1 cm.
+    internal const double DefaultMinDistanceMm = 10;
+    // The label and the accessible name of the minimum distance: the distance is measured between the centres of the nails.
+    internal const string FixedMinDistanceLabel = "Minimum centre-to-centre distance (mm)";
+    internal const string FixedMinDistanceName = "Minimum centre-to-centre distance in millimetres";
     private const double ThumbnailSize = 40;
     private const double ThumbnailMargin = 2;
     // The line of a nailing area thumbnail (px).
@@ -115,6 +119,8 @@ public sealed partial class SupportsPage
         FixedCountBox.Minimum = NailCountMin;
         FixedCountBox.Maximum = NailCountMax;
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
+        FixedMinDistanceBox.Header = FixedMinDistanceLabel;
+        AutomationProperties.SetName(FixedMinDistanceBox, FixedMinDistanceName);
         _fixedBlocks = new Accordion(FixedAreaBlock, FixedNailsBlock);
     }
 
@@ -935,11 +941,11 @@ public sealed partial class SupportsPage
         },
     };
 
-    // The icon of a fill, centred in the thumbnail square, as PlacementIcons draws it on white.
+    // The icon of a fill, centred on white in the thumbnail square: the support and its nails, no shape (FixedSetFill).
     private static UIElement FillIcon(int placement)
     {
         var icon = new Canvas { Width = FillIconSize, Height = FillIconSize, Background = new SolidColorBrush(Microsoft.UI.Colors.White) };
-        PlacementIcons.Fill(icon, placement);
+        PlacementIcons.FixedSetFill(icon, placement);
         var frame = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
         Canvas.SetLeft(icon, (ThumbnailSize - FillIconSize) / 2);
         Canvas.SetTop(icon, (ThumbnailSize - FillIconSize) / 2);

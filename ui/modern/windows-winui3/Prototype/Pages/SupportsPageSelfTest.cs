@@ -17,6 +17,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.System;
+using ShapePath = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -46,6 +47,9 @@ internal static class SupportsPageSelfTest
         CheckDefaultSpecs(failures);
         CheckFillIcons(failures);
         CheckIconNails(failures);
+        CheckFixedSetFill(failures);
+        CheckMinDistanceDefault(failures);
+        CheckMinDistanceLabel(failures);
         CheckDefaultSetName(failures);
         CheckFit(failures);
         CheckStarTipAtTop(failures);
@@ -180,6 +184,52 @@ internal static class SupportsPageSelfTest
         foreach (string fill in SupportsPage.FixedFills)
             Expect(failures, PlacementIcons.NailPoints(SupportsPage.IconIndexOf(fill)).Count > 0,
                 "the icon of the " + fill + " fill must draw nails");
+    }
+
+    // The Fill miniature of Fixed nails draws the support and its nails only: no black shape, and every nail twice as large as in
+    // the placement icons, so that the nails on the outline stay visible.
+    private static void CheckFixedSetFill(List<string> failures)
+    {
+        Expect(failures, PlacementIcons.FixedSetNailRadius == 2 * PlacementIcons.NailRadius,
+            "the nails of the Fixed nails fill miniatures must be twice as large as the nails of the placement icons");
+        foreach (string fill in SupportsPage.FixedFills)
+        {
+            int placement = SupportsPage.IconIndexOf(fill);
+            var icon = new Canvas();
+            PlacementIcons.FixedSetFill(icon, placement);
+            var paths = icon.Children.OfType<ShapePath>().ToList();
+            Expect(failures, icon.Children.Count == 2 && paths.Count == 2,
+                "the " + fill + " fill miniature must draw the support and its nails only");
+            Expect(failures, paths.All(path => !IsBlack(path.Fill)),
+                "the " + fill + " fill miniature must draw no black shape");
+            var nails = paths.Count == 2 ? paths[1].Data as Microsoft.UI.Xaml.Media.GeometryGroup : null;
+            Expect(failures, nails != null && nails.Children.Count == PlacementIcons.NailPoints(placement).Count,
+                "the " + fill + " fill miniature must draw every nail");
+            Expect(failures, nails != null && nails.Children.OfType<Microsoft.UI.Xaml.Media.EllipseGeometry>()
+                    .All(nail => NearExact(nail.RadiusX, PlacementIcons.FixedSetNailRadius) && NearExact(nail.RadiusY, PlacementIcons.FixedSetNailRadius)),
+                "the nails of the " + fill + " fill miniature must have the doubled radius");
+        }
+    }
+
+    private static bool IsBlack(Microsoft.UI.Xaml.Media.Brush? brush) =>
+        brush is Microsoft.UI.Xaml.Media.SolidColorBrush solid && SameRgb(solid.Color, Microsoft.UI.Colors.Black);
+
+    // The minimum distance of a new fixed nail set is 1 cm, as the default of a String layout.
+    private static void CheckMinDistanceDefault(List<string> failures)
+    {
+        Expect(failures, SupportsPage.DefaultMinDistanceMm == 10,
+            "the minimum distance of a new fixed nail set must be 10 mm (1 cm)");
+        Expect(failures, LayoutStore.DefaultMinDistanceMm == 10,
+            "the default minimum distance of a String layout must be 10 mm (1 cm), as for a fixed nail set");
+    }
+
+    // The minimum distance is measured between the centres of two nails, and its label says so.
+    private static void CheckMinDistanceLabel(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FixedMinDistanceLabel == "Minimum centre-to-centre distance (mm)",
+            "the minimum distance of Fixed nails must be labelled Minimum centre-to-centre distance (mm)");
+        Expect(failures, SupportsPage.FixedMinDistanceName == "Minimum centre-to-centre distance in millimetres",
+            "the minimum distance of Fixed nails must be named Minimum centre-to-centre distance in millimetres");
     }
 
     // The name of a new fixed nail set is the first "Fixed nail set <n>" that no set of the project has.

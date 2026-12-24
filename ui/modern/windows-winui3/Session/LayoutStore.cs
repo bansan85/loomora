@@ -119,7 +119,7 @@ internal sealed record ImportOutcome(bool Succeeded, NailSet? Nails, IReadOnlyLi
 internal sealed class LayoutStore
 {
     internal const string JobsEntry = "compute.json";
-    internal const double DefaultMinDistanceMm = 2;
+    internal const double DefaultMinDistanceMm = 10;
     internal const double DefaultNailDiameterMm = 1.2;
 
     private const string Untouched = "The layout was not changed.";

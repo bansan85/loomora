@@ -551,9 +551,9 @@
                                                        SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
                                                        AutomationProperties.Name="Nail diameter in millimetres"
                                                        AutomationProperties.AutomationId="supports.fixed-diameter-number" />
-                                            <NumberBox x:Name="FixedMinDistanceBox" Header="Minimum distance (mm)" SmallChange="0.1"
+                                            <!-- The header and the accessible name are set by InitFixedNails. -->
+                                            <NumberBox x:Name="FixedMinDistanceBox" SmallChange="0.1"
                                                        SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
-                                                       AutomationProperties.Name="Minimum distance in millimetres"
                                                        AutomationProperties.AutomationId="supports.fixed-min-distance-number" />
                                         </StackPanel>
                                     </Expander>
