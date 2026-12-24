@@ -3,7 +3,7 @@
   "description": "The features of Session/Unavailable.cs (research D13, FR-031 to FR-033, SC-007) are shown disabled with their reason and cannot be invoked: the Network section (its navigation item), Nail positioning (the whole Augmented reality group), Transfer (navigation item), the 3D row, the CSV file choice of the CSV coordinates shape, Workshop (Voice mode), Settings (Voice and Language). The String tab is not in that table: Stop is disabled while no run is in progress, and Save computation until a computation is done (spec 014, FR-025). The Parameters stay editable and are saved in the project. Settings lists every feature with its reason.",
   "assumptions": [
     "the reason texts and the feature locations are those of ui/modern/windows-winui3/Session/Unavailable.cs, copied exactly; expect_disabled checks that the reason is in the help text, that the control is disabled and named, and that an invoke is refused (contract)",
-    "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/basic.loomora (title Living room, one frame Square 50, one fixed nail set Circle 200 on it, one image Portrait, the String Test, three spools, one result); refgen/multi.loomora (title Several items, frames Square 50, Wide 60 and the 3D frame Cube 100) for the 3D row; path-reference.loomora (the String Test, one spool) for the last step; images/exif-orientation-6.jpg, a solid-shapes image, which the Images step imports with +",
+    "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/basic.loomora (title Living room, one frame Square 50, one fixed nail set Circle 200 on it, one image Portrait, the String Test, three spools, one result); refgen/multi.loomora (title Several items, frames Square 50, Wide 60 and the 3D frame Cube 100) for the 3D row; path-reference.loomora (the String Test, one spool) for the last step; images/exif-orientation-6.jpg, which the Images step imports with + (the backend detects it as solid shapes, so the step sets its type to Photograph before Density, which solid shapes refuse)",
     "a radio is read back with expect and value true when it is selected (set takes value true, the convention of the other scenarios)",
     "a list is chosen with set on its id and the row name (the convention of export-profiles and roundtrip-matrix): the 3D row is named Cube 100, 3D, planned (ui/modern/windows-winui3/Prototype/Pages/SupportZones.cs, RowName)",
     "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on their section id, the convention of the Export options section, now on the Transfer page (transfer.export-options-section): settings.workshop-section, workshop.mode-and-pace-section, compute.weaving-and-limits-section, compute.quality-and-engine-section; the Workshop expander is inside the player, which is shown only once a result is started (workshop.result1-start-button, the one result of the basic fixture), so that step comes first; each is invoked once per page visit, a restart or a new page visit collapses them again",
@@ -19,7 +19,7 @@
     "String tab: the Interleaved weaving choice of spec 006 (FR-018) and the solid-shapes choice of the image type have no control in contracts/ui.md, so they are not checked here (open point, T014). Image type is set on Images > Source.",
     "String tab: Save computation (string.save-result-button) is disabled until a computation is done, and Stop (string.stop-button) while no run is in progress. The reasons are those of the former Compute path page.",
     "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only; the photograph String Test hides its controls, which is checked with expect_absent.",
-    "Images: the Density method is one of the choices of Anchored nails (images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Anchored nails, Density is chosen, its options group (images.anchored-options-section) is opened, its Poisson method is chosen, and the rules are kept after a save and a restart. The fixed nail sets have Outline and Interior only."
+    "Images: the Density method is one of the choices of Anchored nails (images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Source (images.edit-name-box), its type is set to Photograph on Source (images.edit-type-combo), then Anchored nails (images.tab-anchored) is opened: Density is chosen, its options group (images.anchored-options-section) is opened, its Poisson method is chosen, and the rules and the Photograph type are kept after a save and a restart. The fixed nail sets have Outline and Interior only."
   ],
   "files": [
     "refgen/multi.loomora",
@@ -54,6 +54,9 @@
     {"go": "shell.nav-images"},
     {"pick": "images/exif-orientation-6.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
+    {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
+    {"set": "images.edit-type-combo", "value": "Photograph"},
+    {"go": "images.tab-anchored", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"set": "images.anchored-fill-combo", "value": "Density"},
     {"invoke": "images.anchored-options-section"},
@@ -106,6 +109,7 @@
     {"go": "shell.nav-images"},
     {"invoke": "images.image2-actions-button", "timeout_ms": 10000},
     {"invoke": "images.edit-menu-item"},
+    {"expect": "images.edit-type-combo", "value": "Photograph", "timeout_ms": 10000},
     {"go": "images.tab-anchored"},
     {"expect": "images.anchored-fill-combo", "value": "Density", "timeout_ms": 10000},
     {"invoke": "images.anchored-options-section"},
