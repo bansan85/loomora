@@ -28,7 +28,8 @@ internal static class SupportsPageSelfTest
         CheckShapeReadout(failures);
         CheckFieldFrameAlignment(failures);
         CheckAccordion(failures);
-        CheckFixedSetChange(failures);
+        CheckRunStarts(failures);
+        CheckRunOutcome(failures);
         CheckAreaHandles(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
@@ -37,7 +38,7 @@ internal static class SupportsPageSelfTest
         CheckSubTabs(failures);
         CheckFixedFills(failures);
         CheckNailCount(failures);
-        CheckGenerateReason(failures);
+        CheckFixedBlockReason(failures);
         CheckStoredSetReadOnly(failures);
         CheckNailingAreaKeys(failures);
         CheckNailingAreaThumbnails(failures);
@@ -77,9 +78,9 @@ internal static class SupportsPageSelfTest
             "the maximum number of nails must be described as 5 to 100,000, default 500");
     }
 
-    // Generate is off, with the reason, when a String uses the support with an image that has anchored nails. The reason names
-    // those Strings. A support that no String blocks, or one with an empty list, gives no reason.
-    private static void CheckGenerateReason(List<string> failures)
+    // The nails of a support are not computed, with the reason, when a String uses the support with an image that has anchored
+    // nails. The reason names those Strings. A support that no String blocks, or one with an empty list, gives no reason.
+    private static void CheckFixedBlockReason(List<string> failures)
     {
         var sources = new NailSources(
             new Dictionary<uint, FrameSource>
@@ -88,13 +89,13 @@ internal static class SupportsPageSelfTest
                 [8] = new FrameSource(false, Array.Empty<(uint Id, string Name)>()),
             },
             new Dictionary<uint, ImageSource>());
-        string? blocked = SupportsPage.GenerateBlockReason(sources, 7);
+        string? blocked = SupportsPage.FixedBlockReason(sources, 7);
         Expect(failures, blocked != null && blocked.Contains("Logo") && blocked.Contains("String"),
-            "Generate must be off with a reason that names the Strings blocking the support");
-        Expect(failures, SupportsPage.GenerateBlockReason(sources, 8) == null,
-            "Generate must not be off for a support that no String blocks");
-        Expect(failures, SupportsPage.GenerateBlockReason(sources, 9) == null,
-            "Generate must not be off for a support the project does not list");
+            "the nails must not be computed with a reason that names the Strings blocking the support");
+        Expect(failures, SupportsPage.FixedBlockReason(sources, 8) == null,
+            "the nails must not be blocked for a support that no String blocks");
+        Expect(failures, SupportsPage.FixedBlockReason(sources, 9) == null,
+            "the nails must not be blocked for a support the project does not list");
     }
 
     // A fixed nail set is read only while a String uses it, and every set of a light project is. A new set and a stored set that no
@@ -359,22 +360,32 @@ internal static class SupportsPageSelfTest
         Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "OpenFirst must open the first block alone");
     }
 
-    // OK stores what changed in a set since it was shown: nothing, its name or its position alone (its nails stay), or its nails too
-    // when its shape, its sizes, its fill or its options changed.
-    private static void CheckFixedSetChange(List<string> failures)
+    // A run of the set shown starts only when a set is shown, the set is editable (a set that a String uses is not), and no reason
+    // blocks it. The checks of the values are the reasons of the run (FixedProblem), so a refused value starts no run.
+    private static void CheckRunStarts(List<string> failures)
     {
-        var loaded = new FixedSetDraft(4, 1, "Ring", new ShapeSpec("Circle", 200, 200, new ShapeDetails()), 0, 0, "outline", 5, 500, 1, 1);
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded) == FixedSetChange.None, "an untouched set must have nothing to store");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Name = "Halo" }) == FixedSetChange.NameOrPosition,
-            "a new name alone must keep the nails");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { OffsetXmm = 12, OffsetYmm = -3 }) == FixedSetChange.NameOrPosition,
-            "a new position alone must keep the nails");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Shape = new ShapeSpec("Circle", 150, 150, new ShapeDetails()) })
-                         == FixedSetChange.Nails, "a new size must compute the nails again");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Fill = "grid" }) == FixedSetChange.Nails,
-            "a new fill must compute the nails again");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { MinDistanceMm = 2 }) == FixedSetChange.Nails,
-            "a new option must compute the nails again");
+        Expect(failures, !SupportsPage.RunStarts(setShown: false, editable: true, problem: null),
+            "no run must start with no fixed nail set shown");
+        Expect(failures, !SupportsPage.RunStarts(setShown: true, editable: false, problem: null),
+            "no run must start for a fixed nail set that a String uses");
+        Expect(failures, !SupportsPage.RunStarts(setShown: true, editable: true, problem: "The name is missing."),
+            "no run must start while a reason blocks it");
+        Expect(failures, SupportsPage.RunStarts(setShown: true, editable: true, problem: null),
+            "a run must start for an editable set with valid values");
+    }
+
+    // A run that a newer change made stale is dropped, whatever its result. A refused latest run shows its reason and stores nothing,
+    // and a successful latest run is stored.
+    private static void CheckRunOutcome(List<string> failures)
+    {
+        Expect(failures, SupportsPage.ActionOf(superseded: true, succeeded: true) == RunOutcomeAction.Drop,
+            "a successful run that a newer change made stale must be dropped");
+        Expect(failures, SupportsPage.ActionOf(superseded: true, succeeded: false) == RunOutcomeAction.Drop,
+            "a refused run that a newer change made stale must be dropped");
+        Expect(failures, SupportsPage.ActionOf(superseded: false, succeeded: false) == RunOutcomeAction.Refuse,
+            "a refused latest run must show its reason and store nothing");
+        Expect(failures, SupportsPage.ActionOf(superseded: false, succeeded: true) == RunOutcomeAction.Store,
+            "a successful latest run must be stored");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;

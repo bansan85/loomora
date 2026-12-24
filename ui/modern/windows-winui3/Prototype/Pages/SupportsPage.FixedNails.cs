@@ -1,8 +1,9 @@
 // The Fixed nails sub-tab of the support editor (spec 014, contracts/ui.md section 2, spec FR-004 to FR-008, FR-043): the fixed
 // nail sets of the support, in a dropdown with + and -. A set that a String uses is read only, with a note that names those
-// Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Grid) and its options. Generate runs the fill,
-// then stores the set with its nails, and OK stores what changed. The sets and their storage come from FixedNailsSession, the
-// Strings that block a support come from JobsEntry.NailSourcesOf. This file holds the page side only.
+// Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Grid) and its options. The nails are computed
+// in real time: each change of a value starts a run of the fill (LatestRunner), and a successful run stores the set with its
+// nails. The name is stored on commit. The sets and their storage come from FixedNailsSession, the Strings that block a support
+// come from JobsEntry.NailSourcesOf. This file holds the page side only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,19 +14,20 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// What OK stores for the set shown, against its values when it was shown: nothing, its name or its position alone (its nails stay),
-// or its nails too, computed again, when its shape, its sizes, its fill or its options changed.
-internal enum FixedSetChange
+// What a finished run does with its result: a newer change made it stale (Drop), a refused run shows its reason (Refuse), and a
+// successful latest run stores its nails (Store).
+internal enum RunOutcomeAction
 {
-    None,
-    NameOrPosition,
-    Nails,
+    Drop,
+    Refuse,
+    Store,
 }
 
 public sealed partial class SupportsPage
@@ -55,7 +57,7 @@ public sealed partial class SupportsPage
     private const string NewSetName = "Fixed nail set";
     private const string NameMissing = "The name is missing.";
     private const string NumbersNeeded = "Type a number in every field of Fixed nails.";
-    private const string SetSaved = "Fixed nail set saved.";
+    private const string NotListed = "The fixed nail set was saved, but the list of fixed nail sets does not show it.";
     private const double DefaultNailingAreaSizeMm = 200;
     private const double DefaultNailingAreaHeightMm = 150;
     private const double DefaultGridSpacingMm = 5;
@@ -84,9 +86,8 @@ public sealed partial class SupportsPage
     private string _fill = FillOutline;
     private string _shape = ShapeRectangle;
 
-    // The set shown as its fields showed it when it was chosen (null before the editor shows a support): what OK measures a change
-    // against.
-    private FixedSetDraft? _fixedLoadedDraft;
+    // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
+    private readonly LatestRunner _fixedRun;
 
     // The blocks of the fields of a set (Dimension and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
@@ -147,25 +148,29 @@ public sealed partial class SupportsPage
         }
     }
 
-    // Shows the chosen set, on its first block: a new set takes the defaults, a stored one shows its values.
+    // Shows the chosen set, on its first block: a new set takes the defaults and starts its first run, a stored one shows its values
+    // and its stored nails (no run: a run would compute new nails).
     private void ChooseFixedSet(int? setId)
     {
         _setOpen = true;
         _setId = setId;
         _fixedBlocks?.OpenFirst();
+        ShowFixedReport(string.Empty);
         ReadFixedSets();
         FillFixedFields();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
+        if (setId == null)
+            RequestFixedRun();
     }
 
-    // Reads the sets again after a change of the session. The values typed in a new set are kept. A stored set, and a set
-    // that is gone, show their values again.
+    // Reads the sets again after a change of the session. The fields are filled again only when the set shown changed: a store of
+    // the page raises this change too, and the values the person typed meanwhile must stay.
     private void RefreshFixedNails()
     {
         int? previous = _setId;
         ReadFixedSets();
-        if (previous != _setId || _setId != null)
+        if (previous != _setId)
             FillFixedFields();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
@@ -183,13 +188,13 @@ public sealed partial class SupportsPage
             ShowNoFixedSet();
     }
 
-    // Shows no set: the dropdown empty, no field, and + as the main action. OK then closes the editor and stores nothing.
+    // Shows no set: the dropdown empty, no field, and + as the main action. No run starts until a set is made.
     private void ShowNoFixedSet()
     {
         _setOpen = false;
         _setId = null;
+        ShowFixedReport(string.Empty);
         ReadFixedSets();
-        _fixedLoadedDraft = null;
         ApplyFixedState();
         _ = ShowFixedStageAsync();
     }
@@ -206,7 +211,7 @@ public sealed partial class SupportsPage
         else
         {
             _sets = Fixed.FixedSetsOf((int)support.Id);
-            _blockReason = GenerateBlockReason(JobsEntry.NailSourcesOf(Session), support.Id);
+            _blockReason = FixedBlockReason(JobsEntry.NailSourcesOf(Session), support.Id);
         }
         if (_setId != null && !_sets.Any(set => set.Id == _setId))
         {
@@ -231,14 +236,11 @@ public sealed partial class SupportsPage
 
     // Fills the fields from the chosen set. A stored set shows its name, its nailing area, its offset and its options, with its note
     // while a String uses it. Its fill is not stored, so it shows Outline. A new set takes the defaults and a free name. With no
-    // set shown, the fields are hidden and keep their values.
+    // set shown, the fields are hidden and keep their values. Filling starts no run.
     private void FillFixedFields()
     {
         if (!_setOpen)
-        {
-            _fixedLoadedDraft = null;
             return;
-        }
         FixedSetSummary? stored = _sets.FirstOrDefault(set => set.Id == _setId);
         ShapeSpec? spec = stored == null ? null : Fixed.ShapeOfFixedSet(stored.Id);
         _fixedLoading = true;
@@ -253,7 +255,6 @@ public sealed partial class SupportsPage
         {
             _fixedLoading = false;
         }
-        _fixedLoadedDraft = _editing is SupportItem support ? DraftOf(support) : null;
     }
 
     private void FillNewSetFields()
@@ -302,8 +303,9 @@ public sealed partial class SupportsPage
         _supports.SelectMany(support => Fixed.FixedSetsOf((int)support.Id)).Select(set => set.Name);
 
     // The enabled state of the Fixed nails controls. A set that a String uses is read only, a light project is read only, and a
-    // pending operation turns the controls off. A new set and a stored set in no use are editable: Generate computes their nails,
-    // and shows why it is off in FixedGenerateReason. With no set shown, only the dropdown, + (the main action) and OK are shown.
+    // pending operation turns the controls off. A new set and a stored set in no use are editable, and their runs show the reason
+    // a run cannot start in FixedReason. The controls stay usable while a run is pending. With no set shown, only the dropdown and +
+    // (the main action) are shown.
     private void ApplyFixedState()
     {
         FixedSetSummary? set = ShownSet();
@@ -311,7 +313,7 @@ public sealed partial class SupportsPage
         bool light = Session.IsReadOnly;
         bool usedSet = !FixedSetIsEditable(set, lightProject: false);
         bool editable = FixedSetIsEditable(set, light) && !_working;
-        string? problem = usedSet ? null : GenerateProblem();
+        string? problem = !_setOpen || usedSet ? null : FixedProblem();
         string offReason = FieldsOffReason(usedSet) ?? string.Empty;
         FixedNameBox.IsEnabled = !light && !_working;
         SetFieldEnabled(FixedAreaBox, editable, offReason);
@@ -323,40 +325,31 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
-        ShowFixedActions(generateShown: _setOpen && !usedSet);
         FixedFillBox.Visibility = Show(!usedSet);
         FixedNameBox.Visibility = Show(_setOpen);
         FixedAreaBlock.Visibility = Show(_setOpen);
         FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);
-        bool canGenerate = _setOpen && !usedSet && problem == null && _editing != null;
-        FixedGenerateButton.IsEnabled = canGenerate;
-        AutomationProperties.SetHelpText(FixedGenerateButton, problem ?? string.Empty);
-        FixedGenerateReason.Text = problem ?? string.Empty;
-        FixedOkButton.IsEnabled = !_working;
+        FixedReason.Text = problem ?? string.Empty;
+        FixedReason.Visibility = Show(problem != null);
         // The dropdown is enabled while it lists a set: a stored one, or the new set being made. + starts a new set from a stored one or
         // from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the main
-        // action of the rail, in the accent colour in place of OK.
+        // action of the rail, in the accent colour.
         FixedSetBox.IsEnabled = FixedSetBox.Items.Count > 0 && !_working;
         FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
         SetAccent(FixedAddSetButton, !_setOpen);
-        SetAccent(FixedOkButton, _setOpen);
     }
 
     // Gives a button the accent style of the main action of its view, or the default style.
     private static void SetAccent(Button button, bool accent) =>
         button.Style = accent ? (Style)Application.Current.Resources["AccentButtonStyle"] : null;
 
-    // Shows Generate, its reason and its report with OK beside it, each button in one half of the row, or hides them, and OK then
-    // takes the whole row.
-    private void ShowFixedActions(bool generateShown)
+    // Shows the report of the last successful run of the set shown. An empty text hides it, so that it takes no space.
+    private void ShowFixedReport(string text)
     {
-        FixedGenerateReason.Visibility = Show(generateShown);
-        FixedGenerateButton.Visibility = Show(generateShown);
-        FixedReportText.Visibility = Show(generateShown);
-        Grid.SetColumn(FixedOkButton, generateShown ? 1 : 0);
-        Grid.SetColumnSpan(FixedOkButton, generateShown ? 1 : 2);
+        FixedReportText.Text = text;
+        FixedReportText.Visibility = Show(text.Length > 0);
     }
 
     // The reason the fields of the set are off: a light project, a pending operation, or a set that a String uses (read only). Null
@@ -372,14 +365,12 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(field, enabled ? onHelp : offReason);
     }
 
-    // The reason Generate is off, or null when it can run: a light project, a pending operation, a support that Strings block, a
-    // missing name, a nailing area out of range, or a number that is not filled in.
-    private string? GenerateProblem()
+    // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a missing name,
+    // a nailing area out of range, or a number that is not filled in.
+    private string? FixedProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
             return readOnly;
-        if (_working)
-            return BusyReason;
         if (_blockReason != null)
             return _blockReason;
         if (string.IsNullOrWhiteSpace(FixedNameBox.Text))
@@ -395,15 +386,16 @@ public sealed partial class SupportsPage
             .All(value => !double.IsNaN(value))
         && (_fill != FillGrid || !double.IsNaN(FixedGridSpacingBox.Value));
 
-    // A change of a field of a new set: the report of the last run no longer matches, and the stage and the controls follow.
+    // A change of a value of the set shown: the refusal goes, the stage and the controls follow, and the nails are computed again.
+    // The report of the last run stays until the next run replaces it.
     private void FixedChanged()
     {
         if (_fixedLoading)
             return;
         ShowFixedRefusal(null);
-        FixedReportText.Text = string.Empty;
         ApplyFixedState();
         _ = ShowFixedStageAsync();
+        RequestFixedRun();
     }
 
     private void ShowFixedRefusal(string? text) => FixedRefusalText.Text = text ?? string.Empty;
@@ -457,11 +449,37 @@ public sealed partial class SupportsPage
 
     private void FixedNumber_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => FixedChanged();
 
-    // The name is typed: it changes no stage, only the state of Generate.
+    // The name is typed: it changes no stage and starts no run, only the reason shown and the state of the controls.
     private void FixedNameBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (!_fixedLoading)
             ApplyFixedState();
+    }
+
+    // The name is stored when its box loses focus or Enter is pressed (CommitFixedName).
+    private void FixedNameBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
+
+    private void FixedNameBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (FieldGate.IsCommitKey(e.Key))
+            CommitFixedName();
+    }
+
+    // Stores the name typed in the box for a stored set, unless it is the name the set has: the core refuses an empty name and a name
+    // another set uses. The name of a new set is stored by its first run, so its commit starts one. The set and the name are read now,
+    // as a store waits its turn in the queue (_stores), and the box may show another set by then.
+    private void CommitFixedName()
+    {
+        if (_fixedLoading || !_setOpen)
+            return;
+        if (ShownSet() is not { } set)
+        {
+            RequestFixedRun();
+            return;
+        }
+        string name = FixedNameBox.Text;
+        if (name != set.Name)
+            _ = _stores.Run(() => RenameFixedAsync(set.Id, name));
     }
 
     // A drag (of a nail, or inside the box of the nailing area) or a keyboard nudge of the stage moves the nailing area of an
@@ -511,59 +529,86 @@ public sealed partial class SupportsPage
         : ShapeConfigPanel.UsesShorterSide(shape) ? NailingAreaHandles.KeepRatio
         : NailingAreaHandles.Free;
 
-    private async void FixedGenerate_Click(object sender, RoutedEventArgs e) => await GenerateFixedAsync();
+    // Starts a run of the set shown with its values now, or makes the waiting run start again with the newest values (LatestRunner).
+    private void RequestFixedRun() => _ = _fixedRun.RequestAsync();
 
-    // Runs the fill of the set shown, then stores the set with its nails (spec FR-007): a new set is added, a stored set in no use
-    // takes its new values and nails. A run that fails stores nothing, and its report is shown. The stored set is then shown. True
-    // when the set is stored.
-    private async Task<bool> GenerateFixedAsync()
+    // One run of the set shown, with the values it has when it starts. A run that a newer change made stale is dropped, a refused
+    // run shows its reason, and a successful run stores its nails (StoreRunAsync). LatestRunner calls it again for a newer request.
+    private async Task RunFixedJobAsync(LatestRunner run)
     {
-        if (!_setOpen || _editing is not SupportItem support || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly))
-            return false;
-        if (GenerateProblem() is string problem)
-        {
-            ShowFixedRefusal(problem);
-            return false;
-        }
+        if (_editing is not SupportItem support
+            || !RunStarts(_setOpen, FixedSetIsEditable(ShownSet(), Session.IsReadOnly), FixedProblem()))
+            return;
         FixedSetDraft draft = DraftOf(support);
-        string report = string.Empty;
-        int? savedId = null;
-        SetFixedBusy(true);
+        FillRunResult result;
         try
         {
-            FillRunResult run = await Fixed.RunFixedFillAsync(draft, _lifetime.Token);
-            if (!run.Succeeded)
-            {
-                ShowFixedRefusal(run.Report);
-                return false;
-            }
-            SaveResult saved = await Fixed.SaveFixedSetAsync(draft, run.Nails, _lifetime.Token);
-            if (!saved.Succeeded)
-            {
-                ShowFixedRefusal(saved.Message);
-                return false;
-            }
-            report = run.Report;
-            savedId = draft.Id ?? Fixed.FixedSetsOf((int)support.Id).FirstOrDefault(set => set.Name == draft.Name)?.Id;
+            result = await Fixed.RunFixedFillAsync(draft, _lifetime.Token);
         }
         catch (OperationCanceledException)
         {
             // The page was left while the run was pending: its result is dropped.
+            return;
+        }
+        switch (ActionOf(run.Superseded, result.Succeeded))
+        {
+            case RunOutcomeAction.Refuse:
+                ShowFixedRefusal(result.Report);
+                break;
+            case RunOutcomeAction.Store:
+                await _stores.Run(() => StoreRunAsync(run, draft, result));
+                break;
+        }
+    }
+
+    // Stores the nails of a successful run, in the queue of the stores (_stores). A stored set keeps the name it holds when its turn
+    // comes: a name is stored on commit only, so a run never takes back a name committed meanwhile. A run that a newer change made
+    // stale stores nothing. True when the set is stored.
+    private async Task<bool> StoreRunAsync(LatestRunner run, FixedSetDraft draft, FillRunResult result)
+    {
+        if (run.Superseded)
+            return false;
+        FixedSetDraft current = draft.Id is int id
+            ? draft with { Name = Fixed.FixedSetsOf(draft.FrameId).FirstOrDefault(set => set.Id == id)?.Name ?? draft.Name }
+            : draft;
+        SaveResult saved;
+        try
+        {
+            saved = await Fixed.SaveFixedSetAsync(current, result.Nails, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left while the store was pending: nothing is shown.
             return false;
         }
-        finally
+        if (!saved.Succeeded)
         {
-            SetFixedBusy(false);
-        }
-        if (savedId == null)
-        {
-            ShowFixedRefusal("The fixed nail set was saved, but the list of fixed nail sets does not show it.");
+            ShowFixedRefusal(saved.Message);
             return false;
         }
-        ChooseFixedSet(savedId);
-        FixedReportText.Text = report;
-        ShowFixedRefusal(SetSaved);
+        ShowRunStored(current, result.Report);
         return true;
+    }
+
+    // Shows a stored run. A new set takes its identifier, so the dropdown lists it and the stage reads its nails. When the set of the
+    // run is still the set shown, its report is shown too. The fields are not read again: they hold what the person typed meanwhile.
+    private void ShowRunStored(FixedSetDraft stored, string report)
+    {
+        int? id = stored.Id ?? Fixed.FixedSetsOf(stored.FrameId).FirstOrDefault(set => set.Name == stored.Name)?.Id;
+        if (id is not int saved)
+        {
+            ShowFixedRefusal(NotListed);
+            return;
+        }
+        if (_setId == stored.Id)
+        {
+            _setId = saved;
+            ShowFixedRefusal(null);
+            ShowFixedReport(report);
+        }
+        ReadFixedSets();
+        ApplyFixedState();
+        _ = ShowFixedStageAsync();
     }
 
     // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one.
@@ -571,79 +616,24 @@ public sealed partial class SupportsPage
         _setId, (int)support.Id, FixedNameBox.Text, FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
         Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox));
 
-    // What changed in a set between `loaded` and `current`: the nails are computed again when anything but the name and the position
-    // changed.
-    internal static FixedSetChange ChangeOf(FixedSetDraft loaded, FixedSetDraft current)
+    // Renames a stored set (a set that a String uses can change its name only). The core refuses an empty name and a name another set
+    // uses. The dropdown shows the stored name after the rename. True when the name is stored.
+    private async Task<bool> RenameFixedAsync(int id, string name)
     {
-        if (loaded == current)
-            return FixedSetChange.None;
-        static FixedSetDraft Placement(FixedSetDraft draft) => draft with { Name = string.Empty, OffsetXmm = 0, OffsetYmm = 0 };
-        return Placement(loaded) == Placement(current) ? FixedSetChange.NameOrPosition : FixedSetChange.Nails;
-    }
-
-    private async void FixedOk_Click(object sender, RoutedEventArgs e) => await OkFixedAsync();
-
-    // OK stores what changed in the set shown, then returns to the supports (CloseEditorToList). A set that a String uses can change
-    // its name only. A new set that was not touched is not created. A refused change keeps the editor open, with its reason.
-    private async Task OkFixedAsync()
-    {
-        if (_working || _editing is not SupportItem support)
-            return;
-        FixedSetChange change = _fixedLoadedDraft == null ? FixedSetChange.None : ChangeOf(_fixedLoadedDraft, DraftOf(support));
-        bool stored = change switch
-        {
-            FixedSetChange.None => true,
-            _ when _setId != null && !FixedSetIsEditable(ShownSet(), lightProject: false) => await RenameFixedAsync(),
-            FixedSetChange.Nails => await GenerateFixedAsync(),
-            _ when _setId == null => await GenerateFixedAsync(),
-            _ => await SaveFixedPlacementAsync(support),
-        };
-        if (stored)
-            CloseEditorToList();
-    }
-
-    // Stores the name and the position of the stored set shown, with the nails it holds. True when they are stored.
-    private async Task<bool> SaveFixedPlacementAsync(SupportItem support)
-    {
-        SetFixedBusy(true);
-        SaveResult saved;
-        try
-        {
-            saved = await Fixed.SaveFixedSetAsync(DraftOf(support), Array.Empty<Native.LoomoraNail>(), _lifetime.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // The page was left while the save was pending: nothing is shown.
-            return false;
-        }
-        finally
-        {
-            SetFixedBusy(false);
-        }
-        ShowFixedRefusal(saved.Succeeded ? null : saved.Message);
-        return saved.Succeeded;
-    }
-
-    // Renames the stored set to the name of the Name box. The core refuses an empty name and a name another set uses. True when the
-    // name is stored.
-    private async Task<bool> RenameFixedAsync()
-    {
-        if (_setId is not int id || _working)
-            return false;
-        SetFixedBusy(true);
         SaveResult renamed;
         try
         {
-            renamed = await Fixed.RenameFixedSetAsync(id, FixedNameBox.Text, _lifetime.Token);
+            renamed = await Fixed.RenameFixedSetAsync(id, name, _lifetime.Token);
         }
         catch (OperationCanceledException)
         {
             // The page was left while the rename was pending: nothing is shown.
             return false;
         }
-        finally
+        if (renamed.Succeeded)
         {
-            SetFixedBusy(false);
+            ReadFixedSets();
+            ApplyFixedState();
         }
         ShowFixedRefusal(renamed.Succeeded ? null : renamed.Message);
         return renamed.Succeeded;
@@ -687,7 +677,7 @@ public sealed partial class SupportsPage
 
     // Draws the support, the nailing area of the set and its nails, while Fixed nails is shown. A set that a String uses draws its
     // stored shape at its stored offset. An editable set draws the shape and the offset of its fields. A stored set draws its nails
-    // read from the project, and a new set draws none until Generate stores it.
+    // read from the project, and a new set draws none until its first run stores it.
     private async Task ShowFixedStageAsync()
     {
         int ticket = ++_stageTicket;
@@ -774,16 +764,25 @@ public sealed partial class SupportsPage
 
     // ---- the rules and the names ----
 
-    // The reason Generate is off for a support: the Strings that use it with an image that has anchored nails (spec FR-007). Null
-    // when no String blocks it.
-    internal static string? GenerateBlockReason(NailSources sources, uint supportId)
+    // The reason the nails of a support are not computed: the Strings that use it with an image that has anchored nails (spec FR-007).
+    // Null when no String blocks it.
+    internal static string? FixedBlockReason(NailSources sources, uint supportId)
     {
         if (!sources.Frames.TryGetValue(supportId, out FrameSource? source) || source.BlockedBy.Count == 0)
             return null;
         string names = JoinQuoted(source.BlockedBy.Select(blocked => blocked.Name).ToList());
         string usage = source.BlockedBy.Count == 1 ? "the String " + names + " uses" : "the Strings " + names + " use";
-        return "Generate is off: " + usage + " this support with an image that has anchored nails.";
+        return "The nails are not computed: " + usage + " this support with an image that has anchored nails.";
     }
+
+    // Whether a run of the set shown starts: a set is shown, the set is editable (a set that a String uses is not), and no reason
+    // blocks it (FixedProblem).
+    internal static bool RunStarts(bool setShown, bool editable, string? problem) => setShown && editable && problem == null;
+
+    // What a finished run does with its result: a newer change made it stale, so it is dropped whatever it holds. Otherwise a refused
+    // run shows its reason and a successful one is stored.
+    internal static RunOutcomeAction ActionOf(bool superseded, bool succeeded) =>
+        superseded ? RunOutcomeAction.Drop : succeeded ? RunOutcomeAction.Store : RunOutcomeAction.Refuse;
 
     // A set that a String uses is read only, and so is every set of a light project. A new set (null) and a stored set that no
     // String uses are editable otherwise.

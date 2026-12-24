@@ -110,6 +110,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         InitializeComponent();
         InitStage();
         InitFixedNails();
+        _fixedRun = new LatestRunner(RunFixedJobAsync);
         // The images of the introduction of the list (ExplodedView).
         IntroImage.Source = ExplodedView.Source(ExplodedView.SupportFile);
         IntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);
@@ -326,8 +327,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             await AddSupportAsync(shape);
     }
 
-    // Shows the list. The first support of a new project then opens the section of the first-run flow (FirstRunFlow), after OK on
-    // Fixed nails and after a click on the page title alike.
+    // Shows the list. The first support of a new project then opens the section of the first-run flow (FirstRunFlow), after a click
+    // on the page title.
     private void CloseEditorToList()
     {
         int? firstRun = _firstRunCount;
