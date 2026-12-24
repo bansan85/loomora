@@ -323,7 +323,7 @@ public sealed partial class ImagesPage
         block.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    // The name is shown as it is typed. Its problem is shown at once; it is stored when the box loses focus or Enter is pressed.
+    // The name is shown as it is typed. Its problem is shown at once. It is stored when the box loses focus or Enter is pressed.
     private void EditName_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_quiet || _edited == null)

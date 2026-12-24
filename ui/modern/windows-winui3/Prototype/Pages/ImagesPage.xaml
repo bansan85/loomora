@@ -167,6 +167,9 @@
                         <!-- Customisation: three groups collapsed at first, and Reset all edits outside them. The ranges are those of
                              spec 012 FR-011, FR-012 and FR-015. -->
                         <StackPanel x:Name="CustomisationPanel" Spacing="16" Visibility="Collapsed">
+                            <TextBlock Text="Turn, mirror, tone and filter the image. The picture on the left shows it as customised."
+                                       Style="{StaticResource Lead}" />
+
                             <Expander x:Name="OrientationSection" Header="Orientation" HorizontalAlignment="Stretch"
                                       HorizontalContentAlignment="Stretch" IsExpanded="False"
                                       Expanding="ImageGroup_Expanding"
