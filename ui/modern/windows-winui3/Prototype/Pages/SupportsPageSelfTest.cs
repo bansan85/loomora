@@ -4,6 +4,7 @@
 // (DrawingStyle.SupportThickness). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
 // shapes and the default specs of a nailing area, and the stage orientation are checked here too. The editor stores its
 // changes in order (SerialWork), a new support starts on the defaults of its tile, and Enter is the key that commits a value.
+// The view options of Fixed nails (the check boxes of the stage) are checked too.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -66,6 +67,7 @@ internal static class SupportsPageSelfTest
         CheckNewSupportSpecs(failures);
         CheckSerialStores(failures);
         CheckFixedBlocks(failures);
+        CheckViewOptions(failures);
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.
@@ -558,6 +560,38 @@ internal static class SupportsPageSelfTest
         Expect(failures, page.FindName("FixedAreaShape") is ShapeConfigPanel shape
                          && FindById(shape, "supports.fixed-area-diameter-number") != null,
             "the Diameter field must be in the shape panel of the Size and position block");
+    }
+
+    // The two view options of Fixed nails are check boxes that show or hide the nailing area and the nails on the stage. Both are
+    // checked by default. They are shown on Fixed nails only (ViewOptionsShown), and they are not stored: the set shown has the same
+    // draft whatever their state.
+    private static void CheckViewOptions(List<string> failures)
+    {
+        var page = new SupportsPage();
+        if (page.FindName("ShowFixedAreaBox") is not CheckBox area || page.FindName("ShowNailsBox") is not CheckBox nails)
+        {
+            failures.Add("supports editor, the Show fixed nail area and Show nails check boxes must exist");
+            return;
+        }
+        Expect(failures, area.IsChecked == true && nails.IsChecked == true,
+            "the Show fixed nail area and Show nails check boxes must be checked by default");
+        Expect(failures, (string?)area.Content == "Show fixed nail area"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(area) == "Show fixed nail area",
+            "the Show fixed nail area check box must be labelled and named Show fixed nail area");
+        Expect(failures, (string?)nails.Content == "Show nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(nails) == "Show nails",
+            "the Show nails check box must be labelled and named Show nails");
+        Expect(failures, !SupportsPage.ViewOptionsShown(SupportTab.Shape) && SupportsPage.ViewOptionsShown(SupportTab.FixedNails),
+            "the view options must be shown on the Fixed nails sub-tab only");
+        Expect(failures, page.FindName("ViewOptionsPanel") is StackPanel { Visibility: Visibility.Collapsed },
+            "the view options must be hidden while the editor shows the Shape sub-tab");
+        var support = new SupportItem(1, "Support", false, new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()), null,
+            Array.Empty<ZoneItem>(), string.Empty, "#ffffff", Array.Empty<double>());
+        FixedSetDraft shown = page.DraftOf(support);
+        area.IsChecked = false;
+        nails.IsChecked = false;
+        Expect(failures, page.DraftOf(support) == shown,
+            "the view options must not change the draft of the fixed nail set, so they are not stored");
     }
 
     // True when the parents of the element, through FrameworkElement.Parent, reach the panel.

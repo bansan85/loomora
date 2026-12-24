@@ -510,6 +510,9 @@ public sealed partial class SupportsPage
 
     private void FixedOutlineBox_Click(object sender, RoutedEventArgs e) => FixedChanged();
 
+    // A view option under the stage (Show fixed nail area, Show nails): the stage is drawn again. The set and its fields do not change.
+    private void ViewOptionBox_Click(object sender, RoutedEventArgs e) => _ = ShowFixedStageAsync();
+
     // The name in the dropdown is stored when the dropdown loses focus or Enter is pressed (CommitFixedName).
     private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
 
@@ -669,8 +672,8 @@ public sealed partial class SupportsPage
         _ = ShowFixedStageAsync();
     }
 
-    // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one.
-    private FixedSetDraft DraftOf(SupportItem support) => new FixedSetDraft(
+    // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one. Internal for SupportsPageSelfTest.
+    internal FixedSetDraft DraftOf(SupportItem support) => new FixedSetDraft(
         _setId, (int)support.Id, NameOfDraft(), FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
         Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox),
         FixedOutlineBox.IsChecked == true, _method);
@@ -739,7 +742,8 @@ public sealed partial class SupportsPage
 
     // Draws the support, the nailing area of the set and its nails, while Fixed nails is shown. A set that a String uses draws its
     // stored shape at its stored offset. An editable set draws the shape and the offset of its fields. A stored set draws its nails
-    // read from the project, and a new set draws none until its first run stores it.
+    // read from the project, and a new set draws none until its first run stores it. The view options hide the nailing area and the
+    // nails each on its own (ShowFixedAreaBox, ShowNailsBox).
     private async Task ShowFixedStageAsync()
     {
         int ticket = ++_stageTicket;
@@ -769,7 +773,7 @@ public sealed partial class SupportsPage
             area = flat == null ? null : StagePointsOf(flat);
             offset = (stored.OffsetXmm, stored.OffsetYmm);
         }
-        if (stored != null)
+        if (stored != null && ShowNailsBox.IsChecked == true)
             nails = await ReadNailsAsync((uint)stored.Id) ?? new List<LayoutNailMm>();
         if (ticket != _stageTicket || _tab != SupportTab.FixedNails)
             return;
@@ -778,7 +782,7 @@ public sealed partial class SupportsPage
         SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
         SupportStage.SetSupportColour(support.Background);
         SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
-        SupportStage.SetLayoutNailingArea(area);
+        SupportStage.SetLayoutNailingArea(ShowFixedAreaBox.IsChecked == true ? area : null);
         SupportStage.LayoutOffsetMm = offset;
     }
 
@@ -980,6 +984,9 @@ public sealed partial class SupportsPage
 
     // The check box Combine with outline and the placement are shown for the Interior fill only: they apply to the interior fill.
     internal static bool InteriorOptionsShown(string fill) => fill == FillInterior;
+
+    // The view options under the stage (the nailing area and the nails) are shown on Fixed nails only: Shape draws the support alone.
+    internal static bool ViewOptionsShown(SupportTab tab) => tab == SupportTab.FixedNails;
 
     // The name of an interior placement in its dropdown (and its accessible name): Delaunay or Grid.
     internal static string PlacementLabel(string method) => method switch

@@ -266,8 +266,25 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Height="560">
+                    <!-- Under the stage, the view options of Fixed nails: two check boxes that show or hide the nailing area and the nails.
+                         They are not stored. -->
+                    <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="560" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <local:JobStage x:Name="SupportStage" />
+                        <StackPanel x:Name="ViewOptionsPanel" Grid.Row="1" Orientation="Horizontal" Spacing="24" Margin="0,8,0,0"
+                                    Visibility="Collapsed">
+                            <CheckBox x:Name="ShowFixedAreaBox" Content="Show fixed nail area" IsChecked="True"
+                                      Click="ViewOptionBox_Click"
+                                      AutomationProperties.Name="Show fixed nail area"
+                                      AutomationProperties.AutomationId="supports.fixed-show-area-check" />
+                            <CheckBox x:Name="ShowNailsBox" Content="Show nails" IsChecked="True"
+                                      Click="ViewOptionBox_Click"
+                                      AutomationProperties.Name="Show nails"
+                                      AutomationProperties.AutomationId="supports.fixed-show-nails-check" />
+                        </StackPanel>
                     </Grid>
 
                     <Grid x:Name="RailHost" Grid.Row="1" Grid.Column="1" RowSpacing="12">

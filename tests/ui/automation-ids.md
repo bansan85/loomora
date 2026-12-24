@@ -293,6 +293,8 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-interior` | ComboBoxItem | Outline, Interior (the interior fill) |
 | ComboBoxItem | `supports.fixed-placement-delaunay`, `supports.fixed-placement-grid` | ComboBoxItem | Delaunay, Grid (the interior placement) |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the last successful run: the nails placed and missing, with the reason. Hidden until a run reports |
+| CheckBox "Show fixed nail area" | `supports.fixed-show-area-check` | CheckBox | Show fixed nail area, under the stage: checked by default. A cleared box stops the drawing of the nailing area and its handles. Shown on Fixed nails only. A view option, not stored |
+| CheckBox "Show nails" | `supports.fixed-show-nails-check` | CheckBox | Show nails, under the stage: checked by default. A cleared box stops the drawing of the nails. Shown on Fixed nails only. A view option, not stored |
 
 ## Spools (`spools.`)
 

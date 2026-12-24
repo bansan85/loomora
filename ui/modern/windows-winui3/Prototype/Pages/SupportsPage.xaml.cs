@@ -419,6 +419,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         _tab = tab;
         OptionsScroll.Visibility = Show(tab == SupportTab.Shape);
         FixedHost.Visibility = Show(tab == SupportTab.FixedNails);
+        ViewOptionsPanel.Visibility = Show(ViewOptionsShown(tab));
         if (tab == SupportTab.Shape)
             RedrawShape();
         else
