@@ -829,3 +829,19 @@ TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[plac
         CHECK(a.nails[i].y_um == b.nails[i].y_um);
     }
 }
+
+TEST_CASE("singular: a node on a slanted outline is an outline node with no half-pixel tolerance",
+          "[placement][singular]") {
+    // The side from (0, 0) to (10, 7) mm is slanted. The point (3.333, 2.333) mm lies 0.08
+    // micrometre inside it and (3.333, 2.334) mm lies 0.74 micrometre outside it: the rounding of a
+    // mesh node to whole micrometres. The tolerance of a support without a pixel is zero, and the
+    // kind is still the outline kind.
+    Geometry geometry = Geometry();
+    geometry.outline.push_back(Point{0.0, 0.0});
+    geometry.outline.push_back(Point{10.0, 0.0});
+    geometry.outline.push_back(Point{10.0, 7.0});
+    CHECK(placement::layout_kind(geometry, 0.0, 3333, 2333) == placement::kKindBoundary);
+    CHECK(placement::layout_kind(geometry, 0.0, 3333, 2334) == placement::kKindBoundary);
+    // A point well inside the triangle keeps the interior kind.
+    CHECK(placement::layout_kind(geometry, 0.0, 5000, 2000) == placement::kKindInterior);
+}
