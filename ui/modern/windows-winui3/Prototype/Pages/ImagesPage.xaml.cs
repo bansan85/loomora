@@ -5,8 +5,8 @@
 // (ImagesPage.Edit.cs), where the person changes the name, the type or the image. The type and the mode are stored
 // in compute.json (ADR 0025, the images section); the mode is the detected one, the editor never changes it. The Remove
 // item of the menu asks through the dependents dialog. Every change goes through
-// ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
-// disabled with the reason as their help text.
+// ProjectSession.EditAsync or EditWithDependentsAsync. Import creates a project when none is open. With no project, the
+// editing controls of an image are disabled with the reason as their help text. A light project disables Import as well.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -162,12 +162,12 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         return string.Join(", ", parts);
     }
 
-    // The Import button: disabled, with the reason as help text, while there is no project, while another operation
-    // runs, or while the project is light (read-only, ReadOnly.Reason). The "…" button of each row follows the same
-    // reason (ImageItem.BlockedReason, set by Refresh).
+    // The Import button: disabled, with the reason as help text, while another operation runs or while the project is
+    // light (read-only, ReadOnly.Reason). With no project it is enabled: the import creates one. The "…" button of each
+    // row follows Blocked, which also needs a project (ImageItem.BlockedReason, set by Refresh).
     private void ApplyState()
     {
-        string? reason = Blocked();
+        string? reason = ImportBlocked();
         ImportImageButton.IsEnabled = reason == null;
         string importHelp = Images.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
         AutomationProperties.SetHelpText(ImportImageButton, reason ?? importHelp);
@@ -175,11 +175,17 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             ApplyEditorState();
     }
 
-    // Why an import, an edit or a removal cannot run now; null when it can. The read-only reason comes before the busy one, so
-    // that a light project shows it while another operation runs.
-    private string? Blocked() =>
-        !Session.HasProject ? NoProjectReason
-        : ReadOnly.Reason(Session) ?? (_working || Session.IsBusy ? BusyReason : null);
+    // Why an import cannot run now, or null when it can.
+    private string? ImportBlocked() => ImportBlockReason(ReadOnly.Reason(Session), _working || Session.IsBusy);
+
+    // Why an edit of an image (its row menu, its editor or its removal) cannot run now, or null when it can. An edit needs
+    // a project first.
+    private string? Blocked() => !Session.HasProject ? NoProjectReason : ImportBlocked();
+
+    // The rule of the Import button. The read-only reason comes before the busy one, so that a light project shows it while
+    // another operation runs. Without a project the read-only reason is null, so the button is enabled.
+    internal static string? ImportBlockReason(string? readOnlyReason, bool busy) =>
+        readOnlyReason ?? (busy ? BusyReason : null);
 
     // ---- the row menu ----
 
@@ -227,7 +233,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
     // The + button: picks an image and adds it. The editor of the new image opens on Source, with No anchored nails shown.
     private async Task AddImageAsync()
     {
-        if (Blocked() != null)
+        if (ImportBlocked() != null)
             return;
         _working = true;
         Refresh(null);
@@ -313,6 +319,17 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         if (name.Length == 0)
             name = "Image";
         string json = ImageJson(name, image, detected);
+        // With no project open the import creates one, as a save does on the Supports tab. It is created once the image is
+        // valid, so that a cancelled picker or a refused image leaves no empty project behind.
+        if (!Session.HasProject)
+        {
+            SessionResult created = Session.New(ProjectCommands.NewProjectTitle);
+            if (!created.Succeeded)
+            {
+                Notice.Error(operation, created.Reason, created.Unchanged, "Try again.");
+                return null;
+            }
+        }
         uint id = 0;
         // The thumbnail is kept inside the edit: the session tells the pages as soon as the edit is done, and the list
         // they rebuild then already finds it.

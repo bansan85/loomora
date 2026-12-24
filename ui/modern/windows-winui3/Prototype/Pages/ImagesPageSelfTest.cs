@@ -1,7 +1,8 @@
 // The checks of the Images page that need no UI: the sub-tabs of the editor and the tab it opens on, the anchored
 // fill list (the fill checks read the core), the options group of a fill, the range of the maximum number of nails, the reset of the
 // customisation, the threshold of the image, the notice of a fill reset on an image type change, and the pure parts of the
-// anchored nails preview (the luminance, the size cap, the frame of the image box and the fit of the box on the stage).
+// anchored nails preview (the luminance, the size cap, the frame of the image box and the fit of the box on the stage), and the
+// reason that disables the Import button.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,22 @@ internal static class ImagesPageSelfTest
         CheckThreshold(failures);
         CheckWidth(failures);
         CheckAnchoredPreview(failures);
+        CheckImportBlockReason(failures);
+    }
+
+    // The Import button is enabled with no project open and no other operation running: the import creates the project, as a save
+    // on the Supports tab does. A light project (read-only) and a running operation disable it, and the read-only reason comes first.
+    // Without a project the read-only reason is null (ProjectSession.ReadOnlyReason), so the reason is null here.
+    private static void CheckImportBlockReason(List<string> failures)
+    {
+        Expect(failures, ImagesPage.ImportBlockReason(null, false) is null,
+               "the Import button must be enabled with no project open and no operation running");
+        Expect(failures, ImagesPage.ImportBlockReason(null, true) is not null,
+               "the Import button must be disabled while another operation runs");
+        Expect(failures, ImagesPage.ImportBlockReason("This project is read-only.", false) == "This project is read-only.",
+               "the Import button of a light project must show its read-only reason");
+        Expect(failures, ImagesPage.ImportBlockReason("This project is read-only.", true) == "This project is read-only.",
+               "the read-only reason of a light project must come before the busy reason");
     }
 
     // The anchored nails preview. The luminance of a pixel is Rec. 601 over white for its alpha. A transparent pixel reads as white
