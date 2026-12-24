@@ -172,8 +172,10 @@ constexpr double kOnContourMm = 1.0e-3;
 // The nail kind of a point of the layout, in micrometres (research R5, FR-004, FR-005):
 // kKindBoundary when the point lies within the contour tolerance of the outer contour,
 // kKindExclusionBoundary when it lies within it of an exclusion contour, kKindInterior otherwise.
-// The contour tolerance is half_pixel_mm, or kOnContourMm when that is larger. A point outside the
-// outer contour, or strictly inside an exclusion zone, is not in the layout and gives 0.
+// The contour tolerance is half_pixel_mm, or kOnContourMm when that is larger. The singular points
+// pass half a raster pixel. The mesh passes half its grid spacing, since a support has no raster
+// (mesh_band_mm). A point outside the outer contour, or strictly inside an exclusion zone, is not
+// in the layout and gives 0.
 std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::int64_t x_um, std::int64_t y_um);
 
 } // namespace placement

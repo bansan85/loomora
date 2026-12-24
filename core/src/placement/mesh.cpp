@@ -28,13 +28,11 @@ std::int64_t round_half_um(std::int64_t twice_um) {
     return twice_um >= 0 ? (twice_um + 1) / 2 : -((-twice_um + 1) / 2);
 }
 
-// The distance, in millimetres, under which a node lies on a contour: half a pixel of the image, the tolerance of
-// the singular points (layout_kind, research R5). Zero when the image has no pixel.
-double contour_tolerance_mm(const Geometry &g) {
-    if (g.raster.width == 0 || g.raster.height == 0)
-        return 0.0;
-    const double pixel_mm = std::max(g.width_mm / g.raster.width, g.height_mm / g.raster.height);
-    return pixel_mm / 2.0;
+// The distance, in millimetres, under which a node of the mesh lies on a contour (layout_kind,
+// research R5). A support has no raster, so its reference pixel is half the grid spacing of the
+// mesh. Never less than kOnContourMm.
+double mesh_band_mm(std::int64_t spacing_um) {
+    return std::max(0.5 * static_cast<double>(spacing_um) / 1000.0, kOnContourMm);
 }
 
 // The raster, or a single white pixel when the geometry has no image: a white pixel has no edge and no darkness.
@@ -194,14 +192,15 @@ struct Walk {
     std::int64_t spacing_um;
     std::int64_t left_um;
     std::int64_t top_um;
-    double half_pixel_mm; // the contour tolerance of the kind of a node (contour_tolerance_mm)
-    DistanceGrid grid;    // the minimum distance among the nodes kept by this run
+    double band_mm;    // the contour tolerance of the kind of a node (mesh_band_mm)
+    DistanceGrid grid; // the minimum distance among the nodes kept by this run
     MeshRun run;
 
     // The left and top edges of the box, which its centre sets.
     Walk(const Geometry &g, const MeshHooks &h, std::int64_t s, std::int64_t d_min_um)
-        : geometry(g), hooks(h), spacing_um(s), left_um(round_to_um(g.centre_x_mm - g.width_mm / 2.0)),
-          top_um(round_to_um(g.centre_y_mm + g.height_mm / 2.0)), half_pixel_mm(contour_tolerance_mm(g)),
+        : geometry(g), hooks(h), spacing_um(s),
+          left_um(round_to_um(g.centre_x_mm - g.width_mm / 2.0)),
+          top_um(round_to_um(g.centre_y_mm + g.height_mm / 2.0)), band_mm(mesh_band_mm(s)),
           grid(d_min_um), run() {}
 
     // Visits the node (p, q). Returns false when the run must stop.
@@ -214,7 +213,7 @@ struct Walk {
         const std::int64_t y = round_half_um(2 * top_um - q * spacing_um);
         // The support and its contours (spec 008, FR-012): a node outside the outline, or strictly inside an exclusion
         // zone, is not kept; a node on the outer or an exclusion contour keeps the kind of that contour.
-        const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, x, y);
+        const std::uint32_t kind = layout_kind(geometry, band_mm, x, y);
         if (kind == 0)
             return true;
         if (!grid.accepts(x, y)) {
@@ -389,13 +388,13 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
 
     dropped = refined.dropped_min_distance;
     constraint_dropped = refined.dropped_constraint_sides;
-    const double half_pixel_mm = contour_tolerance_mm(geometry);
+    const double band_mm = mesh_band_mm(spacing_um);
     DistanceGrid grid(min_distance_um);
     std::vector<PlacedNail> nails;
     for (std::size_t i = 0; i < refined.nails.size(); ++i) {
         const PointUm &q = refined.nails[i];
         // The kind of the node: on the outer or an exclusion contour, or interior (layout_kind).
-        const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, q.x, q.y);
+        const std::uint32_t kind = layout_kind(geometry, band_mm, q.x, q.y);
         if (kind == 0)
             continue; // not in the layout: the refinement keeps the nodes of the layout only
         if (!grid.accepts(q.x, q.y)) {
@@ -475,7 +474,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 const std::vector<std::vector<PointUm>> outline_loops(1, outer_contour_um(support));
                 const std::vector<std::vector<PointUm>> &loops =
                     contours ? shape.loops : outline_loops;
-                const double half_pixel_mm = contour_tolerance_mm(support);
+                const double band_mm = mesh_band_mm(out.spacing_um);
                 for (std::size_t k = 0; k < loops.size(); ++k) {
                     const std::vector<PointUm> samples = loop_samples(loops[k], out.spacing_um);
                     for (std::size_t i = 0; i < samples.size(); ++i) {
@@ -486,9 +485,8 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                         // The samples of the outer contour lie on it by construction: their kind is
                         // the boundary.
                         const std::uint32_t kind =
-                            contours
-                                ? layout_kind(support, half_pixel_mm, samples[i].x, samples[i].y)
-                                : static_cast<std::uint32_t>(kKindBoundary);
+                            contours ? layout_kind(support, band_mm, samples[i].x, samples[i].y)
+                                     : static_cast<std::uint32_t>(kKindBoundary);
                         if (kind == 0)
                             continue;
                         if (!kept.accepts(samples[i].x, samples[i].y)) {
@@ -516,8 +514,9 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 } else {
                     // The grid leaves the outline to the samples above, so a node on it takes no
                     // nail here.
-                    hooks.accepts = [&support, &kept, &refused](const PointUm &p) -> bool {
-                        if (layout_kind(support, kOnContourMm, p.x, p.y) == kKindBoundary)
+                    hooks.accepts = [&support, &band_mm, &kept,
+                                     &refused](const PointUm &p) -> bool {
+                        if (layout_kind(support, band_mm, p.x, p.y) == kKindBoundary)
                             return false;
                         if (!kept.accepts(p.x, p.y)) {
                             ++refused;
