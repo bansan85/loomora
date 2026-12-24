@@ -4,11 +4,11 @@
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50",
     "the Rectangle tile of the picker (supports.shape-rectangle) opens a new support on a Rectangle of 200 mm by 200 mm (SupportsPage.OpenNewEditor). A new support keeps the shape of its tile and hides its shape box, so each shape of this scenario is a new support of its own tile (supports.shape-regular-polygon, supports.shape-crescent-moon), reached with the page title (shell.page-title-button), which returns to the list and then Add support again",
-    "the messages are those of ShapeFieldRules (Prototype/ShapeFieldRules.cs): the label of the field, then the bound, for example 'Corner radius (%): must be from 0 to 50'; the labels are the accessible names of the fields",
+    "the messages are those of ShapeFieldRules (Prototype/ShapeFieldRules.cs): the label of the field, then the bound, for example 'Corner radius (%): must be from 0 to 50'. The labels are the accessible names of the fields",
     "the bounds are the ones the shape module takes (core/src/shape/shape.cpp, loomora_shape.h): width and height 10 to 2000 mm, sides 3 to 12 (whole), corner radius 0 to 50 %, inner circle radius 10 to 100 %, offset 0 to 100 % with the circles crossing (inner circle radius + offset above 100)",
     "the Exclusion zones section of the editor is disabled (not implemented): its header reads Exclusion zones (not implemented) and it cannot be expanded or edited, so this scenario checks no zone position",
     "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the reviewer, the scenario checks the value and the notice",
-    "the project is left unchanged and not saved; OK refuses the save while a field is flagged, so the editor stays open"
+    "the project is left unchanged and not saved. OK refuses the save while a field is flagged, so the editor stays open"
   ],
   "files": [
     "refgen/basic.loomora"

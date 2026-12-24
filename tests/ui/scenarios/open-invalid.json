@@ -1,10 +1,10 @@
 {
   "name": "open-invalid",
-  "description": "Every invalid-* and hostile-* file of the corpus is refused with the expected issue code in the report; the open project stays the same. 99 files.",
+  "description": "Every invalid-* and hostile-* file of the corpus is refused with the expected issue code in the report. The open project stays the same. 99 files.",
   "assumptions": [
     "the files are fixtures written by python tools/gen_ui_scenarios.py --fixtures into tests/ui/fixtures/corpus/ (not committed)",
-    "the current project is corpus/valid-basic.loomora (title Reference, not edited, so no unsaved-changes prompt); after each refused file the title is read back unchanged",
-    "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py) when the contract names it (contract_code); otherwise only its family prefix is expected (for example schema.), because the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them (the rule of tools/check_cli_validate.py)",
+    "the current project is corpus/valid-basic.loomora (title Reference, not edited, so no unsaved-changes prompt). After each refused file the title is read back unchanged",
+    "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py) when the contract names it (contract_code). Otherwise only its family prefix is expected (for example schema.), because the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them (the rule of tools/check_cli_validate.py)",
     "contains on a list id compares a part of the rows' texts joined by line breaks (the contract states it for an InfoBar message: the same step is read on the report lists, whose rows are texts that carry the issue code)",
     "close-report clears the report so that a code left by the previous file cannot satisfy the next check",
     "same-bytes: a refused file is left as it was (bytes and modification time)",

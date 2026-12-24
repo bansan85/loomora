@@ -1833,14 +1833,14 @@ def gen_open_valid(cases):
         count += 1
     assumptions = [
         "the run takes about 250 s (414 steps): timeout_s gives it 600 s, instead of the 120 s default of tools/run_ui_tests.py",
-        "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
-        "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
-        "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
+        "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py). They are not committed",
+        "every file is opened with Open in the title bar. A file that was not edited is not unsaved, so no prompt appears between two files",
+        "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error. A warning-only file lists its code in project.warnings-list",
         "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'), each read from the file itself by tools/gen_ui_scenarios.py",
         "the report popup is read when it opens and closed before the next step (it is modal)",
-        "the Supports list shows every item, a 3D one read-only; the Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
+        "the Supports list shows every item, a 3D one read-only. The Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
         "same-bytes: opening a file leaves its bytes and modification time unchanged (FR-004)",
-        "expected content of a corpus file is read from the file itself by tools/gen_ui_scenarios.py; the one of a refgen reference is its REFGEN table, checked against the real outputs by --refgen-dir",
+        "expected content of a corpus file is read from the file itself by tools/gen_ui_scenarios.py. The one of a refgen reference is its REFGEN table, checked against the real outputs by --refgen-dir",
     ]
     desc = ("Every loomora_refgen reference (%s), every valid-* and every warning-* file of the corpus opens and each page lists the "
             "expected items. %d files." % (", ".join(names), count))
@@ -1881,14 +1881,14 @@ def gen_open_invalid(cases):
     steps.append({"expect_no_file": "*.tmp-*"})
     assumptions = [
         "the files are fixtures written by python tools/gen_ui_scenarios.py --fixtures into tests/ui/fixtures/corpus/ (not committed)",
-        "the current project is " + CURRENT + " (title " + CURRENT_TITLE + ", not edited, so no unsaved-changes prompt); after each refused file the title is read back unchanged",
-        "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py) when the contract names it (contract_code); otherwise only its family prefix is expected (for example schema.), because the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them (the rule of tools/check_cli_validate.py)",
+        "the current project is " + CURRENT + " (title " + CURRENT_TITLE + ", not edited, so no unsaved-changes prompt). After each refused file the title is read back unchanged",
+        "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py) when the contract names it (contract_code). Otherwise only its family prefix is expected (for example schema.), because the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them (the rule of tools/check_cli_validate.py)",
         "contains on a list id compares a part of the rows' texts joined by line breaks (the contract states it for an InfoBar message: the same step is read on the report lists, whose rows are texts that carry the issue code)",
         "close-report clears the report so that a code left by the previous file cannot satisfy the next check",
         "same-bytes: a refused file is left as it was (bytes and modification time)",
         "no temporary file is left in the work directory by a refusal",
     ]
-    desc = ("Every invalid-* and hostile-* file of the corpus is refused with the expected issue code in the report; the open project "
+    desc = ("Every invalid-* and hostile-* file of the corpus is refused with the expected issue code in the report. The open project "
             "stays the same. %d files." % count)
     return count, dumps_scenario("open-invalid", desc, assumptions, files, steps)
 
@@ -3276,7 +3276,7 @@ PAGE_SCENARIOS = (
         "A project with a 3D frame, its mesh, a 3D layout and results of that frame (the field matrix "
         "project, matrix/matrix.loomora: frames 11 to 20 are 3D, frame 11 has its mesh, mesh source and the "
         "3D layout 7, results 8, 9 and 10 are computed on them) opens unchanged (the 3D layout is kept in the "
-        "file, and no page shows it: the product has no Nail layouts page, spec 011); the frames are listed "
+        "file, and no page shows it: the product has no Nail layouts page, spec 011). The frames are listed "
         "read-only as '3D, planned', the 3D support choice is not offered (supports.3d-button is absent), the "
         "3D results are not offered to the workshop or the path export page (the nail positioning page has no "
         "result list: it exports a layout of a 2D support), their check boxes of the Project page are "
@@ -3284,34 +3284,34 @@ PAGE_SCENARIOS = (
         "and the results unchanged (compared with the independent checker). 54 steps.",
         [
             "the fixture is matrix/matrix.loomora (python tools/gen_ui_scenarios.py --fixtures writes it with "
-            "tools/gen_field_matrix.py --build); its 3D case is the matrix rows 3d-typical to 3d-text-longest "
+            "tools/gen_field_matrix.py --build). Its 3D case is the matrix rows 3d-typical to 3d-text-longest "
             "(frames 11 to 20), the layout 3d (7, kept in the file, shown by no page: the product has no Nail "
             "layouts page, spec 011) and the results view-typical, view-min and view-max (8, 9, 10)",
             "the rows follow the display order of the manifest of the matrix (python tools/gen_ui_scenarios.py "
-            "--check reads core/tests/format/field_matrix.json and compares them again); a row holds only the "
+            "--check reads core/tests/format/field_matrix.json and compares them again). A row holds only the "
             "cells the data model fixes: the name, the label '3D, planned' of a 3D frame, and the steps and "
             "spools of a Workshop row (read from result.json of the fixture, in the form ResultRow.Facts shows)",
             "the Export options moved to the Transfer page, which is not available yet: the Project page has no "
             "export option, and the Transfer item is disabled (expect_disabled, reason as in "
             "disabled-features.json)",
             "listed read-only: a 3D frame is a row with the second cell '3D, planned' (the same words as the 3D "
-            "radio button); a 3D result is listed by the check boxes of the Export options on the Transfer page "
-            "(transfer.result8-check, 9 and 10; waiting for the Transfer implementation), disabled, named, with "
-            "'3D, planned' in the help text; there is no other list of every result in the application",
+            "radio button). A 3D result is listed by the check boxes of the Export options on the Transfer page "
+            "(transfer.result8-check, 9 and 10: waiting for the Transfer implementation), disabled, named, with "
+            "'3D, planned' in the help text. There is no other list of every result in the application",
             "not offered: workshop.available-list and path-export.path-combo list the nine results of 2D frames "
             "in display order, then the eleven anchored results (their frame is the 2D heart outline, spec 014 "
             "FR-033), and none of the three 3D results (a closed combo box realizes only the container of its "
             "selected item, so expect_list cannot read it: each 2D result name is chosen with set and read back "
-            "with expect; the absence of a 3D result from the combo is not checked, no step can prove an absent "
-            "item, and the Workshop list above shows the nine 2D results and the eleven anchored results; the "
+            "with expect. The absence of a 3D result from the combo is not checked, no step can prove an absent "
+            "item, and the Workshop list above shows the nine 2D results and the eleven anchored results. The "
             "result with an empty name is not chosen, its label is not stated by the scenario)",
             "the 3D support choice is not offered: supports.3d-button is absent, 3D supports are planned (\u00a72.3). "
             "The + button opens the shape picker (supports.shape-picker), which has no kind choice and whose page "
             "title returns to the list. No action on a 3D row can be tried, since a 3D row opens no editor",
             "The export of the Project page (project.export-button: the Save as button saves the project itself "
             "and ignores the profile) moved to the Transfer page (transfer.export-button, "
-            "transfer.export-report-text); the 3D checks of the exports wait for the Transfer implementation",
-            "Save in place: the title is edited, the project is saved and reopened after a restart; the 3D "
+            "transfer.export-report-text). The 3D checks of the exports wait for the Transfer implementation",
+            "Save in place: the title is edited, the project is saved and reopened after a restart. The 3D "
             "entries of the saved file equal the matrix, which is what the file carried before",
             "same-bytes: opening the project leaves its bytes and modification time unchanged (FR-004)",
         ],
@@ -3498,55 +3498,55 @@ PAGE_SCENARIOS = (
         "checked in support-delete-confirmation and support-fixed-nails-rename-delete.",
         [
             "the fixture is refgen/multi.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen "
-            "<loomora_refgen>); its relations (core/tests/multi_project.hpp, build_multi): Heart is on Square 50, "
-            "layout Heart 190, image Portrait, spools 1 and 2; Circle on Square 50, Circle 200, Landscape, spools "
-            "2, 3, 4; Ring on Wide 60, Ring 100, Portrait, spools 1 and 4; Cube on the 3D frame Cube 100, layout "
-            "Top ring, images Color and Square, spools 5 and 6; Circle again on Square 50, Circle 200, Color, "
-            "spools 1, 3, 5, 6; the layout Ring 50 is used by no result",
+            "<loomora_refgen>). Its relations (core/tests/multi_project.hpp, build_multi): Heart is on Square 50, "
+            "layout Heart 190, image Portrait, spools 1 and 2. Circle on Square 50, Circle 200, Landscape, spools "
+            "2, 3, 4. Ring on Wide 60, Ring 100, Portrait, spools 1 and 4. Cube on the 3D frame Cube 100, layout "
+            "Top ring, images Color and Square, spools 5 and 6. Circle again on Square 50, Circle 200, Color, "
+            "spools 1, 3, 5, 6. The layout Ring 50 is used by no result",
             "which changes remove results follows the table 'Which changes count' of "
             "docs/implementation/specs/002-loomora-file-format/data-model.md: a frame geometry change removes the "
             "results of the layouts of the frame and keeps the layouts, a frame removal removes its layouts and "
             "their results, a layout change or removal removes the results that use it, an image removal removes "
-            "the results that use it, a spool diameter change or removal removes the results that select it; a "
+            "the results that use it, a spool diameter change or removal removes the results that select it. A "
             "name and an available_length_mm remove nothing",
             "the dialog is the one of Session/DependentsDialog.cs: dependents.results-list holds one text per "
             "dependent item with its name between quotes (a layout and a result alike, as a frame removal lists "
             "its layouts), dependents.confirm-button is 'Remove the results' and dependents.cancel-button is "
-            "'Cancel'; none of the three is in automation-ids.md, and the dialog is read with expect contains on "
-            "the group dependents.results-list, which the runner must read as the joined texts of its children; a "
+            "'Cancel'. None of the three is in automation-ids.md, and the dialog is read with expect contains on "
+            "the group dependents.results-list, which the runner must read as the joined texts of its children. A "
             "name is looked for between quotes so that Heart is not found in Heart 190",
             "the action that raises the dialog is invoked, the dialog is read, then answered with an invoke of "
-            "its button; answer is not used because it would close the dialog before it is read",
+            "its button, answer is not used because it would close the dialog before it is read",
             "Cancel closes the dialog and leaves the editor of the item open with the typed value (the change was "
             "not made): the scenario goes back to the list with the Back button of the editor before it reads the "
-            "lists again; Cancel changes nothing: after it the lists of the Supports, Images and Spools pages and "
-            "the Workshop available list are read again and equal those of the opened project; the same action is "
+            "lists again. Cancel changes nothing: after it the lists of the Supports, Images and Spools pages and "
+            "the Workshop available list are read again and equal those of the opened project. The same action is "
             "then repeated and confirmed, so a Cancel also leaves the editor usable",
             "workshop.available-list shows the results of 2D frames in display order (the Cube result, on a 3D "
             "frame, is never listed), so the removal of Cube is read through the dialog only",
             "a change is typed into the editor of the selected item and applied by the Fixed nails sub-tab of a "
-            "support (supports.tab-fixed-nails, which stores it and opens Fixed nails; a Cancel leaves the change "
+            "support (supports.tab-fixed-nails, which stores it and opens Fixed nails. A Cancel leaves the change "
             "pending, so the page title asks again and a second Cancel closes the editor, and the step after a "
             "confirm goes through shell.nav-supports to show the list) and by the Save button of a spool "
-            "(save-spool), which shows the list again; a removal uses the remove button (remove-support) or, for "
-            "an image, a layout and a spool, the Delete or Remove item of the menu of its row; a selected row of "
+            "(save-spool), which shows the list again. A removal uses the remove button (remove-support) or, for "
+            "an image, a layout and a spool, the Delete or Remove item of the menu of its row. A selected row of "
             "the Supports list opens its editor, and a spool in the same way with spools.spool<N>-actions-button "
             "(N the identifier of the spool: Spool 1 to Spool 6 are 1 to 6) and spools.edit-menu-item or "
             "spools.delete-menu-item",
             "the product has no Nail layouts page (spec 011, FR-001): no step opens a layout or changes a nailing "
             "area",
             "after a confirmation, and after a change without a dialog, the project is saved with Save as to "
-            "dependents-<case>.loomora and checked with the backend (check validate); Save as also clears the "
-            "unsaved state, so the next Open shows no prompt; Save as runs on a worker, so the step before the "
+            "dependents-<case>.loomora and checked with the backend (check validate). Save as also clears the "
+            "unsaved state, so the next Open shows no prompt. Save as runs on a worker, so the step before the "
             "file check waits for project.saved-notice to name the file",
             "a list row is read as the cells it shows: the name, then its detail when it has one (Images: the "
-            "size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'); "
-            "the Images page shows a name and a size, as large-project.json expects too",
+            "size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'). "
+            "The Images page shows a name and a size, as large-project.json expects too",
             "an image is removed only: the Images page edits nothing (requirements 4.1), so no step changes a "
             "stored image",
             "the Remove item of the row menu (supports.remove-menu-item) opens the dependents dialog directly: "
             "the separate 'Remove support?' dialog is deleted (contracts/ui.md, section 5, research R9), so no "
-            "answer step is used before it; the editor of a support has no Remove button "
+            "answer step is used before it. The editor of a support has no Remove button "
             "(supports.remove-support-button is absent there, the removal is only in the list)",
         ],
         [
@@ -4133,14 +4133,14 @@ PAGE_SCENARIOS = (
         "Settings lists every feature with its reason.",
         [
             "the reason texts and the feature locations are those of "
-            "ui/modern/windows-winui3/Session/Unavailable.cs, copied exactly; expect_disabled checks that the "
+            "ui/modern/windows-winui3/Session/Unavailable.cs, copied exactly. expect_disabled checks that the "
             "reason is in the help text, that the control is disabled and named, and that an invoke is refused "
             "(contract)",
             "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): "
             "refgen/basic.loomora (title Living room, one frame Square 50, one fixed nail set Circle 200 on it, "
-            "one image Portrait, the String Test, three spools, one result); refgen/multi.loomora (title Several "
-            "items, frames Square 50, Wide 60 and the 3D frame Cube 100) for the 3D row; path-reference.loomora "
-            "(the String Test, one spool) for the last step; images/exif-orientation-6.jpg, which the Images step "
+            "one image Portrait, the String Test, three spools, one result), refgen/multi.loomora (title Several "
+            "items, frames Square 50, Wide 60 and the 3D frame Cube 100) for the 3D row, path-reference.loomora "
+            "(the String Test, one spool) for the last step, images/exif-orientation-6.jpg, which the Images step "
             "imports with + (the backend detects it as solid shapes, so the step sets its type to Photograph "
             "before Density, which solid shapes refuse)",
             "a radio is read back with expect and value true when it is selected (set takes value true, the "
@@ -4151,9 +4151,9 @@ PAGE_SCENARIOS = (
             "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on "
             "their section id, the convention of the Export options section, now on the Transfer page "
             "(transfer.export-options-section): settings.workshop-section, workshop.mode-and-pace-section, "
-            "compute.weaving-and-limits-section, compute.quality-and-engine-section; the Workshop expander is "
+            "compute.weaving-and-limits-section, compute.quality-and-engine-section. The Workshop expander is "
             "inside the player, which is shown only once a result is started (workshop.result1-start-button, the "
-            "one result of the basic fixture), so that step comes first; each is invoked once per page visit, a "
+            "one result of the basic fixture), so that step comes first. Each is invoked once per page visit, a "
             "restart or a new page visit collapses them again",
             "settings.unavailable-features-list (a List, the twelve rows of Settings > Features not available "
             "here, two cells per row: the location, then the reason, in the table order of Unavailable.cs). Used "
@@ -4165,44 +4165,44 @@ PAGE_SCENARIOS = (
             "network.disconnect-button, network.remote-tls-toggle) are not checked here",
             "Positioning: the Augmented reality group (positioning.augmented-reality-button and the panel with "
             "ar-back-button, the three millimetre boxes, Export marker sheet and Start placement session) is in a "
-            "panel that is Visibility Collapsed in the current XAML (PositioningPage.xaml, ArPanel); the runner "
+            "panel that is Visibility Collapsed in the current XAML (PositioningPage.xaml, ArPanel). The runner "
             "finds no collapsed control. T088 must show the group disabled, not collapsed, for these steps to "
             "pass. The planned notice positioning.planned-notice is an InfoBar, not a control: its text is not "
             "checked here",
-            "Transfer: shell.nav-transfer stays visible and unselectable (T089); go on it is not used because go "
+            "Transfer: shell.nav-transfer stays visible and unselectable (T089). Go on it is not used because go "
             "fails when the item is unavailable",
             "Support CSV: the button supports.choose-csv-file-button (accessible name Choose CSV file, in "
             "FreeCsvPanel of SupportsPage.xaml) is collapsed unless the shape is CSV coordinates, so the step "
             "first sets shape.shape-combo (ShapeConfigPanel) to CSV coordinates, checks its hint and the "
             "free-shape text, checks the button disabled with the reason of Unavailable.cs (support.csv), then "
             "sets the shape back to Square, the shape of Square 50 (the ComboBoxItem names of "
-            "ShapeConfigPanel.xaml); the revert is not checked in the session",
+            "ShapeConfigPanel.xaml). The revert is not checked in the session",
             "Support 3D: the 3D choice is not offered (supports.3d-button is absent), the Add support button "
             "(supports.add-support-button) is reached from the list through the page title "
-            "(shell.page-title-button) of the editor of the 2D row Square 50; the \"...\" button of the 3D row "
+            "(shell.page-title-button) of the editor of the 2D row Square 50. The \"...\" button of the 3D row "
             "(supports.support3-actions-button, id 3 of Cube 100) is disabled with the reason as help text "
             "(SupportZones.cs, ActionsHelp). supports.import-mesh-button is not checked: it sits in Shape3DPanel, "
             "which SupportsPage.xaml.cs keeps collapsed (line 200) and a 3D row opens no editor, so the runner "
-            "cannot reach it; the page owner must decide how the mesh action of a 3D support is shown",
+            "cannot reach it. The page owner must decide how the mesh action of a 3D support is shown",
             "Support 2D: the + button (supports.add-support-button) opens the shape picker "
             "(supports.shape-picker), checked as shown. The page title (shell.page-title-button) returns to the "
             "list",
-            "Persistence: the title is changed so that Save writes the file; restart, then Open on the same file "
-            "(a restart does not reopen the last project); the values read back are the ones saved in the "
-            "project; expect_file validate checks the saved file. The bytes of compute.json are compared by "
-            "roundtrip-matrix (T096), not here; the Settings not-stored check of Voice and Language belongs to "
+            "Persistence: the title is changed so that Save writes the file. Restart, then Open on the same file "
+            "(a restart does not reopen the last project). The values read back are the ones saved in the "
+            "project. expect_file validate checks the saved file. The bytes of compute.json are compared by "
+            "roundtrip-matrix (T096), not here. The Settings not-stored check of Voice and Language belongs to "
             "settings.json (T091)",
             "no unsaved prompt is armed before the open of path-reference: the project is not dirty at that point "
             "(nothing the scenario does after the restart edits it), so Session/ProjectCommands.cs OpenFileAsync "
-            "opens the file without asking; an answer step failed with no dialog",
+            "opens the file without asking. An answer step failed with no dialog",
             "String tab: the Interleaved weaving choice of spec 006 (FR-018) and the solid-shapes choice of the "
             "image type have no control in contracts/ui.md, so they are not checked here (open point, T014). "
             "Image type is set on Images > Source.",
             "String tab: Save computation (string.save-result-button) is disabled until a computation is done, "
             "and Stop (string.stop-button) while no run is in progress. The reasons are those of the former "
             "Compute path page.",
-            "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only; "
-            "the photograph String Test hides its controls, which is checked with expect_absent.",
+            "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only. "
+            "The photograph String Test hides its controls, which is checked with expect_absent.",
             "Images: the Density method is one of the choices of Anchored nails "
             "(images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Source "
             "(images.edit-name-box), its type is set to Photograph on Source (images.edit-type-combo), then "
@@ -4503,7 +4503,7 @@ PAGE_SCENARIOS = (
         "The Images page adds an image with + (the detection gives its type and mode), and the editor opens "
         "on Anchored nails, where the scenario chooses No anchored nails before it leaves the editor. A click "
         "on its row, or Edit\u2026 in the row menu (the \u2026 button), opens the editor, which replaces the list "
-        "inside the page (no dialog, no window); the \u2026 button only opens the menu, and Remove in that menu "
+        "inside the page (no dialog, no window). The \u2026 button only opens the menu, and Remove in that menu "
         "deletes the image. A new project imports images/exif-orientation-6.jpg: the row shows the detected "
         "type and the size, with no dialog. The editor changes the type to Photograph (the change is stored "
         "at once), the title (Back) returns to the list, and Replace image picks another image "
@@ -4516,25 +4516,25 @@ PAGE_SCENARIOS = (
             "armed",
             "the detection of images/exif-orientation-6.jpg is Solid shapes, with the gray mode (the summary the "
             "Images part of roundtrip-matrix expects for every image it imports, tools/gen_roundtrip_scenario.py "
-            "part_images, shows the type and the size only); the size shown is the one after the orientation is "
+            "part_images, shows the type and the size only). The size shown is the one after the orientation is "
             "applied, 16 \u00d7 32 px",
             "images/Image.jpg is one of the name variants of the matrix: the same image content as the EXIF one "
-            "with another file name, so its detection is the same (Solid shapes, gray) and its size 16 \u00d7 32 px; "
-            "the row keeps the name of the image it replaces",
+            "with another file name, so its detection is the same (Solid shapes, gray) and its size 16 \u00d7 32 px. "
+            "The row keeps the name of the image it replaces",
             "the editor is ImagesPage.Edit.cs, a view of the page that replaces the list (it is not a dialog and "
             "not a window): images.edit-image-text shows New image: followed by the file name once a replacement "
             "is chosen, and is collapsed before, images.edit-type-combo holds the type (its items are named Solid "
             "shapes and Photograph), images.edit-name-box holds the name, images.edit-problem-text the reason a "
             "name is refused, images.edit-replace-button picks the other image (the picker answer is the pick "
             "step), each change is stored when its control commits it (there is no OK), and "
-            "shell.page-title-button (Back) shows the list again; no step answer is used, there is no dialog",
+            "shell.page-title-button (Back) shows the list again. No step answer is used, there is no dialog",
             "the editor is opened in two ways: images.image1-actions-button (the \u2026 button of the row of image 1, "
             "the first image of a new project) opens the menu, and images.edit-menu-item (Edit\u2026) opens the "
-            "editor; a set of the row name on images.image-list clicks the row, which opens the editor as Edit\u2026 "
+            "editor. A set of the row name on images.image-list clicks the row, which opens the editor as Edit\u2026 "
             "does (the list has IsItemClickEnabled). The runner invokes the \u2026 button and cannot press at a "
-            "position, so the step after that invoke checks only that the editor stays absent; the click on the "
+            "position, so the step after that invoke checks only that the editor stays absent. The click on the "
             "button itself is checked by hand",
-            "images.remove-menu-item removes the image, which has no dependents here, so no dialog is shown; the "
+            "images.remove-menu-item removes the image, which has no dependents here, so no dialog is shown. The "
             "list is visible again when the steps after the title button (Back) read it",
             "the type and the mode are fields of compute.json, which the scenario reads through the list summary "
             "only (the type and the size)",
@@ -4614,9 +4614,9 @@ PAGE_SCENARIOS = (
     ),
     (
         "spools-add-editor",
-        "The Add spool button of the list (spools.add-spool-button) keeps the accessible name \"Add spool\"; "
-        "its label is \"+\". A new spool opens an editor with no title (spools.editor-title-text is empty) and "
-        "the default name \"Spool\" in the name box; its save button (spools.save-spool-button) is named \"Add "
+        "The Add spool button of the list (spools.add-spool-button) keeps the accessible name \"Add spool\". "
+        "Its label is \"+\". A new spool opens an editor with no title (spools.editor-title-text is empty) and "
+        "the default name \"Spool\" in the name box. Its save button (spools.save-spool-button) is named \"Add "
         "spool\" and shows \"+\". The editor of an existing spool shows the name of the spool as its title, and "
         "its save button is named \"Save spool\".",
         [
@@ -4624,12 +4624,12 @@ PAGE_SCENARIOS = (
             "committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, "
             "Portrait on circle, as in spools-row-menu",
             "a button reads back as its accessible name (AutomationProperties.Name), so the scenario checks the "
-            "names \"Add spool\" and \"Save spool\"; the \"OK\" label and the tooltip \"Add spool\" are not read by the "
+            "names \"Add spool\" and \"Save spool\". The \"OK\" label and the tooltip \"Add spool\" are not read by the "
             "runner and are checked on the page",
-            "the editor of a new spool opens with Add spool (spools.add-spool-button); the editor of Spool 1 "
+            "the editor of a new spool opens with Add spool (spools.add-spool-button). The editor of Spool 1 "
             "opens with Edit in the menu of its row (spools.spool1-actions-button, then spools.edit-menu-item)",
-            "the editor is left with the page title (shell.page-title-button), which does not ask anything; "
-            "nothing is saved, so the project is left unchanged",
+            "the editor is left with the page title (shell.page-title-button), which does not ask anything. "
+            "Nothing is saved, so the project is left unchanged",
         ],
         [
             "refgen/basic.loomora",
@@ -4675,13 +4675,13 @@ PAGE_SCENARIOS = (
         "A click on a row of the Spools list opens the editor of the spool, as Edit in the menu of its row "
         "(the \"...\" button) does, and the spool is deleted with Delete in the same menu. The page has no Move "
         "up, Move down, Remove spool, Palette or Weaving strategy control. The runner has no click: set on "
-        "the list is the click of the row (it opens the editor), and Edit opens the editor too; Delete of a "
+        "the list is the click of the row (it opens the editor), and Edit opens the editor too. Delete of a "
         "spool that a result depends on asks first, and Cancel leaves the list unchanged.",
         [
             "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
             "committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, "
             "Portrait on circle, that uses them",
-            "the \"...\" button of the row of the spool of identifier N is spools.spool<N>-actions-button; its menu "
+            "the \"...\" button of the row of the spool of identifier N is spools.spool<N>-actions-button. Its menu "
             "holds spools.edit-menu-item and spools.delete-menu-item",
             "set on spools.spool-list selects the row and clicks it: the list has IsItemClickEnabled, so the "
             "runner drives it through the click of the row (Peers.cs), and the click opens the editor of the "
@@ -4692,9 +4692,9 @@ PAGE_SCENARIOS = (
             "spools.weaving-group, spools.sequential-radio, spools.interleaved-radio, spools.weaving-hint-text) "
             "are absent from the tree",
             "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait "
-            "on circle goes with the spool; dependents.results-list names it, dependents.cancel-button leaves "
+            "on circle goes with the spool, dependents.results-list names it, dependents.cancel-button leaves "
             "everything as it was",
-            "the project is left unchanged and not saved; no close, so no prompt",
+            "the project is left unchanged and not saved. No close, so no prompt",
         ],
         [
             "refgen/basic.loomora",
@@ -4765,8 +4765,8 @@ PAGE_SCENARIOS = (
         "a11y-names",
         "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working "
         "control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible "
-        "name (expect_named window: the shell and the page; the expanders are opened first so that their "
-        "controls are shown; the rows of the lists are named too). Part 2: the status texts and info bars "
+        "name (expect_named window: the shell and the page. The expanders are opened first so that their "
+        "controls are shown. The rows of the lists are named too). Part 2: the status texts and info bars "
         "that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or "
         "Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner "
         "receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a "
@@ -4789,7 +4789,7 @@ PAGE_SCENARIOS = (
             "LiveSetting is Polite or Assertive. Without that class the expect_announced steps of Part 3 fail.",
             "expect_named does not count the parts of a control's own template (the pane button of the "
             "navigation, the toggle of an expander, the scroll bars) nor the controls inside the rows of a list "
-            "(their ids are bound, automation-ids.md: Not covered); it does check that each row of a list has a "
+            "(their ids are bound, automation-ids.md: Not covered). It does check that each row of a list has a "
             "name that is not the name of its class (a row without ToString() is read as its class name).",
             "refgen/basic.loomora (title Living room, one frame Square 50, one fixed nail set (nailing area) "
             "Circle 200, one image Portrait, the String Test, three spools, one result Portrait on circle) is "
@@ -4804,8 +4804,8 @@ PAGE_SCENARIOS = (
             "it).",
             "Tab: a ListView takes the focus on its first row (a list itself is not a stop), an empty list takes "
             "none, the radio buttons of a group are one stop (the arrow keys move inside), the pages are checked "
-            "in the states named in the steps (Project with its report and export options open; String list; "
-            "Spools list; Workshop paths; Workshop player). The String editor has no tab order check of its three "
+            "in the states named in the steps (Project with its report and export options open, String list, "
+            "Spools list, Workshop paths, Workshop player). The String editor has no tab order check of its three "
             "sub-tabs: its first stop is the + button of the String list, which is listed in automation-ids.md.",
             "The String tab replaces the Nails and Compute path pages (spec 014): the scenario checks the String "
             "tab and the Fixed nails sub-tab in their place",
@@ -4936,7 +4936,7 @@ PAGE_SCENARIOS = (
             "and the height are then equal, so the description has one number",
             "a size is written with at most one decimal and without trailing zeros (0.#), the unit once at the end, "
             "the two sizes separated by \" \u00d7 \"",
-            "the project is left unchanged and not saved; the editor is closed without saving, so no prompt",
+            "the project is left unchanged and not saved. The editor is closed without saving, so no prompt",
         ],
         [
             "refgen/basic.loomora",
@@ -5002,11 +5002,11 @@ PAGE_SCENARIOS = (
         [
             "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
             "committed): one frame Square 50 (500 mm square), one fixed nail set Circle 200 (Fixed nails sub-tab)",
-            "the support row is supports.support-list; its menu (supports.support1-actions-button, then "
+            "the support row is supports.support-list. Its menu (supports.support1-actions-button, then "
             "supports.edit-menu-item) opens its editor, which shows the stage supports.stage with the outline of the "
             "support. The stage is named after the size of the support it draws (JobStage.SupportSizeText): Square "
             "50 is a 500 mm square, and a new Rectangle is 200 by 200 mm",
-            "the project is left unchanged and not saved; no close, so no prompt",
+            "the project is left unchanged and not saved. No close, so no prompt",
             "a new support is a Rectangle of 200 mm, created from its picker tile (supports.shape-rectangle)",
         ],
         [
@@ -5051,7 +5051,7 @@ PAGE_SCENARIOS = (
             "(supports.shape-regular-polygon, supports.shape-crescent-moon), reached with the page title "
             "(shell.page-title-button), which returns to the list and then Add support again",
             "the messages are those of ShapeFieldRules (Prototype/ShapeFieldRules.cs): the label of the field, then "
-            "the bound, for example 'Corner radius (%): must be from 0 to 50'; the labels are the accessible names "
+            "the bound, for example 'Corner radius (%): must be from 0 to 50'. The labels are the accessible names "
             "of the fields",
             "the bounds are the ones the shape module takes (core/src/shape/shape.cpp, loomora_shape.h): width and "
             "height 10 to 2000 mm, sides 3 to 12 (whole), corner radius 0 to 50 %, inner circle radius 10 to 100 %, "
@@ -5060,7 +5060,7 @@ PAGE_SCENARIOS = (
             "zones (not implemented) and it cannot be expanded or edited, so this scenario checks no zone position",
             "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the "
             "reviewer, the scenario checks the value and the notice",
-            "the project is left unchanged and not saved; OK refuses the save while a field is flagged, so the "
+            "the project is left unchanged and not saved. OK refuses the save while a field is flagged, so the "
             "editor stays open",
         ],
         [
@@ -5126,20 +5126,20 @@ PAGE_SCENARIOS = (
         "(the \"...\" button) does, and the support is removed with Remove in the same menu, as the Images page "
         "does. The \"...\" button of a 3D row is disabled with the reason of support.3d as help text. The runner "
         "has no click: set on the list is the click of the row and opens the editor. Remove of a support that no "
-        "result depends on takes it out at once; Remove of Square 50, which a fixed nail set, a String and a "
+        "result depends on takes it out at once. Remove of Square 50, which a fixed nail set, a String and a "
         "result depend on, asks through the dependents dialog, and Cancel leaves the list unchanged. The project "
         "is not saved.",
         [
-            "fixture refgen/multi.loomora (title Several items; frames Square 50 (identifier 1), Wide 60 (identifier "
+            "fixture refgen/multi.loomora (title Several items: frames Square 50 (identifier 1), Wide 60 (identifier "
             "2) and the 3D frame Cube 100 (identifier 3), named Cube 100, 3D, planned in the list): its row menu "
-            "button is disabled with the reason of support.3d; it is opened first, then refgen/basic.loomora, which "
+            "button is disabled with the reason of support.3d. It is opened first, then refgen/basic.loomora, which "
             "is not modified so that no prompt appears",
-            "fixture refgen/basic.loomora (title Living room; one frame Square 50 (identifier 1), the fixed nail set "
+            "fixture refgen/basic.loomora (title Living room: one frame Square 50 (identifier 1), the fixed nail set "
             "Circle 200 on it, the String Test and the result Portrait on circle that uses the set): Remove of "
             "Square 50 asks through the dependents dialog (Session/DependentsDialog.cs), which names Portrait on "
             "circle",
-            "the \"...\" button of the row of support N is supports.support<N>-actions-button (SupportItem.ActionsId); "
-            "its menu holds supports.edit-menu-item and supports.remove-menu-item, created in code "
+            "the \"...\" button of the row of support N is supports.support<N>-actions-button (SupportItem.ActionsId). "
+            "Its menu holds supports.edit-menu-item and supports.remove-menu-item, created in code "
             "(SupportsPage.xaml.cs, ShowMenu)",
             "set on supports.support-list selects the row and clicks it: the list has IsItemClickEnabled, so the "
             "runner drives it through the click of the row (Peers.cs), and the click opens the editor of the support "
@@ -5149,7 +5149,7 @@ PAGE_SCENARIOS = (
             "The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails of the support after Square 50, "
             "which has the next identifier, 2, whose page title (shell.page-title-button) shows the list again, so "
             "its row menu is supports.support2-actions-button",
-            "the Remove of the support with identifier 2 has no dependents, so no dialog is shown; the project is "
+            "the Remove of the support with identifier 2 has no dependents, so no dialog is shown. The project is "
             "left modified in memory and not saved, so the scenario ends without a prompt",
         ],
         [
@@ -5352,10 +5352,10 @@ PAGE_SCENARIOS = (
         [
             "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
             "the Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm at once and opens its editor "
-            "on the Shape sub-tab; no Next or Finish button exists there (supports.next-button and "
+            "on the Shape sub-tab. No Next or Finish button exists there (supports.next-button and "
             "supports.finish-button are absent)",
             "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to "
-            "the list; the support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
+            "the list. The support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
             "SupportsPage.CloseEditorToList)",
             "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown disabled and "
             "empty (support-fixed-nails-set-list.json)",
@@ -5394,9 +5394,9 @@ PAGE_SCENARIOS = (
         "limit is the one of the usual project, usual-project-timing).",
         [
             "the file is a fixture: python tools/gen_ui_scenarios.py --fixtures writes "
-            "tests/ui/fixtures/large/large-project.loomora (about 14 MB, about 10 s); it is not committed",
+            "tests/ui/fixtures/large/large-project.loomora (about 14 MB, about 10 s). It is not committed",
             "the heartbeat covers the open, the browse and the save: it starts before the Open step and is checked "
-            "once the save has ended; the host steps after it (expect_file) do not run in the application process of "
+            "once the save has ended. The host steps after it (expect_file) do not run in the application process of "
             "the heartbeat",
             "the fixed nail set of the generated project has the identifier 2 (the case absent of the field matrix "
             "model, tools/gen_field_matrix.py FIXED_IDS), and it is the only fixed nail set of its support. The "
@@ -5411,7 +5411,7 @@ PAGE_SCENARIOS = (
             "steps), which warn above them: the report lists no warning",
             "the run needs more than the 60 s default of tools/run_ui_tests.py: python tools/run_ui_tests.py "
             "--timeout 600 large-project",
-            "same-bytes: browsing leaves the file as it was; validate: the saved file is read back by the backend "
+            "same-bytes: browsing leaves the file as it was. Validate: the saved file is read back by the backend "
             "(it holds the new title and the same counts)",
         ],
         [
