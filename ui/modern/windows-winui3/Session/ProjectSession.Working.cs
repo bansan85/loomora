@@ -90,6 +90,7 @@ internal sealed partial class ProjectSession
 
         // The editor is not edited while its copy is made (busy): an edit is refused until the copy is done.
         busy = true;
+        RaiseChanged();
         int version = editVersion;
         nint editorHandle = editor;
         string modifiedAt = Clock.UtcTimestamp();
@@ -101,6 +102,7 @@ internal sealed partial class ProjectSession
         finally
         {
             busy = false;
+            RaiseChanged();
         }
         if (copy.Reader == 0)
             return (null, copy.Refusal);

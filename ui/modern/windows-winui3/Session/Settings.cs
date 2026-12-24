@@ -210,6 +210,7 @@ internal sealed class Settings
             StringsSelfTest.Run(failures);
             FixedNailsSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
+            BusySelfTest.Run(failures);
         }
         catch (Exception exception)
         {
