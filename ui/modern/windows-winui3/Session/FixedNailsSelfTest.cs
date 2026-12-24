@@ -22,7 +22,7 @@ internal static class FixedNailsSelfTest
             Expect(failures, !run.Succeeded && run.Report == FillReason,
                 "a fixed nail set run must refuse the fill \"" + fill + "\" with the reason of the fills");
         }
-        CheckStoredOutline(failures);
+        CheckStoredOptions(failures);
         CheckRunMesh(failures);
         CheckRunRequest(failures);
 
@@ -34,56 +34,73 @@ internal static class FixedNailsSelfTest
             "a dependent result must be named Result \"<name>\"");
     }
 
-    // A stored set without the outline member reads unchecked, and one with outline true reads checked (LayoutStore.ParseParams).
-    private static void CheckStoredOutline(List<string> failures)
+    // A stored set without the outline and method members reads unchecked and grid, and one with them reads them (LayoutStore.ParseParams).
+    private static void CheckStoredOptions(List<string> failures)
     {
         byte[] without = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2}}}");
-        byte[] combined = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"outline\":true}}}");
+        byte[] stored = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"outline\":true," +
+                                               "\"method\":\"delaunay\"}}}");
+        byte[] grid = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"method\":\"grid\"}}}");
         Expect(failures, !LayoutStore.ParseParams(without, 3).Outline,
             "a stored fixed nail set without the outline member must read unchecked");
-        Expect(failures, LayoutStore.ParseParams(combined, 3).Outline,
-            "a stored fixed nail set with outline true must read checked");
+        Expect(failures, LayoutStore.ParseParams(without, 3).Method == "grid",
+            "a stored fixed nail set without the method member must read the grid placement");
+        Expect(failures, LayoutStore.ParseParams(stored, 3) is { Outline: true, Method: "delaunay" },
+            "a stored fixed nail set with outline true and method delaunay must read both");
+        Expect(failures, LayoutStore.ParseParams(grid, 3).Method == "grid",
+            "a stored fixed nail set with method grid must read the grid placement");
     }
 
-    // The Interior fill follows the check box: combined with the outline it runs the Delaunay mesh with the outline flag, alone the
-    // adaptive grid without it. The Outline fill runs as before, with no flag (RunMeshOf).
+    // The mesh of an Interior run follows the placement, and the check box is the outline flag whatever the placement: Delaunay runs
+    // the Delaunay mesh, grid the adaptive grid, and each takes the flag when the box is checked (RunMeshOf). The Outline fill runs
+    // the adaptive grid with no flag, whatever the placement and the check box.
     private static void CheckRunMesh(List<string> failures)
     {
-        Expect(failures, FixedNailsSession.RunMeshOf("interior", true) == ("delaunay_triangulation", true),
-            "an Interior fixed nail set combined with the outline must run the Delaunay mesh with the outline flag");
-        Expect(failures, FixedNailsSession.RunMeshOf("interior", false) == ("adaptive_grid", false),
-            "an Interior fixed nail set alone must run the adaptive grid with no outline flag");
-        Expect(failures, FixedNailsSession.RunMeshOf("outline", true) == ("adaptive_grid", false)
-            && FixedNailsSession.RunMeshOf("outline", false) == ("adaptive_grid", false),
-            "the Outline fill must run with no outline flag, whatever the check box");
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "delaunay", true) == ("delaunay_triangulation", true),
+            "an Interior fixed nail set with Delaunay and the outline must run the Delaunay mesh with the outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "delaunay", false) == ("delaunay_triangulation", false),
+            "an Interior fixed nail set with Delaunay alone must run the Delaunay mesh with no outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "grid", true) == ("adaptive_grid", true),
+            "an Interior fixed nail set with the grid and the outline must run the adaptive grid with the outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "grid", false) == ("adaptive_grid", false),
+            "an Interior fixed nail set with the grid alone must run the adaptive grid with no outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("outline", "delaunay", true) == ("adaptive_grid", false)
+            && FixedNailsSession.RunMeshOf("outline", "grid", false) == ("adaptive_grid", false),
+            "the Outline fill must run with no outline flag and no mesh change, whatever the placement and the check box");
     }
 
-    // The run request of a set: the top-level outline flag and the Delaunay mesh when combined, no flag otherwise.
+    // The run request of a set: the top-level outline flag when the box is checked on the Interior fill, and the mesh of the placement.
     private static void CheckRunRequest(List<string> failures)
     {
         var layout = new LayoutParams(10, 1.2, Stored: true);
-        JsonObject combined = RequestOf(DraftWithFill("interior", true), layout);
-        JsonObject alone = RequestOf(DraftWithFill("interior", false), layout);
-        JsonObject outlined = RequestOf(DraftWithFill("outline", true), layout);
-        Expect(failures, combined["outline"]?.GetValue<bool>() == true
-            && combined["placement"]?.GetValue<string>() == "mesh"
-            && combined["mesh"]?["method"]?.GetValue<string>() == "delaunay_triangulation"
-            && combined["mesh"]?["contours"]?.GetValue<bool>() == false,
-            "a combined Interior run request must hold the outline flag and the Delaunay mesh with no contours");
-        Expect(failures, alone["outline"] == null && alone["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
-            "an Interior run request alone must hold the adaptive grid and no outline flag");
-        Expect(failures, outlined["outline"] == null && outlined["placement"]?.GetValue<string>() == "outline",
-            "an Outline run request must hold no outline flag");
+        JsonObject delaunayOutlined = RequestOf(DraftWithFill("interior", true, "delaunay"), layout);
+        JsonObject gridOutlined = RequestOf(DraftWithFill("interior", true, "grid"), layout);
+        JsonObject delaunayAlone = RequestOf(DraftWithFill("interior", false, "delaunay"), layout);
+        JsonObject outlined = RequestOf(DraftWithFill("outline", true, "delaunay"), layout);
+        Expect(failures, delaunayOutlined["outline"]?.GetValue<bool>() == true
+            && delaunayOutlined["placement"]?.GetValue<string>() == "mesh"
+            && delaunayOutlined["mesh"]?["method"]?.GetValue<string>() == "delaunay_triangulation"
+            && delaunayOutlined["mesh"]?["contours"]?.GetValue<bool>() == false,
+            "a Delaunay Interior run request with the outline must hold the outline flag and the Delaunay mesh with no contours");
+        Expect(failures, gridOutlined["outline"]?.GetValue<bool>() == true
+            && gridOutlined["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
+            "a grid Interior run request with the outline must hold the outline flag and the adaptive grid");
+        Expect(failures, delaunayAlone["outline"] == null
+            && delaunayAlone["mesh"]?["method"]?.GetValue<string>() == "delaunay_triangulation",
+            "a Delaunay Interior run request without the outline must hold no outline flag");
+        Expect(failures, outlined["outline"] == null && outlined["placement"]?.GetValue<string>() == "outline"
+            && outlined["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
+            "an Outline run request must hold no outline flag and no mesh change");
     }
 
     // The run request of a draft as the placement check and run take it (JobsEntry.PlacementJson always returns an object).
     private static JsonObject RequestOf(FixedSetDraft draft, LayoutParams layout) =>
         (JsonObject)JsonNode.Parse(JobsEntry.PlacementJson(FixedNailsSession.ParametersOf(draft), layout, false))!;
 
-    // A draft of a circle of 150 mm on frame 1 at offset 0, with the given fill and check box.
-    private static FixedSetDraft DraftWithFill(string fill, bool outline = false) =>
+    // A draft of a circle of 150 mm on frame 1 at offset 0, with the given fill, check box and placement.
+    private static FixedSetDraft DraftWithFill(string fill, bool outline = false, string method = "delaunay") =>
         new FixedSetDraft(null, 1, "Top", new Prototype.ShapeSpec("Circle", 150, 150, new Prototype.ShapeDetails()), 0, 0, fill,
-                          10, 5, 1.2, 2, outline);
+                          10, 5, 1.2, 2, outline, method);
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

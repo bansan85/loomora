@@ -27,11 +27,12 @@ internal sealed record SaveResult(bool Succeeded, string Message);
 
 // The values of a fixed nail set as the page shows them. Id is null for a new set. Shape is the shape with its sizes and its details,
 // as the shape panel holds them (a circle and a square have one size, which is the width and the height). Fill is "outline" or
-// "interior" (the names of the core). GridSpacingMm is read for the interior fill only, Count is the number of nails asked for. Outline is the check box
-// Combine with outline: it is stored with the set, and it changes the run of the interior fill only.
+// "interior" (the names of the core). GridSpacingMm is read for the interior fill only, Count is the number of nails asked for.
+// Outline is the check box Combine with outline: it is stored with the set, and it adds the outline to the run of the interior fill.
+// Method is the interior placement, "delaunay" or "grid" (LayoutStore.MethodDelaunay, MethodGrid): it is read for the interior fill only.
 internal sealed record FixedSetDraft(int? Id, int FrameId, string Name, Prototype.ShapeSpec Shape, double OffsetXmm, double OffsetYmm,
                                      string Fill, double GridSpacingMm, int Count, double NailDiameterMm, double MinDistanceMm,
-                                     bool Outline);
+                                     bool Outline, string Method);
 
 // The fixed nail sets of a project: the session of the Fixed nails sub-tab of the Support editor.
 internal sealed class FixedNailsSession
@@ -149,9 +150,11 @@ internal sealed class FixedNailsSession
         using NailSet layoutNails = NailSet.FromNails(nails);
         if (writesNails)
             layoutNails.MarkReplaced(existing is { NailCount: > 0 });
+        // The placement is stored for the interior fill only: an Outline set keeps the member its entry holds (the fill is not stored).
+        string? method = draft.Fill == "interior" ? draft.Method : null;
         SessionResult saved = await store.SaveAsync(root, new LayoutEdit(existing, (uint)draft.FrameId, draft.Name, layoutNails,
             draft.MinDistanceMm, draft.NailDiameterMm, current.MaxNails, Prototype.SupportStore.ShapeJson(draft.Shape, null),
-            WritesNails: writesNails, Outline: draft.Outline));
+            WritesNails: writesNails, Outline: draft.Outline, Method: method));
         if (!saved.Succeeded)
             return new SaveResult(false, NameMessage(Text(saved)));
         if (existing != null && writesNails)
@@ -197,11 +200,12 @@ internal sealed class FixedNailsSession
     }
 
     // The options of a stored fixed nail set: its nail diameter and its minimum distance (mm), its maximum number of nails (0: no
-    // maximum), and whether it combines the outline (false when the entry has no such member).
-    public (double NailDiameterMm, double MinDistanceMm, int MaxNails, bool Outline) OptionsOfFixedSet(int id)
+    // maximum), whether it combines the outline (false when the entry has no such member), and its interior placement (grid when the
+    // entry has no such member).
+    public (double NailDiameterMm, double MinDistanceMm, int MaxNails, bool Outline, string Method) OptionsOfFixedSet(int id)
     {
         LayoutParams options = store.ParamsOf((uint)id);
-        return (options.NailDiameterMm, options.MinDistanceMm, options.MaxNails, options.Outline);
+        return (options.NailDiameterMm, options.MinDistanceMm, options.MaxNails, options.Outline, options.Method);
     }
 
     // The shape module's name of a nailing area token ("circle" to Circle), or null for a token the page does not draw.
@@ -217,15 +221,17 @@ internal sealed class FixedNailsSession
 
     // ---- run input ----
 
-    // The mesh method and the outline flag of a run. The Interior fill combined with the outline runs the Delaunay mesh with the
-    // flag, and the adaptive grid without it (the core refuses the flag with the adaptive grid). The Outline fill takes neither.
-    internal static (string MeshMethod, bool Outline) RunMeshOf(string fill, bool combined) =>
-        fill == "interior" && combined ? ("delaunay_triangulation", true) : ("adaptive_grid", false);
+    // The mesh method and the outline flag of a run. The Interior fill runs the Delaunay mesh for the Delaunay placement and the adaptive
+    // grid for the grid, and each takes the outline flag as the check box gives it. The Outline fill runs the adaptive grid with no flag.
+    internal static (string MeshMethod, bool Outline) RunMeshOf(string fill, string method, bool outline) =>
+        fill != "interior" ? ("adaptive_grid", false)
+        : method == LayoutStore.MethodDelaunay ? ("delaunay_triangulation", outline)
+        : ("adaptive_grid", outline);
 
     // The parameters of a run for a draft: the fill with its grid spacing and count, the mesh of RunMeshOf, and no image.
     internal static ComputeNailsParams ParametersOf(FixedSetDraft draft)
     {
-        (string meshMethod, bool outline) = RunMeshOf(draft.Fill, draft.Outline);
+        (string meshMethod, bool outline) = RunMeshOf(draft.Fill, draft.Method, draft.Outline);
         return ComputeNailsParams.Default with
         {
             Frame = (uint)draft.FrameId,

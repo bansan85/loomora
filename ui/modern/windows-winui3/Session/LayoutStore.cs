@@ -102,18 +102,18 @@ internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
 // The parameters of a layout in compute.json ("layouts"), in mm. Stored is false when the project has no entry for it
 // (the defaults are shown).
 // MaxNails is the number of nails the layout allows (0: no maximum) and NailingAreaJson the shape parameters of the nailing area the
-// nails must lie in (null: no nailing area). Outline is the "Combine with outline" member (false when the entry has none). All
-// are optional members of the entry.
+// nails must lie in (null: no nailing area). Outline is the "Combine with outline" member (false when the entry has none). Method is
+// the interior placement (grid when the entry has none). All are optional members of the entry.
 internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm, bool Stored, int MaxNails = 0,
-                                    string? NailingAreaJson = null, bool Outline = false);
+                                    string? NailingAreaJson = null, bool Outline = false, string Method = LayoutStore.MethodGrid);
 
 // What the page asks to save: Existing is null for a layout that is not in the project yet.
 // WritesNails false keeps the nails of the layout: the nails of the edit are ignored and nothing is staged for them. Only a
 // save of a fixed nail set with a new run writes nails (spec 014). Outline is written as the outline member of the entry only
-// when true.
+// when true. Method is written as the method member when it is not null, and null keeps the member as the entry holds it.
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
                                   double NailDiameterMm, int MaxNails = 0, string? NailingAreaJson = null, bool WritesNails = true,
-                                  bool Outline = false);
+                                  bool Outline = false, string? Method = null);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
 // line, then warnings) and, on a refusal, the reason in one sentence.
@@ -124,6 +124,9 @@ internal sealed class LayoutStore
     internal const string JobsEntry = "compute.json";
     internal const double DefaultMinDistanceMm = 2;
     internal const double DefaultNailDiameterMm = 1.2;
+    // The interior placement of a layout (the method member of its entry): Delaunay, or the adaptive grid. Absent is grid.
+    internal const string MethodDelaunay = "delaunay";
+    internal const string MethodGrid = "grid";
 
     private const string Untouched = "The layout was not changed.";
 
@@ -254,6 +257,7 @@ internal sealed class LayoutStore
         int maxNails = 0;
         string? nailingArea = null;
         bool outline = false;
+        string method = MethodGrid;
         if (bytes != null)
         {
             try
@@ -280,6 +284,8 @@ internal sealed class LayoutStore
                     if (entry.TryGetProperty("shape", out JsonElement sh) && sh.ValueKind == JsonValueKind.Object)
                         nailingArea = sh.GetRawText();
                     outline = entry.TryGetProperty("outline", out JsonElement ol) && ol.ValueKind == JsonValueKind.True;
+                    method = entry.TryGetProperty("method", out JsonElement me) && me.ValueKind == JsonValueKind.String &&
+                             me.GetString() == MethodDelaunay ? MethodDelaunay : MethodGrid;
                 }
             }
             catch (JsonException)
@@ -287,7 +293,7 @@ internal sealed class LayoutStore
                 // an unreadable entry shows the defaults
             }
         }
-        return new LayoutParams(min, diameter, stored, maxNails, nailingArea, outline);
+        return new LayoutParams(min, diameter, stored, maxNails, nailingArea, outline, method);
     }
 
     // The nails of a layout as a private copy to edit, or null when they cannot be read. A layout this session
@@ -392,7 +398,7 @@ internal sealed class LayoutStore
         LayoutParams current = ParamsOf(existing.Id);
         bool paramsChanged = edit.MinDistanceMm != current.MinDistanceMm || edit.NailDiameterMm != current.NailDiameterMm ||
                              edit.MaxNails != current.MaxNails || !SameNailingArea(edit.NailingAreaJson, current.NailingAreaJson) ||
-                             edit.Outline != current.Outline;
+                             edit.Outline != current.Outline || (edit.Method != null && edit.Method != current.Method);
         byte[]? normalisedJobs = null;
         if (paramsChanged)
         {
@@ -584,6 +590,8 @@ internal sealed class LayoutStore
             entry["outline"] = true;
         else
             entry.Remove("outline");
+        if (edit.Method is { } method)
+            entry["method"] = method;
         layouts[key] = entry;
         return root.ToJsonString();
     }

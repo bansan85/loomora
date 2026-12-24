@@ -670,7 +670,7 @@ internal static class JobsEntry
         if (!hasImage)
             json.Remove("image");
         json["computed_name"] = parameters.ComputedName;
-        // The outline of a combined grid: the core runs the Delaunay mesh with it, and refuses it with the adaptive grid.
+        // The outline of the interior fill: the core puts nails on the outline of the nailing area, with either method.
         if (parameters.Outline)
             json["outline"] = true;
         if (parameters.Placement == PlacementMotif)

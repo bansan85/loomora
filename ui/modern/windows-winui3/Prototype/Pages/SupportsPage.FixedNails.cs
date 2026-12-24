@@ -64,6 +64,8 @@ public sealed partial class SupportsPage
     internal const double DefaultMinDistanceMm = 10;
     // The check box Combine with outline of a new set is checked. A stored set takes its stored member (an absent member: unchecked).
     internal const bool DefaultOutline = true;
+    // The interior placement of a new set is Delaunay. A stored set takes its stored member (an absent member: grid).
+    internal const string DefaultMethod = LayoutStore.MethodDelaunay;
     // The label and the accessible name of the minimum distance: the distance is measured between the centres of the nails.
     internal const string FixedMinDistanceLabel = "Minimum centre-to-centre distance (mm)";
     internal const string FixedMinDistanceName = "Minimum centre-to-centre distance in millimetres";
@@ -89,6 +91,8 @@ public sealed partial class SupportsPage
     private int? _setId;
     private string _fill = FillOutline;
     private string _shape = ShapeRectangle;
+    // The interior placement of the set shown (LayoutStore.MethodDelaunay or MethodGrid).
+    private string _method = DefaultMethod;
 
     // The description last shown as the name of the set, or null when the dropdown shows a typed or a stored name (FollowShapeName).
     private string? _shownDescription;
@@ -298,6 +302,7 @@ public sealed partial class SupportsPage
         FixedDiameterBox.Value = DefaultDiameterMm;
         FixedMinDistanceBox.Value = DefaultMinDistanceMm;
         FixedOutlineBox.IsChecked = DefaultOutline;
+        _method = DefaultMethod;
         FixedNoteText.Text = string.Empty;
         ShowDescriptionName();
     }
@@ -305,7 +310,7 @@ public sealed partial class SupportsPage
     private void FillStoredSetFields(FixedSetSummary stored, ShapeSpec? spec)
     {
         string? token = spec == null ? null : FixedNailsSession.TokenOfShape(spec.Shape);
-        (double diameter, double minDistance, int maxNails, bool outline) = Fixed.OptionsOfFixedSet(stored.Id);
+        (double diameter, double minDistance, int maxNails, bool outline, string method) = Fixed.OptionsOfFixedSet(stored.Id);
         _fill = FillOutline;
         _shape = token ?? ShapeRectangle;
         _shownDescription = null;
@@ -321,6 +326,7 @@ public sealed partial class SupportsPage
         FixedDiameterBox.Value = diameter;
         FixedMinDistanceBox.Value = minDistance;
         FixedOutlineBox.IsChecked = outline;
+        _method = method;
         FixedNoteText.Text = StoredSetNote(stored);
     }
 
@@ -640,7 +646,7 @@ public sealed partial class SupportsPage
     private FixedSetDraft DraftOf(SupportItem support) => new FixedSetDraft(
         _setId, (int)support.Id, NameOfDraft(), FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
         Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox),
-        FixedOutlineBox.IsChecked == true);
+        FixedOutlineBox.IsChecked == true, _method);
 
     // The name a run carries: the text of the dropdown. A new set with a blank text takes the description.
     private string NameOfDraft() => _setId == null ? NameOrDescription(FixedSetBox.Text, DescriptionNow()) : FixedSetBox.Text;
