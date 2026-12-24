@@ -25,6 +25,7 @@ internal static class ImagesPageSelfTest
         CheckFillOptionsHeader(failures);
         CheckEdgeThresholds(failures);
         CheckFillOptionsMapping(failures);
+        CheckDensityOptions(failures);
         CheckMaxNails(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
@@ -240,6 +241,30 @@ internal static class ImagesPageSelfTest
         ComputeNailsParams rounded = ImagesPage.WithEdge(basis, "canny", 19.6, 80.4);
         Expect(failures, rounded.LowThreshold == 20 && rounded.HighThreshold == 80,
                "the Edge thresholds must be stored as whole numbers");
+    }
+
+    // The percent of Density is a number from 0 to 100, 50 by default. The Density values of a fill come from its controls, and
+    // the other members of the fill are kept.
+    private static void CheckDensityOptions(List<string> failures)
+    {
+        Expect(failures, ImagesPage.PercentProblem(0) is null && ImagesPage.PercentProblem(100) is null,
+               "the bounds 0 and 100 of the Density percent must be accepted");
+        Expect(failures, ImagesPage.PercentProblem(-1) is not null && ImagesPage.PercentProblem(101) is not null,
+               "a Density percent below 0 or above 100 must be refused");
+        Expect(failures, ImagesPage.PercentProblem(37.5) is null, "a fractional Density percent must be accepted");
+        Expect(failures, ImagesPage.PercentProblem(double.NaN) is not null,
+               "a Density percent that is not a number must be refused");
+        Expect(failures, ComputeNailsParams.Default.DensityPercent == 50, "the Density percent must default to 50");
+
+        var basis = ComputeNailsParams.Default with
+        {
+            Placement = JobsEntry.PlacementDensity, Seed = "0123456789abcdef", Count = 300,
+        };
+        ComputeNailsParams density = ImagesPage.WithDensity(basis, "poisson_disk_sampling", 37.5);
+        Expect(failures, density.DensityMethod == "poisson_disk_sampling" && density.DensityPercent == 37.5,
+               "the Density controls must set the method and the percent of the fill");
+        Expect(failures, density.Seed == "0123456789abcdef" && density.Count == 300,
+               "the Density controls must keep the seed and the count of the fill");
     }
 
     // The maximum number of nails is required, from 5 to 100,000, with 500 by default (spec FR-015).

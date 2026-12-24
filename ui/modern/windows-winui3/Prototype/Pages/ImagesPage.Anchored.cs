@@ -162,8 +162,8 @@ public sealed partial class ImagesPage
     // The controls of the anchored rules, the width and the Fill list first. They are off with the reason while editing is blocked.
     private Control[] AnchoredControls() => new Control[]
     {
-        AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, MotifRadio, MotifStepBox, GridSpacingBox,
-        DiameterBox, MinDistanceBox, MaxNailsBox, WidthCmBox,
+        AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, DensityPercentBox, MotifRadio, MotifStepBox,
+        GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox, WidthCmBox,
     };
 
     // ---- the width of the image ----
@@ -276,6 +276,7 @@ public sealed partial class ImagesPage
             EdgeDetectorBox.SelectedIndex = rules?.Fill.Detector == DetectorSobel ? 1 : 0;
             EdgeLowBox.Value = rules?.Fill.LowThreshold ?? ComputeNailsParams.Default.LowThreshold;
             EdgeHighBox.Value = rules?.Fill.HighThreshold ?? ComputeNailsParams.Default.HighThreshold;
+            DensityPercentBox.Value = rules?.Fill.DensityPercent ?? ComputeNailsParams.Default.DensityPercent;
             MaxNailsBox.Value = rules?.Fill.Count ?? MaxNailsDefault;
             DiameterBox.Value = rules?.NailDiameterMm ?? DefaultDiameterMm;
             MinDistanceBox.Value = rules?.MinDistanceMm ?? DefaultMinDistanceMm;
@@ -355,18 +356,31 @@ public sealed partial class ImagesPage
         ComputeNailsParams parameters = basis.Fill with
         {
             Count = Whole(MaxNailsBox),
-            DensityMethod = DensityRadio.SelectedItem is RadioButton { Tag: string method } ? method : basis.Fill.DensityMethod,
             GridSpacingMm = GridSpacingBox.Value,
             Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifToken(), MotifStepBox.Value) : null,
         };
         if (fill == JobsEntry.PlacementEdge)
             parameters = WithEdge(parameters, DetectorToken(), EdgeLowBox.Value, EdgeHighBox.Value);
+        if (fill == JobsEntry.PlacementDensity)
+            parameters = WithDensity(parameters, DensityToken(basis.Fill.DensityMethod), DensityPercentBox.Value);
         return new AnchoredRules(parameters, MinDistanceBox.Value, DiameterBox.Value);
     }
 
     private string MotifToken() => MotifRadio.SelectedItem is RadioButton { Tag: string pattern } ? pattern : MotifHatching;
 
     private string DetectorToken() => EdgeDetectorBox.SelectedItem is ComboBoxItem { Tag: string detector } ? detector : DetectorCanny;
+
+    // The method of Density the radio buttons hold, or `fallback` while none is chosen.
+    private string DensityToken(string fallback) =>
+        DensityRadio.SelectedItem is RadioButton { Tag: string method } ? method : fallback;
+
+    // The Density options of a fill: the method and the percent. The other members of the fill are kept.
+    internal static ComputeNailsParams WithDensity(ComputeNailsParams fill, string method, double percent) =>
+        fill with { DensityMethod = method, DensityPercent = percent };
+
+    // Why the percent of Density cannot be stored, or null when it can: a number from 0 to 100 (the core checks the same).
+    internal static string? PercentProblem(double percent) =>
+        double.IsFinite(percent) && percent >= 0 && percent <= MaxPercent ? null : "The percent must be a number from 0 to 100.";
 
     // The Edge options of a fill: the detector and the thresholds, the thresholds as whole numbers. The other members of the fill
     // are kept, the black and white threshold among them.
@@ -396,6 +410,7 @@ public sealed partial class ImagesPage
     private IEnumerable<double> OptionNumbers(string fill) => fill switch
     {
         JobsEntry.PlacementEdge => new[] { EdgeLowBox.Value, EdgeHighBox.Value },
+        JobsEntry.PlacementDensity => new[] { DensityPercentBox.Value },
         JobsEntry.PlacementMotif => new[] { MotifStepBox.Value },
         JobsEntry.PlacementMesh => new[] { GridSpacingBox.Value },
         _ => Array.Empty<double>(),
@@ -414,7 +429,12 @@ public sealed partial class ImagesPage
             return null;
         if (!NumbersFilled(fill))
             return NumbersNeeded;
-        return fill == JobsEntry.PlacementEdge ? EdgeThresholdsProblem(EdgeLowBox.Value, EdgeHighBox.Value) : null;
+        return fill switch
+        {
+            JobsEntry.PlacementEdge => EdgeThresholdsProblem(EdgeLowBox.Value, EdgeHighBox.Value),
+            JobsEntry.PlacementDensity => PercentProblem(DensityPercentBox.Value),
+            _ => null,
+        };
     }
 
     // Stores the anchored rules when a fill is chosen and its numbers are filled. Until a choice is made (a new image), nothing is
