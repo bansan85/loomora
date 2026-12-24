@@ -3,8 +3,8 @@
   "description": "Spec 014, the Fixed nails dropdown: it is disabled while the support has no fixed nail set, enabled while it has one, and + lists and selects the new set at once, with the dropdown enabled. The Name field sits under the dropdown, outside the Dimension and position block. Nothing is saved: the file keeps its bytes.",
   "assumptions": [
     "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 and Nailing area 2, and the support Circle 200 (id 2) with no fixed nail set",
-    "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and its name box supports.fixed-set-name-box is hidden",
-    "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects it, the dropdown is enabled, and the name box shows",
+    "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and it is not editable",
+    "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects it, the dropdown is enabled and editable, and its whole text, the description of the new set, is selected",
     "on Square 50 the dropdown holds the stored sets and is enabled"
   ],
   "files": [
@@ -19,11 +19,9 @@
     {"invoke": "supports.edit-menu-item"},
     {"go": "supports.tab-fixed-nails"},
     {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
-    {"expect_absent": "supports.fixed-set-name-box", "timeout_ms": 1000},
     {"invoke": "supports.fixed-add-set-button"},
     {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
     {"expect_enabled": "supports.fixed-set-combo"},
-    {"expect_enabled": "supports.fixed-set-name-box", "timeout_ms": 10000},
     {"go": "supports.tab-shape"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"},
     {"go": "shell.nav-supports"},

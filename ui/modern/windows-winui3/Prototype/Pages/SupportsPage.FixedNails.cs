@@ -54,8 +54,6 @@ public sealed partial class SupportsPage
     private const string NewSetLabel = "New fixed nail set";
     // The key of the New fixed nail set entry of the dropdown of the sets (a stored set has its identifier as its key).
     private const string NewSetKey = "new";
-    private const string NewSetName = "Fixed nail set";
-    private const string NameMissing = "The name is missing.";
     private const string NumbersNeeded = "Type a number in every field of Fixed nails.";
     private const string NotListed = "The fixed nail set was saved, but the list of fixed nail sets does not show it.";
     private const double DefaultNailingAreaSizeMm = 200;
@@ -90,6 +88,9 @@ public sealed partial class SupportsPage
     private string _fill = FillOutline;
     private string _shape = ShapeRectangle;
 
+    // The description last shown as the name of the set, or null when the dropdown shows a typed or a stored name (FollowShapeName).
+    private string? _shownDescription;
+
     // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
     private readonly LatestRunner _fixedRun;
 
@@ -122,6 +123,20 @@ public sealed partial class SupportsPage
         FixedMinDistanceBox.Header = FixedMinDistanceLabel;
         AutomationProperties.SetName(FixedMinDistanceBox, FixedMinDistanceName);
         _fixedBlocks = new Accordion(FixedAreaBlock, FixedNailsBlock);
+        // Enter and the loss of focus of the text box of the dropdown store the name typed in it: that box exists once the dropdown is loaded.
+        FixedSetBox.Loaded += (_, _) => HookSetNameBox();
+    }
+
+    // Hooks Enter and the loss of focus of the text box of the dropdown (CommitFixedName). Each hook is removed before it is added, so a
+    // second load of the dropdown keeps one hook.
+    private void HookSetNameBox()
+    {
+        if (FindSetNameBox(FixedSetBox) is not { } box)
+            return;
+        box.KeyDown -= FixedSetBox_KeyDown;
+        box.KeyDown += FixedSetBox_KeyDown;
+        box.LostFocus -= FixedSetBox_LostFocus;
+        box.LostFocus += FixedSetBox_LostFocus;
     }
 
     // The shape tokens of the Nailing area dropdown, in the order of the support picker (CSV coordinates last, disabled).
@@ -227,12 +242,15 @@ public sealed partial class SupportsPage
         _fixedLoading = true;
         try
         {
+            // The dropdown is editable: the text typed in it stays, as the selection and the list change would replace it.
+            string typed = FixedSetBox.Text;
             FixedSetBox.Items.Clear();
             foreach (FixedSetSummary set in _sets)
                 FixedSetBox.Items.Add(EntryOf(set.Id, set.Name, new TextBlock { Text = set.Name }, null, null));
             if (_setOpen && _setId == null)
                 FixedSetBox.Items.Add(EntryOf(NewSetKey, NewSetLabel, new TextBlock { Text = NewSetLabel }, null, null));
             SelectEntry(FixedSetBox, !_setOpen ? null : _setId is int id ? id : NewSetKey);
+            FixedSetBox.Text = _setOpen ? typed : string.Empty;
         }
         finally
         {
@@ -267,7 +285,6 @@ public sealed partial class SupportsPage
     {
         _fill = FillOutline;
         _shape = ShapeRectangle;
-        FixedNameBox.Text = DefaultSetName(AllSetNames());
         SelectEntry(FixedAreaBox, _shape);
         FixedAreaShape.SetSpec(DefaultSpecOf(_shape));
         FixedOffsetXBox.Value = 0;
@@ -279,6 +296,7 @@ public sealed partial class SupportsPage
         FixedDiameterBox.Value = DefaultDiameterMm;
         FixedMinDistanceBox.Value = DefaultMinDistanceMm;
         FixedNoteText.Text = string.Empty;
+        ShowDescriptionName();
     }
 
     private void FillStoredSetFields(FixedSetSummary stored, ShapeSpec? spec)
@@ -287,7 +305,8 @@ public sealed partial class SupportsPage
         (double diameter, double minDistance, int maxNails) = Fixed.OptionsOfFixedSet(stored.Id);
         _fill = FillOutline;
         _shape = token ?? ShapeRectangle;
-        FixedNameBox.Text = stored.Name;
+        _shownDescription = null;
+        FixedSetBox.Text = stored.Name;
         SelectEntry(FixedAreaBox, token);
         FixedAreaShape.SetSpec(spec ?? DefaultSpecOf(_shape));
         FixedOffsetXBox.Value = stored.OffsetXmm;
@@ -304,10 +323,6 @@ public sealed partial class SupportsPage
     // The stored set shown, or null for a new set.
     private FixedSetSummary? ShownSet() => _sets.FirstOrDefault(set => set.Id == _setId);
 
-    // The names of the sets of every support: a fixed nail set name is unique in the project.
-    private IEnumerable<string> AllSetNames() =>
-        _supports.SelectMany(support => Fixed.FixedSetsOf((int)support.Id)).Select(set => set.Name);
-
     // The enabled state of the Fixed nails controls. A set that a String uses is read only, a light project is read only, and a
     // pending operation turns the controls off. A new set and a stored set in no use are editable, and their runs show the reason
     // a run cannot start in FixedReason. The controls stay usable while a run is pending. With no set shown, only the dropdown and +
@@ -321,7 +336,6 @@ public sealed partial class SupportsPage
         bool editable = FixedSetIsEditable(set, light) && !_working;
         string? problem = !_setOpen || usedSet ? null : FixedProblem();
         string offReason = FieldsOffReason(usedSet) ?? string.Empty;
-        FixedNameBox.IsEnabled = !light && !_working;
         SetFieldEnabled(FixedAreaBox, editable, offReason);
         SetFieldEnabled(FixedAreaShape, editable, offReason);
         SetFieldEnabled(FixedOffsetXBox, editable, offReason);
@@ -332,7 +346,6 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
         FixedFillBox.Visibility = Show(!usedSet);
-        FixedNameBox.Visibility = Show(_setOpen);
         FixedAreaBlock.Visibility = Show(_setOpen);
         FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);
@@ -342,6 +355,7 @@ public sealed partial class SupportsPage
         // from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the main
         // action of the rail, in the accent colour.
         FixedSetBox.IsEnabled = FixedSetBox.Items.Count > 0 && !_working;
+        FixedSetBox.IsEditable = SetNameEditable(_setOpen, light);
         FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
         SetAccent(FixedAddSetButton, !_setOpen);
@@ -371,16 +385,14 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(field, enabled ? onHelp : offReason);
     }
 
-    // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a missing name,
-    // a nailing area out of range, or a number that is not filled in.
+    // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a nailing area out
+    // of range, or a number that is not filled in. A blank name is not a reason: it falls back to the description (NameOfDraft).
     private string? FixedProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
             return readOnly;
         if (_blockReason != null)
             return _blockReason;
-        if (string.IsNullOrWhiteSpace(FixedNameBox.Text))
-            return NameMissing;
         if (FixedAreaShape.Problem is string shapeProblem)
             return shapeProblem;
         return NumbersFilled() ? null : NumbersNeeded;
@@ -399,6 +411,7 @@ public sealed partial class SupportsPage
         if (_fixedLoading)
             return;
         ShowFixedRefusal(null);
+        FollowShapeName();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
         RequestFixedRun();
@@ -417,11 +430,12 @@ public sealed partial class SupportsPage
         ChooseFixedSet(id);
     }
 
-    // + starts a new set with the defaults.
+    // + starts a new set with the defaults, and the dropdown takes its name: the focus and the whole text go to it.
     private void FixedAddSet_Click(object sender, RoutedEventArgs e)
     {
         ShowFixedRefusal(null);
         ChooseFixedSet(null);
+        SelectSetName();
     }
 
     // A shape of the Nailing area dropdown: a new set takes the default box of the shape. CSV coordinates is disabled, so never chosen.
@@ -455,35 +469,31 @@ public sealed partial class SupportsPage
 
     private void FixedNumber_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => FixedChanged();
 
-    // The name is typed: it changes no stage and starts no run, only the reason shown and the state of the controls.
-    private void FixedNameBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (!_fixedLoading)
-            ApplyFixedState();
-    }
+    // The name in the dropdown is stored when the dropdown loses focus or Enter is pressed (CommitFixedName).
+    private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
 
-    // The name is stored when its box loses focus or Enter is pressed (CommitFixedName).
-    private void FixedNameBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
-
-    private void FixedNameBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    private void FixedSetBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (FieldGate.IsCommitKey(e.Key))
             CommitFixedName();
     }
 
-    // Stores the name typed in the box for a stored set, unless it is the name the set has: the core refuses an empty name and a name
-    // another set uses. The name of a new set is stored by its first run, so its commit starts one. The set and the name are read now,
-    // as a store waits its turn in the queue (_stores), and the box may show another set by then.
+    // Stores the name typed in the dropdown. A blank name falls back to the description, which is shown again. The name of a new set is
+    // stored by its first run, so its commit starts one. A stored set is renamed when the name is not the one it has. The set and the
+    // name are read now, as a store waits its turn in the queue (_stores), and the dropdown may show another set by then. The core
+    // refuses a name another set uses, and that refusal is shown.
     private void CommitFixedName()
     {
         if (_fixedLoading || !_setOpen)
             return;
+        if (string.IsNullOrWhiteSpace(FixedSetBox.Text))
+            ShowDescriptionName();
         if (ShownSet() is not { } set)
         {
             RequestFixedRun();
             return;
         }
-        string name = FixedNameBox.Text;
+        string name = FixedSetBox.Text;
         if (name != set.Name)
             _ = _stores.Run(() => RenameFixedAsync(set.Id, name));
     }
@@ -568,13 +578,14 @@ public sealed partial class SupportsPage
     }
 
     // Stores the nails of a successful run, in the queue of the stores (_stores). A stored set keeps the name it holds when its turn
-    // comes: a name is stored on commit only, so a run never takes back a name committed meanwhile. A run that a newer change made
-    // stale stores nothing. True when the set is stored.
+    // comes, unless the run carries the description of its values: that name follows the shape (FollowShapeName). A typed name is
+    // stored on commit only, so a run never takes back a name committed meanwhile. A run that a newer change made stale stores
+    // nothing. True when the set is stored.
     private async Task<bool> StoreRunAsync(LatestRunner run, FixedSetDraft draft, FillRunResult result)
     {
         if (run.Superseded)
             return false;
-        FixedSetDraft current = draft.Id is int id
+        FixedSetDraft current = draft.Id is int id && draft.Name != DescriptionOf(draft.Shape, draft.OffsetXmm, draft.OffsetYmm)
             ? draft with { Name = Fixed.FixedSetsOf(draft.FrameId).FirstOrDefault(set => set.Id == id)?.Name ?? draft.Name }
             : draft;
         SaveResult saved;
@@ -619,8 +630,11 @@ public sealed partial class SupportsPage
 
     // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one.
     private FixedSetDraft DraftOf(SupportItem support) => new FixedSetDraft(
-        _setId, (int)support.Id, FixedNameBox.Text, FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
+        _setId, (int)support.Id, NameOfDraft(), FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
         Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox));
+
+    // The name a run carries: the text of the dropdown. A new set with a blank text takes the description.
+    private string NameOfDraft() => _setId == null ? NameOrDescription(FixedSetBox.Text, DescriptionNow()) : FixedSetBox.Text;
 
     // Renames a stored set (a set that a String uses can change its name only). The core refuses an empty name and a name another set
     // uses. The dropdown shows the stored name after the rename. True when the name is stored.
@@ -818,14 +832,81 @@ public sealed partial class SupportsPage
         };
     }
 
-    // The name of a new fixed nail set: the first "Fixed nail set <n>" that none of the taken names has.
-    internal static string DefaultSetName(IEnumerable<string> taken)
+    // The description of a nailing area, the default name of a set: its kind, its size and its offset in mm, as "Circle 70 mm at X -55 Y 0"
+    // or "Rectangle 200 x 150 mm at X 0 Y 0". A circle or a square has one size. Plain ASCII.
+    internal static string DescriptionOf(ShapeSpec area, double offsetXmm, double offsetYmm)
     {
-        var names = new HashSet<string>(taken);
-        int number = 1;
-        while (names.Contains(NewSetName + " " + number.ToString(CultureInfo.InvariantCulture)))
-            number++;
-        return NewSetName + " " + number.ToString(CultureInfo.InvariantCulture);
+        string size = Math.Abs(area.WidthMm - area.HeightMm) < 1e-9
+            ? NumberText(area.WidthMm) + " mm"
+            : NumberText(area.WidthMm) + " x " + NumberText(area.HeightMm) + " mm";
+        return area.Shape + " " + size + " at X " + NumberText(offsetXmm) + " Y " + NumberText(offsetYmm);
+    }
+
+    // A number with at most one decimal, in the invariant culture. A value that rounds to zero reads 0, not -0. A value that is not a
+    // number (an empty box) reads ?.
+    private static string NumberText(double value)
+    {
+        if (!double.IsFinite(value))
+            return "?";
+        double rounded = Math.Round(value, 1);
+        return rounded == 0 ? "0" : rounded.ToString("0.#", CultureInfo.InvariantCulture);
+    }
+
+    // The name the dropdown shows after a change of the shape: the description follows the shape while the dropdown shows the description
+    // it had (shownDescription). A typed name, or a stored name (shownDescription null), is kept.
+    internal static string NameAfterShapeChange(string shown, string? shownDescription, string description) =>
+        shown == shownDescription ? description : shown;
+
+    // The name of a set when the dropdown is blank: the description. A typed name is kept.
+    internal static string NameOrDescription(string typed, string description) =>
+        string.IsNullOrWhiteSpace(typed) ? description : typed;
+
+    // The name is typed in the dropdown of the sets while a set is shown, on a project that is not light (a light project is read only).
+    internal static bool SetNameEditable(bool setShown, bool lightProject) => setShown && !lightProject;
+
+    // The description of the nailing area as its fields give it now.
+    private string DescriptionNow() => DescriptionOf(FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox));
+
+    // Shows the description as the name of the new set, and remembers it: the name follows the shape while the dropdown still shows it.
+    private void ShowDescriptionName()
+    {
+        _shownDescription = DescriptionNow();
+        FixedSetBox.Text = _shownDescription;
+    }
+
+    // A change of the shape or the offset moves the name to the new description, while the dropdown shows the description. A typed name
+    // or a stored name is kept, and the description stops following the shape.
+    private void FollowShapeName()
+    {
+        string shown = FixedSetBox.Text;
+        string description = DescriptionNow();
+        string next = NameAfterShapeChange(shown, _shownDescription, description);
+        _shownDescription = shown == _shownDescription ? description : null;
+        if (next != shown)
+            FixedSetBox.Text = next;
+    }
+
+    // + gives the focus to the dropdown of the sets, with its whole name selected, so that the person sees that a name is expected.
+    private void SelectSetName()
+    {
+        if (FindSetNameBox(FixedSetBox) is not { } box)
+            return;
+        box.Focus(FocusState.Programmatic);
+        box.SelectAll();
+    }
+
+    // The text box that edits the dropdown (its template part EditableText), or null when the template has none.
+    private static TextBox? FindSetNameBox(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (child is TextBox { Name: "EditableText" } box)
+                return box;
+            if (FindSetNameBox(child) is { } found)
+                return found;
+        }
+        return null;
     }
 
     // The fill of a stored or a new set in the Fill dropdown and in the run.

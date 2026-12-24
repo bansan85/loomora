@@ -473,7 +473,7 @@
                                         <ComboBox x:Name="FixedSetBox" Header="Fixed nail set" HorizontalAlignment="Stretch"
                                                   SelectionChanged="FixedSetBox_SelectionChanged"
                                                   AutomationProperties.Name="Fixed nail set"
-                                                  AutomationProperties.HelpText="Choose a fixed nail set of the support."
+                                                  AutomationProperties.HelpText="Choose a fixed nail set of the support. Type a name in the box to rename it, or to name a new set; Enter or leaving the box stores it. Unique in the project."
                                                   AutomationProperties.AutomationId="supports.fixed-set-combo" />
                                         <Button x:Name="FixedAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
                                                 Click="FixedAddSet_Click" ToolTipService.ToolTip="New fixed nail set"
@@ -485,14 +485,6 @@
                                                 AutomationProperties.HelpText="Deletes the chosen fixed nail set. The dependents dialog lists the Strings and results it removes."
                                                 AutomationProperties.AutomationId="supports.fixed-remove-set-button" />
                                     </Grid>
-
-                                    <!-- The name of the set sits under the dropdown, outside the blocks: it is shown with a set. -->
-                                    <TextBox x:Name="FixedNameBox" Header="Name" PlaceholderText="Name of the fixed nail set"
-                                             HorizontalAlignment="Stretch" TextChanged="FixedNameBox_TextChanged"
-                                             LostFocus="FixedNameBox_LostFocus" KeyDown="FixedNameBox_KeyDown" Visibility="Collapsed"
-                                             AutomationProperties.Name="Fixed nail set name"
-                                             AutomationProperties.HelpText="Unique in the project. Stored when you leave the box or press Enter."
-                                             AutomationProperties.AutomationId="supports.fixed-set-name-box" />
 
                                     <!-- The fields of the set, in two blocks that open one at a time (Accordion), the first open. The fill and the
                                          Nails block are the ones of an editable set. -->

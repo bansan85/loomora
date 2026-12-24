@@ -209,7 +209,7 @@ internal sealed class FixedNailsSession
         ShapeNames.FirstOrDefault(pair => pair.Value == shapeName).Key;
 
     // The core's duplicate-name refusal, with the text of the page. Any other text passes through.
-    private static string NameMessage(string text) =>
+    internal static string NameMessage(string text) =>
         text.Contains("already has this name", StringComparison.Ordinal) ? DuplicateNameText : text;
 
     // ---- run input ----

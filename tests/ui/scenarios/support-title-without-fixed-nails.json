@@ -26,7 +26,6 @@
     {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
     {"invoke": "supports.edit-menu-item"},
     {"go": "supports.tab-fixed-nails"},
-    {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
-    {"expect_absent": "supports.fixed-set-name-box", "timeout_ms": 1000}
+    {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000}
   ]
 }

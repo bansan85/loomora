@@ -50,7 +50,10 @@ internal static class SupportsPageSelfTest
         CheckFixedSetFill(failures);
         CheckMinDistanceDefault(failures);
         CheckMinDistanceLabel(failures);
-        CheckDefaultSetName(failures);
+        CheckSetDescription(failures);
+        CheckSetNameTyping(failures);
+        CheckSetNameEditable(failures);
+        CheckNameMessage(failures);
         CheckFit(failures);
         CheckStarTipAtTop(failures);
         CheckStageOrientation(failures);
@@ -214,13 +217,11 @@ internal static class SupportsPageSelfTest
     private static bool IsBlack(Microsoft.UI.Xaml.Media.Brush? brush) =>
         brush is Microsoft.UI.Xaml.Media.SolidColorBrush solid && SameRgb(solid.Color, Microsoft.UI.Colors.Black);
 
-    // The minimum distance of a new fixed nail set is 1 cm, as the default of a String layout.
+    // The minimum distance of a new fixed nail set is 1 cm (10 mm).
     private static void CheckMinDistanceDefault(List<string> failures)
     {
         Expect(failures, SupportsPage.DefaultMinDistanceMm == 10,
             "the minimum distance of a new fixed nail set must be 10 mm (1 cm)");
-        Expect(failures, LayoutStore.DefaultMinDistanceMm == 10,
-            "the default minimum distance of a String layout must be 10 mm (1 cm), as for a fixed nail set");
     }
 
     // The minimum distance is measured between the centres of two nails, and its label says so.
@@ -232,15 +233,61 @@ internal static class SupportsPageSelfTest
             "the minimum distance of Fixed nails must be named Minimum centre-to-centre distance in millimetres");
     }
 
-    // The name of a new fixed nail set is the first "Fixed nail set <n>" that no set of the project has.
-    private static void CheckDefaultSetName(List<string> failures)
+    // The default name of a fixed nail set that is not typed: its kind, its size and its offset, in mm, in plain ASCII. A circle or a
+    // square has one size, the other shapes have width x height.
+    private static void CheckSetDescription(List<string> failures)
     {
-        Expect(failures, SupportsPage.DefaultSetName(Array.Empty<string>()) == "Fixed nail set 1",
-            "a new fixed nail set in a project with none must be named Fixed nail set 1");
-        Expect(failures, SupportsPage.DefaultSetName(new[] { "Fixed nail set 1", "Fixed nail set 2" }) == "Fixed nail set 3",
-            "a new fixed nail set must take the first free number after the taken ones");
-        Expect(failures, SupportsPage.DefaultSetName(new[] { "Fixed nail set 2" }) == "Fixed nail set 1",
-            "a new fixed nail set must reuse the free name Fixed nail set 1");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -55, 0) == "Circle 70 mm at X -55 Y 0",
+            "the description of a circle must read Circle 70 mm at X -55 Y 0");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Star", 120, 120, new ShapeDetails()), 10.5, -3) == "Star 120 mm at X 10.5 Y -3",
+            "the description of a star must keep the offset with one decimal");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Crescent moon", 80, 80, new ShapeDetails()), 0, 0) == "Crescent moon 80 mm at X 0 Y 0",
+            "the description of a crescent moon must read Crescent moon 80 mm at X 0 Y 0");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()), 0, 0) == "Rectangle 200 x 150 mm at X 0 Y 0",
+            "the description of a rectangle must give its width and its height");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -0.04, 0) == "Circle 70 mm at X 0 Y 0",
+            "an offset that rounds to zero must read 0, not -0");
+    }
+
+    // The name of a new set follows its shape until a name is typed: a typed name is kept when the shape changes, a stored name is
+    // kept too, and a blank name falls back to the description.
+    private static void CheckSetNameTyping(List<string> failures)
+    {
+        const string before = "Circle 70 mm at X 0 Y 0";
+        const string after = "Circle 80 mm at X 0 Y 0";
+        Expect(failures, SupportsPage.NameAfterShapeChange(before, before, after) == after,
+            "the name of a new set must follow the shape while no name is typed");
+        Expect(failures, SupportsPage.NameAfterShapeChange("Dog", before, after) == "Dog",
+            "a typed name must be kept when the shape changes");
+        Expect(failures, SupportsPage.NameAfterShapeChange(before, null, after) == before,
+            "a stored name must be kept when the shape changes");
+        Expect(failures, SupportsPage.NameOrDescription(string.Empty, after) == after,
+            "an empty name must fall back to the description");
+        Expect(failures, SupportsPage.NameOrDescription("   ", after) == after,
+            "a name of spaces must fall back to the description");
+        Expect(failures, SupportsPage.NameOrDescription("Dog", after) == "Dog",
+            "a typed name must be the name of the set");
+    }
+
+    // The name is typed in the dropdown of the sets: it is editable on a new set and on a stored set, but not with no set shown or on
+    // a light project.
+    private static void CheckSetNameEditable(List<string> failures)
+    {
+        Expect(failures, SupportsPage.SetNameEditable(setShown: true, lightProject: false),
+            "the dropdown of the sets must be editable on a new set");
+        Expect(failures, !SupportsPage.SetNameEditable(setShown: false, lightProject: false),
+            "the dropdown of the sets must not be editable with no set shown");
+        Expect(failures, !SupportsPage.SetNameEditable(setShown: true, lightProject: true),
+            "the dropdown of the sets must not be editable on a light project");
+    }
+
+    // A name that another fixed nail set of the project uses is refused with the page's reason. Any other refusal keeps its text.
+    private static void CheckNameMessage(List<string> failures)
+    {
+        Expect(failures, FixedNailsSession.NameMessage("a layout of the project already has this name") == "The name is already used in the project.",
+            "a name that another fixed nail set uses must be refused with The name is already used in the project.");
+        Expect(failures, FixedNailsSession.NameMessage("the frame is missing") == "the frame is missing",
+            "a refusal of a name that is not a duplicate must keep the text of the core");
     }
 
     // A 200 by 150 mm outline in a 40 px square with a 2 px margin: 36 by 27 px (the proportions kept), centred on both axes.

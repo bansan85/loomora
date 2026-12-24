@@ -28,7 +28,7 @@
     {"go": "supports.tab-fixed-nails"},
     {"expect": "supports.fixed-set-combo", "value": "Nailing area 1", "timeout_ms": 10000},
     {"set": "supports.fixed-set-combo", "value": "Nailing area 1"},
-    {"expect": "supports.fixed-set-name-box", "value": "Nailing area 1"},
+    {"expect": "supports.fixed-set-combo", "value": "Nailing area 1"},
     {"expect": "supports.nailing-area", "timeout_ms": 10000},
     {"expect": "supports.nails", "timeout_ms": 10000},
     {"expect_disabled": "supports.fixed-area-combo"},
