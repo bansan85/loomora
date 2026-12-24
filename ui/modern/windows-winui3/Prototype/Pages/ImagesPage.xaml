@@ -55,7 +55,7 @@
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is the first view; the editor of an image
-         replaces it (ImagesPage.Edit.cs), with its Back button on top, as for the supports. -->
+         replaces it (ImagesPage.Edit.cs), and the page title is the way back, as for the supports. -->
     <Grid>
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
