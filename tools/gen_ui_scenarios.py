@@ -4498,6 +4498,269 @@ PAGE_SCENARIOS = (
             {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
         ],
     ),
+    (
+        "images-edit",
+        "The Images page adds an image with + (the detection gives its type and mode), and the editor opens "
+        "on Anchored nails, where the scenario chooses No anchored nails before it leaves the editor. A click "
+        "on its row, or Edit\u2026 in the row menu (the \u2026 button), opens the editor, which replaces the list "
+        "inside the page (no dialog, no window); the \u2026 button only opens the menu, and Remove in that menu "
+        "deletes the image. A new project imports images/exif-orientation-6.jpg: the row shows the detected "
+        "type and the size, with no dialog. The editor changes the type to Photograph (the change is stored "
+        "at once), the title (Back) returns to the list, and Replace image picks another image "
+        "(images/Image.jpg), stored at once, after which the type is the one detected for it. The name is "
+        "renamed to Front view (an empty name shows the problem text), and Remove empties the list. The "
+        "editor has no title and no mode field.",
+        [
+            "the Import image button (shown as +) adds the image at once: there is no step answer between the "
+            "pick and the invoke, and the invoke fails if a dialog stays open waiting for an answer that is not "
+            "armed",
+            "the detection of images/exif-orientation-6.jpg is Solid shapes, with the gray mode (the summary the "
+            "Images part of roundtrip-matrix expects for every image it imports, tools/gen_roundtrip_scenario.py "
+            "part_images, shows the type and the size only); the size shown is the one after the orientation is "
+            "applied, 16 \u00d7 32 px",
+            "images/Image.jpg is one of the name variants of the matrix: the same image content as the EXIF one "
+            "with another file name, so its detection is the same (Solid shapes, gray) and its size 16 \u00d7 32 px; "
+            "the row keeps the name of the image it replaces",
+            "the editor is ImagesPage.Edit.cs, a view of the page that replaces the list (it is not a dialog and "
+            "not a window): images.edit-image-text shows New image: followed by the file name once a replacement "
+            "is chosen, and is collapsed before, images.edit-type-combo holds the type (its items are named Solid "
+            "shapes and Photograph), images.edit-name-box holds the name, images.edit-problem-text the reason a "
+            "name is refused, images.edit-replace-button picks the other image (the picker answer is the pick "
+            "step), each change is stored when its control commits it (there is no OK), and "
+            "shell.page-title-button (Back) shows the list again; no step answer is used, there is no dialog",
+            "the editor is opened in two ways: images.image1-actions-button (the \u2026 button of the row of image 1, "
+            "the first image of a new project) opens the menu, and images.edit-menu-item (Edit\u2026) opens the "
+            "editor; a set of the row name on images.image-list clicks the row, which opens the editor as Edit\u2026 "
+            "does (the list has IsItemClickEnabled). The runner invokes the \u2026 button and cannot press at a "
+            "position, so the step after that invoke checks only that the editor stays absent; the click on the "
+            "button itself is checked by hand",
+            "images.remove-menu-item removes the image, which has no dependents here, so no dialog is shown; the "
+            "list is visible again when the steps after the title button (Back) read it",
+            "the type and the mode are fields of compute.json, which the scenario reads through the list summary "
+            "only (the type and the size)",
+            "after the choice and Back, the first image opens the Spools tab on its list (FirstRunFlow): "
+            "shell.page-title reads Spools, and shell.nav-images brings the Images tab back before the list is "
+            "read",
+        ],
+        [
+            "images/exif-orientation-6.jpg",
+            "images/Image.jpg",
+        ],
+        [
+            {"invoke": "project.new-project-button"},
+            {"set": "project.title-box", "value": "Images"},
+            {"go": "shell.nav-images"},
+            {"expect_absent": "images.image1-actions-button"},
+            {"pick": "images/exif-orientation-6.jpg"},
+            {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
+            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Solid shapes, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"expect_absent": "images.edit-name-box"},
+            {"invoke": "images.edit-menu-item"},
+            {"expect": "images.edit-name-box", "value": "exif-orientation-6", "timeout_ms": 10000},
+            {"set": "images.edit-type-combo", "value": "Photograph"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Photograph, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"set": "images.image-list", "value": "exif-orientation-6"},
+            {"expect": "images.edit-name-box", "value": "exif-orientation-6", "timeout_ms": 10000},
+            {"set": "images.edit-type-combo", "value": "Solid shapes"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Solid shapes, 16 \u00d7 32 px"]],
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.edit-menu-item"},
+            {"pick": "images/Image.jpg"},
+            {"invoke": "images.edit-replace-button", "timeout_ms": 10000},
+            {"expect": "images.edit-image-text", "contains": "Image.jpg", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Solid shapes, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.edit-menu-item"},
+            {"expect": "images.edit-name-box", "value": "exif-orientation-6", "timeout_ms": 10000},
+            {"set": "images.edit-name-box", "value": ""},
+            {"expect": "images.edit-problem-text", "contains": "name", "timeout_ms": 10000},
+            {"set": "images.edit-name-box", "value": "Front view"},
+            {"expect": "images.edit-problem-text", "value": ""},
+            {"go": "images.tab-customisation"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["Front view", "Solid shapes, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.remove-menu-item"},
+            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "spools-add-editor",
+        "The Add spool button of the list (spools.add-spool-button) keeps the accessible name \"Add spool\"; "
+        "its label is \"+\". A new spool opens an editor with no title (spools.editor-title-text is empty) and "
+        "the default name \"Spool\" in the name box; its save button (spools.save-spool-button) is named \"Add "
+        "spool\" and shows \"+\". The editor of an existing spool shows the name of the spool as its title, and "
+        "its save button is named \"Save spool\".",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, "
+            "Portrait on circle, as in spools-row-menu",
+            "a button reads back as its accessible name (AutomationProperties.Name), so the scenario checks the "
+            "names \"Add spool\" and \"Save spool\"; the \"OK\" label and the tooltip \"Add spool\" are not read by the "
+            "runner and are checked on the page",
+            "the editor of a new spool opens with Add spool (spools.add-spool-button); the editor of Spool 1 "
+            "opens with Edit in the menu of its row (spools.spool1-actions-button, then spools.edit-menu-item)",
+            "the editor is left with the page title (shell.page-title-button), which does not ask anything; "
+            "nothing is saved, so the project is left unchanged",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-spools"},
+            {"expect": "spools.add-spool-button", "value": "Add spool", "timeout_ms": 10000},
+            {"invoke": "spools.add-spool-button"},
+            {"expect": "spools.editor-title-text", "value": "", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
+            {"expect": "spools.save-spool-button", "value": "Add spool", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.edit-menu-item"},
+            {"expect": "spools.editor-title-text", "value": "Spool 1", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
+            {"expect": "spools.save-spool-button", "value": "Save spool", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+        ],
+    ),
+    (
+        "spools-row-menu",
+        "A click on a row of the Spools list opens the editor of the spool, as Edit in the menu of its row "
+        "(the \"...\" button) does, and the spool is deleted with Delete in the same menu. The page has no Move "
+        "up, Move down, Remove spool, Palette or Weaving strategy control. The runner has no click: set on "
+        "the list is the click of the row (it opens the editor), and Edit opens the editor too; Delete of a "
+        "spool that a result depends on asks first, and Cancel leaves the list unchanged.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, "
+            "Portrait on circle, that uses them",
+            "the \"...\" button of the row of the spool of identifier N is spools.spool<N>-actions-button; its menu "
+            "holds spools.edit-menu-item and spools.delete-menu-item",
+            "set on spools.spool-list selects the row and clicks it: the list has IsItemClickEnabled, so the "
+            "runner drives it through the click of the row (Peers.cs), and the click opens the editor of the "
+            "spool as Edit does (SpoolsPage.xaml.cs, SpoolList_ItemClick, commit cfc58857). spools.name-box is "
+            "shown afterwards",
+            "the controls that the Spools page does not have (spools.remove-spool-button, spools.move-up-button, "
+            "spools.move-down-button, spools.palette-box, spools.apply-palette-button, spools.palette-hint-text, "
+            "spools.weaving-group, spools.sequential-radio, spools.interleaved-radio, spools.weaving-hint-text) "
+            "are absent from the tree",
+            "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait "
+            "on circle goes with the spool; dependents.results-list names it, dependents.cancel-button leaves "
+            "everything as it was",
+            "the project is left unchanged and not saved; no close, so no prompt",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"expect_absent": "spools.remove-spool-button"},
+            {"expect_absent": "spools.move-up-button"},
+            {"expect_absent": "spools.move-down-button"},
+            {"expect_absent": "spools.palette-box"},
+            {"expect_absent": "spools.apply-palette-button"},
+            {"expect_absent": "spools.palette-hint-text"},
+            {"expect_absent": "spools.weaving-group"},
+            {"expect_absent": "spools.sequential-radio"},
+            {"expect_absent": "spools.interleaved-radio"},
+            {"expect_absent": "spools.weaving-hint-text"},
+            {"set": "spools.spool-list", "value": "Spool 1"},
+            {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.edit-menu-item"},
+            {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.delete-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Portrait on circle\""},
+            {"invoke": "dependents.cancel-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+        ],
+    ),
 )
 
 
