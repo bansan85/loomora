@@ -1,5 +1,5 @@
 // The checks of the Images page that need no UI: the sub-tabs of the editor and the tab it opens on, the anchored
-// fill list (the fill checks read the core), the range of the maximum number of nails, the reset of the
+// fill list (the fill checks read the core), the options group of a fill, the range of the maximum number of nails, the reset of the
 // customisation, the threshold of
 // the image, and the notice of a fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added
 // to the list as a sentence.
@@ -21,6 +21,7 @@ internal static class ImagesPageSelfTest
         CheckPhotographFills(failures);
         CheckSolidShapesFills(failures);
         CheckBlockedFills(failures);
+        CheckFillOptionsHeader(failures);
         CheckMaxNails(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
@@ -121,6 +122,22 @@ internal static class ImagesPageSelfTest
         Expect(failures, choices.Skip(1).All(choice => choice.Text.Contains("Square String", StringComparison.Ordinal)
                                                        && choice.Text.Contains("Round String", StringComparison.Ordinal)),
                "the reason of a blocked fill must name the Strings that block it");
+    }
+
+    // The options of a fill form their own group, named after the fill. Density, Motif and Grid following the contours have options.
+    // No fill, No anchored nails and Edge have none: the group is hidden.
+    private static void CheckFillOptionsHeader(List<string> failures)
+    {
+        Expect(failures, ImagesPage.FillOptionsHeader(null) is null, "no fill chosen must show no options group");
+        Expect(failures, ImagesPage.FillOptionsHeader(ImagesPage.NoAnchoredFill) is null, "No anchored nails must show no options group");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementEdge) is null,
+               "Edge must show no options group, as the page has no Edge option");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementDensity) == "Density",
+               "the options group of Density must be named Density");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementMotif) == "Motif",
+               "the options group of Motif must be named Motif");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementMesh) == "Grid following the contours",
+               "the options group of Grid following the contours must be named Grid following the contours");
     }
 
     // The maximum number of nails is required, from 5 to 100,000, with 500 by default (spec FR-015).

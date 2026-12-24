@@ -200,14 +200,29 @@ public sealed partial class ImagesPage
         ShowAnchoredFields();
     }
 
-    // The fields of a chosen fill, and the options of the fill: none while no fill is chosen (FR-014).
+    // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill, No
+    // anchored nails and Edge, which has no option here: the group is hidden then.
+    internal static string? FillOptionsHeader(string? fill) => fill switch
+    {
+        JobsEntry.PlacementDensity or JobsEntry.PlacementMotif or JobsEntry.PlacementMesh => AnchoredLabel(fill),
+        _ => null,
+    };
+
+    // The fields of a chosen fill, and the options of the fill: none while no fill is chosen (FR-014). A shown fill opens the Nails
+    // group and closes the options group.
     private void ShowAnchoredFields()
     {
         string? fill = CurrentFill();
+        string? options = FillOptionsHeader(fill);
         AnchoredFields.Visibility = VisibleIf(fill != null && fill != NoAnchoredFill);
         DensityOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementDensity);
         MotifOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementMotif);
         GridSpacingBox.Visibility = VisibleIf(fill == JobsEntry.PlacementMesh);
+        FillOptionsSection.Visibility = VisibleIf(options != null);
+        FillOptionsSection.Header = options;
+        AutomationProperties.SetName(FillOptionsSection, options ?? string.Empty);
+        FillOptionsSection.IsExpanded = false;
+        NailsSection.IsExpanded = true;
     }
 
     // The default rules of a fill picked on the page: its defaults, a new seed (research R16), and the maximum and the sizes of
@@ -306,6 +321,13 @@ public sealed partial class ImagesPage
         ShowAnchored();
         ApplyEditorState();
         await CommitAsync(StoreAnchoredAsync);
+    }
+
+    // Opening one of the two groups closes the other, so one group is open at a time.
+    private void AnchoredGroup_Expanding(Expander sender, ExpanderExpandingEventArgs args)
+    {
+        Expander other = sender == NailsSection ? FillOptionsSection : NailsSection;
+        other.IsExpanded = false;
     }
 
     private async void Anchored_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => await AnchoredChangedAsync();

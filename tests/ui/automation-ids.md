@@ -172,9 +172,13 @@ Three groups, collapsed by default. Each control updates the preview while it is
 
 The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. "+" opens the editor on this sub-tab with no fill chosen. Leaving the editor is refused until a fill or "No anchored nails" is chosen, and the reason appears in `images.edit-problem-text`.
 
+Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown only for Density, Motif and Grid following the contours. Opening one group closes the other. Open the options group before a test reads or sets its controls.
+
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails, Edge, Density, Motif, Grid following the contours. Empty after "+". A fill the image type forbids, or that a String blocks, is disabled with its reason as help text |
+| Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
+| Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden for No anchored nails and Edge) |
 | RadioButtons | `images.anchored-density-radio` | RadioButtons | Density method |
 | RadioButton | `images.anchored-density-blue-noise-radio`, `images.anchored-density-voronoi-radio`, `images.anchored-density-poisson-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling |
 | RadioButtons | `images.anchored-motif-radio` | RadioButtons | Motif pattern |

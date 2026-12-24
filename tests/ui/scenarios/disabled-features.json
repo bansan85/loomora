@@ -19,7 +19,7 @@
     "String tab: the Interleaved weaving choice of spec 006 (FR-018) and the solid-shapes choice of the image type have no control in contracts/ui.md, so they are not checked here (open point, T014). Image type is set on Images > Source.",
     "String tab: Save computation (string.save-result-button) is disabled until a computation is done, and Stop (string.stop-button) while no run is in progress. The reasons are those of the former Compute path page.",
     "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only; the photograph String Test hides its controls, which is checked with expect_absent.",
-    "Images: the Density method is one of the choices of Anchored nails (images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Anchored nails, Density and its Poisson method are chosen, and the rules are kept after a save and a restart. The fixed nail sets have Outline and Grid only."
+    "Images: the Density method is one of the choices of Anchored nails (images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Anchored nails, Density is chosen, its options group (images.anchored-options-section) is opened, its Poisson method is chosen, and the rules are kept after a save and a restart. The fixed nail sets have Outline and Grid only."
   ],
   "files": [
     "refgen/multi.loomora",
@@ -56,6 +56,7 @@
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"set": "images.anchored-fill-combo", "value": "Density"},
+    {"invoke": "images.anchored-options-section"},
     {"set": "images.anchored-density-poisson-radio", "value": true},
     {"expect": "images.anchored-density-poisson-radio", "value": true},
     {"invoke": "shell.page-title-button", "timeout_ms": 10000},
@@ -107,6 +108,7 @@
     {"invoke": "images.edit-menu-item"},
     {"go": "images.tab-anchored"},
     {"expect": "images.anchored-fill-combo", "value": "Density", "timeout_ms": 10000},
+    {"invoke": "images.anchored-options-section"},
     {"expect": "images.anchored-density-poisson-radio", "value": true},
     {"invoke": "shell.page-title-button", "timeout_ms": 10000},
     {"go": "shell.nav-string"},

@@ -270,54 +270,72 @@
                                       AutomationProperties.AutomationId="images.anchored-fill-combo" />
 
                             <StackPanel x:Name="AnchoredFields" Spacing="12" Visibility="Collapsed">
-                                <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
-                                    <RadioButtons x:Name="DensityRadio" Header="Density method" SelectionChanged="Anchored_SelectionChanged"
-                                                  AutomationProperties.Name="Density method"
-                                                  AutomationProperties.AutomationId="images.anchored-density-radio">
-                                        <RadioButton Content="Blue noise" Tag="blue_noise" AutomationProperties.Name="Blue noise"
-                                                     AutomationProperties.AutomationId="images.anchored-density-blue-noise-radio" />
-                                        <RadioButton Content="Voronoi halftoning" Tag="voronoi_halftoning"
-                                                     AutomationProperties.Name="Voronoi halftoning"
-                                                     AutomationProperties.AutomationId="images.anchored-density-voronoi-radio" />
-                                        <RadioButton Content="Poisson disk sampling" Tag="poisson_disk_sampling"
-                                                     AutomationProperties.Name="Poisson disk sampling"
-                                                     AutomationProperties.AutomationId="images.anchored-density-poisson-radio" />
-                                    </RadioButtons>
-                                </StackPanel>
+                                <!-- Nails: the diameter, the minimum distance and the maximum number of nails. Open at first. -->
+                                <Expander x:Name="NailsSection" Header="Nails" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" IsExpanded="True"
+                                          Expanding="AnchoredGroup_Expanding"
+                                          AutomationProperties.Name="Nails"
+                                          AutomationProperties.AutomationId="images.anchored-nails-section">
+                                    <StackPanel Spacing="12">
+                                        <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Nail diameter in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-diameter-number" />
+                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="1" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Minimum distance in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-min-distance-number" />
+                                        <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
+                                                   Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
+                                                   ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Maximum number of nails"
+                                                   AutomationProperties.AutomationId="images.anchored-max-number" />
+                                    </StackPanel>
+                                </Expander>
 
-                                <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
-                                    <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="Anchored_SelectionChanged"
-                                                  AutomationProperties.Name="Motif pattern"
-                                                  AutomationProperties.AutomationId="images.anchored-motif-radio">
-                                        <RadioButton Content="Hatching" Tag="hatching" AutomationProperties.Name="Hatching"
-                                                     AutomationProperties.AutomationId="images.anchored-motif-hatching-radio" />
-                                        <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
-                                                     AutomationProperties.AutomationId="images.anchored-motif-triangulation-radio" />
-                                    </RadioButtons>
-                                    <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
-                                               AutomationProperties.Name="Motif step in millimetres"
-                                               AutomationProperties.HelpText="From 1 to 100 mm."
-                                               AutomationProperties.AutomationId="images.anchored-motif-step-number" />
-                                </StackPanel>
+                                <!-- The options of the chosen fill, named after the fill. Hidden for a fill with no option, closed at first. -->
+                                <Expander x:Name="FillOptionsSection" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" IsExpanded="False" Visibility="Collapsed"
+                                          Expanding="AnchoredGroup_Expanding"
+                                          AutomationProperties.AutomationId="images.anchored-options-section">
+                                    <StackPanel Spacing="12">
+                                        <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
+                                            <RadioButtons x:Name="DensityRadio" Header="Density method" SelectionChanged="Anchored_SelectionChanged"
+                                                          AutomationProperties.Name="Density method"
+                                                          AutomationProperties.AutomationId="images.anchored-density-radio">
+                                                <RadioButton Content="Blue noise" Tag="blue_noise" AutomationProperties.Name="Blue noise"
+                                                             AutomationProperties.AutomationId="images.anchored-density-blue-noise-radio" />
+                                                <RadioButton Content="Voronoi halftoning" Tag="voronoi_halftoning"
+                                                             AutomationProperties.Name="Voronoi halftoning"
+                                                             AutomationProperties.AutomationId="images.anchored-density-voronoi-radio" />
+                                                <RadioButton Content="Poisson disk sampling" Tag="poisson_disk_sampling"
+                                                             AutomationProperties.Name="Poisson disk sampling"
+                                                             AutomationProperties.AutomationId="images.anchored-density-poisson-radio" />
+                                            </RadioButtons>
+                                        </StackPanel>
 
-                                <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
-                                           SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged" Visibility="Collapsed"
-                                           AutomationProperties.Name="Grid spacing in millimetres"
-                                           AutomationProperties.AutomationId="images.anchored-grid-spacing-number" />
-                                <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
-                                           SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
-                                           AutomationProperties.Name="Nail diameter in millimetres"
-                                           AutomationProperties.AutomationId="images.anchored-diameter-number" />
-                                <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="1" SmallChange="0.1"
-                                           SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
-                                           AutomationProperties.Name="Minimum distance in millimetres"
-                                           AutomationProperties.AutomationId="images.anchored-min-distance-number" />
-                                <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
-                                           Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
-                                           ValueChanged="Anchored_ValueChanged"
-                                           AutomationProperties.Name="Maximum number of nails"
-                                           AutomationProperties.AutomationId="images.anchored-max-number" />
+                                        <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
+                                            <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="Anchored_SelectionChanged"
+                                                          AutomationProperties.Name="Motif pattern"
+                                                          AutomationProperties.AutomationId="images.anchored-motif-radio">
+                                                <RadioButton Content="Hatching" Tag="hatching" AutomationProperties.Name="Hatching"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-hatching-radio" />
+                                                <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-triangulation-radio" />
+                                            </RadioButtons>
+                                            <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                       AutomationProperties.Name="Motif step in millimetres"
+                                                       AutomationProperties.HelpText="From 1 to 100 mm."
+                                                       AutomationProperties.AutomationId="images.anchored-motif-step-number" />
+                                        </StackPanel>
+
+                                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged" Visibility="Collapsed"
+                                                   AutomationProperties.Name="Grid spacing in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-grid-spacing-number" />
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </StackPanel>
 
