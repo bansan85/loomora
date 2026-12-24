@@ -267,6 +267,10 @@ class ProjectEditor {
     // `json`, and each image only when present (an absent one is kept as it is).
     void replace_image(std::uint32_t image, const std::string &json, const ByteSpan &source, const ByteSpan &target,
                        const ByteSpan &thumbnail, bool confirm);
+    // Sets the width of an image in cm. NOT_FOUND for an unknown image; LOOMORA_ERR_INVALID_ITEM
+    // when width_cm is not finite, not above 0 or above 1000, the message of the error names the
+    // field. No result depends on it, so no confirmation is asked.
+    void image_set_width_cm(std::uint32_t image, double width_cm);
     // The thumbnail of an image or a result.
     void replace_thumbnail(int kind, std::uint32_t id, const ByteSpan &png);
     void remove_item(int kind, std::uint32_t id, bool confirm);

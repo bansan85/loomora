@@ -222,7 +222,13 @@ LOOMORA_API int32_t loomora_editor_layout_set_label(loomora_editor *e, uint32_t 
    is unchanged). Returns 0, LOOMORA_ERR_NOT_FOUND for an unknown layout, or LOOMORA_ERR_INVALID for a NULL editor.
    A layout is read back with loomora_project_item_json (the members x_mm and y_mm). */
 LOOMORA_API int32_t loomora_editor_layout_set_offset(loomora_editor *e, uint32_t layout, double x_mm, double y_mm);
-/* `json` holds name, color_mode, shape, width_px, height_px; the images are PNG, JPEG or WebP
+/* The width of an image in centimetres, the width_cm member: the size of the image on the support, used for
+   the display of the image and the preview of its nails only (no placement reads it). The value must be
+   finite, above 0 and at most 1000; otherwise LOOMORA_ERR_INVALID_ITEM (the width is unchanged). Returns 0,
+   LOOMORA_ERR_NOT_FOUND for an unknown image, or LOOMORA_ERR_INVALID for a NULL editor. No result changes.
+   replace_item with a JSON that omits width_cm clears it. Read back with loomora_project_item_json. */
+LOOMORA_API int32_t loomora_editor_image_set_width_cm(loomora_editor *e, uint32_t image, double width_cm);
+/* `json` holds name, color_mode, shape, width_px, height_px, and optionally width_cm; the images are PNG, JPEG or WebP
    bytes whose metadata is stripped: `source` is required, `target_png` optional (NULL, 0), `thumb_png`
    required (PNG within 256 x 256 px and 64 KiB). */
 LOOMORA_API int32_t loomora_editor_add_image(loomora_editor *e, const char *json,

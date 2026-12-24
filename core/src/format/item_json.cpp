@@ -309,6 +309,8 @@ std::string image_json(const model::Image &img) {
     w.field_string("shape", model::to_string(img.shape));
     w.field_uint("width_px", img.width_px);
     w.field_uint("height_px", img.height_px);
+    if (img.has_width_cm)
+        w.field_number("width_cm", img.width_cm);
     if (img.has_source)
         write_ref(w, "source", img.source);
     if (img.has_target)
@@ -557,6 +559,10 @@ void parse_image_json(const std::string &text, model::Image &out) {
             json::fail("image", "schema.value", "shape is not one of the known shapes");
         img.width_px = f.u64("width_px");
         img.height_px = f.u64("height_px");
+        if (f.has("width_cm")) {
+            img.has_width_cm = true;
+            img.width_cm = f.number("width_cm");
+        }
         out = img;
     });
 }
