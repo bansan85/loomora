@@ -260,15 +260,16 @@ internal static class SupportsPageSelfTest
             "the minimum distance of a new fixed nail set must be 10 mm (1 cm)");
     }
 
-    // The minimum distance is labelled Minimum distance. Its help text keeps the meaning: the distance between the centres of two nails.
+    // The minimum distance is labelled Minimum distance. Its help text keeps the meaning: nail centres, and the support edge.
     private static void CheckMinDistanceLabel(List<string> failures)
     {
         Expect(failures, SupportsPage.FixedMinDistanceLabel == "Minimum distance (mm)",
             "the minimum distance of Fixed nails must be labelled Minimum distance (mm)");
         Expect(failures, SupportsPage.FixedMinDistanceName == "Minimum distance in millimetres",
             "the minimum distance of Fixed nails must be named Minimum distance in millimetres");
-        Expect(failures, SupportsPage.FixedMinDistanceHelp == "The smallest distance between the centres of two nails, in millimetres.",
-            "the help text of the minimum distance must say that it is the distance between the centres of two nails");
+        Expect(failures,
+            SupportsPage.FixedMinDistanceHelp == "The smallest distance between the centres of two nails, and between a nail centre and the edge of the support, in millimetres.",
+            "the help text of the minimum distance must say that it applies between nail centres and between a nail centre and the support edge");
     }
 
     // A new fixed nail set takes a grid spacing of 1 cm, a multiple of its default minimum distance, so its Grid placement is valid.
