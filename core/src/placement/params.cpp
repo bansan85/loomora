@@ -262,6 +262,21 @@ Params parse_params(const char *json, std::size_t len) {
     if (needs_image(p) && !p.has_image)
         refuse("params.missing", "image", "is required for edge, density and mesh");
 
+    // The outline member (layout entry of compute.json, data-model.md section 2): the grid combined
+    // with the outline of the nailing area. Absent is false. True needs the grid (mesh without
+    // contours) with the Delaunay method, whose triangulation keeps the outline as its constraint.
+    if (const Value *outline = optional(doc, "outline")) {
+        if (!outline->IsBool())
+            refuse("params.type", "outline", "must be true or false");
+        if (outline->GetBool()) {
+            if (p.placement != kMesh || contours_on(p))
+                refuse("params.value", "outline",
+                       "is only for the grid fill (mesh without contours)");
+            if (p.mesh_method != kDelaunayTriangulation)
+                refuse("params.value", "outline", "needs mesh.method delaunay_triangulation");
+        }
+    }
+
     p.count = static_cast<std::uint32_t>(
         integer_in(required(doc, "", "count"), "count", static_cast<std::int64_t>(kMinCount),
                    static_cast<std::int64_t>(kMaxCount)));

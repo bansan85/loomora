@@ -548,6 +548,9 @@ void check_layouts(const Value &layouts) {
         object_at(it->value, path);
         number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000, true);
         number_in(required(it->value, "nail_diameter_mm", path), join(path, "nail_diameter_mm"), 0, 100, true);
+        // The grid combined with the outline of the nailing area (spec 011): absent is false.
+        if (const Value *outline = find(it->value, "outline"))
+            boolean_at(*outline, join(path, "outline"));
         // The nailing area and the number of nails the layout allows (optional; the same shape
         // parameters as a frame).
         if (const Value *max_nails = find(it->value, "max_nails"))

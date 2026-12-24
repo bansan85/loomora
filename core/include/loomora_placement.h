@@ -8,8 +8,11 @@
    is the opaque loomora_placement handle, freed by loomora_placement_free. A function that fails
    returns its LOOMORA_ERR_* code, leaves the output handle NULL and keeps no memory. The text of
    params_json is the compute_nails block of data-model.md section 1, with the min_distance_mm and
-   nail_diameter_mm of the chosen layout (section 2). Its optional layout_offset object (x_mm, y_mm,
-   finite, in mm from the centre of the support, y up) gives the offset of the layout for the run: a
+   nail_diameter_mm of the chosen layout (section 2). Its optional outline boolean (false when absent)
+   combines the outline of the nailing area with the grid (mesh without contours): it then needs
+   mesh.method "delaunay_triangulation", and it is refused for any other fill. Its optional
+   layout_offset object (x_mm, y_mm, finite, in mm from the centre of the support, y up) gives the
+   offset of the layout for the run: a
    layout that is not stored yet has none in the editor. Without it the stored offset of the layout is
    used, and no shift when the layout is not stored. */
 #ifndef LOOMORA_PLACEMENT_H
