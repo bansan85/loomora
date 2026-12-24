@@ -273,12 +273,9 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     public string? SubWindowName =>
         EditorBar.Visibility != Visibility.Visible ? null : _editingId == null ? AddLabel : EditLabel;
 
-    // The title returns to the list, as the back button of the editor did: nothing is saved.
-    public Task ReturnToMainAsync()
-    {
-        ShowList();
-        return Task.CompletedTask;
-    }
+    // The title returns to the list as a click on the tab does (EditorLeave.ReturnToListAsync): the spool is saved or added first,
+    // and a refused spool keeps the editor open with its reason.
+    public Task ReturnToMainAsync() => EditorLeave.ReturnToListAsync(this);
 
     // Shows the colour in the button.
     private void SetColour(string hex)
