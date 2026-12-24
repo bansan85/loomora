@@ -21,6 +21,8 @@
     {"go": "shell.nav-images"},
     {"pick": "images/exif-orientation-6.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
+    {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
+    {"go": "images.tab-anchored", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"set": "images.anchored-fill-combo", "value": "Edge"},
     {"expect": "images.anchored-max-number", "value": 500},

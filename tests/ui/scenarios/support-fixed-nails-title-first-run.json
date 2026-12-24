@@ -1,10 +1,10 @@
 {
   "name": "support-fixed-nails-title-first-run",
-  "description": "The Rectangle tile adds a new support at once. The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, and the page title (shell.page-title-button) closes it from the Shape sub-tab alike: the first support of the project opens the Images tab on its list. The project is not saved.",
+  "description": "The Rectangle tile adds a new support at once. The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, and the page title (shell.page-title-button) returns to the list of supports, with no other page opened. The project is not saved.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
-    "The Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm and opens its editor; the Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, whose + button (supports.fixed-add-set-button) is shown, with no set",
-    "The page title (shell.page-title-button) closes the editor of the saved support, and the support is the first of the project, so the Images tab opens on its list (FirstRunFlow, SupportsPage.CloseEditorToList)"
+    "The Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm and opens its editor. The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, whose + button (supports.fixed-add-set-button) is shown, with no set",
+    "The page title (shell.page-title-button) returns to the supports list (shell.page-title reads Supports): the first support of the project opens no other page, as no first-run flow navigates after an add"
   ],
   "files": [],
   "steps": [
@@ -16,7 +16,7 @@
     {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
     {"expect": "supports.fixed-add-set-button", "timeout_ms": 10000},
     {"invoke": "shell.page-title-button"},
-    {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
-    {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000}
+    {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+    {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000}
   ]
 }
