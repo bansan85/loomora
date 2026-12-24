@@ -213,16 +213,6 @@ std::vector<PointUm> outer_contour_um(const Geometry &support) {
     return loop;
 }
 
-// True when a node lies at least min_um from the outer contour of the geometry: the outline of the
-// support before its clip to the nailing area. Every node of the mesh keeps this distance, outline
-// nodes included. Positions in micrometres.
-bool clear_of_outer_contour(const Geometry &geometry, std::int64_t min_um, const PointUm &p) {
-    const double x_mm = static_cast<double>(p.x) / 1000.0;
-    const double y_mm = static_cast<double>(p.y) / 1000.0;
-    const double distance_um = 1000.0 * distance_to_contour_mm(x_mm, y_mm, geometry.outline);
-    return distance_um >= static_cast<double>(min_um);
-}
-
 // The candidate nodes of one run. The lattice of the nodes has half the spacing: the fine column p counts the
 // half steps from the left edge of the box and the fine row q the half steps down from its top edge, so the
 // corners of the cells lie on the even rows and columns. Each node is visited once, in row-major order.
@@ -506,9 +496,9 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     if (contours)
         check_shape_in_layout(shape, support);
     // Every node of the mesh keeps the minimum distance from the outer contour of the support: the
-    // distance rule of the nodes (clear_of_outer_contour).
+    // distance rule of the nodes (clear_of_outer_contour, geometry.hpp).
     const auto clear = [&geometry, min_distance_um](const PointUm &p) {
-        return clear_of_outer_contour(geometry, min_distance_um, p);
+        return clear_of_outer_contour(geometry.outline, min_distance_um, p);
     };
 
     for (;;) {

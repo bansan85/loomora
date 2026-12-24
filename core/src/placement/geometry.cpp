@@ -88,6 +88,13 @@ double distance_to_contour_mm(double x, double y, const std::vector<Point> &poly
     return best < 1.0e30 ? std::sqrt(best) : best;
 }
 
+bool clear_of_outer_contour(const std::vector<Point> &outline, std::int64_t min_um, const PointUm &p) {
+    const double x_mm = static_cast<double>(p.x) / 1000.0;
+    const double y_mm = static_cast<double>(p.y) / 1000.0;
+    const double distance_um = 1000.0 * distance_to_contour_mm(x_mm, y_mm, outline);
+    return distance_um >= static_cast<double>(min_um);
+}
+
 std::int64_t round_to_um(double mm) {
     // The scaled value is exact in the cases of the tests (halves of a micrometre are binary
     // fractions). Truncation of a non-negative value is the floor, and the fraction left after it

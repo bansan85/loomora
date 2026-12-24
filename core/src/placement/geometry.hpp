@@ -54,6 +54,11 @@ bool point_in_polygon(double x, double y, const std::vector<Point> &polygon);
 // distance to one of its sides. A huge value for a polygon with no side.
 double distance_to_contour_mm(double x, double y, const std::vector<Point> &polygon);
 
+// True when the position lies at least min_um micrometres from the outline of the support, measured as
+// distance_to_contour_mm. The outline is the support before its clip to a nailing area, so a nailing area that
+// shares an edge with the support does not lower the distance. Positions and min_um in micrometres.
+bool clear_of_outer_contour(const std::vector<Point> &outline, std::int64_t min_um, const PointUm &p);
+
 // Rounds a coordinate in millimetres to the nearest micrometre, ties away from zero (research R4,
 // rule 4): 62.5 um gives 63 and -62.5 um gives -63. The value must be finite and its magnitude in
 // micrometres below 2^63; the frame limit of 1,000,000 mm (research R5) is far below that.
