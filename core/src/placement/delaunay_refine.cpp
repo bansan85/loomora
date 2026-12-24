@@ -527,6 +527,22 @@ bool on_shape_side(const PointUm &p, const EdgeGrid &grid, const std::vector<Edg
     return false;
 }
 
+// True when a point of the triangulation lies on the outer ring (ring 0) at the distance of one
+// micrometre.
+bool on_outer_ring(const PointUm &p, const EdgeGrid &grid, const std::vector<Edge> &edges,
+                   std::vector<std::size_t> &near) {
+    grid.near(p, near);
+    for (std::size_t k = 0; k < near.size(); ++k) {
+        const Edge &e = edges[near[k]];
+        if (e.ring != 0)
+            continue;
+        if (distance_to_edge(static_cast<double>(p.x), static_cast<double>(p.y), e) <
+            kMinFeatureDistanceUm)
+            return true;
+    }
+    return false;
+}
+
 // Releases the arrays that Triangle allocated in out (trifree is Triangle's free).
 void free_output(triangulateio *out) {
     trifree(out->pointlist);
@@ -740,19 +756,25 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     triangulate(switches, &input, &output, &vorout);
     g_target = NULL;
 
-    // The nails: the vertices of the refined triangulation, rounded to the micrometre, in Triangle's order. An
-    // interior vertex (marker 0) is kept when it lies inside the outline and outside the zones. A contour vertex
-    // (marker 1, on the outline or an exclusion contour) is kept as it is (research R7): the rounding moves it by
-    // less than 1 um, and the input checks keep the contours 1 um apart, so it stays on its own contour.
+    // The nails: the vertices of the refined triangulation, rounded to the micrometre, in
+    // Triangle's order. An interior vertex (marker 0) is kept when it lies inside the outline and
+    // outside the zones. A contour vertex (marker 1, on the outline or an exclusion contour) is
+    // kept as it is (research R7): the rounding moves it by less than 1 um, and the input checks
+    // keep the contours 1 um apart, so it stays on its own contour. Without the outline member
+    // (DelaunayInput::outline_nails), the vertices of the outer ring are not kept.
     std::vector<PointUm> candidates;
     std::vector<std::size_t> near_sides;
     for (int i = 0; i < output.numberofpoints; ++i) {
         const PointUm p = PointUm{round_um(output.pointlist[2 * i]), round_um(output.pointlist[2 * i + 1])};
         const bool contour = output.pointmarkerlist != NULL && output.pointmarkerlist[i] != 0;
         bool keep;
-        if (!in.contour_domain)
-            keep = contour || (inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um));
-        else if (contour) // a contour point is kept on the contour of the shape, or in the shape (ADR 0036)
+        if (!in.contour_domain) {
+            if (contour) // without the outline member, the vertices of the outer ring are no nails
+                keep = in.outline_nails || !on_outer_ring(p, grid, edges, near_sides);
+            else
+                keep = inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um);
+        } else if (contour) // a contour point is kept on the contour of the shape, or in the shape
+                            // (ADR 0036)
             keep = in.shape_inside(p) || on_shape_side(p, grid, edges, rings.size(), near_sides);
         else
             keep = inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um) && in.shape_inside(p);

@@ -164,6 +164,11 @@ std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, 
 std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates, std::int64_t min_distance_um,
                                            std::uint32_t count);
 
+// The distance, in millimetres, under which a point lies on a contour: one micrometre, the rounding
+// of a node of the mesh (delaunay_refine.cpp). A point on the outer contour within it has the kind
+// kKindBoundary with layout_kind.
+constexpr double kOnContourMm = 1.0e-3;
+
 // The nail kind of a point of the layout, in micrometres (research R5, FR-004, FR-005): kKindBoundary when the point
 // lies within half_pixel_mm of the outer contour, kKindExclusionBoundary when it lies within half_pixel_mm of an
 // exclusion contour, kKindInterior otherwise. A point outside the outer contour, or strictly inside an exclusion

@@ -58,6 +58,7 @@ struct Params {
     double grid_spacing_mm;                      // mesh only, 1 to 100
     bool has_contours;                           // mesh only: true when mesh.contours is in params_json (ADR 0036)
     bool contours;                               // mesh only, meaningful when has_contours: the contours of the shape
+    bool outline;                                // interior fill only: the nailing area outline takes nails
 
     std::uint32_t count;                         // 5 to 100000 (ADR 0033)
     std::uint64_t seed;                          // the 16 hexadecimal digits of compute_nails.seed
