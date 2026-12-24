@@ -1,6 +1,6 @@
 // The checks of the Images page that need no UI: the sub-tabs of the editor and the tab a new image opens on, the anchored
 // fill list with its disabled fills (the fill checks read the core), the range of the maximum number of nails, the refusal to
-// leave a new image with no anchored choice, the enabling of Remove image, the reset of the customisation, the threshold of
+// leave a new image with no anchored choice, the reset of the customisation, the threshold of
 // the image, and the notice of a fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added
 // to the list as a sentence.
 using System;
@@ -23,7 +23,6 @@ internal static class ImagesPageSelfTest
         CheckBlockedFills(failures);
         CheckMaxNails(failures);
         CheckLeaveRefusal(failures);
-        CheckRemoveEnabled(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
         CheckThreshold(failures);
@@ -132,25 +131,17 @@ internal static class ImagesPageSelfTest
                "the maximum number of nails must range from 5 to 100,000 with 500 by default");
     }
 
-    // A new image with no anchored choice cannot leave the editor. The reason names the choice and Remove image, the way
-    // out. An image with a choice can leave (spec FR-010).
+    // A new image with no anchored choice cannot leave the editor. The reason names the choice to make. The editor has no
+    // Remove image, so the reason does not name it. An image with a choice can leave (spec FR-010).
     private static void CheckLeaveRefusal(List<string> failures)
     {
         string? refusal = ImagesPage.ChoiceRefusal(choiceUnset: true);
         Expect(failures, refusal != null, "the editor of a new image with no anchored choice must refuse to close");
-        Expect(failures, refusal != null && refusal.Contains("Remove image", StringComparison.Ordinal),
-               "the refusal must name Remove image as the way out");
+        Expect(failures, refusal != null && !refusal.Contains("Remove image", StringComparison.Ordinal),
+               "the refusal must not name Remove image, which the editor no longer holds");
         Expect(failures, refusal != null && refusal.Contains("anchored nails", StringComparison.OrdinalIgnoreCase),
                "the refusal must name the anchored choice");
         Expect(failures, ImagesPage.ChoiceRefusal(choiceUnset: false) == null, "an editor with an anchored choice must close");
-    }
-
-    // Remove image is enabled on an idle page, also for a new image with no anchored choice, because it is the way out of the
-    // refusal. It is off while the page is busy.
-    private static void CheckRemoveEnabled(List<string> failures)
-    {
-        Expect(failures, ImagesPage.RemoveImageEnabled(busy: false), "Remove image must be enabled on an idle page");
-        Expect(failures, !ImagesPage.RemoveImageEnabled(busy: true), "Remove image must be disabled while the page is busy");
     }
 
     // Reset all edits returns the rotation, the mirrors, the tones and the filters to their defaults, and leaves the other

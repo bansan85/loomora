@@ -1,6 +1,6 @@
 // The editor of an image of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
 // the editor, in the page itself (as the Supports page does). The editor has three sub-tabs: Source (the name, the image
-// file, the type, Remove image), Customisation (ImagesPage.Customisation.cs) and Anchored nails (ImagesPage.Anchored.cs).
+// file, the type), Customisation (ImagesPage.Customisation.cs) and Anchored nails (ImagesPage.Anchored.cs).
 // "+" opens the editor of the new image on Anchored nails with no fill chosen. The editor is left only once a fill or
 // "No anchored nails" is chosen (spec 014 FR-010), so the refusal shows until then.
 // OK and leaving the tab store what changed, in this order: the name and the file (through the dependents dialog), the
@@ -138,13 +138,9 @@ public sealed partial class ImagesPage
     }
 
     // The reason the editor of a new image cannot be left: its anchored choice is still unset. Null when the choice is made.
-    // The reason names the way out: a choice, or Remove image on Source.
     internal static string? ChoiceRefusal(bool choiceUnset) => choiceUnset
-        ? "Choose a fill of anchored nails, or No anchored nails, first. To drop this image, use Remove image on Source."
+        ? "Choose a fill of anchored nails, or No anchored nails, first."
         : null;
-
-    // Remove image is enabled unless the page cannot edit. It stays enabled for a new image with no choice: that is its way out.
-    internal static bool RemoveImageEnabled(bool busy) => !busy;
 
     // A new image opens on Anchored nails, an image of the list on Source.
     internal static Tab StartTab(bool newImage) => newImage ? Tab.Anchored : Tab.Source;
@@ -285,8 +281,6 @@ public sealed partial class ImagesPage
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
         EditReplaceButton.IsEnabled = reason == null && !_choosing;
-        RemoveImageButton.IsEnabled = RemoveImageEnabled(reason != null);
-        AutomationProperties.SetHelpText(RemoveImageButton, reason ?? string.Empty);
         foreach (Control control in CustomisationControls())
             control.IsEnabled = reason == null;
         ThresholdSlider.IsEnabled = reason == null && ThresholdCheck.IsChecked == true;
@@ -386,13 +380,6 @@ public sealed partial class ImagesPage
             if (_edited != null)
                 ApplyEditorState();
         }
-    }
-
-    // Removes the image of the editor. The dependents dialog asks first. The editor closes with the image.
-    private async void RemoveImage_Click(object sender, RoutedEventArgs e)
-    {
-        if (_edited is { } edited)
-            await RemoveImageAsync(edited.Facts.Id, edited.Facts.Name);
     }
 
     // ---- saving ----

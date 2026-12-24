@@ -1970,23 +1970,25 @@ NAILS_SCENARIOS = (
     (
         "images-plus-import",
         "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Anchored nails with no fill chosen. Leaving that editor "
-        "is refused while no choice is made, and Remove image on Source removes the new image and closes the editor.",
+        "is refused while no choice is made. Once No anchored nails is chosen and stored, Remove in the row menu removes the new image.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
             "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
             "FR-010: the editor opens with images.anchored-fill-combo enabled and no fill chosen. Back (images.back-to-the-images-button) "
             "is refused, so the editor stays open on Anchored nails",
-            "FR-010: Remove image on Source (images.remove-image-button) removes the new image and shows the list again, which has no "
-            "row %d" % NAILS_IMPORTED_IMAGE,
-            "expect_file same-bytes: the import and the removal save nothing",
+            "No anchored nails is chosen and stored by OK, which closes the editor. Remove (images.remove-menu-item) of the row removes the new "
+            "image, and the list has no row %d" % NAILS_IMPORTED_IMAGE,
+            "expect_file same-bytes: the import, the choice and the removal save nothing to the project file",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + import_image_steps() + [
             {"invoke": "images.back-to-the-images-button"},
             {"expect_enabled": "images.anchored-fill-combo"},
-            {"go": "images.tab-source"},
-            {"invoke": "images.remove-image-button"},
+            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"invoke": "images.edit-save-button", "timeout_ms": 10000},
+            {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.remove-menu-item"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"expect_absent": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},

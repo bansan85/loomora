@@ -131,7 +131,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | SelectorBarItem "Source" | `images.tab-source` | SelectorBarItem | Source: the controls of the editor below, unchanged |
 | SelectorBarItem "Customisation" | `images.tab-customisation` | SelectorBarItem | Customisation (see its section below) |
 | SelectorBarItem "Anchored nails" | `images.tab-anchored` | SelectorBarItem | Anchored nails (see its section below) |
-| Button "Remove image" (Source) | `images.remove-image-button` | Button | Remove image (removes the image through the dependents dialog; enabled for a new image with no anchored choice too) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
 | MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |

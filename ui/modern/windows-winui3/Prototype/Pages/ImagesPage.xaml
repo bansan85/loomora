@@ -161,13 +161,6 @@
                                       SelectionChanged="EditType_SelectionChanged"
                                       AutomationProperties.Name="Image type"
                                       AutomationProperties.AutomationId="images.edit-type-combo" />
-
-                            <!-- Removes the image after the confirmation of the results that use it. Enabled unless the page is busy,
-                                 also for a new image with no anchored choice: this is the way out of that choice. -->
-                            <Button x:Name="RemoveImageButton" Content="Remove image" Tag="window" HorizontalAlignment="Left"
-                                    Click="RemoveImage_Click"
-                                    AutomationProperties.Name="Remove image"
-                                    AutomationProperties.AutomationId="images.remove-image-button" />
                         </StackPanel>
 
                         <!-- Customisation: three groups collapsed at first, and Reset all edits outside them. The ranges are those of
