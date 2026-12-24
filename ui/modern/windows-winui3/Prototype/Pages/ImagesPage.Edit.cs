@@ -69,11 +69,7 @@ public sealed partial class ImagesPage
     // The notice of a type change that reset the anchored fill. Null when there is none.
     private string? _resetNotice;
 
-    // The number of images before the "+" that added the image of the editor. Set while the first-run flow waits for
-    // the editor to be done. Null otherwise.
-    private int? _firstRunCount;
-
-    // True while the editor shows an image added by "+" (ShowEditorOf with newImage). The first-run flow continues once it closes.
+    // True while the editor shows an image added by "+" (ShowEditorOf with newImage). It sets the title to Import image.
     private bool _editingNew;
 
     // True once the anchored choice of the image shown is made. A new image has none until a fill or No anchored nails is stored.
@@ -166,7 +162,6 @@ public sealed partial class ImagesPage
         if (Blocked() != null)
             return;
         _resetNotice = null;
-        _firstRunCount = null;
         ShowEditorOf(image.Id, StartTab(), newImage: false, choiceMade: true);
     }
 
@@ -232,7 +227,6 @@ public sealed partial class ImagesPage
         _replaceProblem = null;
         _replacedFile = null;
         _resetNotice = null;
-        _firstRunCount = null;
         _editingNew = false;
         _choiceMade = false;
         _previewSource = null;
@@ -249,15 +243,6 @@ public sealed partial class ImagesPage
             ShowList();
     }
 
-    // Shows the list. The first image of a new project then opens the section of the first-run flow (FirstRunFlow).
-    private void CloseEditorToList()
-    {
-        int? firstRun = _firstRunCount;
-        ShowList();
-        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
-    }
-
     // The title returns to the list (ISubWindowTab). The stores that wait are done first. A new image with no anchored choice
     // keeps the editor open: its reason is shown.
     public async Task ReturnToMainAsync()
@@ -266,7 +251,7 @@ public sealed partial class ImagesPage
             return;
         await FlushStoresAsync();
         if (ChoiceRefusal(ChoiceUnset) == null)
-            CloseEditorToList();
+            ShowList();
     }
 
     // The sub-window of the page header: the editor of a new image is Import image, the editor of an image of the list is Edit.
@@ -560,7 +545,6 @@ public sealed partial class ImagesPage
                          "Correct the value or the choice, then leave the tab again.");
             return false;
         }
-        _firstRunCount = null;
         ReopenEditor(edited.Facts.Id);
         return true;
     }

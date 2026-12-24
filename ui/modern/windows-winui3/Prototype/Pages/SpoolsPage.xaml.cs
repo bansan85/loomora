@@ -317,22 +317,15 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
         if (_working)
             return;
         _working = true;
-        bool adding = _editingId == null;
-        int countBefore = _items.Count;
-        bool saved;
         try
         {
-            saved = await SaveEditorAsync() != null;
-            if (saved)
+            if (await SaveEditorAsync() != null)
                 ShowList();
         }
         finally
         {
             _working = false;
         }
-        // The first spool of the project opens the Nails tab (FirstRunFlow).
-        if (saved && adding && ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Spool, countBefore);
     }
 
     // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool with the name and

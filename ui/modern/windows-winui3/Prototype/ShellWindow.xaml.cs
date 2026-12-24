@@ -222,13 +222,6 @@ public sealed partial class ShellWindow : Window
             Nav.SelectedItem = item;
     }
 
-    // Shows the section that the first-run flow opens after an object is added (FirstRunFlow).
-    internal void ContinueFirstRun(FirstRunObject added, int countBefore)
-    {
-        if (FirstRunFlow.SectionAfter(added, countBefore) is string tag)
-            ShowSection(tag);
-    }
-
     private NavigationViewItem? FindTab(string tag) => FindItem(Nav.MenuItems, tag) ?? FindItem(Nav.FooterMenuItems, tag);
 
     // Gives the focus to the project title of the title bar, with its whole text selected (ShellTitleBar.FocusTitle).

@@ -1,5 +1,5 @@
 // The checks of the navigation rules that need no UI: which tab is not available and why, when an open editor can be
-// left, the colour of the Spools icon on each theme, and the first-run flow. Called by Settings.SelfTest. Each failing
+// left, the colour of the Spools icon on each theme, and the section a new project opens. Called by Settings.SelfTest. Each failing
 // check is added to the list as a sentence.
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +15,7 @@ internal static class NavigationSelfTest
         CheckUnavailableTabs(failures);
         CheckEditorLeave(failures);
         CheckSpoolIconColour(failures);
-        CheckFirstRunFlow(failures);
+        CheckStartSection(failures);
         CheckStringSection(failures);
     }
 
@@ -34,23 +34,10 @@ internal static class NavigationSelfTest
                "the String tab must take the place of the Nails tab, between Network and Workshop");
     }
 
-    // The first-run flow: a new project opens the Supports page, and the first object of each kind opens the next section. An object
-    // that is not the first of its kind changes nothing.
-    private static void CheckFirstRunFlow(List<string> failures)
+    // A new project opens the Supports page. Adding an object opens no other section (the list and the tabs do).
+    private static void CheckStartSection(List<string> failures)
     {
         Expect(failures, FirstRunFlow.StartSection == "supports", "a new project opens the Supports page");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 0) == "images",
-               "the first support opens the Images tab");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 0) == "spools",
-               "the first image opens the Spools tab");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 0) == "string",
-               "the first spool opens the String list");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 1) == null,
-               "a support that is not the first one changes nothing");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 3) == null,
-               "an image that is not the first one changes nothing");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 12) == null,
-               "a spool that is not the first one changes nothing");
     }
 
     // The Spools icon is mid-grey on the light theme and white on the dark theme, with no other colour (ShellWindow.SpoolSvg).

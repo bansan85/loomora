@@ -72,10 +72,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private double[]? _polyline;
     private string _loadedSignature = string.Empty;
 
-    // The number of supports before the support being edited was added from the picker: closing the editor then continues the
-    // first-run flow (FirstRunFlow). Null for a support that was already in the project.
-    private int? _firstRunCount;
-
     // The stores of the editor, one after the other (StoreAsync): a tab switch or a leave waits for a store in progress.
     private readonly SerialWork _stores = new SerialWork();
 
@@ -327,16 +323,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             await AddSupportAsync(shape);
     }
 
-    // Shows the list. The first support of a new project then opens the section of the first-run flow (FirstRunFlow), after a click
-    // on the page title.
-    private void CloseEditorToList()
-    {
-        int? firstRun = _firstRunCount;
-        ShowList();
-        if (firstRun is int countBefore && ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Support, countBefore);
-    }
-
     // The picker is as wide as the page, up to PickerMaxWidth, and its content takes that width. The tiles are laid out in at
     // most MaxTilesPerRow columns of equal width inside the padding: as many as fit at TileMinWidth. A narrower picker holds
     // one column. The width is floored to whole pixels, so that the row holds the count it was sized for. A width of 0 or less
@@ -386,13 +372,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // editor of the added support then opens. A refused add keeps the picker, and the reason is shown.
     private async Task AddSupportAsync(string shape)
     {
-        int countBefore = _supports.Count;
         FillNewSupport(shape);
         uint? id = await SaveChangesAsync();
         if (id == null)
             return;
         Reload();
-        _firstRunCount = countBefore;
         ReopenEditor(id.Value);
     }
 
@@ -466,7 +450,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private void ShowPicker()
     {
         _editing = null;
-        _firstRunCount = null;
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Visible;
@@ -647,7 +630,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     public void ShowList()
     {
         _editing = null;
-        _firstRunCount = null;
         ListScroll.Visibility = Visibility.Visible;
         EditorScroll.Visibility = Visibility.Collapsed;
         PickerScroll.Visibility = Visibility.Collapsed;
@@ -667,7 +649,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     public async Task ReturnToMainAsync()
     {
         await StoreAsync("Saving the support");
-        CloseEditorToList();
+        ShowList();
     }
 
     // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed.
