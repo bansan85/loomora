@@ -23,6 +23,8 @@ internal static class ImagesPageSelfTest
         CheckSolidShapesFills(failures);
         CheckBlockedFills(failures);
         CheckFillOptionsHeader(failures);
+        CheckEdgeThresholds(failures);
+        CheckFillOptionsMapping(failures);
         CheckMaxNails(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
@@ -195,14 +197,49 @@ internal static class ImagesPageSelfTest
     {
         Expect(failures, ImagesPage.FillOptionsHeader(null) is null, "no fill chosen must show no options group");
         Expect(failures, ImagesPage.FillOptionsHeader(ImagesPage.NoAnchoredFill) is null, "No anchored nails must show no options group");
-        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementEdge) is null,
-               "Edge must show no options group, as the page has no Edge option");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementEdge) == "Edge",
+               "the options group of Edge must be named Edge");
         Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementDensity) == "Density",
                "the options group of Density must be named Density");
         Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementMotif) == "Motif",
                "the options group of Motif must be named Motif");
         Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementMesh) == "Grid following the contours",
                "the options group of Grid following the contours must be named Grid following the contours");
+    }
+
+    // The thresholds of Edge are whole numbers from 0 to 255, and the high one is at least the low one (the core checks the same).
+    private static void CheckEdgeThresholds(List<string> failures)
+    {
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(50, 150) is null, "the default Edge thresholds 50 and 150 must be accepted");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(100, 100) is null, "equal Edge thresholds must be accepted");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(0, 255) is null && ImagesPage.EdgeThresholdsProblem(255, 255) is null,
+               "the bounds 0 and 255 of the Edge thresholds must be accepted");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(150, 50) is not null,
+               "a high threshold below the low threshold must be refused");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(50, 49) is not null,
+               "a high threshold one below the low threshold must be refused");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(-1, 150) is not null && ImagesPage.EdgeThresholdsProblem(50, 256) is not null,
+               "an Edge threshold out of 0 to 255 must be refused");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(50.5, 150) is not null && ImagesPage.EdgeThresholdsProblem(50, double.NaN) is not null,
+               "an Edge threshold that is not a whole number must be refused");
+    }
+
+    // The Edge and Density values of a fill come from its controls. The members the controls do not show are kept, and the
+    // thresholds are stored as whole numbers.
+    private static void CheckFillOptionsMapping(List<string> failures)
+    {
+        var basis = ComputeNailsParams.Default with
+        {
+            Placement = JobsEntry.PlacementEdge, BlackWhiteThreshold = 120, Seed = "0123456789abcdef", Count = 300,
+        };
+        ComputeNailsParams edge = ImagesPage.WithEdge(basis, "sobel", 20, 80);
+        Expect(failures, edge.Detector == "sobel" && edge.LowThreshold == 20 && edge.HighThreshold == 80,
+               "the Edge controls must set the detector and the thresholds of the fill");
+        Expect(failures, edge.BlackWhiteThreshold == 120 && edge.Seed == "0123456789abcdef" && edge.Count == 300,
+               "the Edge controls must keep the black and white threshold, the seed and the count of the fill");
+        ComputeNailsParams rounded = ImagesPage.WithEdge(basis, "canny", 19.6, 80.4);
+        Expect(failures, rounded.LowThreshold == 20 && rounded.HighThreshold == 80,
+               "the Edge thresholds must be stored as whole numbers");
     }
 
     // The maximum number of nails is required, from 5 to 100,000, with 500 by default (spec FR-015).

@@ -41,6 +41,12 @@ public sealed partial class ImagesPage
     private const double DefaultMinDistanceMm = 1;
     private const double DefaultGridSpacingMm = 5;
     private const double DefaultMotifStepMm = 5;
+    private const string DetectorCanny = "canny";
+    private const string DetectorSobel = "sobel";
+
+    // The largest Edge threshold, and the largest Density percent, as the core accepts them.
+    internal const double MaxThreshold = 255;
+    internal const double MaxPercent = 100;
 
     private const string NumbersNeeded = "The anchored nails need a value in each number box.";
 
@@ -156,8 +162,8 @@ public sealed partial class ImagesPage
     // The controls of the anchored rules, the width and the Fill list first. They are off with the reason while editing is blocked.
     private Control[] AnchoredControls() => new Control[]
     {
-        AnchoredFillBox, DensityRadio, MotifRadio, MotifStepBox, GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox,
-        WidthCmBox,
+        AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, MotifRadio, MotifStepBox, GridSpacingBox,
+        DiameterBox, MinDistanceBox, MaxNailsBox, WidthCmBox,
     };
 
     // ---- the width of the image ----
@@ -267,6 +273,9 @@ public sealed partial class ImagesPage
         AnchoredRules? rules = _rules;
         Quietly(() =>
         {
+            EdgeDetectorBox.SelectedIndex = rules?.Fill.Detector == DetectorSobel ? 1 : 0;
+            EdgeLowBox.Value = rules?.Fill.LowThreshold ?? ComputeNailsParams.Default.LowThreshold;
+            EdgeHighBox.Value = rules?.Fill.HighThreshold ?? ComputeNailsParams.Default.HighThreshold;
             MaxNailsBox.Value = rules?.Fill.Count ?? MaxNailsDefault;
             DiameterBox.Value = rules?.NailDiameterMm ?? DefaultDiameterMm;
             MinDistanceBox.Value = rules?.MinDistanceMm ?? DefaultMinDistanceMm;
@@ -283,11 +292,11 @@ public sealed partial class ImagesPage
         ShowAnchoredFields();
     }
 
-    // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill, No
-    // anchored nails and Edge, which has no option here: the group is hidden then.
+    // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill and
+    // No anchored nails: the group is hidden then.
     internal static string? FillOptionsHeader(string? fill) => fill switch
     {
-        JobsEntry.PlacementDensity or JobsEntry.PlacementMotif or JobsEntry.PlacementMesh => AnchoredLabel(fill),
+        JobsEntry.PlacementEdge or JobsEntry.PlacementDensity or JobsEntry.PlacementMotif or JobsEntry.PlacementMesh => AnchoredLabel(fill),
         _ => null,
     };
 
@@ -301,6 +310,7 @@ public sealed partial class ImagesPage
         DensityOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementDensity);
         MotifOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementMotif);
         GridSpacingBox.Visibility = VisibleIf(fill == JobsEntry.PlacementMesh);
+        EdgeOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementEdge);
         FillOptionsSection.Visibility = VisibleIf(options != null);
         FillOptionsSection.Header = options;
         AutomationProperties.SetName(FillOptionsSection, options ?? string.Empty);
@@ -349,24 +359,62 @@ public sealed partial class ImagesPage
             GridSpacingMm = GridSpacingBox.Value,
             Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifToken(), MotifStepBox.Value) : null,
         };
+        if (fill == JobsEntry.PlacementEdge)
+            parameters = WithEdge(parameters, DetectorToken(), EdgeLowBox.Value, EdgeHighBox.Value);
         return new AnchoredRules(parameters, MinDistanceBox.Value, DiameterBox.Value);
     }
 
     private string MotifToken() => MotifRadio.SelectedItem is RadioButton { Tag: string pattern } ? pattern : MotifHatching;
 
-    // A whole number of a number box, clamped to the int range (the core refuses the values out of its range).
-    private static int Whole(NumberBox box) => (int)Math.Round(Math.Clamp(box.Value, int.MinValue, int.MaxValue));
+    private string DetectorToken() => EdgeDetectorBox.SelectedItem is ComboBoxItem { Tag: string detector } ? detector : DetectorCanny;
 
-    // Whether every number box of the anchored rules holds a number. An empty box reads as NaN.
-    private bool NumbersFilled() =>
-        new[] { MaxNailsBox.Value, DiameterBox.Value, MinDistanceBox.Value, GridSpacingBox.Value, MotifStepBox.Value }
+    // The Edge options of a fill: the detector and the thresholds, the thresholds as whole numbers. The other members of the fill
+    // are kept, the black and white threshold among them.
+    internal static ComputeNailsParams WithEdge(ComputeNailsParams fill, string detector, double low, double high) =>
+        fill with { Detector = detector, LowThreshold = WholeOf(low), HighThreshold = WholeOf(high) };
+
+    // A whole number of a number box (the core refuses the values out of its range).
+    private static int Whole(NumberBox box) => WholeOf(box.Value);
+
+    // A number rounded to a whole number, clamped to the int range.
+    private static int WholeOf(double value) => (int)Math.Round(Math.Clamp(value, int.MinValue, int.MaxValue));
+
+    // Why the thresholds of Edge cannot be stored, or null when they can: whole numbers from 0 to 255, the high one at least the low
+    // one. The core checks the same rule.
+    internal static string? EdgeThresholdsProblem(double low, double high)
+    {
+        if (!IsThreshold(low) || !IsThreshold(high))
+            return "The thresholds must be whole numbers from 0 to 255.";
+        return high < low ? "The high threshold must be at least the low threshold." : null;
+    }
+
+    // Whether a threshold is a whole number from 0 to 255. NaN and the infinities are not.
+    private static bool IsThreshold(double value) =>
+        double.IsFinite(value) && value == Math.Floor(value) && value >= 0 && value <= MaxThreshold;
+
+    // The numbers of the options of a fill, in the number boxes that the fill shows. The numbers of the other fills are not read.
+    private IEnumerable<double> OptionNumbers(string fill) => fill switch
+    {
+        JobsEntry.PlacementEdge => new[] { EdgeLowBox.Value, EdgeHighBox.Value },
+        JobsEntry.PlacementMotif => new[] { MotifStepBox.Value },
+        JobsEntry.PlacementMesh => new[] { GridSpacingBox.Value },
+        _ => Array.Empty<double>(),
+    };
+
+    // Whether every number box of the chosen fill holds a number. An empty box reads as NaN.
+    private bool NumbersFilled(string fill) =>
+        new[] { MaxNailsBox.Value, DiameterBox.Value, MinDistanceBox.Value }.Concat(OptionNumbers(fill))
             .All(value => !double.IsNaN(value));
 
     // The reason the anchored rules cannot be stored, or null. The number boxes count only while a fill is chosen.
     private string? AnchoredProblem()
     {
         string? fill = CurrentFill();
-        return fill == null || fill == NoAnchoredFill || NumbersFilled() ? null : NumbersNeeded;
+        if (fill == null || fill == NoAnchoredFill)
+            return null;
+        if (!NumbersFilled(fill))
+            return NumbersNeeded;
+        return fill == JobsEntry.PlacementEdge ? EdgeThresholdsProblem(EdgeLowBox.Value, EdgeHighBox.Value) : null;
     }
 
     // Stores the anchored rules when a fill is chosen and its numbers are filled. Until a choice is made (a new image), nothing is

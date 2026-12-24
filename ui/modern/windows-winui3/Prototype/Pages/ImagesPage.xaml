@@ -321,6 +321,31 @@
                                           Expanding="AnchoredGroup_Expanding"
                                           AutomationProperties.AutomationId="images.anchored-options-section">
                                     <StackPanel Spacing="12">
+                                        <!-- The detector and the thresholds of Edge: the thresholds are whole numbers from 0 to 255. -->
+                                        <StackPanel x:Name="EdgeOptions" Spacing="12" Visibility="Collapsed">
+                                            <ComboBox x:Name="EdgeDetectorBox" Header="Detector" Width="200" SelectedIndex="0"
+                                                      SelectionChanged="Anchored_SelectionChanged"
+                                                      AutomationProperties.Name="Edge detector"
+                                                      AutomationProperties.AutomationId="images.anchored-edge-detector-combo">
+                                                <ComboBoxItem Content="Canny" Tag="canny" AutomationProperties.Name="Canny" />
+                                                <ComboBoxItem Content="Sobel" Tag="sobel" AutomationProperties.Name="Sobel" />
+                                            </ComboBox>
+                                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                                <NumberBox x:Name="EdgeLowBox" Header="Low threshold" Width="160" Value="50"
+                                                           Minimum="0" Maximum="255" SmallChange="1" LargeChange="10"
+                                                           SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                           AutomationProperties.Name="Low threshold of the edge detector"
+                                                           AutomationProperties.HelpText="Whole number from 0 to 255."
+                                                           AutomationProperties.AutomationId="images.anchored-edge-low-number" />
+                                                <NumberBox x:Name="EdgeHighBox" Header="High threshold" Width="160" Value="150"
+                                                           Minimum="0" Maximum="255" SmallChange="1" LargeChange="10"
+                                                           SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                           AutomationProperties.Name="High threshold of the edge detector"
+                                                           AutomationProperties.HelpText="Whole number from 0 to 255, at least the low threshold."
+                                                           AutomationProperties.AutomationId="images.anchored-edge-high-number" />
+                                            </StackPanel>
+                                        </StackPanel>
+
                                         <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
                                             <RadioButtons x:Name="DensityRadio" Header="Density method" SelectionChanged="Anchored_SelectionChanged"
                                                           AutomationProperties.Name="Density method"
