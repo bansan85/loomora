@@ -2,7 +2,8 @@
 // contour takes a nail first, the other nails of the contour are spaced by equal arc length between the corners,
 // and the count is shared between the selected contours by length. The nails are checked against the minimum
 // distance on their stored positions. The tests run place_outline through run_method, the dispatch of place(),
-// and the helpers of outline.hpp (place_on_contour, place_on_open_arc and allocate_by_length).
+// and the helpers of outline.hpp (place_on_contour, place_on_open_arc, place_on_open_chain and
+// allocate_by_length).
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -13,6 +14,7 @@
 #include "placement/geometry.hpp"
 #include "placement/outline.hpp"
 #include "placement/placement.hpp"
+#include "placement/singular.hpp"
 
 using loomora::placement::allocate_by_length;
 using loomora::placement::closed_arc_length;
@@ -23,11 +25,13 @@ using loomora::placement::kMinDistance;
 using loomora::placement::kNoNailingArea;
 using loomora::placement::kNone;
 using loomora::placement::kOutline;
+using loomora::placement::layout_kind;
 using loomora::placement::method_of;
 using loomora::placement::Params;
 using loomora::placement::place;
 using loomora::placement::place_on_contour;
 using loomora::placement::place_on_open_arc;
+using loomora::placement::place_on_open_chain;
 using loomora::placement::place_outline;
 using loomora::placement::PlacedNail;
 using loomora::placement::Point;
@@ -425,6 +429,63 @@ TEST_CASE("place_on_open_arc: no count, or fewer than two points, gives no nail"
     REQUIRE(place_on_open_arc(std::vector<Point>(), 3).empty());
     const std::vector<Point> single = {{1.0, 1.0}};
     REQUIRE(place_on_open_arc(single, 3).empty());
+}
+
+TEST_CASE("place_on_open_chain: a half circle gets the nails of place_on_open_arc",
+          "[placement][outline]") {
+    const std::vector<Point> chain = half_circle(10.0, 180);
+    const std::vector<PointUm> nails = place_on_open_chain(chain, 6, 1000);
+    const std::vector<PointUm> expected = place_on_open_arc(chain, 6);
+    REQUIRE(nails.size() == 6u);
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        REQUIRE(nails[k].x == expected[k].x);
+        REQUIRE(nails[k].y == expected[k].y);
+        // The chord is the x axis between the ends: every nail lies above it.
+        CHECK(nails[k].y > 0);
+    }
+}
+
+TEST_CASE("place_on_open_chain: nails inside an exclusion over one end are dropped",
+          "[placement][outline]") {
+    // Nine nails on the half circle of radius 10 mm sit at 10, 30, ..., 170 degrees. The exclusion
+    // from (-11, -1) to (-6, 4) holds the nail at 170 degrees only. The one at 150 degrees is at y = 5.
+    const std::vector<Point> chain = half_circle(10.0, 180);
+    const std::vector<PointUm> nails = place_on_open_chain(chain, 9, 1000);
+    const std::vector<PointUm> expected = place_on_open_arc(chain, 9);
+    REQUIRE(nails.size() == 9u);
+
+    std::vector<std::vector<Point> > exclusions(1, rectangle(-11.0, -1.0, -6.0, 4.0));
+    const Geometry geometry = geometry_of(rectangle(-50.0, -50.0, 50.0, 50.0), exclusions);
+    std::vector<PointUm> kept;
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        // The fill drops a nail whose layout_kind is 0 (outside the layout or inside an exclusion).
+        if (layout_kind(geometry, 0.0, nails[k].x, nails[k].y) != 0)
+            kept.push_back(nails[k]);
+    }
+    REQUIRE(kept.size() == 8u);
+    // The kept nails are the first eight nails of place_on_open_arc, in order.
+    for (std::size_t k = 0; k < kept.size(); ++k) {
+        CHECK(kept[k].x == expected[k].x);
+        CHECK(kept[k].y == expected[k].y);
+    }
+    CHECK(layout_kind(geometry, 0.0, expected[8].x, expected[8].y) == 0);
+}
+
+TEST_CASE("place_on_open_chain: the count is capped by the open length over the minimum distance",
+          "[placement][outline]") {
+    // The half circle of 10 mm radius has an open length of about 31.4 mm, and 51.4 mm with its
+    // chord. At a minimum distance of 4 mm the cap is floor(31.4 / 4) = 7, not floor(51.4 / 4) = 12.
+    // The closed length would give 12, so the test tells the two apart.
+    const std::vector<Point> chain = half_circle(10.0, 180);
+    const std::vector<PointUm> nails = place_on_open_chain(chain, 20, 4000);
+    const std::vector<PointUm> expected = place_on_open_arc(chain, 7);
+    REQUIRE(nails.size() == 7u);
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        CHECK(nails[k].x == expected[k].x);
+        CHECK(nails[k].y == expected[k].y);
+    }
+    // A count under the cap is placed whole.
+    REQUIRE(place_on_open_chain(chain, 5, 4000).size() == 5u);
 }
 
 TEST_CASE("allocation by length: largest remainder, ties by index, zero lengths get nothing",

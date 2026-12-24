@@ -500,8 +500,18 @@ Reason place_singular(Context &ctx) {
         closed_fill_outlines(outlines, shape, frame.columns, frame.rows);
     std::vector<std::vector<Point> > contours;
     std::vector<std::int64_t> lengths;
+    std::vector<bool> is_open; // is_open[i]: contours[i] is an open chain
     for (std::size_t i = 0; i < fills.size(); ++i) {
         const std::vector<Point> polygon = outline_polygon(fills[i], frame);
+        // An open chain is not clipped: layout_kind drops its nails outside the layout.
+        if (!fills[i].closed) {
+            if (polygon.size() < 2)
+                continue;
+            lengths.push_back(round_to_um(open_arc_length(polygon)));
+            contours.push_back(polygon);
+            is_open.push_back(true);
+            continue;
+        }
         if (polygon.size() < 3)
             continue;
         // The fill follows the outline inside the nailing area of the layout: the outline outside
@@ -514,6 +524,7 @@ Reason place_singular(Context &ctx) {
         for (std::size_t k = 0; k < parts.size(); ++k) {
             lengths.push_back(round_to_um(closed_arc_length(parts[k])));
             contours.push_back(parts[k]);
+            is_open.push_back(false);
         }
     }
     for (int pass = 0; pass < kFillPasses && ctx.nails().size() < params.count; ++pass) {
@@ -524,8 +535,12 @@ Reason place_singular(Context &ctx) {
             if (shares[i] == 0)
                 continue;
             bool cancelled = false;
-            const std::vector<PointUm> positions = fill_positions(ctx, support, half_pixel_mm, contours[i], shares[i],
-                                                                  min_um, dropped_outside, cancelled);
+            std::vector<PointUm> positions;
+            if (is_open[i])
+                positions = place_on_open_chain(contours[i], shares[i], min_um);
+            else
+                positions = fill_positions(ctx, support, half_pixel_mm, contours[i], shares[i],
+                                           min_um, dropped_outside, cancelled);
             if (cancelled)
                 return kNone;
             for (std::size_t k = 0; k < positions.size(); ++k) {

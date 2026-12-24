@@ -405,6 +405,14 @@ std::vector<PointUm> place_on_open_arc(const std::vector<Point> &chain, std::uin
     return place_on_segments(chain, chain.size() - 1, open_arc_length(chain), n);
 }
 
+std::vector<PointUm> place_on_open_chain(const std::vector<Point> &chain, std::uint32_t n,
+                                         std::int64_t min_um) {
+    const std::int64_t cap = round_to_um(open_arc_length(chain)) / min_um;
+    if (static_cast<std::int64_t>(n) > cap)
+        n = static_cast<std::uint32_t>(cap);
+    return place_on_open_arc(chain, n);
+}
+
 std::vector<std::uint32_t> allocate_by_length(std::uint32_t n,
                                               const std::vector<std::int64_t> &lengths_um) {
     const std::size_t m = lengths_um.size();
