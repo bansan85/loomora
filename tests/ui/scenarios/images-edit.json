@@ -9,7 +9,7 @@
     "the editor is opened in two ways: images.image1-actions-button (the \u2026 button of the row of image 1, the first image of a new project) opens the menu, and images.edit-menu-item (Edit\u2026) opens the editor. A set of the row name on images.image-list clicks the row, which opens the editor as Edit\u2026 does (the list has IsItemClickEnabled). The runner invokes the \u2026 button and cannot press at a position, so the step after that invoke checks only that the editor stays absent. The click on the button itself is checked by hand",
     "images.remove-menu-item removes the image, which has no dependents here, so no dialog is shown. The list is visible again when the steps after the title button (Back) read it",
     "the type and the mode are fields of compute.json, which the scenario reads through the list summary only (the type and the size)",
-    "after the choice and Back, the first image opens the Spools tab on its list (FirstRunFlow): shell.page-title reads Spools, and shell.nav-images brings the Images tab back before the list is read"
+    "after the choice and Back, the page title still reads Images, and shell.nav-images shows the Images tab on its list before the list is read"
   ],
   "files": [
     "images/exif-orientation-6.jpg",
@@ -22,10 +22,11 @@
     {"expect_absent": "images.image1-actions-button"},
     {"pick": "images/exif-orientation-6.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
+    {"go": "images.tab-anchored", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
     {"invoke": "shell.page-title-button", "timeout_ms": 10000},
-    {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+    {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
     {"go": "shell.nav-images"},
     {"expect_list": "images.image-list", "rows": [["exif-orientation-6", "Solid shapes, 16 × 32 px"]], "timeout_ms": 10000},
     {"invoke": "images.image1-actions-button"},

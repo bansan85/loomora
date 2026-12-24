@@ -4521,9 +4521,8 @@ PAGE_SCENARIOS = (
             "list is visible again when the steps after the title button (Back) read it",
             "the type and the mode are fields of compute.json, which the scenario reads through the list summary "
             "only (the type and the size)",
-            "after the choice and Back, the first image opens the Spools tab on its list (FirstRunFlow): "
-            "shell.page-title reads Spools, and shell.nav-images brings the Images tab back before the list is "
-            "read",
+            "after the choice and Back, the page title still reads Images, and shell.nav-images shows the Images "
+            "tab on its list before the list is read",
         ],
         [
             "images/exif-orientation-6.jpg",
@@ -4536,10 +4535,11 @@ PAGE_SCENARIOS = (
             {"expect_absent": "images.image1-actions-button"},
             {"pick": "images/exif-orientation-6.jpg"},
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"go": "images.tab-anchored", "timeout_ms": 10000},
             {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
             {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
-            {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
             {"go": "shell.nav-images"},
             {
                 "expect_list": "images.image-list",
