@@ -1162,6 +1162,9 @@ def build_model():
         i = iid[case]
         doc = OrderedDict([("id", i), ("name", text_value(case, u"Image", 256)), ("color_mode", mode),
                            ("shape", shp), ("width_px", w), ("height_px", h)])
+        # width_cm: the largest allowed value on "max", the smallest above 0 on "min", left out on "absent".
+        if case != "absent":
+            doc["width_cm"] = {"max": 1000, "min": 0.001}.get(case, 12.5)
         ent = dict(case=case, id=i, source=None, target=None)
         if sfmt:
             ext = {"png": "png", "jpeg": "jpg", "webp": "webp"}[sfmt]
@@ -2046,6 +2049,7 @@ UI_RULES = [
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
     ("image.width_px", "derived", "read from the imported image after its orientation is applied"),
     ("image.height_px", "derived", "read from the imported image after its orientation is applied"),
+    ("image.width_cm", "unreachable", "the Images page has no width control yet (the UI step adds it)"),
     ("image.color_mode", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
     ("image.shape", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
     ("image.source*", "derived", "the imported file, stored as it is (check image-upright)"),
