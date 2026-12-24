@@ -183,3 +183,72 @@ TEST_CASE("nailing-area-only grid: edge and density without an image are refused
         CHECK(message == "image: is required for edge, density and mesh");
     }
 }
+
+TEST_CASE("nailing-area-only grid: outline false gives the nails of a request without the member",
+          "[placement][c_api][grid]") {
+    Project p;
+    const Outcome absent = run_no_image(p.editor, params_of(p, "mesh", "", kGridMethod));
+    const Outcome off =
+        run_no_image(p.editor, params_of(p, "mesh", ",\"outline\":false", kGridMethod));
+    REQUIRE(absent.rc == 0);
+    REQUIRE(off.rc == 0);
+    const std::vector<loomora_nail> expected = nails_of(absent.handle);
+    const std::vector<loomora_nail> actual = nails_of(off.handle);
+    REQUIRE(expected.size() > 0u);
+    REQUIRE(actual.size() == expected.size());
+    for (size_t k = 0; k < expected.size(); ++k) {
+        CHECK(actual[k].x == expected[k].x);
+        CHECK(actual[k].y == expected[k].y);
+    }
+    loomora_placement_free(absent.handle);
+    loomora_placement_free(off.handle);
+}
+
+TEST_CASE("nailing-area-only grid: outline true places the grid by Delaunay and keeps its outline",
+          "[placement][c_api][grid]") {
+    Project p;
+    const std::string params = params_of(p, "mesh", ",\"outline\":true", kDelaunayMethod);
+    std::string message;
+    CHECK(check_no_image(p.editor, params, message) == 0);
+    const Outcome o = run_no_image(p.editor, params);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    CHECK(nails.size() > 0u);
+    // The nailing area is 200 by 100 mm: its outline is the rectangle |x| = 100 or |y| = 50.
+    size_t on_outline = 0;
+    for (size_t k = 0; k < nails.size(); ++k) {
+        CHECK(std::fabs(nails[k].x) <= 100.011);
+        CHECK(std::fabs(nails[k].y) <= 50.011);
+        if (std::fabs(std::fabs(nails[k].x) - 100.0) <= 0.011 ||
+            std::fabs(std::fabs(nails[k].y) - 50.0) <= 0.011)
+            ++on_outline;
+    }
+    CHECK(on_outline > 0u);
+    loomora_placement_free(o.handle);
+}
+
+TEST_CASE("nailing-area-only grid: outline is a boolean, and true only for the Delaunay grid",
+          "[placement][c_api][grid]") {
+    Project p;
+    const std::string not_booleans[] = {",\"outline\":1", ",\"outline\":\"true\"",
+                                        ",\"outline\":null"};
+    for (size_t i = 0; i < 3; ++i) {
+        INFO("case " << i);
+        std::string message;
+        const std::string params = params_of(p, "mesh", not_booleans[i], kDelaunayMethod);
+        CHECK(check_no_image(p.editor, params, message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message.compare(0, 9, "outline: ") == 0);
+    }
+    // outline true needs the Delaunay method, and the grid of the nailing area (not the outline
+    // fill).
+    const std::string adaptive = params_of(p, "mesh", ",\"outline\":true", kGridMethod);
+    const std::string outline_fill = params_of(p, "outline", ",\"outline\":true", kGridMethod);
+    const std::string *const cases[] = {&adaptive, &outline_fill};
+    for (size_t i = 0; i < 2; ++i) {
+        INFO("refused case " << i);
+        std::string message;
+        CHECK(check_no_image(p.editor, *cases[i], message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message.compare(0, 9, "outline: ") == 0);
+    }
+}
