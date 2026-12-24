@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "placement/edges.hpp"
 #include "placement/geometry.hpp"
 #include "placement/grid.hpp"
+#include "placement/outline.hpp"
 #include "placement/prng.hpp"
 #include "placement/singular.hpp"
 #include "placement/sizing.hpp"
@@ -46,11 +48,12 @@ Raster blank_if_empty(const Raster &raster) {
     return blank;
 }
 
-// The solid shape of the contour mode (ADR 0036), at the frame of the support: the closed outlines of the shape in
-// micrometres (the fill outlines of the image, closed along its border, as place_singular takes them) and the shape mask
-// of the image (1 for a pixel of the shape), with its columns and rows. Empty when the image is not valid.
+// The solid shape of the contour mode (ADR 0036), at the frame of the support: the loops of the
+// shape in micrometres (the fill outlines of the image, each one closed or an open chain) and the
+// shape mask of the image (1 for a pixel of the shape), with its columns and rows. Empty when the
+// image is not valid.
 struct ShapeDomain {
-    std::vector<std::vector<PointUm> > loops;
+    std::vector<ShapeLoop> loops;
     std::vector<std::uint8_t> mask;
     std::uint32_t columns;
     std::uint32_t rows;
@@ -78,16 +81,19 @@ ShapeDomain solid_shape(const Geometry &geometry, const Geometry &support) {
                              geometry.raster.width, geometry.raster.height);
     for (std::size_t i = 0; i < fills.size(); ++i) {
         const std::vector<Point> polygon = outline_polygon(fills[i], frame);
-        std::vector<PointUm> loop;
+        std::vector<PointUm> points;
         for (std::size_t k = 0; k < polygon.size(); ++k) {
             const PointUm q = PointUm{round_to_um(polygon[k].x), round_to_um(polygon[k].y)};
-            if (loop.empty() || loop.back().x != q.x || loop.back().y != q.y)
-                loop.push_back(q);
+            if (points.empty() || points.back().x != q.x || points.back().y != q.y)
+                points.push_back(q);
         }
-        while (loop.size() > 1 && loop.front().x == loop.back().x && loop.front().y == loop.back().y)
-            loop.pop_back();
-        if (loop.size() >= 2)
-            shape.loops.push_back(loop);
+        // A closed loop may repeat its first vertex at its end: that copy is dropped. An open chain
+        // keeps both ends.
+        while (fills[i].closed && points.size() > 1 && points.front().x == points.back().x &&
+               points.front().y == points.back().y)
+            points.pop_back();
+        if (points.size() >= 2)
+            shape.loops.push_back(ShapeLoop{points, fills[i].closed});
     }
     return shape;
 }
@@ -142,9 +148,11 @@ std::int64_t round_um_of(double um) {
     return um < 0.0 ? -static_cast<std::int64_t>(-um + 0.5) : static_cast<std::int64_t>(um + 0.5);
 }
 
-// The nodes of a loop of the shape for the adaptive grid (ADR 0036): the loop is walked from its first vertex, and a node is
-// placed every spacing_um of its length, so the nodes lie on the outline of the shape. Positions in micrometres.
-std::vector<PointUm> loop_samples(const std::vector<PointUm> &loop, std::int64_t spacing_um) {
+// The nodes of a closed loop of the shape for the adaptive grid (ADR 0036): the loop is walked
+// from its first vertex, and a node is placed every spacing_um of its length, so the nodes lie on
+// the outline of the shape. Positions in micrometres.
+std::vector<PointUm> closed_loop_samples(const std::vector<PointUm> &loop,
+                                         std::int64_t spacing_um) {
     std::vector<PointUm> samples;
     const std::size_t n = loop.size();
     if (n < 2 || spacing_um < 1)
@@ -171,6 +179,27 @@ std::vector<PointUm> loop_samples(const std::vector<PointUm> &loop, std::int64_t
         walked += length;
     }
     return samples;
+}
+
+// The nodes of an open chain of the shape for the adaptive grid (ADR 0036): n = max(1, round(L /
+// spacing_um)) nodes, where L is the length of the chain, placed as place_on_open_arc places them.
+// Positions in micrometres.
+std::vector<PointUm> open_chain_samples(const std::vector<PointUm> &chain,
+                                        std::int64_t spacing_um) {
+    if (chain.size() < 2 || spacing_um < 1)
+        return std::vector<PointUm>();
+    std::vector<Point> millimetres(chain.size());
+    for (std::size_t i = 0; i < chain.size(); ++i) {
+        millimetres[i].x = static_cast<double>(chain[i].x) / 1000.0;
+        millimetres[i].y = static_cast<double>(chain[i].y) / 1000.0;
+    }
+    const double length_um = open_arc_length(millimetres) * 1000.0;
+    // The count is rounded half up, then kept between 1 and the largest 32-bit value, so the cast
+    // is defined.
+    const double rounded = std::floor(length_um / static_cast<double>(spacing_um) + 0.5);
+    const double largest = static_cast<double>(std::numeric_limits<std::uint32_t>::max());
+    const double count = std::min(std::max(1.0, rounded), largest);
+    return place_on_open_arc(millimetres, static_cast<std::uint32_t>(count));
 }
 
 // The outer contour of the support in integer micrometres: the loop that loop_samples walks for the
@@ -235,6 +264,12 @@ struct Walk {
 };
 
 } // namespace
+
+std::vector<PointUm> loop_samples(const ShapeLoop &shape_loop, std::int64_t spacing_um) {
+    if (!shape_loop.closed)
+        return open_chain_samples(shape_loop.points, spacing_um);
+    return closed_loop_samples(shape_loop.points, spacing_um);
+}
 
 void check_grid_cap(const Geometry &geometry, std::int64_t spacing_um) {
     const std::int64_t width_um = round_to_um(geometry.width_mm);
@@ -472,9 +507,9 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
             std::uint64_t refused =
                 0; // nodes closer than the minimum distance to a node kept before (outline nodes)
             if (contours || params.outline) {
-                const std::vector<std::vector<PointUm>> outline_loops(1, outer_contour_um(support));
-                const std::vector<std::vector<PointUm>> &loops =
-                    contours ? shape.loops : outline_loops;
+                const ShapeLoop outer{outer_contour_um(support), true};
+                const std::vector<ShapeLoop> outline_loops(1, outer);
+                const std::vector<ShapeLoop> &loops = contours ? shape.loops : outline_loops;
                 const double band_mm = mesh_band_mm(out.spacing_um);
                 for (std::size_t k = 0; k < loops.size(); ++k) {
                     const std::vector<PointUm> samples = loop_samples(loops[k], out.spacing_um);

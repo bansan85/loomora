@@ -25,6 +25,14 @@ struct PointUm {
     std::int64_t y;
 };
 
+// A loop of a solid shape in micrometres (ADR 0036), its vertices in order. A closed loop has a
+// side from its last vertex back to its first one. An open chain (closed false) has the sides
+// between consecutive vertices only, so its arc runs from its first vertex to its last one.
+struct ShapeLoop {
+    std::vector<PointUm> points;
+    bool closed;
+};
+
 // Length of the closed polyline in millimetres: the last vertex is joined to the first one. A
 // polygon with fewer than two vertices has length 0.
 double closed_arc_length(const std::vector<Point> &polygon);

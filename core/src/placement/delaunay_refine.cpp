@@ -470,17 +470,19 @@ std::vector<CellKey> cell_keys(const Edge &e) {
     return keys;
 }
 
-// The constraint sides of the solid shape, in the order of the loops and of their sides (see above).
+// The constraint sides of the solid shape, in the order of the loops and of their sides (see
+// above). An open chain has no side from its last point back to its first one.
 std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built, std::uint64_t &dropped) {
     std::vector<Edge> kept;
     std::map<CellKey, std::vector<std::size_t> > cells;
     for (std::size_t j = 0; j < in.shape_loops.size(); ++j) {
-        const std::vector<PointUm> &loop = in.shape_loops[j];
+        const std::vector<PointUm> &loop = in.shape_loops[j].points;
         const std::size_t n = loop.size();
         if (n < 2)
             continue;
         const std::size_t ring = built.rings.size() + j;
-        for (std::size_t i = 0; i < n; ++i) {
+        const std::size_t sides = in.shape_loops[j].closed ? n : n - 1;
+        for (std::size_t i = 0; i < sides; ++i) {
             const Edge side = Edge{loop[i], loop[(i + 1) % n], ring, i, n};
             if (side.a.x == side.b.x && side.a.y == side.b.y)
                 continue;
@@ -614,6 +616,17 @@ bool delaunay_validate(const DelaunayInput &in, std::string *field, std::string 
         return refuse(field, reason, "exclusions",
                       "no interior point of an exclusion zone was found");
     return true;
+}
+
+std::vector<std::pair<PointUm, PointUm> > contour_constraint_sides(const DelaunayInput &in) {
+    Rings built;
+    build_rings(in, built);
+    std::uint64_t dropped = 0;
+    const std::vector<Edge> sides = contour_sides(in, built, dropped);
+    std::vector<std::pair<PointUm, PointUm> > ends;
+    for (std::size_t k = 0; k < sides.size(); ++k)
+        ends.push_back(std::make_pair(sides[k].a, sides[k].b));
+    return ends;
 }
 
 DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {

@@ -31,8 +31,10 @@ using loomora::placement::MeshRun;
 using loomora::placement::PlacedNail;
 using loomora::placement::Point;
 using loomora::placement::PointUm;
+using loomora::placement::ShapeLoop;
 using loomora::placement::adaptive_grid;
 using loomora::placement::kKindInterior;
+using loomora::placement::loop_samples;
 using loomora::placement::point_in_polygon;
 using loomora::placement::target_size_um;
 
@@ -568,4 +570,90 @@ TEST_CASE("a mesh node 0.3 spacing inside a slanted outline side is on the outli
     // A zero tolerance, as a support without a raster had before, leaves the first node interior.
     CHECK(loomora::placement::layout_kind(geometry, 0.0, -25000, -15000) ==
           loomora::placement::kKindInterior);
+}
+
+namespace {
+
+// The pi of the tests, as the other placement tests write it.
+const double kPi = 3.14159265358979323846;
+
+// The vertices of a half circle of radius_um micrometres centred on the origin, from (radius, 0)
+// through the upper half plane to (-radius, 0), one vertex every degree. As an open chain it has
+// no side from its last vertex to its first one.
+ShapeLoop half_circle_chain(double radius_um) {
+    std::vector<PointUm> points;
+    for (int degree = 0; degree <= 180; ++degree) {
+        const double angle = kPi * static_cast<double>(degree) / 180.0;
+        const std::int64_t x = static_cast<std::int64_t>(std::lround(radius_um * std::cos(angle)));
+        const std::int64_t y = static_cast<std::int64_t>(std::lround(radius_um * std::sin(angle)));
+        points.push_back(PointUm{x, y});
+    }
+    return ShapeLoop{points, false};
+}
+
+// The distance in micrometres between two positions.
+double distance_um(const PointUm &a, const PointUm &b) {
+    const double dx = static_cast<double>(b.x - a.x);
+    const double dy = static_cast<double>(b.y - a.y);
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+} // namespace
+
+TEST_CASE("loop_samples: an open half circle gets round(L / spacing) nodes, none on the chord",
+          "[placement][mesh][contours]") {
+    // The length of the half circle is pi R, about 62832 um: 12.57 spacings of 5000 um, so 13
+    // nodes.
+    const std::vector<PointUm> nodes = loop_samples(half_circle_chain(20000.0), 5000);
+    REQUIRE(nodes.size() == 13u);
+    for (std::size_t k = 0; k < nodes.size(); ++k) {
+        INFO("node " << k << " at " << nodes[k].x << ", " << nodes[k].y);
+        const double x = static_cast<double>(nodes[k].x);
+        const double y = static_cast<double>(nodes[k].y);
+        // Node k sits at arc length (k + 0.5) L / n, the angle (k + 0.5) pi / n on the circle.
+        CHECK(y > 0.0);
+        CHECK(std::sqrt(x * x + y * y) == Approx(20000.0).margin(2.0));
+        CHECK(std::atan2(y, x) == Approx((static_cast<double>(k) + 0.5) * kPi / 13.0).margin(1e-3));
+    }
+    // The nodes are equally spaced along the arc, so their chords are equal.
+    const double first_chord = distance_um(nodes[0], nodes[1]);
+    for (std::size_t k = 1; k + 1 < nodes.size(); ++k)
+        CHECK(distance_um(nodes[k], nodes[k + 1]) == Approx(first_chord).epsilon(0.001));
+}
+
+TEST_CASE("loop_samples: a closed square gets its nodes every spacing from its first vertex",
+          "[placement][mesh][contours]") {
+    // A square of 4 mm sides, walked from its first vertex (0, 0) mm, with a node every mm.
+    std::vector<PointUm> corners;
+    corners.push_back(PointUm{0, 0});
+    corners.push_back(PointUm{4000, 0});
+    corners.push_back(PointUm{4000, 4000});
+    corners.push_back(PointUm{0, 4000});
+    const std::vector<PointUm> nodes = loop_samples(ShapeLoop{corners, true}, 1000);
+    const PointUm expected[16] = {{0, 0},       {1000, 0},    {2000, 0},    {3000, 0},
+                                  {4000, 0},    {4000, 1000}, {4000, 2000}, {4000, 3000},
+                                  {4000, 4000}, {3000, 4000}, {2000, 4000}, {1000, 4000},
+                                  {0, 4000},    {0, 3000},    {0, 2000},    {0, 1000}};
+    REQUIRE(nodes.size() == 16u);
+    for (std::size_t k = 0; k < nodes.size(); ++k) {
+        INFO("node " << k << " at " << nodes[k].x << ", " << nodes[k].y);
+        CHECK(nodes[k].x == expected[k].x);
+        CHECK(nodes[k].y == expected[k].y);
+    }
+}
+
+TEST_CASE("loop_samples: an open chain shorter than a spacing gets one node at its middle",
+          "[placement][mesh][contours]") {
+    // A chain of 1 mm: round(1 / 5) is 0, so the count is raised to 1, and its node sits at half
+    // the length.
+    std::vector<PointUm> chain;
+    chain.push_back(PointUm{0, 0});
+    chain.push_back(PointUm{1000, 0});
+    const std::vector<PointUm> nodes = loop_samples(ShapeLoop{chain, false}, 5000);
+    REQUIRE(nodes.size() == 1u);
+    CHECK(nodes[0].x == 500);
+    CHECK(nodes[0].y == 0);
+    // A chain with one vertex has no length, so it gets no node.
+    const std::vector<PointUm> single(1, PointUm{0, 0});
+    CHECK(loop_samples(ShapeLoop{single, false}, 5000).empty());
 }

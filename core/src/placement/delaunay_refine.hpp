@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "placement/density.hpp"
@@ -44,13 +45,16 @@ struct DelaunayInput {
     // capped at 4 s, so h^2 = min(s^2 / rho, 16 s^2)). Called on the centroid of each triangle that Triangle
     // examines. Must return a finite value of at least s^2 on the initial points (checked).
     std::function<double(double x_um, double y_um)> target_squared_um2;
-    // Contour mode (ADR 0036): when contour_domain is set, the nails lie in the solid shape. shape_loops are the closed
-    // outlines of the shape, in micrometres, in the frame of this input (the outer contours and the holes, in any order),
-    // and shape_inside tells whether a point lies in the shape (required then). The sides of the loops that lie in the
-    // layout and keep their distance from the layout and from each other are constraint segments of the triangulation;
-    // the others are not constraints, and the nails stay in the shape all the same (delaunay_refine.cpp).
+    // Contour mode (ADR 0036): when contour_domain is set, the nails lie in the solid shape.
+    // shape_loops are the outlines of the shape, in micrometres, in the frame of this input (the
+    // outer contours and the holes, in any order), each one closed or an open chain. shape_inside
+    // tells whether a point lies in the shape (required then). The sides of the loops that lie in
+    // the layout and keep their distance from the layout and from each other are constraint
+    // segments of the triangulation. An open chain has no side from its last point back to its
+    // first. The other sides are not constraints, and the nails stay in the shape all the same
+    // (delaunay_refine.cpp).
     bool contour_domain = false;
-    std::vector<std::vector<PointUm> > shape_loops;
+    std::vector<ShapeLoop> shape_loops;
     std::function<bool(const PointUm &)> shape_inside;
     // Outline member (interior fill): false drops the vertices on the outer ring from the nails,
     // within 1 micrometre. They still constrain the triangulation, so the interior keeps its
@@ -88,6 +92,12 @@ bool delaunay_validate(const DelaunayInput &in, std::string *field, std::string 
 // prng (the seed of the run, FR-013). Only out of memory ends the process, through Triangle's exit()
 // (decision D5, documented in ADR 0032).
 DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng);
+
+// The constraint sides that the contour mode of delaunay_refine takes from in: the sides of its
+// shape loops that keep their distance, in the order of the loops and of their sides, each as its
+// two ends. A closed loop has a side from its last vertex back to its first one, and an open chain
+// has none. Used by the tests only. in must pass delaunay_check.
+std::vector<std::pair<PointUm, PointUm> > contour_constraint_sides(const DelaunayInput &in);
 
 } // namespace placement
 } // namespace loomora

@@ -993,7 +993,7 @@ bool place_triangulation(const Image &image, const TriangulationParams &params,
         input.outline.assign(corners, corners + 4);
         input.contour_domain = true;
         for (std::size_t c = 0; c < cycles.size(); ++c)
-            input.shape_loops.push_back(loop_um(cycles[c], spacing));
+            input.shape_loops.push_back(ShapeLoop{loop_um(cycles[c], spacing), true});
         const Image *whole = &image;
         input.shape_inside = [whole](const PointUm &p) -> bool {
             return inside_image(*whole, static_cast<double>(p.x), static_cast<double>(p.y));
