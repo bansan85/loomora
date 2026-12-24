@@ -137,16 +137,15 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu. OK stores the changes and shows the list again. Back does the same. For a new image with an anchored choice, Back stores the image as OK does. For an existing image, Back stores nothing. The editor has no title and no mode.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu. There is no OK: each change is stored when its control commits it (Enter, lost focus, a toggle, a selection, the release of a slider), and a refused value is not stored, with its reason shown. Back shows the list again. A new image with no anchored choice keeps the editor open until a choice is made. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; OK is disabled while it is empty or longer than 256 UTF-8 bytes) |
+| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image, stored on Enter or when the box loses focus. A name that is empty or longer than 256 UTF-8 bytes is refused, with the reason in `images.edit-problem-text`) |
 | TextBlock (the new image) | `images.edit-image-text` | Text | `New image: <file name>` once a replacement is chosen; collapsed while the image stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
 | ComboBox (type) | `images.edit-type-combo` | ComboBox | Image type (its items are named Solid shapes and Photograph; each shows its icon, a drawing of the type) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (collapsed when there is none) |
-| Button "OK" | `images.edit-save-button` | Button | OK |
 
 The editor has no Cancel button. Its title (`shell.page-title-button`) returns to the list.
 

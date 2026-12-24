@@ -225,7 +225,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
     private async void ImportImage_Click(object sender, RoutedEventArgs e) => await AddImageAsync();
 
     // The + button: picks an image and adds it. The editor of the new image opens on Anchored nails, with no fill chosen. The
-    // first-run flow continues once that editor is done (EditSave_Click).
+    // first-run flow continues once that editor is closed (CloseEditorToList).
     private async Task AddImageAsync()
     {
         if (Blocked() != null)
@@ -246,7 +246,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         if (added is not uint id)
             return;
         _resetNotice = null;
-        if (ShowEditorOf(id, StartTab(newImage: true), newImage: true))
+        if (ShowEditorOf(id, StartTab(newImage: true), newImage: true, choiceMade: false))
             _firstRunCount = countBefore;
         else if (ShellWindow.Current is { } shell)
             shell.ContinueFirstRun(FirstRunObject.Image, countBefore);

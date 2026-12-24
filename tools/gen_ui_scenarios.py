@@ -1975,18 +1975,18 @@ NAILS_SCENARIOS = (
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
             "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
-            "FR-010: the editor opens with images.anchored-fill-combo enabled and no fill chosen. Back (images.back-to-the-images-button) "
+            "FR-010: the editor opens with images.anchored-fill-combo enabled and no fill chosen. The title (shell.page-title-button) "
             "is refused, so the editor stays open on Anchored nails",
-            "No anchored nails is chosen and stored by OK, which closes the editor. Remove (images.remove-menu-item) of the row removes the new "
+            "No anchored nails is chosen and stored at once. The title then closes the editor. Remove (images.remove-menu-item) of the row removes the new "
             "image, and the list has no row %d" % NAILS_IMPORTED_IMAGE,
             "expect_file same-bytes: the import, the choice and the removal save nothing to the project file",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + import_image_steps() + [
-            {"invoke": "images.back-to-the-images-button"},
+            {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.anchored-fill-combo"},
             {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
-            {"invoke": "images.edit-save-button", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.remove-menu-item"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
@@ -2115,8 +2115,8 @@ NAILS_SCENARIOS = (
     ),    (
         "images-plus-choice-saved-later",
         "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
-        "without a save, and the import shows no notice. Its choice made, Back saves the image in memory with that choice, as OK "
-        "does, and the image is listed. The file on disk keeps its bytes, and the choice shows when the image is edited again.",
+        "without a save, and the import shows no notice. Its choice made is stored at once, and Back then lists the image. "
+        "The file on disk keeps its bytes, and the choice shows when the image is edited again.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "

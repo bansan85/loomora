@@ -1,7 +1,7 @@
 // The Anchored nails sub-tab of the image editor (spec 014 FR-013 to FR-016): the fill of the anchored rules of the image, its
 // options, the nail diameter, the minimum distance and the maximum number of nails. "No anchored nails" removes the rules.
 // The Fill list follows the image type, and the Strings that use the image on fixed nails (FR-014, FR-014a). Nothing is
-// placed on this tab: the String runs place the nails. The rules are stored on leaving the editor (SaveAnchoredAsync).
+// placed on this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -276,6 +276,20 @@ public sealed partial class ImagesPage
         return fill == null || fill == NoAnchoredFill || NumbersFilled() ? null : NumbersNeeded;
     }
 
+    // Stores the anchored rules when a fill is chosen and its numbers are filled. Until a choice is made (a new image), nothing is
+    // stored. True when nothing needs storing, or the rules are stored.
+    private async Task<bool> StoreAnchoredAsync(EditedImage edited)
+    {
+        if (CurrentFill() == null)
+            return true;
+        if (AnchoredProblem() != null)
+            return false;
+        bool stored = await SaveAnchoredAsync(edited.Facts.Id, "Edit of \"" + edited.Facts.Name + "\"");
+        if (stored)
+            _choiceMade = true;
+        return stored;
+    }
+
     // Stores the anchored rules of the controls: none for "No anchored nails". True when stored.
     private async Task<bool> SaveAnchoredAsync(uint id, string operation)
     {
@@ -292,26 +306,26 @@ public sealed partial class ImagesPage
     // ---- events ----
 
     // A fill is picked: its rules take the defaults of the fill, and a new seed. "No anchored nails" removes the rules.
-    private void AnchoredFill_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void AnchoredFill_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_quiet || _edited == null || CurrentFill() is not { } fill)
             return;
-        _dirty = true;
         _rules = fill == NoAnchoredFill ? null : DefaultRules(fill);
         ShowAnchored();
         ApplyEditorState();
+        await CommitAsync(StoreAnchoredAsync);
     }
 
-    private void Anchored_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => AnchoredChanged();
+    private async void Anchored_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => await AnchoredChangedAsync();
 
-    private void Anchored_SelectionChanged(object sender, SelectionChangedEventArgs e) => AnchoredChanged();
+    private async void Anchored_SelectionChanged(object sender, SelectionChangedEventArgs e) => await AnchoredChangedAsync();
 
-    // An option or a number changed: the rules are read from the controls when the editor is left.
-    private void AnchoredChanged()
+    // An option or a number changed: the rules are stored when they are valid.
+    private async Task AnchoredChangedAsync()
     {
         if (_quiet || _edited == null)
             return;
-        _dirty = true;
         ApplyEditorState();
+        await CommitAsync(StoreAnchoredAsync);
     }
 }

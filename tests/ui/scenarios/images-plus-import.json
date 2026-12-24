@@ -6,7 +6,7 @@
     "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
     "the new image takes the id 3",
     "FR-010: the editor opens with images.anchored-fill-combo enabled and no fill chosen. The page title (shell.page-title-button) is refused, so the editor stays open on Anchored nails",
-    "No anchored nails is chosen and stored by OK, which closes the editor. Remove (images.remove-menu-item) of the row removes the new image, and the list has no row 3",
+    "No anchored nails is chosen and stored at once. The title (Back) then closes the editor. Remove (images.remove-menu-item) of the row removes the new image, and the list has no row 3",
     "expect_file same-bytes: the import, the choice and the removal save nothing to the project file"
   ],
   "files": [
@@ -24,7 +24,7 @@
     {"invoke": "shell.page-title-button"},
     {"expect_enabled": "images.anchored-fill-combo"},
     {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
-    {"invoke": "images.edit-save-button", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button", "timeout_ms": 10000},
     {"invoke": "images.image3-actions-button", "timeout_ms": 10000},
     {"invoke": "images.remove-menu-item"},
     {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
