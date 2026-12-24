@@ -66,19 +66,18 @@ public sealed partial class ImagesPage
         _ => fill,
     };
 
-    // The Fill list: "No anchored nails" first, then Edge, Density, Motif and Grid following the contours. A fill that the image
-    // type forbids is disabled with its reason. A fill that Strings with fixed nails block is disabled with the names of those
-    // Strings. "No anchored nails" stays available.
+    // The Fill list: "No anchored nails" first, then the fills the image type allows, among Edge, Density, Motif and Grid following
+    // the contours. A fill that Strings with fixed nails block is disabled with the names of those Strings. "No anchored nails"
+    // stays available.
     internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills,
                                                                   IReadOnlyList<string> blockedBy)
     {
         var choices = new List<AnchoredChoice> { new AnchoredChoice(NoAnchoredFill, AnchoredLabel(NoAnchoredFill), true) };
         foreach (string fill in AnchoredOrder)
         {
-            FillAvailability availability = fills.First(entry => entry.Fill == fill);
-            string? reason = !availability.Allowed ? availability.Reason
-                : blockedBy.Count > 0 ? BlockedReason(blockedBy)
-                : null;
+            if (!fills.First(entry => entry.Fill == fill).Allowed)
+                continue;
+            string? reason = blockedBy.Count > 0 ? BlockedReason(blockedBy) : null;
             string text = reason == null ? AnchoredLabel(fill) : AnchoredLabel(fill) + " (" + reason.TrimEnd('.') + ")";
             choices.Add(new AnchoredChoice(fill, text, reason == null));
         }

@@ -1,5 +1,5 @@
 // The checks of the Images page that need no UI: the sub-tabs of the editor and the tab it opens on, the anchored
-// fill list with its disabled fills (the fill checks read the core), the range of the maximum number of nails, the reset of the
+// fill list (the fill checks read the core), the range of the maximum number of nails, the reset of the
 // customisation, the threshold of
 // the image, and the notice of a fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added
 // to the list as a sentence.
@@ -69,54 +69,53 @@ internal static class ImagesPageSelfTest
                "the anchored fills must show the names Edge, Density, Motif and Grid following the contours");
     }
 
-    // A disabled fill shows its reason in parentheses after its name, without the full stop. An allowed fill shows its name alone.
+    // An allowed fill shows its name alone. A fill blocked by fixed nails stays listed, disabled, with the reason in parentheses.
     private static void CheckChoiceText(List<string> failures)
     {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(new[]
+        IReadOnlyList<FillAvailability> allowed = new[]
         {
-            new FillAvailability("edge", false, "needs solid shapes.", true),
+            new FillAvailability("edge", true, string.Empty, true),
             new FillAvailability("density", true, string.Empty, true),
             new FillAvailability("motif", true, string.Empty, true),
             new FillAvailability("mesh", true, string.Empty, true),
-        }, Array.Empty<string>());
-        Expect(failures, Choice(choices, "edge") is { Allowed: false, Text: "Edge (needs solid shapes)" },
-               "a disabled fill must show its reason in parentheses after its name");
+        };
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(allowed, Array.Empty<string>());
         Expect(failures, Choice(choices, "density") is { Allowed: true, Text: "Density" }, "an allowed fill must show its name alone");
+        IReadOnlyList<AnchoredChoice> blocked = ImagesPage.AnchoredChoices(allowed, new[] { "Support A" });
+        Expect(failures, Choice(blocked, "edge") is { Allowed: false, Text: "Edge (blocked by the fixed nails of \"Support A\")" },
+               "a fill blocked by fixed nails must show its reason in parentheses after its name");
     }
 
-    // A photograph allows Edge and Density. Motif and Grid following the contours are disabled, each with its reason.
+    // A photograph allows Edge and Density: the list has no Motif or Grid following the contours entry, and no disabled entry.
     private static void CheckPhotographFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("photograph"), Array.Empty<string>());
         Expect(failures, Choice(choices, "edge") is { Allowed: true }, "a photograph must allow Edge");
         Expect(failures, Choice(choices, "density") is { Allowed: true }, "a photograph must allow Density");
-        AnchoredChoice? motif = Choice(choices, "motif");
-        Expect(failures, motif is { Allowed: false } && motif.Text.StartsWith("Motif (", StringComparison.Ordinal) && motif.Text.EndsWith(')')
-                         && motif.Text.Length > "Motif ()".Length,
-               "Motif must be disabled for a photograph, with its reason");
-        AnchoredChoice? mesh = Choice(choices, "mesh");
-        Expect(failures, mesh is { Allowed: false } && mesh.Text.StartsWith("Grid following the contours (", StringComparison.Ordinal)
-                         && mesh.Text.EndsWith(')') && mesh.Text.Length > "Grid following the contours ()".Length,
-               "Grid following the contours must be disabled for a photograph, with its reason");
+        Expect(failures, Choice(choices, "motif") is null, "a photograph must not list Motif");
+        Expect(failures, Choice(choices, "mesh") is null, "a photograph must not list Grid following the contours");
+        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list must have no disabled entry for a photograph");
         Expect(failures, Choice(choices, ImagesPage.NoAnchoredFill) is { Allowed: true },
                "No anchored nails must stay available for a photograph");
     }
 
-    // Solid shapes allow all four anchored fills.
+    // Solid shapes allow Edge, Motif and Grid following the contours, not Density: the list has no Density entry and no disabled entry.
     private static void CheckSolidShapesFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"), Array.Empty<string>());
-        Expect(failures, choices.Skip(1).All(choice => choice.Allowed),
-               "solid shapes must allow Edge, Density, Motif and Grid following the contours");
+        Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(
+                   new[] { ImagesPage.NoAnchoredFill, JobsEntry.PlacementEdge, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh }),
+               "solid shapes must list No anchored nails, Edge, Motif and Grid following the contours, and no Density");
+        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list of solid shapes must have no disabled entry");
     }
 
-    // While Strings use the image on a support with fixed nails, the four fills are disabled and their reason names those
-    // Strings. No anchored nails stays available (spec FR-014a).
+    // While Strings use the image on a support with fixed nails, the fills of the image type are disabled and their reason names
+    // those Strings. No anchored nails stays available (spec FR-014a).
     private static void CheckBlockedFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"),
                                                                            new[] { "Square String", "Round String" });
-        Expect(failures, choices.Count == 5 && choices[0].Allowed, "No anchored nails must stay available while Strings block the fills");
+        Expect(failures, choices.Count == 4 && choices[0].Allowed, "No anchored nails must stay available while Strings block the fills");
         Expect(failures, choices.Skip(1).All(choice => !choice.Allowed),
                "every anchored fill must be disabled while a String uses fixed nails with this image");
         Expect(failures, choices.Skip(1).All(choice => choice.Text.Contains("Square String", StringComparison.Ordinal)
