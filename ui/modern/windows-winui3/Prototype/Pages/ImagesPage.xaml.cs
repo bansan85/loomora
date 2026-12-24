@@ -244,7 +244,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         if (added is not uint id)
             return;
         _resetNotice = null;
-        ShowEditorOf(id, StartTab(), newImage: true, choiceMade: false);
+        ShowEditorOf(id, StartTab(), newImage: true);
     }
 
     // The handle of the shell window, which owns the file picker.

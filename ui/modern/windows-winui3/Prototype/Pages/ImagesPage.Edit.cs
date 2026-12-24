@@ -72,9 +72,6 @@ public sealed partial class ImagesPage
     // True while the editor shows an image added by "+" (ShowEditorOf with newImage). It sets the title to Import image.
     private bool _editingNew;
 
-    // True once the anchored choice of the image shown is made. A new image has none until a fill or No anchored nails is stored.
-    private bool _choiceMade;
-
     // Why a name cannot be kept for an image; null when it can. The name is compared trimmed.
     private static string? NameProblem(string text)
     {
@@ -138,19 +135,11 @@ public sealed partial class ImagesPage
         }
     }
 
-    // The reason the editor of a new image cannot be left: its anchored choice is still unset. Null when the choice is made.
-    internal static string? ChoiceRefusal(bool choiceUnset) => choiceUnset
-        ? "Choose a fill of anchored nails, or No anchored nails, first."
-        : null;
-
     // The editor opens on Source, for a new image as for an image of the list.
     internal static Tab StartTab() => Tab.Source;
 
     // The fill the Fill list shows first: the stored one, else No anchored nails (a new image, or an image with no rules).
     internal static string OpeningFill(string? storedFill) => storedFill ?? NoAnchoredFill;
-
-    // True while the editor shows an image whose anchored choice is not made yet (a new image, after "+").
-    private bool ChoiceUnset => _edited != null && CurrentFill() == null;
 
     private static Visibility VisibleIf(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
@@ -162,13 +151,12 @@ public sealed partial class ImagesPage
         if (Blocked() != null)
             return;
         _resetNotice = null;
-        ShowEditorOf(image.Id, StartTab(), newImage: false, choiceMade: true);
+        ShowEditorOf(image.Id, StartTab(), newImage: false);
     }
 
-    // Fills the editor with the image `id` as the project holds it now, and shows the `tab`. `choiceMade` tells whether the
-    // anchored choice of the image is made. False, with the reason shown, when the image or the compute parameters of the
-    // project cannot be read: the editor is then unchanged.
-    private bool ShowEditorOf(uint id, Tab tab, bool newImage, bool choiceMade)
+    // Fills the editor with the image `id` as the project holds it now, and shows the `tab`. False, with the reason shown, when
+    // the image or the compute parameters of the project cannot be read: the editor is then unchanged.
+    private bool ShowEditorOf(uint id, Tab tab, bool newImage)
     {
         if (!ReadImageFacts().TryGetValue(id, out ImageFacts? facts))
         {
@@ -190,7 +178,6 @@ public sealed partial class ImagesPage
         _choosing = false;
         _tab = tab;
         _editingNew = newImage;
-        _choiceMade = choiceMade;
         _rules = JobsEntry.AnchoredRulesOf(Session, id);
         _geometry = JobsEntry.ImageGeometryOf(Session, id);
         _adjustments = JobsEntry.ImageAdjustmentsOf(Session, id);
@@ -199,7 +186,7 @@ public sealed partial class ImagesPage
             EditNameBox.Text = facts.Name;
             EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
         });
-        ShowAnchoredChoices(id, TypeToken(current.Type), OpeningFill(choiceMade ? _rules?.Fill.Placement : null));
+        ShowAnchoredChoices(id, TypeToken(current.Type), OpeningFill(_rules?.Fill.Placement));
         ShowCustomisation();
         ShowAnchored();
         ListScroll.Visibility = Visibility.Collapsed;
@@ -216,7 +203,7 @@ public sealed partial class ImagesPage
     {
         if (_resetNotice != null)
             _tab = Tab.Anchored;
-        if (!ShowEditorOf(id, _tab, _editingNew, _choiceMade))
+        if (!ShowEditorOf(id, _tab, _editingNew))
             ShowList();
     }
 
@@ -228,7 +215,6 @@ public sealed partial class ImagesPage
         _replacedFile = null;
         _resetNotice = null;
         _editingNew = false;
-        _choiceMade = false;
         _previewSource = null;
         EditorScroll.Visibility = Visibility.Collapsed;
         ListScroll.Visibility = Visibility.Visible;
@@ -243,15 +229,13 @@ public sealed partial class ImagesPage
             ShowList();
     }
 
-    // The title returns to the list (ISubWindowTab). The stores that wait are done first. A new image with no anchored choice
-    // keeps the editor open: its reason is shown.
+    // The title returns to the list (ISubWindowTab). The stores that wait are done first.
     public async Task ReturnToMainAsync()
     {
         if (_working)
             return;
         await FlushStoresAsync();
-        if (ChoiceRefusal(ChoiceUnset) == null)
-            ShowList();
+        ShowList();
     }
 
     // The sub-window of the page header: the editor of a new image is Import image, the editor of an image of the list is Edit.
@@ -264,7 +248,7 @@ public sealed partial class ImagesPage
     {
         string? reason = Blocked();
         string? nameProblem = NameProblem(EditNameBox.Text);
-        string? choiceProblem = ChoiceRefusal(ChoiceUnset) ?? AnchoredProblem();
+        string? choiceProblem = AnchoredProblem();
         SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? choiceProblem ?? string.Empty);
         SetTextOrCollapse(EditNoticeText, _resetNotice ?? string.Empty);
         SetTextOrCollapse(EditImageText, _replacedFile == null ? string.Empty : "New image: " + _replacedFile);
@@ -538,7 +522,7 @@ public sealed partial class ImagesPage
         await FlushStoresAsync();
         if (_edited is not { } edited)
             return true;
-        string? refusal = ChoiceRefusal(ChoiceUnset) ?? NameProblem(EditNameBox.Text) ?? AnchoredProblem();
+        string? refusal = NameProblem(EditNameBox.Text) ?? AnchoredProblem();
         if (refusal != null)
         {
             Notice.Error("Edit of \"" + edited.Facts.Name + "\"", refusal, NothingChanged,

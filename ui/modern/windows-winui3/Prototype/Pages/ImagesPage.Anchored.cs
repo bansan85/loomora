@@ -284,10 +284,7 @@ public sealed partial class ImagesPage
             return true;
         if (AnchoredProblem() != null)
             return false;
-        bool stored = await SaveAnchoredAsync(edited.Facts.Id, "Edit of \"" + edited.Facts.Name + "\"");
-        if (stored)
-            _choiceMade = true;
-        return stored;
+        return await SaveAnchoredAsync(edited.Facts.Id, "Edit of \"" + edited.Facts.Name + "\"");
     }
 
     // Stores the anchored rules of the controls: none for "No anchored nails". True when stored.
