@@ -39,7 +39,8 @@ internal static class SupportsPageSelfTest
         CheckSubTabs(failures);
         CheckFixedFills(failures);
         CheckFillLabels(failures);
-        CheckOutlineBox(failures);
+        CheckInteriorOptions(failures);
+        CheckPlacementLabels(failures);
         CheckNailCount(failures);
         CheckFixedBlockReason(failures);
         CheckStoredSetReadOnly(failures);
@@ -85,14 +86,25 @@ internal static class SupportsPageSelfTest
             "the Fill list of Fixed nails must show Outline and Interior (the interior fill)");
     }
 
-    // The check box Combine with outline is checked for a new set, and it is shown for the Interior fill only. A stored set without
-    // the member reads unchecked (FixedNailsSelfTest).
-    private static void CheckOutlineBox(List<string> failures)
+    // The check box Combine with outline and the placement choice are shown for the Interior fill only. A new set is checked and Delaunay.
+    // A stored set without the members reads unchecked and grid (FixedNailsSelfTest).
+    private static void CheckInteriorOptions(List<string> failures)
     {
         Expect(failures, SupportsPage.DefaultOutline,
             "the Combine with outline check box of a new fixed nail set must be checked");
-        Expect(failures, SupportsPage.OutlineBoxShown("interior") && !SupportsPage.OutlineBoxShown("outline"),
-            "the Combine with outline check box must be shown for the Interior fill only");
+        Expect(failures, SupportsPage.DefaultMethod == "delaunay",
+            "the placement of a new fixed nail set must be Delaunay");
+        Expect(failures, SupportsPage.InteriorOptionsShown("interior") && !SupportsPage.InteriorOptionsShown("outline"),
+            "the Combine with outline check box and the placement must be shown for the Interior fill only");
+    }
+
+    // The placement of the Interior fill lists Delaunay, then Grid, and shows them as their names.
+    private static void CheckPlacementLabels(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FixedPlacements.SequenceEqual(new[] { "delaunay", "grid" }),
+            "the placement list of Fixed nails must be Delaunay, then Grid");
+        Expect(failures, SupportsPage.PlacementLabel("delaunay") == "Delaunay" && SupportsPage.PlacementLabel("grid") == "Grid",
+            "the placement of Fixed nails must show Delaunay and Grid");
     }
 
     // The maximum number of nails of a fixed nail set is 5 to 100,000, and 500 by default.

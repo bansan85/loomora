@@ -501,6 +501,11 @@
                                                       SelectionChanged="FixedFillBox_SelectionChanged"
                                                       AutomationProperties.Name="Fill"
                                                       AutomationProperties.AutomationId="supports.fixed-fill-combo" />
+                                            <ComboBox x:Name="FixedPlacementBox" Header="Placement" HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                      SelectionChanged="FixedPlacementBox_SelectionChanged"
+                                                      AutomationProperties.Name="Placement"
+                                                      AutomationProperties.HelpText="Delaunay places the interior nails on a Delaunay triangulation, grid on an adaptive grid. Shown for the Interior fill."
+                                                      AutomationProperties.AutomationId="supports.fixed-placement-combo" />
                                             <CheckBox x:Name="FixedOutlineBox" Content="Combine with outline" Visibility="Collapsed"
                                                       Click="FixedOutlineBox_Click"
                                                       AutomationProperties.Name="Combine with outline"

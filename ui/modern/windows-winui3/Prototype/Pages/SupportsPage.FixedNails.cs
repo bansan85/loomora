@@ -36,6 +36,8 @@ public sealed partial class SupportsPage
     private const string FillOutline = "outline";
     private const string FillInterior = "interior";
     internal static readonly IReadOnlyList<string> FixedFills = new[] { FillOutline, FillInterior };
+    // The interior placements, in the order of the Placement dropdown: Delaunay, then grid.
+    internal static readonly IReadOnlyList<string> FixedPlacements = new[] { LayoutStore.MethodDelaunay, LayoutStore.MethodGrid };
 
     // The range of the maximum number of nails of a fixed nail set, and its value for a new set.
     internal const int NailCountMin = 5;
@@ -122,6 +124,11 @@ public sealed partial class SupportsPage
         {
             string label = FillLabel(fill);
             FixedFillBox.Items.Add(EntryOf(fill, label, RowOf(FillIcon(IconIndexOf(fill)), label), "supports.fixed-fill-" + fill, null));
+        }
+        foreach (string method in FixedPlacements)
+        {
+            string label = PlacementLabel(method);
+            FixedPlacementBox.Items.Add(EntryOf(method, label, new TextBlock { Text = label }, "supports.fixed-placement-" + method, null));
         }
         FixedCountBox.Minimum = NailCountMin;
         FixedCountBox.Maximum = NailCountMax;
@@ -296,6 +303,7 @@ public sealed partial class SupportsPage
         FixedOffsetXBox.Value = 0;
         FixedOffsetYBox.Value = 0;
         SelectEntry(FixedFillBox, _fill);
+        SelectEntry(FixedPlacementBox, _method);
         FixedGridSpacingBox.Value = DefaultGridSpacingMm;
         FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
         FixedCountBox.Value = NailCountDefault;
@@ -320,6 +328,7 @@ public sealed partial class SupportsPage
         FixedOffsetXBox.Value = stored.OffsetXmm;
         FixedOffsetYBox.Value = stored.OffsetYmm;
         SelectEntry(FixedFillBox, _fill);
+        SelectEntry(FixedPlacementBox, _method);
         FixedGridSpacingBox.Value = DefaultGridSpacingMm;
         FixedGridSpacingBox.Visibility = Show(false);
         FixedCountBox.Value = maxNails > 0 ? maxNails : NailCountDefault;
@@ -351,13 +360,15 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedOffsetXBox, editable, offReason);
         SetFieldEnabled(FixedOffsetYBox, editable, offReason);
         SetFieldEnabled(FixedFillBox, editable, offReason);
+        SetFieldEnabled(FixedPlacementBox, editable, offReason);
         SetFieldEnabled(FixedGridSpacingBox, editable, offReason);
         SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
         SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
         SetFieldEnabled(FixedOutlineBox, editable, offReason);
         FixedFillBox.Visibility = Show(!usedSet);
-        FixedOutlineBox.Visibility = Show(!usedSet && OutlineBoxShown(_fill));
+        FixedPlacementBox.Visibility = Show(!usedSet && InteriorOptionsShown(_fill));
+        FixedOutlineBox.Visibility = Show(!usedSet && InteriorOptionsShown(_fill));
         FixedAreaBlock.Visibility = Show(_setOpen);
         FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);
@@ -476,6 +487,15 @@ public sealed partial class SupportsPage
             return;
         _fill = fill;
         FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
+        FixedChanged();
+    }
+
+    // The placement of the Interior fill: Delaunay or grid. A change starts a run of the set shown (FixedChanged).
+    private void FixedPlacementBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fixedLoading || FixedPlacementBox.SelectedItem is not ComboBoxItem { Tag: string method })
+            return;
+        _method = method;
         FixedChanged();
     }
 
@@ -932,8 +952,16 @@ public sealed partial class SupportsPage
         _ => fill,
     };
 
-    // The check box Combine with outline is shown for the Interior fill only: the outline is combined with the interior fill.
-    internal static bool OutlineBoxShown(string fill) => fill == FillInterior;
+    // The check box Combine with outline and the placement are shown for the Interior fill only: they apply to the interior fill.
+    internal static bool InteriorOptionsShown(string fill) => fill == FillInterior;
+
+    // The name of an interior placement in its dropdown (and its accessible name): Delaunay or Grid.
+    internal static string PlacementLabel(string method) => method switch
+    {
+        LayoutStore.MethodDelaunay => "Delaunay",
+        LayoutStore.MethodGrid => "Grid",
+        _ => method,
+    };
 
     // The icon of a fill in the placement icons (PlacementIcons.Fill): Outline 0, Interior 3.
     internal static int IconIndexOf(string fill) => fill switch
