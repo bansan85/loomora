@@ -71,18 +71,18 @@ internal static class SupportsPageSelfTest
             "the sub-tabs of the support editor must be Shape, then Fixed nails");
     }
 
-    // The Fill dropdown of Fixed nails lists Outline and Grid only, in that order.
+    // The Fill dropdown of Fixed nails lists Outline and Interior only, in that order.
     private static void CheckFixedFills(List<string> failures)
     {
-        Expect(failures, SupportsPage.FixedFills.SequenceEqual(new[] { "outline", "grid" }),
-            "the Fill list of Fixed nails must be Outline and Grid only");
+        Expect(failures, SupportsPage.FixedFills.SequenceEqual(new[] { "outline", "interior" }),
+            "the Fill list of Fixed nails must be Outline and Interior only");
     }
 
-    // The grid fill is shown as Interior, the antonym of Outline. Its value stays grid in the core and in the stored sets.
+    // The interior fill is shown as Interior, the antonym of Outline. Its value is interior in the core and in the stored sets.
     private static void CheckFillLabels(List<string> failures)
     {
-        Expect(failures, SupportsPage.FillLabel("outline") == "Outline" && SupportsPage.FillLabel("grid") == "Interior",
-            "the Fill list of Fixed nails must show Outline and Interior (the grid fill)");
+        Expect(failures, SupportsPage.FillLabel("outline") == "Outline" && SupportsPage.FillLabel("interior") == "Interior",
+            "the Fill list of Fixed nails must show Outline and Interior (the interior fill)");
     }
 
     // The check box Combine with outline is checked for a new set, and it is shown for the Interior fill only. A stored set without
@@ -91,7 +91,7 @@ internal static class SupportsPageSelfTest
     {
         Expect(failures, SupportsPage.DefaultOutline,
             "the Combine with outline check box of a new fixed nail set must be checked");
-        Expect(failures, SupportsPage.OutlineBoxShown("grid") && !SupportsPage.OutlineBoxShown("outline"),
+        Expect(failures, SupportsPage.OutlineBoxShown("interior") && !SupportsPage.OutlineBoxShown("outline"),
             "the Combine with outline check box must be shown for the Interior fill only");
     }
 
@@ -193,11 +193,11 @@ internal static class SupportsPageSelfTest
             "a new clover fixed nail set must start with the default number of petals");
     }
 
-    // The icon of each Fixed nails fill, in the order of PlacementIcons: Outline 0, Grid 3.
+    // The icon of each Fixed nails fill, in the order of PlacementIcons: Outline 0, Interior 3.
     private static void CheckFillIcons(List<string> failures)
     {
         Expect(failures, SupportsPage.IconIndexOf("outline") == 0, "the Outline fill must use icon 0");
-        Expect(failures, SupportsPage.IconIndexOf("grid") == 3, "the Grid fill must use icon 3");
+        Expect(failures, SupportsPage.IconIndexOf("interior") == 3, "the Interior fill must use icon 3");
     }
 
     // The icons of the Fixed nails fills draw nails.

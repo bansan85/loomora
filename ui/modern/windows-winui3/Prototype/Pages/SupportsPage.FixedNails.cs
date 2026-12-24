@@ -1,6 +1,6 @@
 // The Fixed nails sub-tab of the support editor (spec 014, contracts/ui.md section 2, spec FR-004 to FR-008, FR-043): the fixed
 // nail sets of the support, in a dropdown with + and -. A set that a String uses is read only, with a note that names those
-// Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Grid) and its options. The nails are computed
+// Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Interior) and its options. The nails are computed
 // in real time: each change of a value starts a run of the fill (LatestRunner), and a successful run stores the set with its
 // nails. The name is stored on commit. The sets and their storage come from FixedNailsSession, the Strings that block a support
 // come from JobsEntry.NailSourcesOf. This file holds the page side only.
@@ -34,8 +34,8 @@ public sealed partial class SupportsPage
 {
     // The fills of a fixed nail set, by their names in the core: the two fills of the nailing area.
     private const string FillOutline = "outline";
-    private const string FillGrid = "grid";
-    internal static readonly IReadOnlyList<string> FixedFills = new[] { FillOutline, FillGrid };
+    private const string FillInterior = "interior";
+    internal static readonly IReadOnlyList<string> FixedFills = new[] { FillOutline, FillInterior };
 
     // The range of the maximum number of nails of a fixed nail set, and its value for a new set.
     internal const int NailCountMin = 5;
@@ -293,7 +293,7 @@ public sealed partial class SupportsPage
         FixedOffsetYBox.Value = 0;
         SelectEntry(FixedFillBox, _fill);
         FixedGridSpacingBox.Value = DefaultGridSpacingMm;
-        FixedGridSpacingBox.Visibility = Show(_fill == FillGrid);
+        FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
         FixedCountBox.Value = NailCountDefault;
         FixedDiameterBox.Value = DefaultDiameterMm;
         FixedMinDistanceBox.Value = DefaultMinDistanceMm;
@@ -404,11 +404,11 @@ public sealed partial class SupportsPage
         return NumbersFilled() ? null : NumbersNeeded;
     }
 
-    // Whether every number of the new set holds a number. The grid spacing counts only for the Grid fill.
+    // Whether every number of the new set holds a number. The grid spacing counts only for the Interior fill.
     private bool NumbersFilled() =>
         new[] { FixedOffsetXBox.Value, FixedOffsetYBox.Value, FixedCountBox.Value, FixedDiameterBox.Value, FixedMinDistanceBox.Value }
             .All(value => !double.IsNaN(value))
-        && (_fill != FillGrid || !double.IsNaN(FixedGridSpacingBox.Value));
+        && (_fill != FillInterior || !double.IsNaN(FixedGridSpacingBox.Value));
 
     // A change of a value of the set shown: the refusal goes, the stage and the controls follow, and the nails are computed again.
     // The report of the last run stays until the next run replaces it.
@@ -469,7 +469,7 @@ public sealed partial class SupportsPage
         if (_fixedLoading || FixedFillBox.SelectedItem is not ComboBoxItem { Tag: string fill })
             return;
         _fill = fill;
-        FixedGridSpacingBox.Visibility = Show(_fill == FillGrid);
+        FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
         FixedChanged();
     }
 
@@ -918,22 +918,22 @@ public sealed partial class SupportsPage
         return null;
     }
 
-    // The name of a fill in the Fill dropdown (its accessible name too). The grid fill is shown as Interior, the antonym of Outline.
+    // The name of a fill in the Fill dropdown (its accessible name too). The interior fill is shown as Interior, the antonym of Outline.
     internal static string FillLabel(string fill) => fill switch
     {
         FillOutline => "Outline",
-        FillGrid => "Interior",
+        FillInterior => "Interior",
         _ => fill,
     };
 
-    // The check box Combine with outline is shown for the Interior fill only: the outline is combined with the grid.
-    internal static bool OutlineBoxShown(string fill) => fill == FillGrid;
+    // The check box Combine with outline is shown for the Interior fill only: the outline is combined with the interior fill.
+    internal static bool OutlineBoxShown(string fill) => fill == FillInterior;
 
-    // The icon of a fill in the placement icons (PlacementIcons.Fill): Outline 0, Grid 3.
+    // The icon of a fill in the placement icons (PlacementIcons.Fill): Outline 0, Interior 3.
     internal static int IconIndexOf(string fill) => fill switch
     {
         FillOutline => 0,
-        FillGrid => 3,
+        FillInterior => 3,
         _ => throw new ArgumentOutOfRangeException(nameof(fill), fill, "There is no icon for this fill."),
     };
 

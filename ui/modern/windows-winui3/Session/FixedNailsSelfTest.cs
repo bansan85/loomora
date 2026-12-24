@@ -1,4 +1,4 @@
-// The checks of the fixed nail sets that need no project: a run refuses a fill other than Outline and Grid before it reads the
+// The checks of the fixed nail sets that need no project: a run refuses a fill other than Outline and Interior before it reads the
 // project, and the dependents dialog names each kind of item. Called by Settings.SelfTest. Each failing check is added to the
 // list as a sentence.
 using System.Collections.Generic;
@@ -10,7 +10,7 @@ namespace Loomora.WinUI.Session;
 
 internal static class FixedNailsSelfTest
 {
-    private const string FillReason = "Choose a fill: outline or grid.";
+    private const string FillReason = "Choose a fill: outline or interior.";
 
     internal static void Run(List<string> failures)
     {
@@ -49,9 +49,9 @@ internal static class FixedNailsSelfTest
     // adaptive grid without it. The Outline fill runs as before, with no flag (RunMeshOf).
     private static void CheckRunMesh(List<string> failures)
     {
-        Expect(failures, FixedNailsSession.RunMeshOf("grid", true) == ("delaunay_triangulation", true),
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", true) == ("delaunay_triangulation", true),
             "an Interior fixed nail set combined with the outline must run the Delaunay mesh with the outline flag");
-        Expect(failures, FixedNailsSession.RunMeshOf("grid", false) == ("adaptive_grid", false),
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", false) == ("adaptive_grid", false),
             "an Interior fixed nail set alone must run the adaptive grid with no outline flag");
         Expect(failures, FixedNailsSession.RunMeshOf("outline", true) == ("adaptive_grid", false)
             && FixedNailsSession.RunMeshOf("outline", false) == ("adaptive_grid", false),
@@ -62,8 +62,8 @@ internal static class FixedNailsSelfTest
     private static void CheckRunRequest(List<string> failures)
     {
         var layout = new LayoutParams(10, 1.2, Stored: true);
-        JsonObject combined = RequestOf(DraftWithFill("grid", true), layout);
-        JsonObject alone = RequestOf(DraftWithFill("grid", false), layout);
+        JsonObject combined = RequestOf(DraftWithFill("interior", true), layout);
+        JsonObject alone = RequestOf(DraftWithFill("interior", false), layout);
         JsonObject outlined = RequestOf(DraftWithFill("outline", true), layout);
         Expect(failures, combined["outline"]?.GetValue<bool>() == true
             && combined["placement"]?.GetValue<string>() == "mesh"

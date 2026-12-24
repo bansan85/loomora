@@ -1,5 +1,5 @@
 // The session of the fixed nail sets of a support (contracts/ui.md section 5, spec 014). A fixed nail set is a layout: a nailing area
-// with the nails the Outline or Grid fill computed on its support. The session holds no rule: the placement and the storage go
+// with the nails the Outline or Interior fill computed on its support. The session holds no rule: the placement and the storage go
 // through the native calls, and the fill table is the native one (loomora_fill_check).
 using System;
 using System.Collections.Generic;
@@ -27,8 +27,8 @@ internal sealed record SaveResult(bool Succeeded, string Message);
 
 // The values of a fixed nail set as the page shows them. Id is null for a new set. Shape is the shape with its sizes and its details,
 // as the shape panel holds them (a circle and a square have one size, which is the width and the height). Fill is "outline" or
-// "grid" (the UI names). GridSpacingMm is read for the grid only, Count is the number of nails asked for. Outline is the check box
-// Combine with outline: it is stored with the set, and it changes the run of the grid only.
+// "interior" (the names of the core). GridSpacingMm is read for the interior fill only, Count is the number of nails asked for. Outline is the check box
+// Combine with outline: it is stored with the set, and it changes the run of the interior fill only.
 internal sealed record FixedSetDraft(int? Id, int FrameId, string Name, Prototype.ShapeSpec Shape, double OffsetXmm, double OffsetYmm,
                                      string Fill, double GridSpacingMm, int Count, double NailDiameterMm, double MinDistanceMm,
                                      bool Outline);
@@ -62,8 +62,8 @@ internal sealed class FixedNailsSession
     // The core refuses a name another fixed nail set of the project uses. The page shows the text below.
     private const string DuplicateNameText = "The name is already used in the project.";
     private const string DefaultComputedName = "Computed nails";
-    // The refusal of a draft whose fill is not Outline or Grid: the placement of the other fills is the String tab's.
-    private const string NoFillReason = "Choose a fill: outline or grid.";
+    // The refusal of a draft whose fill is not Outline or Interior: the placement of the other fills is the String tab's.
+    private const string NoFillReason = "Choose a fill: outline or interior.";
     // The size of the buffer the native fill check writes its reason to (NUL-terminated, truncated to this size).
     private const int ReasonCapacity = 256;
 
@@ -98,12 +98,12 @@ internal sealed class FixedNailsSession
 
     // ---- changes ----
 
-    // Computes the nails of a fixed nail set with the Outline or Grid fill. The nails are returned and written by SaveFixedSetAsync.
+    // Computes the nails of a fixed nail set with the Outline or Interior fill. The nails are returned and written by SaveFixedSetAsync.
     // A refused run returns Succeeded false with the reason in Report.
     public async Task<FillRunResult> RunFixedFillAsync(FixedSetDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (draft.Fill is not ("outline" or "grid"))
+        if (draft.Fill is not ("outline" or "interior"))
             return Refused(NoFillReason);
         (bool allowed, string reason) = CheckFill("none", draft.Fill);
         if (!allowed)
@@ -217,10 +217,10 @@ internal sealed class FixedNailsSession
 
     // ---- run input ----
 
-    // The mesh method and the outline flag of a run. The Interior fill (grid) combined with the outline runs the Delaunay mesh with the
+    // The mesh method and the outline flag of a run. The Interior fill combined with the outline runs the Delaunay mesh with the
     // flag, and the adaptive grid without it (the core refuses the flag with the adaptive grid). The Outline fill takes neither.
     internal static (string MeshMethod, bool Outline) RunMeshOf(string fill, bool combined) =>
-        fill == "grid" && combined ? ("delaunay_triangulation", true) : ("adaptive_grid", false);
+        fill == "interior" && combined ? ("delaunay_triangulation", true) : ("adaptive_grid", false);
 
     // The parameters of a run for a draft: the fill with its grid spacing and count, the mesh of RunMeshOf, and no image.
     internal static ComputeNailsParams ParametersOf(FixedSetDraft draft)
@@ -230,7 +230,7 @@ internal sealed class FixedNailsSession
         {
             Frame = (uint)draft.FrameId,
             Layout = (uint)(draft.Id ?? 0),
-            Placement = draft.Fill == "grid" ? JobsEntry.PlacementMesh : JobsEntry.PlacementOutline,
+            Placement = draft.Fill == "interior" ? JobsEntry.PlacementMesh : JobsEntry.PlacementOutline,
             MeshMethod = meshMethod,
             Outline = outline,
             Contours = false,
