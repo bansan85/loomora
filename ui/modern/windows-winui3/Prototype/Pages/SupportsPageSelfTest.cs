@@ -2,18 +2,21 @@
 // stage on a wide page, under it on a narrow one), the stage of Shape names the size of the support, and the outline of a support
 // is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
 // (DrawingStyle.SupportThickness). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
-// shapes and the default specs of a nailing area, and the stage orientation are checked here too.
+// shapes and the default specs of a nailing area, and the stage orientation are checked here too. The editor stores its
+// changes in order (SerialWork), a new support starts on the defaults of its tile, and Enter is the key that commits a value.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
+using Windows.System;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -46,6 +49,9 @@ internal static class SupportsPageSelfTest
         CheckFit(failures);
         CheckStarTipAtTop(failures);
         CheckStageOrientation(failures);
+        CheckCommitKey(failures);
+        CheckNewSupportSpecs(failures);
+        CheckSerialStores(failures);
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.
@@ -383,6 +389,56 @@ internal static class SupportsPageSelfTest
             "a circular nailing area must keep its ratio when its handles resize it");
         Expect(failures, SupportsPage.AreaHandlesOf(true, "Rectangle") == NailingAreaHandles.Free,
             "a rectangular nailing area must take its width and its height from its handles on their own");
+    }
+
+    // A value is committed when its field loses focus or Enter is pressed, not on each keystroke: Enter is the commit key.
+    private static void CheckCommitKey(List<string> failures)
+    {
+        Expect(failures, FieldGate.IsCommitKey(VirtualKey.Enter), "Enter must commit the value of a field");
+        Expect(failures, !FieldGate.IsCommitKey(VirtualKey.A) && !FieldGate.IsCommitKey(VirtualKey.Number1),
+            "a typed character must not commit the value of a field: only Enter or the loss of focus does");
+    }
+
+    // A new support starts on the defaults of its picker tile: 200 by 200 mm with the default details, named after its description.
+    private static void CheckNewSupportSpecs(List<string> failures)
+    {
+        foreach (string shape in new[] { "Circle", "Ellipse", "Rectangle", "Square", "Regular polygon", "Heart", "Drop", "Star", "Clover", "Crescent moon" })
+        {
+            ShapeSpec spec = SupportsPage.NewSupportSpec(shape);
+            Expect(failures, spec == new ShapeSpec(shape, 200, 200, new ShapeDetails()),
+                "a new " + shape + " support must start at 200 by 200 mm with the default details");
+            Expect(failures, spec.Description == shape + " 200 mm", "a new " + shape + " support must be named " + shape + " 200 mm");
+        }
+    }
+
+    // The stores of the editor run one after the other: a store starts when the store before it has ended, and each store returns
+    // its own result. The check runs on a worker thread, as the async checks of StringsSelfTest do.
+    private static void CheckSerialStores(List<string> failures) =>
+        Task.Run(() => CheckSerialStoresAsync(failures)).GetAwaiter().GetResult();
+
+    private static async Task CheckSerialStoresAsync(List<string> failures)
+    {
+        var stores = new SerialWork();
+        var release = new TaskCompletionSource<bool>();
+        var order = new List<string>();
+        Task<bool> first = stores.Run(async () =>
+        {
+            order.Add("first starts");
+            await release.Task;
+            order.Add("first ends");
+            return false;
+        });
+        Task<bool> second = stores.Run(() =>
+        {
+            order.Add("second starts");
+            return Task.FromResult(true);
+        });
+        Expect(failures, order.SequenceEqual(new[] { "first starts" }), "a store must start at once when no store is in progress");
+        release.SetResult(true);
+        bool[] results = await Task.WhenAll(first, second);
+        Expect(failures, order.SequenceEqual(new[] { "first starts", "first ends", "second starts" }),
+            "a store must start only when the store before it has ended");
+        Expect(failures, !results[0] && results[1], "each store must return its own result");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

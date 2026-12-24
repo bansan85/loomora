@@ -39,6 +39,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private const double PickerMaxWidth = 768;
     // The padding of the picker content on each side (px), equal to the Padding of its StackPanel in SupportsPage.xaml.
     private const double PickerPadding = 24;
+    // The width and the height (mm) of a new support: the default of its picker tile.
+    private const double NewSupportSizeMm = 200;
     private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
     private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the centre)");
@@ -70,9 +72,12 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private double[]? _polyline;
     private string _loadedSignature = string.Empty;
 
-    // The number of supports before the support being edited was added, while it is new to the editor: closing the editor then
-    // continues the first-run flow (FirstRunFlow). Null for a support that was already in the project.
+    // The number of supports before the support being edited was added from the picker: closing the editor then continues the
+    // first-run flow (FirstRunFlow). Null for a support that was already in the project.
     private int? _firstRunCount;
+
+    // The stores of the editor, one after the other (StoreAsync): a tab switch or a leave waits for a store in progress.
+    private readonly SerialWork _stores = new SerialWork();
 
     // The colour of the support being edited, "#rrggbb" in lower case.
     private string _background = SupportStore.DefaultBackground;
@@ -116,7 +121,10 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
         SupportShape.SpecChanged += Shape_SpecChanged;
+        SupportShape.Committed += Shape_Committed;
         NameBox.TextChanged += NameBox_TextChanged;
+        NameBox.LostFocus += NameBox_LostFocus;
+        NameBox.KeyDown += NameBox_KeyDown;
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
         ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
@@ -311,15 +319,15 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // The + button (Add support) opens the picker of the shape of a new 2D support.
     private void AddSupport_Click(object sender, RoutedEventArgs e) => ShowPicker();
 
-    // A tile of the picker: an editor of a new support on its shape.
-    private void ShapeTile_Click(object sender, RoutedEventArgs e)
+    // A tile of the picker adds a support on its shape at once, then opens its editor (AddSupportAsync).
+    private async void ShapeTile_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { CommandParameter: string shape })
-            OpenNewEditor(shape);
+            await AddSupportAsync(shape);
     }
 
     // Shows the list. The first support of a new project then opens the section of the first-run flow (FirstRunFlow), after OK on
-    // Fixed nails and after Back alike.
+    // Fixed nails and after a click on the page title alike.
     private void CloseEditorToList()
     {
         int? firstRun = _firstRunCount;
@@ -370,18 +378,36 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         ShowEditorContent(support.Zones);
     }
 
-    // Fills the editor with a new support on the shape of its picker tile: 200 mm, no zone, named after the shape. The shape
-    // box is hidden, because the tile chose the shape.
-    private void OpenNewEditor(string shape)
+    // The default parameters of a new support on the shape of its picker tile: 200 by 200 mm and the default details.
+    internal static ShapeSpec NewSupportSpec(string shape) => new ShapeSpec(shape, NewSupportSizeMm, NewSupportSizeMm, new ShapeDetails());
+
+    // Adds a support on the shape of its picker tile, with the default parameters, named after its description and with no zone. The
+    // editor of the added support then opens. A refused add keeps the picker, and the reason is shown.
+    private async Task AddSupportAsync(string shape)
     {
+        int countBefore = _supports.Count;
+        FillNewSupport(shape);
+        uint? id = await SaveChangesAsync();
+        if (id == null)
+            return;
+        Reload();
+        _firstRunCount = countBefore;
+        ReopenEditor(id.Value);
+    }
+
+    // Fills the fields with a new support on the shape of its tile, before it is added (AddSupportAsync). The shape box is hidden,
+    // because the tile chose the shape. The editor shows the support once it is added.
+    private void FillNewSupport(string shape)
+    {
+        ShapeSpec spec = NewSupportSpec(shape);
         _editing = null;
         SupportShape.ShowShape = false;
         _polyline = null;
-        SupportShape.SetSpec(new ShapeSpec(shape, 200, 200, new ShapeDetails()));
+        SupportShape.SetSpec(spec);
         _nameFollowsShape = true;
-        SetName(SupportShape.Spec.Description);
+        SetName(spec.Description);
         _background = SupportStore.DefaultBackground;
-        ShowEditorContent(Array.Empty<ZoneItem>());
+        _zones.Clear();
     }
 
     // The rest of the editor, once its support is loaded.
@@ -488,15 +514,20 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         return SupportStore.FrameParams(string.Empty, _background, SupportShape.Spec, _polyline, _zones);
     }
 
-    // Next saves the support and opens Fixed nails, as a click on that sub-tab does (OpenFixedNailsAsync).
-    private async void Next_Click(object sender, RoutedEventArgs e) => await OpenFixedNailsAsync();
+    // A value of the shape panel is committed (a number field loses focus or Enter is pressed, a shape is chosen): it is stored.
+    private async void Shape_Committed(object? sender, EventArgs e) => await StoreAsync("Saving the support");
 
-    // Finish saves the support as Next does, then closes the editor: the support is kept with no fixed nail set (no layout).
-    private async void Finish_Click(object sender, RoutedEventArgs e)
+    // The name is stored when its box loses focus or Enter is pressed. A keystroke only redraws the preview (NameBox_TextChanged).
+    private async void NameBox_LostFocus(object sender, RoutedEventArgs e) => await StoreAsync("Saving the support");
+
+    private async void NameBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (await SaveShapeAsync("Saving the support"))
-            CloseEditorToList();
+        if (FieldGate.IsCommitKey(e.Key))
+            await StoreAsync("Saving the support");
     }
+
+    // Stores the changes of the open support, in the order they were made (SerialWork). True when they are stored, or when there are none.
+    private Task<bool> StoreAsync(string operation) => _stores.Run(() => StoreChangesAsync(operation));
 
     // Stores the support in the project through the session. The parameters are validated by the shape module first
     // and a refusal names the field (nothing is clamped). A frame whose shape, zones and colour were not touched keeps every
@@ -572,38 +603,43 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the editor as a tab (IEditorTab, Navigation.cs) ----
 
-    // The tab is left with the editor open: the support is saved, or added when it is new, and the editor then shows it as the
-    // project holds it. True when the tab can be left: nothing to save, or saved. False keeps the editor and its input, and the
-    // reason is shown. ShowList closes the editor and the picker.
+    // The tab is left with the editor open: the changes of the support are stored first (StoreAsync). True when the tab can be left:
+    // nothing to store, or stored. False keeps the editor and its input, and the reason is shown. ShowList closes the editor and the picker.
     public bool EditorOpen => EditorScroll.Visibility == Visibility.Visible;
 
-    public async Task<bool> TryLeaveEditorAsync()
+    public Task<bool> TryLeaveEditorAsync() => StoreAsync("Saving the support");
+
+    // Stores the changes of the open support when there are some and they are valid. A value that is not valid, or a project that cannot
+    // be changed, refuses the store: the reason is shown, and the editor keeps its input. The controls keep their values: only the support
+    // that the editor holds is read again, so that the next change is measured against what the project holds.
+    private async Task<bool> StoreChangesAsync(string operation)
     {
-        if (!EditorOpen)
+        if (!EditorOpen || _editing == null || !HasChanges())
             return true;
         string? fieldProblem = FieldProblem();
-        string? refusal = EditorLeave.RefusalOf(HasChanges(), fieldProblem, ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
+        string? refusal = EditorLeave.RefusalOf(true, fieldProblem, ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
         if (refusal != null)
         {
             ShowProblem(fieldProblem);
-            Notice.Error("Saving the support", refusal, "The project is unchanged.",
+            Notice.Error(operation, refusal, "The project is unchanged.",
                          "Correct the value, or wait for the operation to end, then select the tab again.");
             return false;
         }
-        _working = true;
-        uint? id;
-        try
-        {
-            id = await SaveAsync();
-        }
-        finally
-        {
-            _working = false;
-        }
+        // The parameters are read by SaveAsync before its first wait: they are the ones measured here.
+        string stored = Signature();
+        uint? id = await SaveChangesAsync();
         if (id == null)
             return false;
         Reload();
-        ReopenEditor(id.Value);
+        SupportItem? saved = _supports.FirstOrDefault(support => support.Id == id.Value);
+        if (saved == null)
+        {
+            ShowList();
+            return true;
+        }
+        _editing = saved;
+        _loadedSignature = stored;
+        ShowProblem(FieldProblem());
         return true;
     }
 
@@ -619,17 +655,18 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the sub-window of the page header (ISubWindowTab, Navigation.cs) ----
 
-    // The picker and the editor of a new support are Add support, the editor of a support of the project is Edit.
+    // The picker is Add support, the editor of a support is Edit: a new support is added from the picker, then edited.
     public string? SubWindowName =>
         PickerScroll.Visibility == Visibility.Visible ? AddLabel
-        : EditorOpen ? (_editing == null ? AddLabel : EditLabel)
+        : EditorOpen ? EditLabel
         : null;
 
-    // The title returns to the list, as the back buttons of the picker and of the editor did (CloseEditorToList).
-    public Task ReturnToMainAsync()
+    // The title returns to the list. The changes of the open support are stored first, as a tab switch stores them (StoreAsync). A change
+    // that is refused (a value not valid, or a dependents change the person cancelled) is dropped: the list opens without it.
+    public async Task ReturnToMainAsync()
     {
+        await StoreAsync("Saving the support");
         CloseEditorToList();
-        return Task.CompletedTask;
     }
 
     // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed.
@@ -695,7 +732,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     }
 
     // Opens the colour picker. The colour the person confirms becomes the colour of the support (the swatch, the hex text and
-    // the preview follow it). The picker gives "#RRGGBB", which is stored in lower case.
+    // the preview follow it), and is stored. The picker gives "#RRGGBB", which is stored in lower case.
     private async void Colour_Click(object sender, RoutedEventArgs e)
     {
         string? hex = await ColourDialog.PickAsync(XamlRoot, _background);
@@ -703,6 +740,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             return;
         _background = hex.ToLowerInvariant();
         RedrawShape();
+        await StoreAsync("Saving the support");
     }
 
     // The swatch and the hex text show the colour of the support.

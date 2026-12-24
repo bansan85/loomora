@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.System;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -15,6 +16,9 @@ internal sealed class FieldGate
     private sealed record CheckedField(NumberBox Box, Border Frame, Func<double, string?> Check, Func<bool>? Shown);
 
     private readonly List<CheckedField> _fields = new List<CheckedField>();
+
+    // The key that commits a typed value. A field also commits when it loses focus, but not on each keystroke.
+    public static bool IsCommitKey(VirtualKey key) => key == VirtualKey.Enter;
 
     // Adds a field. Check returns the message for a value the field does not take, or null. Shown tells whether the field is
     // on the page now (a field of a hidden panel is not checked); by default a field is shown when its frame and box are.
