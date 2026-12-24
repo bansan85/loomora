@@ -317,6 +317,10 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorLayoutSetOffset(nint editor, uint layout, double xMm, double yMm);
 
+    [LibraryImport(Library, EntryPoint = "loomora_editor_image_set_width_cm")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorImageSetWidthCm(nint editor, uint image, double widthCm);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_add_image")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorAddImage(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json,

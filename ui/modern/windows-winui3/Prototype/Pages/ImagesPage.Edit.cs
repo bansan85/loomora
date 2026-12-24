@@ -189,6 +189,7 @@ public sealed partial class ImagesPage
         ShowAnchoredChoices(id, TypeToken(current.Type), OpeningFill(_rules?.Fill.Placement));
         ShowCustomisation();
         ShowAnchored();
+        ShowWidth(facts);
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
         ShellWindow.Current?.RefreshHeader();
@@ -249,7 +250,8 @@ public sealed partial class ImagesPage
         string? reason = Blocked();
         string? nameProblem = NameProblem(EditNameBox.Text);
         string? choiceProblem = AnchoredProblem();
-        SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? choiceProblem ?? string.Empty);
+        string? widthProblem = WidthProblem(WidthCmBox.Value);
+        SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? choiceProblem ?? widthProblem ?? string.Empty);
         SetTextOrCollapse(EditNoticeText, _resetNotice ?? string.Empty);
         SetTextOrCollapse(EditImageText, _replacedFile == null ? string.Empty : "New image: " + _replacedFile);
 

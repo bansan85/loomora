@@ -26,6 +26,28 @@ internal static class ImagesPageSelfTest
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
         CheckThreshold(failures);
+        CheckWidth(failures);
+    }
+
+    // The width of an image is 10 cm when it holds none. A width is valid when it is a finite number above 0 and at most 1000 cm.
+    // The height follows the pixel ratio of the image, and a refused width or an image with no pixel width has no height.
+    private static void CheckWidth(List<string> failures)
+    {
+        Expect(failures, ImagesPage.WidthCmOf(null) == 10, "an image with no width must show 10 cm");
+        Expect(failures, ImagesPage.WidthCmOf(12.5) == 12.5, "an image with a width must show that width");
+        Expect(failures, ImagesPage.WidthProblem(0.001) is null && ImagesPage.WidthProblem(10) is null && ImagesPage.WidthProblem(1000) is null,
+               "a width from 0.001 to 1000 cm must be accepted");
+        Expect(failures, ImagesPage.WidthProblem(0) is not null && ImagesPage.WidthProblem(-1) is not null,
+               "a width of 0 cm or less must be refused");
+        Expect(failures, ImagesPage.WidthProblem(1000.5) is not null, "a width above 1000 cm must be refused");
+        Expect(failures, ImagesPage.WidthProblem(double.NaN) is not null && ImagesPage.WidthProblem(double.PositiveInfinity) is not null,
+               "a width that is not a finite number must be refused");
+        Expect(failures, ImagesPage.HeightCmOf(10, 16, 32) == 20, "a 16 by 32 px image 10 cm wide must be 20 cm high");
+        Expect(failures, ImagesPage.HeightCmOf(12, 4000, 3000) == 9, "the height must keep the pixel ratio of the image");
+        Expect(failures, ImagesPage.HeightCmOf(10, 0, 32) is null, "an image with no pixel width must show no height");
+        Expect(failures, ImagesPage.HeightCmOf(0, 16, 32) is null, "a refused width must show no height");
+        Expect(failures, ImagesPage.HeightLabel(20) == "Height 20 cm" && ImagesPage.HeightLabel(null) == string.Empty,
+               "the height must read Height 20 cm, and nothing when there is none");
     }
 
     // The sub-tabs of the image editor are Source, Customisation and Anchored nails, in this order.

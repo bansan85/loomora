@@ -587,7 +587,10 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
                            && modeElement.ValueKind == JsonValueKind.String
             ? modeElement.GetString() ?? string.Empty
             : string.Empty;
-        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Image " + value, width, height, colorMode);
+        double? widthCm = item.TryGetProperty("width_cm", out JsonElement cmElement) && cmElement.TryGetDouble(out double cm)
+            ? cm
+            : (double?)null;
+        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Image " + value, width, height, colorMode, widthCm);
     }
 
     // The two-call convention of the C API: the length needed, then the bytes. Null on an error.
@@ -606,5 +609,6 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         }
     }
 
-    private sealed record ImageFacts(uint Id, string Name, long Width, long Height, string ColorMode = "");
+    // The size in pixels, the colour mode and the width in centimetres (null when the image holds none).
+    private sealed record ImageFacts(uint Id, string Name, long Width, long Height, string ColorMode = "", double? WidthCm = null);
 }

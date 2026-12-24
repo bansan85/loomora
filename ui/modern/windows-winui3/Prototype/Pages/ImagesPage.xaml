@@ -264,6 +264,16 @@
                         <StackPanel x:Name="AnchoredPanel" Spacing="16" Visibility="Collapsed">
                             <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support. Choose one of the two."
                                        Style="{StaticResource Lead}" />
+                            <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this width. -->
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <NumberBox x:Name="WidthCmBox" Header="Width (cm)" Width="200" Value="10" SmallChange="0.5" LargeChange="5"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="Width_ValueChanged"
+                                           AutomationProperties.Name="Width of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-width-number" />
+                                <TextBlock x:Name="HeightCmText" VerticalAlignment="Bottom" Margin="0,0,0,8"
+                                           AutomationProperties.Name="Height of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-height-text" />
+                            </StackPanel>
                             <ComboBox x:Name="AnchoredFillBox" Header="Fill" PlaceholderText="Choose a fill" HorizontalAlignment="Stretch"
                                       SelectionChanged="AnchoredFill_SelectionChanged"
                                       AutomationProperties.Name="Fill"

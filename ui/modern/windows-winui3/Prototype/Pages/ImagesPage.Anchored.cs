@@ -1,9 +1,11 @@
 // The Anchored nails sub-tab of the image editor (spec 014 FR-013 to FR-016): the fill of the anchored rules of the image, its
 // options, the nail diameter, the minimum distance and the maximum number of nails. "No anchored nails" removes the rules.
 // The Fill list follows the image type, and the Strings that use the image on fixed nails (FR-014, FR-014a). Nothing is
-// placed on this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync).
+// placed on this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync). The width
+// of the image, in centimetres, sits above the Fill list: it is stored on commit (StoreWidthAsync).
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -150,11 +152,64 @@ public sealed partial class ImagesPage
         _resetNotice = FillResetNotice(resetFrom, _rules?.Fill.Placement ?? JobsEntry.PlacementEdge, reason);
     }
 
-    // The controls of the anchored rules, the Fill list first. They are off with the reason while editing is blocked.
+    // The controls of the anchored rules, the width and the Fill list first. They are off with the reason while editing is blocked.
     private Control[] AnchoredControls() => new Control[]
     {
         AnchoredFillBox, DensityRadio, MotifRadio, MotifStepBox, GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox,
+        WidthCmBox,
     };
+
+    // ---- the width of the image ----
+
+    // The width of an image when it holds none, and the largest width the core accepts, in centimetres. The page owns the
+    // default: the core stores no width for an image that has none.
+    internal const double DefaultWidthCm = 10;
+    internal const double MaxWidthCm = 1000;
+
+    // The width the page shows for an image: its stored width, else DefaultWidthCm.
+    internal static double WidthCmOf(double? storedWidthCm) => storedWidthCm ?? DefaultWidthCm;
+
+    // Why a width cannot be stored, or null when it can: a finite number above 0 and at most 1000 cm, as the core checks it.
+    internal static string? WidthProblem(double widthCm)
+    {
+        if (!double.IsFinite(widthCm))
+            return "The width must be a number of centimetres.";
+        if (widthCm <= 0)
+            return "The width must be above 0 cm.";
+        return widthCm > MaxWidthCm ? "The width must be at most 1000 cm." : null;
+    }
+
+    // The height in centimetres of the image at `widthCm`, from its pixel ratio. Null when the width is refused or the image has
+    // no pixel size.
+    internal static double? HeightCmOf(double widthCm, long widthPx, long heightPx) =>
+        WidthProblem(widthCm) == null && widthPx > 0 && heightPx > 0 ? widthCm * heightPx / widthPx : (double?)null;
+
+    // The height shown next to the width: "Height 20 cm", or nothing while there is none.
+    internal static string HeightLabel(double? heightCm) =>
+        heightCm is { } cm ? "Height " + cm.ToString("0.##", CultureInfo.InvariantCulture) + " cm" : string.Empty;
+
+    // The width and the height the editor shows for an image: the stored width (or the default) and its height.
+    private void ShowWidth(ImageFacts facts)
+    {
+        double width = WidthCmOf(facts.WidthCm);
+        Quietly(() => WidthCmBox.Value = width);
+        HeightCmText.Text = HeightLabel(HeightCmOf(width, facts.Width, facts.Height));
+    }
+
+    // The width is stored when it is valid and changed. A refused width is not stored: its reason shows at the top of the editor
+    // and the box keeps the value. True when nothing needs storing, or the width is stored.
+    private async Task<bool> StoreWidthAsync(EditedImage edited)
+    {
+        double width = WidthCmBox.Value;
+        if (WidthProblem(width) != null)
+            return false;
+        if (edited.Facts.WidthCm == width)
+            return true;
+        uint id = edited.Facts.Id;
+        SessionResult result = await Session.EditAsync(handle => Native.EditorImageSetWidthCm(handle, id, width));
+        return result.Succeeded
+            || Refused(result, null, "Edit of \"" + edited.Facts.Name + "\"", result.Unchanged, "Correct the width, then try again.");
+    }
 
     // The token of the fill the Fill list shows, or null while no choice is made (a new image).
     private string? CurrentFill() => AnchoredFillBox.SelectedItem is ComboBoxItem { Tag: string fill } ? fill : null;
@@ -328,6 +383,16 @@ public sealed partial class ImagesPage
     {
         Expander other = sender == NailsSection ? FillOptionsSection : NailsSection;
         other.IsExpanded = false;
+    }
+
+    // The width is committed when the box commits its value (Enter, lost focus or a spin): the height follows at once.
+    private async void Width_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_quiet || _edited is not { } edited)
+            return;
+        HeightCmText.Text = HeightLabel(HeightCmOf(WidthCmBox.Value, edited.Facts.Width, edited.Facts.Height));
+        ApplyEditorState();
+        await CommitAsync(StoreWidthAsync);
     }
 
     private async void Anchored_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => await AnchoredChangedAsync();

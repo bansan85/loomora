@@ -177,6 +177,8 @@ Two groups below the Fill list: Nails, open at first, and the options of the cho
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails, Edge, Density, Motif, Grid following the contours. Empty after "+". A fill the image type forbids, or that a String blocks, is disabled with its reason as help text |
+| NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, above the Fill list: 10 by default, stored on commit (Enter or lost focus). A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
+| TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
 | Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
 | Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden for No anchored nails and Edge) |
 | RadioButtons | `images.anchored-density-radio` | RadioButtons | Density method |
