@@ -260,10 +260,10 @@
                                     AutomationProperties.AutomationId="images.reset-edits-button" />
                         </StackPanel>
 
-                        <!-- Anchored nails: the fill of the anchored rules and its options. Nothing is placed or stored on this tab. -->
+                        <!-- Anchored nails: the fill of the anchored rules and its options. Nothing is placed on this tab: a String places them. -->
                         <StackPanel x:Name="AnchoredPanel" Spacing="16" Visibility="Collapsed">
-                            <TextBlock Text="Anchored nails are placed when a String runs on this image. Nothing is placed or stored on this tab."
-                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support. Choose one of the two."
+                                       Style="{StaticResource Lead}" />
                             <ComboBox x:Name="AnchoredFillBox" Header="Fill" PlaceholderText="Choose a fill" HorizontalAlignment="Stretch"
                                       SelectionChanged="AnchoredFill_SelectionChanged"
                                       AutomationProperties.Name="Fill"
