@@ -208,7 +208,9 @@ JOBS_SCHEMA = {
                         "type": "object", "required": ["min_distance_mm", "nail_diameter_mm"],
                         "properties": {"min_distance_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
                                        "nail_diameter_mm": {"type": "number", "exclusiveMinimum": 0,
-                                                            "maximum": 100}}}},
+                                                            "maximum": 100},
+                                       # the grid combined with the outline of the nailing area (spec 011): absent is false
+                                       "outline": {"type": "boolean"}}}},
         "images": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
                    "additionalProperties": {
                        "type": "object", "required": ["adjustments"],
@@ -962,7 +964,7 @@ def _result_string(case, rules):
     elif case == "max":
         image = _max_image()
     else:
-        image = _images()["2" if rules is not None else "1"]
+        image = _image_two(rules) if rules is not None else _images()["1"]
     geometry, adjustments = image["geometry"], image["adjustments"]
     if case == "anchored-motif":
         geometry, adjustments = OrderedDict(), OrderedDict()
@@ -1395,7 +1397,9 @@ NAIL_SEED = "a3f19c07e5b2d468"   # the seed of the anchored nails: 16 lowercase 
 
 
 def _layouts():
-    return _od(("1", _od(("min_distance_mm", 2.5), ("nail_diameter_mm", 2))),
+    """The layouts of the typical case: layout 1 combines its outline with the grid, layout 2 leaves the outline
+    member out (absent is false)."""
+    return _od(("1", _od(("min_distance_mm", 2.5), ("nail_diameter_mm", 2), ("outline", True))),
                ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))
 
 
@@ -1412,16 +1416,24 @@ def _anchored(obj=None, max_nails=300, seed=NAIL_SEED, min_distance=2, nail_diam
                ("nail_diameter_mm", nail_diameter), obj)
 
 
+def _image_two(rules):
+    """Image "2" holding the anchored rules `rules` (the kwargs of _anchored, an empty dict for the typical density).
+    Density places its nails by the tones of a photograph, so a density image is a photograph. The other rules keep a
+    solid shape in colour, which the core accepts for edge, motif and mesh with contours."""
+    obj = rules.get("obj")
+    density = obj is None or obj[0] == "density"
+    second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
+                  invert_mode="manual", type="photograph" if density else "solid_shapes", mode="color")
+    return _od(("adjustments", second), ("geometry", _geometry(0, False, False)), ("anchored", _anchored(**rules)))
+
+
 def _images():
-    """Image "1" is a photograph in grey, image "2" a solid shape in colour; both give every adjustment member and
-    the geometry, and image "2" holds the anchored rules."""
+    """Image "1" is a photograph in grey. Image "2" holds the typical anchored rules (density, so a photograph). Both
+    give every adjustment member and the geometry."""
     first = _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128, grayscale=True, invert=False,
                  invert_mode="auto", type="photograph", mode="gray")
-    second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
-                  invert_mode="manual", type="solid_shapes", mode="color")
     return _od(("1", _od(("adjustments", first), ("geometry", _geometry(90, True, True)))),
-               ("2", _od(("adjustments", second), ("geometry", _geometry(0, False, False)),
-                         ("anchored", _anchored()))))
+               ("2", _image_two({})))
 
 
 def _min_image():
@@ -1477,7 +1489,7 @@ def _typical(case, anchored=None):
                         resolution="high_quality", spools=[1, 2], **dict(support, **extra)))
     images = _images()
     if anchored is not None:
-        images["2"]["anchored"] = _anchored(**anchored)
+        images["2"] = _image_two(anchored)
     return _jobs(_layouts(), images, path, name=name)
 
 
@@ -1534,13 +1546,11 @@ def jobs_doc(case):
     if case == "typical" or case in JOBS_TEXT:
         return _typical(case)
     if case == "min":
-        layouts = _od(("0", _od(("min_distance_mm", EPS), ("nail_diameter_mm", EPS))))
+        layouts = _od(("0", _od(("min_distance_mm", EPS), ("nail_diameter_mm", EPS), ("outline", False))))
         images = _od(("0", _min_image()))
         # the smallest anchored rules (ADR 0033): image "2" holds them, and no String takes it, so the String of image
         # "0" keeps the fixed nails of layout 0 (a String cannot take both)
-        image2 = _images()["2"]
-        image2["anchored"] = _anchored(**ANCHORED_MIN)
-        images["2"] = image2
+        images["2"] = _image_two(ANCHORED_MIN)
         # the smallest mesh spacing (1 mm) and count (5): the smallest values the object takes (ADR 0033)
         path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
                             error_threshold_pct=0, start_nail=0, line_count=1,
@@ -1549,7 +1559,7 @@ def jobs_doc(case):
                             spools=[0], result_name=u"x"))
         return _jobs(layouts, images, path, placement=PLACEMENT_MIN, next_id=1, key="0")
     if case == "max":
-        layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))
+        layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100), ("outline", True))))
         # the largest anchored rules (ADR 0033): image "1", the photograph, which no String takes here
         image1 = _images()["1"]
         image1["anchored"] = _anchored(**ANCHORED_MAX)
@@ -1806,8 +1816,8 @@ VARIANT_TEXT = {
     "jobs-polygon-honeycomb": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, on the fixed nails of layout 1",
     "jobs-edge-no-threshold": "compute.json: image 2 with anchored canny edges and black_white_threshold left out (an older "
                               "file, Otsu default), taken by a String whose support has no layouts",
-    "anchored-density-min": "compute.json: image 2 with anchored density, voronoi halftoning at 0 percent",
-    "anchored-density-max": "compute.json: image 2 with anchored density, poisson disk sampling at 100 percent",
+    "anchored-density-min": "compute.json: image 2, a photograph, with anchored density, voronoi halftoning at 0 percent",
+    "anchored-density-max": "compute.json: image 2, a photograph, with anchored density, poisson disk sampling at 100 percent",
     "anchored-edge-min": "compute.json: image 2 with anchored sobel edges, thresholds at 0 and at most 50 nails",
     "anchored-edge-optional": "compute.json: image 2 with anchored canny edges and no black and white threshold",
     "anchored-edge-typical": "compute.json: image 2 with anchored canny edges and the typical thresholds",
@@ -2066,6 +2076,7 @@ UI_RULES = [
     ("result.name", "typed", "the Rename item of the menu of a result row (transfer.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
     ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
+    ("jobs.layouts.*.outline", "typed", "supports.fixed-outline-check"),
     ("jobs.strings.*.compute.*", "blocked", "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
     ("jobs.*", "blocked", "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"),
 ]
@@ -2125,9 +2136,9 @@ UI_SETTINGS_NOT_TYPED = OrderedDict([
 
 # What the scenario leaves out until a decision of the owner.
 UI_BLOCKED = OrderedDict([
-    ("jobs", "every field of compute.json (layouts, images and their adjustments, strings and their compute members, "
-             "network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by "
-             "ADR 0025, 0026 and 0028)"),
+    ("jobs", "every field of compute.json except layouts.*.outline (typed by the Fixed nails check box): the other layouts "
+             "members, images and their adjustments, strings and their compute members, network.mode: no scenario types "
+             "them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)"),
     ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),
     ("compute-path", "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)"),
     ("network", "Network: its only project field is network.mode of compute.json; the remote controls are disabled "
