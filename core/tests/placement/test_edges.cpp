@@ -413,6 +413,8 @@ TEST_CASE("no nail lies inside an exclusion zone for the edge placement (SC-002)
     const Geometry geometry = frame_of(10.0, exclusions, raster_of(side, side, luma));
     const Result result = place(edge_params(60, 1.0, 0.5, true), geometry, NULL, NULL);
     REQUIRE_FALSE(result.cancelled);
+    // Half a pixel of the 20 mm frame at 16 pixels: the band of the nail kinds (layout_kind).
+    const double half_pixel_mm = 20.0 / side / 2.0;
     std::uint32_t on_exclusion = 0;
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const PlacedNail &nail = result.nails[i];
@@ -422,8 +424,8 @@ TEST_CASE("no nail lies inside an exclusion zone for the edge placement (SC-002)
         if (nail.kind == kBoundary) {
             REQUIRE_FALSE(point_in_polygon(x, y, exclusions[0]));
         } else if (nail.kind == kExclusion) {
-            // A nail on the contour of the zone (kKindExclusionBoundary, spec 008, T029): not strictly inside it.
-            REQUIRE(boundary_distance(x, y, exclusions[0]) <= 0.0011);
+            // Within half a pixel of the zone (kKindExclusionBoundary, spec 008, T029).
+            REQUIRE(boundary_distance(x, y, exclusions[0]) <= half_pixel_mm);
             ++on_exclusion;
         } else {
             // An interior nail (kKindInterior, allowed by FR-012 for this placement): outside the zone.

@@ -76,9 +76,9 @@ ShapeDomain solid_shape(const Geometry &geometry, const Geometry &support) {
     frame.centre_y_mm = support.centre_y_mm;
     frame.width_mm = support.width_mm;
     frame.height_mm = support.height_mm;
+    const std::vector<Outline> outlines = trace_solid_outlines(geometry.raster);
     const std::vector<Outline> fills =
-        closed_fill_outlines(trace_solid_outlines(geometry.raster), shape.mask,
-                             geometry.raster.width, geometry.raster.height);
+        closed_fill_outlines(outlines, geometry.raster.width, geometry.raster.height);
     for (std::size_t i = 0; i < fills.size(); ++i) {
         const std::vector<Point> polygon = outline_polygon(fills[i], frame);
         std::vector<PointUm> points;

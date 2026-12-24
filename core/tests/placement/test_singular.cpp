@@ -343,6 +343,27 @@ bool chain_ends_at(const std::vector<Outline> &outlines, std::int32_t x, std::in
     return false;
 }
 
+// True when an open chain of the list starts or ends at the pixel corner (x, y).
+bool open_chain_ends_at(const std::vector<Outline> &outlines, std::int32_t x, std::int32_t y) {
+    for (std::size_t i = 0; i < outlines.size(); ++i) {
+        const std::vector<PixelPoint> &points = outlines[i].points;
+        if (outlines[i].closed || points.empty())
+            continue;
+        const PixelPoint &front = points.front();
+        const PixelPoint &back = points.back();
+        if ((front.x == x && front.y == y) || (back.x == x && back.y == y))
+            return true;
+    }
+    return false;
+}
+
+// True when a nail lies exactly on a side of the frame (kFrameMm square, in micrometres).
+bool on_frame_border(const PlacedNail &nail) {
+    const std::int64_t half_um = static_cast<std::int64_t>(kFrameMm / 2.0 * 1000.0);
+    return nail.x_um == -half_um || nail.x_um == half_um || nail.y_um == -half_um ||
+           nail.y_um == half_um;
+}
+
 SingularPoint candidate(std::int64_t x_um, std::int64_t y_um, std::int64_t strength) {
     SingularPoint p = SingularPoint();
     p.x_um = x_um;
@@ -814,19 +835,28 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
     }
 }
 
-TEST_CASE("singular: a disc cut by the image border is filled along the border too (FR-007a, FR-002b)",
+TEST_CASE("singular: a disc cut by the image border is an open arc (FR-002b)",
           "[placement][singular]") {
-    // The disc is centred on the top edge: its outline is an open chain ending on the border. The fill closes it along
-    // the border, so the 40 nails spread over the loop include nails on the top edge.
+    // Centred on the top edge, the disc gives an open chain with both ends on the border.
+    // The border is not part of the shape: the arc stays open and no nail lies on the top edge.
     const Shape shape = disc(0.0, kFrameMm / 2.0, 8.0);
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
-    const Result result = run(singular_params(40, placement::kSolidShapes, 0.5), geometry_of(raster, kLayoutMm));
+    const std::vector<Outline> outlines = placement::trace_solid_outlines(raster);
+    const std::vector<Outline> fills =
+        placement::closed_fill_outlines(outlines, kSolidSide, kSolidSide);
+    REQUIRE_FALSE(fills.empty());
+    for (std::size_t i = 0; i < fills.size(); ++i) {
+        INFO("fill " << i);
+        CHECK_FALSE(fills[i].closed);
+    }
+    const Result result =
+        run(singular_params(40, placement::kSolidShapes, 0.5), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 40u);
-    const double half_pixel = kFrameMm / kSolidSide / 2.0;
-    bool on_top_edge = false;
-    for (std::size_t i = 0; i < result.nails.size(); ++i)
-        on_top_edge = on_top_edge || std::fabs(to_mm(result.nails[i].y_um) - kFrameMm / 2.0) <= half_pixel;
-    CHECK(on_top_edge);
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK_FALSE(on_frame_border(result.nails[i]));
+    }
+    CHECK(every_nail_near_outline(result, shape, 0.5));
 }
 
 TEST_CASE("singular: two lobes cut by the top edge are not closed along the light gap between them "
@@ -834,8 +864,8 @@ TEST_CASE("singular: two lobes cut by the top edge are not closed along the ligh
           "[placement][singular]") {
     // A heart-like shape: two discs cut by the top edge, and a block below them. The background
     // between the lobes reaches the top edge in the pixel columns 45 to 50 (the lobes end at the
-    // corners 45 and 51). The chains of the lobes must not be closed along that gap, so no node of
-    // the fill lies on the top edge between the lobes.
+    // corners 45 and 51). The lobe chains stay open, so no node of the fill lies on the top edge
+    // between the lobes.
     const Shape heart =
         union_of(disc(-4.0, 10.0, 3.8), union_of(disc(4.0, 10.0, 3.8), box(-8, -6, 8, 10)));
     const Raster raster = raster_of(heart, kSolidSide, 0, 255);
@@ -843,8 +873,15 @@ TEST_CASE("singular: two lobes cut by the top edge are not closed along the ligh
     // The lobes stay outlined: their chains start at the sides of the gap on the top edge.
     CHECK(chain_ends_at(outlines, 45, 0));
     CHECK(chain_ends_at(outlines, 51, 0));
-    const std::vector<Outline> fills = placement::closed_fill_outlines(
-        outlines, placement::solid_shape_mask(raster), kSolidSide, kSolidSide);
+    const std::vector<Outline> fills =
+        placement::closed_fill_outlines(outlines, kSolidSide, kSolidSide);
+    // Both lobe chains are open arcs. The heart has no hole, so no fill outline is closed.
+    CHECK(open_chain_ends_at(fills, 45, 0));
+    CHECK(open_chain_ends_at(fills, 51, 0));
+    for (std::size_t i = 0; i < fills.size(); ++i) {
+        INFO("fill " << i);
+        CHECK_FALSE(fills[i].closed);
+    }
     bool on_gap = false;
     for (std::size_t i = 0; i < fills.size(); ++i) {
         for (std::size_t k = 0; k < fills[i].points.size(); ++k) {
@@ -853,6 +890,30 @@ TEST_CASE("singular: two lobes cut by the top edge are not closed along the ligh
         }
     }
     CHECK_FALSE(on_gap);
+}
+
+TEST_CASE("singular: a solid shape touching the left and right borders keeps its contour nails",
+          "[placement][singular]") {
+    // Two discs of 8 mm radius, 6 mm either side of the centre: both reach the left and right
+    // borders, so the outline is made of open chains, each from the left border to the right one.
+    const Shape shape = union_of(disc(-6.0, 0.0, 8.0), disc(6.0, 0.0, 8.0));
+    const Raster raster = raster_of(shape, kSolidSide, 0, 255);
+    const Result result =
+        run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(raster, kLayoutMm));
+    CHECK(result.nails.size() >= 30u);
+    std::size_t left = 0;
+    std::size_t right = 0;
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK_FALSE(on_frame_border(result.nails[i]));
+        if (result.nails[i].x_um < 0)
+            ++left;
+        else if (result.nails[i].x_um > 0)
+            ++right;
+    }
+    CHECK(left > 0u);
+    CHECK(right > 0u);
+    CHECK(every_nail_near_outline(result, shape, 0.75));
 }
 
 TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[placement][singular]") {

@@ -79,10 +79,11 @@ PixelPoint point_of(VertexId id, std::uint64_t stride) {
     return p;
 }
 
-// Traces the outlines of a shape mask (1 for the shape, row-major, width by height pixels). A step is made for every
-// side between a shape pixel and a background pixel of the image; the sides on the image border are not made, so
-// a shape that meets the border gives open chains. Chains that start at a corner no step enters are walked first; the
-// closed loops come after. At a corner where two shape pixels touch diagonally, the first unused step is taken.
+// Traces the outlines of a shape mask (1 for the shape, row-major, width by height pixels). A step
+// is made for every side between a shape pixel and a background pixel inside the image. The border
+// is not part of the shape, so its sides are not made, and a shape that meets the border gives open
+// chains. Chains that start at a corner no step enters are walked first. The closed loops come
+// after. At a corner where two shape pixels touch diagonally, the first unused step is taken.
 std::vector<Outline> trace_shape(const std::vector<std::uint8_t> &shape, std::uint32_t width, std::uint32_t height) {
     const std::uint64_t stride = static_cast<std::uint64_t>(width) + 1u;
     std::vector<Step> steps;
@@ -544,133 +545,29 @@ std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &fr
 
 namespace {
 
-// The perimeter position of a corner on the image border: 0 at the top-left corner, width at the top-right corner,
-// width + height at the bottom-right corner, 2 * width + height at the bottom-left corner, clockwise as seen on the
-// image (y downwards).
-std::int64_t border_position(const PixelPoint &p, std::int64_t width, std::int64_t height) {
-    if (p.y == 0)
-        return p.x;
-    if (p.x == width)
-        return width + p.y;
-    if (p.y == height)
-        return 2 * width + height - p.x;
-    return 2 * width + 2 * height - p.y;
-}
-
-// The corner of the image border at a perimeter position, from 0 to 2 * (width + height) - 1.
-PixelPoint border_corner(std::int64_t position, std::int64_t width, std::int64_t height) {
-    PixelPoint p;
-    if (position <= width) {
-        p.x = static_cast<std::int32_t>(position);
-        p.y = 0;
-    } else if (position <= width + height) {
-        p.x = static_cast<std::int32_t>(width);
-        p.y = static_cast<std::int32_t>(position - width);
-    } else if (position <= 2 * width + height) {
-        p.x = static_cast<std::int32_t>(2 * width + height - position);
-        p.y = static_cast<std::int32_t>(height);
-    } else {
-        p.x = 0;
-        p.y = static_cast<std::int32_t>(2 * width + 2 * height - position);
-    }
-    return p;
-}
-
 bool on_border(const PixelPoint &p, std::int64_t width, std::int64_t height) {
     return p.x == 0 || p.x == width || p.y == 0 || p.y == height;
 }
 
-// The walk of an open chain along the image border, from its last corner back to its first corner.
-// The walk is the shorter of the two (by its length in perimeter segments), the clockwise one on a
-// tie.
-struct BorderWalk {
-    std::int64_t last;      // perimeter position of the last corner of the chain
-    std::int64_t direction; // 1 clockwise, -1 counter-clockwise
-    std::int64_t length;    // number of perimeter segments of the walk
-};
-
-BorderWalk border_walk(const Outline &chain, std::int64_t width, std::int64_t height) {
-    const std::int64_t perimeter = 2 * (width + height);
-    const std::int64_t last = border_position(chain.points.back(), width, height);
-    const std::int64_t first = border_position(chain.points.front(), width, height);
-    const std::int64_t clockwise = (first - last + perimeter) % perimeter;
-    const std::int64_t counter = perimeter - clockwise;
-    const bool use_clockwise = clockwise <= counter;
-    BorderWalk walk;
-    walk.last = last;
-    walk.direction = use_clockwise ? 1 : -1;
-    walk.length = use_clockwise ? clockwise : counter;
-    return walk;
-}
-
-// The row-major index of the pixel that a perimeter segment runs along. Segment p joins the corners
-// at the perimeter positions p and p + 1, so it is one side of a pixel of the border row or column.
-std::int64_t border_segment_pixel(std::int64_t segment, std::int64_t width, std::int64_t height) {
-    if (segment < width)
-        return segment;
-    if (segment < width + height)
-        return (segment - width) * width + width - 1;
-    if (segment < 2 * width + height)
-        return (height - 1) * width + (2 * width + height - 1 - segment);
-    return (2 * width + 2 * height - 1 - segment) * width;
-}
-
-// True when every pixel along the walk belongs to the shape, so the walk crosses no background.
-bool walk_on_shape(const BorderWalk &walk, const std::vector<std::uint8_t> &shape,
-                   std::int64_t width, std::int64_t height) {
-    const std::int64_t perimeter = 2 * (width + height);
-    for (std::int64_t k = 0; k < walk.length; ++k) {
-        const std::int64_t segment = walk.direction > 0 ? walk.last + k : walk.last - 1 - k;
-        const std::int64_t pixel =
-            border_segment_pixel((segment % perimeter + perimeter) % perimeter, width, height);
-        if (shape[static_cast<std::size_t>(pixel)] == 0)
-            return false;
-    }
-    return true;
-}
-
-// The closed loop of an open chain: the chain, then the corners strictly inside its walk. The first
-// corner of the chain closes the loop.
-Outline close_on_border(const Outline &chain, const BorderWalk &walk, std::int64_t width,
-                        std::int64_t height) {
-    const std::int64_t perimeter = 2 * (width + height);
-    Outline loop;
-    loop.points = chain.points;
-    loop.closed = true;
-    for (std::int64_t k = 1; k < walk.length; ++k)
-        loop.points.push_back(
-            border_corner((walk.last + walk.direction * k + perimeter) % perimeter, width, height));
-    return loop;
-}
-
 } // namespace
 
-// The loops of the outline fill (FR-007a, FR-002b): a closed outline is kept as it is. An open
-// chain whose two ends lie on the image border is closed along its walk on the border, when every
-// pixel of that walk belongs to the shape (`shape`: row-major, 1 for the shape, as shape_mask gives
-// it). The other chains are left out, and so is every chain when `shape` does not hold width times
-// height values. The singular points keep the traced outlines.
-std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines,
-                                          const std::vector<std::uint8_t> &shape,
-                                          std::uint32_t width, std::uint32_t height) {
+// Keeps the closed outlines, and the open chains whose two ends lie on the image border.
+std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, std::uint32_t width,
+                                          std::uint32_t height) {
     const std::int64_t w = static_cast<std::int64_t>(width);
     const std::int64_t h = static_cast<std::int64_t>(height);
-    const bool shape_fits = shape.size() == static_cast<std::size_t>(width) * height;
-    std::vector<Outline> loops;
+    std::vector<Outline> fills;
     for (std::size_t i = 0; i < outlines.size(); ++i) {
         const Outline &outline = outlines[i];
         if (outline.closed) {
-            loops.push_back(outline);
+            fills.push_back(outline);
             continue;
         }
-        if (!shape_fits || outline.points.size() < 2 || !on_border(outline.points.front(), w, h) ||
-            !on_border(outline.points.back(), w, h))
-            continue;
-        const BorderWalk walk = border_walk(outline, w, h);
-        if (walk_on_shape(walk, shape, w, h))
-            loops.push_back(close_on_border(outline, walk, w, h));
+        if (outline.points.size() >= 2 && on_border(outline.points.front(), w, h) &&
+            on_border(outline.points.back(), w, h))
+            fills.push_back(outline);
     }
-    return loops;
+    return fills;
 }
 
 std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates, std::int64_t min_distance_um,

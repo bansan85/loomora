@@ -443,9 +443,6 @@ Reason place_singular(Context &ctx) {
                                              : otsu_threshold(geometry.raster.luma);
     const std::vector<Outline> outlines = photograph ? trace_threshold_outlines(geometry.raster, fill_threshold)
                                                      : trace_solid_outlines(geometry.raster);
-    // The shape mask the outlines were traced from, which the fill checks its border walks against.
-    const std::vector<std::uint8_t> shape = photograph ? shape_mask(geometry.raster, fill_threshold)
-                                                       : solid_shape_mask(geometry.raster);
 
     RasterFrame frame = RasterFrame();
     frame.columns = geometry.raster.width;
@@ -492,12 +489,12 @@ Reason place_singular(Context &ctx) {
     }
     const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
 
-    // The outline fill (FR-007a, research R9): the missing nails are shared between the closed loops of the fill (an open
-    // chain on the image border is closed along the border) by length, and each loop spreads its share between the nails
-    // already placed (fill_positions). A pass that leaves nails missing is followed by another, which fills the gaps.
+    // The outline fill (FR-007a, research R9): the missing nails are shared between the loops of
+    // the fill by length. A closed loop spreads its share between the nails already placed
+    // (fill_positions), and an open chain takes its share on its arc (place_on_open_chain). A pass
+    // that leaves nails missing is followed by another, which fills the gaps.
     std::uint32_t outline_count = 0;
-    const std::vector<Outline> fills =
-        closed_fill_outlines(outlines, shape, frame.columns, frame.rows);
+    const std::vector<Outline> fills = closed_fill_outlines(outlines, frame.columns, frame.rows);
     std::vector<std::vector<Point> > contours;
     std::vector<std::int64_t> lengths;
     std::vector<bool> is_open; // is_open[i]: contours[i] is an open chain
