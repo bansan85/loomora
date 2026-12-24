@@ -136,6 +136,8 @@ const char *const kStrategies[] = {"sequential", "interleaved", nullptr};
 const char *const kDetectors[] = {"canny", "sobel", nullptr};
 const char *const kDensityMethods[] = {"blue_noise", "voronoi_halftoning", "poisson_disk_sampling", nullptr};
 const char *const kMeshMethods[] = {"adaptive_grid", "delaunay_triangulation", nullptr};
+// The interior placement of a layout (spec 011, data-model.md, nailing area table): absent is grid.
+const char *const kLayoutMethods[] = {"delaunay", "grid", nullptr};
 const char *const kPolygonShapes[] = {"squares", "diamonds", "honeycomb", nullptr};
 const char *const kVariants[] = {"genetic_algorithm", "simulated_annealing", nullptr};
 
@@ -552,6 +554,9 @@ void check_layouts(const Value &layouts) {
         // false.
         if (const Value *outline = find(it->value, "outline"))
             boolean_at(*outline, join(path, "outline"));
+        // The interior placement, apart from the outline: absent is grid.
+        if (const Value *method = find(it->value, "method"))
+            token_in(*method, join(path, "method"), kLayoutMethods);
         // The nailing area and the number of nails the layout allows (optional; the same shape
         // parameters as a frame).
         if (const Value *max_nails = find(it->value, "max_nails"))
