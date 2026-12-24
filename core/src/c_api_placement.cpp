@@ -650,13 +650,14 @@ bool image_kind_of(const char *name, lp::ImageKind &kind) {
     return true;
 }
 
-// The fill name of loomora_fill_check (the fixed names of spec 011). "mesh" is the mesh with contours, the grid
-// following the contours. Returns false for an unknown name.
+// The fill name of loomora_fill_check (the fixed names of spec 011). "interior" is the mesh without
+// contours, "mesh" the mesh with contours, the grid following the contours. Returns false for an
+// unknown name.
 bool fill_kind_of(const char *name, lp::FillKind &kind) {
     if (std::strcmp(name, "outline") == 0)
         kind = lp::FillKind::kOutline;
-    else if (std::strcmp(name, "grid") == 0)
-        kind = lp::FillKind::kGrid;
+    else if (std::strcmp(name, "interior") == 0)
+        kind = lp::FillKind::kInterior;
     else if (std::strcmp(name, "edge") == 0)
         kind = lp::FillKind::kEdge;
     else if (std::strcmp(name, "density") == 0)

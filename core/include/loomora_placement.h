@@ -8,13 +8,13 @@
    is the opaque loomora_placement handle, freed by loomora_placement_free. A function that fails
    returns its LOOMORA_ERR_* code, leaves the output handle NULL and keeps no memory. The text of
    params_json is the compute_nails block of data-model.md section 1, with the min_distance_mm and
-   nail_diameter_mm of the chosen layout (section 2). Its optional outline boolean (false when absent)
-   combines the outline of the nailing area with the grid (mesh without contours): it then needs
-   mesh.method "delaunay_triangulation", and it is refused for any other fill. Its optional
-   layout_offset object (x_mm, y_mm, finite, in mm from the centre of the support, y up) gives the
-   offset of the layout for the run: a
-   layout that is not stored yet has none in the editor. Without it the stored offset of the layout is
-   used, and no shift when the layout is not stored. */
+   nail_diameter_mm of the chosen layout (section 2). Its optional outline boolean (false when
+   absent) combines the outline of the nailing area with the interior fill (mesh without contours):
+   it then needs mesh.method "delaunay_triangulation", and it is refused for any other fill. Its
+   optional layout_offset object (x_mm, y_mm, finite, in mm from the centre of the support, y up)
+   gives the offset of the layout for the run: a layout that is not stored yet has none in the
+   editor. Without it the stored offset of the layout is used, and no shift when the layout is not
+   stored. */
 #ifndef LOOMORA_PLACEMENT_H
 #define LOOMORA_PLACEMENT_H
 
@@ -134,14 +134,15 @@ LOOMORA_API void loomora_placement_free(loomora_placement *p);
    additive: LOOMORA_ABI_VERSION stays 1. */
 LOOMORA_API uint32_t loomora_placement_default_threshold(const uint8_t *rgba, int32_t width, int32_t height);
 
-/* The fill check of the nails wizard (spec 011, Q10, tasks.md section G): whether the fill `fill` is allowed on the
-   image type `image_type`, by the fill table of contracts/nails-format.md section 2. The names are case-sensitive.
-   The image types are "photograph", "solid_shapes" and "none". The fills are "outline", "grid", "edge", "density",
-   "motif" and "mesh" (the mesh that follows the contours). Returns 1 when the fill is allowed. Returns 0 when it is
-   refused: the reason, "a fill needs an image" or "the image is not solid shapes", is written to `reason`, truncated
-   to reason_size and NUL-terminated. Nothing is written to reason when reason_size is 0. Returns -1 for a NULL argument
-   or an unknown name, and writes nothing. The function allocates nothing and reads no state. Additive:
-   LOOMORA_ABI_VERSION stays 1. */
+/* The fill check of the nails wizard (spec 011, Q10, tasks.md section G): whether the fill `fill`
+   is allowed on the image type `image_type`, by the fill table of contracts/nails-format.md
+   section 2. The names are case-sensitive. The image types are "photograph", "solid_shapes" and
+   "none". The fills are "outline", "interior", "edge", "density", "motif" and "mesh" (the mesh that
+   follows the contours). Returns 1 when the fill is allowed. Returns 0 when it is refused: the
+   reason, "a fill needs an image" or "the image is not solid shapes", is written to `reason`,
+   truncated to reason_size and NUL-terminated. Nothing is written to reason when reason_size is 0.
+   Returns -1 for a NULL argument or an unknown name, and writes nothing. The function allocates
+   nothing and reads no state. Additive: LOOMORA_ABI_VERSION stays 1. */
 LOOMORA_API int loomora_fill_check(const char *image_type, const char *fill, char *reason, size_t reason_size);
 
 #ifdef __cplusplus
