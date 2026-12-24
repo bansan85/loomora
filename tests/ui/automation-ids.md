@@ -125,7 +125,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `ImagesIntroImage` (introduction of the list) | `images.intro-image` | Image | The exploded view of the image layer, a heart-shaped plate (`ui/assets/exploded-view/overview-image.svg`) |
-| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image (imports the file, then opens the editor on Anchored nails with no fill chosen) |
+| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image (imports the file, then opens the editor on Source) |
 | ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
 | SelectorBar | `images.subtabs` | SelectorBar | Source, Customisation, Anchored nails (the sub-tabs of the editor) |
 | SelectorBarItem "Source" | `images.tab-source` | SelectorBarItem | Source: the controls of the editor below, unchanged |
@@ -137,7 +137,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu. There is no OK: each change is stored when its control commits it (Enter, lost focus, a toggle, a selection, the release of a slider), and a refused value is not stored, with its reason shown. Back shows the list again. A new image with no anchored choice keeps the editor open until a choice is made. The editor has no title and no mode.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu, and after an import it opens on Source. There is no OK: each change is stored when its control commits it (Enter, lost focus, a toggle, a selection, the release of a slider), and a refused value is not stored, with its reason shown. Back shows the list again. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -170,13 +170,13 @@ Three groups, collapsed by default. Each control updates the preview while it is
 
 ### Anchored nails sub-tab (`images.tab-anchored`)
 
-The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. "+" opens the editor on this sub-tab with no fill chosen. Leaving the editor is refused until a fill or "No anchored nails" is chosen, and the reason appears in `images.edit-problem-text`.
+The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. The Fill starts on "No anchored nails".
 
 Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown only for Density, Motif and Grid following the contours. Opening one group closes the other. Open the options group before a test reads or sets its controls.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails, Edge, Density, Motif, Grid following the contours. Empty after "+". A fill the image type forbids, or that a String blocks, is disabled with its reason as help text |
+| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails (the start), then only the fills the image type allows: Edge, Motif and Grid following the contours for both types, Density for a photograph. A fill that a String blocks is disabled with its reason as help text |
 | NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, above the Fill list: 10 by default, stored on commit (Enter or lost focus). A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
 | TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
 | Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
@@ -370,7 +370,6 @@ Every parameter of the former Compute path page, with the same members, ranges a
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| TextBlock `StatusText` | `string.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `string.result-name-box` | Edit | Name of the result |
 | ListView `SpoolPicker` | `string.spool-list` | List | Spools of the job |
 | NumberBox `OpacityBox` | `string.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
@@ -418,7 +417,6 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | NumberBox `SeedBox` | `string.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `string.problem-text` | Text | The problem message, read from its text (no accessible name) |
 | TextBlock `NotSavedText`, shows "Saved in the project: the image type, the image, the support, the nail layout, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `string.not-saved-text` | Text | What is saved |
-| TextBlock `NailsText` | `string.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `string.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `string.lines-number` | Spinner/Edit | Number of lines |
 | NumberBox `MaxLengthBox` | `string.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
