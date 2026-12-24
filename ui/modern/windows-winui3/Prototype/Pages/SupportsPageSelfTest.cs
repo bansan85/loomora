@@ -31,6 +31,7 @@ internal static class SupportsPageSelfTest
         CheckAccordion(failures);
         CheckRunStarts(failures);
         CheckRunOutcome(failures);
+        CheckGridSpacingRule(failures);
         CheckAreaHandles(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
@@ -53,6 +54,7 @@ internal static class SupportsPageSelfTest
         CheckFixedSetFill(failures);
         CheckMinDistanceDefault(failures);
         CheckMinDistanceLabel(failures);
+        CheckGridSpacingDefault(failures);
         CheckSetDescription(failures);
         CheckSetNameTyping(failures);
         CheckSetNameEditable(failures);
@@ -262,6 +264,52 @@ internal static class SupportsPageSelfTest
             "the minimum distance of Fixed nails must be labelled Minimum centre-to-centre distance (mm)");
         Expect(failures, SupportsPage.FixedMinDistanceName == "Minimum centre-to-centre distance in millimetres",
             "the minimum distance of Fixed nails must be named Minimum centre-to-centre distance in millimetres");
+    }
+
+    // A new fixed nail set takes a grid spacing of 1 cm, a multiple of its default minimum distance, so its Grid placement is valid.
+    private static void CheckGridSpacingDefault(List<string> failures)
+    {
+        Expect(failures, SupportsPage.DefaultGridSpacingMm == 10,
+            "the grid spacing of a new fixed nail set must be 10 mm (1 cm)");
+        Expect(failures, SupportsPage.GridSpacingReason("interior", LayoutStore.MethodGrid,
+                SupportsPage.DefaultGridSpacingMm, SupportsPage.DefaultMinDistanceMm) == null,
+            "a new fixed nail set with the default grid spacing and minimum distance must be valid on Grid");
+    }
+
+    // The grid spacing of the Interior fill: a whole multiple of the minimum distance on Grid, at least the minimum distance on Delaunay.
+    // Values are rounded to 1 um. The Outline fill ignores the grid spacing, and a non-positive value is left to the number checks.
+    private static void CheckGridSpacingRule(List<string> failures)
+    {
+        const string interior = "interior";
+        const string outline = "outline";
+        const string grid = LayoutStore.MethodGrid;
+        const string delaunay = LayoutStore.MethodDelaunay;
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 10, 10) == null,
+            "a Grid spacing of 10 mm with a minimum distance of 10 mm must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 20, 10) == null,
+            "a Grid spacing of 20 mm with a minimum distance of 10 mm must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 10.0004, 10) == null,
+            "a Grid spacing that rounds to 10 mm at 1 um must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 10.0006, 10) is { } above
+            && above.Contains("10 mm", StringComparison.Ordinal),
+            "a Grid spacing of 10.0006 mm rounds to 10.001 mm and must be refused, naming the minimum distance of 10 mm");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 15, 10) is { } between
+            && between.Contains("10 mm", StringComparison.Ordinal),
+            "a Grid spacing of 15 mm with a minimum distance of 10 mm must be refused, naming the minimum distance of 10 mm");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 5, 10) != null,
+            "a Grid spacing of 5 mm with a minimum distance of 10 mm must be refused");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, delaunay, 5, 10) != null,
+            "a Delaunay grid spacing of 5 mm with a minimum distance of 10 mm must be refused");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, delaunay, 10, 10) == null,
+            "a Delaunay grid spacing of 10 mm with a minimum distance of 10 mm must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, delaunay, 12.5, 10) == null,
+            "a Delaunay grid spacing of 12.5 mm with a minimum distance of 10 mm must be accepted (no multiple)");
+        Expect(failures, SupportsPage.GridSpacingReason(outline, grid, 5, 10) == null,
+            "the Outline fill must accept any grid spacing on Grid");
+        Expect(failures, SupportsPage.GridSpacingReason(outline, delaunay, 5, 10) == null,
+            "the Outline fill must accept any grid spacing on Delaunay");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 0, 10) == null,
+            "a non-positive grid spacing is left to the number checks, not judged by the rule");
     }
 
     // The default name of a fixed nail set that is not typed: its kind, its size and its offset, in mm, in plain ASCII. A circle or a

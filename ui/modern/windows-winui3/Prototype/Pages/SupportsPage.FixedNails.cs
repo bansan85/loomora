@@ -60,7 +60,8 @@ public sealed partial class SupportsPage
     private const string NotListed = "The fixed nail set was saved, but the list of fixed nail sets does not show it.";
     private const double DefaultNailingAreaSizeMm = 200;
     private const double DefaultNailingAreaHeightMm = 150;
-    private const double DefaultGridSpacingMm = 5;
+    // The grid spacing of a new set: 1 cm, a multiple of the default minimum distance, so the Grid placement is valid.
+    internal const double DefaultGridSpacingMm = 10;
     private const double DefaultDiameterMm = 1;
     // The minimum distance between the centres of two nails of a new set: 1 cm.
     internal const double DefaultMinDistanceMm = 10;
@@ -409,7 +410,8 @@ public sealed partial class SupportsPage
     }
 
     // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a nailing area out
-    // of range, or a number that is not filled in. A blank name is not a reason: it falls back to the description (NameOfDraft).
+    // of range, a number that is not filled in, or a grid spacing that breaks its rule. A blank name is not a reason: it falls back to
+    // the description (NameOfDraft).
     private string? FixedProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
@@ -418,7 +420,9 @@ public sealed partial class SupportsPage
             return _blockReason;
         if (FixedAreaShape.Problem is string shapeProblem)
             return shapeProblem;
-        return NumbersFilled() ? null : NumbersNeeded;
+        if (!NumbersFilled())
+            return NumbersNeeded;
+        return GridSpacingReason(_fill, _method, FixedGridSpacingBox.Value, FixedMinDistanceBox.Value);
     }
 
     // Whether every number of the new set holds a number. The grid spacing counts only for the Interior fill.
@@ -828,6 +832,25 @@ public sealed partial class SupportsPage
         string names = JoinQuoted(source.BlockedBy.Select(blocked => blocked.Name).ToList());
         string usage = source.BlockedBy.Count == 1 ? "the String " + names + " uses" : "the Strings " + names + " use";
         return "The nails are not computed: " + usage + " this support with an image that has anchored nails.";
+    }
+
+    // The reason the grid spacing of the Interior fill breaks its rule, or null when it does not. On Grid the spacing is a whole multiple
+    // of the minimum distance, so the grid is regular. On Delaunay it is at least the minimum distance. Both are compared in whole
+    // micrometres, rounded from the millimetres. A non-positive value is left to the number checks.
+    internal static string? GridSpacingReason(string fill, string method, double gridSpacingMm, double minDistanceMm)
+    {
+        if (fill != FillInterior || !double.IsFinite(gridSpacingMm) || !double.IsFinite(minDistanceMm))
+            return null;
+        double spacingUm = Math.Round(gridSpacingMm * 1000, MidpointRounding.AwayFromZero);
+        double minUm = Math.Round(minDistanceMm * 1000, MidpointRounding.AwayFromZero);
+        if (spacingUm <= 0 || minUm <= 0)
+            return null;
+        string minimum = (minUm / 1000).ToString("0.###", CultureInfo.InvariantCulture) + " mm";
+        if (method == LayoutStore.MethodGrid)
+            return spacingUm % minUm == 0 ? null : "The grid spacing must be a multiple of the minimum distance, " + minimum + ".";
+        if (method == LayoutStore.MethodDelaunay)
+            return spacingUm >= minUm ? null : "The grid spacing must be at least the minimum distance, " + minimum + ".";
+        return null;
     }
 
     // Whether a run of the set shown starts: a set is shown, the set is editable (a set that a String uses is not), and no reason
