@@ -1,6 +1,6 @@
 {
   "name": "support-add-saves",
-  "description": "Adding a 2D support from its picker tile, then Fixed nails (supports.tab-fixed-nails) and OK on Fixed nails (supports.fixed-ok-button), keeps the application running. The first support of the project opens the Images tab on its list, with no file picker, and the Supports page is still there when it is shown again. The first row of the list must not end the application: its thumbnail Clip is a RectangleGeometry of its own, never shared. The project is not saved.",
+  "description": "Adding a 2D support from its picker tile, then Fixed nails (supports.tab-fixed-nails) and the page title (shell.page-title-button) returns to the list, keeps the application running. The first support of the project opens the Images tab on its list, with no file picker, and the Supports page is still there when it is shown again. The first row of the list must not end the application: its thumbnail Clip is a RectangleGeometry of its own, never shared. The project is not saved.",
   "assumptions": [
     "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the Supports page is shown on its list, with supports.add-support-button enabled",
     "the Add support button (supports.add-support-button) opens the shape picker, and the Clover tile (supports.shape-clover) adds a new support of 200 mm at once (SupportsPage.AddSupportAsync, Session.EditAsync) and opens its editor; the Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, and OK on Fixed nails closes the editor",
@@ -16,7 +16,7 @@
     {"invoke": "supports.shape-clover", "timeout_ms": 10000},
     {"expect": "supports.tab-fixed-nails", "timeout_ms": 10000},
     {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
-    {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button", "timeout_ms": 10000},
     {"wait": 3000},
     {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
     {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},

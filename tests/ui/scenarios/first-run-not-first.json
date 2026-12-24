@@ -20,7 +20,7 @@
     {"invoke": "supports.shape-clover", "timeout_ms": 10000},
     {"expect": "supports.tab-fixed-nails", "timeout_ms": 10000},
     {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
-    {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
+    {"invoke": "shell.page-title-button", "timeout_ms": 10000},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
     {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
     {"go": "shell.nav-spools"},
