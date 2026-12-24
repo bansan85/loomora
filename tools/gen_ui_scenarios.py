@@ -5387,7 +5387,7 @@ PAGE_SCENARIOS = (
         "The generated project of 100,000 nails and 5,000,000 steps (python tools/gen_large_project.py --kind "
         "large: one frame, one fixed nail set (layout) of 100,000 nails, one image, one String, one spool, one "
         "result of 5,000,000 steps) opens, is browsed page by page and is saved. The String Large string takes "
-        "the fixed nail set Grid of 100000 nails, shown in the Fixed nail set dropdown of its editor with the "
+        "the fixed nail set Interior of 100000 nails, shown in the Fixed nail set dropdown of its editor with the "
         "stored nails drawn on the stage. A heartbeat timer of the UI thread fails the check when the window was "
         "blocked for more than 1 s during the whole run (SC-004). The times of the open, of the first edit (the "
         "editor reads the file once more) and of the save are measured and reported, with no limit (the 3 s "
@@ -5402,7 +5402,7 @@ PAGE_SCENARIOS = (
             "model, tools/gen_field_matrix.py FIXED_IDS), and it is the only fixed nail set of its support. The "
             "String Large string (String 1 of compute.json, written by tools/gen_large_project.py) takes that "
             "support, that set, the image Image 1 (a photograph) and the spool of the project, so the Fixed nail set "
-            "dropdown (string.fixed-set-combo) lists the set as Grid of 100000 nails and the image combo "
+            "dropdown (string.fixed-set-combo) lists the set as Interior of 100000 nails and the image combo "
             "(string.image-combo) shows Image 1, Photograph",
             "the limit is 1000 ms between two ticks of the dispatcher timer of the UI thread (100 ms period), the "
             "largest gap included: the check fails on a long block, never on the work itself, which runs on a worker "
@@ -5442,8 +5442,8 @@ PAGE_SCENARIOS = (
             {"set": "string.string-list", "value": "Large string", "timeout_ms": 30000},
             {"expect": "string.support-combo", "value": "Large frame", "timeout_ms": 30000},
             {"expect": "string.image-combo", "value": "Image 1, Photograph", "timeout_ms": 30000},
-            {"set": "string.fixed-set-combo", "value": "Grid of 100000 nails", "timeout_ms": 30000},
-            {"expect": "string.fixed-set-combo", "value": "Grid of 100000 nails", "timeout_ms": 30000},
+            {"set": "string.fixed-set-combo", "value": "Interior of 100000 nails", "timeout_ms": 30000},
+            {"expect": "string.fixed-set-combo", "value": "Interior of 100000 nails", "timeout_ms": 30000},
             {"go": "shell.nav-workshop"},
             {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},
             {"go": "shell.nav-path-export"},
