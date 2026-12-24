@@ -390,9 +390,10 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
 
     public async Task<bool> TryLeaveEditorAsync()
     {
-        if (!EditorOpen)
+        // Nothing to save: the editor leaves whatever its input (EditorLeave.RefusalOf).
+        if (!EditorOpen || !HasChanges())
             return true;
-        string? refusal = EditorLeave.RefusalOf(HasChanges(), InputProblem(), ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
+        string? refusal = EditorLeave.RefusalOf(true, InputProblem(), ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
         if (refusal != null)
         {
             Notice.Error("Save the spool", refusal, "The spool was not saved.",
