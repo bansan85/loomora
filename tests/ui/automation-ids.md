@@ -284,7 +284,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Interior fill |
 | TextBlock | `supports.fixed-reason-text` | Text | The reason the nails are not computed (a String blocks the support, or a value is missing or refused), hidden when there is none |
 | ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
-| ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-grid` | ComboBoxItem | Outline, Interior (the grid fill) |
+| ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-interior` | ComboBoxItem | Outline, Interior (the interior fill) |
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the last successful run: the nails placed and missing, with the reason. Hidden until a run reports |
 
 ## Spools (`spools.`)
