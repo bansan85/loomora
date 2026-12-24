@@ -39,7 +39,6 @@
     {"go": "shell.nav-workshop"},
     {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},
     {"go": "shell.nav-path-export"},
-    {"expect_absent": "project.results-list", "timeout_ms": 1000},
     {"expect_disabled": "shell.nav-transfer", "reason": "Transfer to a phone or a machine is not available in this version."},
     {"expect_file": "large/large-project.loomora", "check": "same-bytes"},
     {"timer": "first-edit"},

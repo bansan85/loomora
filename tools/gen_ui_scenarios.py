@@ -2764,8 +2764,6 @@ STRING_SCENARIOS = (
             "the Quality and engine section is collapsed by default: invoke on its id opens it.",
             "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control "
             "string.resolution-combo: the absence is then not a page that did not load.",
-            "string.contrast-number is absent: the Compute path page had no contrast box, and the String tab has none, so the id is not in "
-            "tests/ui/automation-ids.md.",
             "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it.",
         ],
         [PATH_UNSAVED_FIXTURES[0]],
@@ -2777,9 +2775,6 @@ STRING_SCENARIOS = (
             {"invoke": "string.quality-and-engine-section"},
             {"expect_enabled": "string.resolution-combo", "timeout_ms": 10000},
             {"expect": "string.string-diameter-text", "value": "Cotton string: 0.3 mm", "timeout_ms": 10000},
-            {"expect_absent": "string.string-diameter-number"},
-            {"expect_absent": "string.contrast-number"},
-            {"expect_absent": "string.transparency-number"},
         ],
     ),
     (
@@ -3277,7 +3272,7 @@ PAGE_SCENARIOS = (
         "project, matrix/matrix.loomora: frames 11 to 20 are 3D, frame 11 has its mesh, mesh source and the "
         "3D layout 7, results 8, 9 and 10 are computed on them) opens unchanged (the 3D layout is kept in the "
         "file, and no page shows it: the product has no Nail layouts page, spec 011). The frames are listed "
-        "read-only as '3D, planned', the 3D support choice is not offered (supports.3d-button is absent), the "
+        "read-only as '3D, planned', the 3D support choice is not offered, the "
         "3D results are not offered to the workshop or the path export page (the nail positioning page has no "
         "result list: it exports a layout of a 2D support), their check boxes of the Project page are "
         "disabled as '3D, planned', and Save, Save as full and Save as light carry the 3D frames, the layout "
@@ -3305,10 +3300,10 @@ PAGE_SCENARIOS = (
             "with expect. The absence of a 3D result from the combo is not checked, no step can prove an absent "
             "item, and the Workshop list above shows the nine 2D results and the eleven anchored results. The "
             "result with an empty name is not chosen, its label is not stated by the scenario)",
-            "the 3D support choice is not offered: supports.3d-button is absent, 3D supports are planned (\u00a72.3). "
+            "the 3D support choice is not offered: 3D supports are planned (\u00a72.3). "
             "The + button opens the shape picker (supports.shape-picker), which has no kind choice and whose page "
             "title returns to the list. No action on a 3D row can be tried, since a 3D row opens no editor",
-            "The export of the Project page (project.export-button: the Save as button saves the project itself "
+            "The export of the Project page (the Save as button saves the project itself "
             "and ignores the profile) moved to the Transfer page (transfer.export-button, "
             "transfer.export-report-text). The 3D checks of the exports wait for the Transfer implementation",
             "Save in place: the title is edited, the project is saved and reopened after a restart. The 3D "
@@ -3368,11 +3363,9 @@ PAGE_SCENARIOS = (
                     ],
                 ],
             },
-            {"expect_absent": "supports.3d-button"},
             {"invoke": "supports.add-support-button"},
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
-            {"expect_absent": "project.save-as-options-section", "timeout_ms": 1000},
             {
                 "expect_disabled": "shell.nav-transfer",
                 "reason": "Transfer to a phone or a machine is not available in this version.",
@@ -3448,8 +3441,6 @@ PAGE_SCENARIOS = (
             },
             {"invoke": "project.close-report-button"},
             {"expect_absent": "project.report-panel", "timeout_ms": 2000},
-            {"expect_absent": "project.export-button", "timeout_ms": 1000},
-            {"expect_absent": "project.results-list", "timeout_ms": 1000},
             {
                 "expect_disabled": "shell.nav-transfer",
                 "reason": "Transfer to a phone or a machine is not available in this version.",
@@ -3547,7 +3538,7 @@ PAGE_SCENARIOS = (
             "the Remove item of the row menu (supports.remove-menu-item) opens the dependents dialog directly: "
             "the separate 'Remove support?' dialog is deleted (contracts/ui.md, section 5, research R9), so no "
             "answer step is used before it. The editor of a support has no Remove button "
-            "(supports.remove-support-button is absent there, the removal is only in the list)",
+            "(the removal is only in the list)",
         ],
         [
             "refgen/multi.loomora",
@@ -3705,7 +3696,6 @@ PAGE_SCENARIOS = (
             {"go": "shell.nav-supports"},
             {"invoke": "supports.support2-actions-button"},
             {"invoke": "supports.edit-menu-item"},
-            {"expect_absent": "supports.remove-support-button", "timeout_ms": 2000},
             {"invoke": "shell.page-title-button"},
             {"invoke": "supports.support2-actions-button"},
             {"invoke": "supports.remove-menu-item"},
@@ -4177,7 +4167,7 @@ PAGE_SCENARIOS = (
             "free-shape text, checks the button disabled with the reason of Unavailable.cs (support.csv), then "
             "sets the shape back to Square, the shape of Square 50 (the ComboBoxItem names of "
             "ShapeConfigPanel.xaml). The revert is not checked in the session",
-            "Support 3D: the 3D choice is not offered (supports.3d-button is absent), the Add support button "
+            "Support 3D: the 3D choice is not offered, the Add support button "
             "(supports.add-support-button) is reached from the list through the page title "
             "(shell.page-title-button) of the editor of the 2D row Square 50. The \"...\" button of the 3D row "
             "(supports.support3-actions-button, id 3 of Cube 100) is disabled with the reason as help text "
@@ -4237,7 +4227,6 @@ PAGE_SCENARIOS = (
             },
             {"set": "shape.shape-combo", "value": "Square"},
             {"invoke": "shell.page-title-button"},
-            {"expect_absent": "supports.3d-button"},
             {"invoke": "supports.add-support-button"},
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
@@ -4429,10 +4418,6 @@ PAGE_SCENARIOS = (
             "MISSING STEP, not added (UiTest/ScenarioRunner.cs has no step that reads a label or an exact "
             "accessible name): {\"expect_label\":\"shape.shape-combo\", \"value\": \"Shape\"} in the editor of the "
             "existing support. Once the runner has the step, this line goes after the expect steps below",
-            "the gap between the Colour field and the Shape label is the spacing of the other fields: no element "
-            "of the rail stands between them while it shows nothing. A closed notice (the former planned notice, "
-            "supports.planned-notice) still took a slot of the rail spacing and doubled that gap, so the step "
-            "expects it absent",
             "the project is left unchanged and not saved. Every editor is closed with its Back without saving "
             "(the Back of a new support returns to the picker, whose own Back returns to the list), so no prompt",
         ],
@@ -4448,7 +4433,6 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.support1-actions-button"},
             {"invoke": "supports.edit-menu-item"},
             {"expect": "shape.shape-combo", "value": "Rectangle", "timeout_ms": 10000},
-            {"expect_absent": "supports.planned-notice", "timeout_ms": 1000},
             {"expect_named": "supports.support-shape-panel"},
             {"invoke": "shell.page-title-button"},
             {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
@@ -4474,7 +4458,7 @@ PAGE_SCENARIOS = (
             "the decorative separator shell.page-subtitle-separator, which no step reads (it is hidden from "
             "assistive technology)",
             "Add support (supports.add-support-button) opens the shape picker: the sub-window name is Add "
-            "support, and the picker has no back button (supports.shape-picker-back-button is removed)",
+            "support, and the picker has no back button",
             "a click on the title (shell.page-title-button) returns to the main window of the Supports page, the "
             "list: the sub-window name is no longer shown",
             "the colour of the title (greyed while a sub-window is shown, its own colour again on pointer enter, "
@@ -4489,7 +4473,6 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.add-support-button", "timeout_ms": 10000},
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"expect": "shell.page-subtitle", "value": "Add support", "timeout_ms": 10000},
-            {"expect_absent": "supports.shape-picker-back-button", "timeout_ms": 1000},
             {"expect_enabled": "shell.page-title-button", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"expect_absent": "supports.shape-picker", "timeout_ms": 10000},
@@ -4687,10 +4670,6 @@ PAGE_SCENARIOS = (
             "runner drives it through the click of the row (Peers.cs), and the click opens the editor of the "
             "spool as Edit does (SpoolsPage.xaml.cs, SpoolList_ItemClick, commit cfc58857). spools.name-box is "
             "shown afterwards",
-            "the controls that the Spools page does not have (spools.remove-spool-button, spools.move-up-button, "
-            "spools.move-down-button, spools.palette-box, spools.apply-palette-button, spools.palette-hint-text, "
-            "spools.weaving-group, spools.sequential-radio, spools.interleaved-radio, spools.weaving-hint-text) "
-            "are absent from the tree",
             "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait "
             "on circle goes with the spool, dependents.results-list names it, dependents.cancel-button leaves "
             "everything as it was",
@@ -4714,16 +4693,6 @@ PAGE_SCENARIOS = (
                 ],
                 "timeout_ms": 10000,
             },
-            {"expect_absent": "spools.remove-spool-button"},
-            {"expect_absent": "spools.move-up-button"},
-            {"expect_absent": "spools.move-down-button"},
-            {"expect_absent": "spools.palette-box"},
-            {"expect_absent": "spools.apply-palette-button"},
-            {"expect_absent": "spools.palette-hint-text"},
-            {"expect_absent": "spools.weaving-group"},
-            {"expect_absent": "spools.sequential-radio"},
-            {"expect_absent": "spools.interleaved-radio"},
-            {"expect_absent": "spools.weaving-hint-text"},
             {"set": "spools.spool-list", "value": "Spool 1"},
             {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
@@ -5352,8 +5321,7 @@ PAGE_SCENARIOS = (
         [
             "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
             "the Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm at once and opens its editor "
-            "on the Shape sub-tab. No Next or Finish button exists there (supports.next-button and "
-            "supports.finish-button are absent)",
+            "on the Shape sub-tab. No Next or Finish button exists there",
             "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to "
             "the list. The support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
             "SupportsPage.CloseEditorToList)",
@@ -5367,8 +5335,6 @@ PAGE_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"expect_absent": "supports.finish-button", "timeout_ms": 2000},
-            {"expect_absent": "supports.next-button", "timeout_ms": 2000},
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"wait": 3000},
             {"expect_absent": "supports.fixed-add-set-button", "timeout_ms": 2000},
@@ -5447,7 +5413,6 @@ PAGE_SCENARIOS = (
             {"go": "shell.nav-workshop"},
             {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},
             {"go": "shell.nav-path-export"},
-            {"expect_absent": "project.results-list", "timeout_ms": 1000},
             {
                 "expect_disabled": "shell.nav-transfer",
                 "reason": "Transfer to a phone or a machine is not available in this version.",

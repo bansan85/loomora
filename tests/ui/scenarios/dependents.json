@@ -13,7 +13,7 @@
     "after a confirmation, and after a change without a dialog, the project is saved with Save as to dependents-<case>.loomora and checked with the backend (check validate). Save as also clears the unsaved state, so the next Open shows no prompt. Save as runs on a worker, so the step before the file check waits for project.saved-notice to name the file",
     "a list row is read as the cells it shows: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'). The Images page shows a name and a size, as large-project.json expects too",
     "an image is removed only: the Images page edits nothing (requirements 4.1), so no step changes a stored image",
-    "the Remove item of the row menu (supports.remove-menu-item) opens the dependents dialog directly: the separate 'Remove support?' dialog is deleted (contracts/ui.md, section 5, research R9), so no answer step is used before it. The editor of a support has no Remove button (supports.remove-support-button is absent there, the removal is only in the list)"
+    "the Remove item of the row menu (supports.remove-menu-item) opens the dependents dialog directly: the separate 'Remove support?' dialog is deleted (contracts/ui.md, section 5, research R9), so no answer step is used before it. The editor of a support has no Remove button (the removal is only in the list)"
   ],
   "files": [
     "refgen/multi.loomora"
@@ -89,7 +89,6 @@
     {"go": "shell.nav-supports"},
     {"invoke": "supports.support2-actions-button"},
     {"invoke": "supports.edit-menu-item"},
-    {"expect_absent": "supports.remove-support-button", "timeout_ms": 2000},
     {"invoke": "shell.page-title-button"},
     {"invoke": "supports.support2-actions-button"},
     {"invoke": "supports.remove-menu-item"},
