@@ -23,6 +23,8 @@ internal static class FixedNailsSelfTest
                 "a fixed nail set run must refuse the fill \"" + fill + "\" with the reason of the fills");
         }
         CheckStoredOptions(failures);
+        CheckStoredFill(failures);
+        CheckWrittenFill(failures);
         CheckRunMesh(failures);
         CheckRunRequest(failures);
 
@@ -49,6 +51,47 @@ internal static class FixedNailsSelfTest
             "a stored fixed nail set with outline true and method delaunay must read both");
         Expect(failures, LayoutStore.ParseParams(grid, 3).Method == "grid",
             "a stored fixed nail set with method grid must read the grid placement");
+    }
+
+    // A stored set reads its fill (interior, else outline) and its grid spacing (the default 10 mm when the entry has none).
+    private static void CheckStoredFill(List<string> failures)
+    {
+        byte[] interior = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"fill\":\"interior\"," +
+                                                 "\"grid_spacing_mm\":20}}}");
+        byte[] outline = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"fill\":\"outline\"}}}");
+        byte[] absent = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2}}}");
+        Expect(failures, LayoutStore.ParseParams(interior, 3).Fill == "interior",
+            "a stored fixed nail set with the fill interior must read the Interior fill");
+        Expect(failures, LayoutStore.ParseParams(outline, 3).Fill == "outline" && LayoutStore.ParseParams(absent, 3).Fill == "outline",
+            "a stored fixed nail set with the fill outline, or with no fill member, must read the Outline fill");
+        Expect(failures, LayoutStore.ParseParams(interior, 3).GridSpacingMm == 20,
+            "a stored fixed nail set with grid_spacing_mm 20 must read the grid spacing 20");
+        Expect(failures, LayoutStore.ParseParams(absent, 3).GridSpacingMm == 10,
+            "a stored fixed nail set with no grid_spacing_mm member must read the default grid spacing of 10 mm");
+    }
+
+    // The entry the store writes holds the fill token and the grid spacing, and reads back the same. A null fill keeps the member the
+    // entry holds (a rename gives none).
+    private static void CheckWrittenFill(List<string> failures)
+    {
+        var entry = new JsonObject();
+        using NailSet nails = NailSet.Empty();
+        LayoutStore.WriteParams(entry, new LayoutEdit(null, 1, "Top", nails, 10, 1.2, Fill: "interior", GridSpacingMm: 20));
+        Expect(failures, entry["fill"]?.GetValue<string>() == "interior" && entry["grid_spacing_mm"]?.GetValue<double>() == 20,
+            "the entry written for an Interior set must hold the fill interior and the grid spacing 20");
+        var root = new JsonObject { ["layouts"] = new JsonObject { ["3"] = entry } };
+        LayoutParams read = LayoutStore.ParseParams(Encoding.UTF8.GetBytes(root.ToJsonString()), 3);
+        Expect(failures, read.Fill == "interior" && read.GridSpacingMm == 20,
+            "an entry written for an Interior set must read back as the Interior fill with the grid spacing 20");
+
+        var outlined = new JsonObject();
+        LayoutStore.WriteParams(outlined, new LayoutEdit(null, 1, "Top", nails, 10, 1.2, Fill: "outline", GridSpacingMm: 10));
+        Expect(failures, outlined["fill"]?.GetValue<string>() == "outline" && outlined["grid_spacing_mm"]?.GetValue<double>() == 10,
+            "the entry written for an Outline set must hold the fill outline and its grid spacing");
+
+        LayoutStore.WriteParams(entry, new LayoutEdit(null, 1, "Top", nails, 10, 1.2));
+        Expect(failures, entry["fill"]?.GetValue<string>() == "interior" && entry["grid_spacing_mm"]?.GetValue<double>() == 20,
+            "an edit with no fill and no grid spacing must keep the fill and the grid spacing the entry holds");
     }
 
     // The mesh of an Interior run follows the placement, and the check box is the outline flag whatever the placement: Delaunay runs

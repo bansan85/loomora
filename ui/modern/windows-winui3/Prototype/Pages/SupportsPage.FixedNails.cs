@@ -61,7 +61,7 @@ public sealed partial class SupportsPage
     private const double DefaultNailingAreaSizeMm = 200;
     private const double DefaultNailingAreaHeightMm = 150;
     // The grid spacing of a new set: 1 cm, a multiple of the default minimum distance, so the Grid placement is valid.
-    internal const double DefaultGridSpacingMm = 10;
+    internal const double DefaultGridSpacingMm = LayoutStore.DefaultGridSpacingMm;
     private const double DefaultDiameterMm = 1;
     // The minimum distance between the centres of two nails of a new set: 1 cm.
     internal const double DefaultMinDistanceMm = 10;
@@ -274,8 +274,8 @@ public sealed partial class SupportsPage
         }
     }
 
-    // Fills the fields from the chosen set. A stored set shows its name, its nailing area, its offset and its options, with its note
-    // while a String uses it. Its fill is not stored, so it shows Outline. A new set takes the defaults and a free name. With no
+    // Fills the fields from the chosen set. A stored set shows its name, its nailing area, its offset, its fill and its options, with its
+    // note while a String uses it. A new set takes the defaults and a free name. With no
     // set shown, the fields are hidden and keep their values. Filling starts no run.
     private void FillFixedFields()
     {
@@ -321,8 +321,8 @@ public sealed partial class SupportsPage
     private void FillStoredSetFields(FixedSetSummary stored, ShapeSpec? spec)
     {
         string? token = spec == null ? null : FixedNailsSession.TokenOfShape(spec.Shape);
-        (double diameter, double minDistance, int maxNails, bool outline, string method) = Fixed.OptionsOfFixedSet(stored.Id);
-        _fill = FillOutline;
+        LayoutParams options = Fixed.OptionsOfFixedSet(stored.Id);
+        _fill = options.Fill;
         _shape = token ?? ShapeRectangle;
         _shownDescription = null;
         FixedSetBox.Text = stored.Name;
@@ -331,14 +331,14 @@ public sealed partial class SupportsPage
         FixedOffsetXBox.Value = stored.OffsetXmm;
         FixedOffsetYBox.Value = stored.OffsetYmm;
         SelectEntry(FixedFillBox, _fill);
+        FixedGridSpacingBox.Value = options.GridSpacingMm;
+        FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
+        FixedCountBox.Value = options.MaxNails > 0 ? options.MaxNails : NailCountDefault;
+        FixedDiameterBox.Value = options.NailDiameterMm;
+        FixedMinDistanceBox.Value = options.MinDistanceMm;
+        FixedOutlineBox.IsChecked = options.Outline;
+        _method = options.Method;
         SelectEntry(FixedPlacementBox, _method);
-        FixedGridSpacingBox.Value = DefaultGridSpacingMm;
-        FixedGridSpacingBox.Visibility = Show(false);
-        FixedCountBox.Value = maxNails > 0 ? maxNails : NailCountDefault;
-        FixedDiameterBox.Value = diameter;
-        FixedMinDistanceBox.Value = minDistance;
-        FixedOutlineBox.IsChecked = outline;
-        _method = method;
         FixedNoteText.Text = StoredSetNote(stored);
     }
 

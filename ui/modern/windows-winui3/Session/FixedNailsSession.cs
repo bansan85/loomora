@@ -27,7 +27,8 @@ internal sealed record SaveResult(bool Succeeded, string Message);
 
 // The values of a fixed nail set as the page shows them. Id is null for a new set. Shape is the shape with its sizes and its details,
 // as the shape panel holds them (a circle and a square have one size, which is the width and the height). Fill is "outline" or
-// "interior" (the names of the core). GridSpacingMm is read for the interior fill only, Count is the number of nails asked for.
+// "interior" (the names of the core). GridSpacingMm is stored with the set and used by the interior fill only, Count is the number of
+// nails asked for.
 // Outline is the check box Combine with outline: it is stored with the set, and it adds the outline to the run of the interior fill.
 // Method is the interior placement, "delaunay" or "grid" (LayoutStore.MethodDelaunay, MethodGrid): it is read for the interior fill only.
 internal sealed record FixedSetDraft(int? Id, int FrameId, string Name, Prototype.ShapeSpec Shape, double OffsetXmm, double OffsetYmm,
@@ -150,11 +151,13 @@ internal sealed class FixedNailsSession
         using NailSet layoutNails = NailSet.FromNails(nails);
         if (writesNails)
             layoutNails.MarkReplaced(existing is { NailCount: > 0 });
-        // The placement is stored for the interior fill only: an Outline set keeps the member its entry holds (the fill is not stored).
+        // The placement is stored for the interior fill only: an Outline set keeps the member its entry holds.
         string? method = draft.Fill == "interior" ? draft.Method : null;
+        // The grid spacing is stored whatever the fill. An empty box (NaN) keeps the member its entry holds.
+        double? gridSpacing = double.IsFinite(draft.GridSpacingMm) ? draft.GridSpacingMm : null;
         SessionResult saved = await store.SaveAsync(root, new LayoutEdit(existing, (uint)draft.FrameId, draft.Name, layoutNails,
             draft.MinDistanceMm, draft.NailDiameterMm, current.MaxNails, Prototype.SupportStore.ShapeJson(draft.Shape, null),
-            WritesNails: writesNails, Outline: draft.Outline, Method: method));
+            WritesNails: writesNails, Outline: draft.Outline, Method: method, Fill: draft.Fill, GridSpacingMm: gridSpacing));
         if (!saved.Succeeded)
             return new SaveResult(false, NameMessage(Text(saved)));
         if (existing != null && writesNails)
@@ -199,14 +202,10 @@ internal sealed class FixedNailsSession
         return nailingAreaJson == null ? null : Prototype.SupportStore.ShapeFromParamsJson(nailingAreaJson, out _);
     }
 
-    // The options of a stored fixed nail set: its nail diameter and its minimum distance (mm), its maximum number of nails (0: no
-    // maximum), whether it combines the outline (false when the entry has no such member), and its interior placement (grid when the
-    // entry has no such member).
-    public (double NailDiameterMm, double MinDistanceMm, int MaxNails, bool Outline, string Method) OptionsOfFixedSet(int id)
-    {
-        LayoutParams options = store.ParamsOf((uint)id);
-        return (options.NailDiameterMm, options.MinDistanceMm, options.MaxNails, options.Outline, options.Method);
-    }
+    // The options of a stored fixed nail set: its fill, its nail diameter, its minimum distance (mm), its maximum number of nails (0: no
+    // maximum), whether it combines the outline, its interior placement and its grid spacing (mm). Each takes its default when its
+    // entry has no such member (outline, 0, false, grid and 10 mm).
+    public LayoutParams OptionsOfFixedSet(int id) => store.ParamsOf((uint)id);
 
     // The shape module's name of a nailing area token ("circle" to Circle), or null for a token the page does not draw.
     internal static string? ShapeNameOf(string token) => ShapeNames.GetValueOrDefault(token);
