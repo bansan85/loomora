@@ -2049,7 +2049,7 @@ UI_RULES = [
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
     ("image.width_px", "derived", "read from the imported image after its orientation is applied"),
     ("image.height_px", "derived", "read from the imported image after its orientation is applied"),
-    ("image.width_cm", "unreachable", "the Images page has no width control yet (the UI step adds it)"),
+    ("image.width_cm", "typed", "images.anchored-width-number"),
     ("image.color_mode", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
     ("image.shape", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
     ("image.source*", "derived", "the imported file, stored as it is (check image-upright)"),

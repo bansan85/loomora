@@ -1033,8 +1033,8 @@
       "detail": "read from the imported image after its orientation is applied"
     },
     "image.width_cm": {
-      "class": "unreachable",
-      "detail": "the Images page has no width control yet (the UI step adds it)"
+      "class": "typed",
+      "detail": "images.anchored-width-number"
     },
     "image.source": {
       "class": "derived",
