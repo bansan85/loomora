@@ -21,6 +21,7 @@
 #include "placement/outline.hpp"
 #include "placement/params.hpp"
 #include "placement/placement.hpp"
+#include "placement/singular.hpp"
 #include "placement/sizing.hpp"
 
 using loomora::placement::EdgeStrength;
@@ -100,6 +101,15 @@ bool has_node(const std::vector<PlacedNail> &nails, std::int64_t x_um, std::int6
             return true;
     }
     return false;
+}
+
+// The kind of the nail at (x_um, y_um), or 0 when the run placed no nail there.
+std::uint32_t kind_at(const std::vector<PlacedNail> &nails, std::int64_t x_um, std::int64_t y_um) {
+    for (const PlacedNail &nail : nails) {
+        if (nail.x_um == x_um && nail.y_um == y_um)
+            return nail.kind;
+    }
+    return 0;
 }
 
 } // namespace
@@ -532,4 +542,30 @@ TEST_CASE("Delaunay counts the shape sides it cannot keep, and the report gives 
     const loomora::placement::Result layout_run = loomora::placement::place(
         solid_mesh_params(loomora::placement::kDelaunayTriangulation, false), solid_square(), nullptr, nullptr);
     CHECK(number_after(loomora::placement::report_json(layout_run.report), key) == -1);
+}
+
+TEST_CASE("a mesh node 0.3 spacing inside a slanted outline side is on the outline (adaptive grid)",
+          "[placement][mesh]") {
+    // A triangle (-40, -40), (20, 40), (-40, 40) mm with no raster, in a 100 mm box centred on the
+    // origin. The nodes lie every 5 mm from the corner (-50, 50) mm, so the node (-25, -15) mm lies
+    // 3 mm inside the slanted side from (-40, -40) to (20, 40) mm, which is 0.3 of the 10 mm
+    // spacing, and 15 mm from the two other sides. The node (-30, 0) mm lies 10 mm from every side.
+    Geometry geometry = Geometry();
+    geometry.width_mm = 100.0;
+    geometry.height_mm = 100.0;
+    geometry.centre_x_mm = 0.0;
+    geometry.centre_y_mm = 0.0;
+    geometry.raster.width = 0;
+    geometry.raster.height = 0;
+    const Point corners[3] = {{-40.0, -40.0}, {20.0, 40.0}, {-40.0, 40.0}};
+    geometry.outline.assign(corners, corners + 3);
+    const Outcome out = run_grid(geometry, image(100, 100, 255), kSpacing);
+    REQUIRE_FALSE(out.run.cancelled);
+    // The tolerance of the mesh is half the spacing (5 mm): the first node lies on the outline, the
+    // second one is interior.
+    CHECK(kind_at(out.nails, -25000, -15000) == loomora::placement::kKindBoundary);
+    CHECK(kind_at(out.nails, -30000, 0) == loomora::placement::kKindInterior);
+    // A zero tolerance, as a support without a raster had before, leaves the first node interior.
+    CHECK(loomora::placement::layout_kind(geometry, 0.0, -25000, -15000) ==
+          loomora::placement::kKindInterior);
 }
