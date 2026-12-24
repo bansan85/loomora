@@ -15,33 +15,34 @@ using loomora::placement::fill_refusal_reason; using loomora::placement::FillKin
 namespace {
 
 const ImageKind kImages[] = {ImageKind::kPhotograph, ImageKind::kSolidShapes, ImageKind::kNone};
-const FillKind kFills[] = {FillKind::kOutline, FillKind::kGrid,  FillKind::kEdge,
-                           FillKind::kDensity, FillKind::kMotif, FillKind::kMeshContours};
+const FillKind kFills[] = {FillKind::kOutline, FillKind::kInterior, FillKind::kEdge,
+                           FillKind::kDensity, FillKind::kMotif,    FillKind::kMeshContours};
 
 } // namespace
 
-TEST_CASE("fill_rules: a photograph allows outline, grid, edge and density only", "[placement][fill_rules]") {
+TEST_CASE("fill_rules: a photograph allows outline, interior, edge and density only",
+          "[placement][fill_rules]") {
     CHECK(fill_allowed(ImageKind::kPhotograph, FillKind::kOutline));
-    CHECK(fill_allowed(ImageKind::kPhotograph, FillKind::kGrid));
+    CHECK(fill_allowed(ImageKind::kPhotograph, FillKind::kInterior));
     CHECK(fill_allowed(ImageKind::kPhotograph, FillKind::kEdge));
     CHECK(fill_allowed(ImageKind::kPhotograph, FillKind::kDensity));
     CHECK_FALSE(fill_allowed(ImageKind::kPhotograph, FillKind::kMotif));
     CHECK_FALSE(fill_allowed(ImageKind::kPhotograph, FillKind::kMeshContours));
 }
 
-TEST_CASE("fill_rules: solid shapes allow outline, grid, edge, motif and mesh, not density",
+TEST_CASE("fill_rules: solid shapes allow outline, interior, edge, motif and mesh, not density",
           "[placement][fill_rules]") {
     CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kOutline));
-    CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kGrid));
+    CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kInterior));
     CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kEdge));
     CHECK_FALSE(fill_allowed(ImageKind::kSolidShapes, FillKind::kDensity));
     CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kMotif));
     CHECK(fill_allowed(ImageKind::kSolidShapes, FillKind::kMeshContours));
 }
 
-TEST_CASE("fill_rules: no image allows outline and grid only", "[placement][fill_rules]") {
+TEST_CASE("fill_rules: no image allows outline and interior only", "[placement][fill_rules]") {
     CHECK(fill_allowed(ImageKind::kNone, FillKind::kOutline));
-    CHECK(fill_allowed(ImageKind::kNone, FillKind::kGrid));
+    CHECK(fill_allowed(ImageKind::kNone, FillKind::kInterior));
     CHECK_FALSE(fill_allowed(ImageKind::kNone, FillKind::kEdge));
     CHECK_FALSE(fill_allowed(ImageKind::kNone, FillKind::kDensity));
     CHECK_FALSE(fill_allowed(ImageKind::kNone, FillKind::kMotif));
@@ -51,7 +52,7 @@ TEST_CASE("fill_rules: no image allows outline and grid only", "[placement][fill
 TEST_CASE("fill_rules: edge, density, motif and mesh with contours are the fills that read the image",
           "[placement][fill_rules]") {
     CHECK_FALSE(fill_is_dependent(FillKind::kOutline));
-    CHECK_FALSE(fill_is_dependent(FillKind::kGrid));
+    CHECK_FALSE(fill_is_dependent(FillKind::kInterior));
     CHECK(fill_is_dependent(FillKind::kEdge));
     CHECK(fill_is_dependent(FillKind::kDensity));
     CHECK(fill_is_dependent(FillKind::kMotif));

@@ -251,4 +251,8 @@ TEST_CASE("nailing-area-only grid: outline is a boolean, and true only for the D
         CHECK(check_no_image(p.editor, *cases[i], message) == LOOMORA_ERR_INVALID_ITEM);
         CHECK(message.compare(0, 9, "outline: ") == 0);
     }
+    // The outline of another fill is refused by the name of the interior fill.
+    std::string message;
+    CHECK(check_no_image(p.editor, outline_fill, message) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(message == "outline: is only for the interior fill (mesh without contours)");
 }
