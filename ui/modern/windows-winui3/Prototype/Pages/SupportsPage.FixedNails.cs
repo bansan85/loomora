@@ -69,9 +69,11 @@ public sealed partial class SupportsPage
     internal const bool DefaultOutline = true;
     // The interior placement of a new set is Delaunay. A stored set takes its stored member (an absent member: grid).
     internal const string DefaultMethod = LayoutStore.MethodDelaunay;
-    // The label and the accessible name of the minimum distance: the distance is measured between the centres of the nails.
-    internal const string FixedMinDistanceLabel = "Minimum centre-to-centre distance (mm)";
-    internal const string FixedMinDistanceName = "Minimum centre-to-centre distance in millimetres";
+    // The label, the accessible name and the help text of the minimum distance. The help text gives its meaning: the distance is measured
+    // between the centres of the nails.
+    internal const string FixedMinDistanceLabel = "Minimum distance (mm)";
+    internal const string FixedMinDistanceName = "Minimum distance in millimetres";
+    internal const string FixedMinDistanceHelp = "The smallest distance between the centres of two nails, in millimetres.";
     private const double ThumbnailSize = 40;
     private const double ThumbnailMargin = 2;
     // The line of a nailing area thumbnail (px).
@@ -365,7 +367,7 @@ public sealed partial class SupportsPage
         SetFieldEnabled(FixedGridSpacingBox, editable, offReason);
         SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
-        SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
+        SetFieldEnabled(FixedMinDistanceBox, editable, offReason, FixedMinDistanceHelp);
         SetFieldEnabled(FixedOutlineBox, editable, offReason);
         FixedFillBox.Visibility = Show(!usedSet);
         FixedPlacementBox.Visibility = Show(!usedSet && InteriorOptionsShown(_fill));
