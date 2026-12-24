@@ -232,13 +232,13 @@ public sealed partial class ImagesPage
             ShowList();
     }
 
-    // The title returns to the list (ISubWindowTab). The stores that wait are done first.
+    // The title returns to the list as a click on the tab does (EditorLeave.ReturnToListAsync): the stores that wait are done, and a
+    // refused value keeps the editor open with its reason.
     public async Task ReturnToMainAsync()
     {
         if (_working)
             return;
-        await FlushStoresAsync();
-        ShowList();
+        await EditorLeave.ReturnToListAsync(this);
     }
 
     // The sub-window of the page header: the editor of a new image is Import image, the editor of an image of the list is Edit.

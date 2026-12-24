@@ -644,13 +644,9 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         : EditorOpen ? EditLabel
         : null;
 
-    // The title returns to the list. The changes of the open support are stored first, as a tab switch stores them (StoreAsync). A change
-    // that is refused (a value not valid, or a dependents change the person cancelled) is dropped: the list opens without it.
-    public async Task ReturnToMainAsync()
-    {
-        await StoreAsync("Saving the support");
-        ShowList();
-    }
+    // The title returns to the list as a click on the tab does (EditorLeave.ReturnToListAsync): the changes are stored first, and a
+    // refused change (a value not valid, or a dependents change the person cancelled) keeps the editor open with its input.
+    public Task ReturnToMainAsync() => EditorLeave.ReturnToListAsync(this);
 
     // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed.
     private bool HasChanges() => _editing == null || Signature() != _loadedSignature || NameOf(SupportShape.Spec) != _editing.Name;

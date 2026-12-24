@@ -3,6 +3,7 @@
 // check is added to the list as a sentence.
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Session;
 
@@ -14,6 +15,7 @@ internal static class NavigationSelfTest
     {
         CheckUnavailableTabs(failures);
         CheckEditorLeave(failures);
+        CheckReturnToList(failures);
         CheckSpoolIconColour(failures);
         CheckStartSection(failures);
         CheckStringSection(failures);
@@ -64,6 +66,37 @@ internal static class NavigationSelfTest
                "a blocked save is the reason the editor stays, when the input is valid");
         Expect(failures, EditorLeave.RefusalOf(true, null, null) == null,
                "a valid change with no block is saved, so the editor leaves");
+    }
+
+    // The title returns to the list as a click on the tab does: the list opens only when the editor is left.
+    private static void CheckReturnToList(List<string> failures)
+    {
+        var refused = new FakeEditor(leaves: false);
+        EditorLeave.ReturnToListAsync(refused).GetAwaiter().GetResult();
+        Expect(failures, refused.ListShown == 0, "an editor that is refused must keep the list closed");
+
+        var left = new FakeEditor(leaves: true);
+        EditorLeave.ReturnToListAsync(left).GetAwaiter().GetResult();
+        Expect(failures, left.ListShown == 1, "an editor that is left must show the list once");
+    }
+
+    // An editor tab that answers the leave with a fixed value and counts the lists it shows.
+    private sealed class FakeEditor : IEditorTab
+    {
+        private readonly bool _leaves;
+
+        public FakeEditor(bool leaves)
+        {
+            _leaves = leaves;
+        }
+
+        public int ListShown { get; private set; }
+
+        public bool EditorOpen => true;
+
+        public Task<bool> TryLeaveEditorAsync() => Task.FromResult(_leaves);
+
+        public void ShowList() => ListShown++;
     }
 
     // A tab not available in this version is named by its feature (Session/Unavailable.cs), which gives its reason.

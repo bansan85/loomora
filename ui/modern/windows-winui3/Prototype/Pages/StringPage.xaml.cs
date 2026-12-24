@@ -307,7 +307,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     // The sub-window of the page header (ISubWindowTab, Navigation.cs): the editor of a new String is Add String.
     public string? SubWindowName => !_editing ? null : _newString ? AddLabel : EditLabel;
 
-    // The title returns to the list, whatever the sub-tab. The String is saved first (TryLeaveEditorAsync), as the back button did.
+    // The title returns to the list, whatever the sub-tab. The String is saved first (TryLeaveEditorAsync), as a click on the tab does.
     public Task ReturnToMainAsync() => TryLeaveEditorAsync();
 
     // Renames the String chosen in the list, after the person types its new name. The core checks the name (unique, 1 to 256).

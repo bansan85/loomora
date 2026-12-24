@@ -29,7 +29,7 @@ internal interface ISubWindowTab
     // The name of the sub-window shown, as the page already writes it, or null on the main window.
     string? SubWindowName { get; }
 
-    // Returns the page to its main window, as its back button did: the same save, or none, as that button.
+    // Returns the page to its main window, as a click on its tab does: the same save, and the same refusal, as TryLeaveEditorAsync.
     Task ReturnToMainAsync();
 }
 
@@ -45,6 +45,13 @@ internal static class EditorLeave
 {
     public static string? RefusalOf(bool hasChanges, string? inputProblem, string? blockedReason) =>
         hasChanges ? (inputProblem ?? blockedReason) : null;
+
+    // Shows the list when the editor can be left, as a click on its tab does. A refused editor stays open with its input.
+    public static async Task ReturnToListAsync(IEditorTab editor)
+    {
+        if (await editor.TryLeaveEditorAsync())
+            editor.ShowList();
+    }
 }
 
 internal enum PartState
