@@ -85,6 +85,10 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.HeightCmOf(12, 4000, 3000) == 9, "the height must keep the pixel ratio of the image");
         Expect(failures, ImagesPage.HeightCmOf(10, 0, 32) is null, "an image with no pixel width must show no height");
         Expect(failures, ImagesPage.HeightCmOf(0, 16, 32) is null, "a refused width must show no height");
+        // The height is taken from the size of the image as customised: a 16 by 32 px image turned a quarter turn is 32 by 16 px,
+        // so it is 5 cm high at 10 cm wide, not 20 cm.
+        Expect(failures, ImagesPage.HeightCmOf(10, 32, 16) == 5,
+            "an image of 16 by 32 px turned a quarter turn (32 by 16 px) must be 5 cm high at 10 cm wide");
         Expect(failures, ImagesPage.HeightLabel(20) == "Height 20 cm" && ImagesPage.HeightLabel(null) == string.Empty,
                "the height must read Height 20 cm, and nothing when there is none");
     }

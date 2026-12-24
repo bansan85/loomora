@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -188,12 +189,39 @@ public sealed partial class ImagesPage
     internal static string HeightLabel(double? heightCm) =>
         heightCm is { } cm ? "Height " + cm.ToString("0.##", CultureInfo.InvariantCulture) + " cm" : string.Empty;
 
-    // The width and the height the editor shows for an image: the stored width (or the default) and its height.
+    // The number of the last height request: an answer that a newer request overtook is dropped (latest wins).
+    private int _heightTicket;
+
+    // The width the editor shows for an image: its stored width, else DefaultWidthCm. Its height follows (ShowHeightAsync).
     private void ShowWidth(ImageFacts facts)
     {
         double width = WidthCmOf(facts.WidthCm);
         Quietly(() => WidthCmBox.Value = width);
-        HeightCmText.Text = HeightLabel(HeightCmOf(width, facts.Width, facts.Height));
+    }
+
+    // Shows the height of the image at the width of the box, for the image as customised (turned and mirrored, as the preview
+    // shows it): the pixel size of the preview copy after CanvasSizeAsync gives the ratio. A request that a newer one overtakes
+    // shows nothing, and so does a request for an image that is no longer edited.
+    private async Task ShowHeightAsync()
+    {
+        if (_edited is not { } edited)
+            return;
+        int ticket = ++_heightTicket;
+        double widthCm = WidthCmBox.Value;
+        ImageGeometry geometry = _geometry;
+        try
+        {
+            PreviewSource source = await PreviewSourceAsync(edited.Facts.Id);
+            (int width, int height) = await ImageOperations.CanvasSizeAsync(source.Copy, FlipsOf(geometry), geometry.RotationDeg);
+            if (ticket == _heightTicket && IsEditing(edited))
+                HeightCmText.Text = HeightLabel(HeightCmOf(widthCm, width, height));
+        }
+        catch (ImageException)
+        {
+            // The preview of the image shows the reason (UpdatePreviewAsync), so the label has no height to show.
+            if (ticket == _heightTicket && IsEditing(edited))
+                HeightCmText.Text = HeightLabel(null);
+        }
     }
 
     // The width is stored when it is valid and changed. A refused width is not stored: its reason shows at the top of the editor
@@ -389,9 +417,9 @@ public sealed partial class ImagesPage
     // The width is committed when the box commits its value (Enter, lost focus or a spin): the height follows at once.
     private async void Width_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_quiet || _edited is not { } edited)
+        if (_quiet || _edited == null)
             return;
-        HeightCmText.Text = HeightLabel(HeightCmOf(WidthCmBox.Value, edited.Facts.Width, edited.Facts.Height));
+        _ = ShowHeightAsync();
         ApplyEditorState();
         RefreshAnchoredPreview();
         await CommitAsync(StoreWidthAsync);

@@ -189,11 +189,12 @@ public sealed partial class ImagesPage
 
     // ---- the preview ----
 
-    // Shows the image as customised, and the anchored nails of it when their sub-tab is shown. A request that a newer one overtakes
-    // shows nothing.
+    // Shows the image as customised, its height in the width label, and the anchored nails of it when their sub-tab is shown. A
+    // request that a newer one overtakes shows nothing.
     private void RefreshPreview()
     {
         _ = UpdatePreviewAsync();
+        _ = ShowHeightAsync();
         RefreshAnchoredPreview();
     }
 
@@ -237,13 +238,15 @@ public sealed partial class ImagesPage
         return new PreviewSource(copy, scale, id);
     }
 
+    // The flags of the mirrors of a geometry (ImageOperations.FlipHorizontal, FlipVertical).
+    private static uint FlipsOf(ImageGeometry geometry) =>
+        (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u) | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
+
     // The image as the settings make it: turned and mirrored over the whole canvas (loomora_image_crop_rotate), then adjusted
     // (loomora_image_adjust).
     private static async Task<RgbaImage> CustomisedAsync(PreviewSource source, ImageGeometry geometry, ImageAdjustments adjustments)
     {
-        uint flips = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
-                     | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
-        RgbaImage turned = await ImageOperations.CropRotateAsync(source.Copy, flips, geometry.RotationDeg, 0, 0, 0, 0);
+        RgbaImage turned = await ImageOperations.CropRotateAsync(source.Copy, FlipsOf(geometry), geometry.RotationDeg, 0, 0, 0, 0);
         uint levels = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
                       | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
                       | (adjustments.Invert ? ImageOperations.Invert : 0u);
