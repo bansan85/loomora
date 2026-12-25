@@ -160,15 +160,15 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the session ----
 
-    // True while a refresh after a change of the session is queued: the changes that come in one turn of the UI share one refresh.
-    private bool _sessionRefreshQueued;
+    // 1 while a refresh after a change of the session is queued, else 0: the changes that come in one turn of the UI share one
+    // refresh. Interlocked, since a change may be raised on a worker thread.
+    private int _sessionRefreshQueued;
 
     // A change of the session queues one refresh of the page (RefreshAfterSessionChange), run on the next turn of the dispatcher.
     private void Session_Changed(object? sender, EventArgs e)
     {
-        if (_sessionRefreshQueued)
+        if (Interlocked.Exchange(ref _sessionRefreshQueued, 1) == 1)
             return;
-        _sessionRefreshQueued = true;
         if (!DispatcherQueue.TryEnqueue(RefreshAfterSessionChange))
             RefreshAfterSessionChange();
     }
@@ -177,7 +177,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // closed when the project is another one, or when the support it shows is no longer in it.
     private void RefreshAfterSessionChange()
     {
-        _sessionRefreshQueued = false;
+        Interlocked.Exchange(ref _sessionRefreshQueued, 0);
         Reload();
         ApplyReadOnly();
         string key = ProjectKey();
