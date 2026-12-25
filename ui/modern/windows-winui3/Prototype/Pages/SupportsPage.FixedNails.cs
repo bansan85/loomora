@@ -784,6 +784,7 @@ public sealed partial class SupportsPage
         SupportStage.SetSupportColour(support.Background);
         SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
         SupportStage.SetLayoutNailingArea(ShowFixedAreaBox.IsChecked == true ? area : null);
+        SupportStage.LayoutMinDistanceMm = FixedMinDistanceBox.Value;
         SupportStage.LayoutOffsetMm = offset;
     }
 

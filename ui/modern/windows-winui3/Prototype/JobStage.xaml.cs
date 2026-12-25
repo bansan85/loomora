@@ -102,6 +102,8 @@ public sealed partial class JobStage : UserControl
     // The shape of the layout (its nailing area), in mm from the centre of the support: null when none is shown.
     private SupportOutlineMm? _nailingArea;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
+    // The minimum distance of the nails from the outline, in mm (LayoutMinDistanceMm).
+    private double _minDistanceMm;
     // The message of the last refused move, so that a refusal repeated on each move is reported once.
     private string? _refusal;
     private double _mmScale = SupportSidePx / DefaultSupportMm;
@@ -223,6 +225,7 @@ public sealed partial class JobStage : UserControl
         NailingAreaPath.StrokeThickness = DrawingStyle.NailingAreaThickness;
         NailingAreaPath.StrokeDashArray = DrawingStyle.NailingAreaDashes();
         NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
+        NoNailZonePath.Fill = DrawingStyle.Brush(DrawingStyle.NoNailZoneColor);
         ImageOutline.BorderBrush = DrawingStyle.Brush(DrawingStyle.ImageColor);
         ImageOutline.BorderThickness = new Thickness(DrawingStyle.ImageThickness);
         GripsPath.Fill = DrawingStyle.Brush(DrawingStyle.ImageColor);
@@ -241,8 +244,8 @@ public sealed partial class JobStage : UserControl
 
     // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
     // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button"), of the support fill ("<prefix>.support-fill"), of the nailing
-    // area ("<prefix>.nailing-area") and of the nails ("<prefix>.nails"): the page's own, set before the stage is used. The image
-    // editor keeps the ids of the markup.
+    // area ("<prefix>.nailing-area"), of the zone where no nail fits ("<prefix>.no-nail-zone") and of the nails ("<prefix>.nails"):
+    // the page's own, set before the stage is used. The image editor keeps the ids of the markup.
     public string ViewIdPrefix
     {
         get => ViewTools.IdPrefix;
@@ -253,6 +256,7 @@ public sealed partial class JobStage : UserControl
             {
                 AutomationProperties.SetAutomationId(SupportFill, value + ".support-fill");
                 AutomationProperties.SetAutomationId(NailingAreaPath, value + ".nailing-area");
+                AutomationProperties.SetAutomationId(NoNailZonePath, value + ".no-nail-zone");
                 AutomationProperties.SetAutomationId(NailsPath, value + ".nails");
             }
         }
@@ -378,6 +382,18 @@ public sealed partial class JobStage : UserControl
     {
         _nailingArea = nailingArea;
         RenderLayout();
+    }
+
+    // The minimum distance in mm that a nail keeps from the support outline. The part of the nailing area closer than that to the
+    // outline is drawn in red (NoNailZonePath), over the area. Zero draws none.
+    public double LayoutMinDistanceMm
+    {
+        get => _minDistanceMm;
+        set
+        {
+            _minDistanceMm = value;
+            RenderNoNailZone();
+        }
     }
 
     // How the pointer edits the nailing area (None by default: the String tab). With Free or KeepRatio, and a stage that is not
@@ -952,6 +968,7 @@ public sealed partial class JobStage : UserControl
         if (!_layoutMode)
         {
             RenderAreaHandles();
+            RenderNoNailZone();
             return;
         }
         SyncView();
@@ -1031,6 +1048,30 @@ public sealed partial class JobStage : UserControl
         AreaGripsPath.Visibility = Visibility.Visible;
     }
 
+    // Draws the zone where no nail fits (LayoutMinDistanceMm): the nailing area at the layout offset, inside the support and closer
+    // than the minimum distance to its outline. Collapsed while the area is not shown or the minimum distance is zero.
+    private void RenderNoNailZone()
+    {
+        if (!_layoutMode || _outline is not { } outline || DrawnArea() is not { } area)
+        {
+            NoNailZonePath.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SupportOutlineMm placed = NoNailZone.Moved(area, _offset);
+        var zone = new GeometryGroup();
+        foreach ((double x, double y, double width, double height) in NoNailZone.Rectangles(outline, placed, _minDistanceMm, 1 / MmScale))
+        {
+            Point topLeft = ToStage(x, y + height);
+            Point bottomRight = ToStage(x + width, y);
+            zone.Children.Add(new RectangleGeometry
+            {
+                Rect = new Rect(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y),
+            });
+        }
+        NoNailZonePath.Data = zone;
+        NoNailZonePath.Visibility = zone.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     // The layout offset (mm) that puts an area, scaled by `scale` about its origin, with the bottom left corner of its box at
     // `boundsMm` (Left, Bottom), given the bottom left corner of the box of the unscaled area from its origin (`areaMin`). Pure.
     internal static (double X, double Y) AreaOffsetAfter((double X, double Y) areaMin, (double X, double Y) scale,
@@ -1053,6 +1094,7 @@ public sealed partial class JobStage : UserControl
         NailingAreaMove.X = x;
         NailingAreaMove.Y = y;
         RenderAreaHandles();
+        RenderNoNailZone();
         ShowReadout(IdleText());
     }
 

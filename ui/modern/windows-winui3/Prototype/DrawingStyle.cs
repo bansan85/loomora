@@ -42,6 +42,10 @@ internal static class DrawingStyle
     // so the dashed outline of the area stays readable inside it.
     internal const double NailingAreaBoxThickness = 1;
 
+    // The zone where no nail fits (the part of the nailing area closer than the minimum distance to the support outline): red and
+    // semi-transparent, drawn over the nailing area, with no line.
+    internal static readonly Color NoNailZoneColor = Color.FromArgb(0x80, 0xFF, 0x00, 0x00);
+
     // The nails of every drawing (the stages of the Supports and Images tabs, the fill icons): filled dots, in this one colour.
     internal static readonly Color NailColor = Color.FromArgb(255, 0xCC, 0x79, 0xA7);
 
