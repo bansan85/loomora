@@ -765,6 +765,7 @@ public sealed partial class SupportsPage
             return;
         if (_editing is not SupportItem support)
         {
+            _drawnStage = null;
             SupportStage.SetLayoutShapes(NoOutline, Array.Empty<LayoutNailMm>());
             SupportStage.SetLayoutNailingArea(null);
             return;

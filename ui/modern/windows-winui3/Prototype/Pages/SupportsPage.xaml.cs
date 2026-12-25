@@ -230,7 +230,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             return;
         RedrawShape();
         if (_tab == SupportTab.FixedNails)
+        {
+            // The key does not hold the theme, so the stage draws again.
+            _drawnStage = null;
             _ = ShowFixedStageAsync();
+        }
     }
 
     // A light project is read-only (Session/ReadOnly.cs): every editing control is disabled, with the reason as help.
