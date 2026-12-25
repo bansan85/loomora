@@ -160,10 +160,24 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the session ----
 
-    // The frames are read again after every change of the session (an edit, an Open, a New, a Save). The editor is
-    // closed when the project is another one, or when the support it shows is no longer in it.
+    // True while a refresh after a change of the session is queued: the changes that come in one turn of the UI share one refresh.
+    private bool _sessionRefreshQueued;
+
+    // A change of the session queues one refresh of the page (RefreshAfterSessionChange), run on the next turn of the dispatcher.
     private void Session_Changed(object? sender, EventArgs e)
     {
+        if (_sessionRefreshQueued)
+            return;
+        _sessionRefreshQueued = true;
+        if (!DispatcherQueue.TryEnqueue(RefreshAfterSessionChange))
+            RefreshAfterSessionChange();
+    }
+
+    // The frames are read again after every change of the session (an edit, an Open, a New, a Save). The editor is
+    // closed when the project is another one, or when the support it shows is no longer in it.
+    private void RefreshAfterSessionChange()
+    {
+        _sessionRefreshQueued = false;
         Reload();
         ApplyReadOnly();
         string key = ProjectKey();
