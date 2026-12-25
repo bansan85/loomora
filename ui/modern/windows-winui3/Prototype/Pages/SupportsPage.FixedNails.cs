@@ -788,14 +788,22 @@ public sealed partial class SupportsPage
             nails = await ReadNailsAsync((uint)stored.Id) ?? new List<LayoutNailMm>();
         if (ticket != _stageTicket || _tab != SupportTab.FixedNails)
             return;
-        SupportStage.Readout = StageReadout.LayoutOffset;
-        SupportStage.ReadOnly = usedSet || Session.IsReadOnly;
-        SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
-        SupportStage.SetSupportColour(support.Background);
-        SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
-        SupportStage.SetLayoutNailingArea(ShowFixedAreaBox.IsChecked == true ? area : null);
-        SupportStage.LayoutMinDistanceMm = FixedMinDistanceBox.Value;
-        SupportStage.LayoutOffsetMm = offset;
+        SupportStage.BeginUpdate();
+        try
+        {
+            SupportStage.Readout = StageReadout.LayoutOffset;
+            SupportStage.ReadOnly = usedSet || Session.IsReadOnly;
+            SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
+            SupportStage.SetSupportColour(support.Background);
+            SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
+            SupportStage.SetLayoutNailingArea(ShowFixedAreaBox.IsChecked == true ? area : null);
+            SupportStage.LayoutMinDistanceMm = FixedMinDistanceBox.Value;
+            SupportStage.LayoutOffsetMm = offset;
+        }
+        finally
+        {
+            SupportStage.EndUpdate();
+        }
     }
 
     // The nailing area of an editable set, as its fields give it, outlined at the origin of the stage. Null while the shape fields

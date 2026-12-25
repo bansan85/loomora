@@ -111,6 +111,37 @@ public sealed partial class JobStage : UserControl
     private (double Width, double Height) _supportMm = (DefaultSupportMm, DefaultSupportMm);
     private (double X, double Y) _offset;
 
+    // The renders requested inside a batch (BeginUpdate, EndUpdate) are done once, at the end of the outermost batch.
+    private int _updateDepth;
+    private bool _updatePending;
+
+    // Starts a batch: the setters of the layout (SetLayoutShapes, SetLayoutNailingArea, LayoutMinDistanceMm, LayoutOffsetMm, ReadOnly)
+    // do not render until EndUpdate. Batches may nest.
+    internal void BeginUpdate() => _updateDepth++;
+
+    // Ends a batch. At the end of the outermost one, the stage renders once if a setter asked for it.
+    internal void EndUpdate()
+    {
+        if (_updateDepth > 0)
+            _updateDepth--;
+        if (_updateDepth == 0 && _updatePending)
+        {
+            _updatePending = false;
+            Render();
+        }
+    }
+
+    // Runs render now, or at the end of the batch when one is open. Outside a batch the behaviour is unchanged.
+    private void RequestRender(Action render)
+    {
+        if (_updateDepth > 0)
+        {
+            _updatePending = true;
+            return;
+        }
+        render();
+    }
+
     // The drag in progress, and what it needs to end or to be cancelled: the pointer and the offset at the press (in mm),
     // and the last offset the check accepted.
     private StageDrag _drag = StageDrag.None;
@@ -271,7 +302,7 @@ public sealed partial class JobStage : UserControl
         {
             _readOnly = value;
             StageFocus.IsTabStop = _layoutMode && !value;
-            Render();
+            RequestRender(Render);
         }
     }
 
@@ -356,7 +387,7 @@ public sealed partial class JobStage : UserControl
         set
         {
             _offset = value;
-            ApplyLayoutOffset();
+            RequestRender(ApplyLayoutOffset);
         }
     }
 
@@ -373,7 +404,7 @@ public sealed partial class JobStage : UserControl
         _supportMm = extent;
         if (anotherSupport)
             _view.Reset();
-        RenderLayout();
+        RequestRender(RenderLayout);
     }
 
     // Sets the shape of the layout (its nailing area, the area its nails may lie in), in mm from the centre of the support like the nails.
@@ -381,7 +412,7 @@ public sealed partial class JobStage : UserControl
     public void SetLayoutNailingArea(SupportOutlineMm? nailingArea)
     {
         _nailingArea = nailingArea;
-        RenderLayout();
+        RequestRender(RenderLayout);
     }
 
     // The minimum distance in mm that a nail keeps from the support outline. The part of the nailing area closer than that to the
@@ -392,7 +423,7 @@ public sealed partial class JobStage : UserControl
         set
         {
             _minDistanceMm = value;
-            RenderNoNailZone();
+            RequestRender(RenderNoNailZone);
         }
     }
 
