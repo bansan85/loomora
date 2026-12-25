@@ -1329,6 +1329,42 @@ bool check_motif_request(const MotifRequest &request, Motif &motif, Refusal &ref
     return check_min_distance(motif, round_to_um(request.min_distance_mm), refusal);
 }
 
+namespace {
+
+// The index of a nail that is dropped, in the renumbering of drop_nails_on_edge.
+const std::size_t kDroppedNail = static_cast<std::size_t>(-1);
+
+// Drops the nails of `placement` that lie closer than `min_distance_um` to the support outline
+// (clear_of_outer_contour). The kept nails keep their order and are renumbered from 0. An edge with
+// a dropped end is dropped too. Returns the count of dropped nails.
+std::size_t drop_nails_on_edge(const std::vector<Point> &outline, std::int64_t min_distance_um,
+                               MotifPlacement &placement) {
+    std::vector<std::size_t> renumbered(placement.nails.size(), kDroppedNail);
+    std::vector<Nail> nails;
+    for (std::size_t n = 0; n < placement.nails.size(); ++n) {
+        const Nail &nail = placement.nails[n];
+        if (!clear_of_outer_contour(outline, min_distance_um, PointUm{nail.x_um, nail.y_um}))
+            continue;
+        renumbered[n] = nails.size();
+        const Nail kept = {nails.size(), nail.x_um, nail.y_um};
+        nails.push_back(kept);
+    }
+    std::vector<GraphEdge> edges;
+    for (std::size_t e = 0; e < placement.edges.size(); ++e) {
+        const GraphEdge &edge = placement.edges[e];
+        if (renumbered[edge.from] == kDroppedNail || renumbered[edge.to] == kDroppedNail)
+            continue;
+        const GraphEdge kept = {renumbered[edge.from], renumbered[edge.to], edge.length_um};
+        edges.push_back(kept);
+    }
+    const std::size_t dropped = placement.nails.size() - nails.size();
+    placement.nails = nails;
+    placement.edges = edges;
+    return dropped;
+}
+
+} // namespace
+
 bool run_motif(const MotifRequest &request, const SolidShape &image,
                const std::vector<CornerPoint> &corners, MotifRun &out, Refusal &refusal) {
     const std::int64_t min_distance_um = round_to_um(request.min_distance_mm);
@@ -1342,7 +1378,17 @@ bool run_motif(const MotifRequest &request, const SolidShape &image,
     }
     if (!place_motif(image, run.motif, min_distance_um, run.placement, refusal))
         return false;
-    run.corners = keep_corners(corners, run.placement.nails, min_distance_um);
+    // The corners are compared with the kept nails only, so a dropped nail blocks no corner.
+    run.dropped_min_distance = drop_nails_on_edge(request.outline, min_distance_um, run.placement);
+    std::vector<CornerPoint> clear_corners;
+    for (std::size_t c = 0; c < corners.size(); ++c) {
+        const PointUm corner = {corners[c].x_um, corners[c].y_um};
+        if (clear_of_outer_contour(request.outline, min_distance_um, corner))
+            clear_corners.push_back(corners[c]);
+        else
+            ++run.dropped_min_distance;
+    }
+    run.corners = keep_corners(clear_corners, run.placement.nails, min_distance_um);
     const std::size_t nail_count = run.placement.nails.size() + run.corners.size();
     if (request.max_nails != 0 && !check_nail_cap(nail_count, request.max_nails, refusal))
         return false;

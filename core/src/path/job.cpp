@@ -455,16 +455,19 @@ bool inside_frame(const placement::Geometry &geometry, std::int64_t x_um, std::i
 }
 
 // The nails of a motif run on the image of the placement geometry (research R1): the nails of the
-// motif, then the corner nails, as placement nails. A refusal of the run is returned in `refusal`
-// and the function returns false.
+// motif, then the corner nails, as placement nails. The outline of the geometry is the support edge
+// the nails keep away from. A refusal of the run is returned in `refusal` and the function returns
+// false.
 // shortcut: the motif run reads only the image, so the nails outside the frame are dropped after
 // the run and the pattern is not clipped to the frame, which leaves gaps at its edge. Clip the
 // pattern to the frame when a gap matters.
 bool motif_nails_of(const placement::MotifRequest &request, const placement::Geometry &geometry,
                     std::vector<placement::PlacedNail> &nails, placement::Refusal &refusal) {
     const TracedImage image = trace_geometry(geometry);
+    placement::MotifRequest with_edge = request;
+    with_edge.outline = geometry.outline;
     placement::MotifRun run;
-    if (!placement::run_motif(request, solid_image_of(image.shapes), corner_points_of(image), run,
+    if (!placement::run_motif(with_edge, solid_image_of(image.shapes), corner_points_of(image), run,
                               refusal))
         return false;
     nails.clear();

@@ -26,6 +26,7 @@
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "c_api_placement_handle.hpp"
@@ -429,17 +430,18 @@ std::string refused_answer(const lp::Refusal &refusal) {
     return text;
 }
 
-// The answer of an accepted motif: {"status":"ok","nail_count":...,"dropped_lines":...,"refused_strings":...,
-// "motif":{...}} (section 3 of the contract).
-std::string ok_answer(std::size_t nail_count, std::size_t dropped_lines, std::size_t refused, const lp::Motif &motif) {
+// The answer of an accepted motif: {"status":"ok","nail_count":...,"dropped_lines":...,
+// "dropped_min_distance":...,"refused_strings":...,"motif":{...}} (section 3 of the contract).
+std::string ok_answer(const lp::MotifRun &run, std::size_t refused) {
     std::string text;
     JsonWriter writer(text);
     writer.begin_object();
     writer.field_string("status", "ok");
-    writer.field_uint("nail_count", nail_count);
-    writer.field_uint("dropped_lines", dropped_lines);
+    writer.field_uint("nail_count", run.placement.nails.size() + run.corners.size());
+    writer.field_uint("dropped_lines", run.placement.dropped_lines);
+    writer.field_uint("dropped_min_distance", run.dropped_min_distance);
     writer.field_uint("refused_strings", refused);
-    write_motif(writer, motif);
+    write_motif(writer, run.motif);
     writer.end_object();
     return text;
 }
@@ -598,10 +600,13 @@ std::string motif_refusal_field(const lp::Refusal &refusal) {
 // image as a whole: the solid shapes of the gray raster, traced as the vector run does, when the
 // input has one, and the one outline of the input (the holes as exclusions) otherwise. The corners
 // of the traced outlines get one corner nail each (boundary on an outer ring, exclusion_boundary on
-// a hole). Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
-int32_t answer_motif(const lp::MotifRequest &request, const loomora_placement_input &in,
+// a hole). The outline of the input is the support edge: a nail closer than min_distance_mm to it
+// is dropped and counted in dropped_min_distance. Throws the refusal of a member of the geometry
+// (the rules of loomora_placement_run).
+int32_t answer_motif(lp::MotifRequest request, const loomora_placement_input &in,
                      loomora_progress_fn progress, void *user, loomora_placement **out) {
     const lp::Geometry geometry = geometry_of(in);
+    request.outline = geometry.outline;
     const lpath::TracedImage image = lpath::trace_geometry(geometry);
     lp::MotifRun run;
     lp::Refusal refusal;
@@ -617,9 +622,8 @@ int32_t answer_motif(const lp::MotifRequest &request, const loomora_placement_in
                                                  min_distance_um, progress, user, cancelled);
     if (cancelled)
         return LOOMORA_ERR_CANCELLED;
-    const size_t nail_count = run.placement.nails.size() + run.corners.size();
     *out = motif_handle(run.placement.nails, run.corners, request.nail_diameter_mm,
-                        ok_answer(nail_count, run.placement.dropped_lines, refused, run.motif));
+                        ok_answer(run, refused));
     return 0;
 }
 
@@ -761,7 +765,7 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
         // The method `motif` has its own request and its own answer (spec 010, T051).
         lp::MotifRequest motif_request;
         if (read_motif_request(in->params_json, motif_request))
-            return answer_motif(motif_request, *in, progress, user, out);
+            return answer_motif(std::move(motif_request), *in, progress, user, out);
         lp::Params params = lp::Params();
         if (!params_of(in->params_json, params))
             return LOOMORA_ERR_INVALID;

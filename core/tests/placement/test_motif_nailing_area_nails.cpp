@@ -93,12 +93,17 @@ TEST_CASE("test_motif_nailing_area_with_no_nail_inside_is_refused", "[placement]
     CHECK(text_of(answer.doc, "reason") == "no nail of the layout lies in the shape");
 }
 
-TEST_CASE("test_motif_nailing_area_with_nail_inside_is_accepted", "[placement][motif]") {
-    // The same sliver with a minimum distance of 1.5 mm: the 2 mm chords keep their nails.
+TEST_CASE("test_motif_nailing_area_chord_ends_on_its_edge_keep_no_nail", "[placement][motif]") {
+    // The same sliver with a minimum distance of 1.5 mm. The sliver is the support, so the ends of
+    // the four 2 mm chords lie on its edge: every end is dropped for the minimum distance (eight
+    // nails). The answer is accepted with no nail, and the refusals are counted in
+    // dropped_min_distance.
     Answer answer;
     run_sliver(hatching_request("5", "1.5"), answer);
     CHECK(text_of(answer.doc, "status") == "ok");
-    CHECK(answer.nails > 0);
+    CHECK(answer.nails == 0);
+    REQUIRE(answer.doc["dropped_min_distance"].IsUint64());
+    CHECK(answer.doc["dropped_min_distance"].GetUint64() == 8u);
 }
 
 TEST_CASE("test_motif_nailing_area_with_no_line_keeps_no_string_fits", "[placement][motif]") {
