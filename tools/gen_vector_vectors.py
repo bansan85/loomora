@@ -23,6 +23,10 @@ R-07, R-08, R-10, D5):
     corner is a nail unless it is strictly nearer than the minimum distance to a motif nail or to an earlier kept
     corner. Outer corners come first, then hole corners. The corner nails are layout nails: they block the strings
     and are outline nodes, and they take no hatching part.
+  - Support edge: the support is the unclipped frame of FRAME_UM, centred on the origin (SUPPORT_UM). A motif nail
+    or a corner strictly nearer than the minimum distance to its outline is dropped first, with the strings that end
+    on it (run_motif, nails_clear_of_edge). A dropped nail blocks nothing: the corners and the strings are made from
+    the kept nails. The Eulerian path is not checked, as in the C++ backend.
   - Hatching: lines at the stored angle, offset from the centre of the outer bounding box, N = floor(W / step)
     lines. Each interval between crossings of the even-odd rule is one string. Ends are rounded to um once. The
     outline sides are strings too: the hatching and corner nails on each outline cycle, in order along it, joined
@@ -88,6 +92,10 @@ IMAGES = {
     "square_hole": {"outer": [square(0, 0, 50000)], "holes": [square(15000, 15000, 20000)]},
     "two_squares": {"outer": [square(0, 0, 20000), square(30000, 30000, 20000)], "holes": []},
 }
+
+# The unclipped support: the 100 mm frame centred on the origin (test_vector_run.cpp kFrameHalfMm). Its sides are
+# the support outline of the edge rule.
+SUPPORT_UM = square(-(FRAME_UM // 2), -(FRAME_UM // 2), FRAME_UM)
 
 
 def round_um(value):
@@ -344,14 +352,16 @@ def triangulation_case(image):
     placed = [p for cycle in cycles for p in cycle] + interior_nails(image, TRIANGULATION_SPACING_UM)
     if len(set(placed)) != len(placed):
         raise VectorError("two nails of the triangulation share one position")
+    placed = clear_of_support(placed)
     nails = placed + corner_nails(image, placed)
     index = {p: k for k, p in enumerate(nails)}
     edges, groups = delaunay_edges(nails)
     for group in groups:
         check_cocircular_group(group, nails, image)
+    # A side with a dropped end is no side of the run: only the sides between kept nails are checked.
     for cycle in cycles:
         for a, b in cycle_sides(cycle):
-            if tuple(sorted((index[a], index[b]))) not in edges:
+            if a in index and b in index and tuple(sorted((index[a], index[b]))) not in edges:
                 raise VectorError("outline side %s to %s is not a Delaunay edge" % (a, b))
     pairs = [(nails[i], nails[j]) for i, j in sorted(edges)]
     return nails, admissible_strings(pairs, image, nails)
@@ -599,15 +609,25 @@ def too_near(a, b):
     return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 < MIN_DISTANCE_UM ** 2
 
 
-def corner_nails(image, ends):
-    """Corner nails of the image in micrometres: its sharp corners that keep the minimum distance (keep_corners).
+def dist2_to_support(p):
+    """Squared distance in micrometres from p to the support outline, exact (clear_of_outer_contour)."""
+    return min(dist2_point_segment(p, a, b) for a, b in cycle_sides(SUPPORT_UM))
 
-    `ends` are the motif nails. A corner is dropped when it is strictly nearer than MIN_DISTANCE_UM to an end or to an
-    earlier kept corner. The outer corners come first, then the hole corners.
+
+def clear_of_support(points):
+    """The points not strictly nearer than MIN_DISTANCE_UM to the support outline, in order (nails_clear_of_edge)."""
+    return [p for p in points if dist2_to_support(p) >= MIN_DISTANCE_UM ** 2]
+
+
+def corner_nails(image, ends):
+    """Corner nails of the image in micrometres: its sharp corners that keep the minimum distance (run_motif).
+
+    `ends` are the kept motif nails. A corner is dropped when it is strictly nearer than MIN_DISTANCE_UM to the support
+    outline, to an end or to an earlier kept corner (keep_corners). The outer corners come first, then the hole corners.
     """
     outer, holes = traced_corners(image)
     kept = []
-    for corner in outer + holes:
+    for corner in clear_of_support(outer + holes):
         if not any(too_near(corner, other) for other in list(ends) + kept):
             kept.append(corner)
     return kept
@@ -617,7 +637,7 @@ def hatching_case(image):
     """Nails and strings of the hatching pattern (R-03, R-04, R-05): the admissible hatching strings and the outline.
 
     The corner nails are layout nails: they block the hatching strings and join the outline, but no hatching part
-    takes them.
+    takes them. A hatching end off the support edge drops its part, as run_motif does.
     """
     theta = math.radians(HATCH_ANGLE_DEG)
     direction = (math.cos(theta), math.sin(theta))
@@ -632,7 +652,9 @@ def hatching_case(image):
     for k in range(count):
         offset = (k - (count - 1) / 2) * HATCH_STEP_UM
         pairs.extend(hatching_intervals(image, centre, direction, normal, offset))
-    placed = sorted({p for pair in pairs for p in pair})
+    placed = clear_of_support(sorted({p for pair in pairs for p in pair}))
+    clear = set(placed)
+    pairs = [pair for pair in pairs if pair[0] in clear and pair[1] in clear]
     nails = sorted(placed + corner_nails(image, placed))
     strings = admissible_strings(pairs, image, nails) + outline_sides(image, nails)
     return nails, strings
@@ -685,12 +707,14 @@ def lattice_pairs(nails):
 def lattice_case(image, shape):
     """Nails and admissible strings of a polygonal pattern (R-07, FR-006), with the corner nails of the layout.
 
-    The motif nails are the ends of the admissible edges. The corner nails are added to them, then the edges are
-    tested again with the layout nails as the blocking nails.
+    The motif nails are the ends of the admissible edges that lie clear of the support edge. The corner nails are
+    added to them, then the edges are tested again with the layout nails as the blocking nails.
     """
     nodes = lattice_nodes(shape, bounding_centre(image))
     inside = sorted(p for p in nodes if in_shape(p, image))
-    placed = sorted({p for pair in admissible_strings(lattice_pairs(inside), image, inside) for p in pair})
+    blocking = clear_of_support(inside)
+    ends = sorted({p for pair in admissible_strings(lattice_pairs(inside), image, blocking) for p in pair})
+    placed = clear_of_support(ends)
     nails = sorted(placed + corner_nails(image, placed))
     return nails, admissible_strings(lattice_pairs(nails), image, nails)
 
@@ -777,7 +801,9 @@ def build_document():
             "strings": "unordered pairs of nail indices, each pair sorted, the list sorted",
             "admissibility": "spec 010 FR-002 and FR-003 with spec 006 FR-002: distinct nails, centre distance at "
                              "least min_distance_um, segment inside the shape or on its outline (tolerance_um), "
-                             "no other nail within nail radius + string radius + blocking_margin_um of the segment",
+                             "no other nail within nail radius + string radius + blocking_margin_um of the segment. "
+                             "A motif nail strictly nearer than min_distance_um to the support outline (the unclipped "
+                             "100 mm frame) is dropped first, with the strings that end on it",
             "hatching": "lines at angle_deg from the horizontal axis, offsets from the centre of the outer "
                         "bounding box, N = floor(W / step), one string per inside interval of the even-odd rule. "
                         "The strings also hold the outline sides: one string per consecutive pair of the hatching "
@@ -786,8 +812,8 @@ def build_document():
             "corner_nails": "the sharp corners of the outlines of the image, traced from its 100 px gray raster "
                             "(threshold 128, arm 4 px, 30 degrees), outer corners first, then hole corners, each "
                             "along its loop. A corner is a nail unless it is strictly nearer than min_distance_um to "
-                            "a motif nail or to an earlier kept corner. Corner nails block the strings, are outline "
-                            "nodes and take no hatching part",
+                            "the support outline, to a motif nail or to an earlier kept corner. Corner nails block "
+                            "the strings, are outline nodes and take no hatching part",
             "triangulation": "outline nails at spacing_mm along each cycle with every corner, plus interior nails "
                              "on a grid of the same spacing, jittered by a fixed integer sequence, plus the corner "
                              "nails. Strings are the Delaunay edges that pass the admissibility rule",
