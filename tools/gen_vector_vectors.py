@@ -26,21 +26,26 @@ R-07, R-08, R-10, D5):
   - Support edge: the support is the unclipped frame of FRAME_UM, centred on the origin (SUPPORT_UM). A motif nail
     or a corner strictly nearer than the minimum distance to its outline is dropped first, with the strings that end
     on it (run_motif, nails_clear_of_edge). A dropped nail blocks nothing: the corners and the strings are made from
-    the kept nails. The Eulerian path is not checked, as in the C++ backend.
+    the kept nails. A layout nail of the Eulerian path that is strictly nearer is refused: it cuts its cycle, and the
+    sides that end on it are left out (plan_eulerian, cut_cycle_at_refused).
   - Hatching: lines at the stored angle, offset from the centre of the outer bounding box, N = floor(W / step)
     lines. Each interval between crossings of the even-odd rule is one string. Ends are rounded to um once. The
     outline sides are strings too: the hatching and corner nails on each outline cycle, in order along it, joined
     pair by pair and the last with the first. They are not tested for admissibility, because every outline nail is
     drawn. A string that is both a hatching string and an outline side is listed once.
-  - Triangulation: nails at the spacing along each outline cycle with every corner, plus interior nails on a
-    jittered grid of the same spacing. The Delaunay triangulation comes from a brute-force test of every triple.
+  - Triangulation: nails along each outline cycle with every corner, each side cut into floor(L / spacing) equal
+    parts (outline_points), plus interior nails on a jittered grid of the same spacing. The Delaunay triangulation
+    comes from a brute-force test of every triple.
     Every outline side must be a Delaunay edge, which the generator checks, so the constrained triangulation of
     FR-005 equals the Delaunay one. An empty circle through four or more nails is accepted only when every
     diagonal of its polygon lies outside the shape, so the strings inside the shape do not depend on the choice.
   - Polygonal patterns: pure lattices centred on the centre of the outer bounding box (squares, diamonds and
     honeycomb). A candidate edge is a pair of nails one cell apart (within 3 um), and it is a string when it is
     admissible. The nails are the ends of the kept edges and the corner nails, and the corner nails block the edges.
-  - Eulerian path: nails at 5 mm along each outline cycle with every corner. The strings are the cycle sides.
+  - Eulerian path: nails along each outline cycle with every corner, each side cut into equal parts of at least
+    5 mm. All of them are the layout, and the file keeps them all. The strings are the sides with both ends kept.
+    A cycle of fewer than 3 nails has no side. The joining strings of the backend are not pattern strings, so they
+    are not listed.
 """
 
 import argparse
@@ -68,7 +73,7 @@ TRIANGULATION_SPACING_UM = 10000  # 10 mm, the default spacing_mm of the paramet
 LATTICE_CELL_UM = 10000         # 10 mm, the default cell_size_mm of the parameter table
 LATTICE_RANGE = 6               # lattice cells generated on each side of the centre
 LATTICE_TOLERANCE_UM = 3        # rounding of two lattice nodes to micrometres (job.cpp kLatticeToleranceUm)
-CONTOUR_SPACING_UM = 5000       # outline nails of the Eulerian path, 40 nails on the 50 mm square (spec US1)
+CONTOUR_SPACING_UM = 5000       # outline nails of the Eulerian path, parts of at least 5 mm (spec US1)
 RASTER_PX = 100                 # side of the gray raster of a test scene, 1 px per mm (test_vector_run.cpp kSidePx)
 FRAME_UM = 100000               # side of the frame of the raster, centred on the origin (test_vector_run.cpp kSideMm)
 CORNER_ARM = 4                  # arm of the sharp corner test, in pixels (singular.hpp kCornerArm)
@@ -86,11 +91,15 @@ def square(x0, y0, side):
     return [(x0, y0), (x0 + side, y0), (x0 + side, y0 + side), (x0, y0 + side)]
 
 
+# Far side of an image on the frame edge (50 mm), moved inward by the minimum distance. A nail at exactly
+# MIN_DISTANCE_UM from the edge is kept, so no reference nail is refused (48 mm).
+IMAGE_EDGE_UM = FRAME_UM // 2 - MIN_DISTANCE_UM
+
 # Reference images in micrometres. "outer" lists the outer cycles, "holes" the inner cycles.
 IMAGES = {
-    "square": {"outer": [square(0, 0, 50000)], "holes": []},
-    "square_hole": {"outer": [square(0, 0, 50000)], "holes": [square(15000, 15000, 20000)]},
-    "two_squares": {"outer": [square(0, 0, 20000), square(30000, 30000, 20000)], "holes": []},
+    "square": {"outer": [square(0, 0, IMAGE_EDGE_UM)], "holes": []},
+    "square_hole": {"outer": [square(0, 0, IMAGE_EDGE_UM)], "holes": [square(15000, 15000, 20000)]},
+    "two_squares": {"outer": [square(0, 0, 20000), square(30000, 30000, IMAGE_EDGE_UM - 30000)], "holes": []},
 }
 
 # The unclipped support: the 100 mm frame centred on the origin (test_vector_run.cpp kFrameHalfMm). Its sides are
@@ -220,7 +229,11 @@ def admissible_strings(pairs, image, nails):
 
 
 def outline_nails(image, spacing_um):
-    """Nails of each outline cycle, in cycle order: every corner and the points at the spacing from each corner."""
+    """Nails of each outline cycle, in cycle order: every corner and the equal parts of each side.
+
+    A side of length L is cut into max(1, floor(L / spacing_um)) equal parts, and each part starts at a nail, as the
+    backend cuts the outline of the triangulation (outline_points). Positions are rounded to whole micrometres.
+    """
     cycles = []
     for cycle in image["outer"] + image["holes"]:
         nails = []
@@ -228,14 +241,9 @@ def outline_nails(image, spacing_um):
             dx, dy = b[0] - a[0], b[1] - a[1]
             if dx != 0 and dy != 0:
                 raise VectorError("outline side %s to %s is not axis-aligned" % (a, b))
-            length = abs(dx) + abs(dy)
-            if length % spacing_um:
-                raise VectorError("outline side of %d um is not a multiple of the spacing %d um"
-                                  % (length, spacing_um))
-            ux = (dx > 0) - (dx < 0)
-            uy = (dy > 0) - (dy < 0)
-            nails.extend((a[0] + ux * k * spacing_um, a[1] + uy * k * spacing_um)
-                         for k in range(length // spacing_um))
+            parts = max(1, (abs(dx) + abs(dy)) // spacing_um)
+            nails.extend((round_um(a[0] + Fraction(dx * k, parts)), round_um(a[1] + Fraction(dy * k, parts)))
+                         for k in range(parts))
         cycles.append(nails)
     return cycles
 
@@ -720,14 +728,20 @@ def lattice_case(image, shape):
 
 
 def eulerian_case(image):
-    """Nails and strings of the Eulerian path: the sides of the outline cycles (R-08, R-10, FR-007)."""
+    """Nails and strings of the Eulerian path: the sides of the outline cycles (R-08, R-10, FR-007, FR-019 b).
+
+    All the outline nails are the layout and are listed. A nail strictly nearer than MIN_DISTANCE_UM to the support
+    outline is refused, and its cycle is cut there (plan_eulerian). A side with a refused end is no string. A cycle
+    of fewer than 3 nails has no side (outline_chains_route).
+    """
     cycles = outline_nails(image, CONTOUR_SPACING_UM)
     placed = [p for cycle in cycles for p in cycle]
     if len(set(placed)) != len(placed):
         raise VectorError("two outline nails share one position")
-    candidates = [pair for cycle in cycles for pair in cycle_sides(cycle)]
-    strings = admissible_strings(candidates, image, placed)
-    if len(strings) != len(candidates):
+    clear = set(clear_of_support(placed))
+    candidates = [pair for cycle in cycles if len(cycle) >= 3 for pair in cycle_sides(cycle)]
+    strings = [(a, b) for a, b in candidates if a in clear and b in clear]
+    if len(admissible_strings(strings, image, placed)) != len(strings):
         raise VectorError("an outline side is not admissible")
     return placed, strings
 
@@ -814,14 +828,19 @@ def build_document():
                             "along its loop. A corner is a nail unless it is strictly nearer than min_distance_um to "
                             "the support outline, to a motif nail or to an earlier kept corner. Corner nails block "
                             "the strings, are outline nodes and take no hatching part",
-            "triangulation": "outline nails at spacing_mm along each cycle with every corner, plus interior nails "
-                             "on a grid of the same spacing, jittered by a fixed integer sequence, plus the corner "
-                             "nails. Strings are the Delaunay edges that pass the admissibility rule",
+            "triangulation": "outline nails along each cycle with every corner, each side cut into floor(L / "
+                             "spacing_mm) equal parts (at least one), plus interior nails on a grid of the same "
+                             "spacing, jittered by a fixed integer sequence, plus the corner nails. Strings are the "
+                             "Delaunay edges that pass the admissibility rule",
             "polygonal_patterns": "lattice centred on the centre of the outer bounding box. Strings are the "
                                   "admissible pairs of nails one cell apart, to within 3 um. Nails are the ends of "
                                   "the kept edges and the corner nails, and the corner nails block the edges",
-            "eulerian_path": "contour layout with nails at 5 mm along each outline cycle. Strings are the sides of "
-                             "the cycles, one per pair of consecutive nails",
+            "eulerian_path": "contour layout with outline nails, every corner included, each side cut into equal "
+                             "parts of at least 5 mm. The file lists every layout nail. A nail strictly nearer than "
+                             "min_distance_um to the support outline is refused: it cuts its cycle, and the sides "
+                             "that end on it are not strings. "
+                             "Strings are the sides of the cycles of 3 nails or more with both ends kept, one per "
+                             "pair of consecutive nails",
         },
         "parameters": {
             "min_distance_um": MIN_DISTANCE_UM,
