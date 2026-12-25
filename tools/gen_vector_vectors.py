@@ -98,7 +98,9 @@ IMAGE_EDGE_UM = FRAME_UM // 2 - MIN_DISTANCE_UM
 # Reference images in micrometres. "outer" lists the outer cycles, "holes" the inner cycles.
 IMAGES = {
     "square": {"outer": [square(0, 0, IMAGE_EDGE_UM)], "holes": []},
-    "square_hole": {"outer": [square(0, 0, IMAGE_EDGE_UM)], "holes": [square(15000, 15000, 20000)]},
+    # Triangulation grid at 4 mm: at 5 mm a column 3 mm from the outer side left a cocircular diagonal in the ring.
+    "square_hole": {"outer": [square(0, 0, IMAGE_EDGE_UM)], "holes": [square(15000, 15000, 20000)],
+                    "grid_offset_um": 4000},
     "two_squares": {"outer": [square(0, 0, 20000), square(30000, 30000, IMAGE_EDGE_UM - 30000)], "holes": []},
 }
 
@@ -270,13 +272,13 @@ def keeps_interior(p, image):
     return inside_outer and not in_hole
 
 
-def interior_nails(image, spacing_um):
-    """Interior nails: a grid of the spacing, offset by half a spacing, each point jittered from a fixed sequence."""
+def interior_nails(image, spacing_um, offset_um):
+    """Interior nails: a grid of the spacing starting at offset_um, each point jittered from a fixed sequence."""
     min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     jitter = Jitter(JITTER_SEED)
     nails = []
-    for y0 in range(min_y + spacing_um // 2, max_y, spacing_um):
-        for x0 in range(min_x + spacing_um // 2, max_x, spacing_um):
+    for y0 in range(min_y + offset_um, max_y, spacing_um):
+        for x0 in range(min_x + offset_um, max_x, spacing_um):
             dx = jitter.next_in(-JITTER_UM, JITTER_UM)
             dy = jitter.next_in(-JITTER_UM, JITTER_UM)
             p = (x0 + dx, y0 + dy)
@@ -356,8 +358,9 @@ def check_cocircular_group(group, points, image):
 
 def triangulation_case(image):
     """Nails and admissible strings of the triangulation pattern (R-06, FR-005)."""
+    offset_um = image.get("grid_offset_um", TRIANGULATION_SPACING_UM // 2)
     cycles = outline_nails(image, TRIANGULATION_SPACING_UM)
-    placed = [p for cycle in cycles for p in cycle] + interior_nails(image, TRIANGULATION_SPACING_UM)
+    placed = [p for cycle in cycles for p in cycle] + interior_nails(image, TRIANGULATION_SPACING_UM, offset_um)
     if len(set(placed)) != len(placed):
         raise VectorError("two nails of the triangulation share one position")
     placed = clear_of_support(placed)
