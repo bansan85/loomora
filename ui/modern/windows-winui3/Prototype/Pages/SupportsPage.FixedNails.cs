@@ -117,6 +117,9 @@ public sealed partial class SupportsPage
     // The number of the last stage request (of either sub-tab): an answer that arrives after a newer one is dropped.
     private int _stageTicket;
 
+    // The inputs of the last stage draw of the Fixed nails tab (FixedStageKey): a draw with the same inputs is skipped.
+    private FixedStageKey? _drawnStage;
+
     // ---- the sub-tab and the controls ----
 
     // Sets the controls that do not change with the project: the shapes of the Nailing area dropdown, the fills, the range of the
@@ -788,6 +791,12 @@ public sealed partial class SupportsPage
             nails = await ReadNailsAsync((uint)stored.Id) ?? new List<LayoutNailMm>();
         if (ticket != _stageTicket || _tab != SupportTab.FixedNails)
             return;
+        var key = new FixedStageKey(support.Id, support.Background, support.StoredOutline, usedSet || Session.IsReadOnly,
+                                    AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape), area?.Points.ToArray(), offset,
+                                    FixedMinDistanceBox.Value, ShowFixedAreaBox.IsChecked == true, nails.ToArray());
+        if (_drawnStage is { } drawn && drawn.SameAs(key))
+            return;
+        _drawnStage = key;
         SupportStage.BeginUpdate();
         try
         {

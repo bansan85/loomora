@@ -430,6 +430,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // without its change event.
     private void ShowTab(SupportTab tab)
     {
+        _drawnStage = null;
         _tab = tab;
         OptionsScroll.Visibility = Show(tab == SupportTab.Shape);
         FixedHost.Visibility = Show(tab == SupportTab.FixedNails);
@@ -798,6 +799,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // nails still pending is dropped (the stage ticket).
     private void DrawShapeStage(double[]? outline)
     {
+        _drawnStage = null;
         _stageTicket++;
         SupportStage.Readout = StageReadout.SupportSize;
         SupportStage.ReadOnly = true;
