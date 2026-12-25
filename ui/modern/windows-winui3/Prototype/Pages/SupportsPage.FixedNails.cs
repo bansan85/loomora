@@ -90,6 +90,8 @@ public sealed partial class SupportsPage
     // The fixed nail sets of the support being edited, as last read, and the Strings that block it (null when none does).
     private IReadOnlyList<FixedSetSummary> _sets = Array.Empty<FixedSetSummary>();
     private string? _blockReason;
+    // The entries the dropdown of the sets lists, as last built (ReadFixedSets).
+    private List<(object Key, string Name)> _listedSets = new();
 
     // Whether a set is shown (_setOpen), and which: null for a new one. No set is shown while the support has none and + was
     // not pressed: _setId is then null too (ChooseFixedSet, ShowNoFixedSet). The fill and the shape token of a new set.
@@ -261,11 +263,19 @@ public sealed partial class SupportsPage
         {
             // The dropdown is editable: the text typed in it stays, as the selection and the list change would replace it.
             string typed = FixedSetBox.Text;
-            FixedSetBox.Items.Clear();
+            var listed = new List<(object Key, string Name)>();
             foreach (FixedSetSummary set in _sets)
-                FixedSetBox.Items.Add(EntryOf(set.Id, set.Name, new TextBlock { Text = set.Name }, null, null));
+                listed.Add((set.Id, set.Name));
             if (_setOpen && _setId == null)
-                FixedSetBox.Items.Add(EntryOf(NewSetKey, NewSetLabel, new TextBlock { Text = NewSetLabel }, null, null));
+                listed.Add((NewSetKey, NewSetLabel));
+            // The items are rebuilt only when the list changed: a rebuild while the dropdown is choosing one of its items breaks it.
+            if (!listed.SequenceEqual(_listedSets))
+            {
+                FixedSetBox.Items.Clear();
+                foreach ((object key, string name) in listed)
+                    FixedSetBox.Items.Add(EntryOf(key, name, new TextBlock { Text = name }, null, null));
+                _listedSets = listed;
+            }
             SelectEntry(FixedSetBox, !_setOpen ? null : _setId is int id ? id : NewSetKey);
             FixedSetBox.Text = _setOpen ? typed : string.Empty;
         }
