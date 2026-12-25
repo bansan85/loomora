@@ -1457,10 +1457,18 @@ public sealed partial class JobStage : UserControl
         return InputSystemCursorShape.Arrow;
     }
 
-    // Sets the stage cursor for the shape under the pointer. Called on each move, with no cache of the last shape.
+    // The cursor of each shape, created on first use and kept: a move sets the stage cursor, so one object per shape is enough.
+    private readonly Dictionary<InputSystemCursorShape, InputSystemCursor> _stageCursors = new();
+
+    // Sets the stage cursor for the shape under the pointer. Called on each move.
     private void SetCursor(InputSystemCursorShape shape)
     {
-        Stage.StageCursor = InputSystemCursor.Create(shape);
+        if (!_stageCursors.TryGetValue(shape, out InputSystemCursor? cursor))
+        {
+            cursor = InputSystemCursor.Create(shape);
+            _stageCursors[shape] = cursor;
+        }
+        Stage.StageCursor = cursor;
     }
 
     // The wheel zooms the view around the pointer (LayoutMode, not during a drag): the whole scene, rulers included, not the size
