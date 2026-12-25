@@ -1059,7 +1059,7 @@ public sealed partial class JobStage : UserControl
         }
         SupportOutlineMm placed = NoNailZone.Moved(area, _offset);
         var zone = new GeometryGroup();
-        foreach ((double x, double y, double width, double height) in NoNailZone.Rectangles(outline, placed, _minDistanceMm, 1 / MmScale))
+        foreach ((double x, double y, double width, double height) in NoNailZone.Rectangles(outline, placed, _minDistanceMm, 1 / MmScale, VisibleMm()))
         {
             Point topLeft = ToStage(x, y + height);
             Point bottomRight = ToStage(x + width, y);
@@ -1070,6 +1070,15 @@ public sealed partial class JobStage : UserControl
         }
         NoNailZonePath.Data = zone;
         NoNailZonePath.Visibility = zone.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // The part of the stage in mm from the centre of the support: left, bottom, right and top. The zone is only drawn there, since
+    // what lies outside the stage is clipped, and a zoomed stage would otherwise compute cells it never shows.
+    private (double Left, double Bottom, double Right, double Top) VisibleMm()
+    {
+        (double left, double top) = ToMm(new Point(0, 0));
+        (double right, double bottom) = ToMm(new Point(Stage.ActualWidth, Stage.ActualHeight));
+        return (left, bottom, right, top);
     }
 
     // The layout offset (mm) that puts an area, scaled by `scale` about its origin, with the bottom left corner of its box at

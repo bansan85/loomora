@@ -1,6 +1,6 @@
 // The checks of the zone where no nail fits (NoNailZone) that need no UI: a point 1 mm inside a 10 mm square support is in the
 // zone when the nailing area covers it, a point 5 mm inside is not, a point outside the support is not, the zone is the band
-// 2 mm wide inside the outline, and the nailing area moves with the layout offset. Called by Settings.SelfTest. Each failing
+// 2 mm wide inside the outline, and the nailing area moves with the layout offset, and a window keeps the cells inside it. Called by Settings.SelfTest. Each failing
 // check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -19,6 +19,10 @@ internal static class NoNailZoneSelfTest
     // The right half of the covering area: x from 0 to 10 mm.
     private static readonly SupportOutlineMm RightHalf = new(new[] { (0.0, -10.0), (10.0, -10.0), (10.0, 10.0), (0.0, 10.0) });
 
+    // A window that holds every cell: no cell is cut.
+    private static readonly (double Left, double Bottom, double Right, double Top) Everywhere =
+        (double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity);
+
     internal static void Run(List<string> failures)
     {
         CheckInsideBand(failures);
@@ -28,6 +32,7 @@ internal static class NoNailZoneSelfTest
         CheckBandArea(failures);
         CheckAreaMovesWithOffset(failures);
         CheckNoMinDistance(failures);
+        CheckWindow(failures);
     }
 
     // A point 1 mm inside the support, in the nailing area, is closer than 2 mm to the outline: it is in the zone.
@@ -54,7 +59,7 @@ internal static class NoNailZoneSelfTest
     private static void CheckBandArea(List<string> failures)
     {
         double area = 0;
-        foreach (var rectangle in NoNailZone.Rectangles(Support, Covering, MinDistance, 1))
+        foreach (var rectangle in NoNailZone.Rectangles(Support, Covering, MinDistance, 1, Everywhere))
             area += rectangle.Width * rectangle.Height;
         Expect(failures, Math.Abs(area - 64) < 1e-9, "the zone of a 10 mm square with a 2 mm minimum distance must cover 64 mm2");
     }
@@ -69,8 +74,17 @@ internal static class NoNailZoneSelfTest
 
     // A minimum distance of zero gives no zone.
     private static void CheckNoMinDistance(List<string> failures) =>
-        Expect(failures, NoNailZone.Rectangles(Support, Covering, 0, 1).Count == 0 && !NoNailZone.Contains(Support, Covering, 0, -4, 0),
+        Expect(failures, NoNailZone.Rectangles(Support, Covering, 0, 1, Everywhere).Count == 0 && !NoNailZone.Contains(Support, Covering, 0, -4, 0),
             "a minimum distance of zero must give no zone");
+
+    // A window of 5 mm by 10 mm at the left of the square keeps the cells whose centres lie in it: 32 of them are in the zone.
+    private static void CheckWindow(List<string> failures)
+    {
+        double area = 0;
+        foreach (var rectangle in NoNailZone.Rectangles(Support, Covering, MinDistance, 1, (-5, -5, 0, 5)))
+            area += rectangle.Width * rectangle.Height;
+        Expect(failures, Math.Abs(area - 32) < 1e-9, "a window must keep the cells whose centres lie in it");
+    }
 
     private static void Expect(List<string> failures, bool condition, string what)
     {
