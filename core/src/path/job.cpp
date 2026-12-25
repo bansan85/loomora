@@ -749,12 +749,16 @@ struct PlanInput {
     Pairing pairing;
     std::size_t start;                // index of the start nail
     std::int64_t min_distance_um;     // the layout minimum distance
+    // The support outline in mm: the edge that the nails keep away from.
+    const std::vector<placement::Point> *outline;
     const AdmissibilityTable *table;
     const std::vector<NailGeometry> *nails;
     const std::vector<VectorShape> *shapes;
     const ContourCandidates *contour;
-    PlanInput() : pattern(kVectorNone), use_motif(false), pairing(Pairing::kGreedyLocal), start(0),
-                  min_distance_um(0), table(nullptr), nails(nullptr), shapes(nullptr), contour(nullptr) {}
+    PlanInput()
+        : pattern(kVectorNone), use_motif(false), pairing(Pairing::kGreedyLocal), start(0),
+          min_distance_um(0), outline(nullptr), table(nullptr), nails(nullptr), shapes(nullptr),
+          contour(nullptr) {}
 };
 
 // The route of a vector run and the pattern strings left out for a missing end nail (FR-008).
@@ -1288,13 +1292,55 @@ Plan plan_polygonal(const PlanInput &in, const std::vector<placement::Nail> &nai
     return plan;
 }
 
-// The route of the Eulerian outline (research R-10): the nails on the outer outline and on each hole of each shape are
-// one cycle each, walked once, the cycle of the start nail first and entered at the start nail.
+// Ends a chain of the outline walk: a chain of at least 2 nails is kept, then the chain is emptied.
+void end_chain(std::vector<placement::Nail> *chain,
+               std::vector<std::vector<placement::Nail>> *chains) {
+    if (chain->size() >= 2)
+        chains->push_back(*chain);
+    chain->clear();
+}
+
+// Cuts the walk of one outline cycle at its refused nails (`clear` is false for them). The walk
+// goes from the first nail of the cycle, through each nail, and back to it. A run of kept nails
+// is a chain, so a refused nail ends one. Each string with a refused end is not drawn and is
+// counted in `left_out` (FR-008).
+void cut_cycle_at_refused(const std::vector<placement::Nail> &cycle, const std::vector<bool> &clear,
+                          std::vector<std::vector<placement::Nail>> *chains,
+                          std::uint64_t *left_out) {
+    const std::size_t n = cycle.size();
+    std::vector<placement::Nail> chain;
+    for (std::size_t k = 0; k <= n; ++k) {
+        const placement::Nail &nail = cycle[k % n];
+        if (clear[nail.index])
+            chain.push_back(nail);
+        else
+            end_chain(&chain, chains);
+    }
+    end_chain(&chain, chains);
+    for (std::size_t k = 0; k < n; ++k) {
+        if (!clear[cycle[k].index] || !clear[cycle[(k + 1) % n].index])
+            ++*left_out;
+    }
+}
+
+// The route of the Eulerian outline (research R-10): the nails on the outer outline and on each
+// hole of each shape are one cycle each, walked once, the cycle of the start nail first and
+// entered at the start nail. A nail closer than the minimum distance to the support outline is
+// refused (FR-019 b, the owner rule): the walk is cut there, and the strings that end on it are
+// left out. The other strings are drawn, and the chains they form are joined as cycles are.
 Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
     std::vector<std::vector<placement::Nail> > cycles = outline_cycles_of(nails, *in.shapes);
     enter_at_start(cycles, in.start);
-    plan.route = outline_route(cycles);
+    const std::vector<bool> clear =
+        placement::nails_clear_of_edge(*in.outline, in.min_distance_um, nails);
+    std::vector<std::vector<placement::Nail>> chains;
+    for (std::size_t c = 0; c < cycles.size(); ++c) {
+        // A cycle with fewer than 3 nails is not a cycle and has no string (outline_route).
+        if (cycles[c].size() >= 3)
+            cut_cycle_at_refused(cycles[c], clear, &chains, &plan.left_out);
+    }
+    plan.route = outline_chains_route(chains);
     return plan;
 }
 
@@ -1431,6 +1477,7 @@ struct Job::Impl {
     std::vector<std::int64_t> v_residual;   // what is left of them after the strings drawn
     std::vector<bool> v_mask;               // the pixels of the shape
     std::int64_t v_min_distance_um = 0;     // the layout minimum distance
+    std::vector<placement::Point> v_outline; // support outline in mm, the nails' edge
     bool v_planned = false;                 // the route is computed
     std::vector<RouteString> v_route;       // the strings of the pattern in drawing order
     std::size_t v_next = 0;                 // the next string of the route
@@ -1748,6 +1795,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.input.max_length = max_length_um;
         s.input.error_threshold_percent = rq.error_threshold_pct;
         s.v_min_distance_um = mm_to_um(min_distance_mm);
+        s.v_outline = points_mm_of(frame->frame.outline);
         if (rules != nullptr) {
             // The nails are placed by the first advance call (research R1), which then sets the
             // table.
@@ -1803,8 +1851,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             s.v_contour_run =
                 s.vector_mode && is_contour_run(s.v_pattern, s.vector_input.has_motif);
             if (s.v_contour_run) {
-                s.v_contour = place_contour_candidates(s.v_shapes, s.v_motif,
-                                                       points_mm_of(frame->frame.outline),
+                s.v_contour = place_contour_candidates(s.v_shapes, s.v_motif, s.v_outline,
                                                        mm_to_um(min_distance_mm), nails);
                 // V4 `no_string_fits`: the pattern has no string in the shapes of the image.
                 placement::Refusal fits;
@@ -1987,6 +2034,7 @@ void Job::plan_vector() {
     in.pairing = s.vector_input.pairing;
     in.start = s.input.start_nail;
     in.min_distance_um = s.v_min_distance_um;
+    in.outline = &s.v_outline;
     in.table = s.table.get();
     in.nails = &s.input.nails;
     in.shapes = &s.v_shapes;

@@ -193,6 +193,16 @@ Ring square_ring(double half) {
     return ring;
 }
 
+// The rectangle from (left, bottom) to (right, top) mm, with the vertex order of square_ring.
+Ring box_ring(double left, double bottom, double right, double top) {
+    Ring ring;
+    ring.push_back(point_of(left, bottom));
+    ring.push_back(point_of(right, bottom));
+    ring.push_back(point_of(right, top));
+    ring.push_back(point_of(left, top));
+    return ring;
+}
+
 Ring circle_ring(double radius, std::size_t count) {
     Ring ring;
     for (std::size_t k = 0; k < count; ++k) {
@@ -283,6 +293,18 @@ std::vector<loomora_nail> ring_nails(const Ring &ring, std::size_t count, double
     return nails;
 }
 
+// The five nails of the Eulerian box in the order of its outline: two on the top side, `third`
+// (the fifth nail), and two on the bottom side.
+std::vector<loomora_nail> box_nails(loomora_point third) {
+    std::vector<loomora_nail> nails;
+    nails.push_back(nail_at(0, point_of(-20.0, 20.0)));
+    nails.push_back(nail_at(1, point_of(20.0, 20.0)));
+    nails.push_back(nail_at(2, third));
+    nails.push_back(nail_at(3, point_of(20.0, -20.0)));
+    nails.push_back(nail_at(4, point_of(-20.0, -20.0)));
+    return nails;
+}
+
 // `count` nails evenly spaced on a circle of `radius` mm.
 std::vector<loomora_nail> circle_nails(double radius, std::size_t count) {
     const Ring ring = circle_ring(radius, count);
@@ -310,6 +332,12 @@ Scene solid_scene(const std::string &name, const std::vector<Ring> &rings) {
 }
 
 Scene square_scene(double half) { return solid_scene("square", std::vector<Ring>(1, square_ring(half))); }
+
+// The box of the Eulerian support edge cases: its right side at x = 49 mm lies 1 mm from the
+// support edge, and a nail at x = 47.5 mm on its top side (y = 20 mm) lies 2.5 mm from it.
+Scene eulerian_box_scene() {
+    return solid_scene("eulerian-box", std::vector<Ring>(1, box_ring(-40.0, -20.0, 49.0, 20.0)));
+}
 
 // The RGBA pixels of the scene: 1 px per mm, row 0 at the top, black inside the shape.
 Bytes raster_of(const Scene &scene) {
@@ -473,6 +501,12 @@ struct Request {
 Request hatching_request(double angle_deg, double step_mm) {
     Request request;
     request.object = object_text("hatching", hatching_members(angle_deg, step_mm));
+    return request;
+}
+
+Request eulerian_request() {
+    Request request;
+    request.fill = "eulerian_path";
     return request;
 }
 
@@ -885,6 +919,12 @@ std::vector<Segment> segments_of(const std::vector<Pair> &pairs, const std::vect
     }
     std::sort(out.begin(), out.end());
     return out;
+}
+
+// The string between two positions, its ends in the order of Position, as segments_of lists it.
+Segment segment_between(loomora_point a, loomora_point b) {
+    const Position pa = position_of(a), pb = position_of(b);
+    return pa < pb ? Segment(pa, pb) : Segment(pb, pa);
 }
 
 // ---- triangulation properties (Q20) ----
@@ -1369,6 +1409,63 @@ TEST_CASE("test_contour_run_keeps_candidate_clear_of_support_edge", "[path]") {
         const double edge_mm = kFrameHalfMm - std::max(std::fabs(p.x), std::fabs(p.y));
         CHECK(edge_mm >= kMinDistanceMm - kToleranceMm);
     }
+    check_outcome(o, scene.rings);
+}
+
+// The owner rule of every placement, for the Eulerian path: a layout nail closer than the minimum
+// distance to the support edge is refused. This nail lies 1 mm from the edge, so the outline is
+// cut there: the nail and the two strings that end on it are left out, and the outline goes on
+// from the nail before it to the nail after it with a joining string.
+TEST_CASE("test_eulerian_refuses_nail_on_support_edge", "[path]") {
+    fstest::ScratchDir dir("vector-run-eulerian-edge");
+    const Scene scene = eulerian_box_scene();
+    Setup setup(scene);
+    setup.contour = box_nails(point_of(49.0, 0.0));
+    std::unique_ptr<Project> project = make_project(setup, dir.file("eulerian-edge.loomora"));
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, eulerian_request()));
+    const Outcome &o = run->outcome;
+    const Position refused = position_of(point_of(49.0, 0.0));
+    CHECK(o.stop_reason == 6);
+    CHECK(o.added.empty());
+    CHECK(o.left_out == 2);
+    CHECK(o.added_strings == 1);
+    for (std::size_t i = 0; i < o.steps.size(); ++i) {
+        INFO("step " << i);
+        CHECK(position_of(o.nails[static_cast<std::size_t>(o.steps[i].from)]) != refused);
+        CHECK(position_of(o.nails[static_cast<std::size_t>(o.steps[i].to)]) != refused);
+    }
+    std::vector<Segment> want;
+    want.push_back(segment_between(point_of(-20.0, 20.0), point_of(20.0, 20.0)));
+    want.push_back(segment_between(point_of(20.0, -20.0), point_of(-20.0, -20.0)));
+    want.push_back(segment_between(point_of(-20.0, -20.0), point_of(-20.0, 20.0)));
+    std::sort(want.begin(), want.end());
+    CHECK(segments_of(pattern_pairs(o), o.nails) == want);
+    check_outcome(o, scene.rings);
+}
+
+// A layout nail at least the minimum distance from the support edge is kept. This nail lies
+// 2.5 mm from the edge, so the outline is walked as before: one string per side of the box, none
+// left out and no joining string.
+TEST_CASE("test_eulerian_keeps_nail_clear_of_support_edge", "[path]") {
+    fstest::ScratchDir dir("vector-run-eulerian-clear");
+    const Scene scene = eulerian_box_scene();
+    Setup setup(scene);
+    setup.contour = box_nails(point_of(47.5, 20.0));
+    std::unique_ptr<Project> project = make_project(setup, dir.file("eulerian-clear.loomora"));
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, eulerian_request()));
+    const Outcome &o = run->outcome;
+    CHECK(o.stop_reason == 6);
+    CHECK(o.left_out == 0);
+    CHECK(o.added_strings == 0);
+    CHECK(o.steps.size() == 5);
+    std::vector<Segment> want;
+    want.push_back(segment_between(point_of(-20.0, 20.0), point_of(20.0, 20.0)));
+    want.push_back(segment_between(point_of(20.0, 20.0), point_of(47.5, 20.0)));
+    want.push_back(segment_between(point_of(47.5, 20.0), point_of(20.0, -20.0)));
+    want.push_back(segment_between(point_of(20.0, -20.0), point_of(-20.0, -20.0)));
+    want.push_back(segment_between(point_of(-20.0, -20.0), point_of(-20.0, 20.0)));
+    std::sort(want.begin(), want.end());
+    CHECK(segments_of(pattern_pairs(o), o.nails) == want);
     check_outcome(o, scene.rings);
 }
 

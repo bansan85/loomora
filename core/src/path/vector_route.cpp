@@ -521,28 +521,42 @@ Route graph_route(const Graph &graph, Pairing pairing, std::size_t start_node) {
     return router.run(pairing, start_node);
 }
 
-Route outline_route(const std::vector<std::vector<Nail> > &cycles) {
+Route outline_chains_route(const std::vector<std::vector<Nail>> &chains) {
     Route route;
     bool have_previous = false;
-    Nail previous_entry = {0, 0, 0};
-    for (std::size_t c = 0; c < cycles.size(); ++c) {
-        const std::vector<Nail> &cycle = cycles[c];
-        if (cycle.size() < 3) {
+    Nail previous_exit = {0, 0, 0};
+    for (std::size_t c = 0; c < chains.size(); ++c) {
+        const std::vector<Nail> &chain = chains[c];
+        if (chain.size() < 2) {
             continue;
         }
         if (have_previous) {
-            add_string(route, previous_entry.index, cycle[0].index, StringKind::kJoining,
-                       straight_um(previous_entry, cycle[0]));
+            add_string(route, previous_exit.index, chain[0].index, StringKind::kJoining,
+                       straight_um(previous_exit, chain[0]));
         }
-        for (std::size_t i = 0; i < cycle.size(); ++i) {
-            const Nail &from = cycle[i];
-            const Nail &to = cycle[(i + 1) % cycle.size()];
-            add_string(route, from.index, to.index, StringKind::kPattern, straight_um(from, to));
+        for (std::size_t i = 0; i + 1 < chain.size(); ++i) {
+            add_string(route, chain[i].index, chain[i + 1].index, StringKind::kPattern,
+                       straight_um(chain[i], chain[i + 1]));
         }
-        previous_entry = cycle[0];
+        previous_exit = chain.back();
         have_previous = true;
     }
     return route;
+}
+
+Route outline_route(const std::vector<std::vector<Nail>> &cycles) {
+    // A closed cycle is a chain that ends on its first nail. A cycle with fewer than 3 nails is
+    // not a cycle.
+    std::vector<std::vector<Nail>> chains;
+    for (std::size_t c = 0; c < cycles.size(); ++c) {
+        if (cycles[c].size() < 3) {
+            continue;
+        }
+        std::vector<Nail> chain = cycles[c];
+        chain.push_back(cycles[c][0]);
+        chains.push_back(chain);
+    }
+    return outline_chains_route(chains);
 }
 
 Route outline_then_zigzag_route(const std::vector<std::vector<Nail> > &cycles, const std::vector<HatchingPart> &parts,
