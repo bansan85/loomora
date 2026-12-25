@@ -13,7 +13,7 @@
 //   "string_length_m", "residual_error_pct", "stop_reason", "duplicated_strings", "added_strings", "left_out_strings"
 //   and "added_nails" (index, x_um, y_um).
 // - Compute nails: loomora_placement_run with the params "method":"motif", "motif", "frame", "computed_name",
-//   "min_distance_mm" and "nail_diameter_mm". The outline is the outer ring of the image, the holes are exclusions.
+//   "min_distance_mm" and "nail_diameter_mm". The outline is the frame, the support, with no hole.
 // - Layout record: "motif" next to "name". compute.json layouts block: "min_distance_mm", "nail_diameter_mm" and
 //   "max_nails" (the cap of V3).
 // - Image: 100 px for the 100 mm frame, row 0 at the top. The shapes of this file lie within 50 mm of the centre.
@@ -75,6 +75,9 @@ const std::uint64_t kAvailableBytes = 512ull * 1024ull * 1024ull;
 const std::uint32_t kSidePx = 100; // the frame and the image: 1 px per mm
 const double kSideMm = 100.0;
 const double kSquareHalfMm = 25.0;      // the 50 mm square of the quickstart
+const double kFrameHalfMm = 50.0;       // the 100 mm frame: its outline is the support edge
+const double kEdgeSquareHalfMm = 49.0;  // 1 mm from the support edge, under the minimum distance
+const double kClearSquareHalfMm = 47.5; // 2.5 mm from the support edge, over the minimum distance
 const double kMinDistanceMm = 2.0;      // the layout minimum distance of every case (quickstart Q-1)
 const double kToleranceMm = 0.001;      // 1 um (R-13)
 const std::uint32_t kContourNails = 40; // the outline nails of a contour layout (spec US1, scenario 1)
@@ -521,19 +524,13 @@ struct Project {
 
 typedef std::unique_ptr<loomora_editor, void (*)(loomora_editor *)> EditorPtr;
 
-// Compute nails: the motif of the setup placed on the solid shapes of its image. The input of loomora_placement_run holds
-// the first outer ring as the outline (the holes as exclusions) and the image as the gray raster, row 0 at the top. The
-// method motif places the motif on each shape traced from the raster, as the run does, so the other outer rings of an
-// image with several are placed too.
+// Compute nails: the motif of the setup placed on the solid shapes of its image. The input of
+// loomora_placement_run holds the frame as the outline, the support whose edge the nails keep away
+// from, and the image as the gray raster, row 0 at the top. The method motif places the motif on
+// each shape traced from the raster, as the run does, so the other outer rings of an image with
+// several are placed too.
 std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup, std::uint32_t frame) {
-    const std::vector<Ring> &rings = setup.scene.rings;
-    Ring outline = rings.front();
-    std::vector<loomora_point> holes;
-    std::vector<std::size_t> hole_counts;
-    for (std::size_t r = setup.scene.outer; r < rings.size(); ++r) {
-        holes.insert(holes.end(), rings[r].begin(), rings[r].end());
-        hole_counts.push_back(rings[r].size());
-    }
+    Ring outline = square_ring(kFrameHalfMm);
     const std::string params = "{\"method\":\"motif\",\"motif\":" + setup.motif + ",\"frame\":" + u_text(frame) +
                                ",\"computed_name\":\"Motif\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}";
     loomora_placement_input in = loomora_placement_input();
@@ -542,9 +539,6 @@ std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup
     in.height_mm = kSideMm;
     in.outline = &outline[0];
     in.outline_count = outline.size();
-    in.exclusions = holes.empty() ? nullptr : &holes[0];
-    in.exclusion_counts = hole_counts.empty() ? nullptr : &hole_counts[0];
-    in.exclusion_total = hole_counts.size();
     const Bytes rgba = raster_of(setup.scene);
     Bytes gray(static_cast<std::size_t>(kSidePx) * kSidePx);
     for (std::size_t i = 0; i < gray.size(); ++i)
@@ -1336,6 +1330,44 @@ TEST_CASE("test_contour_run_returns_added_nails", "[path]") {
             if (ends[e] >= kContourNails)
                 CHECK(std::find(o.added.begin(), o.added.end(), ends[e]) != o.added.end());
         }
+    }
+    check_outcome(o, scene.rings);
+}
+
+// The owner rule of every placement: a contour-run candidate closer than the minimum distance to
+// the support edge is not kept. The candidates lie on the outline of the shape, 1 mm from the
+// support edge, so none is added.
+TEST_CASE("test_contour_run_refuses_candidate_on_support_edge", "[path]") {
+    fstest::ScratchDir dir("vector-run-support-edge");
+    const Scene scene = square_scene(kEdgeSquareHalfMm);
+    Setup setup(scene);
+    setup.contour = ring_nails(square_ring(kSquareHalfMm), kContourNails, 0.0);
+    std::unique_ptr<Project> project = make_project(setup, dir.file("support-edge.loomora"));
+    std::unique_ptr<Run> run =
+        run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    CHECK(o.added.empty());
+    CHECK(o.left_out > 0);
+    check_outcome(o, scene.rings);
+}
+
+// A candidate at least the minimum distance from the support edge is kept. The shape lies 2.5 mm
+// from the edge, so its candidates are kept.
+TEST_CASE("test_contour_run_keeps_candidate_clear_of_support_edge", "[path]") {
+    fstest::ScratchDir dir("vector-run-clear-edge");
+    const Scene scene = square_scene(kClearSquareHalfMm);
+    Setup setup(scene);
+    setup.contour = ring_nails(square_ring(kSquareHalfMm), kContourNails, 0.0);
+    std::unique_ptr<Project> project = make_project(setup, dir.file("clear-edge.loomora"));
+    std::unique_ptr<Run> run =
+        run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    REQUIRE(!o.added.empty());
+    for (std::size_t k = 0; k < o.added.size(); ++k) {
+        const loomora_point p = o.nails[o.added[k]];
+        INFO("added nail " << o.added[k]);
+        const double edge_mm = kFrameHalfMm - std::max(std::fabs(p.x), std::fabs(p.y));
+        CHECK(edge_mm >= kMinDistanceMm - kToleranceMm);
     }
     check_outcome(o, scene.rings);
 }

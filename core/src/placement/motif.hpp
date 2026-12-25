@@ -256,6 +256,13 @@ struct MotifRun {
     std::size_t dropped_min_distance;
 };
 
+// One flag per nail of `nails`, true when the nail lies at least min_distance_um micrometres from
+// the support outline (clear_of_outer_contour). The support edge rule of every placement: run_motif
+// drops the nails with a false flag, and place_contour_candidates refuses them.
+std::vector<bool> nails_clear_of_edge(const std::vector<Point> &outline,
+                                      std::int64_t min_distance_um,
+                                      const std::vector<Nail> &nails);
+
 // Runs a motif request on an image of solid shapes, placed as one image (place_motif). The checks
 // of check_motif_request come first, then V4 (place_motif). A nail of the pattern, with its edges,
 // and a corner closer than request.min_distance_mm to the support outline (request.outline) is

@@ -1329,21 +1329,32 @@ bool check_motif_request(const MotifRequest &request, Motif &motif, Refusal &ref
     return check_min_distance(motif, round_to_um(request.min_distance_mm), refusal);
 }
 
+std::vector<bool> nails_clear_of_edge(const std::vector<Point> &outline,
+                                      std::int64_t min_distance_um,
+                                      const std::vector<Nail> &nails) {
+    std::vector<bool> clear(nails.size());
+    for (std::size_t n = 0; n < nails.size(); ++n)
+        clear[n] = clear_of_outer_contour(outline, min_distance_um,
+                                          PointUm{nails[n].x_um, nails[n].y_um});
+    return clear;
+}
+
 namespace {
 
 // The index of a nail that is dropped, in the renumbering of drop_nails_on_edge.
 const std::size_t kDroppedNail = static_cast<std::size_t>(-1);
 
 // Drops the nails of `placement` that lie closer than `min_distance_um` to the support outline
-// (clear_of_outer_contour). The kept nails keep their order and are renumbered from 0. An edge with
+// (nails_clear_of_edge). The kept nails keep their order and are renumbered from 0. An edge with
 // a dropped end is dropped too. Returns the count of dropped nails.
 std::size_t drop_nails_on_edge(const std::vector<Point> &outline, std::int64_t min_distance_um,
                                MotifPlacement &placement) {
+    const std::vector<bool> clear = nails_clear_of_edge(outline, min_distance_um, placement.nails);
     std::vector<std::size_t> renumbered(placement.nails.size(), kDroppedNail);
     std::vector<Nail> nails;
     for (std::size_t n = 0; n < placement.nails.size(); ++n) {
         const Nail &nail = placement.nails[n];
-        if (!clear_of_outer_contour(outline, min_distance_um, PointUm{nail.x_um, nail.y_um}))
+        if (!clear[n])
             continue;
         renumbered[n] = nails.size();
         const Nail kept = {nails.size(), nail.x_um, nail.y_um};
