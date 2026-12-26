@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -160,24 +161,43 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the session ----
 
-    // 1 while a refresh after a change of the session is queued, else 0: the changes that come in one turn of the UI share one
-    // refresh. Interlocked, since a change may be raised on a worker thread.
-    private int _sessionRefreshQueued;
+    // While changes of the session keep coming, the page is refreshed once per RefreshIntervalMs, and once after the last change. A
+    // held key makes one change per step, so the page follows the hold without being reloaded at each step.
+    private const int RefreshIntervalMs = 100;
+    private DispatcherQueueTimer? _sessionRefresh;
+    private bool _sessionRefreshWaiting;
 
-    // A change of the session queues one refresh of the page (RefreshAfterSessionChange), run on the next turn of the dispatcher.
+    // A change of the session starts the wait for the refresh (RefreshAfterSessionChange), unless one is already waiting. A change
+    // may be raised on a worker thread, so the wait starts on the dispatcher.
     private void Session_Changed(object? sender, EventArgs e)
     {
-        if (Interlocked.Exchange(ref _sessionRefreshQueued, 1) == 1)
-            return;
-        if (!DispatcherQueue.TryEnqueue(RefreshAfterSessionChange))
+        if (!DispatcherQueue.TryEnqueue(StartSessionRefresh))
             RefreshAfterSessionChange();
+    }
+
+    private void StartSessionRefresh()
+    {
+        if (_sessionRefreshWaiting)
+            return;
+        _sessionRefreshWaiting = true;
+        if (_sessionRefresh == null)
+        {
+            _sessionRefresh = DispatcherQueue.CreateTimer();
+            _sessionRefresh.Interval = TimeSpan.FromMilliseconds(RefreshIntervalMs);
+            _sessionRefresh.IsRepeating = false;
+            _sessionRefresh.Tick += (sender, e) =>
+            {
+                _sessionRefreshWaiting = false;
+                RefreshAfterSessionChange();
+            };
+        }
+        _sessionRefresh.Start();
     }
 
     // The frames are read again after every change of the session (an edit, an Open, a New, a Save). The editor is
     // closed when the project is another one, or when the support it shows is no longer in it.
     private void RefreshAfterSessionChange()
     {
-        Interlocked.Exchange(ref _sessionRefreshQueued, 0);
         Reload();
         ApplyReadOnly();
         string key = ProjectKey();

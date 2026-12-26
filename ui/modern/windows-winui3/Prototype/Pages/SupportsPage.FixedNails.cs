@@ -11,6 +11,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -107,6 +108,12 @@ public sealed partial class SupportsPage
 
     // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
     private readonly LatestRunner _fixedRun;
+
+    // The stage of the set shown (outline, no-nail zone and nails) is drawn at most once per StageIntervalMs while the value or the
+    // session changes, and once after its last change. The runs and their stores are not delayed.
+    private const int StageIntervalMs = 100;
+    private DispatcherQueueTimer? _stageLater;
+    private bool _stageWaiting;
 
     // The blocks of the fields of a set (Layout, Size and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
@@ -208,7 +215,8 @@ public sealed partial class SupportsPage
     }
 
     // Reads the sets again after a change of the session. The fields are filled again only when the set shown changed: a store of
-    // the page raises this change too, and the values the person typed meanwhile must stay.
+    // the page raises this change too, and the values the person typed meanwhile must stay. The stage is requested, not drawn, so a
+    // store and a value change share one wait (ShowStageLater).
     private void RefreshFixedNails()
     {
         int? previous = _setId;
@@ -216,7 +224,7 @@ public sealed partial class SupportsPage
         if (previous != _setId)
             FillFixedFields();
         ApplyFixedState();
-        _ = ShowFixedStageAsync();
+        ShowStageLater();
     }
 
     // Shows the first set of the support, or no set when it has none: the dropdown is then empty and + starts a set.
@@ -457,7 +465,7 @@ public sealed partial class SupportsPage
         ShowFixedRefusal(null);
         FollowShapeName();
         ApplyFixedState();
-        _ = ShowFixedStageAsync();
+        ShowStageLater();
         RequestFixedRun();
     }
 
@@ -606,6 +614,26 @@ public sealed partial class SupportsPage
     // Starts a run of the set shown with its values now, or makes the waiting run start again with the newest values (LatestRunner).
     private void RequestFixedRun() => _ = _fixedRun.RequestAsync();
 
+    // Draws the stage of the set shown at the next StageIntervalMs tick, unless one is already waiting: the changes meanwhile share it.
+    private void ShowStageLater()
+    {
+        if (_stageWaiting)
+            return;
+        _stageWaiting = true;
+        if (_stageLater == null)
+        {
+            _stageLater = DispatcherQueue.CreateTimer();
+            _stageLater.Interval = TimeSpan.FromMilliseconds(StageIntervalMs);
+            _stageLater.IsRepeating = false;
+            _stageLater.Tick += (sender, e) =>
+            {
+                _stageWaiting = false;
+                _ = ShowFixedStageAsync();
+            };
+        }
+        _stageLater.Start();
+    }
+
     // One run of the set shown, with the values it has when it starts. A run that a newer change made stale is dropped, a refused
     // run shows its reason, and a successful run stores its nails (StoreRunAsync). LatestRunner calls it again for a newer request.
     private async Task RunFixedJobAsync(LatestRunner run)
@@ -683,7 +711,6 @@ public sealed partial class SupportsPage
         }
         ReadFixedSets();
         ApplyFixedState();
-        _ = ShowFixedStageAsync();
     }
 
     // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one. Internal for SupportsPageSelfTest.
