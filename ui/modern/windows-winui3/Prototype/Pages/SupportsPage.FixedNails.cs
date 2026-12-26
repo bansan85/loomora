@@ -109,9 +109,10 @@ public sealed partial class SupportsPage
     // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
     private readonly LatestRunner _fixedRun;
 
-    // A change starts its run once the value has stayed still for FixedSettleMs. A held key or spin button then runs once, at its end.
-    private const int FixedSettleMs = 150;
-    private DispatcherQueueTimer? _fixedSettle;
+    // The stage of the set shown (outline, no-nail zone and nails) is drawn once the value has stayed still for StageDelayMs. The
+    // runs and their stores are not delayed.
+    private const int StageDelayMs = 150;
+    private DispatcherQueueTimer? _stageLater;
 
     // The blocks of the fields of a set (Layout, Size and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
@@ -462,8 +463,8 @@ public sealed partial class SupportsPage
         ShowFixedRefusal(null);
         FollowShapeName();
         ApplyFixedState();
-        _ = ShowFixedStageAsync();
-        SettleFixedRun();
+        ShowStageLater();
+        RequestFixedRun();
     }
 
     private void ShowFixedRefusal(string? text) => FixedRefusalText.Text = text ?? string.Empty;
@@ -611,18 +612,18 @@ public sealed partial class SupportsPage
     // Starts a run of the set shown with its values now, or makes the waiting run start again with the newest values (LatestRunner).
     private void RequestFixedRun() => _ = _fixedRun.RequestAsync();
 
-    // Starts the run once the value has stayed still for FixedSettleMs. Each change restarts the wait.
-    private void SettleFixedRun()
+    // Draws the stage of the set shown once the value has stayed still for StageDelayMs. Each change restarts the wait.
+    private void ShowStageLater()
     {
-        if (_fixedSettle == null)
+        if (_stageLater == null)
         {
-            _fixedSettle = DispatcherQueue.CreateTimer();
-            _fixedSettle.Interval = TimeSpan.FromMilliseconds(FixedSettleMs);
-            _fixedSettle.IsRepeating = false;
-            _fixedSettle.Tick += (sender, e) => RequestFixedRun();
+            _stageLater = DispatcherQueue.CreateTimer();
+            _stageLater.Interval = TimeSpan.FromMilliseconds(StageDelayMs);
+            _stageLater.IsRepeating = false;
+            _stageLater.Tick += (sender, e) => _ = ShowFixedStageAsync();
         }
-        _fixedSettle.Stop();
-        _fixedSettle.Start();
+        _stageLater.Stop();
+        _stageLater.Start();
     }
 
     // One run of the set shown, with the values it has when it starts. A run that a newer change made stale is dropped, a refused
@@ -702,7 +703,7 @@ public sealed partial class SupportsPage
         }
         ReadFixedSets();
         ApplyFixedState();
-        _ = ShowFixedStageAsync();
+        ShowStageLater();
     }
 
     // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one. Internal for SupportsPageSelfTest.
