@@ -109,10 +109,11 @@ public sealed partial class SupportsPage
     // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
     private readonly LatestRunner _fixedRun;
 
-    // The stage of the set shown (outline, no-nail zone and nails) is drawn once the value has stayed still for StageDelayMs. The
-    // runs and their stores are not delayed.
-    private const int StageDelayMs = 150;
+    // The stage of the set shown (outline, no-nail zone and nails) is drawn at most once per StageIntervalMs while the value changes,
+    // and once after its last change. The runs and their stores are not delayed.
+    private const int StageIntervalMs = 150;
     private DispatcherQueueTimer? _stageLater;
+    private bool _stageWaiting;
 
     // The blocks of the fields of a set (Layout, Size and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
@@ -612,17 +613,23 @@ public sealed partial class SupportsPage
     // Starts a run of the set shown with its values now, or makes the waiting run start again with the newest values (LatestRunner).
     private void RequestFixedRun() => _ = _fixedRun.RequestAsync();
 
-    // Draws the stage of the set shown once the value has stayed still for StageDelayMs. Each change restarts the wait.
+    // Draws the stage of the set shown at the next StageIntervalMs tick, unless one is already waiting: the changes meanwhile share it.
     private void ShowStageLater()
     {
+        if (_stageWaiting)
+            return;
+        _stageWaiting = true;
         if (_stageLater == null)
         {
             _stageLater = DispatcherQueue.CreateTimer();
-            _stageLater.Interval = TimeSpan.FromMilliseconds(StageDelayMs);
+            _stageLater.Interval = TimeSpan.FromMilliseconds(StageIntervalMs);
             _stageLater.IsRepeating = false;
-            _stageLater.Tick += (sender, e) => _ = ShowFixedStageAsync();
+            _stageLater.Tick += (sender, e) =>
+            {
+                _stageWaiting = false;
+                _ = ShowFixedStageAsync();
+            };
         }
-        _stageLater.Stop();
         _stageLater.Start();
     }
 

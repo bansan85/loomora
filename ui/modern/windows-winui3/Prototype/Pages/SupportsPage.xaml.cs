@@ -161,29 +161,36 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the session ----
 
-    // The refresh of the page after a change of the session waits until the changes stop for SessionRefreshDelayMs. A held key
-    // makes one change per step, and each change would reload the page.
-    private const int SessionRefreshDelayMs = 150;
+    // While changes of the session keep coming, the page is refreshed once per RefreshIntervalMs, and once after the last change. A
+    // held key makes one change per step, so the page follows the hold without being reloaded at each step.
+    private const int RefreshIntervalMs = 150;
     private DispatcherQueueTimer? _sessionRefresh;
+    private bool _sessionRefreshWaiting;
 
-    // A change of the session restarts the wait for the refresh (RefreshAfterSessionChange). A change may be raised on a worker
-    // thread, so the wait starts on the dispatcher.
+    // A change of the session starts the wait for the refresh (RefreshAfterSessionChange), unless one is already waiting. A change
+    // may be raised on a worker thread, so the wait starts on the dispatcher.
     private void Session_Changed(object? sender, EventArgs e)
     {
-        if (!DispatcherQueue.TryEnqueue(RestartSessionRefresh))
+        if (!DispatcherQueue.TryEnqueue(StartSessionRefresh))
             RefreshAfterSessionChange();
     }
 
-    private void RestartSessionRefresh()
+    private void StartSessionRefresh()
     {
+        if (_sessionRefreshWaiting)
+            return;
+        _sessionRefreshWaiting = true;
         if (_sessionRefresh == null)
         {
             _sessionRefresh = DispatcherQueue.CreateTimer();
-            _sessionRefresh.Interval = TimeSpan.FromMilliseconds(SessionRefreshDelayMs);
+            _sessionRefresh.Interval = TimeSpan.FromMilliseconds(RefreshIntervalMs);
             _sessionRefresh.IsRepeating = false;
-            _sessionRefresh.Tick += (sender, e) => RefreshAfterSessionChange();
+            _sessionRefresh.Tick += (sender, e) =>
+            {
+                _sessionRefreshWaiting = false;
+                RefreshAfterSessionChange();
+            };
         }
-        _sessionRefresh.Stop();
         _sessionRefresh.Start();
     }
 
