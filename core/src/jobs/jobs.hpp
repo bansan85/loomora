@@ -87,17 +87,24 @@ struct StringRef {
 };
 
 // The nail source of a frame: whether it has fixed nails, and the Strings that block a new layout
-// on it. Those Strings use the frame with an image that has anchored rules.
+// on it. Those Strings use the frame with an anchored set (ADR 0048, point 7).
 struct FrameSource {
     bool fixed;
     std::vector<StringRef> blocked_by;
 };
 
-// The nail source of an image: whether it has anchored rules, and the Strings that block new rules
-// on it. Those Strings use the image on a frame with fixed nails.
+// An anchored set of an image: its id, and the Strings that use it (ADR 0048, point 7).
+struct AnchoredSetSource {
+    std::uint32_t id;
+    std::vector<StringRef> blocked_by;
+};
+
+// The nail source of an image: whether it has anchored sets, the Strings that use one of its sets
+// (`blocked_by`), and each of its sets in ascending id order (`sets`).
 struct ImageSource {
     bool anchored;
     std::vector<StringRef> blocked_by;
+    std::vector<AnchoredSetSource> sets;
 };
 
 // The nail sources of every frame and image of the project (data-model.md, Nail source).
@@ -120,8 +127,17 @@ std::string without_strings(const char *json, std::size_t len, const std::set<st
 // well-formed JSON object.
 NailSources nail_sources(const char *json, std::size_t len, const ItemIds &items);
 
-// The compact JSON text of `sources` (the output of loomora_jobs_nail_sources).
+// The compact JSON text of `sources` (the output of loomora_jobs_nail_sources): "frames" maps each
+// frame id to {"fixed", "blocked_by"}, and "images" maps each image id to {"anchored",
+// "blocked_by", "sets"}, where "sets" is the array of {"id", "blocked_by"} of its anchored sets. A
+// "blocked_by" lists {"string", "name"} of each String.
 std::string nail_sources_json(const NailSources &sources);
+
+// The rules of the anchored set that the String `string_id` of the text `json` uses: the members of
+// anchored.<set> without "image", as compact JSON text. Empty when the String uses no set, or the
+// set is not in the text (ADR 0048, point 8). Throws format::FormatError (LOOMORA_ERR_INVALID_ITEM)
+// when the text is not a well-formed JSON object.
+std::string anchored_rules_of_string(const char *json, std::size_t len, std::uint32_t string_id);
 
 // The sizes, in mm, that the default lines and length of a String need (contracts/c-api.md
 // section 7.1). The caller reads them from the project: a spool gives its available length when it
@@ -139,10 +155,10 @@ struct StringSizes {
 std::string string_defaults(const char *json, std::size_t len, const StringSizes &sizes);
 
 // The compute.json text `json` with the type of the image `image` set to `type` (contracts/c-api.md
-// section 7.2). When the anchored placement is not allowed for the new type, it becomes edge with
-// the Edge defaults, and the warning "jobs.fill_reset" is added to `warnings`. Throws
-// format::FormatError (LOOMORA_ERR_INVALID_ITEM) when the text is not a JSON object or `type` is
-// not an image type.
+// section 7.2). The placement of each anchored set of the image that the new type does not allow
+// becomes edge with the Edge defaults, and the warning "jobs.fill_reset" is added to `warnings` for
+// each set, with its id. Throws format::FormatError (LOOMORA_ERR_INVALID_ITEM) when the text is not
+// a JSON object or `type` is not an image type.
 std::string set_image_type(const char *json, std::size_t len, std::uint32_t image, const char *type,
                            format::Report &warnings);
 

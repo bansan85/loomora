@@ -1,7 +1,7 @@
 // The image type change (spec 014, FR-016, research R18, contracts/c-api.md section 7.2):
 // loomora_jobs_set_image_type, through the public C API only. A placement the new type forbids
-// becomes Edge with the Edge defaults, and the warning jobs.fill_reset is reported. Tagged
-// [string].
+// becomes Edge with the Edge defaults, on each anchored set of the image (ADR 0048, point 10), and
+// the warning jobs.fill_reset is reported for each set. Tagged [string].
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -39,15 +39,36 @@ std::string set_type(const std::string &compute, uint32_t image, const char *typ
     return out;
 }
 
-// An image record of compute.json with the anchored rules `placement_object` (a complete object of
-// the placement).
-std::string anchored_image(const char *type, const std::string &placement,
-                           const std::string &object) {
-    return std::string("{\"adjustments\":{\"type\":\"") + type +
-           "\"},\"anchored\":{\"placement\":\"" + placement +
+// The message (report text field 3) of the issue `index` of `report`.
+std::string message_of(const loomora_report *report, std::size_t index) {
+    const int64_t n = loomora_report_text(report, index, 3, nullptr, 0);
+    REQUIRE(n > 0);
+    std::string out(static_cast<std::size_t>(n), '\0');
+    REQUIRE(loomora_report_text(report, index, 3, reinterpret_cast<std::uint8_t *>(&out[0]),
+                                out.size()) == n);
+    return out;
+}
+
+// The record of an image of compute.json: its type only. Its anchored sets are the members of the
+// object anchored (anchored_set).
+std::string image_record(const char *type) {
+    return std::string("{\"adjustments\":{\"type\":\"") + type + "\"}}";
+}
+
+// An anchored set `set` of the image `image` in compute.json, with the placement `placement` and
+// its object `object` (a complete object of the placement, with its leading comma).
+std::string anchored_set(const std::string &set, const std::string &image,
+                         const std::string &placement, const std::string &object) {
+    return "\"" + set + "\":{\"image\":" + image + ",\"placement\":\"" + placement +
            "\",\"max_nails\":200,\"seed\":\"0123456789abcdef\",\"min_distance_mm\":5,\"nail_"
            "diameter_mm\":2" +
-           object + "}}";
+           object + "}";
+}
+
+// The compute.json text of the photograph or solid shape image 1 with the anchored sets `sets`.
+std::string compute_with(const char *type, const std::string &sets) {
+    return "{\"version\":1,\"images\":{\"1\":" + image_record(type) + "},\"anchored\":{" + sets +
+           "},\"next_anchored_id\":10}";
 }
 
 const char kEdgeObject[] =
@@ -61,8 +82,7 @@ TEST_CASE("image type: a placement the new type still allows is kept, with no wa
           "[string]") {
     // An edge placement is allowed on a photograph and on a solid shape.
     const std::string compute =
-        "{\"version\":1,\"images\":{\"1\":" + anchored_image("photograph", "edge", kEdgeObject) +
-        "}}";
+        compute_with("photograph", anchored_set("1", "1", "edge", kEdgeObject));
     int64_t issues = 0;
     int32_t severity = 0;
     const std::string out = set_type(compute, 1, "solid_shapes", &issues, &severity);
@@ -75,11 +95,9 @@ TEST_CASE("image type: a placement the new type still allows is kept, with no wa
 TEST_CASE("image type: a density placement becomes edge when the image becomes solid shapes",
           "[string]") {
     // Density is a fill of the photograph only, so a solid shape resets it to edge with a warning.
-    const std::string compute =
-        "{\"version\":1,\"images\":{\"1\":" +
-        anchored_image("photograph", "density",
-                       ",\"density\":{\"method\":\"blue_noise\",\"percent\":40}") +
-        "}}";
+    const std::string compute = compute_with(
+        "photograph", anchored_set("1", "1", "density",
+                                   ",\"density\":{\"method\":\"blue_noise\",\"percent\":40}"));
     int64_t issues = 0;
     int32_t severity = 0;
     const std::string out = set_type(compute, 1, "solid_shapes", &issues, &severity);
@@ -93,10 +111,10 @@ TEST_CASE("image type: a density placement becomes edge when the image becomes s
 
 TEST_CASE("image type: a placement the new type forbids becomes edge with the Edge defaults",
           "[string]") {
-    // A motif is a fill of solid shapes: on a photograph it becomes edge, and the rules of the
-    // image are kept.
-    const std::string compute = "{\"version\":1,\"images\":{\"1\":" +
-                                anchored_image("solid_shapes", "motif", kMotifObject) + "}}";
+    // A motif is a fill of solid shapes: on a photograph it becomes edge, and the other rules of
+    // the set are kept.
+    const std::string compute =
+        compute_with("solid_shapes", anchored_set("1", "1", "motif", kMotifObject));
     int64_t issues = 0;
     int32_t severity = 0;
     const std::string out = set_type(compute, 1, "photograph", &issues, &severity);
@@ -110,6 +128,45 @@ TEST_CASE("image type: a placement the new type forbids becomes edge with the Ed
     CHECK(out.find("\"nail_diameter_mm\":2") != std::string::npos);
     CHECK(issues == 1);
     CHECK(severity == 1); // a warning, not a refusal
+}
+
+TEST_CASE("image type: a placement the new type forbids is reset on each set of the image",
+          "[string]") {
+    // Sets 1 and 2 belong to image 1, which becomes a photograph: both motifs are reset, with one
+    // warning each that names its set. Set 3 belongs to image 2 and keeps its motif.
+    const std::string compute = "{\"version\":1,\"images\":{\"1\":" + image_record("solid_shapes") +
+                                ",\"2\":" + image_record("solid_shapes") + "},\"anchored\":{" +
+                                anchored_set("1", "1", "motif", kMotifObject) + "," +
+                                anchored_set("2", "1", "motif", kMotifObject) + "," +
+                                anchored_set("3", "2", "motif", kMotifObject) +
+                                "},\"next_anchored_id\":4}";
+    loomora_report *report = nullptr;
+    const int64_t n =
+        loomora_jobs_set_image_type(compute.c_str(), 1, "photograph", nullptr, 0, &report);
+    REQUIRE(n > 0);
+    std::string out(static_cast<std::size_t>(n), '\0');
+    REQUIRE(loomora_jobs_set_image_type(compute.c_str(), 1, "photograph",
+                                        reinterpret_cast<std::uint8_t *>(&out[0]), out.size(),
+                                        nullptr) == n);
+    REQUIRE(report != nullptr);
+    REQUIRE(loomora_report_count(report) == 2);
+    CHECK(out.find("\"1\":{\"image\":1,\"placement\":\"edge\"") != std::string::npos);
+    CHECK(out.find("\"2\":{\"image\":1,\"placement\":\"edge\"") != std::string::npos);
+    CHECK(out.find("\"3\":{\"image\":2,\"placement\":\"motif\"") != std::string::npos);
+    int32_t severity = 0;
+    int32_t kind = 0;
+    uint32_t id = 0;
+    REQUIRE(loomora_report_issue(report, 0, &severity, &kind, &id) == 0);
+    CHECK(severity == 1);
+    CHECK(kind == LOOMORA_KIND_ANCHORED);
+    CHECK(id == 1);
+    CHECK(message_of(report, 0).find("anchored.1.placement") != std::string::npos);
+    REQUIRE(loomora_report_issue(report, 1, &severity, &kind, &id) == 0);
+    CHECK(severity == 1);
+    CHECK(kind == LOOMORA_KIND_ANCHORED);
+    CHECK(id == 2);
+    CHECK(message_of(report, 1).find("anchored.2.placement") != std::string::npos);
+    loomora_report_free(report);
 }
 
 TEST_CASE("image type: an image with no anchored rules gets only its type", "[string]") {
