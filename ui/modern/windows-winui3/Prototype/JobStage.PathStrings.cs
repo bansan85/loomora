@@ -80,7 +80,7 @@ public sealed partial class JobStage
             return;
         _strings = new Canvas { IsHitTestVisible = false };
         AutomationProperties.SetName(_strings, "Path strings");
-        Stage.Children.Insert(Stage.Children.IndexOf(NailsPath), _strings);
+        Stage.Children.Insert(Stage.Children.IndexOf(NailLayer), _strings);
     }
 
     // The number of lines shown of a path of `total` lines: the first ones, as the layer says (null shows all of them). A layer

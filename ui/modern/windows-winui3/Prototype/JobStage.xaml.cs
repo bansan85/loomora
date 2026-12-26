@@ -192,6 +192,9 @@ public sealed partial class JobStage : UserControl
     // The distance from a nail or from the layout outline where a press grabs it, in px.
     private const double GrabPx = 6;
 
+    // The margin beyond the stage, in px, that the drawn shapes are cut to (ClipWindowMm, RenderAreaHandles).
+    private const double ClipMarginPx = 40;
+
     // The zoom of one + or - key, in percent (the slider's step), on the Compute path.
     private const double ZoomStepPercent = 5;
 
@@ -978,8 +981,8 @@ public sealed partial class JobStage : UserControl
         return width > 0 && height > 0 ? (width, height) : (DefaultSupportMm, DefaultSupportMm);
     }
 
-    // Draws the string layer. Nothing is drawn outside LayoutMode. The geometry is built at the stage's size; the
-    // offset of the layout is a translation (ApplyLayoutOffset), so a drag does not rebuild the nails.
+    // Draws the string layer. Nothing is drawn outside LayoutMode. The layers are in mm under the view (SyncMmLayers), and the
+    // outlines and the nails are cut to the stage (ApplyLayoutOffset).
     private void RenderLayout()
     {
         Visibility visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
@@ -1004,16 +1007,13 @@ public sealed partial class JobStage : UserControl
             return;
         }
         SyncView();
+        SyncMmLayers();
         ViewTools.Show(_view.Zoom);
         ViewTools.PlaceTopRight(Stage.ActualWidth);
         // The caption wraps before the zoom strip at the top right.
         StageCaption.MaxWidth = Math.Max(0, Canvas.GetLeft(ViewTools) - StageCaption.Margin.Left - 8);
         Canvas.SetLeft(ReadoutText, MmRulers.LeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
-        SupportFill.Data = OutlineGeometry(_outline);
-        SupportPath.Data = OutlineGeometry(_outline);
-        NailingAreaPath.Data = OutlineGeometry(DrawnArea());
-        NailsPath.Data = NailsGeometry();
         GripsPath.Data = OutlineGripsGeometry();
         RenderRulers();
         ApplyLayoutOffset();
@@ -1074,8 +1074,35 @@ public sealed partial class JobStage : UserControl
             AreaGripsPath.Visibility = Visibility.Collapsed;
             return;
         }
-        AreaFramePath.Data = new RectangleGeometry { Rect = new Rect(box.Left, box.Top, box.Right - box.Left, box.Bottom - box.Top) };
-        AreaGripsPath.Data = OutlineHandles.Grips(box);
+        // The box and its grips are cut to the stage plus the margin, so their size stays bounded at any zoom. The y of the stage
+        // grows downwards, so the top edge is the smaller y, which ToRect takes as its bottom argument.
+        double left = -ClipMarginPx;
+        double top = -ClipMarginPx;
+        double right = Stage.ActualWidth + ClipMarginPx;
+        double bottom = Stage.ActualHeight + ClipMarginPx;
+        var corners = new List<Point> { new(box.Left, box.Top), new(box.Right, box.Top), new(box.Right, box.Bottom), new(box.Left, box.Bottom) };
+        List<Point> clipped = StageClip.ToRect(corners, left, top, right, bottom);
+        if (clipped.Count < 3)
+        {
+            AreaFramePath.Visibility = Visibility.Collapsed;
+            AreaGripsPath.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var figure = new PathFigure { StartPoint = clipped[0], IsClosed = true, IsFilled = false };
+        for (int i = 1; i < clipped.Count; i++)
+            figure.Segments.Add(new LineSegment { Point = clipped[i] });
+        AreaFramePath.Data = new PathGeometry { Figures = new PathFigureCollection { figure } };
+        var grips = new GeometryGroup();
+        (double X, double Y)[] centres =
+        {
+            (box.Left, box.Top), ((box.Left + box.Right) / 2, box.Top), (box.Right, box.Top),
+            (box.Left, (box.Top + box.Bottom) / 2), (box.Right, (box.Top + box.Bottom) / 2),
+            (box.Left, box.Bottom), ((box.Left + box.Right) / 2, box.Bottom), (box.Right, box.Bottom),
+        };
+        foreach ((double x, double y) in centres)
+            if (x >= left && x <= right && y >= top && y <= bottom)
+                grips.Children.Add(new RectangleGeometry { Rect = new Rect(x - OutlineHandles.GripHalfPx, y - OutlineHandles.GripHalfPx, 2 * OutlineHandles.GripHalfPx, 2 * OutlineHandles.GripHalfPx) });
+        AreaGripsPath.Data = grips;
         AreaFramePath.Visibility = Visibility.Visible;
         AreaGripsPath.Visibility = Visibility.Visible;
     }
@@ -1123,17 +1150,16 @@ public sealed partial class JobStage : UserControl
     // usual scale, with a label every fifth mark (MmRulers).
     private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, MmScale);
 
-    // Moves the nails and the shape of the layout to the offset, in the stage's pixels, with the box of the area and its handles,
-    // and shows the readout of Readout.
+    // Moves the nails and the shape of the layout to the offset, in mm, with the box of the area and its handles, and shows the
+    // readout of Readout. The outlines and the nails are cut to the stage at the offset, so they are built again here.
     private void ApplyLayoutOffset()
     {
+        UpdateLayoutGeometry();
         // The offset moves the nails and the shape from the centre: a positive y moves them up.
-        double x = StageMapping.PixelX(0, _offset.X, MmScale);
-        double y = StageMapping.PixelY(0, _offset.Y, MmScale);
-        NailsMove.X = x;
-        NailsMove.Y = y;
-        NailingAreaMove.X = x;
-        NailingAreaMove.Y = y;
+        NailsMove.X = _offset.X;
+        NailsMove.Y = _offset.Y;
+        NailingAreaMove.X = _offset.X;
+        NailingAreaMove.Y = _offset.Y;
         RenderAreaHandles();
         RenderNoNailZone();
         ShowReadout(IdleText());
@@ -1181,30 +1207,80 @@ public sealed partial class JobStage : UserControl
             + " mm, y " + Millimetres(nail.Y + _offset.Y) + " mm");
     }
 
-    // A closed polygon of the stage (the support outline or the layout's shape), in mm from the centre of the support, or null
-    // when it has fewer than three points. Its area is filled, so the support fill covers it. A stroke ignores the fill.
-    private Geometry? OutlineGeometry(SupportOutlineMm? outline)
+    // A closed polygon in mm from the centre of the support, cut to ClipWindowMm for the layer that moves it by layerOffset. Null when
+    // fewer than three points remain. Its area is filled, so the support fill covers it. A stroke ignores the fill.
+    private Geometry? OutlineGeometry(SupportOutlineMm? outline, (double X, double Y) layerOffset)
     {
         if (outline == null || outline.Points.Count < 3)
             return null;
-        IReadOnlyList<(double X, double Y)> points = outline.Points;
-        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = true };
+        var points = new List<Point>(outline.Points.Count);
+        foreach ((double x, double y) in outline.Points)
+            points.Add(new Point(x, y));
+        (double left, double bottom, double right, double top) = ClipWindowMm(layerOffset);
+        points = StageClip.ToRect(points, left, bottom, right, top);
+        if (points.Count < 3)
+            return null;
+        var figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = true };
         for (int i = 1; i < points.Count; i++)
-            figure.Segments.Add(new LineSegment { Point = ToStage(points[i].X, points[i].Y) });
+            figure.Segments.Add(new LineSegment { Point = points[i] });
         return new PathGeometry { Figures = new PathFigureCollection { figure } };
     }
 
-    // The nails as dots of their diameter (at least 1.5 px). Above DrawnNailLimit nails, every nth one is drawn. The dots are
-    // filled with the nail colour of DrawingStyle (NailsPath).
+    // The part of the stage in mm, in the coordinates of a layer moved by `layerOffset`, with a margin of ClipMarginPx. The layers
+    // are cut to it, so their size stays bounded at any zoom.
+    private (double Left, double Bottom, double Right, double Top) ClipWindowMm((double X, double Y) layerOffset)
+    {
+        (double left, double bottom, double right, double top) = VisibleMm();
+        double margin = ClipMarginPx / MmScale;
+        return (left - margin - layerOffset.X, bottom - margin - layerOffset.Y, right + margin - layerOffset.X, top + margin - layerOffset.Y);
+    }
+
+    // Builds the layers that are cut to the stage, in mm: the support (it does not move), and the nailing area and the nails at the
+    // layout offset. ApplyLayoutOffset calls it, because the cut follows the view and the offset.
+    private void UpdateLayoutGeometry()
+    {
+        SupportFill.Data = OutlineGeometry(_outline, (0.0, 0.0));
+        SupportPath.Data = OutlineGeometry(_outline, (0.0, 0.0));
+        NailingAreaPath.Data = OutlineGeometry(DrawnArea(), _offset);
+        NailsPath.Data = NailsGeometry();
+    }
+
+    // Sets the layers that are drawn in mm to the view: the scale (y is flipped, as mm grow upwards) and the pixel of 0 mm. A stroke
+    // keeps its width in pixels, so its width is divided by the scale.
+    private void SyncMmLayers()
+    {
+        double scale = MmScale;
+        if (!(scale > 0))
+            return;
+        SetMmLayer(FillLayerScale, FillLayerMove, scale);
+        SetMmLayer(LineLayerScale, LineLayerMove, scale);
+        SetMmLayer(NailLayerScale, NailLayerMove, scale);
+        SupportPath.StrokeThickness = DrawingStyle.SupportThickness / scale;
+        NailingAreaPath.StrokeThickness = DrawingStyle.NailingAreaThickness / scale;
+    }
+
+    private void SetMmLayer(ScaleTransform layerScale, TranslateTransform layerMove, double scale)
+    {
+        layerScale.ScaleX = scale;
+        layerScale.ScaleY = -scale;
+        layerMove.X = CentreX;
+        layerMove.Y = CentreY;
+    }
+
+    // The nails as dots of their diameter, in mm. Above DrawnNailLimit nails, every nth one is drawn. A nail whose disc lies outside
+    // the window of ClipWindowMm (for the layout offset) is left out. The dots are filled with the nail colour of DrawingStyle (NailsPath).
     private Geometry NailsGeometry()
     {
         var group = new GeometryGroup();
         int stride = (_nails.Count + DrawnNailLimit - 1) / DrawnNailLimit;
+        (double left, double bottom, double right, double top) = ClipWindowMm(_offset);
         for (int i = 0; i < _nails.Count; i += Math.Max(1, stride))
         {
             LayoutNailMm nail = _nails[i];
-            double radius = Math.Max(1.5, nail.DiameterMm / 2 * MmScale);
-            group.Children.Add(new EllipseGeometry { Center = ToStage(nail.X, nail.Y), RadiusX = radius, RadiusY = radius });
+            double radius = nail.DiameterMm / 2;
+            if (nail.X + radius < left || nail.X - radius > right || nail.Y + radius < bottom || nail.Y - radius > top)
+                continue;
+            group.Children.Add(new EllipseGeometry { Center = new Point(nail.X, nail.Y), RadiusX = radius, RadiusY = radius });
         }
         return group;
     }
@@ -1351,7 +1427,6 @@ public sealed partial class JobStage : UserControl
         _areaScale = ((right - left) / (start.Right - start.Left), (bottom - top) / (start.Bottom - start.Top));
         (double leftMm, double bottomMm) = ToMm(new Point(left, bottom));
         _offset = AreaOffsetAfter((extent.MinX, extent.MinY), _areaScale, (leftMm, bottomMm));
-        NailingAreaPath.Data = OutlineGeometry(DrawnArea());
         ApplyLayoutOffset();
     }
 
@@ -1577,7 +1652,6 @@ public sealed partial class JobStage : UserControl
         {
             _offset = _dragOffset;
             _areaScale = (1, 1);
-            NailingAreaPath.Data = OutlineGeometry(DrawnArea());
             ApplyLayoutOffset();
         }
         else if ((_drag == StageDrag.Image || _drag == StageDrag.Scale) && _edit != _dragEdit)
