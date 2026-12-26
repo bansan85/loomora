@@ -46,9 +46,10 @@ std::int32_t refuse(char *msg, std::size_t cap, const char *field, const char *r
     return LOOMORA_ERR_INVALID_ITEM;
 }
 
-// The compute.json entry of the project, checked and normalised by the jobs module (ADR 0029), parsed into doc. The
-// reader does not validate this entry. A FormatError is thrown when the entry is wrong.
-void read_compute(const format::ProjectReader &project, json::Document &doc) {
+// The compute.json entry of the project, checked and normalised by the jobs module (ADR 0029),
+// parsed into doc. Returns the normalised text. The reader does not validate this entry. A
+// FormatError is thrown when the entry is wrong.
+std::string read_compute(const format::ProjectReader &project, json::Document &doc) {
     auto entry = project.find_entry(jobs::kEntryName);
     if (entry == nullptr)
         throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "layouts: the project has no compute.json");
@@ -88,6 +89,7 @@ void read_compute(const format::ProjectReader &project, json::Document &doc) {
     format::Report warnings;
     const std::string text = jobs::validate(raw.data(), raw.size(), ids, warnings);
     json::parse_document(text.data(), text.size(), doc, jobs::kEntryName);
+    return text;
 }
 
 const json::Value *member(const json::Value &object, const char *name) {
@@ -107,12 +109,12 @@ double min_distance_of(const json::Document &doc, std::uint32_t layout) {
     return value->GetDouble();
 }
 
-// The anchored rules of an image (images.<id>.anchored of the normalised compute.json), or null
-// when it has none.
-const json::Value *anchored_of(const json::Document &doc, std::uint32_t image) {
-    const json::Value *images = member(doc, "images");
+// The anchored set of a String (strings.<id>.anchored of the normalised compute.json): its id, or
+// null when the String names none.
+const json::Value *anchored_set_of(const json::Document &doc, std::uint32_t string_id) {
+    const json::Value *strings = member(doc, "strings");
     const json::Value *entry =
-        images != nullptr ? member(*images, json::dec(image).c_str()) : nullptr;
+        strings != nullptr ? member(*strings, json::dec(string_id).c_str()) : nullptr;
     return entry != nullptr ? member(*entry, "anchored") : nullptr;
 }
 
@@ -264,7 +266,7 @@ std::int32_t resolve_string(const format::ProjectReader &project, const char *js
 std::int32_t check_project(const format::ProjectReader &project, const Request &rq, Checked *out, char *msg,
                            std::size_t cap) {
     try {
-        read_compute(project, out->compute);
+        const std::string compute_text = read_compute(project, out->compute);
         out->has_string = rq.has_string;
         out->string_id = rq.string_id;
 
@@ -289,11 +291,22 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         if (!image->image.has_target)
             return refuse(msg, cap, "image", "the image has no target");
 
-        // A String whose image has anchored rules gets its nails from the job, and has no layout
-        // (spec 014, research R1).
-        const json::Value *rules =
-            out->has_string ? anchored_of(out->compute, out->image) : nullptr;
-        out->anchored = rules != nullptr;
+        // A String that names an anchored set gets its nails from the job, and has no layout (spec
+        // 014, research R1). Its rules are those of the set (ADR 0048, points 6 and 8).
+        const json::Value *set =
+            out->has_string ? anchored_set_of(out->compute, out->string_id) : nullptr;
+        out->anchored = set != nullptr;
+        if (out->anchored) {
+            const std::string text = jobs::anchored_rules_of_string(
+                compute_text.data(), compute_text.size(), out->string_id);
+            if (text.empty()) {
+                const std::string reason =
+                    "no anchored set " + json::dec(set->GetUint()) + " in the project";
+                return refuse(msg, cap, "anchored", reason.c_str());
+            }
+            json::parse_document(text.data(), text.size(), out->anchored_rules, jobs::kEntryName);
+        }
+        const json::Value *rules = out->anchored ? &out->anchored_rules : nullptr;
         // The motif fill needs solid shapes (ADR 0044, point 4), as the placement checks it.
         const json::Value *fill = rules != nullptr ? member(*rules, "placement") : nullptr;
         if (fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0) {
@@ -381,7 +394,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
             }
         }
 
-        // The minimum step: the anchored rule of the image, or the layout's.
+        // The minimum step: the anchored rule of the set, or the layout's.
         out->min_distance_mm = out->anchored ? number_member(*rules, "min_distance_mm")
                                              : min_distance_of(out->compute, out->layout);
 

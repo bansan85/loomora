@@ -333,16 +333,12 @@ bool image_is_solid(const loomora::path::Checked &checked) {
     return type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
 }
 
-// The Maximum number of nails of the job: images.<id>.anchored.max_nails of an anchored String,
-// else layouts.<id>.max_nails. 0 when there is no cap.
+// The Maximum number of nails of the job: max_nails of the anchored set of an anchored String
+// (ADR 0048, point 8), else layouts.<id>.max_nails. 0 when there is no cap.
 std::size_t nail_cap_of(const loomora::path::Checked &checked) {
     const rapidjson::Value *holder = nullptr;
     if (checked.anchored) {
-        const rapidjson::Value *images = member_of(checked.compute, "images");
-        const std::string id = loomora::format::json::dec(checked.image);
-        const rapidjson::Value *entry =
-            images != nullptr ? member_of(*images, id.c_str()) : nullptr;
-        holder = entry != nullptr ? member_of(*entry, "anchored") : nullptr;
+        holder = &checked.anchored_rules;
     } else {
         const rapidjson::Value *layouts = member_of(checked.compute, "layouts");
         const std::string id = loomora::format::json::dec(checked.layout);

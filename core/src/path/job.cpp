@@ -207,8 +207,9 @@ Adjustments adjustments_of(const json::Value *adj) {
 }
 
 // The snapshot of the String of the job, as JSON text: {id, name, placement, geometry, adjustments,
-// anchored}. The geometry, the adjustments and the anchored rules are those of the image. The
-// snapshot is copied when the job is created, so later edits leave it unchanged.
+// anchored}. The geometry and the adjustments are those of the image, the anchored rules those of
+// the set the String uses (ADR 0048, point 8). The snapshot is copied when the job is created, so
+// later edits leave it unchanged.
 std::string string_snapshot_of(const Checked &c) {
     const json::Value *entry = entry_of(c.compute, "strings", c.string_id);
     const json::Value *image = entry_of(c.compute, "images", c.image);
@@ -216,12 +217,10 @@ std::string string_snapshot_of(const Checked &c) {
     const json::Value *placement = entry != nullptr ? member(*entry, "placement") : nullptr;
     const json::Value *geometry = image != nullptr ? member(*image, "geometry") : nullptr;
     const json::Value *adjustments = image != nullptr ? member(*image, "adjustments") : nullptr;
-    const json::Value *anchored = image != nullptr ? member(*image, "anchored") : nullptr;
-    if (name == nullptr || placement == nullptr || geometry == nullptr || adjustments == nullptr ||
-        (c.anchored && anchored == nullptr))
+    if (name == nullptr || placement == nullptr || geometry == nullptr || adjustments == nullptr)
         throw format::FormatError(
             LOOMORA_ERR_INVALID_ITEM,
-            "string: the name, placement, geometry, adjustments or anchored rules are missing");
+            "string: the name, placement, geometry or adjustments are missing");
     rapidjson::StringBuffer buffer;
     rapidjson::Writer<rapidjson::StringBuffer> w(buffer);
     w.StartObject();
@@ -237,7 +236,7 @@ std::string string_snapshot_of(const Checked &c) {
     adjustments->Accept(w);
     if (c.anchored) {
         w.Key("anchored");
-        anchored->Accept(w);
+        c.anchored_rules.Accept(w);
     }
     w.EndObject();
     return std::string(buffer.GetString(), buffer.GetSize());
@@ -328,15 +327,6 @@ std::string text_of(const json::Value &value) {
     if (!value.IsString())
         throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "string: a string is expected");
     return std::string(value.GetString(), value.GetStringLength());
-}
-
-// The anchored rules of an image (images.<id>.anchored of compute.json). check_project has found
-// them for an anchored String.
-const json::Value &anchored_rules_of(const json::Document &doc, std::uint32_t image) {
-    const json::Value *entry = entry_of(doc, "images", image);
-    if (entry == nullptr)
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "images: no entry for the image");
-    return checked_member(*entry, "anchored");
 }
 
 // The seed of the anchored rules: 16 lowercase hexadecimal digits, read as one 64-bit value (ADR
@@ -1690,8 +1680,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             image_entry != nullptr ? member(*image_entry, "adjustments") : nullptr;
         Adjustments adjustments = adjustments_of(adj);
         adjustments.solid = image_type_is_solid(image_entry);
-        const json::Value *rules =
-            checked.anchored ? &anchored_rules_of(checked.compute, checked.image) : nullptr;
+        const json::Value *rules = checked.anchored ? &checked.anchored_rules : nullptr;
         // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
         // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
         const double diameter_mm = spool->spool.diameter_mm;
