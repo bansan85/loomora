@@ -200,18 +200,19 @@ bool within(const std::string &field, const std::string &prefix) {
     return field == prefix || field.compare(0, prefix.size() + 1, prefix + ".") == 0;
 }
 
-// The project a field is rewritten in. A value that a choice makes present is held only by the project that makes
-// that choice (ADR 0025 decision 6 for the placement objects; the same for the fill pattern, the algorithm and the
-// optional result name, which the typical project does not hold): the edge, mesh and motif objects of an anchored
-// image in "anchored-edge-typical", "anchored-mesh-typical" and "anchored-motif", the polygonal patterns in
-// "jobs-polygon-squares", the metaheuristic in "jobs-hatching-max", the result name in "max". The density object and
-// every other field (the outline included) are in the typical "matrix".
+// The project a field is rewritten in. A value that a choice makes present is held only by the
+// project that makes that choice (ADR 0025 decision 6 for the placement objects; the same for the
+// fill pattern, the algorithm and the optional result name, which the typical project does not
+// hold): the edge, mesh and motif objects of an anchored set in "anchored-edge-typical",
+// "anchored-mesh-typical" and "anchored-motif", the polygonal patterns in "jobs-polygon-squares",
+// the metaheuristic in "jobs-hatching-max", the result name in "max". The density object and every
+// other field (the outline included) are in the typical "matrix".
 std::string project_of(const std::string &field) {
-    if (within(field, "jobs.images.*.anchored.edge"))
+    if (within(field, "jobs.anchored.*.edge"))
         return "anchored-edge-typical";
-    if (within(field, "jobs.images.*.anchored.motif"))
+    if (within(field, "jobs.anchored.*.motif"))
         return "anchored-motif";
-    if (within(field, "jobs.images.*.anchored.mesh"))
+    if (within(field, "jobs.anchored.*.mesh"))
         return "anchored-mesh-typical";
     if (within(field, "jobs.strings.*.compute.polygonal_patterns"))
         return "jobs-polygon-squares";

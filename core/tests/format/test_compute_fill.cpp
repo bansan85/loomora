@@ -1,8 +1,9 @@
 // The anchored rules of an image in compute.json (spec 014, ADR 0044, section H), through the
-// PUBLIC C API only (loomora.h). The rules sit in images.<id>.anchored: the placement, max_nails,
-// the seed and the object of the placement. They never name the members that a String holds (frame,
-// layout, image, strings, computed_name). A top-level compute_nails member is no longer a known
-// member: it is kept as an unknown member, neither refused nor pruned. loomora_jobs_validate gives
+// PUBLIC C API only (loomora.h). The rules sit in the top-level anchored.<set> object, which names
+// its image (ADR 0048): the placement, max_nails, the seed and the object of the placement. They
+// never name the members that a String holds (frame, layout, strings, computed_name). A top-level
+// compute_nails member is no longer a known member: it is kept as an unknown member, neither
+// refused nor pruned. loomora_jobs_validate gives
 // the normalised text, and a save with a reopen keeps it. The expectations are literals written
 // here.
 #include <catch2/catch.hpp>
@@ -50,8 +51,13 @@ const char kMotifFill[] =
     "\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}}";
 
 // The members of the String and of the layout that a fill must not hold (section H).
-const char *const kForbiddenInFill[] = {"frame",  "layout",        "image",
-                                        "String", "computed_name", nullptr};
+const char *const kForbiddenInFill[] = {"frame", "layout", "String", "computed_name", nullptr};
+
+// The anchored set of compute.json for the rules `rules` (an object, as kEdgeFill) of `image`: the
+// member image first, then the rules (ADR 0048 point 3).
+std::string set_of(const std::string &rules, uint32_t image) {
+    return "{\"image\":" + std::to_string(image) + "," + rules.substr(1);
+}
 
 int32_t collect(void *user, const std::uint8_t *data, std::size_t len) {
     Bytes *out = static_cast<Bytes *>(user);
@@ -76,10 +82,10 @@ struct Project {
     Project(const Project &) = delete;
     Project &operator=(const Project &) = delete;
 
-    // compute.json with String 1 over the image of this project, on the frame with no layout.
-    // `kind` is the image type
-    // ("photograph" or "solid_shapes"), `anchored` the anchored rules of the image and `top` a text
-    // of top-level members, each one ending with a comma, or empty.
+    // compute.json with String 1 over the image of this project, on the frame with no layout, which
+    // takes anchored set 1 of that image. `kind` is the image type ("photograph" or
+    // "solid_shapes"), `anchored` the rules of set 1 (an object, see set_of) and `top` a text of
+    // top-level members, each one ending with a comma, or empty.
     std::string compute(const char *kind, const std::string &anchored,
                         const std::string &top = std::string()) const {
         const std::string id = std::to_string(image);
@@ -89,11 +95,12 @@ struct Project {
             "\"type\":\"" +
             std::string(kind) + "\",\"mode\":\"gray\"}";
         const std::string string_text =
-            "{\"name\":\"Portrait\",\"frame\":" + std::to_string(frame) + ",\"image\":" + id + "," +
-            kPlacement + ",\"spools\":[1]," + kCompute + "}";
+            "{\"name\":\"Portrait\",\"frame\":" + std::to_string(frame) + ",\"image\":" + id +
+            ",\"anchored\":1," + kPlacement + ",\"spools\":[1]," + kCompute + "}";
         return "{\"version\":1," + top + "\"images\":{\"" + id + "\":{" + adjustments + "," +
-               kGeometry + ",\"anchored\":" + anchored +
-               "}},\"next_string_id\":2,\"strings\":{\"1\":" + string_text + "}}";
+               kGeometry + "}},\"anchored\":{\"1\":" + set_of(anchored, image) +
+               "},\"next_anchored_id\":2,\"next_string_id\":2,\"strings\":{\"1\":" + string_text +
+               "}}";
     }
 };
 
@@ -119,12 +126,11 @@ void parse_into(const std::string &text, rapidjson::Document &d) {
     REQUIRE_FALSE(d.HasParseError());
 }
 
-// The fill of String 1 of the parsed compute.json `d`.
+// The rules of anchored set 1 of the parsed compute.json `d`.
 const rapidjson::Value &fill_of(const rapidjson::Document &d) {
-    REQUIRE(d.HasMember("images"));
-    REQUIRE(d["images"].HasMember("1"));
-    REQUIRE(d["images"]["1"].HasMember("anchored"));
-    return d["images"]["1"]["anchored"];
+    REQUIRE(d.HasMember("anchored"));
+    REQUIRE(d["anchored"].HasMember("1"));
+    return d["anchored"]["1"];
 }
 
 std::set<std::string> member_names(const rapidjson::Value &object) {

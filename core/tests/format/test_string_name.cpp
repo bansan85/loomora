@@ -21,7 +21,7 @@
 namespace {
 
 // The placement and the compute of a complete String, as the valid String of test_jobs.cpp. The
-// image is 64 x 64 px and holds no anchored rules (the nail source is the layout of the support).
+// image is 64 x 64 px and has no anchored set (the nail source is the layout of the support).
 const char kPlacement[] = "\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
                           "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}}";
 const char kCompute[] =

@@ -500,8 +500,8 @@ std::string string_text(const std::string &name, const std::string &frame,
            "\"result_name\":\"Run 1\",\"seed\":42,\"compare_strategies\":false}}";
 }
 
-// The record of an image of compute.json: the adjustments and the geometry of the image (no
-// anchored rules).
+// The record of an image of compute.json: the adjustments and the geometry of the image (its
+// anchored sets are top-level members of compute.json).
 const char kImageRecord[] =
     "{\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,\"grayscale\":true,"
     "\"invert\":false,\"invert_mode\":\"auto\"},"

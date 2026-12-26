@@ -479,7 +479,8 @@ inline bool same_value(const Value &a, const Value &b) {
     return a.IsNull() && b.IsNull();
 }
 
-// "frame.outline.polyline[2][0]" -> "frame.outline.polyline[][]". The item ids of jobs.json (layouts, images, strings) -> *.
+// "frame.outline.polyline[2][0]" -> "frame.outline.polyline[][]". The item ids of jobs.json
+// (layouts, images, anchored, strings) -> *.
 inline std::string normal_key(const std::string &kind, const std::string &path) {
     std::string out;
     std::size_t i = 0;
@@ -494,7 +495,8 @@ inline std::string normal_key(const std::string &kind, const std::string &path) 
     }
     if (kind == "jobs") {
         std::vector<std::string> t = split(out, '.');
-        if (t.size() >= 2 && (t[0] == "layouts" || t[0] == "images" || t[0] == "strings"))
+        if (t.size() >= 2 &&
+            (t[0] == "layouts" || t[0] == "images" || t[0] == "anchored" || t[0] == "strings"))
             t[1] = "*";
         out = join(t, '.');
     }
