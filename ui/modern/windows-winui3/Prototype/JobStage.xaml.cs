@@ -1475,11 +1475,39 @@ public sealed partial class JobStage : UserControl
     // of the image, which the handles, the Size slider and the + and - keys set.
     private void Stage_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        if (!_layoutMode || _drag != StageDrag.None)
+        PointerPoint wheel = e.GetCurrentPoint(Stage);
+        e.Handled = TurnWheel(wheel.Properties.MouseWheelDelta, wheel.Position);
+    }
+
+    // Adds a turn of the wheel at the pixel `p` of the stage to the pending turns, and queues their zoom. False when the turn is not
+    // taken: not in LayoutMode, a drag in progress, or a turn of 0.
+    private bool TurnWheel(int delta, Point p)
+    {
+        if (!_layoutMode || _drag != StageDrag.None || delta == 0)
+            return false;
+        _pendingWheel.Add(delta, (p.X, p.Y));
+        // The zoom and its render wait for the queue: turns that arrive before then are summed into one zoom.
+        if (!_wheelScheduled)
+        {
+            _wheelScheduled = true;
+            DispatcherQueue.TryEnqueue(ApplyWheelZoom);
+        }
+        return true;
+    }
+
+    // The turns of the wheel not applied yet (PendingWheelZoom), and whether ApplyWheelZoom is queued.
+    private readonly PendingWheelZoom _pendingWheel = new();
+    private bool _wheelScheduled;
+
+    // Applies the turns of the wheel that arrived since the last call: one zoom, so one render, then the readout at the pointer.
+    private void ApplyWheelZoom()
+    {
+        _wheelScheduled = false;
+        if (!_pendingWheel.Take(out int delta, out (double X, double Y) anchor))
             return;
-        Point p = e.GetCurrentPoint(Stage).Position;
-        e.Handled = _view.TryZoomWheel(e, p);
-        if (e.Handled && !_readOnly)
+        Point p = new Point(anchor.X, anchor.Y);
+        _view.ZoomWheel(delta, p);
+        if (!_readOnly)
             ShowPointer(p);
     }
 
