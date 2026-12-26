@@ -68,6 +68,8 @@ internal static class SupportsPageSelfTest
         CheckSerialStores(failures);
         CheckFixedBlocks(failures);
         CheckViewOptions(failures);
+        CheckSupportNameFollows(failures);
+        CheckEnlargedNails(failures);
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.
@@ -318,20 +320,40 @@ internal static class SupportsPageSelfTest
             "a non-positive grid spacing is left to the number checks, not judged by the rule");
     }
 
-    // The default name of a fixed nail set that is not typed: its kind, its size and its offset, in mm, in plain ASCII. A circle or a
-    // square has one size, the other shapes have width x height.
+    // The description of a shape is its name and its size in mm, with no offset: the default name of a support and of a fixed nail set.
+    // A circle or a square has one size, the other shapes have width x height.
     private static void CheckSetDescription(List<string> failures)
     {
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -55, 0) == "Circle 70 mm at X -55 Y 0",
-            "the description of a circle must read Circle 70 mm at X -55 Y 0");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Star", 120, 120, new ShapeDetails()), 10.5, -3) == "Star 120 mm at X 10.5 Y -3",
-            "the description of a star must keep the offset with one decimal");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Crescent moon", 80, 80, new ShapeDetails()), 0, 0) == "Crescent moon 80 mm at X 0 Y 0",
-            "the description of a crescent moon must read Crescent moon 80 mm at X 0 Y 0");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()), 0, 0) == "Rectangle 200 x 150 mm at X 0 Y 0",
+        Expect(failures, new ShapeSpec("Circle", 70, 70, new ShapeDetails()).Description == "Circle 70 mm",
+            "the description of a circle must read Circle 70 mm, with no offset");
+        Expect(failures, new ShapeSpec("Crescent moon", 80, 80, new ShapeDetails()).Description == "Crescent moon 80 mm",
+            "the description of a crescent moon must read Crescent moon 80 mm");
+        Expect(failures, new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()).Description == "Rectangle 200 × 150 mm",
             "the description of a rectangle must give its width and its height");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -0.04, 0) == "Circle 70 mm at X 0 Y 0",
-            "an offset that rounds to zero must read 0, not -0");
+    }
+
+    // The name of a stored support follows its shape while the person has not typed it: the name is then the description of the shape.
+    private static void CheckSupportNameFollows(List<string> failures)
+    {
+        var circle = new ShapeSpec("Circle", 200, 200, new ShapeDetails());
+        Expect(failures, SupportsPage.NameFollowsShape("Circle 200 mm", circle),
+            "a stored name equal to the description of its shape must follow the shape");
+        Expect(failures, !SupportsPage.NameFollowsShape("Garden wheel", circle),
+            "a name typed by the person must not follow the shape");
+    }
+
+    // Enlarge nails draws a nail at least 5 px across, whatever the zoom: its radius is at least 2.5 px, in mm at the scale of the stage.
+    // A nail larger than that keeps its real radius, and without a scale the real radius is kept.
+    private static void CheckEnlargedNails(List<string> failures)
+    {
+        Expect(failures, Math.Abs(JobStage.EnlargedRadiusMm(0.1, 2) - 1.25) < 1e-9,
+            "a nail smaller than 5 px must be drawn with a radius of 2.5 px at 2 px per mm");
+        Expect(failures, Math.Abs(JobStage.EnlargedRadiusMm(0.1, 0.5) - 5) < 1e-9,
+            "the minimum radius must follow the zoom: 5 mm at 0.5 px per mm");
+        Expect(failures, JobStage.EnlargedRadiusMm(10, 2) == 5,
+            "a nail larger than 5 px must keep its real radius");
+        Expect(failures, JobStage.EnlargedRadiusMm(0.1, 0) == 0.05,
+            "without a scale the real radius must be kept");
     }
 
     // The name of a new set follows its shape until a name is typed: a typed name is kept when the shape changes, a stored name is
@@ -563,19 +585,25 @@ internal static class SupportsPageSelfTest
             "the Diameter field must be in the shape panel of the Size and position block");
     }
 
-    // The two view options of Fixed nails are check boxes that show or hide the nailing area and the nails on the stage. Both are
-    // checked by default. They are shown on Fixed nails only (ViewOptionsShown), and they are not stored: the set shown has the same
-    // draft whatever their state.
+    // The view options of Fixed nails are check boxes under the stage: Show fixed nail area and Show nails, checked by default, which
+    // show or hide the nailing area and the nails, and Enlarge nails, unchecked by default, which draws each nail at least 5 px across.
+    // They are shown on Fixed nails only (ViewOptionsShown), and they are not stored: the set shown has the same draft whatever their state.
     private static void CheckViewOptions(List<string> failures)
     {
         var page = new SupportsPage();
-        if (page.FindName("ShowFixedAreaBox") is not CheckBox area || page.FindName("ShowNailsBox") is not CheckBox nails)
+        if (page.FindName("ShowFixedAreaBox") is not CheckBox area || page.FindName("ShowNailsBox") is not CheckBox nails
+            || page.FindName("EnlargeNailsBox") is not CheckBox enlarge)
         {
-            failures.Add("supports editor, the Show fixed nail area and Show nails check boxes must exist");
+            failures.Add("supports editor, the Show fixed nail area, Show nails and Enlarge nails check boxes must exist");
             return;
         }
         Expect(failures, area.IsChecked == true && nails.IsChecked == true,
             "the Show fixed nail area and Show nails check boxes must be checked by default");
+        Expect(failures, enlarge.IsChecked != true,
+            "the Enlarge nails check box must be unchecked by default, so that the nails are drawn at their real size");
+        Expect(failures, (string?)enlarge.Content == "Enlarge nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails",
+            "the Enlarge nails check box must be labelled and named Enlarge nails");
         Expect(failures, (string?)area.Content == "Show fixed nail area"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(area) == "Show fixed nail area",
             "the Show fixed nail area check box must be labelled and named Show fixed nail area");

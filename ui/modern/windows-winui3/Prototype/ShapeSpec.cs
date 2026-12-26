@@ -20,7 +20,7 @@ internal sealed record ShapeDetails(
 internal sealed record ShapeSpec(string Shape, double WidthMm, double HeightMm, ShapeDetails Details)
 {
     // The short description of the shape: its name and its size, "Circle 200 mm" or "Rectangle 200 × 120 mm". It is the default
-    // name of a new support and the shape in the summary of a composition. A size has at most one decimal.
+    // name of a new support and of a fixed nail set, and the shape in the summary of a composition. A size has at most one decimal.
     public string Description
     {
         get

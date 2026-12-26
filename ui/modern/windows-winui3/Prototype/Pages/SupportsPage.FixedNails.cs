@@ -535,6 +535,9 @@ public sealed partial class SupportsPage
     // A view option under the stage (Show fixed nail area, Show nails): the stage is drawn again. The set and its fields do not change.
     private void ViewOptionBox_Click(object sender, RoutedEventArgs e) => _ = ShowFixedStageAsync();
 
+    // Enlarge nails: the stage draws each nail at least 5 px across. The set and its fields do not change.
+    private void EnlargeNailsBox_Click(object sender, RoutedEventArgs e) => SupportStage.EnlargeNails = EnlargeNailsBox.IsChecked == true;
+
     // The name in the dropdown is stored when the dropdown loses focus or Enter is pressed (CommitFixedName).
     private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
 
@@ -671,7 +674,7 @@ public sealed partial class SupportsPage
     {
         if (run.Superseded)
             return false;
-        FixedSetDraft current = draft.Id is int id && draft.Name != DescriptionOf(draft.Shape, draft.OffsetXmm, draft.OffsetYmm)
+        FixedSetDraft current = draft.Id is int id && draft.Name != draft.Shape.Description
             ? draft with { Name = Fixed.FixedSetsOf(draft.FrameId).FirstOrDefault(set => set.Id == id)?.Name ?? draft.Name }
             : draft;
         SaveResult saved;
@@ -954,26 +957,6 @@ public sealed partial class SupportsPage
         };
     }
 
-    // The description of a nailing area, the default name of a set: its kind, its size and its offset in mm, as "Circle 70 mm at X -55 Y 0"
-    // or "Rectangle 200 x 150 mm at X 0 Y 0". A circle or a square has one size. Plain ASCII.
-    internal static string DescriptionOf(ShapeSpec area, double offsetXmm, double offsetYmm)
-    {
-        string size = Math.Abs(area.WidthMm - area.HeightMm) < 1e-9
-            ? NumberText(area.WidthMm) + " mm"
-            : NumberText(area.WidthMm) + " x " + NumberText(area.HeightMm) + " mm";
-        return area.Shape + " " + size + " at X " + NumberText(offsetXmm) + " Y " + NumberText(offsetYmm);
-    }
-
-    // A number with at most one decimal, in the invariant culture. A value that rounds to zero reads 0, not -0. A value that is not a
-    // number (an empty box) reads ?.
-    private static string NumberText(double value)
-    {
-        if (!double.IsFinite(value))
-            return "?";
-        double rounded = Math.Round(value, 1);
-        return rounded == 0 ? "0" : rounded.ToString("0.#", CultureInfo.InvariantCulture);
-    }
-
     // The name the dropdown shows after a change of the shape: the description follows the shape while the dropdown shows the description
     // it had (shownDescription). A typed name, or a stored name (shownDescription null), is kept.
     internal static string NameAfterShapeChange(string shown, string? shownDescription, string description) =>
@@ -986,8 +969,8 @@ public sealed partial class SupportsPage
     // The name is typed in the dropdown of the sets while a set is shown, on a project that is not light (a light project is read only).
     internal static bool SetNameEditable(bool setShown, bool lightProject) => setShown && !lightProject;
 
-    // The description of the nailing area as its fields give it now.
-    private string DescriptionNow() => DescriptionOf(FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox));
+    // The description of the nailing area as its fields give it now: the name of the shape and its size, as ShapeSpec.Description gives it.
+    private string DescriptionNow() => FixedAreaShape.Spec.Description;
 
     // Shows the description as the name of the new set, and remembers it: the name follows the shape while the dropdown still shows it.
     private void ShowDescriptionName()
@@ -996,7 +979,7 @@ public sealed partial class SupportsPage
         FixedSetBox.Text = _shownDescription;
     }
 
-    // A change of the shape or the offset moves the name to the new description, while the dropdown shows the description. A typed name
+    // A change of the shape moves the name to the new description, while the dropdown shows the description. A typed name
     // or a stored name is kept, and the description stops following the shape.
     private void FollowShapeName()
     {

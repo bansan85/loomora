@@ -266,8 +266,8 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- Under the stage, the view options of Fixed nails: two check boxes that show or hide the nailing area and the nails.
-                         They are not stored. -->
+                    <!-- Under the stage, the view options of Fixed nails: check boxes that show or hide the nailing area and the nails, and
+                         that draw the nails at least 5 px across. They are not stored. -->
                     <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="560" />
@@ -284,6 +284,10 @@
                                       Click="ViewOptionBox_Click"
                                       AutomationProperties.Name="Show nails"
                                       AutomationProperties.AutomationId="supports.fixed-show-nails-check" />
+                            <CheckBox x:Name="EnlargeNailsBox" Content="Enlarge nails" IsChecked="False"
+                                      Click="EnlargeNailsBox_Click"
+                                      AutomationProperties.Name="Enlarge nails"
+                                      AutomationProperties.AutomationId="supports.fixed-enlarge-nails-check" />
                         </StackPanel>
                     </Grid>
 
@@ -476,7 +480,7 @@
                             <ScrollViewer x:Name="FixedRailScroll" VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel x:Name="FixedRail" Spacing="16" Margin="2,0,12,0">
-                                    <TextBlock Text="Optionally, set here the nails whose position does not depend on the image. Otherwise, set the nails when you add the image. Choose one of the two."
+                                    <TextBlock Text="Optionally, set here the nails whose position does not depend on the image. Otherwise, set the nails when you add the image."
                                                Style="{StaticResource Lead}" />
                                     <!-- The fixed nail sets of the support in a dropdown, with New fixed nail set while a new set is made. +
                                          starts a new set, - deletes the chosen stored set. A support with no set shows the dropdown empty

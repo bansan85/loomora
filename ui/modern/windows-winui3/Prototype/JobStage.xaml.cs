@@ -189,6 +189,9 @@ public sealed partial class JobStage : UserControl
     // The most nails drawn; the hit tests use all of them.
     private const int DrawnNailLimit = 4000;
 
+    // The smallest diameter, in px, of a nail drawn with EnlargeNails.
+    private const double EnlargedNailMinPx = 5;
+
     // The distance from a nail or from the layout outline where a press grabs it, in px.
     private const double GrabPx = 6;
 
@@ -418,6 +421,24 @@ public sealed partial class JobStage : UserControl
         _nailingArea = nailingArea;
         RequestRender(RenderLayout);
     }
+
+    // Enlarge nails: each nail is drawn at least EnlargedNailMinPx across, at any zoom. Off, each nail is drawn at its real diameter.
+    public bool EnlargeNails
+    {
+        get => _enlargeNails;
+        set
+        {
+            _enlargeNails = value;
+            RequestRender(Render);
+        }
+    }
+
+    private bool _enlargeNails;
+
+    // The radius of a nail drawn with EnlargeNails, in mm at `mmScale` px per mm: its real radius, or the radius of
+    // EnlargedNailMinPx across when that is larger. Without a scale, the real radius.
+    internal static double EnlargedRadiusMm(double diameterMm, double mmScale) =>
+        mmScale > 0 ? Math.Max(diameterMm / 2, EnlargedNailMinPx / 2 / mmScale) : diameterMm / 2;
 
     // The minimum distance in mm that a nail keeps from the support outline. The part of the nailing area closer than that to the
     // outline is drawn in red (NoNailZonePath), over the area. Zero draws none.
@@ -1270,8 +1291,13 @@ public sealed partial class JobStage : UserControl
         layerMove.Y = CentreY;
     }
 
-    // The nails as dots of their diameter, in mm. Above DrawnNailLimit nails, every nth one is drawn. A nail whose disc lies outside
+    // The radius a nail is drawn with, in mm: its real radius, or with EnlargeNails the one of EnlargedRadiusMm.
+    private double DrawnRadiusMm(LayoutNailMm nail) =>
+        _enlargeNails ? EnlargedRadiusMm(nail.DiameterMm, MmScale) : nail.DiameterMm / 2;
+
+    // The nails as dots of their drawn radius, in mm. Above DrawnNailLimit nails, every nth one is drawn. A nail whose disc lies outside
     // the window of ClipWindowMm (for the layout offset) is left out. The dots are filled with the nail colour of DrawingStyle (NailsPath).
+    // The geometry is built at each view change, so the minimum of EnlargeNails follows the zoom.
     private Geometry NailsGeometry()
     {
         var group = new GeometryGroup();
@@ -1280,7 +1306,7 @@ public sealed partial class JobStage : UserControl
         for (int i = 0; i < _nails.Count; i += Math.Max(1, stride))
         {
             LayoutNailMm nail = _nails[i];
-            double radius = nail.DiameterMm / 2;
+            double radius = DrawnRadiusMm(nail);
             if (nail.X + radius < left || nail.X - radius > right || nail.Y + radius < bottom || nail.Y - radius > top)
                 continue;
             group.Children.Add(new EllipseGeometry { Center = new Point(nail.X, nail.Y), RadiusX = radius, RadiusY = radius });
@@ -1299,7 +1325,7 @@ public sealed partial class JobStage : UserControl
             LayoutNailMm nail = _nails[i];
             double dx = x - (nail.X + _offset.X);
             double dy = y - (nail.Y + _offset.Y);
-            double limit = Math.Max(reach, nail.DiameterMm / 2);
+            double limit = Math.Max(reach, DrawnRadiusMm(nail));
             double distance = dx * dx + dy * dy;
             if (distance <= limit * limit && distance < best)
             {
