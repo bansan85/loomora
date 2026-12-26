@@ -243,7 +243,7 @@ class Matrix {
 // ---- identifiers ----
 
 struct IdMaps {
-    std::map<std::uint32_t, std::uint32_t> kind[6]; // index: LOOMORA_KIND_*
+    std::map<std::uint32_t, std::uint32_t> kind[8]; // index: LOOMORA_KIND_*
     std::uint32_t get(int k, std::uint32_t id) const {
         std::map<std::uint32_t, std::uint32_t>::const_iterator it = kind[k].find(id);
         return it == kind[k].end() ? id : it->second;
@@ -286,6 +286,8 @@ inline std::string map_name(const std::string &name, const IdMaps &ids) {
             t[3] = dec(ids.get(LOOMORA_KIND_LAYOUT, undec(t[3])));
     } else if (t.size() >= 2 && t[0] == "images") {
         t[1] = dec(ids.get(LOOMORA_KIND_IMAGE, undec(t[1])));
+        if (t.size() >= 4 && t[2] == "anchored")
+            t[3] = dec(ids.get(LOOMORA_KIND_ANCHORED, undec(t[3])));
     } else if (t.size() >= 2 && t[0] == "results") {
         t[1] = dec(ids.get(LOOMORA_KIND_RESULT, undec(t[1])));
     }
@@ -311,6 +313,8 @@ inline std::string entry_kind(const std::string &name) {
         return "nails";
     if (t[0] == "images" && last == "image.json")
         return "image";
+    if (t[0] == "images" && t.size() == 5 && t[2] == "anchored" && last == "anchored.json")
+        return "anchored";
     if (t[0] == "results" && last == "result.json")
         return "result";
     if (t[0] == "results" && last == "settings.json")
@@ -353,6 +357,9 @@ inline Entries remap(const Entries &in, const IdMaps &ids) {
                 map_entry_member(d, "source", ids, a);
                 map_entry_member(d, "target", ids, a);
                 map_entry_member(d, "thumbnail", ids, a);
+            } else if (kind == "anchored") {
+                set_uint(d, "id", ids.get(LOOMORA_KIND_ANCHORED, d["id"].GetUint()));
+                set_uint(d, "image", ids.get(LOOMORA_KIND_IMAGE, d["image"].GetUint()));
             } else if (kind == "result") {
                 set_uint(d, "id", ids.get(LOOMORA_KIND_RESULT, d["id"].GetUint()));
                 set_uint(d, "frame", ids.get(LOOMORA_KIND_FRAME, d["frame"].GetUint()));

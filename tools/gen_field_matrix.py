@@ -239,12 +239,12 @@ JOBS_SCHEMA = {
                                                    "flip_horizontal": {"type": "boolean"},
                                                    "flip_vertical": {"type": "boolean"}}}}}},
         # the anchored nail sets (ADR 0048): each names its image; the rules are those of spec 014 (data-model.md)
-        "anchored": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
+        "anchored": {"type": "object", "propertyNames": {"pattern": "^[1-9][0-9]*$"},
                      "additionalProperties": {
                          "type": "object",
                          "required": ["image", "placement", "max_nails", "seed", "min_distance_mm", "nail_diameter_mm"],
                          "properties": {
-                             "image": {"type": "integer", "minimum": 0, "maximum": U32},
+                             "image": {"type": "integer", "minimum": 1, "maximum": U32},
                              "placement": {"enum": ["edge", "density", "mesh", "motif"]},
                              "max_nails": {"type": "integer", "minimum": 5, "maximum": 100000},
                              "seed": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
@@ -1496,11 +1496,12 @@ def _string(path, name=STRING_NAME, placement=STRING_PLACEMENT):
 
 def _jobs(layouts, images, path, name=STRING_NAME, placement=STRING_PLACEMENT, next_id=2, key="1", anchored=None):
     """compute.json of a case: the layouts, images and anchored sets (`anchored`, or none), one String under `key` and
-    next_string_id. next_anchored_id is the greatest set id plus one, so no id is reused."""
+    next_string_id. next_anchored_id is the greatest set id plus one (1 with no set), so no id is reused."""
     doc = _od(("version", 1), ("network", _od(("mode", "local"))), ("layouts", layouts), ("images", images))
     if anchored is not None:
         doc["anchored"] = anchored
-        doc["next_anchored_id"] = max(int(k) for k in anchored) + 1
+    # the greatest set id plus one, 1 while no set exists (ADR 0048, point 4: the ids start at 1)
+    doc["next_anchored_id"] = max([int(k) for k in (anchored or {})] + [0]) + 1
     doc["strings"] = _od((key, _string(path, name, placement)))
     doc["next_string_id"] = next_id
     return doc
@@ -1585,10 +1586,11 @@ def jobs_doc(case):
         return _typical(case)
     if case == "min":
         layouts = _od(("0", _od(("min_distance_mm", EPS), ("nail_diameter_mm", EPS), ("outline", False))))
-        images = _od(("0", _min_image()))
-        # the smallest anchored set (ADR 0033): set "0" of image "0", which no String takes, so the String of image "0"
+        # image "1" carries the smallest anchored set (ADR 0033): ids start at 1 (ADR 0048, point 4)
+        images = _od(("0", _min_image()), ("1", _image_two(ANCHORED_MIN)))
+        # the smallest anchored set: set "1" of image "1", which no String takes, so the String of image "0"
         # keeps the fixed nails of layout 0 (a String cannot take both)
-        anchored = _od(("0", _anchored_set(0, ANCHORED_MIN)))
+        anchored = _od(("1", _anchored_set(1, ANCHORED_MIN)))
         # the smallest mesh spacing (1 mm) and count (5): the smallest values the object takes (ADR 0033)
         path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
                             error_threshold_pct=0, start_nail=0, line_count=1,
@@ -1858,7 +1860,7 @@ VARIANT_TEXT = {
     "text-longest": "title (1024), generator, computed name, result name (256 bytes) and anchored set name at the longest "
                     "length",
     "min": "smallest values of the manifest and of compute.json (the first value of each closed token list, the "
-           "smallest anchored set, set 0 of image 0, which no String takes), no extensions member, String 0 with "
+           "smallest anchored set, set 1 of image 1, which no String takes), no extensions member, String 0 with "
            "next_string_id 1",
     "max": "largest values of the manifest and of compute.json (the last value of each closed token list, the largest "
            "anchored set, set U32 of image U32, taken by String 2 on support 7 beside String 1 on the largest layout)",

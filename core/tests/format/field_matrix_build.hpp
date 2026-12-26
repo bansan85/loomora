@@ -198,6 +198,7 @@ class Builder {
             add_layout(added[LOOMORA_KIND_LAYOUT][i]);
         for (std::size_t i = 0; i < added[LOOMORA_KIND_IMAGE].size(); ++i)
             add_image(added[LOOMORA_KIND_IMAGE][i]);
+        add_anchored_sets();
         for (std::size_t i = 0; i < added[LOOMORA_KIND_RESULT].size(); ++i)
             add_result(added[LOOMORA_KIND_RESULT][i]);
         for (int k = 0; k < 5; ++k) {
@@ -311,6 +312,18 @@ class Builder {
         ids_.kind[LOOMORA_KIND_IMAGE][matrix_id] = id;
         return id;
     }
+    // Adds the anchored set `matrix_set` of the image `matrix_image` (matrix identifiers), named as
+    // its entry says.
+    std::uint32_t add_anchored(std::uint32_t matrix_image, std::uint32_t matrix_set,
+                               const Value &doc) {
+        // The image is the argument of the call: the json holds the name only.
+        const std::string json = std::string("{\"name\":") + dump(doc["name"]) + "}";
+        std::uint32_t id = 0;
+        REQUIRE(loomora_editor_add_anchored(e_, ids_.get(LOOMORA_KIND_IMAGE, matrix_image),
+                                            json.c_str(), &id) == 0);
+        ids_.kind[LOOMORA_KIND_ANCHORED][matrix_set] = id;
+        return id;
+    }
     std::uint32_t add_result(std::uint32_t matrix_id) {
         const std::string base = "results/" + dec(matrix_id) + "/";
         const Value &doc = *spec(base + "result.json").doc;
@@ -348,6 +361,15 @@ class Builder {
     }
 
   private:
+    // One anchored set per entry images/<image>/anchored/<set>/anchored.json (ADR 0048), after the
+    // images.
+    void add_anchored_sets() {
+        for (Entries::const_iterator it = entries_.begin(); it != entries_.end(); ++it) {
+            const std::vector<std::string> t = split(it->first, '/');
+            if (t.size() == 5 && t[0] == "images" && t[2] == "anchored" && t[4] == "anchored.json")
+                add_anchored(undec(t[1]), undec(t[3]), *it->second.doc);
+        }
+    }
     const Spec &spec(const std::string &name) const {
         Entries::const_iterator it = entries_.find(name);
         REQUIRE(it != entries_.end());
