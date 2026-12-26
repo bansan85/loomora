@@ -47,6 +47,8 @@ public sealed partial class ShellWindow : Window
     public ShellWindow()
     {
         InitializeComponent();
+        // Applies the wheel turns that the touchpad driver posts to this window.
+        PostedWheelRouter.Attach(this);
         Current = this;
         // The stored theme is set before the window is shown (the window is activated after its construction).
         ApplyTheme(ThemeOf(Settings.Current.Theme));

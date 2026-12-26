@@ -29,6 +29,9 @@ public partial class App : Application
         if (!Probe.Enabled)
         {
             // Normal start: the interface prototype (spec 003), no backend call.
+            // Set before the window exists: the input windows are filtered at their creation.
+            if (!Prototype.PostedWheelFilter.Install())
+                Console.Error.WriteLine("loomora: the wheel turns posted by a touchpad driver are not filtered");
             _shell = new Prototype.ShellWindow();
             _shell.Activate();
             // The path of the command line (or one redirected from a second launch while the window

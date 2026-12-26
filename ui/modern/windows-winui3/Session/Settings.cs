@@ -204,6 +204,8 @@ internal sealed class Settings
             FixedStageKeySelfTest.Run(failures);
             LatestRunnerSelfTest.Run(failures);
             InputThreadMouseMoveFilterSelfTest.Run(failures);
+            PostedWheelFilterSelfTest.Run(failures);
+            PostedWheelRouterSelfTest.Run(failures);
             BlurCacheSelfTest.Run(failures);
             StoredThumbnailSelfTest.Run(failures);
             PreviewCopySelfTest.Run(failures);

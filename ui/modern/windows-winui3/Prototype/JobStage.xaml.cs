@@ -223,6 +223,7 @@ public sealed partial class JobStage : UserControl
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
         _preview = new LatestRunner(ShowPreviewAsync);
         Unloaded += (sender, e) => ClearBlurs();
+        Stage.WheelTurned = TurnWheel;
         _view.Changed += (sender, e) => Render();
         ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageMiddle(), StageView.StepFactor);
         ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageMiddle(), 1 / StageView.StepFactor);
