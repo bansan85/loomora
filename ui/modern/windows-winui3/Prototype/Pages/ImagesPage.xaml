@@ -67,11 +67,11 @@
                     </Grid.ColumnDefinitions>
                     <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
                         <Grid>
-                            <Image x:Name="ImagesIntroImage" Stretch="Uniform"
+                            <Image x:Name="ImagesIntroPlainImage" Stretch="Uniform" Opacity="1" IsHitTestVisible="False"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                            <Image x:Name="ImagesIntroImage" Stretch="Uniform" Opacity="1"
                                    AutomationProperties.Name="A heart-shaped plate, the image layer of the support."
                                    AutomationProperties.AutomationId="images.intro-image" />
-                            <Image x:Name="ImagesIntroPlainImage" Stretch="Uniform" Opacity="0" IsHitTestVisible="False"
-                                   AutomationProperties.AccessibilityView="Raw" />
                         </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">

@@ -458,8 +458,8 @@ internal static class SupportsPageSelfTest
         }
     }
 
-    // The intro images blink when their tab opens (ExplodedView.PlanBlink): the highlighted picture and the plain one take
-    // turns, BlinkCount times, and nothing blinks when the system animations are off.
+    // The intro images blink when their tab opens (ExplodedView.PlanBlink): the highlighted overlay turns off and on, BlinkCount
+    // times, over the plain picture, which is not animated. Nothing blinks when the system animations are off.
     private static void CheckIntroBlink(List<string> failures)
     {
         var highlighted = new Image();
@@ -472,12 +472,10 @@ internal static class SupportsPageSelfTest
             Expect(failures, false, "the intro image must blink when the system animations are on");
             return;
         }
-        Expect(failures, blink.Children.Count == 2, "a blink must hold two animations, one per picture");
-        if (blink.Children.Count != 2 || blink.Children[0] is not DoubleAnimationUsingKeyFrames highlightedOpacity
-            || blink.Children[1] is not DoubleAnimationUsingKeyFrames plainOpacity)
+        Expect(failures, blink.Children.Count == 1, "a blink must animate only the highlighted picture");
+        if (blink.Children.Count != 1 || blink.Children[0] is not DoubleAnimationUsingKeyFrames highlightedOpacity)
             return;
         CheckBlinkAnimation(failures, highlightedOpacity, new double[] { 1, 0, 1 }, "the highlighted picture");
-        CheckBlinkAnimation(failures, plainOpacity, new double[] { 0, 1, 0 }, "the plain picture");
     }
 
     // One animation of a blink: the Opacity of a picture, repeated BlinkCount times over BlinkPeriod, with its values at 0, 0.25 s
