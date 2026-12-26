@@ -1220,9 +1220,12 @@ public sealed partial class JobStage : UserControl
         points = StageClip.ToRect(points, left, bottom, right, top);
         if (points.Count < 3)
             return null;
-        var figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = true };
+        // One segment holds the vertices: a LineSegment per vertex makes a XAML object per vertex at each change.
+        var rest = new PointCollection();
         for (int i = 1; i < points.Count; i++)
-            figure.Segments.Add(new LineSegment { Point = points[i] });
+            rest.Add(points[i]);
+        var figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = true };
+        figure.Segments.Add(new PolyLineSegment { Points = rest });
         return new PathGeometry { Figures = new PathFigureCollection { figure } };
     }
 
