@@ -163,7 +163,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // While changes of the session keep coming, the page is refreshed once per RefreshIntervalMs, and once after the last change. A
     // held key makes one change per step, so the page follows the hold without being reloaded at each step.
-    private const int RefreshIntervalMs = 150;
+    private const int RefreshIntervalMs = 100;
     private DispatcherQueueTimer? _sessionRefresh;
     private bool _sessionRefreshWaiting;
 

@@ -111,7 +111,7 @@ public sealed partial class SupportsPage
 
     // The stage of the set shown (outline, no-nail zone and nails) is drawn at most once per StageIntervalMs while the value changes,
     // and once after its last change. The runs and their stores are not delayed.
-    private const int StageIntervalMs = 150;
+    private const int StageIntervalMs = 100;
     private DispatcherQueueTimer? _stageLater;
     private bool _stageWaiting;
 
