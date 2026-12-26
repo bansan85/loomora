@@ -2,7 +2,8 @@
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
 // the maximum number of nails, the reset of the customisation, the threshold of the image, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
-// fit of the box on the stage), the nail colour, and the reason that disables the Import button.
+// fit of the box on the stage), the nail colour, the reason that disables the Import button, the empty stage once the list is
+// shown, and the hint under the Width (cm) field.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -36,6 +37,37 @@ internal static class ImagesPageSelfTest
         CheckAnchoredPreview(failures);
         CheckNailColour(failures);
         CheckImportBlockReason(failures);
+        CheckStageImageOnList(failures);
+        CheckAnchoredWidthHint(failures);
+    }
+
+    // The stage shows the image of the editor only. Once the list is shown, the stage holds no image: the image of an earlier editor
+    // must not show while another image is opened, until its own preview is decoded.
+    private static void CheckStageImageOnList(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("CustomisationPreview") is not Microsoft.UI.Xaml.Controls.Image stage)
+        {
+            failures.Add("images page, the stage image must exist on the page");
+            return;
+        }
+        stage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+        page.ShowList();
+        Expect(failures, stage.Source == null,
+               "the stage must hold no image once the list is shown, so that an earlier image never shows while another one is opened");
+    }
+
+    // The width is indicative until the image is placed on the support: a hint under the Width (cm) field says so. The field keeps
+    // its automation name.
+    private static void CheckAnchoredWidthHint(List<string> failures)
+    {
+        const string hint = "Indicative only, for a first estimate of the nail positions. The final size is set when the image is placed on the support.";
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("WidthHintText") is Microsoft.UI.Xaml.Controls.TextBlock { Text: hint },
+               "the Anchored nails tab must show, under the Width (cm) field, the hint that the width is indicative only");
+        Expect(failures, page.FindName("WidthCmBox") is Microsoft.UI.Xaml.Controls.NumberBox width
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(width) == "Width of the image in centimetres",
+               "the Width (cm) field must keep its automation name");
     }
 
     // The Import button is enabled with no project open and no other operation running: the import creates the project, as a save

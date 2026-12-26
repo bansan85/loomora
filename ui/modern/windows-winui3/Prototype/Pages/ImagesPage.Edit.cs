@@ -248,6 +248,7 @@ public sealed partial class ImagesPage
         _resetNotice = null;
         _editingNew = false;
         _previewSource = null;
+        SetStageImage(null, null);
         _anchoredShown = null;
         DrawAnchoredPreview();
         EditorScroll.Visibility = Visibility.Collapsed;
