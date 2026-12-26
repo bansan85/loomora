@@ -26,8 +26,16 @@
                 PointerWheelChanged="Stage_PointerWheelChanged">
             <!-- The support fill (LayoutMode only): the support's outline filled with its colour (SetSupportColour). It is the first
                  child, so the image is drawn over it. -->
-            <Path x:Name="SupportFill" Visibility="Collapsed" IsHitTestVisible="False"
-                  AutomationProperties.AutomationId="imgedit.support-fill" AutomationProperties.Name="Support fill" />
+            <Canvas x:Name="FillLayer" IsHitTestVisible="False">
+                <Canvas.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="FillLayerScale" />
+                        <TranslateTransform x:Name="FillLayerMove" />
+                    </TransformGroup>
+                </Canvas.RenderTransform>
+                <Path x:Name="SupportFill" Visibility="Collapsed" IsHitTestVisible="False"
+                      AutomationProperties.AutomationId="imgedit.support-fill" AutomationProperties.Name="Support fill" />
+            </Canvas>
 
             <!-- The source image: the whole image with the edit (rotation, mirror, adjustments), at the same place in both
                  modes. In the Compute path it is not drawn in the normal view (the result is the fill and the strings): only the
@@ -73,21 +81,37 @@
             <!-- The String layer (LayoutMode only, collapsed otherwise): the support outline (solid), then the shape of the
                  layout (dashed: the area its nails may lie in) and its nails (dots), both moved by the layout offset. Their lines and
                  colours come from DrawingStyle (the code behind), the support outline included. -->
-            <Path x:Name="SupportPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
-            <Path x:Name="NailingAreaPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nail layout shape">
-                <Path.RenderTransform>
-                    <TranslateTransform x:Name="NailingAreaMove" />
-                </Path.RenderTransform>
-            </Path>
+            <Canvas x:Name="LineLayer" IsHitTestVisible="False">
+                <Canvas.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="LineLayerScale" />
+                        <TranslateTransform x:Name="LineLayerMove" />
+                    </TransformGroup>
+                </Canvas.RenderTransform>
+                <Path x:Name="SupportPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
+                <Path x:Name="NailingAreaPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nail layout shape">
+                    <Path.RenderTransform>
+                        <TranslateTransform x:Name="NailingAreaMove" />
+                    </Path.RenderTransform>
+                </Path>
+            </Canvas>
             <!-- The zone where no nail fits (LayoutMode only): the part of the nailing area closer than the minimum distance to the
                  support outline, in red over the area. It is computed at the layout offset and placed by RenderNoNailZone, so it has
                  no transform. -->
             <Path x:Name="NoNailZonePath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="No nail zone" />
-            <Path x:Name="NailsPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">
-                <Path.RenderTransform>
-                    <TranslateTransform x:Name="NailsMove" />
-                </Path.RenderTransform>
-            </Path>
+            <Canvas x:Name="NailLayer" IsHitTestVisible="False">
+                <Canvas.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="NailLayerScale" />
+                        <TranslateTransform x:Name="NailLayerMove" />
+                    </TransformGroup>
+                </Canvas.RenderTransform>
+                <Path x:Name="NailsPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">
+                    <Path.RenderTransform>
+                        <TranslateTransform x:Name="NailsMove" />
+                    </Path.RenderTransform>
+                </Path>
+            </Canvas>
 
             <!-- The box of the nailing area and its eight handles, while the page lets the pointer move and resize the area
                  (AreaHandles). The press that drags them is found by the hit zones of the stage, not by these shapes. Placed by

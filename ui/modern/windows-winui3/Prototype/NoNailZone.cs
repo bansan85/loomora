@@ -23,6 +23,8 @@ internal static class NoNailZone
     // the box where the area and the outline meet, whatever the window, so a window only selects cells. A run cut by the edge of
     // the window ends there. Empty when the minimum distance is not positive, the cell is not positive, or the outline or the area
     // has fewer than three points.
+    // Each row works on ranges of cells, not on each cell: the cells inside the area and the outline, and the cells within the
+    // minimum distance of an edge, are sorted disjoint ranges whose intersection is the zone of the row.
     internal static IReadOnlyList<(double X, double Y, double Width, double Height)> Rectangles(
         SupportOutlineMm outline, SupportOutlineMm area, double minDistanceMm, double cellMm,
         (double Left, double Bottom, double Right, double Top) window)
@@ -43,9 +45,9 @@ internal static class NoNailZone
         int endColumn = (int)Math.Min(columns, Math.Ceiling((window.Right - left) / cellMm));
         int firstRow = (int)Math.Max(0, Math.Floor((window.Bottom - bottom) / cellMm));
         int endRow = (int)Math.Min(rows, Math.Ceiling((window.Top - bottom) / cellMm));
+        var nearEdges = new List<int>();
         var areaCrossings = new List<double>();
         var outlineCrossings = new List<double>();
-        var nearEdges = new List<int>();
         for (int row = firstRow; row < endRow; row++)
         {
             double y = bottom + (row + 0.5) * cellMm;
@@ -55,26 +57,150 @@ internal static class NoNailZone
                 continue;
             Crossings(areaPoints, y, areaCrossings);
             Crossings(outlinePoints, y, outlineCrossings);
-            int run = -1;
-            for (int column = firstColumn; column <= endColumn; column++)
+            var inside = Intersect(InsideCells(areaCrossings, left, cellMm), InsideCells(outlineCrossings, left, cellMm));
+            var zone = Intersect(inside, BandCells(outlinePoints, nearEdges, y, minDistanceMm, left, cellMm));
+            foreach ((int from, int to) in Joined(zone))
             {
-                double x = left + (column + 0.5) * cellMm;
-                bool inZone = column < endColumn && Crossed(areaCrossings, x) && Crossed(outlineCrossings, x)
-                    && NearOutline(outlinePoints, nearEdges, minDistanceMm, x, y);
-                if (inZone && run < 0)
-                    run = column;
-                else if (!inZone && run >= 0)
-                {
-                    rectangles.Add((left + run * cellMm, bottom + row * cellMm, (column - run) * cellMm, cellMm));
-                    run = -1;
-                }
+                int start = Math.Max(from, firstColumn);
+                int end = Math.Min(to, endColumn);
+                if (start < end)
+                    rectangles.Add((left + start * cellMm, bottom + row * cellMm, (end - start) * cellMm, cellMm));
             }
         }
         return rectangles;
     }
 
-    // The x of each crossing of the line at y with an edge of a closed polygon, computed as Contains computes it. A point of the
-    // line is inside when an odd number of crossings lie to its right (Crossed).
+    // The cells of a row inside a closed outline, as ranges [From, To) of cell indices. The even-odd rule of Contains: a centre on
+    // a crossing is inside from the left crossing of a pair, not from the right one.
+    private static List<(int From, int To)> InsideCells(List<double> crossings, double left, double cellMm)
+    {
+        crossings.Sort();
+        var cells = new List<(int From, int To)>();
+        for (int i = 0; i + 1 < crossings.Count; i += 2)
+            AddRange(cells, CellAtOrAfter(crossings[i], left, cellMm), CellAtOrAfter(crossings[i + 1], left, cellMm));
+        return cells;
+    }
+
+    // The cells of a row strictly within minDistanceMm of the outline, as ranges [From, To): the merged spans of its near edges.
+    private static List<(int From, int To)> BandCells(
+        (double X, double Y)[] points, List<int> edges, double y, double minDistanceMm, double left, double cellMm)
+    {
+        var spans = new List<(double Low, double High)>();
+        foreach (int i in edges)
+        {
+            int j = i == 0 ? points.Length - 1 : i - 1;
+            if (CapsuleSpan(points[j], points[i], y, minDistanceMm) is { } span)
+                spans.Add(span);
+        }
+        spans.Sort((a, b) => a.Low.CompareTo(b.Low));
+        var cells = new List<(int From, int To)>();
+        bool open = false;
+        double low = 0;
+        double high = 0;
+        foreach ((double spanLow, double spanHigh) in spans)
+        {
+            if (open && spanLow < high)
+            {
+                high = Math.Max(high, spanHigh);
+                continue;
+            }
+            if (open)
+                AddRange(cells, CellAfter(low, left, cellMm), CellAtOrAfter(high, left, cellMm));
+            (low, high, open) = (spanLow, spanHigh, true);
+        }
+        if (open)
+            AddRange(cells, CellAfter(low, left, cellMm), CellAtOrAfter(high, left, cellMm));
+        return cells;
+    }
+
+    // The x-range of the points strictly within minDistanceMm of the segment from a to b, on the line at y. The points within that
+    // distance form a capsule: the discs of radius minDistanceMm at both ends, and the band between them. Each part meets the line
+    // in one range, so the range of the capsule is the widest of them. Null when the line misses the capsule.
+    private static (double Low, double High)? CapsuleSpan(
+        (double X, double Y) a, (double X, double Y) b, double y, double minDistanceMm)
+    {
+        double low = double.PositiveInfinity;
+        double high = double.NegativeInfinity;
+        foreach (var end in new[] { a, b })
+        {
+            double dy = y - end.Y;
+            if (Math.Abs(dy) >= minDistanceMm)
+                continue;
+            double half = Math.Sqrt(minDistanceMm * minDistanceMm - dy * dy);
+            low = Math.Min(low, end.X - half);
+            high = Math.Max(high, end.X + half);
+        }
+        double length = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+        if (length > 0)
+        {
+            double normalX = -(b.Y - a.Y) / length * minDistanceMm;
+            double normalY = (b.X - a.X) / length * minDistanceMm;
+            var corners = new[] { (X: a.X + normalX, Y: a.Y + normalY), (X: b.X + normalX, Y: b.Y + normalY),
+                                  (X: b.X - normalX, Y: b.Y - normalY), (X: a.X - normalX, Y: a.Y - normalY) };
+            for (int k = 0; k < corners.Length; k++)
+            {
+                var p = corners[k];
+                var q = corners[(k + 1) % corners.Length];
+                if (p.Y == q.Y || y < Math.Min(p.Y, q.Y) || y > Math.Max(p.Y, q.Y))
+                    continue;
+                double x = p.X + (y - p.Y) * (q.X - p.X) / (q.Y - p.Y);
+                low = Math.Min(low, x);
+                high = Math.Max(high, x);
+            }
+        }
+        return low <= high ? (low, high) : null;
+    }
+
+    // The position of x among the cell centres: the cell with index c has its centre at left + (c + 0.5) * cellMm.
+    private static double CellAt(double x, double left, double cellMm) => (x - left) / cellMm - 0.5;
+
+    // The first cell whose centre is at or after x.
+    private static int CellAtOrAfter(double x, double left, double cellMm) => ToIndex(Math.Ceiling(CellAt(x, left, cellMm)));
+
+    // The first cell whose centre is after x.
+    private static int CellAfter(double x, double left, double cellMm) => ToIndex(Math.Floor(CellAt(x, left, cellMm)) + 1);
+
+    // Clamped to a range an int holds, so a far span cannot overflow the conversion.
+    private static int ToIndex(double index) => (int)Math.Clamp(index, -1e9, 1e9);
+
+    private static void AddRange(List<(int From, int To)> ranges, int from, int to)
+    {
+        if (from < to)
+            ranges.Add((from, to));
+    }
+
+    // The cells in both lists of sorted, disjoint ranges.
+    private static List<(int From, int To)> Intersect(List<(int From, int To)> a, List<(int From, int To)> b)
+    {
+        var both = new List<(int From, int To)>();
+        int i = 0;
+        int j = 0;
+        while (i < a.Count && j < b.Count)
+        {
+            AddRange(both, Math.Max(a[i].From, b[j].From), Math.Min(a[i].To, b[j].To));
+            if (a[i].To < b[j].To)
+                i++;
+            else
+                j++;
+        }
+        return both;
+    }
+
+    // The ranges of a sorted list, with the touching ones joined into one run.
+    private static List<(int From, int To)> Joined(List<(int From, int To)> ranges)
+    {
+        var joined = new List<(int From, int To)>();
+        foreach ((int from, int to) in ranges)
+        {
+            if (joined.Count > 0 && joined[^1].To == from)
+                joined[^1] = (joined[^1].From, to);
+            else
+                joined.Add((from, to));
+        }
+        return joined;
+    }
+
+    // The x of each crossing of the line at y with an edge of a closed polygon, computed as Contains computes it.
     private static void Crossings((double X, double Y)[] points, double y, List<double> crossings)
     {
         crossings.Clear();
@@ -85,16 +211,6 @@ internal static class NoNailZone
             if ((yi > y) != (yj > y))
                 crossings.Add((xj - xi) * (y - yi) / (yj - yi) + xi);
         }
-    }
-
-    // Whether x is inside, given the crossings of its line: an odd number of crossings lie to its right.
-    private static bool Crossed(List<double> crossings, double x)
-    {
-        int toRight = 0;
-        foreach (double crossing in crossings)
-            if (x < crossing)
-                toRight++;
-        return toRight % 2 == 1;
     }
 
     // The index (of its end point) of each edge whose y range, widened by the minimum distance, contains y. An edge outside that
@@ -109,19 +225,6 @@ internal static class NoNailZone
             if (y >= low && y <= high)
                 edges.Add(i);
         }
-    }
-
-    // Whether the point (x, y) is closer than minDistanceMm to the outline. Only the edges of NearEdges are measured, the others
-    // are all farther.
-    private static bool NearOutline((double X, double Y)[] points, List<int> edges, double minDistanceMm, double x, double y)
-    {
-        foreach (int i in edges)
-        {
-            int j = i == 0 ? points.Length - 1 : i - 1;
-            if (DistanceToSegment(x, y, points[j], points[i]) < minDistanceMm)
-                return true;
-        }
-        return false;
     }
 
     // The distance from (x, y) to the nearest edge of the closed outline, in mm.
