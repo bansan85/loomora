@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """Nails of the first String of a project, for every placement and count of the matrix (spec 005, spec 008, spec 014).
 
-Reads a project (.loomora) and its first String, whose nails are anchored: the rules come from the image of the String
-(images.<id>.anchored, data-model.md, Anchored rules). The nails of each case come from the path job of the String
-(spec 014, research R1). For each case the harness saves a copy of the project whose anchored rules hold the case, since
+Reads a project (.loomora) and its first String, whose nails are anchored: the rules come from the anchored set the
+String names (anchored.<set>, ADR 0048, data-model.md). The nails of each case come from the path job of the String
+(spec 014, research R1). For each case the harness saves a copy of the project whose set holds the case, since
 the job reads its fill from the project and not from its request. It creates the job on {"string": <id>} with the target
 of the image, advances it to the end, and reads the placed nails in the result (loomora_path_job_result_json). The calls
 are those of the core (loomora.dll, C API), the calls the Windows UI makes. The script writes:
@@ -259,7 +259,7 @@ def luminance_of(core, target, width, height):
 
 
 class Session:
-    """The first String of a project with anchored nails: its image on the support, the anchored rules of the image,
+    """The first String of a project with anchored nails: its image on the support, the anchored set it names,
     and the editor that saves a copy of the project for each case. Removes its copies on close."""
 
     def __init__(self, core, project_path):
@@ -270,10 +270,11 @@ class Session:
         string = self.compute_doc["strings"][str(self.string_id)]
         self.frame_id, self.image_id = string["frame"], string["image"]
         self.layout_id = string.get("layout")
+        self.anchored_id = string.get("anchored")
+        if self.anchored_id is None:
+            raise NotImplementedError("the first String is not anchored: it names no anchored set")
+        self.anchored = self.compute_doc["anchored"][str(self.anchored_id)]
         image = self.compute_doc["images"][str(self.image_id)]
-        self.anchored = image.get("anchored")
-        if self.anchored is None:
-            raise NotImplementedError("the first String is not anchored: its image holds no anchored rules")
         self.image_type = image["adjustments"]["type"]
         self.max_nails = self.anchored["max_nails"]
         self.zoom_percent = float(string["placement"]["zoom"])
@@ -311,10 +312,10 @@ class Session:
         shutil.rmtree(self.work_dir)
 
     def write_project(self, path, variant):
-        """Saves a copy of the project whose anchored rules hold the case: its placement, its parameters and its count
+        """Saves a copy of the project whose anchored set holds the case: its placement, its parameters and its count
         as max_nails. The path job reads the fill from the project (spec 014, data-model.md, Anchored rules)."""
         compute = copy.deepcopy(self.compute_doc)
-        rules = compute["images"][str(self.image_id)]["anchored"]
+        rules = compute["anchored"][str(self.anchored_id)]
         for fill in ("edge", "density", "mesh", "motif"):
             rules.pop(fill, None)
         rules["placement"] = variant["placement"]

@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Regression tests of the nails computed for the first String of tests/placement/composition/heart.loomora.
 
-The first String of the project is anchored: its nails come from the anchored rules of its image (spec 014,
-data-model.md, Anchored rules), placed by the path job of the String (research R1). The expected results are written by
+The first String of the project is anchored: its nails come from the anchored set it names, a set of its image
+(spec 014, ADR 0048), placed by the path job of the String (research R1). The expected results are written by
 tools/gen_string_placements.py: one CSV per case (the nails, as the product exports them) and the report of each run,
 both in tests/placement/composition/ (cases.json indexes them). Each case is computed again through the path job
 (loomora.dll, C API) and compared with them. Every row of the matrix must be written and checked: a row that the core
@@ -97,10 +97,12 @@ class StringPlacementTest(unittest.TestCase):
                 self.fail("row %s is refused by the core: %s" % (name, error))
         return self.results[name]
 
-    def test_first_string_is_anchored(self):
-        # The fixture exercises the anchored path: its first String has no layout, and its image holds the rules.
+    def test_first_string_names_an_anchored_set_of_its_image(self):
+        # The fixture exercises the anchored path: its first String has no layout, and names a set of its own image.
         self.assertIsNone(self.session.layout_id)
+        self.assertIsNotNone(self.session.anchored_id)
         self.assertIsNotNone(self.session.anchored)
+        self.assertEqual(self.session.anchored["image"], self.session.image_id)
 
     def test_every_row_of_the_matrix_is_written_and_none_is_refused(self):
         self.assertEqual(len(self.rows()), EXPECTED_ROWS, "the matrix of the fixture has %d rows" % EXPECTED_ROWS)

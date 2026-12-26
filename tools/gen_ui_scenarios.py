@@ -141,9 +141,11 @@ NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
 NAILS_IMAGE_PX = 32                   # both images are squares of this size: a grey gradient, and a black centred square (Shapes)
 NAILS_IMAGE_TYPES = {1: "photograph", 2: "solid_shapes"}
-# The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set.
+# The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set, and
+# the String then takes the anchored set NAILS_ANCHORED_SET of its image (string_nail_source).
 NAILS_STRINGS = (("Portrait rectangle", 1, 1, 1), ("Portrait circle", 1, 2, 1), ("Shapes on circle", 2, None, 2))
-# The anchored rules of the solid-shapes image 2 (contracts/compute-json.md, section 1).
+# The anchored set of the solid-shapes image 2: its id, and its rules (contracts/compute-json.md, section 1; ADR 0048).
+NAILS_ANCHORED_SET = 1
 NAILS_ANCHORED = OrderedDict([("placement", "edge"), ("max_nails", 300), ("seed", "0123456789abcdef"),
                               ("min_distance_mm", 5), ("nail_diameter_mm", 2),
                               ("edge", OrderedDict([("detector", "canny"), ("low_threshold", 50), ("high_threshold", 150)]))])
@@ -1123,12 +1125,21 @@ def nails_layout(frame, layout, name, points):
                 doc=OrderedDict([("id", layout), ("name", name), ("frame", frame), ("nail_count", len(nails))]))
 
 
+def string_nail_source(layout):
+    """The member that names the nail source of a String: (layout, None) for a fixed nail set, (None, NAILS_ANCHORED_SET)
+    when the support has no fixed nail set (the String takes the anchored set of its image, ADR 0048)."""
+    return (layout, None) if layout is not None else (None, NAILS_ANCHORED_SET)
+
+
 def string_record(name, frame, layout, image):
-    """A String of compute.json (contracts/compute-json.md, section 1.1): the support `frame`, the layout `layout` (None when
-    the support has no fixed nail set), the image `image` placed whole at the centre, and the spool NAILS_SPOOL."""
+    """A String of compute.json (contracts/compute-json.md, section 1.1): the support `frame`, its nail source (string_nail_source
+    of `layout`), the image `image` placed whole at the centre, and the spool NAILS_SPOOL."""
     rec = OrderedDict([("name", name), ("frame", frame)])
+    layout, anchored = string_nail_source(layout)
     if layout is not None:
         rec["layout"] = layout
+    if anchored is not None:
+        rec["anchored"] = anchored
     rec["image"] = image
     rec["placement"] = OrderedDict([("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
                                     ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0), ("height", 1.0)]))])
@@ -1155,12 +1166,18 @@ def nails_layout_settings():
     return OrderedDict([("1", OrderedDict(setting, shape=rect)), ("2", OrderedDict(setting, shape=circle))])
 
 
+def nails_anchored_sets():
+    """The top-level anchored object of compute.json of the nails project: the set NAILS_ANCHORED_SET of image 2 with the
+    rules NAILS_ANCHORED (ADR 0048: the rules of a set name their image)."""
+    return OrderedDict([(str(NAILS_ANCHORED_SET), OrderedDict([("image", 2)] + list(NAILS_ANCHORED.items())))])
+
+
 def nails_project_bytes():
     """nails/nails-project.loomora, the project of the scenarios of spec 014: the support NAILS_SUPPORT_A (frame 1, a square of
     NAILS_SUPPORT_MM mm) with the fixed nail sets NAILS_NAILING_AREA_RECT (layout 1, 4 nails) and NAILS_NAILING_AREA_CIRCLE
     (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no fixed nail set, the images
-    NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes, with the anchored rules NAILS_ANCHORED), the Strings of NAILS_STRINGS
-    on the spool NAILS_SPOOL, all in compute.json. No result. Built with the entries of the field matrix
+    NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes, with the anchored set NAILS_ANCHORED_SET of NAILS_ANCHORED), the
+    Strings of NAILS_STRINGS on the spool NAILS_SPOOL, all in compute.json. No result. Built with the entries of the field matrix
     (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
@@ -1184,9 +1201,9 @@ def nails_project_bytes():
     ]
     images = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
                          for k, t in sorted(NAILS_IMAGE_TYPES.items()))
-    images["2"]["anchored"] = NAILS_ANCHORED
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
-                        ("layouts", nails_layout_settings()), ("images", images)])
+                        ("layouts", nails_layout_settings()), ("images", images),
+                        ("anchored", nails_anchored_sets()), ("next_anchored_id", NAILS_ANCHORED_SET + 1)])
     jobs["strings"] = OrderedDict((str(k), with_compute(string_record(name, frame, layout, image)))
                                   for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1))
     jobs["next_string_id"] = len(NAILS_STRINGS) + 1   # greater than every key of strings (contracts/compute-json.md, 1.1)
@@ -1199,7 +1216,7 @@ def nails_project_bytes():
 
 def check_nails_project(data):
     """nails/nails-project.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the counts
-    of the manifest, the two supports (no fixed nail set on the second), the two images and the anchored rules of the solid one,
+    of the manifest, the two supports (no fixed nail set on the second), the two images and the anchored set of the solid one,
     the nails of the two fixed nail sets (their points, at least the minimum distance apart), the layout settings, the spool and
     the Strings of compute.json. Returns the number of nails of the two fixed nail sets."""
     label = NAILS_FIXTURES[0]
@@ -1241,16 +1258,24 @@ def check_nails_project(data):
             raise Fail("%s: the layout settings of compute.json are %r" % (label, jobs["layouts"]))
         if "compositions" in jobs or "next_composition_id" in jobs:
             raise Fail("%s: compute.json still holds compositions" % label)
-        found = {k: (s["name"], s["frame"], s.get("layout"), s["image"], tuple(s["spools"])) for k, s in jobs["strings"].items()}
-        want_strings = {str(k): tuple(row) + ((NAILS_SPOOL["id"],),) for k, row in enumerate(NAILS_STRINGS, 1)}
+        found = {k: (s["name"], s["frame"], s.get("layout"), s.get("anchored"), s["image"], tuple(s["spools"]))
+                 for k, s in jobs["strings"].items()}
+        want_strings = {str(k): (name, frame) + string_nail_source(layout) + (image, (NAILS_SPOOL["id"],))
+                        for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1)}
         if found != want_strings or jobs["next_string_id"] != len(NAILS_STRINGS) + 1:
             raise Fail("%s: the Strings are %r, next_string_id %r" % (label, found, jobs["next_string_id"]))
         images = [j("images/%d/image.json" % k) for k in (1, 2)]
         if ([p["name"] for p in images] != [NAILS_IMAGE, NAILS_SOLID]
                 or any(p["width_px"] != NAILS_IMAGE_PX or p["height_px"] != NAILS_IMAGE_PX for p in images)):
             raise Fail("%s: the images are %r" % (label, [p["name"] for p in images]))
-        if jobs["images"]["2"].get("anchored") != NAILS_ANCHORED or "anchored" in jobs["images"]["1"]:
-            raise Fail("%s: the anchored rules of the images are %r" % (label, jobs["images"]))
+        if any("anchored" in part for part in jobs["images"].values()):
+            raise Fail("%s: an image of compute.json still holds anchored rules" % label)
+        if jobs.get("anchored") != nails_anchored_sets() or jobs.get("next_anchored_id") != NAILS_ANCHORED_SET + 1:
+            raise Fail("%s: the anchored sets of compute.json are %r, next_anchored_id %r" % (
+                label, jobs.get("anchored"), jobs.get("next_anchored_id")))
+        item = j("images/2/anchored/%d/anchored.json" % NAILS_ANCHORED_SET)
+        if item.get("id") != NAILS_ANCHORED_SET or item.get("image") != 2 or not item.get("name"):
+            raise Fail("%s: the item of the anchored set is %r" % (label, item))
         types = {k: v["adjustments"]["type"] for k, v in jobs["images"].items()}
         if types != {str(k): t for k, t in NAILS_IMAGE_TYPES.items()}:
             raise Fail("%s: the image types are %r" % (label, types))

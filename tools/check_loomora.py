@@ -104,8 +104,9 @@ SUBCODES = {
     "jobs.fill_not_allowed": "compute.json: the anchored placement is not allowed for the image type (data-model.md)",
     "jobs.retired": "compute.json: a member retired by ADR 0044 (compute_nails), kept and not read",
     "jobs.string_incomplete": "compute.json: a String without its frame, layout, image or nail source (kept, warning)",
-    "string.nail_source_conflict": "compute.json: a String whose frame has fixed nails and whose image has anchored rules",
+    "string.nail_source_conflict": "compute.json: a String with both a layout and an anchored set, or on a frame with fixed nails that names an anchored set",
     "string.duplicate_name": "compute.json: two Strings have the same name",
+    "anchored.duplicate_name": "compute.json: two anchored sets of one image have the same name (ADR 0048)",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
     "nail.axis": "axis is not a unit vector", "frame.exclusion_outside": "exclusion outside the outline",
@@ -206,7 +207,7 @@ def _load_schemas(schema_dir):
     # Unknown required features are reported as feature.unsupported (section 8: before schemas).
     man["properties"]["required_features"]["items"].pop("enum", None)
     out["manifest"] = man
-    for k in ("frame", "image", "result", "spools", "compute"):
+    for k in ("frame", "image", "result", "spools", "compute", "anchored"):
         out[k] = rd(k + ".schema.json")
     lay = rd("layout.schema.json")
     for k in ("layout", "nails"):
@@ -396,7 +397,7 @@ def reader_code(key, keyword, path):
             return "jobs.token"
         if keyword == "additionalProperties":
             return "jobs.unknown"
-        if keyword == "keybytes" or (keyword == "pattern" and p[-1:] in (["layouts"], ["images"], ["strings"])):
+        if keyword == "keybytes" or (keyword == "pattern" and p[-1:] in (["layouts"], ["images"], ["anchored"], ["strings"])):
             return "jobs.key"
         return "jobs.value"
     if keyword in ("bytes", "keybytes"):
@@ -514,6 +515,7 @@ _NAME_RX = [
     ("imgsource", re.compile(r"^images/(0|[1-9][0-9]*)/source\.(?:png|jpg|jpeg|webp)$")),
     ("imgtarget", re.compile(r"^images/(0|[1-9][0-9]*)/target\.png$")),
     ("imgthumb", re.compile(r"^images/(0|[1-9][0-9]*)/thumb\.png$")),
+    ("anchored", re.compile(r"^images/(0|[1-9][0-9]*)/anchored/([1-9][0-9]*)/anchored\.json$")),
     ("result", re.compile(r"^results/(0|[1-9][0-9]*)/result\.json$")),
     ("resnails", re.compile(r"^results/(0|[1-9][0-9]*)/nails\.json$")),
     ("sequence", re.compile(r"^results/(0|[1-9][0-9]*)/sequence\.bin$")),
@@ -551,6 +553,8 @@ def order_key(name, index):
         return (3, ids[0], _ORDER_SUB[kind])
     if kind in ("image", "imgsource", "imgtarget", "imgthumb"):
         return (4, ids[0], _ORDER_SUB[kind])
+    if kind == "anchored":
+        return (4, ids[0], 4, ids[1])
     if kind in ("result", "resnails", "sequence", "resthumb", "settings"):
         return (5, ids[0], _ORDER_SUB[kind])
     return (9, index)
@@ -1101,7 +1105,7 @@ class Checker(object):
         if self.light:
             self.warn("warn.light_project", "manifest.json", "light project: source images, settings and UVs are not included")
         self.failed = set()          # kinds with a document that failed its schema (counts are then unreliable)
-        self.bad_ids = {"frame": set(), "layout": set(), "image": set(), "result": set()}
+        self.bad_ids = {"frame": set(), "layout": set(), "image": set(), "result": set(), "anchored": set()}
         # spools
         self.spools = {}
         self.spool_list = []
@@ -1120,7 +1124,7 @@ class Checker(object):
         # the keys of layouts, images and strings are item identifiers
         cp = self.load("compute.json", "compute")
         if cp is not None:
-            for plural in ("layouts", "images", "strings"):
+            for plural in ("layouts", "images", "anchored", "strings"):
                 for key in cp.get(plural, {}):
                     if int(key) > MAX_ID:
                         self.err("jobs.key", "compute.json", "the key %s must be an item identifier (decimal digits, at most "
@@ -1139,7 +1143,8 @@ class Checker(object):
                 self.err("light.forbidden_entry", z.name, "not allowed in a light project")
         # frames, layouts, images, results
         self.frames, self.layouts, self.images, self.results = {}, {}, {}, {}
-        idcount = {"frame": {}, "layout": {}, "image": {}, "result": {}}
+        self.anchored = {}
+        idcount = {"frame": {}, "layout": {}, "image": {}, "result": {}, "anchored": {}}
         for z in self.files:
             kind, ids = classify(z.name)
             if kind == "frame":
@@ -1164,6 +1169,16 @@ class Checker(object):
                     self.bad_ids["image"].add(ids[0])
                     continue
                 self._register("image", self.images, idcount, d, z, ids[0])
+            elif kind == "anchored":
+                d = self.load(z.name, "anchored", "anchored", ids[1])
+                if d is None:
+                    self.failed.add("anchored")
+                    self.bad_ids["anchored"].add(ids[1])
+                    continue
+                if d["image"] != ids[0]:
+                    self.err("id.mismatch", z.name, "anchored set says image %d but its folder is %d" % (d["image"], ids[0]),
+                             "anchored", ids[1])
+                self._register("anchored", self.anchored, idcount, d, z, ids[1])
             elif kind == "result":
                 d = self.load(z.name, "result", "result", ids[0])
                 if d is None:
@@ -1184,6 +1199,7 @@ class Checker(object):
             self.check_layout(self.layouts[lid])
         for iid in sorted(self.images):
             self.check_image(self.images[iid])
+        self.check_anchored_names()
         if cp is not None:
             self.check_compute(cp)
         for rid in sorted(self.results):
@@ -1332,27 +1348,26 @@ class Checker(object):
         f["__mesh_ok__"] = True
 
     def check_compute(self, cp):
-        """The rules of compute.json that a schema cannot express: the placements an anchored image allows, the names
+        """The rules of compute.json that a schema cannot express: the placements an anchored set allows, the names
         of the Strings and the nail source of each String (data-model.md, Nail source)."""
         images = cp.get("images", {})
-        for iid, im in images.items():
-            rules = im.get("anchored")
-            image_type = im["adjustments"]["type"]
-            if rules is not None and rules["placement"] not in ANCHORED_BY_IMAGE[image_type]:
-                self.err("jobs.fill_not_allowed", "compute.json", "images.%s.anchored.placement: %s is not allowed for %s"
-                         % (iid, rules["placement"], image_type), "image", int(iid))
+        for sid, rules in cp.get("anchored", {}).items():
+            image_type = images.get(str(rules["image"]), {}).get("adjustments", {}).get("type")
+            if image_type is not None and rules["placement"] not in ANCHORED_BY_IMAGE[image_type]:
+                self.err("jobs.fill_not_allowed", "compute.json", "anchored.%s.placement: %s is not allowed for %s"
+                         % (sid, rules["placement"], image_type), "anchored", int(sid))
         names = {}
         for sid, string in cp.get("strings", {}).items():
             if string["name"] in names:
                 self.err("string.duplicate_name", "compute.json", "strings.%s and strings.%s are both named %s"
                          % (names[string["name"]], sid, string["name"]), "string", int(sid))
             names.setdefault(string["name"], sid)
-            self.check_string(sid, string, cp)
+            self.check_string(sid, string)
 
-    def check_string(self, sid, string, cp):
-        """The nail source of one String (data-model.md, Nail source): fixed nails from a layout of its frame, anchored
-        nails from the rules of its image, or neither (kept with a warning, as an incomplete String)."""
-        fid, iid, lid = string["frame"], string["image"], string.get("layout")
+    def check_string(self, sid, string):
+        """The nail source of one String (data-model.md, Nail source): fixed nails from a layout of its frame, nails
+        from an anchored set of its image, or neither (kept with a warning, as an incomplete String)."""
+        fid, iid, lid, aid = string["frame"], string["image"], string.get("layout"), string.get("anchored")
         ename, ident = "compute.json", int(sid)
         for kind, table, want in (("frame", self.frames, fid), ("image", self.images, iid)):
             if want not in table and want not in self.bad_ids[kind]:
@@ -1365,21 +1380,51 @@ class Checker(object):
             self.err("jobs.value", ename, "strings.%s.layout: layout %d does not belong to frame %d" % (sid, lid, fid), "string", ident)
             return
         has_layouts = any(lay["frame"] == fid for lay in self.layouts.values())
-        anchored = cp.get("images", {}).get(str(iid), {}).get("anchored")
-        if has_layouts and anchored is not None:
-            self.err("string.nail_source_conflict", ename, "strings.%s: frame %d has fixed nails and image %d has anchored "
-                     "rules" % (sid, fid, iid), "string", ident)
+        if lid is not None and aid is not None:
+            self.err("string.nail_source_conflict", ename, "strings.%s: layout %d and anchored set %d are both named"
+                     % (sid, lid, aid), "string", ident)
+        elif aid is not None and has_layouts:
+            self.err("string.nail_source_conflict", ename, "strings.%s: frame %d has fixed nails and the String names anchored "
+                     "set %d" % (sid, fid, aid), "string", ident)
         elif lid is not None and layout is None:
             self.warn("jobs.string_incomplete", ename, "strings.%s.layout: layout %d does not exist" % (sid, lid), "string", ident)
         elif has_layouts:
             if lid is None:
                 self.warn("jobs.string_incomplete", ename, "strings.%s: no layout of frame %d is named" % (sid, fid), "string", ident)
-        elif anchored is not None:
-            if string.get("compute", {}).get("start_nail") is not None:
-                self.err("jobs.value", ename, "strings.%s.compute.start_nail: must be null with anchored nails" % sid, "string", ident)
+        elif aid is not None:
+            self.check_anchored_source(sid, string)
         else:
-            self.warn("jobs.string_incomplete", ename, "strings.%s: frame %d has no layout and image %d has no anchored rules"
-                      % (sid, fid, iid), "string", ident)
+            self.warn("jobs.string_incomplete", ename, "strings.%s: frame %d has no layout and no anchored set is named"
+                      % (sid, fid), "string", ident)
+
+    def check_anchored_source(self, sid, string):
+        """The anchored set of a String: it exists, it belongs to the image of the String, and the String has no start
+        nail (ADR 0048 point 6)."""
+        aid, iid = string["anchored"], string["image"]
+        ename, ident = "compute.json", int(sid)
+        if aid not in self.anchored:
+            if aid not in self.bad_ids["anchored"]:
+                self.warn("jobs.string_incomplete", ename, "strings.%s.anchored: anchored set %d does not exist" % (sid, aid),
+                          "string", ident)
+            return
+        owner = self.anchored[aid]["image"]
+        if owner != iid:
+            self.err("jobs.value", ename, "strings.%s.anchored: set %d belongs to image %d, not image %d" % (sid, aid, owner, iid),
+                     "string", ident)
+        elif string.get("compute", {}).get("start_nail") is not None:
+            self.err("jobs.value", ename, "strings.%s.compute.start_nail: must be null with anchored nails" % sid, "string", ident)
+
+    def check_anchored_names(self):
+        """Two anchored sets of one image never share a name (ADR 0048 point 2)."""
+        first = {}
+        for sid in sorted(self.anchored):
+            doc = self.anchored[sid]
+            key = (doc["image"], doc["name"])
+            if key in first:
+                self.err("anchored.duplicate_name", doc["__entry__"], "anchored set %d has the name of set %d in image %d"
+                         % (sid, first[key], doc["image"]), "anchored", sid)
+            else:
+                first[key] = sid
 
     # layouts and nails
     def check_layout(self, lay):
@@ -2128,7 +2173,7 @@ def selftest():
         obj = json.loads(buf.getvalue())
         check(st == 0 and obj["valid"] and obj["warnings"] == 1 and obj["issues"][0]["code"] == "warn.light_project",
               "--json output: %s" % buf.getvalue())
-    # compute.json (spec 014, contracts/compute-json.md): Strings and the anchored rules of the images. The codes are the
+    # compute.json (spec 014, contracts/compute-json.md): Strings and the anchored sets. The codes are the
     # reader's (jobs.*, string.*). Frame 1 of the basic project has layout 1, so a String on it takes fixed nails. The
     # bare project has no layout on frame 1, so a String on it takes anchored nails.
     edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
@@ -2146,16 +2191,20 @@ def selftest():
                    "invert": False, "invert_mode": "auto", "mode": "gray"}
 
     def jobs(rules=None, kind="photograph", layout=None, **members):
-        """compute.json with String 1 (frame 1, image 1) and images.1 of the image kind `kind`. `members` replace
-        members of the String."""
+        """compute.json with String 1 (frame 1, image 1) and images.1 of the image kind `kind`. With `rules`, the String
+        names anchored set 1 of image 1, which holds `rules`. `members` replace members of the String."""
         string = {"name": "Portrait", "frame": 1, "image": 1, "placement": place, "spools": [1], "compute": compute}
         if layout is not None:
             string["layout"] = layout
+        if rules is not None:
+            string["anchored"] = 1
         string.update(members)
         image = {"adjustments": dict(adjustments, type=kind), "geometry": geometry}
+        doc = {"version": 1, "strings": {"1": string}, "next_string_id": 2, "images": {"1": image}}
         if rules is not None:
-            image["anchored"] = rules
-        return {"version": 1, "strings": {"1": string}, "next_string_id": 2, "images": {"1": image}}
+            doc["anchored"] = {"1": dict(rules, image=1)}
+            doc["next_anchored_id"] = 2
+        return doc
 
     def without(doc, member):
         return dict((k, v) for k, v in doc.items() if k != member)
@@ -2166,6 +2215,9 @@ def selftest():
         if bare:
             for name in [n for n in cp.entries if n.startswith(("frames/1/layouts/", "results/"))]:
                 cp.remove(name)
+        for sid, rules in doc.get("anchored", {}).items():
+            cp.set("images/%s/anchored/%s/anchored.json" % (rules["image"], sid),
+                   {"id": int(sid), "name": "Set %s" % sid, "image": rules["image"]})
         cp.set("compute.json", doc)
         return check_bytes(cp.build(), "compute")
 

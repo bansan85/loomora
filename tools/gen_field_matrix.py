@@ -42,7 +42,7 @@ editor compares the files it produced: the matrix entries of other kinds are not
 entries of other kinds are not reported. The kinds are project (mimetype and manifest.json: the project fields;
 the manifest members that summarize the other entries, `counts`, `next_id`, `order`, `required_features` and
 `entries`, are not compared, and the size and hash of every entry the manifest lists are still checked),
-frames (also spelled supports), layouts, nails, images, spools, results, jobs and extensions (the `x-` entries
+frames (also spelled supports), layouts, nails, images (with the anchored set items of the images), spools, results, jobs and extensions (the `x-` entries
 other than jobs). Inside the kind the comparison keeps its strictness: a missing entry, an unexpected entry or
 a different field fails and is named `kind.field`. Without --kind the whole project is compared.
 
@@ -200,6 +200,8 @@ def _present_for(field, value, member):
 
 JOBS_SCHEMA = {
     "type": "object", "required": ["version"],
+    # next_anchored_id is required once a set exists (ADR 0048, point 4)
+    "allOf": [{"if": {"required": ["anchored"]}, "then": {"required": ["next_anchored_id"]}}],
     "properties": {
         "version": {"const": 1},
         "network": {"type": "object", "required": ["mode"], "properties": {"mode": {"enum": ["local"]}}},
@@ -235,46 +237,53 @@ JOBS_SCHEMA = {
                        "geometry": {"type": "object", "required": ["rotation", "flip_horizontal", "flip_vertical"],
                                     "properties": {"rotation": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
                                                    "flip_horizontal": {"type": "boolean"},
-                                                   "flip_vertical": {"type": "boolean"}}},
-                       # the anchored rules of the image (spec 014, data-model.md); no nail list is stored
-                       "anchored": {"type": "object",
-                                    "required": ["placement", "max_nails", "seed", "min_distance_mm", "nail_diameter_mm"],
-                                    "properties": {
-                                        "placement": {"enum": ["edge", "density", "mesh", "motif"]},
-                                        "max_nails": {"type": "integer", "minimum": 5, "maximum": 100000},
-                                        "seed": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
-                                        "min_distance_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
-                                        "nail_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
-                                        "edge": {"type": "object", "required": ["detector", "low_threshold", "high_threshold"],
-                                                 "properties": {"detector": {"enum": ["canny", "sobel"]},
-                                                                "low_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
-                                                                "high_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
-                                                                "black_white_threshold": {"type": "integer", "minimum": 0,
-                                                                                          "maximum": 255}}},
-                                        "density": {"type": "object", "required": ["method", "percent"],
-                                                    "properties": {"method": {"enum": ["blue_noise", "voronoi_halftoning",
-                                                                                       "poisson_disk_sampling"]},
-                                                                   "percent": {"type": "number", "minimum": 0, "maximum": 100}}},
-                                        # an anchored mesh always follows the contours, so it has no contours member
-                                        "mesh": {"type": "object", "required": ["method", "grid_spacing_mm"],
-                                                 "properties": {"method": {"enum": ["adaptive_grid", "delaunay_triangulation"]},
-                                                                "grid_spacing_mm": {"type": "number", "minimum": 1, "maximum": 100}}},
-                                        # the members of a motif are checked by the placement parser (spec 010)
-                                        "motif": {"type": "object"}},
-                                    "allOf": (_present_for("placement", "edge", "edge")
-                                              + _present_for("placement", "density", "density")
-                                              + _present_for("placement", "mesh", "mesh")
-                                              + _present_for("placement", "motif", "motif"))}}}},
+                                                   "flip_vertical": {"type": "boolean"}}}}}},
+        # the anchored nail sets (ADR 0048): each names its image; the rules are those of spec 014 (data-model.md)
+        "anchored": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
+                     "additionalProperties": {
+                         "type": "object",
+                         "required": ["image", "placement", "max_nails", "seed", "min_distance_mm", "nail_diameter_mm"],
+                         "properties": {
+                             "image": {"type": "integer", "minimum": 0, "maximum": U32},
+                             "placement": {"enum": ["edge", "density", "mesh", "motif"]},
+                             "max_nails": {"type": "integer", "minimum": 5, "maximum": 100000},
+                             "seed": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+                             "min_distance_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+                             "nail_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+                             "edge": {"type": "object", "required": ["detector", "low_threshold", "high_threshold"],
+                                      "properties": {"detector": {"enum": ["canny", "sobel"]},
+                                                     "low_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                                                     "high_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                                                     "black_white_threshold": {"type": "integer", "minimum": 0,
+                                                                               "maximum": 255}}},
+                             "density": {"type": "object", "required": ["method", "percent"],
+                                         "properties": {"method": {"enum": ["blue_noise", "voronoi_halftoning",
+                                                                            "poisson_disk_sampling"]},
+                                                        "percent": {"type": "number", "minimum": 0, "maximum": 100}}},
+                             # an anchored mesh always follows the contours, so it has no contours member
+                             "mesh": {"type": "object", "required": ["method", "grid_spacing_mm"],
+                                      "properties": {"method": {"enum": ["adaptive_grid", "delaunay_triangulation"]},
+                                                     "grid_spacing_mm": {"type": "number", "minimum": 1, "maximum": 100}}},
+                             # the members of a motif are checked by the placement parser (spec 010)
+                             "motif": {"type": "object"}},
+                         "allOf": (_present_for("placement", "edge", "edge")
+                                   + _present_for("placement", "density", "density")
+                                   + _present_for("placement", "mesh", "mesh")
+                                   + _present_for("placement", "motif", "motif"))}},
+        "next_anchored_id": {"type": "integer", "minimum": 1, "maximum": U32 + 1},
         "next_string_id": {"type": "integer", "minimum": 1, "maximum": U32 + 1},
-        # frame, image and spools are required. Layout is optional (a String of a support with no layouts, or with an
-        # anchored image, has none). An id that names no item keeps the String with a warning (ADR 0046)
+        # frame, image and spools are required. A String takes a layout or an anchored set of its image, never both,
+        # and may take neither (a support with no layouts, and no set). An id that names no item keeps the String with a
+        # warning (ADR 0046)
         "strings": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
                     "additionalProperties": {
                         "type": "object", "required": ["name", "frame", "image", "spools", "placement", "compute"],
+                        "allOf": [{"not": {"required": ["layout", "anchored"]}}],
                         "properties": {
                             "name": _name(),
                             "frame": {"type": "integer", "minimum": 0, "maximum": U32},
                             "layout": {"type": "integer", "minimum": 0, "maximum": U32},
+                            "anchored": {"type": "integer", "minimum": 1, "maximum": U32},
                             "image": {"type": "integer", "minimum": 0, "maximum": U32},
                             "spools": {"type": "array", "minItems": 1, "uniqueItems": True,
                                        "items": {"type": "integer", "minimum": 0, "maximum": U32}},
@@ -338,12 +347,13 @@ KIND_SCHEMAS = OrderedDict([
     ("layout", ("layout.schema.json", ("definitions", "layout"))),
     ("nail", ("layout.schema.json", ("definitions", "nails", "properties", "nails", "items"))),
     ("image", ("image.schema.json", ())),
+    ("anchored", ("anchored.schema.json", ())),
     ("spool", ("spools.schema.json", ("properties", "spools", "items"))),
     ("result", ("result.schema.json", ())),
     ("jobs", (None, ())),
 ])
 SCHEMA_FILES = ["manifest.schema.json", "frame.schema.json", "layout.schema.json", "image.schema.json",
-                "spools.schema.json", "result.schema.json"]
+                "anchored.schema.json", "spools.schema.json", "result.schema.json"]
 
 
 class SchemaError(Exception):
@@ -956,9 +966,10 @@ class Model(object):
 
 def _result_string(case, rules):
     """The String snapshot of a result (ADR 0046): id, name, placement, geometry and adjustments of its String, and the
-    anchored rules when the run is anchored (`rules`, the kwargs of _anchored). The min and max cases take the min and
-    max images of compute.json, an anchored run takes image "2" (the one that holds the anchored rules), and the other
-    cases take image "1". anchored-motif leaves the optional geometry and adjustments members out (their defaults)."""
+    rules of its anchored set when the run is anchored (`rules`, the kwargs of _anchored, without the image of the set).
+    The min and max cases take the min and max images of compute.json, an anchored run takes image "2" (the image of
+    its set), and the other cases take image "1". anchored-motif leaves the optional geometry and adjustments members
+    out (their defaults)."""
     if case == "min":
         image = _min_image()
     elif case == "max":
@@ -1247,7 +1258,7 @@ def build_model():
     for case in result_cases:
         three = case.startswith("view-")
         anchored = case in RESULT_ANCHORED
-        # an anchored run has no layout: its String takes the anchored rules of image "2" on the support without layouts
+        # an anchored run has no layout: its String takes the anchored set of image "2" on the support without layouts
         fcase = "outline-heart" if anchored else ("3d-typical" if three else ("typical" if case == "levels" else case))
         lcase = "3d" if three else ("typical" if case == "levels" else case)
         fe = frames_by_case[fcase]
@@ -1351,8 +1362,8 @@ def _od(*pairs):
 # of the path that _jobs moves to the String (STRING_MEMBERS).
 PATH_ORDER = ("mode", "algorithm", "fill_pattern", "hatching", "polygonal_patterns", "least_squares", "metaheuristic",
               "max_length_m", "error_threshold_pct", "start_nail", "line_count", "string_diameter_mm",
-              "contrast", "resolution", "engine", "strategy", "seed", "compare_strategies", "frame", "layout", "image",
-              "spools", "result_name")
+              "contrast", "resolution", "engine", "strategy", "seed", "compare_strategies", "frame", "layout", "anchored",
+              "image", "spools", "result_name")
 # The members that the cases share with the typical one.
 PATH_TYPICAL = dict(mode="photo", max_length_m=500, error_threshold_pct=5, start_nail=None, line_count=3000,
                     string_diameter_mm=0.3, contrast=10, engine="auto", strategy="sequential",
@@ -1408,28 +1419,35 @@ def _geometry(rotation, flip_horizontal, flip_vertical):
 
 
 def _anchored(obj=None, max_nails=300, seed=NAIL_SEED, min_distance=2, nail_diameter=1):
-    """The anchored rules of an image (spec 014, data-model.md, Anchored rules). `obj` is the object named like the
-    placement, as (name, value). The typical density when None."""
+    """The rules of an anchored set (spec 014, data-model.md, Anchored rules), without the image that owns them (the
+    result snapshot holds them without it). `obj` is the object named like the placement, as (name, value). The typical
+    density when None."""
     if obj is None:
         obj = ("density", _od(("method", "blue_noise"), ("percent", 60)))
     return _od(("placement", obj[0]), ("max_nails", max_nails), ("seed", seed), ("min_distance_mm", min_distance),
                ("nail_diameter_mm", nail_diameter), obj)
 
 
+def _anchored_set(image, rules):
+    """The anchored set of compute.json for the rules `rules` (the kwargs of _anchored) of image `image`: its member
+    `image` first, then the rules (ADR 0048)."""
+    return _od(("image", image), *_anchored(**rules).items())
+
+
 def _image_two(rules):
-    """Image "2" holding the anchored rules `rules` (the kwargs of _anchored, an empty dict for the typical density).
-    Density places its nails by the tones of a photograph, so a density image is a photograph. The other rules keep a
-    solid shape in colour, which the core accepts for edge, motif and mesh with contours."""
+    """The adjustments and geometry of image "2", the image of the anchored rules `rules` (the kwargs of _anchored, an
+    empty dict for the typical density). Density places its nails by the tones of a photograph, so a density image is a
+    photograph. The other rules keep a solid shape in colour, which the core accepts for edge, motif and mesh with contours."""
     obj = rules.get("obj")
     density = obj is None or obj[0] == "density"
     second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
                   invert_mode="manual", type="photograph" if density else "solid_shapes", mode="color")
-    return _od(("adjustments", second), ("geometry", _geometry(0, False, False)), ("anchored", _anchored(**rules)))
+    return _od(("adjustments", second), ("geometry", _geometry(0, False, False)))
 
 
 def _images():
-    """Image "1" is a photograph in grey. Image "2" holds the typical anchored rules (density, so a photograph). Both
-    give every adjustment member and the geometry."""
+    """Image "1" is a photograph in grey. Image "2" is a photograph in colour (the typical density, see _image_two).
+    Both give every adjustment member and the geometry."""
     first = _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128, grayscale=True, invert=False,
                  invert_mode="auto", type="photograph", mode="gray")
     return _od(("1", _od(("adjustments", first), ("geometry", _geometry(90, True, True)))),
@@ -1452,7 +1470,7 @@ def _max_image():
 
 # The String members of the path (spec 014, contracts/compute-json.md, section 1.1), and the placement and name that
 # every case gives its String.
-STRING_MEMBERS = ("frame", "layout", "image", "spools")
+STRING_MEMBERS = ("frame", "layout", "anchored", "image", "spools")
 STRING_NAME = "Portrait"
 STRING_PLACEMENT = _od(("zoom", 100), ("pan", _od(("x", 0), ("y", 0))),
                        ("crop", _od(("left", 0.1), ("top", 0.1), ("width", 0.8), ("height", 0.8))))
@@ -1461,39 +1479,59 @@ PLACEMENT_MIN = _od(("zoom", 5), ("pan", _od(("x", -1000), ("y", -1000))),
                     ("crop", _od(("left", -10), ("top", -10), ("width", EPS), ("height", EPS))))
 PLACEMENT_MAX = _od(("zoom", 2000), ("pan", _od(("x", 1000), ("y", 1000))),
                     ("crop", _od(("left", 10), ("top", 10), ("width", 10), ("height", 10))))
-# A String takes fixed nails or anchored nails, never both (contracts/compute-json.md, Nail source). An anchored String
-# takes the support without layouts (id 7, the outline-heart case) and image "2", which holds the anchored rules.
+# A String takes fixed nails or an anchored set, never both (contracts/compute-json.md, Nail source). An anchored String
+# takes the support without layouts (id 7, the outline-heart case), the set "1" of image "2" (ADR 0048).
 ANCHORED_FRAME = 7
 ANCHORED_IMAGE = 2
 
 
-def _jobs(layouts, images, path, name=STRING_NAME, placement=STRING_PLACEMENT, next_id=2, key="1"):
-    """compute.json of a case: the layouts and images, one String under `key` (its members of STRING_MEMBERS, then its
-    compute members, the other members of the path) and next_string_id."""
+def _string(path, name=STRING_NAME, placement=STRING_PLACEMENT):
+    """A String of compute.json: its members of STRING_MEMBERS (support, nail source, image, spools), then its name,
+    placement and compute members (the other members of the path)."""
     string = [(k, path[k]) for k in STRING_MEMBERS if k in path]
     string += [("name", name), ("placement", placement),
                ("compute", _od(*[(k, v) for k, v in path.items() if k not in STRING_MEMBERS]))]
-    return _od(("version", 1), ("network", _od(("mode", "local"))), ("layouts", layouts), ("images", images),
-               ("strings", _od((key, _od(*string)))), ("next_string_id", next_id))
+    return _od(*string)
 
 
-def _typical(case, anchored=None):
+def _jobs(layouts, images, path, name=STRING_NAME, placement=STRING_PLACEMENT, next_id=2, key="1", anchored=None):
+    """compute.json of a case: the layouts, images and anchored sets (`anchored`, or none), one String under `key` and
+    next_string_id. next_anchored_id is the greatest set id plus one, so no id is reused."""
+    doc = _od(("version", 1), ("network", _od(("mode", "local"))), ("layouts", layouts), ("images", images))
+    if anchored is not None:
+        doc["anchored"] = anchored
+        doc["next_anchored_id"] = max(int(k) for k in anchored) + 1
+    doc["strings"] = _od((key, _string(path, name, placement)))
+    doc["next_string_id"] = next_id
+    return doc
+
+
+# The set of the anchored variants that is not "1": the String of the variant takes it, so the matrix holds two set ids
+# (the field of the String has a value between its smallest and its largest).
+VARIANT_SET_KEY = {"anchored-edge-optional": "2"}
+
+
+def _typical(case, anchored=None, set_key="1"):
     """The typical case, and the text cases (the same values, with a text in the two names). `anchored` (the rules of
-    image "2", see ANCHORED_VARIANTS) gives the String anchored nails instead of the fixed nails of layout 1."""
+    the set, see ANCHORED_VARIANTS) gives the String that set instead of the fixed nails of layout 1. Every case holds
+    a set: without `anchored` it is the typical density, which no String takes, so the text cases carry an item too."""
     text = JOBS_TEXT.get(case)
     name = STRING_NAME if text is None else text
     extra = {} if text is None else {"result_name": text}
-    support = dict(frame=1, layout=1, image=1) if anchored is None else dict(frame=ANCHORED_FRAME, image=ANCHORED_IMAGE)
+    support = dict(frame=1, layout=1, image=1)
+    images = _images()
+    rules = {} if anchored is None else anchored
+    if anchored is not None:
+        support = dict(frame=ANCHORED_FRAME, anchored=int(set_key), image=ANCHORED_IMAGE)
+        images["2"] = _image_two(anchored)
     path = _path(**dict(PATH_TYPICAL, fill_pattern="hatching", hatching=_hatching(45, 5),
                         algorithm="least_squares", least_squares=_least_squares(0.1, False),
                         resolution="high_quality", spools=[1, 2], **dict(support, **extra)))
-    images = _images()
-    if anchored is not None:
-        images["2"] = _image_two(anchored)
-    return _jobs(_layouts(), images, path, name=name)
+    sets = _od((set_key, _anchored_set(ANCHORED_IMAGE, rules)))
+    return _jobs(_layouts(), images, path, name=name, anchored=sets)
 
 
-# The anchored rules of image "2" of each variant (spec 014), with the String that takes them: the smallest and largest
+# The rules of the anchored set of each variant (spec 014), with the String that takes them: the smallest and largest
 # values of each object, the optional black and white threshold left out, and the motif.
 ANCHORED_VARIANTS = {
     "anchored-density-min": dict(obj=("density", _od(("method", "voronoi_halftoning"), ("percent", 0)))),
@@ -1537,40 +1575,43 @@ RESULT_ANCHORED = OrderedDict([
 def jobs_doc(case):
     """The jobs file of a case. The typical case, the text cases and the smallest and largest cases (the first and the
     last value of each closed token list, the smallest and the largest numbers) come first; the other cases hold the
-    fill pattern and the algorithm that the three others do not reach, and the anchored rules of image "2" with the
-    String that takes them."""
+    fill pattern and the algorithm that the three others do not reach, and the anchored sets with the Strings that take
+    them."""
     if case == "empty":
         return _od(("version", 1))
     if case in ANCHORED_VARIANTS:
-        return _typical("typical", anchored=ANCHORED_VARIANTS[case])
+        return _typical("typical", anchored=ANCHORED_VARIANTS[case], set_key=VARIANT_SET_KEY.get(case, "1"))
     if case == "typical" or case in JOBS_TEXT:
         return _typical(case)
     if case == "min":
         layouts = _od(("0", _od(("min_distance_mm", EPS), ("nail_diameter_mm", EPS), ("outline", False))))
         images = _od(("0", _min_image()))
-        # the smallest anchored rules (ADR 0033): image "2" holds them, and no String takes it, so the String of image
-        # "0" keeps the fixed nails of layout 0 (a String cannot take both)
-        images["2"] = _image_two(ANCHORED_MIN)
+        # the smallest anchored set (ADR 0033): set "0" of image "0", which no String takes, so the String of image "0"
+        # keeps the fixed nails of layout 0 (a String cannot take both)
+        anchored = _od(("0", _anchored_set(0, ANCHORED_MIN)))
         # the smallest mesh spacing (1 mm) and count (5): the smallest values the object takes (ADR 0033)
         path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
                             error_threshold_pct=0, start_nail=0, line_count=1,
                             string_diameter_mm=EPS, contrast=-100, resolution="standard", engine="cpu",
                             strategy="interleaved", seed=0, compare_strategies=True, frame=0, layout=0, image=0,
                             spools=[0], result_name=u"x"))
-        return _jobs(layouts, images, path, placement=PLACEMENT_MIN, next_id=1, key="0")
+        return _jobs(layouts, images, path, placement=PLACEMENT_MIN, next_id=1, key="0", anchored=anchored)
     if case == "max":
         layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100), ("outline", True))))
-        # the largest anchored rules (ADR 0033): image "1", the photograph, which no String takes here
-        image1 = _images()["1"]
-        image1["anchored"] = _anchored(**ANCHORED_MAX)
-        images = _od(("1", image1), (str(U32), _max_image()))
-        path = _path(**dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
-                            metaheuristic=_metaheuristic("simulated_annealing", 1000000), max_length_m=100000,
-                            error_threshold_pct=100, start_nail=U32, line_count=100000,
-                            string_diameter_mm=100, contrast=100, resolution="low_memory", engine="gpu",
-                            strategy="sequential", seed=2147483647, compare_strategies=True, frame=U32,
-                            layout=U32, image=U32, spools=[0, 1, U32], result_name=longest(256)))
-        return _jobs(layouts, images, path, placement=PLACEMENT_MAX, next_id=U32 + 1)
+        # the largest anchored set (ADR 0033): set U32 of image U32, taken by String "2" on support 7 (no layout), beside
+        # String "1" on the largest fixed nails
+        images = _od(("1", _images()["1"]), (str(U32), _max_image()))
+        anchored = _od((str(U32), _anchored_set(U32, ANCHORED_MAX)))
+        compute = dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
+                       metaheuristic=_metaheuristic("simulated_annealing", 1000000), max_length_m=100000,
+                       error_threshold_pct=100, start_nail=U32, line_count=100000,
+                       string_diameter_mm=100, contrast=100, resolution="low_memory", engine="gpu",
+                       strategy="sequential", seed=2147483647, compare_strategies=True, result_name=longest(256))
+        path = _path(**dict(compute, frame=U32, layout=U32, image=U32, spools=[0, 1, U32]))
+        doc = _jobs(layouts, images, path, placement=PLACEMENT_MAX, next_id=U32 + 1, anchored=anchored)
+        doc["strings"]["2"] = _string(_path(**dict(compute, frame=ANCHORED_FRAME, anchored=U32, image=U32,
+                                                   spools=[0, 1, U32])), name=u"Anchored", placement=PLACEMENT_MAX)
+        return doc
     if case == "triangulation":
         return _jobs(_layouts(), _images(), _path_other(fill_pattern="triangulation", algorithm="greedy"))
     if case == "hatching-min":
@@ -1661,6 +1702,24 @@ def materialize(spec):
     return spec["data"]
 
 
+def anchored_item_name(case):
+    """The name of the anchored set items of a case: the text of the case, and one character for the smallest case."""
+    return u"x" if case == "min" else text_value(case, u"Anchored", 256)
+
+
+def anchored_items(jobs, manifest_case, image_ids):
+    """The item entries of the anchored sets of compute.json (ADR 0048), as (entry name, document) pairs in the order of
+    the sets: images/<image>/anchored/<set>/anchored.json, with the members id, name and image. A set of an image that
+    the archive does not hold gets no entry: readable_matrix keeps the identifier 4294967295 in compute.json only."""
+    out = []
+    for key, rules in (jobs or {}).get("anchored", {}).items():
+        image = rules["image"]
+        if image in image_ids:
+            doc = _od(("id", int(key)), ("name", anchored_item_name(manifest_case)), ("image", image))
+            out.append(("images/%d/anchored/%s/anchored.json" % (image, key), doc))
+    return out
+
+
 def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False):
     """Entries of the project (name -> spec) in the order of the format, manifest included."""
     mf = manifest_fields(manifest_case)
@@ -1705,6 +1764,8 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
         if ie["target"] and not light:
             E[base + "target.png"] = spec_bytes(ie["target"][0], ie["target"][1])
         E[base + "thumb.png"] = spec_bytes(ie["thumb"][0], ie["thumb"][1], "thumbnail")
+    for name, doc in anchored_items(None if empty else jobs, manifest_case, set(ie["id"] for ie in images)):
+        E[name] = spec_json(doc)
     for re_ in results:
         doc = copy.deepcopy(re_["doc"])
         base = "results/%d/" % re_["id"]
@@ -1791,15 +1852,16 @@ VARIANTS = [
     ("anchored-motif", dict(jobs="anchored-motif")),
 ]
 VARIANT_TEXT = {
-    "text-combining": "title, generator, computed name and result name with a combining character",
-    "text-emoji": "title, generator, computed name and result name with an emoji outside the BMP",
-    "text-spaces": "title, generator, computed name and result name with leading and trailing spaces",
-    "text-longest": "title (1024), generator, computed name and result name (256 bytes) at the longest length",
+    "text-combining": "title, generator, computed name, result name and anchored set name with a combining character",
+    "text-emoji": "title, generator, computed name, result name and anchored set name with an emoji outside the BMP",
+    "text-spaces": "title, generator, computed name, result name and anchored set name with leading and trailing spaces",
+    "text-longest": "title (1024), generator, computed name, result name (256 bytes) and anchored set name at the longest "
+                    "length",
     "min": "smallest values of the manifest and of compute.json (the first value of each closed token list, the "
-           "smallest anchored rules of image 2, which no String takes), no extensions member, String 0 with "
+           "smallest anchored set, set 0 of image 0, which no String takes), no extensions member, String 0 with "
            "next_string_id 1",
     "max": "largest values of the manifest and of compute.json (the last value of each closed token list, the largest "
-           "anchored rules of image 1, which no String takes)",
+           "anchored set, set U32 of image U32, taken by String 2 on support 7 beside String 1 on the largest layout)",
     "jobs-empty": "compute.json holds only its version",
     "empty": "no frame, image, spool or result: zero counts, next_id 1, no compute.json",
     "light": "light profile: no source or target image, no settings, no mesh source or construction, no UV "
@@ -1819,7 +1881,8 @@ VARIANT_TEXT = {
     "anchored-density-min": "compute.json: image 2, a photograph, with anchored density, voronoi halftoning at 0 percent",
     "anchored-density-max": "compute.json: image 2, a photograph, with anchored density, poisson disk sampling at 100 percent",
     "anchored-edge-min": "compute.json: image 2 with anchored sobel edges, thresholds at 0 and at most 50 nails",
-    "anchored-edge-optional": "compute.json: image 2 with anchored canny edges and no black and white threshold",
+    "anchored-edge-optional": "compute.json: image 2 with anchored canny edges and no black and white threshold, in set 2, "
+                              "the String's set (the other variants use set 1)",
     "anchored-edge-typical": "compute.json: image 2 with anchored canny edges and the typical thresholds",
     "anchored-mesh-typical": "compute.json: image 2 with an anchored adaptive grid mesh at 10 mm",
     "anchored-mesh-max": "compute.json: image 2 with an anchored delaunay mesh at 100 mm",
@@ -1851,6 +1914,7 @@ def build_all():
 _ENTRY_KINDS = [(re.compile(r"^manifest\.json$"), "manifest"), (re.compile(r"^frames/\d+/frame\.json$"), "frame"),
                 (re.compile(r"^frames/\d+/layouts/\d+/layout\.json$"), "layout"),
                 (re.compile(r"^images/\d+/image\.json$"), "image"),
+                (re.compile(r"^images/\d+/anchored/\d+/anchored\.json$"), "anchored"),
                 (re.compile(r"^results/\d+/result\.json$"), "result"),
                 (re.compile(r"^compute\.json$"), "jobs"), (re.compile(r"^spools\.json$"), "spools"),
                 (re.compile(r"^frames/\d+/layouts/\d+/nails\.json$"), "nails"),
@@ -2065,6 +2129,8 @@ UI_RULES = [
     ("image.source*", "derived", "the imported file, stored as it is (check image-upright)"),
     ("image.target*", "derived", "the upright image the application writes (check image-upright)"),
     ("image.thumbnail*", "derived", "the 256 px thumbnail the application writes (check image-upright)"),
+    ("anchored.id", "derived", "allocated by the editor"),
+    ("anchored.*", "blocked", "anchored nail sets (ADR 0048): the Images page edits one set per image; no scenario types the sets yet"),
     ("spool.id", "derived", "allocated by the editor"),
     ("spool.name", "typed", "spools.name-box"),
     ("spool.color", "unreachable", "the colour button opens a colour picker: the runner types no colour"),
@@ -2137,7 +2203,7 @@ UI_SETTINGS_NOT_TYPED = OrderedDict([
 # What the scenario leaves out until a decision of the owner.
 UI_BLOCKED = OrderedDict([
     ("jobs", "every field of compute.json except layouts.*.outline (typed by the Fixed nails check box): the other layouts "
-             "members, images and their adjustments, strings and their compute members, network.mode: no scenario types "
+             "members, anchored sets, images and their adjustments, strings and their compute members, network.mode: no scenario types "
              "them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)"),
     ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),
     ("compute-path", "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)"),

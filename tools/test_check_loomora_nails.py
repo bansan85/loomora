@@ -1,15 +1,16 @@
 #!/usr/bin/env python
-"""Tests of the nail sources of Strings in tools/check_loomora.py (spec 014, data-model.md, Nail source).
+"""Tests of the nail sources of Strings in tools/check_loomora.py (spec 014, data-model.md, Nail source; ADR 0048).
 
 Usage:
   python tools/test_check_loomora_nails.py
 
-Each test writes a project of tools/loomora_pyfmt.py with a compute.json holding one String (strings.1) and its image
-(images.1). The basic project has one 2D frame with one layout of eight nails, so its String takes fixed nails. The
-bare project has no layout on its frame, so an anchored String takes its nails from the anchored rules of its image.
-A result with nails is the basic result with a `nails` entry in place of its `layout`. The tests check the codes that
-the checker reports (contracts/compute-json.md, sections 1.2 and 2). They need the docs submodule (the JSON schemas):
-they are skipped with a message when it is not checked out.
+Each test writes a project of tools/loomora_pyfmt.py with a compute.json holding one String (strings.1), its image
+(images.1) and, for an anchored String, the anchored set 1 of image 1 (anchored.1 in compute.json, and the item
+images/1/anchored/1/anchored.json in the archive). The basic project has one 2D frame with one layout of eight nails,
+so its String takes fixed nails. The bare project has no layout on its frame, so an anchored String takes its nails
+from its anchored set. A result with nails is the basic result with a `nails` entry in place of its `layout`. The tests
+check the codes that the checker reports (contracts/compute-json.md, sections 1.2 and 2). They need the docs submodule
+(the JSON schemas): they are skipped with a message when it is not checked out.
 
 Standard library only (Python 3.8+).
 """
@@ -48,6 +49,8 @@ UNKNOWN = "jobs.unknown"
 INVALID = "schema.invalid"
 REF_MISSING = "ref.missing"
 RETIRED = "jobs.retired"
+ID_MISMATCH = "id.mismatch"
+DUPLICATE_NAME = "anchored.duplicate_name"
 
 
 def image_adjustments(kind):
@@ -57,28 +60,34 @@ def image_adjustments(kind):
 
 
 def anchored(placement, **members):
-    """The anchored rules of an image (images.<id>.anchored): the placement, its object and the required members."""
-    rules = {"placement": placement, "max_nails": 300, "seed": SEED, "min_distance_mm": 2, "nail_diameter_mm": 1}
+    """The rules of an anchored set (anchored.<set> of compute.json): the image that owns it, the placement, its
+    object and the required members."""
+    rules = {"image": 1, "placement": placement, "max_nails": 300, "seed": SEED, "min_distance_mm": 2,
+             "nail_diameter_mm": 1}
     rules.update(members)
     return rules
 
 
-def image_entry(kind, rules):
-    """images.1 of compute.json, with its anchored rules when `rules` is not None."""
-    entry = {"adjustments": image_adjustments(kind), "geometry": GEOMETRY}
-    if rules is not None:
-        entry["anchored"] = rules
-    return entry
+def image_entry(kind):
+    """images.1 of compute.json: its adjustments and geometry, with no anchored member."""
+    return {"adjustments": image_adjustments(kind), "geometry": GEOMETRY}
 
 
 def compute_json(rules=None, layout=1, kind="photograph", **members):
     """compute.json with String 1 (frame 1, image 1) and images.1 of the image kind `kind`. The String has `layout`
-    when it is not None. `members` replace the members of the String."""
+    when it is not None. When `rules` is not None, anchored set 1 holds them and the String names that set.
+    `members` replace the members of the String."""
     string = {"name": "Portrait", "frame": 1, "image": 1, "placement": PLACEMENT, "spools": [1], "compute": COMPUTE}
     if layout is not None:
         string["layout"] = layout
+    if rules is not None:
+        string["anchored"] = 1
     string.update(members)
-    return {"version": 1, "strings": {"1": string}, "next_string_id": 2, "images": {"1": image_entry(kind, rules)}}
+    doc = {"version": 1, "strings": {"1": string}, "next_string_id": 2, "images": {"1": image_entry(kind)}}
+    if rules is not None:
+        doc["anchored"] = {"1": rules}
+        doc["next_anchored_id"] = 2
+    return doc
 
 
 def without(doc, member):
@@ -92,6 +101,17 @@ def bare_project():
         if name.startswith(("frames/1/layouts/", "results/")):
             project.remove(name)
     return project
+
+
+def with_set(project, sid=1, image=1, name="Edge"):
+    """`project` with the item of anchored set `sid` of `image`: images/<image>/anchored/<sid>/anchored.json."""
+    project.set("images/%d/anchored/%d/anchored.json" % (image, sid), {"id": sid, "name": name, "image": image})
+    return project
+
+
+def set_project():
+    """The bare project with the item of anchored set 1 of image 1."""
+    return with_set(bare_project())
 
 
 def result_project(layout, nails, entry=True):
@@ -119,7 +139,7 @@ def check_project(compute=None, project=None):
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
 class FixedNailsStringTest(unittest.TestCase):
-    """A String whose frame has a layout and whose image has no anchored rules takes fixed nails (data-model.md)."""
+    """A String whose frame has a layout and that names no anchored set takes fixed nails (data-model.md)."""
 
     def test_fixed_string_on_photograph_is_accepted(self):
         rep = check_project(compute_json())
@@ -147,15 +167,15 @@ class FixedNailsStringTest(unittest.TestCase):
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
 class AnchoredStringTest(unittest.TestCase):
-    """A String on a frame without layouts, whose image holds anchored rules, takes anchored nails."""
+    """A String on a frame without layouts that names an anchored set of its image takes anchored nails."""
 
     def test_edge_on_photograph_is_accepted(self):
-        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), bare_project())
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), set_project())
         self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.warnings, [])
 
     def test_density_on_photograph_is_accepted(self):
-        rep = check_project(compute_json(anchored("density", density=DENSITY), layout=None), bare_project())
+        rep = check_project(compute_json(anchored("density", density=DENSITY), layout=None), set_project())
         self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.warnings, [])
 
@@ -168,17 +188,21 @@ class AnchoredStringTest(unittest.TestCase):
         }
         for placement, rule in rules.items():
             with self.subTest(placement=placement):
-                rep = check_project(compute_json(rule, layout=None, kind="solid_shapes"), bare_project())
+                rep = check_project(compute_json(rule, layout=None, kind="solid_shapes"), set_project())
                 self.assertEqual(rep.codes("error"), [])
                 self.assertEqual(rep.warnings, [])
 
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
 class NailSourceTest(unittest.TestCase):
-    """The nail source table of data-model.md: fixed nails and anchored rules exclude each other."""
+    """The nail source table of data-model.md: fixed nails and an anchored set exclude each other."""
 
-    def test_layout_and_anchored_rules_conflict(self):
+    def test_layout_and_anchored_set_conflict(self):
         rep = check_project(compute_json(anchored("edge", edge=EDGE)))
+        self.assertEqual(rep.codes("error"), [CONFLICT])
+
+    def test_anchored_set_on_a_frame_with_layouts_conflicts(self):
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), with_set(pf.basic_project()))
         self.assertEqual(rep.codes("error"), [CONFLICT])
 
     def test_string_without_its_layout_on_a_frame_with_layouts_is_kept_with_a_warning(self):
@@ -191,7 +215,7 @@ class NailSourceTest(unittest.TestCase):
         self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.codes("warning"), [INCOMPLETE])
 
-    def test_string_on_a_frame_without_layouts_or_rules_is_kept_with_a_warning(self):
+    def test_string_on_a_frame_without_layouts_or_sets_is_kept_with_a_warning(self):
         rep = check_project(compute_json(layout=None), bare_project())
         self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.codes("warning"), [INCOMPLETE])
@@ -202,11 +226,80 @@ class NailSourceTest(unittest.TestCase):
 
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
+class StringAnchoredSetTest(unittest.TestCase):
+    """A String names an anchored set of its own image (ADR 0048 point 6): the set must exist and belong to it."""
+
+    def test_string_naming_a_missing_set_is_kept_with_a_warning(self):
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), bare_project())
+        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.codes("warning"), [INCOMPLETE])
+
+    def test_string_naming_a_set_of_another_image_is_refused(self):
+        project = bare_project()
+        pf.add_image(project, 2)
+        with_set(project, sid=1, image=2, name="Other")
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), project)
+        self.assertEqual(rep.codes("error"), [VALUE])
+
+    def test_start_nail_of_a_string_with_an_anchored_set_is_refused(self):
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None,
+                                         compute=dict(COMPUTE, start_nail=3)), set_project())
+        self.assertEqual(rep.codes("error"), [VALUE])
+
+
+@unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
+class AnchoredSetItemTest(unittest.TestCase):
+    """The item file of an anchored set (images/<image>/anchored/<set>/anchored.json, ADR 0048 point 2)."""
+
+    def test_set_item_of_its_image_is_accepted(self):
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), set_project())
+        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.warnings, [])
+
+    def test_set_item_stored_under_another_image_is_refused(self):
+        project = bare_project()
+        project.set("images/2/anchored/1/anchored.json", {"id": 1, "name": "Edge", "image": 1})
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), project)
+        self.assertEqual(rep.codes("error"), [ID_MISMATCH])
+
+    def test_set_item_with_the_id_of_another_path_is_refused(self):
+        project = bare_project()
+        project.set("images/1/anchored/1/anchored.json", {"id": 2, "name": "Edge", "image": 1})
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), project)
+        self.assertIn(ID_MISMATCH, rep.codes("error"))
+
+    def test_two_sets_of_one_image_with_one_name_are_refused(self):
+        project = with_set(with_set(bare_project(), sid=2, image=1), sid=1, image=1)
+        doc = compute_json(anchored("edge", edge=EDGE), layout=None)
+        doc["anchored"]["2"] = anchored("edge", edge=EDGE)
+        doc["next_anchored_id"] = 3
+        rep = check_project(doc, project)
+        self.assertEqual(rep.codes("error"), [DUPLICATE_NAME])
+
+    def test_two_sets_of_two_images_with_one_name_are_accepted(self):
+        project = bare_project()
+        pf.add_image(project, 2)
+        with_set(project, sid=1, image=1)
+        with_set(project, sid=2, image=2)
+        doc = compute_json(anchored("edge", edge=EDGE), layout=None)
+        doc["anchored"]["2"] = dict(anchored("edge", edge=EDGE), image=2)
+        doc["next_anchored_id"] = 3
+        rep = check_project(doc, project)
+        self.assertEqual(rep.codes("error"), [])
+
+    def test_anchored_without_next_anchored_id_is_refused(self):
+        doc = compute_json(anchored("edge", edge=EDGE), layout=None)
+        del doc["next_anchored_id"]
+        rep = check_project(doc, set_project())
+        self.assertEqual(rep.codes("error"), [MISSING])
+
+
+@unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
 class AnchoredRulesTest(unittest.TestCase):
-    """The anchored rules of an image (data-model.md, Anchored rules): placements by image type, and ranges."""
+    """The rules of an anchored set (data-model.md, Anchored rules): placements by image type, and ranges."""
 
     def check(self, rules, kind="photograph", **members):
-        return check_project(compute_json(rules, layout=None, kind=kind, **members), bare_project())
+        return check_project(compute_json(rules, layout=None, kind=kind, **members), set_project())
 
     def test_mesh_on_photograph_is_refused(self):
         rep = self.check(anchored("mesh", mesh=MESH))
@@ -226,6 +319,10 @@ class AnchoredRulesTest(unittest.TestCase):
         # Anchored rules never store a nail list: the object is closed.
         rep = self.check(anchored("edge", edge=EDGE, nails=[]))
         self.assertEqual(rep.codes("error"), [UNKNOWN])
+
+    def test_image_missing_is_refused(self):
+        rep = self.check(without(anchored("edge", edge=EDGE), "image"))
+        self.assertEqual(rep.codes("error"), [MISSING])
 
     def test_max_nails_missing_is_refused(self):
         rep = self.check(without(anchored("edge", edge=EDGE), "max_nails"))
@@ -261,7 +358,7 @@ class AnchoredRulesTest(unittest.TestCase):
         rep = self.check(anchored("edge", edge=EDGE, seed=SEED[:-1]))
         self.assertEqual(rep.codes("error"), [VALUE])
 
-    def test_start_nail_with_anchored_rules_is_refused(self):
+    def test_start_nail_with_an_anchored_set_is_refused(self):
         rep = self.check(anchored("edge", edge=EDGE), compute=dict(COMPUTE, start_nail=3))
         self.assertEqual(rep.codes("error"), [VALUE])
 
