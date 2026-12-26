@@ -11,6 +11,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -107,6 +108,10 @@ public sealed partial class SupportsPage
 
     // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
     private readonly LatestRunner _fixedRun;
+
+    // A change starts its run once the value has stayed still for FixedSettleMs. A held key or spin button then runs once, at its end.
+    private const int FixedSettleMs = 150;
+    private DispatcherQueueTimer? _fixedSettle;
 
     // The blocks of the fields of a set (Layout, Size and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
@@ -458,7 +463,7 @@ public sealed partial class SupportsPage
         FollowShapeName();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
-        RequestFixedRun();
+        SettleFixedRun();
     }
 
     private void ShowFixedRefusal(string? text) => FixedRefusalText.Text = text ?? string.Empty;
@@ -605,6 +610,20 @@ public sealed partial class SupportsPage
 
     // Starts a run of the set shown with its values now, or makes the waiting run start again with the newest values (LatestRunner).
     private void RequestFixedRun() => _ = _fixedRun.RequestAsync();
+
+    // Starts the run once the value has stayed still for FixedSettleMs. Each change restarts the wait.
+    private void SettleFixedRun()
+    {
+        if (_fixedSettle == null)
+        {
+            _fixedSettle = DispatcherQueue.CreateTimer();
+            _fixedSettle.Interval = TimeSpan.FromMilliseconds(FixedSettleMs);
+            _fixedSettle.IsRepeating = false;
+            _fixedSettle.Tick += (sender, e) => RequestFixedRun();
+        }
+        _fixedSettle.Stop();
+        _fixedSettle.Start();
+    }
 
     // One run of the set shown, with the values it has when it starts. A run that a newer change made stale is dropped, a refused
     // run shows its reason, and a successful run stores its nails (StoreRunAsync). LatestRunner calls it again for a newer request.

@@ -219,6 +219,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private void SupportsPage_Unloaded(object sender, RoutedEventArgs e)
     {
         ShellWindow.ThemeChanged -= ShellWindow_ThemeChanged;
+        _fixedSettle?.Stop();
         _lifetime.Cancel();
     }
 
