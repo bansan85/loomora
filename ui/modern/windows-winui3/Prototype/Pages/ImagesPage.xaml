@@ -274,7 +274,7 @@
 
                         <!-- Anchored nails: the fill of the anchored rules and its options. Nothing is placed on this tab: a String places them. -->
                         <StackPanel x:Name="AnchoredPanel" Spacing="16" Visibility="Collapsed">
-                            <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support. Choose one of the two."
+                            <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support."
                                        Style="{StaticResource Lead}" />
                             <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this width. -->
                             <StackPanel Orientation="Horizontal" Spacing="16">
