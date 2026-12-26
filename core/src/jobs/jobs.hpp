@@ -41,7 +41,7 @@ struct ItemIds {
 
 // Checks the UTF-8 JSON text `json` against the schema and returns it normalised: compact, members
 // in their input order, unknown members kept, except the members of the closed objects (the
-// placement and the geometry of a String, the anchored rules of an image, and the parameter objects
+// placement and the geometry of a String, an anchored set, and the parameter objects
 // of a fill). The members an entry saved before ADR 0028 lacks get the defaults of the page, added
 // at the end of their object, so the text returned is complete. The image geometry gets its
 // defaults (rotation 0, flips false), and its rotation is normalised to [0, 360). The entries of
@@ -52,10 +52,11 @@ struct ItemIds {
 // warning each. Nothing else is clamped or repaired. Anything else wrong (syntax, a number that is
 // not finite, a type, a range, a token outside its closed list, a missing member of a present
 // object, a reference of a String to an item of another kind, a duplicate name (code
-// "string.duplicate_name"), a frame with fixed nails and an image with anchored rules (code
-// "string.nail_source_conflict"), a fill the image type does not allow (code
-// "jobs.fill_not_allowed"), a nails member of an anchored fill (code "jobs.nails_not_allowed"), or
-// a start nail on an anchored String) throws FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue
+// "string.duplicate_name"), a layout and an anchored set in one String, or a fixed frame with an
+// anchored set (code "string.nail_source_conflict"), a fill the image type does not allow (code
+// "jobs.fill_not_allowed"), a nails member of an anchored fill (code "jobs.nails_not_allowed"), an
+// anchored set whose image is not in the project, an anchored member of an image, or a start nail
+// on an anchored String) throws FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue
 // (code "jobs.*" or "string.*", entry kEntryName) has a message that starts with the field name,
 // such as "strings.1.compute.resolution". A number that is not finite is refused by the JSON reader
 // before any field is read: its message names no field.

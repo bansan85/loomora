@@ -9,6 +9,7 @@
 // 0033 (the anchored rules of an image, the threshold rule for both detectors, the minimum distance). Then the
 // cases of spec 014 (Strings in compute.json, image geometry, the anchored rules and the nail sources), then the
 // cases of spec 010 (the pairing member of the compute, and a layout motif seen by a vector request, T009).
+// Then the cases of ADR 0048 (the anchored sets of an image, and the set a String names).
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -1977,4 +1978,177 @@ TEST_CASE("fill: a String on a missing image is kept incomplete and its rules ar
     CHECK(v.errors == 0);
     CHECK(v.warnings == 1);
     CHECK(v.mentions("jobs.string_incomplete"));
+}
+
+// ---- ADR 0048: the anchored sets, their image and the set a String names -----------------
+
+namespace {
+
+// One anchored set of the image `image` (ADR 0048, point 3): the Edge rules, with the member image
+// first.
+std::string set_text(const std::string &image) {
+    return "{\"image\":" + image +
+           ",\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+           "\"min_distance_mm\":5,\"nail_diameter_mm\":2" +
+           std::string(kEdge) + "}";
+}
+
+// compute.json with the image record of `d` (a photograph), the anchored sets `sets` (the members
+// between the braces, empty: none), next_anchored_id `next` (empty: none) and the Strings `strings`
+// (the members between the braces, empty: none). next_string_id is 2 then.
+std::string sets_doc(const StrDoc &d, const std::string &sets, const std::string &next,
+                     const std::string &strings) {
+    std::string out = "{\"version\":1,\"images\":{" + d.plain_images() + "}";
+    if (!sets.empty())
+        out += ",\"anchored\":{" + sets + "}";
+    if (!next.empty())
+        out += ",\"next_anchored_id\":" + next;
+    if (!strings.empty())
+        out += ",\"next_string_id\":2,\"strings\":{" + strings + "}";
+    return out + "}";
+}
+
+} // namespace
+
+TEST_CASE("anchored sets: a set with a known image is accepted and kept as written", "[anchored]") {
+    StrDoc d;
+    const std::string rules = set_text(d.image());
+    const Validated v = validate(d.e, sets_doc(d, "\"1\":" + rules, "2", ""));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    CHECK(v.json.find("\"anchored\":{\"1\":" + rules + "}") != std::string::npos);
+}
+
+TEST_CASE("anchored sets: the image of a set is an image of the project", "[anchored]") {
+    StrDoc d;
+    const std::string rules = set_text(d.image());
+    d.refuse_at(
+        sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image(), "\"image\":4000"), "2", ""),
+        "anchored.1.image");
+    d.refuse_at(sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image() + ",", ""), "2", ""),
+                "anchored.1.image");
+    d.refuse_at(
+        sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image(), "\"image\":0"), "2", ""),
+        "anchored.1.image");
+    d.refuse_at(
+        sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image(), "\"image\":\"1\""), "2", ""),
+        "anchored.1.image");
+}
+
+TEST_CASE("anchored sets: an id key is a canonical decimal id", "[anchored]") {
+    StrDoc d;
+    const std::string rules = set_text(d.image());
+    d.accept(sets_doc(d, "\"4294967295\":" + rules, "4294967296", ""));
+    const char *const bad[] = {"007", "01", "-1",          "+7",        "7a",
+                               " 7",  "",   "12345678901", "4294967296"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("key " << bad[i]);
+        d.refuse_at(sets_doc(d, "\"" + std::string(bad[i]) + "\":" + rules, "2", ""),
+                    std::string("anchored.") + bad[i]);
+    }
+}
+
+TEST_CASE("anchored sets: next_anchored_id is required and greater than every set id",
+          "[anchored]") {
+    StrDoc d;
+    const std::string one = "\"1\":" + set_text(d.image());
+    const std::string two = one + ",\"5\":" + set_text(d.image());
+    d.accept(sets_doc(d, one, "2", ""));
+    d.accept(sets_doc(d, two, "6", ""));
+    d.refuse_at(sets_doc(d, one, "1", ""), "next_anchored_id");
+    d.refuse_at(sets_doc(d, two, "5", ""), "next_anchored_id");
+    d.refuse_at(sets_doc(d, one, "", ""), "next_anchored_id");
+    const char *const bad[] = {"0", "-1", "1.5", "\"2\"", "null", "18446744073709551616"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("next_anchored_id " << bad[i]);
+        d.refuse_at(sets_doc(d, one, bad[i], ""), "next_anchored_id");
+    }
+}
+
+TEST_CASE("anchored sets: a set keeps the rules of an image, checked as before", "[anchored]") {
+    StrDoc d;
+    const std::string edge = set_text(d.image());
+    const std::string mesh =
+        replaced(replaced(edge, "\"placement\":\"edge\"", "\"placement\":\"mesh\""), kEdge, kMesh);
+    d.refuse_at(sets_doc(d, "\"1\":" + replaced(edge, "\"min_distance_mm\":5,", ""), "2", ""),
+                "anchored.1.min_distance_mm");
+    d.refuse_at(
+        sets_doc(d,
+                 "\"1\":" + replaced(edge, "\"max_nails\":200,", "\"max_nails\":200,\"nails\":[],"),
+                 "2", ""),
+        "anchored.1.nails");
+    d.refuse_at(sets_doc(d,
+                         "\"1\":" + replaced(edge, "\"max_nails\":200,",
+                                             "\"max_nails\":200,\"hint\":false,"),
+                         "2", ""),
+                "anchored.1.hint");
+    // A mesh is not an anchored fill of a photograph (ADR 0044).
+    d.refuse_with_code(sets_doc(d, "\"1\":" + mesh, "2", ""), "jobs.fill_not_allowed");
+}
+
+TEST_CASE("anchored sets: an image record holds no anchored rules", "[anchored]") {
+    StrDoc d;
+    d.refuse_at("{\"version\":1,\"images\":{" + d.anchored_images() + "}}",
+                "images." + d.image() + ".anchored");
+    d.accept("{\"version\":1,\"images\":{" + d.plain_images() + "}}");
+}
+
+TEST_CASE("anchored sets: a String names an anchored set of its own image", "[anchored]") {
+    StrDoc d;
+    const std::string rules = "\"1\":" + set_text(d.image());
+    const std::string str = replaced(d.anchored(), "\"image\":", "\"anchored\":1,\"image\":");
+    const Validated v = validate(d.e, sets_doc(d, rules, "2", "\"1\":" + str));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    // An anchored String takes no start nail, as before.
+    d.refuse_at(
+        sets_doc(d, rules, "2", "\"1\":" + replaced(str, "\"start_nail\":null", "\"start_nail\":3")),
+        "strings.1.compute.start_nail");
+}
+
+TEST_CASE("anchored sets: a String names a set of another image and is refused", "[anchored]") {
+    StrDoc d;
+    // The set belongs to another image of the project, not to the image of the String.
+    const std::string rules = "\"1\":" + set_text(std::to_string(d.ids.image[0]));
+    const std::string str = replaced(d.anchored(), "\"image\":", "\"anchored\":1,\"image\":");
+    d.refuse_at(sets_doc(d, rules, "2", "\"1\":" + str), "strings.1.anchored");
+}
+
+TEST_CASE("anchored sets: a String naming an unknown set is kept with a warning", "[anchored]") {
+    StrDoc d;
+    const std::string str = replaced(d.anchored(), "\"image\":", "\"anchored\":4000,\"image\":");
+    const Validated v = validate(d.e, sets_doc(d, "", "", "\"1\":" + str));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.string_incomplete"));
+    CHECK(v.mentions("strings.1.anchored: no anchored set 4000"));
+}
+
+TEST_CASE("anchored sets: a String that names no set is kept with a warning", "[anchored]") {
+    StrDoc d;
+    // The image has a set, but the String names none: it has no nail source.
+    const Validated v =
+        validate(d.e, sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored()));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.string_incomplete"));
+    CHECK(v.mentions("strings.1.anchored: no nail source"));
+}
+
+TEST_CASE("anchored sets: a String has one nail source, a layout or an anchored set",
+          "[anchored]") {
+    StrDoc d;
+    const std::string rules = "\"1\":" + set_text(d.image());
+    const std::string ref = "\"anchored\":1,\"image\":";
+    // A String that names a layout and an anchored set.
+    d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(d.fixed(), "\"image\":", ref)),
+                       "string.nail_source_conflict");
+    // A fixed support, the frame of the layout, takes no anchored set.
+    const std::string bare_fixed = d.make("\"Portrait\"", d.frame(), std::string(), d.image());
+    d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(bare_fixed, "\"image\":", ref)),
+                       "string.nail_source_conflict");
 }
