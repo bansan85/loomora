@@ -109,8 +109,8 @@ public sealed partial class SupportsPage
     // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
     private readonly LatestRunner _fixedRun;
 
-    // The stage of the set shown (outline, no-nail zone and nails) is drawn at most once per StageIntervalMs while the value changes,
-    // and once after its last change. The runs and their stores are not delayed.
+    // The stage of the set shown (outline, no-nail zone and nails) is drawn at most once per StageIntervalMs while the value or the
+    // session changes, and once after its last change. The runs and their stores are not delayed.
     private const int StageIntervalMs = 100;
     private DispatcherQueueTimer? _stageLater;
     private bool _stageWaiting;
@@ -215,7 +215,8 @@ public sealed partial class SupportsPage
     }
 
     // Reads the sets again after a change of the session. The fields are filled again only when the set shown changed: a store of
-    // the page raises this change too, and the values the person typed meanwhile must stay.
+    // the page raises this change too, and the values the person typed meanwhile must stay. The stage is requested, not drawn, so a
+    // store and a value change share one wait (ShowStageLater).
     private void RefreshFixedNails()
     {
         int? previous = _setId;
@@ -223,7 +224,7 @@ public sealed partial class SupportsPage
         if (previous != _setId)
             FillFixedFields();
         ApplyFixedState();
-        _ = ShowFixedStageAsync();
+        ShowStageLater();
     }
 
     // Shows the first set of the support, or no set when it has none: the dropdown is then empty and + starts a set.
@@ -710,7 +711,6 @@ public sealed partial class SupportsPage
         }
         ReadFixedSets();
         ApplyFixedState();
-        ShowStageLater();
     }
 
     // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one. Internal for SupportsPageSelfTest.
