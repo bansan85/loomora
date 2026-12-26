@@ -24,6 +24,19 @@ namespace placement {
 // n is 0 or the polygon has no length.
 std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::uint32_t n);
 
+// The n nails of one open chain, from its first vertex to its last one (the chain has no closing segment). Nail k
+// sits at arc length (k + 0.5) L / n from the first vertex, where L is the length of the chain (open_arc_length),
+// so each end has half a step of margin and no nail lies on the chord between the ends. The positions are rounded
+// as in place_on_contour, and the result is empty when n is 0 or the chain has no length.
+std::vector<PointUm> place_on_open_arc(const std::vector<Point> &chain, std::uint32_t n);
+
+// The n nails of one open chain of the outline fill (FR-007a). The count is capped at
+// floor(L / min_um), where L is the open length of the chain rounded to the micrometre, as
+// place_outline rounds its closed lengths. The nails are those of place_on_open_arc. The caller
+// drops the nails outside the layout. min_um is at least 1.
+std::vector<PointUm> place_on_open_chain(const std::vector<Point> &chain, std::uint32_t n,
+                                         std::int64_t min_um);
+
 // Shares n nails between contours of the given lengths in micrometres (research R5): contour i gets
 // floor(n L_i / T) nails, where T is the sum of the lengths, and the leftover nails go to the largest
 // remainders, ties to the smaller index. A contour of zero length gets no nail. The sum of the result is n
@@ -51,9 +64,9 @@ void selected_contours(const Params &params, const Geometry &geometry,
 // (allocate_by_length), and each stretch takes its share at the half steps of place_on_contour,
 // strictly inside it. A contour without a corner is spaced as place_on_contour does. A corner
 // refused by the minimum distance is dropped. Each nail is kept only when the minimum distance
-// holds against every nail accepted before it. The nails of a contour are generated in position
-// order along it. Reason: no_nailing_area when no selected contour has a length, min_distance when
-// fewer nails than requested were placed, none otherwise.
+// holds against every nail accepted before it and against the support edge. The nails of a contour
+// are generated in position order along it. Reason: no_nailing_area when no selected contour has a
+// length, min_distance when fewer nails than requested were placed, none otherwise.
 Reason place_outline(Context &ctx);
 
 // The sampling step of the edge weight, in micrometres (research R6): min(d_min, nail diameter) / 10 in whole

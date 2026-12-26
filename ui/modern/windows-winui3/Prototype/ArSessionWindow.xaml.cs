@@ -11,6 +11,8 @@ public sealed partial class ArSessionWindow : Window
     public ArSessionWindow()
     {
         InitializeComponent();
+        // Applies the wheel turns that the touchpad driver posts to this window.
+        PostedWheelRouter.Attach(this);
         Title = "Loomora: AR placement";
         ReasonText.Text = "Not available in this version. " + Unavailable.Find("positioning.ar")!.Reason;
         RootGrid.RequestedTheme = ShellWindow.Current?.Theme ?? ElementTheme.Default;

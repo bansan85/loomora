@@ -136,6 +136,10 @@ const char *const kStrategies[] = {"sequential", "interleaved", nullptr};
 const char *const kDetectors[] = {"canny", "sobel", nullptr};
 const char *const kDensityMethods[] = {"blue_noise", "voronoi_halftoning", "poisson_disk_sampling", nullptr};
 const char *const kMeshMethods[] = {"adaptive_grid", "delaunay_triangulation", nullptr};
+// The interior placement of a layout (spec 011, data-model.md, nailing area table): absent is grid.
+const char *const kLayoutMethods[] = {"delaunay", "grid", nullptr};
+// The fill of a layout (spec 011, data-model.md, nailing area table): absent is outline.
+const char *const kLayoutFills[] = {"interior", "outline", nullptr};
 const char *const kPolygonShapes[] = {"squares", "diamonds", "honeycomb", nullptr};
 const char *const kVariants[] = {"genetic_algorithm", "simulated_annealing", nullptr};
 
@@ -548,6 +552,19 @@ void check_layouts(const Value &layouts) {
         object_at(it->value, path);
         number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000, true);
         number_in(required(it->value, "nail_diameter_mm", path), join(path, "nail_diameter_mm"), 0, 100, true);
+        // The interior fill combined with the outline of the nailing area (spec 011): absent is
+        // false.
+        if (const Value *outline = find(it->value, "outline"))
+            boolean_at(*outline, join(path, "outline"));
+        // The interior placement, apart from the outline: absent is grid.
+        if (const Value *method = find(it->value, "method"))
+            token_in(*method, join(path, "method"), kLayoutMethods);
+        // The fill of the set: absent is outline.
+        if (const Value *fill = find(it->value, "fill"))
+            token_in(*fill, join(path, "fill"), kLayoutFills);
+        // The grid spacing of the set, in mm: absent means that none is stored.
+        if (const Value *spacing = find(it->value, "grid_spacing_mm"))
+            number_in(*spacing, join(path, "grid_spacing_mm"), 0, 100, true);
         // The nailing area and the number of nails the layout allows (optional; the same shape
         // parameters as a frame).
         if (const Value *max_nails = find(it->value, "max_nails"))

@@ -803,7 +803,7 @@ void ReaderPass::check_entries() {
         const model::ManifestEntry *me = li == listed.end() ? nullptr : li->second;
         if (classify_entry(e.name).role == kRoleUnknown)
             report.add(kWarning, "warn.unknown_entry", e.name,
-                       "the entry " + e.name + " is not defined by this version of the format; it is kept");
+                       "the entry " + e.name + " is not defined by this version of the format. It is kept");
         if (me == nullptr) {
             error("entry.unlisted", e.name, "the entry is in the archive but not in the manifest");
             complete = false;

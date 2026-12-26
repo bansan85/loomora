@@ -50,7 +50,9 @@
 
 namespace placement = loomora::placement;
 using placement::Geometry;
+using placement::Outline;
 using placement::Params;
+using placement::PixelPoint;
 using placement::PlacedNail;
 using placement::Point;
 using placement::Raster;
@@ -64,6 +66,10 @@ const double kPi = 3.14159265358979323846;
 // The frame is a square of 24 mm centred on the origin; the layout outline is the frame.
 const double kFrameMm = 24.0;
 const double kLayoutMm = 12.0;
+// A support wider than the image: the image border lies inside the support, so the nails on it keep
+// their
+// distance from the support edge.
+const double kWideLayoutMm = 20.0;
 // Raster sides: 0.25 mm per pixel for the Solid shapes, 0.125 mm for the Photographs (SC-003 needs 0.48 mm).
 const std::uint32_t kSolidSide = 96;
 const std::uint32_t kPhotoSide = 192;
@@ -325,6 +331,41 @@ double distance_to_outline(double x, double y, const std::vector<Point> &polygon
         best = std::min(best, std::sqrt(px * px + py * py));
     }
     return best;
+}
+
+// True when an outline of the list starts or ends at the pixel corner (x, y).
+bool chain_ends_at(const std::vector<Outline> &outlines, std::int32_t x, std::int32_t y) {
+    for (std::size_t i = 0; i < outlines.size(); ++i) {
+        const std::vector<PixelPoint> &points = outlines[i].points;
+        if (points.empty())
+            continue;
+        const PixelPoint &front = points.front();
+        const PixelPoint &back = points.back();
+        if ((front.x == x && front.y == y) || (back.x == x && back.y == y))
+            return true;
+    }
+    return false;
+}
+
+// True when an open chain of the list starts or ends at the pixel corner (x, y).
+bool open_chain_ends_at(const std::vector<Outline> &outlines, std::int32_t x, std::int32_t y) {
+    for (std::size_t i = 0; i < outlines.size(); ++i) {
+        const std::vector<PixelPoint> &points = outlines[i].points;
+        if (outlines[i].closed || points.empty())
+            continue;
+        const PixelPoint &front = points.front();
+        const PixelPoint &back = points.back();
+        if ((front.x == x && front.y == y) || (back.x == x && back.y == y))
+            return true;
+    }
+    return false;
+}
+
+// True when a nail lies exactly on a side of the frame (kFrameMm square, in micrometres).
+bool on_frame_border(const PlacedNail &nail) {
+    const std::int64_t half_um = static_cast<std::int64_t>(kFrameMm / 2.0 * 1000.0);
+    return nail.x_um == -half_um || nail.x_um == half_um || nail.y_um == -half_um ||
+           nail.y_um == half_um;
 }
 
 SingularPoint candidate(std::int64_t x_um, std::int64_t y_um, std::int64_t strength) {
@@ -798,19 +839,86 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
     }
 }
 
-TEST_CASE("singular: a disc cut by the image border is filled along the border too (FR-007a, FR-002b)",
+TEST_CASE("singular: a disc cut by the image border is an open arc (FR-002b)",
           "[placement][singular]") {
-    // The disc is centred on the top edge: its outline is an open chain ending on the border. The fill closes it along
-    // the border, so the 40 nails spread over the loop include nails on the top edge.
+    // Centred on the top edge, the disc gives an open chain with both ends on the border.
+    // The border is not part of the shape: the arc stays open and no nail lies on the top edge of
+    // the image.
     const Shape shape = disc(0.0, kFrameMm / 2.0, 8.0);
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
-    const Result result = run(singular_params(40, placement::kSolidShapes, 0.5), geometry_of(raster, kLayoutMm));
+    const std::vector<Outline> outlines = placement::trace_solid_outlines(raster);
+    const std::vector<Outline> fills =
+        placement::closed_fill_outlines(outlines, kSolidSide, kSolidSide);
+    REQUIRE_FALSE(fills.empty());
+    for (std::size_t i = 0; i < fills.size(); ++i) {
+        INFO("fill " << i);
+        CHECK_FALSE(fills[i].closed);
+    }
+    const Result result =
+        run(singular_params(40, placement::kSolidShapes, 0.5), geometry_of(raster, kWideLayoutMm));
     REQUIRE(result.nails.size() == 40u);
-    const double half_pixel = kFrameMm / kSolidSide / 2.0;
-    bool on_top_edge = false;
-    for (std::size_t i = 0; i < result.nails.size(); ++i)
-        on_top_edge = on_top_edge || std::fabs(to_mm(result.nails[i].y_um) - kFrameMm / 2.0) <= half_pixel;
-    CHECK(on_top_edge);
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK_FALSE(on_frame_border(result.nails[i]));
+    }
+    CHECK(every_nail_near_outline(result, shape, 0.5));
+}
+
+TEST_CASE("singular: two lobes cut by the top edge are not closed along the light gap between them "
+          "(FR-002b)",
+          "[placement][singular]") {
+    // A heart-like shape: two discs cut by the top edge, and a block below them. The background
+    // between the lobes reaches the top edge in the pixel columns 45 to 50 (the lobes end at the
+    // corners 45 and 51). The lobe chains stay open, so no node of the fill lies on the top edge
+    // between the lobes.
+    const Shape heart =
+        union_of(disc(-4.0, 10.0, 3.8), union_of(disc(4.0, 10.0, 3.8), box(-8, -6, 8, 10)));
+    const Raster raster = raster_of(heart, kSolidSide, 0, 255);
+    const std::vector<Outline> outlines = placement::trace_solid_outlines(raster);
+    // The lobes stay outlined: their chains start at the sides of the gap on the top edge.
+    CHECK(chain_ends_at(outlines, 45, 0));
+    CHECK(chain_ends_at(outlines, 51, 0));
+    const std::vector<Outline> fills =
+        placement::closed_fill_outlines(outlines, kSolidSide, kSolidSide);
+    // Both lobe chains are open arcs. The heart has no hole, so no fill outline is closed.
+    CHECK(open_chain_ends_at(fills, 45, 0));
+    CHECK(open_chain_ends_at(fills, 51, 0));
+    for (std::size_t i = 0; i < fills.size(); ++i) {
+        INFO("fill " << i);
+        CHECK_FALSE(fills[i].closed);
+    }
+    bool on_gap = false;
+    for (std::size_t i = 0; i < fills.size(); ++i) {
+        for (std::size_t k = 0; k < fills[i].points.size(); ++k) {
+            const PixelPoint &p = fills[i].points[k];
+            on_gap = on_gap || (p.y == 0 && p.x > 45 && p.x < 51);
+        }
+    }
+    CHECK_FALSE(on_gap);
+}
+
+TEST_CASE("singular: a solid shape touching the left and right borders keeps its contour nails",
+          "[placement][singular]") {
+    // Two discs of 8 mm radius, 6 mm either side of the centre: both reach the left and right
+    // borders, so the outline is made of open chains, each from the left border to the right one.
+    const Shape shape = union_of(disc(-6.0, 0.0, 8.0), disc(6.0, 0.0, 8.0));
+    const Raster raster = raster_of(shape, kSolidSide, 0, 255);
+    const Result result =
+        run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(raster, kWideLayoutMm));
+    CHECK(result.nails.size() >= 30u);
+    std::size_t left = 0;
+    std::size_t right = 0;
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK_FALSE(on_frame_border(result.nails[i]));
+        if (result.nails[i].x_um < 0)
+            ++left;
+        else if (result.nails[i].x_um > 0)
+            ++right;
+    }
+    CHECK(left > 0u);
+    CHECK(right > 0u);
+    CHECK(every_nail_near_outline(result, shape, 0.75));
 }
 
 TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[placement][singular]") {
@@ -828,4 +936,56 @@ TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[plac
         CHECK(a.nails[i].x_um == b.nails[i].x_um);
         CHECK(a.nails[i].y_um == b.nails[i].y_um);
     }
+}
+
+TEST_CASE("singular: a node on a slanted outline is an outline node with no half-pixel tolerance",
+          "[placement][singular]") {
+    // The side from (0, 0) to (10, 7) mm is slanted. The point (3.333, 2.333) mm lies 0.08
+    // micrometre inside it and (3.333, 2.334) mm lies 0.74 micrometre outside it: the rounding of a
+    // mesh node to whole micrometres. The tolerance of a support without a pixel is zero, and the
+    // kind is still the outline kind.
+    Geometry geometry = Geometry();
+    geometry.outline.push_back(Point{0.0, 0.0});
+    geometry.outline.push_back(Point{10.0, 0.0});
+    geometry.outline.push_back(Point{10.0, 7.0});
+    CHECK(placement::layout_kind(geometry, 0.0, 3333, 2333) == placement::kKindBoundary);
+    CHECK(placement::layout_kind(geometry, 0.0, 3333, 2334) == placement::kKindBoundary);
+    // A point well inside the triangle keeps the interior kind.
+    CHECK(placement::layout_kind(geometry, 0.0, 5000, 2000) == placement::kKindInterior);
+}
+
+// ----------------------------------------------------------------------------------------------
+// Support edge: no singular point or fill nail lies within the minimum distance of the edge.
+
+TEST_CASE("singular: a singular point on the support edge is refused, the rest keep the distance",
+          "[placement][singular][edge]") {
+    // A black block in a corner of the frame, from (-12, -12) to (0, 0) mm: its corners (-12, -12),
+    // (0, -12) and
+    // (-12, 0) lie on the support edge and are refused. The corner (0, 0) is 12 mm from the edge
+    // and is kept.
+    const Raster raster = raster_of(box(-12.0, -12.0, 0.0, 0.0), kSolidSide, 0, 255);
+    const Geometry geometry = geometry_of(raster, kLayoutMm);
+    const Result result = run(singular_params(6, placement::kSolidShapes), geometry);
+    REQUIRE_FALSE(result.nails.empty());
+    CHECK_FALSE(has_nail_at(result, -12.0, -12.0, kCornerTol));
+    CHECK(has_nail_at(result, 0.0, 0.0, kCornerTol));
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        INFO("nail " << i << " at " << to_mm(result.nails[i].x_um) << ", "
+                     << to_mm(result.nails[i].y_um));
+        const double edge_mm = distance_to_outline(to_mm(result.nails[i].x_um),
+                                                   to_mm(result.nails[i].y_um), geometry.outline);
+        CHECK(edge_mm >= 1.0 - 0.001);
+    }
+}
+
+TEST_CASE("singular: points all within the minimum distance of the edge give reason min_distance",
+          "[placement][singular][edge]") {
+    // A black square of 0.5 mm in a corner of the frame: each of its points lies within 1 mm of the
+    // support edge.
+    const Raster raster = raster_of(box(-12.0, -12.0, -11.5, -11.5), kSolidSide, 0, 255);
+    const Result result =
+        run(singular_params(4, placement::kSolidShapes), geometry_of(raster, kLayoutMm));
+    CHECK(result.nails.empty());
+    CHECK(result.report.placed == 0u);
+    CHECK(result.report.reason == placement::kMinDistance);
 }

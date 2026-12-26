@@ -1,7 +1,7 @@
 // Nails along the singular points of a solid image ("Along the singular points of the image",
 // edge with image_type solid_shapes) inside a shape nailing area. The nailing area comes from
-// params_json as the UI sends it: the shape outline is written in its own convention, y downwards
-// (shape.hpp), and the placement frame has y up (geometry.hpp). The image and the nailing area
+// params_json as the UI sends it: the shape outline is written with y up, the same frame as the
+// placement (geometry.hpp, spec 002 FR-015). The image and the nailing area
 // are the same heart, so the nails must lie on the heart's outline, all around it, and nowhere on
 // its mirror image.
 #include <catch2/catch.hpp>

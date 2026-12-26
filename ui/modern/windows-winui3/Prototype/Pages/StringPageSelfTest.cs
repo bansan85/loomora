@@ -1,10 +1,11 @@
 // The checks of the String page that need no UI: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the fixed nail set chosen when the support changes, the support and the image a new String starts with, the
-// anchored count text, and the orientation of the String stage. Called by Settings.SelfTest. Each failing check is added to
-// the list as a sentence.
+// anchored count text, the orientation of the String stage and the stored pan of the image. Called by Settings.SelfTest.
+// Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -26,6 +27,7 @@ internal static class StringPageSelfTest
         CheckSoleSupportAndImage(failures);
         CheckAnchoredCountText(failures);
         CheckStageOrientation(failures);
+        CheckPanUp(failures);
     }
 
     // The sub-tabs of the String editor are Data, Parameters and Run, in this order.
@@ -120,24 +122,35 @@ internal static class StringPageSelfTest
     }
 
     // The tip of a heart (the point lowest on the support picker) is drawn below the centre on the picker, in a layout thumbnail
-    // and on the String stage. The core is y down. The stage takes y up (its nails are in the placement frame) and draws
-    // y as centre - y * scale, so the stage outline is the negated one.
+    // and on the String stage. The core is y up, so the tip has the least y. The stage draws y as centre - y * scale, so the
+    // stage outline is the core outline, and the thumbnail draws the tip where the stage does.
     private static void CheckStageOrientation(List<string> failures)
     {
         double[] heart = SupportStore.Resolve(new ShapeSpec("Heart", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
         int tip = 0;
         for (int i = 0; i + 1 < heart.Length; i += 2)
         {
-            if (heart[i + 1] > heart[2 * tip + 1])
+            if (heart[i + 1] < heart[2 * tip + 1])
                 tip = i / 2;
         }
         double lowest = heart[2 * tip + 1];
-        Expect(failures, lowest > 0, "the tip of the heart must lie below the centre in the core (y down)");
-        Expect(failures, Near(LayoutDrawing.PolylinePoints(heart, 1, 0)[tip].Y, lowest),
-               "a layout thumbnail must draw the heart tip where the picker does");
+        Expect(failures, lowest < 0, "the tip of the heart must lie below the centre in the core (y up)");
+        Expect(failures, Near(LayoutDrawing.PolylinePoints(heart, 1, 0)[tip].Y, -lowest),
+               "a layout thumbnail must draw the heart tip where the stage does");
         SupportOutlineMm stage = StringStage.StagePointsOf(heart);
-        Expect(failures, Near(0 - stage.Points[tip].Y, lowest), "the String stage must draw the heart tip where the picker does");
-        Expect(failures, Near(stage.Points[tip].Y, -lowest), "the String stage outline must be the core outline with y negated");
+        Expect(failures, Near(stage.Points[tip].Y, lowest), "the String stage outline must be the core outline");
+        Expect(failures, Near(0 - stage.Points[tip].Y, -lowest), "the String stage must draw the heart tip below the centre");
+    }
+
+    // The image pan is stored with y up, as the mm position of the image is: a pan down on the stage (positive pixels) is a
+    // negative y in the placement, and the way back gives the same pan.
+    private static void CheckPanUp(List<string> failures)
+    {
+        var geometry = new StringGeometry(0, false, false, 100, 0, 0.1, 0.5, 0.5, 1, 1);
+        StringPlacement placement = StringStage.PlacementOf(geometry, (100, 100), (100, 100));
+        Expect(failures, Near(placement.Pan.Y, -0.1), "a pan down on the String stage must be stored with a negative y");
+        StringGeometry back = StringStage.ToStage(new ImageGeometry(0, false, false), placement, (100, 100), (100, 100));
+        Expect(failures, Near(back.PanY, 0.1), "the stored pan must come back to the String stage unchanged");
     }
 
     private static bool Near(double read, double expected) => Math.Abs(read - expected) < 1e-9;

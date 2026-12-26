@@ -1,5 +1,5 @@
 // The session of the fixed nail sets of a support (contracts/ui.md section 5, spec 014). A fixed nail set is a layout: a nailing area
-// with the nails the Outline or Grid fill computed on its support. The session holds no rule: the placement and the storage go
+// with the nails the Outline or Interior fill computed on its support. The session holds no rule: the placement and the storage go
 // through the native calls, and the fill table is the native one (loomora_fill_check).
 using System;
 using System.Collections.Generic;
@@ -27,9 +27,13 @@ internal sealed record SaveResult(bool Succeeded, string Message);
 
 // The values of a fixed nail set as the page shows them. Id is null for a new set. Shape is the shape with its sizes and its details,
 // as the shape panel holds them (a circle and a square have one size, which is the width and the height). Fill is "outline" or
-// "grid" (the UI names). GridSpacingMm is read for the grid only, Count is the number of nails asked for.
+// "interior" (the names of the core). GridSpacingMm is stored with the set and used by the interior fill only, Count is the number of
+// nails asked for.
+// Outline is the check box Combine with outline: it is stored with the set, and it adds the outline to the run of the interior fill.
+// Method is the interior placement, "delaunay" or "grid" (LayoutStore.MethodDelaunay, MethodGrid): it is read for the interior fill only.
 internal sealed record FixedSetDraft(int? Id, int FrameId, string Name, Prototype.ShapeSpec Shape, double OffsetXmm, double OffsetYmm,
-                                     string Fill, double GridSpacingMm, int Count, double NailDiameterMm, double MinDistanceMm);
+                                     string Fill, double GridSpacingMm, int Count, double NailDiameterMm, double MinDistanceMm,
+                                     bool Outline, string Method);
 
 // The fixed nail sets of a project: the session of the Fixed nails sub-tab of the Support editor.
 internal sealed class FixedNailsSession
@@ -60,8 +64,8 @@ internal sealed class FixedNailsSession
     // The core refuses a name another fixed nail set of the project uses. The page shows the text below.
     private const string DuplicateNameText = "The name is already used in the project.";
     private const string DefaultComputedName = "Computed nails";
-    // The refusal of a draft whose fill is not Outline or Grid: the placement of the other fills is the String tab's.
-    private const string NoFillReason = "Choose a fill: outline or grid.";
+    // The refusal of a draft whose fill is not Outline or Interior: the placement of the other fills is the String tab's.
+    private const string NoFillReason = "Choose a fill: outline or interior.";
     // The size of the buffer the native fill check writes its reason to (NUL-terminated, truncated to this size).
     private const int ReasonCapacity = 256;
 
@@ -96,12 +100,12 @@ internal sealed class FixedNailsSession
 
     // ---- changes ----
 
-    // Computes the nails of a fixed nail set with the Outline or Grid fill. The nails are returned and written by SaveFixedSetAsync.
+    // Computes the nails of a fixed nail set with the Outline or Interior fill. The nails are returned and written by SaveFixedSetAsync.
     // A refused run returns Succeeded false with the reason in Report.
     public async Task<FillRunResult> RunFixedFillAsync(FixedSetDraft draft, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (draft.Fill is not ("outline" or "grid"))
+        if (draft.Fill is not ("outline" or "interior"))
             return Refused(NoFillReason);
         (bool allowed, string reason) = CheckFill("none", draft.Fill);
         if (!allowed)
@@ -147,9 +151,13 @@ internal sealed class FixedNailsSession
         using NailSet layoutNails = NailSet.FromNails(nails);
         if (writesNails)
             layoutNails.MarkReplaced(existing is { NailCount: > 0 });
+        // The placement is stored for the interior fill only: an Outline set keeps the member its entry holds.
+        string? method = draft.Fill == "interior" ? draft.Method : null;
+        // The grid spacing is stored whatever the fill. An empty box (NaN) keeps the member its entry holds.
+        double? gridSpacing = double.IsFinite(draft.GridSpacingMm) ? draft.GridSpacingMm : null;
         SessionResult saved = await store.SaveAsync(root, new LayoutEdit(existing, (uint)draft.FrameId, draft.Name, layoutNails,
             draft.MinDistanceMm, draft.NailDiameterMm, current.MaxNails, Prototype.SupportStore.ShapeJson(draft.Shape, null),
-            WritesNails: writesNails));
+            WritesNails: writesNails, Outline: draft.Outline, Method: method, Fill: draft.Fill, GridSpacingMm: gridSpacing));
         if (!saved.Succeeded)
             return new SaveResult(false, NameMessage(Text(saved)));
         if (existing != null && writesNails)
@@ -171,7 +179,8 @@ internal sealed class FixedNailsSession
         LayoutParams current = await store.ParamsOfAsync(existing.Id);
         using NailSet none = NailSet.Empty();
         SessionResult renamed = await store.SaveAsync(root, new LayoutEdit(existing, existing.Frame, name, none,
-            current.MinDistanceMm, current.NailDiameterMm, current.MaxNails, current.NailingAreaJson, WritesNails: false));
+            current.MinDistanceMm, current.NailDiameterMm, current.MaxNails, current.NailingAreaJson, WritesNails: false,
+            Outline: current.Outline));
         return renamed.Succeeded ? Ok() : new SaveResult(false, NameMessage(Text(renamed)));
     }
 
@@ -193,13 +202,10 @@ internal sealed class FixedNailsSession
         return nailingAreaJson == null ? null : Prototype.SupportStore.ShapeFromParamsJson(nailingAreaJson, out _);
     }
 
-    // The options of a stored fixed nail set: its nail diameter and its minimum distance (mm), and its maximum number of nails (0:
-    // no maximum).
-    public (double NailDiameterMm, double MinDistanceMm, int MaxNails) OptionsOfFixedSet(int id)
-    {
-        LayoutParams options = store.ParamsOf((uint)id);
-        return (options.NailDiameterMm, options.MinDistanceMm, options.MaxNails);
-    }
+    // The options of a stored fixed nail set: its fill, its nail diameter, its minimum distance (mm), its maximum number of nails (0: no
+    // maximum), whether it combines the outline, its interior placement and its grid spacing (mm). Each takes its default when its
+    // entry has no such member (outline, 0, false, grid and 10 mm).
+    public LayoutParams OptionsOfFixedSet(int id) => store.ParamsOf((uint)id);
 
     // The shape module's name of a nailing area token ("circle" to Circle), or null for a token the page does not draw.
     internal static string? ShapeNameOf(string token) => ShapeNames.GetValueOrDefault(token);
@@ -209,30 +215,44 @@ internal sealed class FixedNailsSession
         ShapeNames.FirstOrDefault(pair => pair.Value == shapeName).Key;
 
     // The core's duplicate-name refusal, with the text of the page. Any other text passes through.
-    private static string NameMessage(string text) =>
+    internal static string NameMessage(string text) =>
         text.Contains("already has this name", StringComparison.Ordinal) ? DuplicateNameText : text;
 
     // ---- run input ----
 
-    // The parameters of a run for a draft: the fill with its grid spacing and count, and no image.
-    private static ComputeNailsParams ParametersOf(FixedSetDraft draft) => ComputeNailsParams.Default with
-    {
-        Frame = (uint)draft.FrameId,
-        Layout = (uint)(draft.Id ?? 0),
-        Placement = draft.Fill == "grid" ? JobsEntry.PlacementMesh : JobsEntry.PlacementOutline,
-        Contours = false,
-        GridSpacingMm = draft.GridSpacingMm,
-        Count = draft.Count,
-        Seed = JobsEntry.NewSeed(),
-    };
+    // The mesh method and the outline flag of a run. The Interior fill runs the Delaunay mesh for the Delaunay placement and the adaptive
+    // grid for the grid, and each takes the outline flag as the check box gives it. The Outline fill runs the adaptive grid with no flag.
+    internal static (string MeshMethod, bool Outline) RunMeshOf(string fill, string method, bool outline) =>
+        fill != "interior" ? ("adaptive_grid", false)
+        : method == LayoutStore.MethodDelaunay ? ("delaunay_triangulation", outline)
+        : ("adaptive_grid", outline);
 
-    // The request of a run: the parameters with the nailing area as its shape (the placement resolves it in its own frame), and the
-    // box, the outline and the exclusions of the support. The offset is not sent: the nails are placed in the frame of the set.
+    // The parameters of a run for a draft: the fill with its grid spacing and count, the mesh of RunMeshOf, and no image.
+    internal static ComputeNailsParams ParametersOf(FixedSetDraft draft)
+    {
+        (string meshMethod, bool outline) = RunMeshOf(draft.Fill, draft.Method, draft.Outline);
+        return ComputeNailsParams.Default with
+        {
+            Frame = (uint)draft.FrameId,
+            Layout = (uint)(draft.Id ?? 0),
+            Placement = draft.Fill == "interior" ? JobsEntry.PlacementMesh : JobsEntry.PlacementOutline,
+            MeshMethod = meshMethod,
+            Outline = outline,
+            Contours = false,
+            GridSpacingMm = draft.GridSpacingMm,
+            Count = draft.Count,
+            Seed = JobsEntry.NewSeed(),
+        };
+    }
+
+    // The request of a run: the parameters with the nailing area as its shape (the placement resolves it in its own frame), the
+    // offset of the set shown (the set may not be stored yet, so the core cannot read it), and the box, the outline and the
+    // exclusions of the support.
     private static PlacementRequest RequestOf(FixedSetDraft draft, FrameInfo frame)
     {
         var layout = new LayoutParams(draft.MinDistanceMm, draft.NailDiameterMm, Stored: true,
                                       NailingAreaJson: Prototype.SupportStore.ShapeJson(draft.Shape, null));
-        string json = JobsEntry.PlacementJson(ParametersOf(draft), layout, false);
+        string json = JobsEntry.PlacementJson(ParametersOf(draft), layout, false, (draft.OffsetXmm, draft.OffsetYmm));
         (double width, double height) = PlacementGeometry.BoxOf(frame);
         return new PlacementRequest(json, width, height, frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json));
     }
@@ -303,7 +323,7 @@ internal sealed class FixedNailsSession
     private static string ComputedNameOf(string name) => name.Length > 0 ? name : DefaultComputedName;
 
     // A copy of the nails of a set, for the caller. The set keeps its nails and is disposed by its owner.
-    private static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)
+    internal static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)
     {
         var copy = new Native.LoomoraNail[nails.Count];
         for (int i = 0; i < copy.Length; i++)
@@ -311,7 +331,7 @@ internal sealed class FixedNailsSession
         return copy;
     }
 
-    private static string RunRefusal(PlacementRunOutcome outcome)
+    internal static string RunRefusal(PlacementRunOutcome outcome)
     {
         if (outcome.Code == Native.ErrCancelled)
             return "Stopped. No nails were created.";

@@ -21,6 +21,7 @@
 #include "placement/outline.hpp"
 #include "placement/params.hpp"
 #include "placement/placement.hpp"
+#include "placement/singular.hpp"
 #include "placement/sizing.hpp"
 
 using loomora::placement::EdgeStrength;
@@ -30,8 +31,10 @@ using loomora::placement::MeshRun;
 using loomora::placement::PlacedNail;
 using loomora::placement::Point;
 using loomora::placement::PointUm;
+using loomora::placement::ShapeLoop;
 using loomora::placement::adaptive_grid;
 using loomora::placement::kKindInterior;
+using loomora::placement::loop_samples;
 using loomora::placement::point_in_polygon;
 using loomora::placement::target_size_um;
 
@@ -100,6 +103,15 @@ bool has_node(const std::vector<PlacedNail> &nails, std::int64_t x_um, std::int6
             return true;
     }
     return false;
+}
+
+// The kind of the nail at (x_um, y_um), or 0 when the run placed no nail there.
+std::uint32_t kind_at(const std::vector<PlacedNail> &nails, std::int64_t x_um, std::int64_t y_um) {
+    for (const PlacedNail &nail : nails) {
+        if (nail.x_um == x_um && nail.y_um == y_um)
+            return nail.kind;
+    }
+    return 0;
 }
 
 } // namespace
@@ -532,4 +544,245 @@ TEST_CASE("Delaunay counts the shape sides it cannot keep, and the report gives 
     const loomora::placement::Result layout_run = loomora::placement::place(
         solid_mesh_params(loomora::placement::kDelaunayTriangulation, false), solid_square(), nullptr, nullptr);
     CHECK(number_after(loomora::placement::report_json(layout_run.report), key) == -1);
+}
+
+TEST_CASE("a mesh node 0.3 spacing inside a slanted outline side is on the outline (adaptive grid)",
+          "[placement][mesh]") {
+    // A triangle (-40, -40), (20, 40), (-40, 40) mm with no raster, in a 100 mm box centred on the
+    // origin. The nodes lie every 5 mm from the corner (-50, 50) mm, so the node (-25, -15) mm lies
+    // 3 mm inside the slanted side from (-40, -40) to (20, 40) mm, which is 0.3 of the 10 mm
+    // spacing, and 15 mm from the two other sides. The node (-30, 0) mm lies 10 mm from every side.
+    Geometry geometry = Geometry();
+    geometry.width_mm = 100.0;
+    geometry.height_mm = 100.0;
+    geometry.centre_x_mm = 0.0;
+    geometry.centre_y_mm = 0.0;
+    geometry.raster.width = 0;
+    geometry.raster.height = 0;
+    const Point corners[3] = {{-40.0, -40.0}, {20.0, 40.0}, {-40.0, 40.0}};
+    geometry.outline.assign(corners, corners + 3);
+    const Outcome out = run_grid(geometry, image(100, 100, 255), kSpacing);
+    REQUIRE_FALSE(out.run.cancelled);
+    // The tolerance of the mesh is half the spacing (5 mm): the first node lies on the outline, the
+    // second one is interior.
+    CHECK(kind_at(out.nails, -25000, -15000) == loomora::placement::kKindBoundary);
+    CHECK(kind_at(out.nails, -30000, 0) == loomora::placement::kKindInterior);
+    // A zero tolerance, as a support without a raster had before, leaves the first node interior.
+    CHECK(loomora::placement::layout_kind(geometry, 0.0, -25000, -15000) ==
+          loomora::placement::kKindInterior);
+}
+
+namespace {
+
+// The pi of the tests, as the other placement tests write it.
+const double kPi = 3.14159265358979323846;
+
+// The vertices of a half circle of radius_um micrometres centred on the origin, from (radius, 0)
+// through the upper half plane to (-radius, 0), one vertex every degree. As an open chain it has
+// no side from its last vertex to its first one.
+ShapeLoop half_circle_chain(double radius_um) {
+    std::vector<PointUm> points;
+    for (int degree = 0; degree <= 180; ++degree) {
+        const double angle = kPi * static_cast<double>(degree) / 180.0;
+        const std::int64_t x = static_cast<std::int64_t>(std::lround(radius_um * std::cos(angle)));
+        const std::int64_t y = static_cast<std::int64_t>(std::lround(radius_um * std::sin(angle)));
+        points.push_back(PointUm{x, y});
+    }
+    return ShapeLoop{points, false};
+}
+
+// The distance in micrometres between two positions.
+double distance_um(const PointUm &a, const PointUm &b) {
+    const double dx = static_cast<double>(b.x - a.x);
+    const double dy = static_cast<double>(b.y - a.y);
+    return std::sqrt(dx * dx + dy * dy);
+}
+
+} // namespace
+
+TEST_CASE("loop_samples: an open half circle gets round(L / spacing) nodes, none on the chord",
+          "[placement][mesh][contours]") {
+    // The length of the half circle is pi R, about 62832 um: 12.57 spacings of 5000 um, so 13
+    // nodes.
+    const std::vector<PointUm> nodes = loop_samples(half_circle_chain(20000.0), 5000);
+    REQUIRE(nodes.size() == 13u);
+    for (std::size_t k = 0; k < nodes.size(); ++k) {
+        INFO("node " << k << " at " << nodes[k].x << ", " << nodes[k].y);
+        const double x = static_cast<double>(nodes[k].x);
+        const double y = static_cast<double>(nodes[k].y);
+        // Node k sits at arc length (k + 0.5) L / n, the angle (k + 0.5) pi / n on the circle.
+        CHECK(y > 0.0);
+        CHECK(std::sqrt(x * x + y * y) == Approx(20000.0).margin(2.0));
+        CHECK(std::atan2(y, x) == Approx((static_cast<double>(k) + 0.5) * kPi / 13.0).margin(1e-3));
+    }
+    // The nodes are equally spaced along the arc, so their chords are equal.
+    const double first_chord = distance_um(nodes[0], nodes[1]);
+    for (std::size_t k = 1; k + 1 < nodes.size(); ++k)
+        CHECK(distance_um(nodes[k], nodes[k + 1]) == Approx(first_chord).epsilon(0.001));
+}
+
+TEST_CASE("loop_samples: a closed square gets its nodes every spacing from its first vertex",
+          "[placement][mesh][contours]") {
+    // A square of 4 mm sides, walked from its first vertex (0, 0) mm, with a node every mm.
+    std::vector<PointUm> corners;
+    corners.push_back(PointUm{0, 0});
+    corners.push_back(PointUm{4000, 0});
+    corners.push_back(PointUm{4000, 4000});
+    corners.push_back(PointUm{0, 4000});
+    const std::vector<PointUm> nodes = loop_samples(ShapeLoop{corners, true}, 1000);
+    const PointUm expected[16] = {{0, 0},       {1000, 0},    {2000, 0},    {3000, 0},
+                                  {4000, 0},    {4000, 1000}, {4000, 2000}, {4000, 3000},
+                                  {4000, 4000}, {3000, 4000}, {2000, 4000}, {1000, 4000},
+                                  {0, 4000},    {0, 3000},    {0, 2000},    {0, 1000}};
+    REQUIRE(nodes.size() == 16u);
+    for (std::size_t k = 0; k < nodes.size(); ++k) {
+        INFO("node " << k << " at " << nodes[k].x << ", " << nodes[k].y);
+        CHECK(nodes[k].x == expected[k].x);
+        CHECK(nodes[k].y == expected[k].y);
+    }
+}
+
+TEST_CASE("loop_samples: an open chain shorter than a spacing gets one node at its middle",
+          "[placement][mesh][contours]") {
+    // A chain of 1 mm: round(1 / 5) is 0, so the count is raised to 1, and its node sits at half
+    // the length.
+    std::vector<PointUm> chain;
+    chain.push_back(PointUm{0, 0});
+    chain.push_back(PointUm{1000, 0});
+    const std::vector<PointUm> nodes = loop_samples(ShapeLoop{chain, false}, 5000);
+    REQUIRE(nodes.size() == 1u);
+    CHECK(nodes[0].x == 500);
+    CHECK(nodes[0].y == 0);
+    // A chain with one vertex has no length, so it gets no node.
+    const std::vector<PointUm> single(1, PointUm{0, 0});
+    CHECK(loop_samples(ShapeLoop{single, false}, 5000).empty());
+}
+
+namespace {
+
+// A circle of radius_mm millimetres centred on the origin: a polygon of 128 vertices,
+// counter-clockwise from (radius, 0). A support without an image.
+Geometry round_support(double radius_mm) {
+    Geometry g;
+    g.width_mm = 2.0 * radius_mm;
+    g.height_mm = 2.0 * radius_mm;
+    g.centre_x_mm = 0.0;
+    g.centre_y_mm = 0.0;
+    g.raster.width = 0;
+    g.raster.height = 0;
+    for (int k = 0; k < 128; ++k) {
+        const double angle = 2.0 * kPi * static_cast<double>(k) / 128.0;
+        g.outline.push_back(Point{radius_mm * std::cos(angle), radius_mm * std::sin(angle)});
+    }
+    return g;
+}
+
+// The distance in micrometres from p to the outline of a polygon in millimetres: the least
+// distance to a side.
+double distance_to_outline_um(const PointUm &p, const std::vector<Point> &polygon) {
+    double best = 1.0e30;
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[(i + 1) % polygon.size()];
+        const double ax = 1000.0 * a.x;
+        const double ay = 1000.0 * a.y;
+        const double dx = 1000.0 * b.x - ax;
+        const double dy = 1000.0 * b.y - ay;
+        const double px = static_cast<double>(p.x) - ax;
+        const double py = static_cast<double>(p.y) - ay;
+        const double t = std::max(0.0, std::min(1.0, (px * dx + py * dy) / (dx * dx + dy * dy)));
+        const double ex = px - t * dx;
+        const double ey = py - t * dy;
+        best = std::min(best, std::sqrt(ex * ex + ey * ey));
+    }
+    return best;
+}
+
+// The vertices of a polygon as integer micrometres, as the mesh walks its outer contour.
+std::vector<PointUm> outline_um(const std::vector<Point> &polygon) {
+    std::vector<PointUm> loop;
+    for (std::size_t i = 0; i < polygon.size(); ++i)
+        loop.push_back(PointUm{static_cast<std::int64_t>(std::lround(1000.0 * polygon[i].x)),
+                               static_cast<std::int64_t>(std::lround(1000.0 * polygon[i].y))});
+    return loop;
+}
+
+const auto kAlways = []() { return true; };
+
+} // namespace
+
+TEST_CASE("the adaptive grid keeps no nail closer than the minimum distance to the outer contour",
+          "[placement][mesh]") {
+    const Geometry geometry = round_support(50.0);
+    const loomora::placement::Params params =
+        solid_mesh_params(loomora::placement::kAdaptiveGrid, false);
+    const loomora::placement::MeshPlacement far =
+        loomora::placement::mesh_placement(params, geometry, 10000, 3000, kAlways);
+    // A minimum distance of 1 micrometre refuses only the nodes on the outline: the reference run
+    // visits the same nodes.
+    const loomora::placement::MeshPlacement reference =
+        loomora::placement::mesh_placement(params, geometry, 10000, 1, kAlways);
+    REQUIRE_FALSE(far.cancelled);
+    REQUIRE(far.dropped_min_distance > 0u);
+    for (std::size_t i = 0; i < far.nails.size(); ++i) {
+        INFO("nail " << i << " at " << far.nails[i].x_um << ", " << far.nails[i].y_um);
+        const PointUm at{far.nails[i].x_um, far.nails[i].y_um};
+        CHECK(distance_to_outline_um(at, geometry.outline) >= 3000.0);
+    }
+    // The nails kept are the reference nails that are 3 mm from the outline, in the same order.
+    std::vector<PlacedNail> expected;
+    for (std::size_t i = 0; i < reference.nails.size(); ++i)
+        if (distance_to_outline_um(PointUm{reference.nails[i].x_um, reference.nails[i].y_um},
+                                   geometry.outline) >= 3000.0)
+            expected.push_back(reference.nails[i]);
+    REQUIRE(far.nails.size() == expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        CHECK(far.nails[i].x_um == expected[i].x_um);
+        CHECK(far.nails[i].y_um == expected[i].y_um);
+    }
+    // Each visited node is a nail or a refusal, so both runs count the same nodes.
+    CHECK(far.nails.size() + far.dropped_min_distance ==
+          reference.nails.size() + reference.dropped_min_distance);
+}
+
+TEST_CASE("the outline nodes lie on the support edge, so they are dropped too",
+          "[placement][mesh]") {
+    const Geometry geometry = round_support(50.0);
+    loomora::placement::Params params = solid_mesh_params(loomora::placement::kAdaptiveGrid, false);
+    params.outline = true;
+    const loomora::placement::MeshPlacement mesh =
+        loomora::placement::mesh_placement(params, geometry, 10000, 3000, kAlways);
+    REQUIRE_FALSE(mesh.cancelled);
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+        INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+        const PointUm at{mesh.nails[i].x_um, mesh.nails[i].y_um};
+        CHECK(distance_to_outline_um(at, geometry.outline) >= 3000.0);
+    }
+    // Every outline node of the spacing is refused, and counted with the distance refusals.
+    const std::size_t samples =
+        loop_samples(ShapeLoop{outline_um(geometry.outline), true}, 10000).size();
+    REQUIRE(samples > 0u);
+    CHECK(mesh.dropped_min_distance >= samples);
+}
+
+TEST_CASE("a solid shape far from the outer contour keeps its contour nails at 3 mm",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshMethod methods[2] = {loomora::placement::kAdaptiveGrid,
+                                                       loomora::placement::kDelaunayTriangulation};
+    for (int m = 0; m < 2; ++m) {
+        INFO("method " << m);
+        // The shape lies 30 mm inside the outer contour: no contour node of the shape is refused.
+        const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+            solid_mesh_params(methods[m], true), solid_square(), 10000, 3000, kAlways);
+        REQUIRE_FALSE(mesh.cancelled);
+        CHECK(!mesh.nails.empty());
+        std::size_t on_contour = 0;
+        for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+            INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+            CHECK(reach_um(mesh.nails[i]) <= 20001);
+            if (reach_um(mesh.nails[i]) >= 19999)
+                ++on_contour;
+        }
+        CHECK(on_contour >= 4u);
+    }
 }

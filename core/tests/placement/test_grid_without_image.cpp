@@ -4,6 +4,7 @@
 // placement.
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -95,6 +96,17 @@ std::vector<loomora_nail> nails_of(const loomora_placement *h) {
     return nails;
 }
 
+// Every pair of nails keeps the minimum distance min_mm, up to the micrometre of the output.
+void check_min_distance(const std::vector<loomora_nail> &nails, double min_mm) {
+    for (size_t a = 0; a < nails.size(); ++a) {
+        for (size_t b = a + 1; b < nails.size(); ++b) {
+            const double dx = nails[a].x - nails[b].x;
+            const double dy = nails[a].y - nails[b].y;
+            CHECK(std::sqrt(dx * dx + dy * dy) >= min_mm - 0.001);
+        }
+    }
+}
+
 } // namespace
 
 TEST_CASE("nailing-area-only grid: a mesh without contours runs without an image and stays in the "
@@ -182,4 +194,122 @@ TEST_CASE("nailing-area-only grid: edge and density without an image are refused
         CHECK(check_no_image(p.editor, *cases[i], message) == LOOMORA_ERR_INVALID_ITEM);
         CHECK(message == "image: is required for edge, density and mesh");
     }
+}
+
+TEST_CASE("nailing-area-only grid: outline false gives the nails of a request without the member",
+          "[placement][c_api][grid]") {
+    Project p;
+    const Outcome absent = run_no_image(p.editor, params_of(p, "mesh", "", kGridMethod));
+    const Outcome off =
+        run_no_image(p.editor, params_of(p, "mesh", ",\"outline\":false", kGridMethod));
+    REQUIRE(absent.rc == 0);
+    REQUIRE(off.rc == 0);
+    const std::vector<loomora_nail> expected = nails_of(absent.handle);
+    const std::vector<loomora_nail> actual = nails_of(off.handle);
+    REQUIRE(expected.size() > 0u);
+    REQUIRE(actual.size() == expected.size());
+    for (size_t k = 0; k < expected.size(); ++k) {
+        CHECK(actual[k].x == expected[k].x);
+        CHECK(actual[k].y == expected[k].y);
+    }
+    loomora_placement_free(absent.handle);
+    loomora_placement_free(off.handle);
+}
+
+TEST_CASE("nailing-area-only grid: outline true places the grid by Delaunay and keeps its outline",
+          "[placement][c_api][grid]") {
+    Project p;
+    const std::string params = params_of(p, "mesh", ",\"outline\":true", kDelaunayMethod);
+    std::string message;
+    CHECK(check_no_image(p.editor, params, message) == 0);
+    const Outcome o = run_no_image(p.editor, params);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    CHECK(nails.size() > 0u);
+    // The nailing area is 200 by 100 mm: its outline is the rectangle |x| = 100 or |y| = 50.
+    size_t on_outline = 0;
+    for (size_t k = 0; k < nails.size(); ++k) {
+        CHECK(std::fabs(nails[k].x) <= 100.011);
+        CHECK(std::fabs(nails[k].y) <= 50.011);
+        if (std::fabs(std::fabs(nails[k].x) - 100.0) <= 0.011 ||
+            std::fabs(std::fabs(nails[k].y) - 50.0) <= 0.011)
+            ++on_outline;
+    }
+    CHECK(on_outline > 0u);
+    loomora_placement_free(o.handle);
+}
+
+TEST_CASE("nailing-area-only grid: outline is a boolean, accepted by both methods of the interior fill",
+          "[placement][c_api][grid]") {
+    Project p;
+    const std::string not_booleans[] = {",\"outline\":1", ",\"outline\":\"true\"",
+                                        ",\"outline\":null"};
+    for (size_t i = 0; i < 3; ++i) {
+        INFO("case " << i);
+        std::string message;
+        const std::string params = params_of(p, "mesh", not_booleans[i], kDelaunayMethod);
+        CHECK(check_no_image(p.editor, params, message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message.compare(0, 9, "outline: ") == 0);
+    }
+    // outline true takes the adaptive grid and the Delaunay method alike.
+    const std::string adaptive = params_of(p, "mesh", ",\"outline\":true", kGridMethod);
+    const std::string delaunay = params_of(p, "mesh", ",\"outline\":true", kDelaunayMethod);
+    std::string message;
+    CHECK(check_no_image(p.editor, adaptive, message) == 0);
+    CHECK(check_no_image(p.editor, delaunay, message) == 0);
+    // The outline of another fill is refused by the name of the interior fill.
+    const std::string outline_fill = params_of(p, "outline", ",\"outline\":true", kGridMethod);
+    CHECK(check_no_image(p.editor, outline_fill, message) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(message == "outline: is only for the interior fill (mesh without contours)");
+}
+
+TEST_CASE("nailing-area-only grid: outline true with the adaptive grid puts nails on the outline at "
+          "the grid spacing, and keeps the interior",
+          "[placement][c_api][grid]") {
+    Project p;
+    const Outcome o = run_no_image(p.editor, params_of(p, "mesh", ",\"outline\":true", kGridMethod));
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    // The nailing area is 200 by 100 mm, so its outline is 600 mm long: one nail every 20 mm (the
+    // grid spacing) gives 30 nails on the outline.
+    size_t on_outline = 0;
+    size_t interior = 0;
+    for (size_t k = 0; k < nails.size(); ++k) {
+        const double ax = std::fabs(nails[k].x);
+        const double ay = std::fabs(nails[k].y);
+        CHECK(ax <= 100.011);
+        CHECK(ay <= 50.011);
+        if (std::fabs(ax - 100.0) <= 0.011 || std::fabs(ay - 50.0) <= 0.011)
+            ++on_outline;
+        else
+            ++interior;
+    }
+    CHECK(on_outline == 30u);
+    CHECK(interior > 0u);
+    check_min_distance(nails, 2.0);
+    loomora_placement_free(o.handle);
+}
+
+TEST_CASE("nailing-area-only grid: Delaunay with outline false keeps no nail on the outline",
+          "[placement][c_api][grid]") {
+    Project p;
+    const Outcome o = run_no_image(p.editor, params_of(p, "mesh", ",\"outline\":false", kDelaunayMethod));
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    size_t interior = 0;
+    for (size_t k = 0; k < nails.size(); ++k) {
+        CHECK(std::fabs(nails[k].x) <= 100.011);
+        CHECK(std::fabs(nails[k].y) <= 50.011);
+        // The distance to the nearest side of the nailing area, in millimetres. A nail on the outline
+        // is within a micrometre of it, and the nails kept lie more than 1.5 micrometres away.
+        const double to_outline = std::min(100.0 - std::fabs(nails[k].x), 50.0 - std::fabs(nails[k].y));
+        CHECK(to_outline > 0.0015);
+        ++interior;
+    }
+    CHECK(interior > 0u);
+    check_min_distance(nails, 2.0);
+    loomora_placement_free(o.handle);
 }

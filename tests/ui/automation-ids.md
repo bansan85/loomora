@@ -50,7 +50,10 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItem "Settings" | `shell.nav-settings` | ListItem | Settings |
 | Frame `ContentFrame` | `shell.content-frame` | Pane | Page content (added) |
 | UserControl `ShellBar` | none (its controls have the `project.` ids of the next section) | | The title bar of the window |
-| TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound) |
+| TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound), inside `shell.page-title-button` |
+| Button | `shell.page-title-button` | Button | Title of the page. Its tab stop and hand cursor are on only while a sub-window is shown: a click on it returns the page to its main window (the list), as the back button of the sub-window did. Greyed while a sub-window is shown |
+| TextBlock | `shell.page-subtitle-separator` | Text | `>`, shown between the title and the sub-window (decorative, not read) |
+| TextBlock | `shell.page-subtitle` | Text | Name of the sub-window shown (Add support, Edit, Import image, Add spool, Add String), absent on the main window |
 
 ## Title bar (`project.`)
 
@@ -122,32 +125,29 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `ImagesIntroImage` (introduction of the list) | `images.intro-image` | Image | The exploded view of the image layer, a heart-shaped plate (`ui/assets/exploded-view/overview-image.svg`) |
-| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image (imports the file, then opens the editor on Anchored nails with no fill chosen) |
+| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image (imports the file, then opens the editor on Source) |
 | ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
 | SelectorBar | `images.subtabs` | SelectorBar | Source, Customisation, Anchored nails (the sub-tabs of the editor) |
 | SelectorBarItem "Source" | `images.tab-source` | SelectorBarItem | Source: the controls of the editor below, unchanged |
 | SelectorBarItem "Customisation" | `images.tab-customisation` | SelectorBarItem | Customisation (see its section below) |
 | SelectorBarItem "Anchored nails" | `images.tab-anchored` | SelectorBarItem | Anchored nails (see its section below) |
-| Button "Remove image" (Source) | `images.remove-image-button` | Button | Remove image (removes the image through the dependents dialog; enabled for a new image with no anchored choice too) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
 | MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu. OK stores the changes and shows the list again. Back does the same. For a new image with an anchored choice, Back stores the image as OK does. For an existing image, Back stores nothing. The editor has no title and no mode.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu, and after an import it opens on Source. There is no OK: each change is stored when its control commits it (Enter, lost focus, a toggle, a selection, the release of a slider), and a refused value is not stored, with its reason shown. Back shows the list again. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images (a new image with an anchored choice is saved, as OK does) |
-| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; OK is disabled while it is empty or longer than 256 UTF-8 bytes) |
+| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image, stored on Enter or when the box loses focus. A name that is empty or longer than 256 UTF-8 bytes is refused, with the reason in `images.edit-problem-text`) |
 | TextBlock (the new image) | `images.edit-image-text` | Text | `New image: <file name>` once a replacement is chosen; collapsed while the image stays |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
 | ComboBox (type) | `images.edit-type-combo` | ComboBox | Image type (its items are named Solid shapes and Photograph; each shows its icon, a drawing of the type) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (collapsed when there is none) |
-| Button "OK" | `images.edit-save-button` | Button | OK |
 
-The editor has no Cancel button. Its Back button is listed above.
+The editor has no Cancel button. Its title (`shell.page-title-button`) returns to the list.
 
 ### Customisation sub-tab (`images.tab-customisation`)
 
@@ -170,13 +170,22 @@ Three groups, collapsed by default. Each control updates the preview while it is
 
 ### Anchored nails sub-tab (`images.tab-anchored`)
 
-The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. "+" opens the editor on this sub-tab with no fill chosen. Leaving the editor is refused until a fill or "No anchored nails" is chosen, and the reason appears in `images.edit-problem-text`.
+The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. The Fill starts on "No anchored nails".
+
+Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown only for Density, Motif and Grid following the contours. Opening one group closes the other. Open the options group before a test reads or sets its controls.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails, Edge, Density, Motif, Grid following the contours. Empty after "+". A fill the image type forbids, or that a String blocks, is disabled with its reason as help text |
+| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails (the start), then only the fills the image type allows: Edge, Motif and Grid following the contours for both types, Density for a photograph. A fill that a String blocks is disabled with its reason as help text |
+| NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, above the Fill list: 10 by default, stored on commit (Enter or lost focus). A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
+| TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
+| Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
+| Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden for No anchored nails) |
+| ComboBox | `images.anchored-edge-detector-combo` | ComboBox | Edge detector: Canny (the default), Sobel. Shown for Edge only |
+| NumberBox | `images.anchored-edge-low-number`, `images.anchored-edge-high-number` | NumberBox | Edge low and high thresholds, whole numbers from 0 to 255 (50 and 150 by default). High below low is not stored, and its reason shows in `images.edit-problem-text`. Shown for Edge only |
 | RadioButtons | `images.anchored-density-radio` | RadioButtons | Density method |
 | RadioButton | `images.anchored-density-blue-noise-radio`, `images.anchored-density-voronoi-radio`, `images.anchored-density-poisson-radio` | RadioButton | Density: Blue noise, Voronoi halftoning, Poisson disk sampling |
+| NumberBox | `images.anchored-density-percent-number` | NumberBox | Density percent, from 0 to 100 (50 by default). Shown for Density only |
 | RadioButtons | `images.anchored-motif-radio` | RadioButtons | Motif pattern |
 | RadioButton | `images.anchored-motif-hatching-radio`, `images.anchored-motif-triangulation-radio` | RadioButton | Motif: Hatching, Triangulation |
 | NumberBox | `images.anchored-motif-step-number`, `images.anchored-grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
@@ -206,7 +215,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
 | SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor, above the rail of fields they switch; the stage beside the rail belongs to the whole editor) |
 | SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the stage of the support and the rail of the controls below. Fixed nails has the same layout: the rail beside the stage from a page of 960 px, under it on a narrower page |
 | SelectorBarItem "Fixed nails" | `supports.tab-fixed-nails` | SelectorBarItem | Fixed nails. Opening it on a new support saves the support first |
@@ -225,7 +233,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
 | Button "Add support" | `supports.add-support-button` | Button | Add support, shown as + (opens the shape picker of a new 2D support, `supports.shape-picker`; tooltip Add support) |
 | ScrollViewer `PickerScroll` | `supports.shape-picker` | Group | Shape picker of a new support (opened by +, replaces the list while it is open) |
-| Button "Back to the supports" (of the picker) | `supports.shape-picker-back-button` | Button | Back to the supports (returns to the list) |
 | ItemsControl `ShapeTiles` | `supports.shape-picker-grid` | Group | Shapes of a new support (one tile per shape, in the order of the shape box). Each tile has the Tag `window` and its English shape name as CommandParameter |
 | Button tile "Circle" | `supports.shape-circle` | Button | Circle (opens the editor of a new support on this shape) |
 | Button tile "Ellipse" | `supports.shape-ellipse` | Button | Ellipse (opens the editor of a new support on this shape) |
@@ -256,36 +263,38 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | ComboBox `ZoneSupportBox` | `supports.zone-support-combo` | ComboBox | Zone support |
 | NumberBox `ZoneXBox` | `supports.zone-x-number` | Spinner/Edit | Zone X (mm) |
 | NumberBox `ZoneYBox` | `supports.zone-y-number` | Spinner/Edit | Zone Y (mm) |
-| Button `NextButton` | `supports.next-button` | Button | Next: saves the support (adds a new one) and opens Fixed nails |
-| Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
 
 ### Fixed nails sub-tab (`supports.tab-fixed-nails`)
 
-The fixed nail sets of the support, with the controls that create and generate one. A stored set is read only while a String uses it: its shape, sizes and offset are shown and cannot change. A stored set that no String uses stays editable, and Generate computes its nails again. Its note names the Strings that use it (`supports.fixed-set-note-text`).
+The fixed nail sets of the support, with the controls that create and edit one. A stored set is read only while a String uses it: its shape, sizes and offset are shown and cannot change, and its name can still change. A stored set that no String uses stays editable. Each change of a value computes the nails again in real time, and a successful run stores them. A new set is named by its description (kind, size and offset) until a name is typed. Its note names the Strings that use it (`supports.fixed-set-note-text`).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Fixed nails opens on the first set. Empty when the support has no set: no field is shown until + starts one |
+| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Editable while a set is shown: the text of the box is the name of the set, typed to rename it or to name a new set, stored on Enter or when the box loses focus. Fixed nails opens on the first set. Empty when the support has no set: no field is shown until + starts one |
 | Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown. The main action, in the accent colour, while the support has no set shown |
 | Button "−" | `supports.fixed-remove-set-button` | Button | Delete fixed nail set: deletes the chosen stored set through the dependents dialog, then shows the first set left |
-| TextBox | `supports.fixed-set-name-box` | Edit | Fixed nail set name (unique in the project) |
-| Expanders | `supports.fixed-area-block`, `supports.fixed-nails-block` | Group | Dimension and position (the name, the shape, the fill, the grid spacing, the sizes and the position), Nails (the maximum number of nails, the diameter and the minimum distance): the blocks of the fields of a set. One is open at a time, the first when a set is chosen. A field of a closed block is not shown |
-| ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area shape (labelled Shape in the Dimension and position block): the eleven shapes, CSV coordinates disabled with its reason |
+| Expander | `supports.fixed-layout-block` | Group | Layout (the shape, the fill, the placement, Combine with outline): the blocks of the fields of a set are Layout, Size and position, and Nails. One is open at a time, the first when a set is chosen. A field of a closed block is not shown |
+| Expander | `supports.fixed-size-block` | Group | Size and position (the grid spacing, the shape panel with its sizes and options, X and Y): the second block of the fields of a set |
+| Expander | `supports.fixed-nails-block` | Group | Nails (the maximum number of nails, the diameter and the minimum distance): the third block of the fields of a set |
+| ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area shape (labelled Shape in the Layout block): the eleven shapes, CSV coordinates disabled with its reason |
 | NumberBox | `supports.fixed-area-diameter-number`, `supports.fixed-area-side-number`, `supports.fixed-area-width-number`, `supports.fixed-area-height-number`, `supports.fixed-area-corner-number`, `supports.fixed-area-sides-number`, `supports.fixed-area-points-number`, `supports.fixed-area-inner-number`, `supports.fixed-area-petals-number`, `supports.fixed-area-petal-width-number`, `supports.fixed-area-crescent-number`, `supports.fixed-area-offset-number`, `supports.fixed-area-exponent-number` | Spinner/Edit | The sizes and details of the nailing area, the fields of the shape panel of the Shape sub-tab with the prefix `supports.fixed-area-` |
 | NumberBox | `supports.fixed-area-offset-x-number`, `supports.fixed-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres (labelled X (mm) and Y (mm)) |
-| ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Grid (grid spacing shown for Grid), under the shape. Hidden on a set that a String uses |
-| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres |
-| Button | `supports.fixed-generate-button` | Button | Generate: stores the set and its nails on the support. Disabled with the reason when a String uses the support with an image that has anchored nails |
-| Button | `supports.fixed-ok-button` | Button | OK: stores what changed in the set shown, then returns to the supports: its name, its position, and its nails computed again when its shape, its sizes, its fill or its options changed. A set that a String uses can change its name only, and a new set that was not touched is not created |
-| TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused value or a refused Generate, under the actions of the rail |
+| ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Interior (grid spacing shown for Interior), under the shape. Hidden on a set that a String uses |
+| ComboBox | `supports.fixed-placement-combo` | ComboBox | Placement (labelled Placement), under the Fill: Delaunay, Grid. Shown for Interior only, Delaunay for a new set, Grid for a stored set without it. Hidden on a set that a String uses |
+| CheckBox | `supports.fixed-outline-check` | CheckBox | Combine with outline, under the Placement: shown for Interior only, checked for a new set, unchecked for a stored set without it. Hidden on a set that a String uses |
+| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres (labelled Minimum distance (mm), default 10 mm, help text: the smallest distance between the centres of two nails, and between a nail centre and the edge of the support) |
+| TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused run or a refused rename or deletion, under the rail |
 | TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
 | Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
 | Panel | `supports.fixed-area-shape-panel` | Pane | The shape panel of the nailing area, with the fields `supports.fixed-area-<field>` (the ids above) |
-| NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Grid fill |
-| TextBlock | `supports.fixed-generate-reason-text` | Text | The reason Generate is disabled, empty when it is enabled |
+| NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Interior fill |
+| TextBlock | `supports.fixed-reason-text` | Text | The reason the nails are not computed (a String blocks the support, or a value is missing or refused), hidden when there is none |
 | ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
-| ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-grid` | ComboBoxItem | Outline, Grid |
-| TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the Generate run: the nails placed and missing, with the reason |
+| ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-interior` | ComboBoxItem | Outline, Interior (the interior fill) |
+| ComboBoxItem | `supports.fixed-placement-delaunay`, `supports.fixed-placement-grid` | ComboBoxItem | Delaunay, Grid (the interior placement) |
+| TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the last successful run: the nails placed and missing, with the reason. Hidden until a run reports |
+| CheckBox "Show fixed nail area" | `supports.fixed-show-area-check` | CheckBox | Show fixed nail area, under the stage: checked by default. A cleared box stops the drawing of the nailing area and its handles. Shown on Fixed nails only. A view option, not stored |
+| CheckBox "Show nails" | `supports.fixed-show-nails-check` | CheckBox | Show nails, under the stage: checked by default. A cleared box stops the drawing of the nails. Shown on Fixed nails only. A view option, not stored |
 
 ## Spools (`spools.`)
 
@@ -294,7 +303,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `SpoolsIntroImage` (introduction of the list) | `spools.intro-image` | Image | The exploded view of the spool layer, the reel of the spool (`ui/assets/exploded-view/overview-spool.svg`) |
-| Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | name of the spool being edited; empty for a new spool |
 | ListView `SpoolList` | `spools.spool-list` | List | Spools (a click on a row does nothing: Edit and Delete are in the menu of the row) |
 | Button "..." of a row | `spools.spool<N>-actions-button` | Button | Edit or delete <name of the spool> (`<N>` is the identifier of the spool; opens the menu below; disabled with the reason as help text when the project is light or an operation is running) |
@@ -350,7 +358,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | SelectorBarItem "Data" | `string.tab-data` | SelectorBarItem | Data |
 | SelectorBarItem "Parameters" | `string.tab-parameters` | SelectorBarItem | Parameters |
 | SelectorBarItem "Run" | `string.tab-run` | SelectorBarItem | Run |
-| Button "Back to the strings" | `string.back-to-the-strings-button` | Button | Back to the strings |
 
 ### Data sub-tab
 
@@ -372,7 +379,6 @@ Every parameter of the former Compute path page, with the same members, ranges a
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| TextBlock `StatusText` | `string.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `string.result-name-box` | Edit | Name of the result |
 | ListView `SpoolPicker` | `string.spool-list` | List | Spools of the job |
 | NumberBox `OpacityBox` | `string.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
@@ -420,7 +426,6 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | NumberBox `SeedBox` | `string.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `string.problem-text` | Text | The problem message, read from its text (no accessible name) |
 | TextBlock `NotSavedText`, shows "Saved in the project: the image type, the image, the support, the nail layout, the spools, the opacity of the first spool chosen (in that spool), the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `string.not-saved-text` | Text | What is saved |
-| TextBlock `NailsText` | `string.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `string.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `string.lines-number` | Spinner/Edit | Number of lines |
 | NumberBox `MaxLengthBox` | `string.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |

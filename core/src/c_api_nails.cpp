@@ -130,7 +130,7 @@ int32_t loomora_nails_check_limits(const loomora_nail *nails, size_t count,
             rapidjson::Document doc;
             loomora::shape::parse_text(nailing_area_json, std::strlen(nailing_area_json), doc);
             const std::vector<loomora::shape::Point> outline =
-                loomora::shape::resolve_nailing_area_frame(doc, std::string());
+                loomora::shape::resolve_nailing_area(doc, std::string());
             std::vector<std::pair<double, double> > points;
             points.reserve(outline.size());
             for (size_t i = 0; i < outline.size(); ++i)

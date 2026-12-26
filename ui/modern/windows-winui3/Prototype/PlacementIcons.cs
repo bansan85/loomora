@@ -1,6 +1,6 @@
 // Miniatures of the placements of the nails, in a 36 × 36 square: 0 outline, 1 edge, 2 density, 3 grid, 4 motif, 5 grid following
-// the contours. The square is the support (the frame of the icon), the black circle is the shape of the image and is the same in
-// every icon, and the dots are the nails at the place of their placement (y down).
+// the contours. The square is the support (the frame of the icon), the black circle is the shape of the image in Fill (FixedSetFill
+// draws no shape), and the dots are the nails at the place of their placement (y down).
 using System;
 using System.Collections.Generic;
 using Microsoft.UI;
@@ -22,37 +22,52 @@ internal static class PlacementIcons
     private static readonly Point Centre = new Point(18, 18);
     private const double ShapeRadius = 11;
 
-    private const double NailRadius = 1.6;
+    // The radius of a nail (px). A fixed nail set draws its nails at FixedSetNailRadius, twice as large.
+    internal const double NailRadius = 1.6;
+    internal const double FixedSetNailRadius = 2 * NailRadius;
 
     // Draws the icon of a placement index (the order of the radio buttons) in the canvas of its icon: the support, the
     // shape and the nails. The support has no fill here, so its outline is the default one of DrawingStyle. The nails take the
-    // nailing area colour (DrawingStyle.NailingAreaColor). The shape keeps black.
+    // nail colour (DrawingStyle.NailColor). The shape keeps black.
     public static void Fill(Canvas icon, int placement)
     {
         icon.Children.Clear();
-        icon.Children.Add(new Path
-        {
-            Data = new RectangleGeometry { Rect = new Rect(Left, Top, Side, Side) },
-            Stroke = DrawingStyle.SupportOutlineDefault,
-            StrokeThickness = DrawingStyle.SupportThickness,
-        });
+        icon.Children.Add(SupportPath());
         icon.Children.Add(new Path
         {
             Data = new EllipseGeometry { Center = Centre, RadiusX = ShapeRadius, RadiusY = ShapeRadius },
             Fill = new SolidColorBrush(Colors.Black),
         });
-        icon.Children.Add(new Path
-        {
-            Data = Nails(placement),
-            Fill = new SolidColorBrush(DrawingStyle.NailingAreaColor),
-        });
+        icon.Children.Add(NailPath(Nails(placement, NailRadius)));
     }
 
-    private static Geometry Nails(int placement)
+    // The icon of a fill of a fixed nail set (the Fill dropdown of Fixed nails): the support and its nails, the nails at
+    // FixedSetNailRadius, and no shape, because the image is defined later.
+    public static void FixedSetFill(Canvas icon, int placement)
+    {
+        icon.Children.Clear();
+        icon.Children.Add(SupportPath());
+        icon.Children.Add(NailPath(Nails(placement, FixedSetNailRadius)));
+    }
+
+    private static Path SupportPath() => new Path
+    {
+        Data = new RectangleGeometry { Rect = new Rect(Left, Top, Side, Side) },
+        Stroke = DrawingStyle.SupportOutlineDefault,
+        StrokeThickness = DrawingStyle.SupportThickness,
+    };
+
+    private static Path NailPath(Geometry nails) => new Path
+    {
+        Data = nails,
+        Fill = DrawingStyle.Brush(DrawingStyle.NailColor),
+    };
+
+    private static Geometry Nails(int placement, double radius)
     {
         GeometryGroup group = new GeometryGroup();
         foreach (Point nail in NailPoints(placement))
-            group.Children.Add(new EllipseGeometry { Center = nail, RadiusX = NailRadius, RadiusY = NailRadius });
+            group.Children.Add(new EllipseGeometry { Center = nail, RadiusX = radius, RadiusY = radius });
         return group;
     }
 

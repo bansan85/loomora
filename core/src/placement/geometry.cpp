@@ -1,17 +1,20 @@
 #include "placement/geometry.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 
 namespace loomora {
 namespace placement {
 
-double closed_arc_length(const std::vector<Point> &polygon) {
+namespace {
+
+// Sum of the lengths of the first `segments` segments, in order: segment i runs from polygon[i] to
+// polygon[(i + 1) % n].
+double sum_of_segments(const std::vector<Point> &polygon, std::size_t segments) {
     const std::size_t n = polygon.size();
-    if (n < 2)
-        return 0.0;
     double total = 0.0;
-    for (std::size_t i = 0; i < n; ++i) {
+    for (std::size_t i = 0; i < segments; ++i) {
         const Point &a = polygon[i];
         const Point &b = polygon[(i + 1) % n];
         const double dx = b.x - a.x;
@@ -19,6 +22,20 @@ double closed_arc_length(const std::vector<Point> &polygon) {
         total += std::sqrt(dx * dx + dy * dy);
     }
     return total;
+}
+
+} // namespace
+
+double closed_arc_length(const std::vector<Point> &polygon) {
+    if (polygon.size() < 2)
+        return 0.0;
+    return sum_of_segments(polygon, polygon.size());
+}
+
+double open_arc_length(const std::vector<Point> &chain) {
+    if (chain.size() < 2)
+        return 0.0;
+    return sum_of_segments(chain, chain.size() - 1);
 }
 
 double closed_polygon_area(const std::vector<Point> &polygon) {
@@ -52,6 +69,30 @@ bool point_in_polygon(double x, double y, const std::vector<Point> &polygon) {
         }
     }
     return inside;
+}
+
+double distance_to_contour_mm(double x, double y, const std::vector<Point> &polygon) {
+    double best = 1.0e30;
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[(i + 1) % polygon.size()];
+        const double dx = b.x - a.x;
+        const double dy = b.y - a.y;
+        const double len2 = dx * dx + dy * dy;
+        double t = len2 > 0.0 ? ((x - a.x) * dx + (y - a.y) * dy) / len2 : 0.0;
+        t = std::max(0.0, std::min(1.0, t));
+        const double px = a.x + t * dx - x;
+        const double py = a.y + t * dy - y;
+        best = std::min(best, px * px + py * py);
+    }
+    return best < 1.0e30 ? std::sqrt(best) : best;
+}
+
+bool clear_of_outer_contour(const std::vector<Point> &outline, std::int64_t min_um, const PointUm &p) {
+    const double x_mm = static_cast<double>(p.x) / 1000.0;
+    const double y_mm = static_cast<double>(p.y) / 1000.0;
+    const double distance_um = 1000.0 * distance_to_contour_mm(x_mm, y_mm, outline);
+    return distance_um >= static_cast<double>(min_um);
 }
 
 std::int64_t round_to_um(double mm) {

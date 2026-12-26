@@ -63,6 +63,13 @@ struct MeshRun {
 MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::int64_t spacing_um,
                       std::int64_t min_distance_um, const MeshHooks &hooks);
 
+// The nodes of one loop of the solid shape for the adaptive grid (ADR 0036). A closed loop is
+// walked from its first vertex, with a node every spacing_um of its length, so its nodes lie on
+// its outline. An open chain has n = max(1, round(L / spacing_um)) nodes at the places of
+// place_on_open_arc, where L is its length. Positions are in micrometres. The result is empty below
+// two vertices or for a spacing below 1 micrometre.
+std::vector<PointUm> loop_samples(const ShapeLoop &shape_loop, std::int64_t spacing_um);
+
 // The cap of the adaptive grid (decision D4), counted on the coarse cells of spacing_um before any of them
 // is visited: a grid of more than kMeshMaxCellsSide cells on a side throws std::invalid_argument,
 // "grid_spacing_mm: ...". Nothing is refused when the bounding box is less than a micrometre wide or high,
@@ -87,8 +94,10 @@ struct MeshPlacement {
     bool cancelled;                 // attempt() asked to stop; no node is returned
     std::int64_t spacing_um;        // the effective spacing, in micrometres
     std::vector<PlacedNail> nails;  // the nodes kept, in generation order, each of its contour kind
-    // The nodes of the final pass dropped for being closer than the minimum distance to a node kept before (the
-    // Delaunay mode also counts its own drops at the spacing). Zero means no node was lost to the distance.
+    // The nodes dropped for being closer than the minimum distance to the outer contour of the
+    // support (every node of the mesh, outline nodes included), or to a node kept before.
+    // The Delaunay mode also counts its own drops at the spacing. Zero means no node was lost
+    // to the distance.
     std::uint64_t dropped_min_distance;
     // The sides of the solid shape that the Delaunay mode could not keep as constraints, touching a side or closer than 1
     // micrometre to one (ADR 0036, the contour mode); zero for the adaptive grid and without contours.

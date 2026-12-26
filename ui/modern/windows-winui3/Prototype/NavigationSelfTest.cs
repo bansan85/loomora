@@ -1,8 +1,9 @@
 // The checks of the navigation rules that need no UI: which tab is not available and why, when an open editor can be
-// left, the colour of the Spools icon on each theme, and the first-run flow. Called by Settings.SelfTest. Each failing
+// left, the colour of the Spools icon on each theme, and the section a new project opens. Called by Settings.SelfTest. Each failing
 // check is added to the list as a sentence.
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Session;
 
@@ -14,8 +15,9 @@ internal static class NavigationSelfTest
     {
         CheckUnavailableTabs(failures);
         CheckEditorLeave(failures);
+        CheckReturnToList(failures);
         CheckSpoolIconColour(failures);
-        CheckFirstRunFlow(failures);
+        CheckStartSection(failures);
         CheckStringSection(failures);
     }
 
@@ -34,23 +36,10 @@ internal static class NavigationSelfTest
                "the String tab must take the place of the Nails tab, between Network and Workshop");
     }
 
-    // The first-run flow: a new project opens the Supports page, and the first object of each kind opens the next section. An object
-    // that is not the first of its kind changes nothing.
-    private static void CheckFirstRunFlow(List<string> failures)
+    // A new project opens the Supports page. Adding an object opens no other section (the list and the tabs do).
+    private static void CheckStartSection(List<string> failures)
     {
         Expect(failures, FirstRunFlow.StartSection == "supports", "a new project opens the Supports page");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 0) == "images",
-               "the first support opens the Images tab");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 0) == "spools",
-               "the first image opens the Spools tab");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 0) == "string",
-               "the first spool opens the String list");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Support, 1) == null,
-               "a support that is not the first one changes nothing");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Image, 3) == null,
-               "an image that is not the first one changes nothing");
-        Expect(failures, FirstRunFlow.SectionAfter(FirstRunObject.Spool, 12) == null,
-               "a spool that is not the first one changes nothing");
     }
 
     // The Spools icon is mid-grey on the light theme and white on the dark theme, with no other colour (ShellWindow.SpoolSvg).
@@ -77,6 +66,37 @@ internal static class NavigationSelfTest
                "a blocked save is the reason the editor stays, when the input is valid");
         Expect(failures, EditorLeave.RefusalOf(true, null, null) == null,
                "a valid change with no block is saved, so the editor leaves");
+    }
+
+    // The title returns to the list as a click on the tab does: the list opens only when the editor is left.
+    private static void CheckReturnToList(List<string> failures)
+    {
+        var refused = new FakeEditor(leaves: false);
+        EditorLeave.ReturnToListAsync(refused).GetAwaiter().GetResult();
+        Expect(failures, refused.ListShown == 0, "an editor that is refused must keep the list closed");
+
+        var left = new FakeEditor(leaves: true);
+        EditorLeave.ReturnToListAsync(left).GetAwaiter().GetResult();
+        Expect(failures, left.ListShown == 1, "an editor that is left must show the list once");
+    }
+
+    // An editor tab that answers the leave with a fixed value and counts the lists it shows.
+    private sealed class FakeEditor : IEditorTab
+    {
+        private readonly bool _leaves;
+
+        public FakeEditor(bool leaves)
+        {
+            _leaves = leaves;
+        }
+
+        public int ListShown { get; private set; }
+
+        public bool EditorOpen => true;
+
+        public Task<bool> TryLeaveEditorAsync() => Task.FromResult(_leaves);
+
+        public void ShowList() => ListShown++;
     }
 
     // A tab not available in this version is named by its feature (Session/Unavailable.cs), which gives its reason.

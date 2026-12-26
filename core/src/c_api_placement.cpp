@@ -21,13 +21,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "c_api_placement_handle.hpp"
+#include "c_api_project_editor_handle.hpp"
 #include "errors.hpp"
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
@@ -242,6 +245,36 @@ lp::Geometry geometry_of(const loomora_placement_input &in) {
     return g;
 }
 
+// Moves the support into the frame of the nails of the layout: the nails are stored relative to the
+// centre of the layout, so the outline, the exclusions and the centre of the support shift by minus
+// the offset of the layout (spec 007, research D7). The offset is the one the run gives
+// (layout_offset of params_json, for a set that is not stored yet or that changed); without it, the
+// stored offset of the layout, and no shift when the editor does not hold the layout.
+void shift_to_layout(const loomora_editor &e, const lp::Params &params, lp::Geometry &g) {
+    double dx = params.layout_x_mm;
+    double dy = params.layout_y_mm;
+    if (!params.has_layout_offset) {
+        const std::map<uint32_t, loomora::format::StagedLayout> &layouts = e.editor.layouts();
+        const std::map<uint32_t, loomora::format::StagedLayout>::const_iterator found =
+            layouts.find(params.layout);
+        if (found == layouts.end())
+            return;
+        dx = found->second.layout.x_mm;
+        dy = found->second.layout.y_mm;
+    }
+    for (size_t i = 0; i < g.outline.size(); ++i) {
+        g.outline[i].x -= dx;
+        g.outline[i].y -= dy;
+    }
+    for (size_t k = 0; k < g.exclusions.size(); ++k)
+        for (size_t i = 0; i < g.exclusions[k].size(); ++i) {
+            g.exclusions[k][i].x -= dx;
+            g.exclusions[k][i].y -= dy;
+        }
+    g.centre_x_mm = -dx;
+    g.centre_y_mm = -dy;
+}
+
 // ---- Compute nails, method motif (spec 010, T051, contracts/motif-layout.md sections 2 and 3) ----
 
 // The number of nails above which refused_strings counts only the strings shorter than the minimum distance:
@@ -397,17 +430,18 @@ std::string refused_answer(const lp::Refusal &refusal) {
     return text;
 }
 
-// The answer of an accepted motif: {"status":"ok","nail_count":...,"dropped_lines":...,"refused_strings":...,
-// "motif":{...}} (section 3 of the contract).
-std::string ok_answer(std::size_t nail_count, std::size_t dropped_lines, std::size_t refused, const lp::Motif &motif) {
+// The answer of an accepted motif: {"status":"ok","nail_count":...,"dropped_lines":...,
+// "dropped_min_distance":...,"refused_strings":...,"motif":{...}} (section 3 of the contract).
+std::string ok_answer(const lp::MotifRun &run, std::size_t refused) {
     std::string text;
     JsonWriter writer(text);
     writer.begin_object();
     writer.field_string("status", "ok");
-    writer.field_uint("nail_count", nail_count);
-    writer.field_uint("dropped_lines", dropped_lines);
+    writer.field_uint("nail_count", run.placement.nails.size() + run.corners.size());
+    writer.field_uint("dropped_lines", run.placement.dropped_lines);
+    writer.field_uint("dropped_min_distance", run.dropped_min_distance);
     writer.field_uint("refused_strings", refused);
-    write_motif(writer, motif);
+    write_motif(writer, run.motif);
     writer.end_object();
     return text;
 }
@@ -566,10 +600,13 @@ std::string motif_refusal_field(const lp::Refusal &refusal) {
 // image as a whole: the solid shapes of the gray raster, traced as the vector run does, when the
 // input has one, and the one outline of the input (the holes as exclusions) otherwise. The corners
 // of the traced outlines get one corner nail each (boundary on an outer ring, exclusion_boundary on
-// a hole). Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
-int32_t answer_motif(const lp::MotifRequest &request, const loomora_placement_input &in,
+// a hole). The outline of the input is the support edge: a nail closer than min_distance_mm to it
+// is dropped and counted in dropped_min_distance. Throws the refusal of a member of the geometry
+// (the rules of loomora_placement_run).
+int32_t answer_motif(lp::MotifRequest request, const loomora_placement_input &in,
                      loomora_progress_fn progress, void *user, loomora_placement **out) {
     const lp::Geometry geometry = geometry_of(in);
+    request.outline = geometry.outline;
     const lpath::TracedImage image = lpath::trace_geometry(geometry);
     lp::MotifRun run;
     lp::Refusal refusal;
@@ -585,9 +622,8 @@ int32_t answer_motif(const lp::MotifRequest &request, const loomora_placement_in
                                                  min_distance_um, progress, user, cancelled);
     if (cancelled)
         return LOOMORA_ERR_CANCELLED;
-    const size_t nail_count = run.placement.nails.size() + run.corners.size();
     *out = motif_handle(run.placement.nails, run.corners, request.nail_diameter_mm,
-                        ok_answer(nail_count, run.placement.dropped_lines, refused, run.motif));
+                        ok_answer(run, refused));
     return 0;
 }
 
@@ -618,13 +654,14 @@ bool image_kind_of(const char *name, lp::ImageKind &kind) {
     return true;
 }
 
-// The fill name of loomora_fill_check (the fixed names of spec 011). "mesh" is the mesh with contours, the grid
-// following the contours. Returns false for an unknown name.
+// The fill name of loomora_fill_check (the fixed names of spec 011). "interior" is the mesh without
+// contours, "mesh" the mesh with contours, the grid following the contours. Returns false for an
+// unknown name.
 bool fill_kind_of(const char *name, lp::FillKind &kind) {
     if (std::strcmp(name, "outline") == 0)
         kind = lp::FillKind::kOutline;
-    else if (std::strcmp(name, "grid") == 0)
-        kind = lp::FillKind::kGrid;
+    else if (std::strcmp(name, "interior") == 0)
+        kind = lp::FillKind::kInterior;
     else if (std::strcmp(name, "edge") == 0)
         kind = lp::FillKind::kEdge;
     else if (std::strcmp(name, "density") == 0)
@@ -728,13 +765,14 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
         // The method `motif` has its own request and its own answer (spec 010, T051).
         lp::MotifRequest motif_request;
         if (read_motif_request(in->params_json, motif_request))
-            return answer_motif(motif_request, *in, progress, user, out);
+            return answer_motif(std::move(motif_request), *in, progress, user, out);
         lp::Params params = lp::Params();
         if (!params_of(in->params_json, params))
             return LOOMORA_ERR_INVALID;
         image_rule(params, in->gray != NULL);
         name_rule(e, params);
         lp::Geometry geometry = geometry_of(*in);
+        shift_to_layout(*e, params, geometry);
         const lp::Result result = lp::place(params, geometry, progress, user);
         if (result.cancelled)
             return LOOMORA_ERR_CANCELLED;

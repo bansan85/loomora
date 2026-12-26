@@ -1,11 +1,13 @@
-// The checks of the Images page that need no UI: the sub-tabs of the editor and the tab a new image opens on, the anchored
-// fill list with its disabled fills (the fill checks read the core), the range of the maximum number of nails, the refusal to
-// leave a new image with no anchored choice, the enabling of Remove image, the reset of the customisation, the threshold of
-// the image, and the notice of a fill reset on an image type change. Called by Settings.SelfTest. Each failing check is added
-// to the list as a sentence.
+// The checks of the Images page: the sub-tabs of the editor and the tab it opens on, the anchored fill list (the fill checks
+// read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
+// the maximum number of nails, the reset of the customisation, the threshold of the image, the notice of a fill reset on an image
+// type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
+// fit of the box on the stage), the nail colour, and the reason that disables the Import button.
+// Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -21,12 +23,117 @@ internal static class ImagesPageSelfTest
         CheckPhotographFills(failures);
         CheckSolidShapesFills(failures);
         CheckBlockedFills(failures);
+        CheckFillOptionsHeader(failures);
+        CheckAnchoredGroups(failures);
+        CheckEdgeThresholds(failures);
+        CheckFillOptionsMapping(failures);
+        CheckDensityOptions(failures);
         CheckMaxNails(failures);
-        CheckLeaveRefusal(failures);
-        CheckRemoveEnabled(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
         CheckThreshold(failures);
+        CheckWidth(failures);
+        CheckAnchoredPreview(failures);
+        CheckNailColour(failures);
+        CheckImportBlockReason(failures);
+    }
+
+    // The Import button is enabled with no project open and no other operation running: the import creates the project, as a save
+    // on the Supports tab does. A light project (read-only) and a running operation disable it, and the read-only reason comes first.
+    // Without a project the read-only reason is null (ProjectSession.ReadOnlyReason), so the reason is null here.
+    private static void CheckImportBlockReason(List<string> failures)
+    {
+        Expect(failures, ImagesPage.ImportBlockReason(null, false) is null,
+               "the Import button must be enabled with no project open and no operation running");
+        Expect(failures, ImagesPage.ImportBlockReason(null, true) is not null,
+               "the Import button must be disabled while another operation runs");
+        Expect(failures, ImagesPage.ImportBlockReason("This project is read-only.", false) == "This project is read-only.",
+               "the Import button of a light project must show its read-only reason");
+        Expect(failures, ImagesPage.ImportBlockReason("This project is read-only.", true) == "This project is read-only.",
+               "the read-only reason of a light project must come before the busy reason");
+    }
+
+    // The anchored nails preview. The luminance of a pixel is Rec. 601 over white for its alpha. A transparent pixel reads as white
+    // (no solid). The image sent to the placement keeps at most 4096 px a side (nearest sampling). The box of the image is its width
+    // in mm and the height of the image as customised. The box is fitted on the stage with the same scale in both directions.
+    private static void CheckAnchoredPreview(List<string> failures)
+    {
+        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 255) == 76, "a pure red opaque pixel must have the luminance 76");
+        Expect(failures, ImagesPage.LumaOf(255, 255, 255, 255) == 255, "a white opaque pixel must have the luminance 255");
+        Expect(failures, ImagesPage.LumaOf(0, 0, 0, 255) == 0, "a black opaque pixel must have the luminance 0");
+        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 0) == 255, "a transparent pixel must read as white whatever its colour");
+        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 128) == 165, "a half transparent red pixel must blend over white to 165");
+
+        Expect(failures, ImagesPage.CapSize(300, 200, 4096) == (300, 200), "an image within the cap must keep its size");
+        Expect(failures, ImagesPage.CapSize(5000, 2500, 4096) == (4096, 2048), "a 5000 by 2500 image must be capped to 4096 by 2048");
+        Expect(failures, ImagesPage.CapSize(8192, 1, 4096) == (4096, 1), "a side of 1 px must stay 1 px when the other side is capped");
+        Expect(failures, ImagesPage.CapSize(4097, 4097, 4096) == (4096, 4096), "a square one pixel over the cap must be capped to it");
+
+        Expect(failures, ImagesPage.PreviewFrameMm(10, 400, 200) == (100, 50),
+               "a 10 cm image of 400 by 200 px must frame a box of 100 by 50 mm");
+        Expect(failures, ImagesPage.PreviewFrameMm(10, 200, 400) == (100, 200),
+               "a 10 cm image of 200 by 400 px must frame a box of 100 by 200 mm");
+
+        Expect(failures, ImagesPage.StageFit(100, 50, 200, 200) == (2, 0, 50),
+               "a 100 by 50 mm box on a 200 by 200 stage must scale 2 px per mm and centre vertically");
+        Expect(failures, ImagesPage.StageFit(50, 100, 200, 200) == (2, 50, 0),
+               "a 50 by 100 mm box on a 200 by 200 stage must scale 2 px per mm and centre horizontally");
+
+        var pixels = new byte[] { 255, 0, 0, 255, 0, 0, 0, 0 };
+        PlacementGray pair = ImagesPage.PlacementGrayOf(new RgbaImage(pixels, 2, 1), 4096);
+        Expect(failures, pair.Width == 2 && pair.Height == 1 && pair.Luma.SequenceEqual(new byte[] { 76, 255 }),
+               "a red pixel and a transparent pixel must give the luminances 76 and 255");
+
+        var row = new byte[] { 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+        PlacementGray capped = ImagesPage.PlacementGrayOf(new RgbaImage(row, 4, 1), 2);
+        Expect(failures, capped.Width == 2 && capped.Height == 1 && capped.Luma.SequenceEqual(new byte[] { 0, 255 }),
+               "an image of 4 by 1 px capped to 2 px must keep the pixels 0 and 2 of its row");
+    }
+
+    // The nails of the Images tab (the anchored preview dots and the fill icons, shared with the Supports page) take the nail colour
+    // of the Supports stage: the one constant DrawingStyle.NailColor, which JobStage gives its nails too.
+    private static void CheckNailColour(List<string> failures)
+    {
+        Expect(failures, SameColour(ImagesPage.NailDotsPath(new Microsoft.UI.Xaml.Media.GeometryGroup()).Fill, DrawingStyle.NailColor),
+               "the anchored preview dots must take the nail colour of the Supports stage");
+        var fillIcon = new Microsoft.UI.Xaml.Controls.Canvas();
+        PlacementIcons.Fill(fillIcon, 0);
+        Expect(failures, SameColour(fillIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
+               "the nails of an anchored fill icon must take the nail colour of the Supports stage");
+        var fixedIcon = new Microsoft.UI.Xaml.Controls.Canvas();
+        PlacementIcons.FixedSetFill(fixedIcon, 0);
+        Expect(failures, SameColour(fixedIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
+               "the nails of a fixed nail fill icon must take the nail colour of the Supports stage");
+    }
+
+    // True when the brush is a solid brush of the colour `expected`, alpha included.
+    private static bool SameColour(Microsoft.UI.Xaml.Media.Brush? brush, Windows.UI.Color expected) =>
+        brush is Microsoft.UI.Xaml.Media.SolidColorBrush solid && solid.Color.A == expected.A && solid.Color.R == expected.R
+        && solid.Color.G == expected.G && solid.Color.B == expected.B;
+
+    // The width of an image is 10 cm when it holds none. A width is valid when it is a finite number above 0 and at most 1000 cm.
+    // The height follows the pixel ratio of the image, and a refused width or an image with no pixel width has no height.
+    private static void CheckWidth(List<string> failures)
+    {
+        Expect(failures, ImagesPage.WidthCmOf(null) == 10, "an image with no width must show 10 cm");
+        Expect(failures, ImagesPage.WidthCmOf(12.5) == 12.5, "an image with a width must show that width");
+        Expect(failures, ImagesPage.WidthProblem(0.001) is null && ImagesPage.WidthProblem(10) is null && ImagesPage.WidthProblem(1000) is null,
+               "a width from 0.001 to 1000 cm must be accepted");
+        Expect(failures, ImagesPage.WidthProblem(0) is not null && ImagesPage.WidthProblem(-1) is not null,
+               "a width of 0 cm or less must be refused");
+        Expect(failures, ImagesPage.WidthProblem(1000.5) is not null, "a width above 1000 cm must be refused");
+        Expect(failures, ImagesPage.WidthProblem(double.NaN) is not null && ImagesPage.WidthProblem(double.PositiveInfinity) is not null,
+               "a width that is not a finite number must be refused");
+        Expect(failures, ImagesPage.HeightCmOf(10, 16, 32) == 20, "a 16 by 32 px image 10 cm wide must be 20 cm high");
+        Expect(failures, ImagesPage.HeightCmOf(12, 4000, 3000) == 9, "the height must keep the pixel ratio of the image");
+        Expect(failures, ImagesPage.HeightCmOf(10, 0, 32) is null, "an image with no pixel width must show no height");
+        Expect(failures, ImagesPage.HeightCmOf(0, 16, 32) is null, "a refused width must show no height");
+        // The height is taken from the size of the image as customised: a 16 by 32 px image turned a quarter turn is 32 by 16 px,
+        // so it is 5 cm high at 10 cm wide, not 20 cm.
+        Expect(failures, ImagesPage.HeightCmOf(10, 32, 16) == 5,
+            "an image of 16 by 32 px turned a quarter turn (32 by 16 px) must be 5 cm high at 10 cm wide");
+        Expect(failures, ImagesPage.HeightLabel(20) == "Height 20 cm" && ImagesPage.HeightLabel(null) == string.Empty,
+               "the height must read Height 20 cm, and nothing when there is none");
     }
 
     // The sub-tabs of the image editor are Source, Customisation and Anchored nails, in this order.
@@ -37,11 +144,14 @@ internal static class ImagesPageSelfTest
                "the sub-tabs of the image editor must be Source, Customisation and Anchored nails, in this order");
     }
 
-    // "+" opens the editor of the new image on Anchored nails. An image opened from the list opens on Source.
+    // The editor of an image opens on Source, a new one as a listed one. Without a stored fill the Fill list shows No anchored
+    // nails; a stored fill is shown as it is.
     private static void CheckStartTab(List<string> failures)
     {
-        Expect(failures, ImagesPage.StartTab(newImage: true) == ImagesPage.Tab.Anchored, "a new image must open on Anchored nails");
-        Expect(failures, ImagesPage.StartTab(newImage: false) == ImagesPage.Tab.Source, "an image opened from the list must open on Source");
+        Expect(failures, ImagesPage.StartTab() == ImagesPage.Tab.Source, "the editor of an image must open on Source");
+        Expect(failures, ImagesPage.OpeningFill(null) == ImagesPage.NoAnchoredFill,
+               "an image with no stored fill must show No anchored nails in the Fill list");
+        Expect(failures, ImagesPage.OpeningFill("edge") == "edge", "an image with a stored fill must show that fill");
     }
 
     // The Fill dropdown lists No anchored nails first, then Edge, Density, Motif and Grid following the contours, whatever
@@ -68,59 +178,157 @@ internal static class ImagesPageSelfTest
                "the anchored fills must show the names Edge, Density, Motif and Grid following the contours");
     }
 
-    // A disabled fill shows its reason in parentheses after its name, without the full stop. An allowed fill shows its name alone.
+    // An allowed fill shows its name alone. A fill blocked by fixed nails stays listed, disabled, with the reason in parentheses.
     private static void CheckChoiceText(List<string> failures)
     {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(new[]
+        IReadOnlyList<FillAvailability> allowed = new[]
         {
-            new FillAvailability("edge", false, "needs solid shapes.", true),
+            new FillAvailability("edge", true, string.Empty, true),
             new FillAvailability("density", true, string.Empty, true),
             new FillAvailability("motif", true, string.Empty, true),
             new FillAvailability("mesh", true, string.Empty, true),
-        }, Array.Empty<string>());
-        Expect(failures, Choice(choices, "edge") is { Allowed: false, Text: "Edge (needs solid shapes)" },
-               "a disabled fill must show its reason in parentheses after its name");
+        };
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(allowed, Array.Empty<string>());
         Expect(failures, Choice(choices, "density") is { Allowed: true, Text: "Density" }, "an allowed fill must show its name alone");
+        IReadOnlyList<AnchoredChoice> blocked = ImagesPage.AnchoredChoices(allowed, new[] { "Support A" });
+        Expect(failures, Choice(blocked, "edge") is { Allowed: false, Text: "Edge (blocked by the fixed nails of \"Support A\")" },
+               "a fill blocked by fixed nails must show its reason in parentheses after its name");
     }
 
-    // A photograph allows Edge and Density. Motif and Grid following the contours are disabled, each with its reason.
+    // A photograph allows Edge and Density: the list has no Motif or Grid following the contours entry, and no disabled entry.
     private static void CheckPhotographFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("photograph"), Array.Empty<string>());
         Expect(failures, Choice(choices, "edge") is { Allowed: true }, "a photograph must allow Edge");
         Expect(failures, Choice(choices, "density") is { Allowed: true }, "a photograph must allow Density");
-        AnchoredChoice? motif = Choice(choices, "motif");
-        Expect(failures, motif is { Allowed: false } && motif.Text.StartsWith("Motif (", StringComparison.Ordinal) && motif.Text.EndsWith(')')
-                         && motif.Text.Length > "Motif ()".Length,
-               "Motif must be disabled for a photograph, with its reason");
-        AnchoredChoice? mesh = Choice(choices, "mesh");
-        Expect(failures, mesh is { Allowed: false } && mesh.Text.StartsWith("Grid following the contours (", StringComparison.Ordinal)
-                         && mesh.Text.EndsWith(')') && mesh.Text.Length > "Grid following the contours ()".Length,
-               "Grid following the contours must be disabled for a photograph, with its reason");
+        Expect(failures, Choice(choices, "motif") is null, "a photograph must not list Motif");
+        Expect(failures, Choice(choices, "mesh") is null, "a photograph must not list Grid following the contours");
+        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list must have no disabled entry for a photograph");
         Expect(failures, Choice(choices, ImagesPage.NoAnchoredFill) is { Allowed: true },
                "No anchored nails must stay available for a photograph");
     }
 
-    // Solid shapes allow all four anchored fills.
+    // Solid shapes allow Edge, Motif and Grid following the contours, not Density: the list has no Density entry and no disabled entry.
     private static void CheckSolidShapesFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"), Array.Empty<string>());
-        Expect(failures, choices.Skip(1).All(choice => choice.Allowed),
-               "solid shapes must allow Edge, Density, Motif and Grid following the contours");
+        Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(
+                   new[] { ImagesPage.NoAnchoredFill, JobsEntry.PlacementEdge, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh }),
+               "solid shapes must list No anchored nails, Edge, Motif and Grid following the contours, and no Density");
+        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list of solid shapes must have no disabled entry");
     }
 
-    // While Strings use the image on a support with fixed nails, the four fills are disabled and their reason names those
-    // Strings. No anchored nails stays available (spec FR-014a).
+    // While Strings use the image on a support with fixed nails, the fills of the image type are disabled and their reason names
+    // those Strings. No anchored nails stays available (spec FR-014a).
     private static void CheckBlockedFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"),
                                                                            new[] { "Square String", "Round String" });
-        Expect(failures, choices.Count == 5 && choices[0].Allowed, "No anchored nails must stay available while Strings block the fills");
+        Expect(failures, choices.Count == 4 && choices[0].Allowed, "No anchored nails must stay available while Strings block the fills");
         Expect(failures, choices.Skip(1).All(choice => !choice.Allowed),
                "every anchored fill must be disabled while a String uses fixed nails with this image");
         Expect(failures, choices.Skip(1).All(choice => choice.Text.Contains("Square String", StringComparison.Ordinal)
                                                        && choice.Text.Contains("Round String", StringComparison.Ordinal)),
                "the reason of a blocked fill must name the Strings that block it");
+    }
+
+    // The options of a fill form their own group, named after the fill. Density, Motif and Grid following the contours have options.
+    // No fill, No anchored nails and Edge have none: the group is hidden.
+    private static void CheckFillOptionsHeader(List<string> failures)
+    {
+        Expect(failures, ImagesPage.FillOptionsHeader(null) is null, "no fill chosen must show no options group");
+        Expect(failures, ImagesPage.FillOptionsHeader(ImagesPage.NoAnchoredFill) is null, "No anchored nails must show no options group");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementEdge) == "Edge",
+               "the options group of Edge must be named Edge");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementDensity) == "Density",
+               "the options group of Density must be named Density");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementMotif) == "Motif",
+               "the options group of Motif must be named Motif");
+        Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementMesh) == "Grid following the contours",
+               "the options group of Grid following the contours must be named Grid following the contours");
+    }
+
+    // The groups of the anchored nails keep their expanded state on a value change: the Nails group and the options group of the
+    // fill stay as the person left them. A fill pick or the opening of an image lays them out: Nails opens, the options group closes.
+    private static void CheckAnchoredGroups(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("NailsSection") is not Microsoft.UI.Xaml.Controls.Expander nails
+            || page.FindName("FillOptionsSection") is not Microsoft.UI.Xaml.Controls.Expander options
+            || page.FindName("AnchoredFillBox") is not Microsoft.UI.Xaml.Controls.ComboBox fills)
+        {
+            failures.Add("images page, the Nails group, the fill options group and the Fill list must exist on the page");
+            return;
+        }
+        nails.IsExpanded = false;
+        options.IsExpanded = true;
+        page.ShowAnchoredValues();
+        Expect(failures, !nails.IsExpanded && options.IsExpanded,
+               "a value change must keep the expanded state of the Nails group and of the fill options group");
+        fills.Items.Add(new Microsoft.UI.Xaml.Controls.ComboBoxItem { Tag = JobsEntry.PlacementEdge });
+        fills.SelectedIndex = 0;
+        page.ShowAnchoredFields();
+        Expect(failures, nails.IsExpanded && !options.IsExpanded,
+               "a fill pick must open the Nails group and close the fill options group");
+    }
+
+    // The thresholds of Edge are whole numbers from 0 to 255, and the high one is at least the low one (the core checks the same).
+    private static void CheckEdgeThresholds(List<string> failures)
+    {
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(50, 150) is null, "the default Edge thresholds 50 and 150 must be accepted");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(100, 100) is null, "equal Edge thresholds must be accepted");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(0, 255) is null && ImagesPage.EdgeThresholdsProblem(255, 255) is null,
+               "the bounds 0 and 255 of the Edge thresholds must be accepted");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(150, 50) is not null,
+               "a high threshold below the low threshold must be refused");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(50, 49) is not null,
+               "a high threshold one below the low threshold must be refused");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(-1, 150) is not null && ImagesPage.EdgeThresholdsProblem(50, 256) is not null,
+               "an Edge threshold out of 0 to 255 must be refused");
+        Expect(failures, ImagesPage.EdgeThresholdsProblem(50.5, 150) is not null && ImagesPage.EdgeThresholdsProblem(50, double.NaN) is not null,
+               "an Edge threshold that is not a whole number must be refused");
+    }
+
+    // The Edge and Density values of a fill come from its controls. The members the controls do not show are kept, and the
+    // thresholds are stored as whole numbers.
+    private static void CheckFillOptionsMapping(List<string> failures)
+    {
+        var basis = ComputeNailsParams.Default with
+        {
+            Placement = JobsEntry.PlacementEdge, BlackWhiteThreshold = 120, Seed = "0123456789abcdef", Count = 300,
+        };
+        ComputeNailsParams edge = ImagesPage.WithEdge(basis, "sobel", 20, 80);
+        Expect(failures, edge.Detector == "sobel" && edge.LowThreshold == 20 && edge.HighThreshold == 80,
+               "the Edge controls must set the detector and the thresholds of the fill");
+        Expect(failures, edge.BlackWhiteThreshold == 120 && edge.Seed == "0123456789abcdef" && edge.Count == 300,
+               "the Edge controls must keep the black and white threshold, the seed and the count of the fill");
+        ComputeNailsParams rounded = ImagesPage.WithEdge(basis, "canny", 19.6, 80.4);
+        Expect(failures, rounded.LowThreshold == 20 && rounded.HighThreshold == 80,
+               "the Edge thresholds must be stored as whole numbers");
+    }
+
+    // The percent of Density is a number from 0 to 100, 50 by default. The Density values of a fill come from its controls, and
+    // the other members of the fill are kept.
+    private static void CheckDensityOptions(List<string> failures)
+    {
+        Expect(failures, ImagesPage.PercentProblem(0) is null && ImagesPage.PercentProblem(100) is null,
+               "the bounds 0 and 100 of the Density percent must be accepted");
+        Expect(failures, ImagesPage.PercentProblem(-1) is not null && ImagesPage.PercentProblem(101) is not null,
+               "a Density percent below 0 or above 100 must be refused");
+        Expect(failures, ImagesPage.PercentProblem(37.5) is null, "a fractional Density percent must be accepted");
+        Expect(failures, ImagesPage.PercentProblem(double.NaN) is not null,
+               "a Density percent that is not a number must be refused");
+        Expect(failures, ComputeNailsParams.Default.DensityPercent == 50, "the Density percent must default to 50");
+
+        var basis = ComputeNailsParams.Default with
+        {
+            Placement = JobsEntry.PlacementDensity, Seed = "0123456789abcdef", Count = 300,
+        };
+        ComputeNailsParams density = ImagesPage.WithDensity(basis, "poisson_disk_sampling", 37.5);
+        Expect(failures, density.DensityMethod == "poisson_disk_sampling" && density.DensityPercent == 37.5,
+               "the Density controls must set the method and the percent of the fill");
+        Expect(failures, density.Seed == "0123456789abcdef" && density.Count == 300,
+               "the Density controls must keep the seed and the count of the fill");
     }
 
     // The maximum number of nails is required, from 5 to 100,000, with 500 by default (spec FR-015).
@@ -130,27 +338,6 @@ internal static class ImagesPageSelfTest
                "the maximum number of nails must read Required, 5 to 100,000, default 500");
         Expect(failures, ImagesPage.MaxNailsMinimum == 5 && ImagesPage.MaxNailsMaximum == 100000 && ImagesPage.MaxNailsDefault == 500,
                "the maximum number of nails must range from 5 to 100,000 with 500 by default");
-    }
-
-    // A new image with no anchored choice cannot leave the editor. The reason names the choice and Remove image, the way
-    // out. An image with a choice can leave (spec FR-010).
-    private static void CheckLeaveRefusal(List<string> failures)
-    {
-        string? refusal = ImagesPage.ChoiceRefusal(choiceUnset: true);
-        Expect(failures, refusal != null, "the editor of a new image with no anchored choice must refuse to close");
-        Expect(failures, refusal != null && refusal.Contains("Remove image", StringComparison.Ordinal),
-               "the refusal must name Remove image as the way out");
-        Expect(failures, refusal != null && refusal.Contains("anchored nails", StringComparison.OrdinalIgnoreCase),
-               "the refusal must name the anchored choice");
-        Expect(failures, ImagesPage.ChoiceRefusal(choiceUnset: false) == null, "an editor with an anchored choice must close");
-    }
-
-    // Remove image is enabled on an idle page, also for a new image with no anchored choice, because it is the way out of the
-    // refusal. It is off while the page is busy.
-    private static void CheckRemoveEnabled(List<string> failures)
-    {
-        Expect(failures, ImagesPage.RemoveImageEnabled(busy: false), "Remove image must be enabled on an idle page");
-        Expect(failures, !ImagesPage.RemoveImageEnabled(busy: true), "Remove image must be disabled while the page is busy");
     }
 
     // Reset all edits returns the rotation, the mirrors, the tones and the filters to their defaults, and leaves the other

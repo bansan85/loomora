@@ -5,6 +5,7 @@ using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
@@ -35,6 +36,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         InitializeComponent();
         RegisterFields();
+        RegisterCommits();
         ApplyShapeHeader();
         Refresh();
     }
@@ -73,6 +75,33 @@ internal sealed partial class ShapeConfigPanel : UserControl
         _gate.Add(ExponentBox, ExponentFrame, ShapeFieldRules.Exponent.Problem);
     }
 
+    // Each number field commits its value when it loses focus or Enter is pressed, not on each keystroke. Enter commits the
+    // value that the field holds when this handler runs.
+    private void RegisterCommits()
+    {
+        foreach (NumberBox box in new[] { WidthBox, HeightBox, DiameterBox, SideBox, SidesBox, PointsBox, InnerBox, PetalsBox,
+                                          PetalWidthBox, CrescentBox, OffsetBox, CornerBox, ExponentBox })
+        {
+            box.LostFocus += Field_LostFocus;
+            box.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(Field_KeyDown), true);
+        }
+    }
+
+    private void Field_LostFocus(object sender, RoutedEventArgs e) => Commit();
+
+    private void Field_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (FieldGate.IsCommitKey(e.Key))
+            Commit();
+    }
+
+    // Raises Committed, unless SetSpec is filling the fields.
+    private void Commit()
+    {
+        if (!_loading)
+            Committed?.Invoke(this, EventArgs.Empty);
+    }
+
     // An empty petal width is not a problem: the petals then keep their default shape.
     private static string? PetalWidthProblem(double value) =>
         double.IsNaN(value) ? null : ShapeFieldRules.PetalWidthPercent.Problem(value);
@@ -100,6 +129,10 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     // Raised whenever a field changes (not while SetSpec fills them: then once, at the end).
     public event EventHandler? SpecChanged;
+
+    // Raised when a value is committed: a number field loses focus or Enter is pressed, or the shape is chosen or the petal width
+    // is cleared. Not raised while SetSpec fills the fields. A keystroke raises SpecChanged only.
+    public event EventHandler? Committed;
 
     // The shape and the sizes and details of the shape: the values of the fields while every shown field takes its value,
     // else the last values that were all taken. Problem names the field that holds a value out of range.
@@ -199,6 +232,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
             return;
         SyncSingleSize(CurrentShape());
         Refresh();
+        Commit();
     }
 
     private void Size_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -311,6 +345,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         PetalWidthBox.Value = double.NaN;
         Refresh();
+        Commit();
     }
 
     private static double Number(NumberBox? box, double fallback)

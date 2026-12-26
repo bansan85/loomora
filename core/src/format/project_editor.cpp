@@ -1227,6 +1227,23 @@ void ProjectEditor::replace_image(std::uint32_t id, const std::string &json, con
     }
 }
 
+void ProjectEditor::image_set_width_cm(std::uint32_t image, double width_cm) {
+    std::map<std::uint32_t, StagedImage>::iterator it = images_.find(image);
+    if (it == images_.end())
+        not_found("image " + dec(image) + " does not exist");
+    StagedImage &si = it->second;
+    model::Image ni = si.image;
+    ni.has_width_cm = true;
+    ni.width_cm = width_cm;
+    Report report;
+    model::check_image(ni, model::kProfileFull, image_entry(image), report);
+    throw_if_errors(report);
+    if (image_json(ni) == image_json(si.image))
+        return;
+    si.image = ni;
+    si.json_kept = false;
+}
+
 void ProjectEditor::replace_thumbnail(int kind, std::uint32_t id, const ByteSpan &png) {
     if (kind != LOOMORA_KIND_IMAGE && kind != LOOMORA_KIND_RESULT)
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, "only an image or a result has a thumbnail");

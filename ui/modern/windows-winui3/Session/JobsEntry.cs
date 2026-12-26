@@ -96,16 +96,16 @@ internal sealed record StringParams(
 // fixed nail set. Frame, Layout and Image name its items, and ComputedName names the computed nails of a run. Image is null when
 // the project has no image. BlackWhiteThreshold is null when the fill holds none (the page then computes the automatic threshold).
 // Motif is the object of a motif fill (spec 010), null for the other placements. Seed is 16 lowercase hexadecimal digits (ADR 0033),
-// null while the run has none.
+// null while the run has none. Outline is the top-level outline flag of a run: true only for a grid combined with its outline.
 internal sealed record ComputeNailsParams(
     uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
     int? BlackWhiteThreshold, string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm, bool Contours,
-    string ComputedName, int Count, string? Seed, JsonObject? Motif)
+    string ComputedName, int Count, string? Seed, JsonObject? Motif, bool Outline)
 {
     // The values of a fill the project does not hold yet (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
         0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "voronoi_halftoning", 50, "adaptive_grid", 10, true,
-        "Computed nails", 200, null, null);
+        "Computed nails", 200, null, null, false);
 }
 
 internal static class JobsEntry
@@ -657,16 +657,22 @@ internal static class JobsEntry
 
     // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the layout and
     // the computed name, the image left out when there is no image, and the minimum distance and the nail diameter of the layout
-    // (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif").
-    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage)
+    // (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif"). With an image, its type
+    // ("solid_shapes" or "photograph") is sent too: the core requires it for edge and for the contours of a mesh.
+    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage,
+                                         (double X, double Y)? layoutOffset = null, string? imageType = null)
     {
         JsonObject json = FillObject(parameters);
         json["frame"] = parameters.Frame;
         json["layout"] = parameters.Layout;
         SetOrRemove(json, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
+        SetOrRemove(json, "image_type", hasImage && imageType != null ? JsonValue.Create(imageType) : null);
         if (!hasImage)
             json.Remove("image");
         json["computed_name"] = parameters.ComputedName;
+        // The outline of the interior fill: the core puts nails on the outline of the nailing area, with either method.
+        if (parameters.Outline)
+            json["outline"] = true;
         if (parameters.Placement == PlacementMotif)
             json["method"] = PlacementMotif;
         json["min_distance_mm"] = layout.MinDistanceMm;
@@ -676,6 +682,10 @@ internal static class JobsEntry
             json["max_nails"] = layout.MaxNails;
         if (layout.NailingAreaJson != null && JsonNode.Parse(layout.NailingAreaJson) is JsonObject nailingArea)
             json["shape"] = nailingArea;
+        // The offset of the layout on its support, given by the caller when the layout is not stored yet or has changed: the core
+        // shifts the support by it (layout_offset). Without it the core uses the stored offset of the layout.
+        if (layoutOffset is { } offset)
+            json["layout_offset"] = new JsonObject { ["x_mm"] = offset.X, ["y_mm"] = offset.Y };
         return json.ToJsonString();
     }
 

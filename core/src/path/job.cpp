@@ -455,16 +455,19 @@ bool inside_frame(const placement::Geometry &geometry, std::int64_t x_um, std::i
 }
 
 // The nails of a motif run on the image of the placement geometry (research R1): the nails of the
-// motif, then the corner nails, as placement nails. A refusal of the run is returned in `refusal`
-// and the function returns false.
+// motif, then the corner nails, as placement nails. The outline of the geometry is the support edge
+// the nails keep away from. A refusal of the run is returned in `refusal` and the function returns
+// false.
 // shortcut: the motif run reads only the image, so the nails outside the frame are dropped after
 // the run and the pattern is not clipped to the frame, which leaves gaps at its edge. Clip the
 // pattern to the frame when a gap matters.
 bool motif_nails_of(const placement::MotifRequest &request, const placement::Geometry &geometry,
                     std::vector<placement::PlacedNail> &nails, placement::Refusal &refusal) {
     const TracedImage image = trace_geometry(geometry);
+    placement::MotifRequest with_edge = request;
+    with_edge.outline = geometry.outline;
     placement::MotifRun run;
-    if (!placement::run_motif(request, solid_image_of(image.shapes), corner_points_of(image), run,
+    if (!placement::run_motif(with_edge, solid_image_of(image.shapes), corner_points_of(image), run,
                               refusal))
         return false;
     nails.clear();
@@ -708,8 +711,8 @@ bool motif_pattern_of(VectorPattern pattern, placement::MotifPattern *out) {
     }
 }
 
-// The nail that a candidate of a contour run has no place for: it lies closer than the layout minimum distance to a
-// layout nail, so it is not added (FR-019 b).
+// The nail that a candidate of a contour run has no place for: it lies closer than the minimum
+// distance to a layout nail or to the support edge, so it is not added (FR-019 b).
 const std::size_t kNoNail = static_cast<std::size_t>(-1);
 
 // The candidate nails and strings of the pattern on a contour layout (spec 010, FR-019 b, research O-5 option A),
@@ -717,9 +720,10 @@ const std::size_t kNoNail = static_cast<std::size_t>(-1);
 // lattice or hatching family) with the parameters of the run. Contract: `nails` holds every candidate in generator order
 // (the order of the placement), and `nails[k].index` is k. `nail_of[k]` is the index of the nail of the run that candidate k stands for: a layout nail at
 // the same coordinates, an earlier added nail at the same coordinates, the candidate itself when it was added, or
-// kNoNail when it was refused for lying closer than the layout minimum distance to a layout nail. `edges` are the
-// candidate strings of the pattern, between candidate indices, and `edge_shape[e]` is the shape that holds edge e (the
-// one that holds its middle, else one of its ends, else the first shape).
+// kNoNail when it was refused for lying closer than the minimum distance to a layout nail or to the
+// support edge. `edges` are the candidate strings of the pattern, between candidate indices, and
+// `edge_shape[e]` is the shape that holds edge e (the one that holds its middle, else one of its
+// ends, else the first shape).
 // `added` are the nails the run adds, in candidate order, and the nail at position k has the index (layout nail count
 // + k). `has_refusal` is true when place_motif refused the image for a reason other than `no_string_fits` (such as a
 // motif that needs more nails than the placement allows), and `refusal` is that refusal, so that a run with no candidate
@@ -745,12 +749,16 @@ struct PlanInput {
     Pairing pairing;
     std::size_t start;                // index of the start nail
     std::int64_t min_distance_um;     // the layout minimum distance
+    // The support outline in mm: the edge that the nails keep away from.
+    const std::vector<placement::Point> *outline;
     const AdmissibilityTable *table;
     const std::vector<NailGeometry> *nails;
     const std::vector<VectorShape> *shapes;
     const ContourCandidates *contour;
-    PlanInput() : pattern(kVectorNone), use_motif(false), pairing(Pairing::kGreedyLocal), start(0),
-                  min_distance_um(0), table(nullptr), nails(nullptr), shapes(nullptr), contour(nullptr) {}
+    PlanInput()
+        : pattern(kVectorNone), use_motif(false), pairing(Pairing::kGreedyLocal), start(0),
+          min_distance_um(0), outline(nullptr), table(nullptr), nails(nullptr), shapes(nullptr),
+          contour(nullptr) {}
 };
 
 // The route of a vector run and the pattern strings left out for a missing end nail (FR-008).
@@ -796,15 +804,21 @@ std::size_t edge_shape_of(const std::vector<VectorShape> &shapes, const placemen
     return s < shapes.size() ? s : 0;
 }
 
-// Places the candidate nails of the pattern of `motif` on the image as a whole and keeps the ones that may be added
-// (FR-019 b, research O-5 option A). An image that place_motif refuses gives no candidate. The candidates are taken in
-// generator order and each one is treated alone: it stands for the layout nail at its exact coordinates when there is one (nails
-// at equal coordinates are one nail, research R-13), else it is refused when a layout nail lies closer than
-// `min_distance_um` (the distance rounded to whole micrometres, as the check of the strings reads it), else it is
-// added, or it stands for the added nail at its coordinates. `layout` holds the nails of the layout, which are never
-// changed. Deterministic: the layout is searched by x then index, with no hash container and no pointer value.
-ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shapes, const placement::Motif &motif,
-                                           std::int64_t min_distance_um, const std::vector<NailGeometry> &layout) {
+// Places the candidate nails of the pattern of `motif` on the image as a whole and keeps the ones
+// that may be added (FR-019 b, research O-5 option A). An image that place_motif refuses gives no
+// candidate. The candidates are taken in generator order and each one is treated alone. A candidate
+// stands for the layout nail at its exact coordinates when there is one (nails at equal coordinates
+// are one nail, research R-13). A candidate closer than `min_distance_um` (the distance rounded to
+// whole micrometres, as the check of the strings reads it) to a layout nail, or to the support
+// `outline` (nails_clear_of_edge), is refused. The others are added, or they stand for the added
+// nail at their coordinates. `layout` holds the nails of the layout, which are never changed.
+// Deterministic: the layout is searched by x then index, with no hash container and no pointer
+// value.
+ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shapes,
+                                           const placement::Motif &motif,
+                                           const std::vector<placement::Point> &outline,
+                                           std::int64_t min_distance_um,
+                                           const std::vector<NailGeometry> &layout) {
     ContourCandidates result;
     std::vector<std::size_t> by_x(layout.size());
     for (std::size_t k = 0; k < by_x.size(); ++k)
@@ -827,6 +841,9 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
         }
         return result;
     }
+    // The support edge rule of every placement: a candidate on the edge is refused, see below.
+    const std::vector<bool> clear =
+        placement::nails_clear_of_edge(outline, min_distance_um, placed.nails);
     for (std::size_t c = 0; c < placed.nails.size(); ++c) {
         const std::int64_t cx = placed.nails[c].x_um, cy = placed.nails[c].y_um;
         const placement::Nail candidate = {c, cx, cy};
@@ -857,7 +874,7 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
         std::size_t index = kNoNail;
         if (same != kNoNail) {
             index = same;
-        } else if (!too_close) {
+        } else if (!too_close && clear[c]) {
             const std::map<std::pair<std::int64_t, std::int64_t>, std::size_t>::const_iterator seen =
                 added_at.find(std::make_pair(cx, cy));
             if (seen != added_at.end()) {
@@ -1275,13 +1292,55 @@ Plan plan_polygonal(const PlanInput &in, const std::vector<placement::Nail> &nai
     return plan;
 }
 
-// The route of the Eulerian outline (research R-10): the nails on the outer outline and on each hole of each shape are
-// one cycle each, walked once, the cycle of the start nail first and entered at the start nail.
+// Ends a chain of the outline walk: a chain of at least 2 nails is kept, then the chain is emptied.
+void end_chain(std::vector<placement::Nail> *chain,
+               std::vector<std::vector<placement::Nail>> *chains) {
+    if (chain->size() >= 2)
+        chains->push_back(*chain);
+    chain->clear();
+}
+
+// Cuts the walk of one outline cycle at its refused nails (`clear` is false for them). The walk
+// goes from the first nail of the cycle, through each nail, and back to it. A run of kept nails
+// is a chain, so a refused nail ends one. Each string with a refused end is not drawn and is
+// counted in `left_out` (FR-008).
+void cut_cycle_at_refused(const std::vector<placement::Nail> &cycle, const std::vector<bool> &clear,
+                          std::vector<std::vector<placement::Nail>> *chains,
+                          std::uint64_t *left_out) {
+    const std::size_t n = cycle.size();
+    std::vector<placement::Nail> chain;
+    for (std::size_t k = 0; k <= n; ++k) {
+        const placement::Nail &nail = cycle[k % n];
+        if (clear[nail.index])
+            chain.push_back(nail);
+        else
+            end_chain(&chain, chains);
+    }
+    end_chain(&chain, chains);
+    for (std::size_t k = 0; k < n; ++k) {
+        if (!clear[cycle[k].index] || !clear[cycle[(k + 1) % n].index])
+            ++*left_out;
+    }
+}
+
+// The route of the Eulerian outline (research R-10): the nails on the outer outline and on each
+// hole of each shape are one cycle each, walked once, the cycle of the start nail first and
+// entered at the start nail. A nail closer than the minimum distance to the support outline is
+// refused (FR-019 b, the owner rule): the walk is cut there, and the strings that end on it are
+// left out. The other strings are drawn, and the chains they form are joined as cycles are.
 Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
     std::vector<std::vector<placement::Nail> > cycles = outline_cycles_of(nails, *in.shapes);
     enter_at_start(cycles, in.start);
-    plan.route = outline_route(cycles);
+    const std::vector<bool> clear =
+        placement::nails_clear_of_edge(*in.outline, in.min_distance_um, nails);
+    std::vector<std::vector<placement::Nail>> chains;
+    for (std::size_t c = 0; c < cycles.size(); ++c) {
+        // A cycle with fewer than 3 nails is not a cycle and has no string (outline_route).
+        if (cycles[c].size() >= 3)
+            cut_cycle_at_refused(cycles[c], clear, &chains, &plan.left_out);
+    }
+    plan.route = outline_chains_route(chains);
     return plan;
 }
 
@@ -1418,6 +1477,7 @@ struct Job::Impl {
     std::vector<std::int64_t> v_residual;   // what is left of them after the strings drawn
     std::vector<bool> v_mask;               // the pixels of the shape
     std::int64_t v_min_distance_um = 0;     // the layout minimum distance
+    std::vector<placement::Point> v_outline; // support outline in mm, the nails' edge
     bool v_planned = false;                 // the route is computed
     std::vector<RouteString> v_route;       // the strings of the pattern in drawing order
     std::size_t v_next = 0;                 // the next string of the route
@@ -1735,6 +1795,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.input.max_length = max_length_um;
         s.input.error_threshold_percent = rq.error_threshold_pct;
         s.v_min_distance_um = mm_to_um(min_distance_mm);
+        s.v_outline = points_mm_of(frame->frame.outline);
         if (rules != nullptr) {
             // The nails are placed by the first advance call (research R1), which then sets the
             // table.
@@ -1783,13 +1844,14 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             // A contour layout run (FR-019 b, research O-5 option A): the run places the nails of
             // the pattern on the shapes of the image with the parameters of the request, keeps
             // every layout nail and adds the candidates that lie at least the minimum distance from
-            // every nail of the job. The added nails follow the nails of the job in the nail list
-            // of the run, so the admissibility table covers them, and they have no nail identifier:
+            // every nail of the job and from the support edge. The added nails follow the nails of
+            // the job in the nail list of the run, so the admissibility table covers them, and they
+            // have no nail identifier:
             // the layout is never written. They take the largest nail diameter of the layout.
             s.v_contour_run =
                 s.vector_mode && is_contour_run(s.v_pattern, s.vector_input.has_motif);
             if (s.v_contour_run) {
-                s.v_contour = place_contour_candidates(s.v_shapes, s.v_motif,
+                s.v_contour = place_contour_candidates(s.v_shapes, s.v_motif, s.v_outline,
                                                        mm_to_um(min_distance_mm), nails);
                 // V4 `no_string_fits`: the pattern has no string in the shapes of the image.
                 placement::Refusal fits;
@@ -1972,6 +2034,7 @@ void Job::plan_vector() {
     in.pairing = s.vector_input.pairing;
     in.start = s.input.start_nail;
     in.min_distance_um = s.v_min_distance_um;
+    in.outline = &s.v_outline;
     in.table = s.table.get();
     in.nails = &s.input.nails;
     in.shapes = &s.v_shapes;

@@ -1,8 +1,9 @@
 // The Fixed nails sub-tab of the support editor (spec 014, contracts/ui.md section 2, spec FR-004 to FR-008, FR-043): the fixed
 // nail sets of the support, in a dropdown with + and -. A set that a String uses is read only, with a note that names those
-// Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Grid) and its options. Generate runs the fill,
-// then stores the set with its nails, and OK stores what changed. The sets and their storage come from FixedNailsSession, the
-// Strings that block a support come from JobsEntry.NailSourcesOf. This file holds the page side only.
+// Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Interior) and its options. The nails are computed
+// in real time: each change of a value starts a run of the fill (LatestRunner), and a successful run stores the set with its
+// nails. The name is stored on commit. The sets and their storage come from FixedNailsSession, the Strings that block a support
+// come from JobsEntry.NailSourcesOf. This file holds the page side only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,27 +14,30 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// What OK stores for the set shown, against its values when it was shown: nothing, its name or its position alone (its nails stay),
-// or its nails too, computed again, when its shape, its sizes, its fill or its options changed.
-internal enum FixedSetChange
+// What a finished run does with its result: a newer change made it stale (Drop), a refused run shows its reason (Refuse), and a
+// successful latest run stores its nails (Store).
+internal enum RunOutcomeAction
 {
-    None,
-    NameOrPosition,
-    Nails,
+    Drop,
+    Refuse,
+    Store,
 }
 
 public sealed partial class SupportsPage
 {
     // The fills of a fixed nail set, by their names in the core: the two fills of the nailing area.
     private const string FillOutline = "outline";
-    private const string FillGrid = "grid";
-    internal static readonly IReadOnlyList<string> FixedFills = new[] { FillOutline, FillGrid };
+    private const string FillInterior = "interior";
+    internal static readonly IReadOnlyList<string> FixedFills = new[] { FillOutline, FillInterior };
+    // The interior placements, in the order of the Placement dropdown: Delaunay, then grid.
+    internal static readonly IReadOnlyList<string> FixedPlacements = new[] { LayoutStore.MethodDelaunay, LayoutStore.MethodGrid };
 
     // The range of the maximum number of nails of a fixed nail set, and its value for a new set.
     internal const int NailCountMin = 5;
@@ -52,15 +56,25 @@ public sealed partial class SupportsPage
     private const string NewSetLabel = "New fixed nail set";
     // The key of the New fixed nail set entry of the dropdown of the sets (a stored set has its identifier as its key).
     private const string NewSetKey = "new";
-    private const string NewSetName = "Fixed nail set";
-    private const string NameMissing = "The name is missing.";
     private const string NumbersNeeded = "Type a number in every field of Fixed nails.";
-    private const string SetSaved = "Fixed nail set saved.";
+    private const string NotListed = "The fixed nail set was saved, but the list of fixed nail sets does not show it.";
     private const double DefaultNailingAreaSizeMm = 200;
     private const double DefaultNailingAreaHeightMm = 150;
-    private const double DefaultGridSpacingMm = 5;
+    // The grid spacing of a new set: 1 cm, a multiple of the default minimum distance, so the Grid placement is valid.
+    internal const double DefaultGridSpacingMm = LayoutStore.DefaultGridSpacingMm;
     private const double DefaultDiameterMm = 1;
-    private const double DefaultMinDistanceMm = 1;
+    // The minimum distance between the centres of two nails of a new set: 1 cm.
+    internal const double DefaultMinDistanceMm = 10;
+    // The check box Combine with outline of a new set is checked. A stored set takes its stored member (an absent member: unchecked).
+    internal const bool DefaultOutline = true;
+    // The interior placement of a new set is Delaunay. A stored set takes its stored member (an absent member: grid).
+    internal const string DefaultMethod = LayoutStore.MethodDelaunay;
+    // The label, the accessible name and the help text of the minimum distance. The help text gives its meaning: the distance is measured
+    // between nail centres, and from a nail centre to the support edge.
+    internal const string FixedMinDistanceLabel = "Minimum distance (mm)";
+    internal const string FixedMinDistanceName = "Minimum distance in millimetres";
+    internal const string FixedMinDistanceHelp =
+        "The smallest distance between the centres of two nails, and between a nail centre and the edge of the support, in millimetres.";
     private const double ThumbnailSize = 40;
     private const double ThumbnailMargin = 2;
     // The line of a nailing area thumbnail (px).
@@ -76,6 +90,8 @@ public sealed partial class SupportsPage
     // The fixed nail sets of the support being edited, as last read, and the Strings that block it (null when none does).
     private IReadOnlyList<FixedSetSummary> _sets = Array.Empty<FixedSetSummary>();
     private string? _blockReason;
+    // The entries the dropdown of the sets lists, as last built (ReadFixedSets).
+    private List<(object Key, string Name)> _listedSets = new();
 
     // Whether a set is shown (_setOpen), and which: null for a new one. No set is shown while the support has none and + was
     // not pressed: _setId is then null too (ChooseFixedSet, ShowNoFixedSet). The fill and the shape token of a new set.
@@ -83,12 +99,16 @@ public sealed partial class SupportsPage
     private int? _setId;
     private string _fill = FillOutline;
     private string _shape = ShapeRectangle;
+    // The interior placement of the set shown (LayoutStore.MethodDelaunay or MethodGrid).
+    private string _method = DefaultMethod;
 
-    // The set shown as its fields showed it when it was chosen (null before the editor shows a support): what OK measures a change
-    // against.
-    private FixedSetDraft? _fixedLoadedDraft;
+    // The description last shown as the name of the set, or null when the dropdown shows a typed or a stored name (FollowShapeName).
+    private string? _shownDescription;
 
-    // The blocks of the fields of a set (Dimension and position, Nails): one open at a time, the first when a set is chosen.
+    // The runs of the set shown: one at a time, and the latest values win (LatestRunner). Made in the constructor (InitFixedNails).
+    private readonly LatestRunner _fixedRun;
+
+    // The blocks of the fields of a set (Layout, Size and position, Nails): one open at a time, the first when a set is chosen.
     private Accordion? _fixedBlocks;
 
     // True while the Fixed nails controls are set from the state: their events then change nothing.
@@ -96,6 +116,9 @@ public sealed partial class SupportsPage
 
     // The number of the last stage request (of either sub-tab): an answer that arrives after a newer one is dropped.
     private int _stageTicket;
+
+    // The inputs of the last stage draw of the Fixed nails tab (FixedStageKey): a draw with the same inputs is skipped.
+    private FixedStageKey? _drawnStage;
 
     // ---- the sub-tab and the controls ----
 
@@ -111,46 +134,41 @@ public sealed partial class SupportsPage
             string label = FillLabel(fill);
             FixedFillBox.Items.Add(EntryOf(fill, label, RowOf(FillIcon(IconIndexOf(fill)), label), "supports.fixed-fill-" + fill, null));
         }
+        foreach (string method in FixedPlacements)
+        {
+            string label = PlacementLabel(method);
+            FixedPlacementBox.Items.Add(EntryOf(method, label, new TextBlock { Text = label }, "supports.fixed-placement-" + method, null));
+        }
         FixedCountBox.Minimum = NailCountMin;
         FixedCountBox.Maximum = NailCountMax;
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
-        _fixedBlocks = new Accordion(FixedAreaBlock, FixedNailsBlock);
+        FixedMinDistanceBox.Header = FixedMinDistanceLabel;
+        AutomationProperties.SetName(FixedMinDistanceBox, FixedMinDistanceName);
+        _fixedBlocks = new Accordion(FixedLayoutBlock, FixedSizeBlock, FixedNailsBlock);
+        // Enter and the loss of focus of the text box of the dropdown store the name typed in it: that box exists once the dropdown is loaded.
+        FixedSetBox.Loaded += (_, _) => HookSetNameBox();
+    }
+
+    // Hooks Enter and the loss of focus of the text box of the dropdown (CommitFixedName). Each hook is removed before it is added, so a
+    // second load of the dropdown keeps one hook.
+    private void HookSetNameBox()
+    {
+        if (FindSetNameBox(FixedSetBox) is not { } box)
+            return;
+        box.KeyDown -= FixedSetBox_KeyDown;
+        box.KeyDown += FixedSetBox_KeyDown;
+        box.LostFocus -= FixedSetBox_LostFocus;
+        box.LostFocus += FixedSetBox_LostFocus;
     }
 
     // The shape tokens of the Nailing area dropdown, in the order of the support picker (CSV coordinates last, disabled).
     internal static IReadOnlyList<string> NailingAreaKeys => FixedNailsSession.NailingAreaShapes;
 
-    // The Fixed nails sub-tab opens on the support as saved. A support that is new or has changes is saved first, as the editor
-    // saves it when it is left. When it cannot be saved, the editor stays on Shape with the reason (spec FR-004). A new support
-    // that is saved continues the first-run flow when the editor closes (CloseEditorToList).
+    // The Fixed nails sub-tab opens on the support as stored (StoreAsync). When the support cannot be stored, the editor stays on Shape,
+    // with the reason shown (spec FR-004).
     private async Task OpenFixedNailsAsync()
     {
-        if (HasChanges())
-        {
-            bool adding = _editing == null;
-            int countBefore = _supports.Count;
-            string? fieldProblem = FieldProblem();
-            string? refusal = EditorLeave.RefusalOf(true, fieldProblem, ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
-            if (refusal != null)
-            {
-                ShowProblem(fieldProblem);
-                Notice.Error("Opening Fixed nails", refusal, "The project is unchanged.",
-                             "Correct the value, or wait for the operation to end, then select the tab again.");
-                ShowTab(SupportTab.Shape);
-                return;
-            }
-            uint? id = await SaveChangesAsync();
-            if (id == null)
-            {
-                ShowTab(SupportTab.Shape);
-                return;
-            }
-            Reload();
-            ReopenEditor(id.Value);
-            if (adding && _editing != null)
-                _firstRunCount = countBefore;
-        }
-        if (_editing == null)
+        if (!await StoreAsync("Opening Fixed nails"))
         {
             ShowTab(SupportTab.Shape);
             return;
@@ -173,25 +191,29 @@ public sealed partial class SupportsPage
         }
     }
 
-    // Shows the chosen set, on its first block: a new set takes the defaults, a stored one shows its values.
+    // Shows the chosen set, on its first block: a new set takes the defaults and starts its first run, a stored one shows its values
+    // and its stored nails (no run: a run would compute new nails).
     private void ChooseFixedSet(int? setId)
     {
         _setOpen = true;
         _setId = setId;
         _fixedBlocks?.OpenFirst();
+        ShowFixedReport(string.Empty);
         ReadFixedSets();
         FillFixedFields();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
+        if (setId == null)
+            RequestFixedRun();
     }
 
-    // Reads the sets again after a change of the session. The values typed in a new set are kept. A stored set, and a set
-    // that is gone, show their values again.
+    // Reads the sets again after a change of the session. The fields are filled again only when the set shown changed: a store of
+    // the page raises this change too, and the values the person typed meanwhile must stay.
     private void RefreshFixedNails()
     {
         int? previous = _setId;
         ReadFixedSets();
-        if (previous != _setId || _setId != null)
+        if (previous != _setId)
             FillFixedFields();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
@@ -209,13 +231,13 @@ public sealed partial class SupportsPage
             ShowNoFixedSet();
     }
 
-    // Shows no set: the dropdown empty, no field, and + as the main action. OK then closes the editor and stores nothing.
+    // Shows no set: the dropdown empty, no field, and + as the main action. No run starts until a set is made.
     private void ShowNoFixedSet()
     {
         _setOpen = false;
         _setId = null;
+        ShowFixedReport(string.Empty);
         ReadFixedSets();
-        _fixedLoadedDraft = null;
         ApplyFixedState();
         _ = ShowFixedStageAsync();
     }
@@ -232,7 +254,7 @@ public sealed partial class SupportsPage
         else
         {
             _sets = Fixed.FixedSetsOf((int)support.Id);
-            _blockReason = GenerateBlockReason(JobsEntry.NailSourcesOf(Session), support.Id);
+            _blockReason = FixedBlockReason(JobsEntry.NailSourcesOf(Session), support.Id);
         }
         if (_setId != null && !_sets.Any(set => set.Id == _setId))
         {
@@ -242,12 +264,23 @@ public sealed partial class SupportsPage
         _fixedLoading = true;
         try
         {
-            FixedSetBox.Items.Clear();
+            // The dropdown is editable: the text typed in it stays, as the selection and the list change would replace it.
+            string typed = FixedSetBox.Text;
+            var listed = new List<(object Key, string Name)>();
             foreach (FixedSetSummary set in _sets)
-                FixedSetBox.Items.Add(EntryOf(set.Id, set.Name, new TextBlock { Text = set.Name }, null, null));
+                listed.Add((set.Id, set.Name));
             if (_setOpen && _setId == null)
-                FixedSetBox.Items.Add(EntryOf(NewSetKey, NewSetLabel, new TextBlock { Text = NewSetLabel }, null, null));
+                listed.Add((NewSetKey, NewSetLabel));
+            // The items are rebuilt only when the list changed: a rebuild while the dropdown is choosing one of its items breaks it.
+            if (!listed.SequenceEqual(_listedSets))
+            {
+                FixedSetBox.Items.Clear();
+                foreach ((object key, string name) in listed)
+                    FixedSetBox.Items.Add(EntryOf(key, name, new TextBlock { Text = name }, null, null));
+                _listedSets = listed;
+            }
             SelectEntry(FixedSetBox, !_setOpen ? null : _setId is int id ? id : NewSetKey);
+            FixedSetBox.Text = _setOpen ? typed : string.Empty;
         }
         finally
         {
@@ -255,16 +288,13 @@ public sealed partial class SupportsPage
         }
     }
 
-    // Fills the fields from the chosen set. A stored set shows its name, its nailing area, its offset and its options, with its note
-    // while a String uses it. Its fill is not stored, so it shows Outline. A new set takes the defaults and a free name. With no
-    // set shown, the fields are hidden and keep their values.
+    // Fills the fields from the chosen set. A stored set shows its name, its nailing area, its offset, its fill and its options, with its
+    // note while a String uses it. A new set takes the defaults and a free name. With no
+    // set shown, the fields are hidden and keep their values. Filling starts no run.
     private void FillFixedFields()
     {
         if (!_setOpen)
-        {
-            _fixedLoadedDraft = null;
             return;
-        }
         FixedSetSummary? stored = _sets.FirstOrDefault(set => set.Id == _setId);
         ShapeSpec? spec = stored == null ? null : Fixed.ShapeOfFixedSet(stored.Id);
         _fixedLoading = true;
@@ -279,57 +309,60 @@ public sealed partial class SupportsPage
         {
             _fixedLoading = false;
         }
-        _fixedLoadedDraft = _editing is SupportItem support ? DraftOf(support) : null;
     }
 
     private void FillNewSetFields()
     {
         _fill = FillOutline;
         _shape = ShapeRectangle;
-        FixedNameBox.Text = DefaultSetName(AllSetNames());
         SelectEntry(FixedAreaBox, _shape);
         FixedAreaShape.SetSpec(DefaultSpecOf(_shape));
         FixedOffsetXBox.Value = 0;
         FixedOffsetYBox.Value = 0;
         SelectEntry(FixedFillBox, _fill);
+        SelectEntry(FixedPlacementBox, _method);
         FixedGridSpacingBox.Value = DefaultGridSpacingMm;
-        FixedGridSpacingBox.Visibility = Show(_fill == FillGrid);
+        FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
         FixedCountBox.Value = NailCountDefault;
         FixedDiameterBox.Value = DefaultDiameterMm;
         FixedMinDistanceBox.Value = DefaultMinDistanceMm;
+        FixedOutlineBox.IsChecked = DefaultOutline;
+        _method = DefaultMethod;
         FixedNoteText.Text = string.Empty;
+        ShowDescriptionName();
     }
 
     private void FillStoredSetFields(FixedSetSummary stored, ShapeSpec? spec)
     {
         string? token = spec == null ? null : FixedNailsSession.TokenOfShape(spec.Shape);
-        (double diameter, double minDistance, int maxNails) = Fixed.OptionsOfFixedSet(stored.Id);
-        _fill = FillOutline;
+        LayoutParams options = Fixed.OptionsOfFixedSet(stored.Id);
+        _fill = options.Fill;
         _shape = token ?? ShapeRectangle;
-        FixedNameBox.Text = stored.Name;
+        _shownDescription = null;
+        FixedSetBox.Text = stored.Name;
         SelectEntry(FixedAreaBox, token);
         FixedAreaShape.SetSpec(spec ?? DefaultSpecOf(_shape));
         FixedOffsetXBox.Value = stored.OffsetXmm;
         FixedOffsetYBox.Value = stored.OffsetYmm;
         SelectEntry(FixedFillBox, _fill);
-        FixedGridSpacingBox.Value = DefaultGridSpacingMm;
-        FixedGridSpacingBox.Visibility = Show(false);
-        FixedCountBox.Value = maxNails > 0 ? maxNails : NailCountDefault;
-        FixedDiameterBox.Value = diameter;
-        FixedMinDistanceBox.Value = minDistance;
+        FixedGridSpacingBox.Value = options.GridSpacingMm;
+        FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
+        FixedCountBox.Value = options.MaxNails > 0 ? options.MaxNails : NailCountDefault;
+        FixedDiameterBox.Value = options.NailDiameterMm;
+        FixedMinDistanceBox.Value = options.MinDistanceMm;
+        FixedOutlineBox.IsChecked = options.Outline;
+        _method = options.Method;
+        SelectEntry(FixedPlacementBox, _method);
         FixedNoteText.Text = StoredSetNote(stored);
     }
 
     // The stored set shown, or null for a new set.
     private FixedSetSummary? ShownSet() => _sets.FirstOrDefault(set => set.Id == _setId);
 
-    // The names of the sets of every support: a fixed nail set name is unique in the project.
-    private IEnumerable<string> AllSetNames() =>
-        _supports.SelectMany(support => Fixed.FixedSetsOf((int)support.Id)).Select(set => set.Name);
-
     // The enabled state of the Fixed nails controls. A set that a String uses is read only, a light project is read only, and a
-    // pending operation turns the controls off. A new set and a stored set in no use are editable: Generate computes their nails,
-    // and shows why it is off in FixedGenerateReason. With no set shown, only the dropdown, + (the main action) and OK are shown.
+    // pending operation turns the controls off. A new set and a stored set in no use are editable, and their runs show the reason
+    // a run cannot start in FixedReason. The controls stay usable while a run is pending. With no set shown, only the dropdown and +
+    // (the main action) are shown.
     private void ApplyFixedState()
     {
         FixedSetSummary? set = ShownSet();
@@ -337,50 +370,47 @@ public sealed partial class SupportsPage
         bool light = Session.IsReadOnly;
         bool usedSet = !FixedSetIsEditable(set, lightProject: false);
         bool editable = FixedSetIsEditable(set, light) && !_working;
-        string? problem = usedSet ? null : GenerateProblem();
+        string? problem = !_setOpen || usedSet ? null : FixedProblem();
         string offReason = FieldsOffReason(usedSet) ?? string.Empty;
-        FixedNameBox.IsEnabled = !light && !_working;
         SetFieldEnabled(FixedAreaBox, editable, offReason);
         SetFieldEnabled(FixedAreaShape, editable, offReason);
         SetFieldEnabled(FixedOffsetXBox, editable, offReason);
         SetFieldEnabled(FixedOffsetYBox, editable, offReason);
         SetFieldEnabled(FixedFillBox, editable, offReason);
+        SetFieldEnabled(FixedPlacementBox, editable, offReason);
         SetFieldEnabled(FixedGridSpacingBox, editable, offReason);
         SetFieldEnabled(FixedCountBox, editable, offReason, NailCountRange);
         SetFieldEnabled(FixedDiameterBox, editable, offReason);
-        SetFieldEnabled(FixedMinDistanceBox, editable, offReason);
-        ShowFixedActions(generateShown: _setOpen && !usedSet);
+        SetFieldEnabled(FixedMinDistanceBox, editable, offReason, FixedMinDistanceHelp);
+        SetFieldEnabled(FixedOutlineBox, editable, offReason);
         FixedFillBox.Visibility = Show(!usedSet);
-        FixedAreaBlock.Visibility = Show(_setOpen);
+        FixedPlacementBox.Visibility = Show(!usedSet && InteriorOptionsShown(_fill));
+        FixedOutlineBox.Visibility = Show(!usedSet && InteriorOptionsShown(_fill));
+        FixedLayoutBlock.Visibility = Show(_setOpen);
+        FixedSizeBlock.Visibility = Show(_setOpen);
         FixedNailsBlock.Visibility = Show(_setOpen && !usedSet);
         FixedNoteText.Visibility = Show(usedSet);
-        bool canGenerate = _setOpen && !usedSet && problem == null && _editing != null;
-        FixedGenerateButton.IsEnabled = canGenerate;
-        AutomationProperties.SetHelpText(FixedGenerateButton, problem ?? string.Empty);
-        FixedGenerateReason.Text = problem ?? string.Empty;
-        FixedOkButton.IsEnabled = !_working;
-        // + starts a new set from a stored one or from no set (a new set is already open otherwise), and - deletes the stored set
-        // shown. With no set shown, + is the main action of the rail, in the accent colour in place of OK.
-        FixedSetBox.IsEnabled = !_working;
+        FixedReason.Text = problem ?? string.Empty;
+        FixedReason.Visibility = Show(problem != null);
+        // The dropdown is enabled while it lists a set: a stored one, or the new set being made. + starts a new set from a stored one or
+        // from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the main
+        // action of the rail, in the accent colour.
+        FixedSetBox.IsEnabled = FixedSetBox.Items.Count > 0 && !_working;
+        FixedSetBox.IsEditable = SetNameEditable(_setOpen, light);
         FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
         SetAccent(FixedAddSetButton, !_setOpen);
-        SetAccent(FixedOkButton, _setOpen);
     }
 
     // Gives a button the accent style of the main action of its view, or the default style.
     private static void SetAccent(Button button, bool accent) =>
         button.Style = accent ? (Style)Application.Current.Resources["AccentButtonStyle"] : null;
 
-    // Shows Generate, its reason and its report with OK beside it, each button in one half of the row, or hides them, and OK then
-    // takes the whole row.
-    private void ShowFixedActions(bool generateShown)
+    // Shows the report of the last successful run of the set shown. An empty text hides it, so that it takes no space.
+    private void ShowFixedReport(string text)
     {
-        FixedGenerateReason.Visibility = Show(generateShown);
-        FixedGenerateButton.Visibility = Show(generateShown);
-        FixedReportText.Visibility = Show(generateShown);
-        Grid.SetColumn(FixedOkButton, generateShown ? 1 : 0);
-        Grid.SetColumnSpan(FixedOkButton, generateShown ? 1 : 2);
+        FixedReportText.Text = text;
+        FixedReportText.Visibility = Show(text.Length > 0);
     }
 
     // The reason the fields of the set are off: a light project, a pending operation, or a set that a String uses (read only). Null
@@ -396,38 +426,39 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(field, enabled ? onHelp : offReason);
     }
 
-    // The reason Generate is off, or null when it can run: a light project, a pending operation, a support that Strings block, a
-    // missing name, a nailing area out of range, or a number that is not filled in.
-    private string? GenerateProblem()
+    // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a nailing area out
+    // of range, a number that is not filled in, or a grid spacing that breaks its rule. A blank name is not a reason: it falls back to
+    // the description (NameOfDraft).
+    private string? FixedProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
             return readOnly;
-        if (_working)
-            return BusyReason;
         if (_blockReason != null)
             return _blockReason;
-        if (string.IsNullOrWhiteSpace(FixedNameBox.Text))
-            return NameMissing;
         if (FixedAreaShape.Problem is string shapeProblem)
             return shapeProblem;
-        return NumbersFilled() ? null : NumbersNeeded;
+        if (!NumbersFilled())
+            return NumbersNeeded;
+        return GridSpacingReason(_fill, _method, FixedGridSpacingBox.Value, FixedMinDistanceBox.Value);
     }
 
-    // Whether every number of the new set holds a number. The grid spacing counts only for the Grid fill.
+    // Whether every number of the new set holds a number. The grid spacing counts only for the Interior fill.
     private bool NumbersFilled() =>
         new[] { FixedOffsetXBox.Value, FixedOffsetYBox.Value, FixedCountBox.Value, FixedDiameterBox.Value, FixedMinDistanceBox.Value }
             .All(value => !double.IsNaN(value))
-        && (_fill != FillGrid || !double.IsNaN(FixedGridSpacingBox.Value));
+        && (_fill != FillInterior || !double.IsNaN(FixedGridSpacingBox.Value));
 
-    // A change of a field of a new set: the report of the last run no longer matches, and the stage and the controls follow.
+    // A change of a value of the set shown: the refusal goes, the stage and the controls follow, and the nails are computed again.
+    // The report of the last run stays until the next run replaces it.
     private void FixedChanged()
     {
         if (_fixedLoading)
             return;
         ShowFixedRefusal(null);
-        FixedReportText.Text = string.Empty;
+        FollowShapeName();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
+        RequestFixedRun();
     }
 
     private void ShowFixedRefusal(string? text) => FixedRefusalText.Text = text ?? string.Empty;
@@ -443,11 +474,12 @@ public sealed partial class SupportsPage
         ChooseFixedSet(id);
     }
 
-    // + starts a new set with the defaults.
+    // + starts a new set with the defaults, and the dropdown takes its name: the focus and the whole text go to it.
     private void FixedAddSet_Click(object sender, RoutedEventArgs e)
     {
         ShowFixedRefusal(null);
         ChooseFixedSet(null);
+        SelectSetName();
     }
 
     // A shape of the Nailing area dropdown: a new set takes the default box of the shape. CSV coordinates is disabled, so never chosen.
@@ -475,17 +507,53 @@ public sealed partial class SupportsPage
         if (_fixedLoading || FixedFillBox.SelectedItem is not ComboBoxItem { Tag: string fill })
             return;
         _fill = fill;
-        FixedGridSpacingBox.Visibility = Show(_fill == FillGrid);
+        FixedGridSpacingBox.Visibility = Show(_fill == FillInterior);
+        FixedChanged();
+    }
+
+    // The placement of the Interior fill: Delaunay or grid. A change starts a run of the set shown (FixedChanged).
+    private void FixedPlacementBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fixedLoading || FixedPlacementBox.SelectedItem is not ComboBoxItem { Tag: string method })
+            return;
+        _method = method;
         FixedChanged();
     }
 
     private void FixedNumber_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => FixedChanged();
 
-    // The name is typed: it changes no stage, only the state of Generate.
-    private void FixedNameBox_TextChanged(object sender, TextChangedEventArgs e)
+    private void FixedOutlineBox_Click(object sender, RoutedEventArgs e) => FixedChanged();
+
+    // A view option under the stage (Show fixed nail area, Show nails): the stage is drawn again. The set and its fields do not change.
+    private void ViewOptionBox_Click(object sender, RoutedEventArgs e) => _ = ShowFixedStageAsync();
+
+    // The name in the dropdown is stored when the dropdown loses focus or Enter is pressed (CommitFixedName).
+    private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
+
+    private void FixedSetBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (!_fixedLoading)
-            ApplyFixedState();
+        if (FieldGate.IsCommitKey(e.Key))
+            CommitFixedName();
+    }
+
+    // Stores the name typed in the dropdown. A blank name falls back to the description, which is shown again. The name of a new set is
+    // stored by its first run, so its commit starts one. A stored set is renamed when the name is not the one it has. The set and the
+    // name are read now, as a store waits its turn in the queue (_stores), and the dropdown may show another set by then. The core
+    // refuses a name another set uses, and that refusal is shown.
+    private void CommitFixedName()
+    {
+        if (_fixedLoading || !_setOpen)
+            return;
+        if (string.IsNullOrWhiteSpace(FixedSetBox.Text))
+            ShowDescriptionName();
+        if (ShownSet() is not { } set)
+        {
+            RequestFixedRun();
+            return;
+        }
+        string name = FixedSetBox.Text;
+        if (name != set.Name)
+            _ = _stores.Run(() => RenameFixedAsync(set.Id, name));
     }
 
     // A drag (of a nail, or inside the box of the nailing area) or a keyboard nudge of the stage moves the nailing area of an
@@ -535,139 +603,116 @@ public sealed partial class SupportsPage
         : ShapeConfigPanel.UsesShorterSide(shape) ? NailingAreaHandles.KeepRatio
         : NailingAreaHandles.Free;
 
-    private async void FixedGenerate_Click(object sender, RoutedEventArgs e) => await GenerateFixedAsync();
+    // Starts a run of the set shown with its values now, or makes the waiting run start again with the newest values (LatestRunner).
+    private void RequestFixedRun() => _ = _fixedRun.RequestAsync();
 
-    // Runs the fill of the set shown, then stores the set with its nails (spec FR-007): a new set is added, a stored set in no use
-    // takes its new values and nails. A run that fails stores nothing, and its report is shown. The stored set is then shown. True
-    // when the set is stored.
-    private async Task<bool> GenerateFixedAsync()
+    // One run of the set shown, with the values it has when it starts. A run that a newer change made stale is dropped, a refused
+    // run shows its reason, and a successful run stores its nails (StoreRunAsync). LatestRunner calls it again for a newer request.
+    private async Task RunFixedJobAsync(LatestRunner run)
     {
-        if (!_setOpen || _editing is not SupportItem support || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly))
-            return false;
-        if (GenerateProblem() is string problem)
-        {
-            ShowFixedRefusal(problem);
-            return false;
-        }
+        if (_editing is not SupportItem support
+            || !RunStarts(_setOpen, FixedSetIsEditable(ShownSet(), Session.IsReadOnly), FixedProblem()))
+            return;
         FixedSetDraft draft = DraftOf(support);
-        string report = string.Empty;
-        int? savedId = null;
-        SetFixedBusy(true);
+        FillRunResult result;
         try
         {
-            FillRunResult run = await Fixed.RunFixedFillAsync(draft, _lifetime.Token);
-            if (!run.Succeeded)
-            {
-                ShowFixedRefusal(run.Report);
-                return false;
-            }
-            SaveResult saved = await Fixed.SaveFixedSetAsync(draft, run.Nails, _lifetime.Token);
-            if (!saved.Succeeded)
-            {
-                ShowFixedRefusal(saved.Message);
-                return false;
-            }
-            report = run.Report;
-            savedId = draft.Id ?? Fixed.FixedSetsOf((int)support.Id).FirstOrDefault(set => set.Name == draft.Name)?.Id;
+            result = await Fixed.RunFixedFillAsync(draft, _lifetime.Token);
         }
         catch (OperationCanceledException)
         {
             // The page was left while the run was pending: its result is dropped.
-            return false;
-        }
-        finally
-        {
-            SetFixedBusy(false);
-        }
-        if (savedId == null)
-        {
-            ShowFixedRefusal("The fixed nail set was saved, but the list of fixed nail sets does not show it.");
-            return false;
-        }
-        ChooseFixedSet(savedId);
-        FixedReportText.Text = report;
-        ShowFixedRefusal(SetSaved);
-        return true;
-    }
-
-    // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one.
-    private FixedSetDraft DraftOf(SupportItem support) => new FixedSetDraft(
-        _setId, (int)support.Id, FixedNameBox.Text, FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
-        Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox));
-
-    // What changed in a set between `loaded` and `current`: the nails are computed again when anything but the name and the position
-    // changed.
-    internal static FixedSetChange ChangeOf(FixedSetDraft loaded, FixedSetDraft current)
-    {
-        if (loaded == current)
-            return FixedSetChange.None;
-        static FixedSetDraft Placement(FixedSetDraft draft) => draft with { Name = string.Empty, OffsetXmm = 0, OffsetYmm = 0 };
-        return Placement(loaded) == Placement(current) ? FixedSetChange.NameOrPosition : FixedSetChange.Nails;
-    }
-
-    private async void FixedOk_Click(object sender, RoutedEventArgs e) => await OkFixedAsync();
-
-    // OK stores what changed in the set shown, then returns to the supports (CloseEditorToList). A set that a String uses can change
-    // its name only. A new set that was not touched is not created. A refused change keeps the editor open, with its reason.
-    private async Task OkFixedAsync()
-    {
-        if (_working || _editing is not SupportItem support)
             return;
-        FixedSetChange change = _fixedLoadedDraft == null ? FixedSetChange.None : ChangeOf(_fixedLoadedDraft, DraftOf(support));
-        bool stored = change switch
+        }
+        switch (ActionOf(run.Superseded, result.Succeeded))
         {
-            FixedSetChange.None => true,
-            _ when _setId != null && !FixedSetIsEditable(ShownSet(), lightProject: false) => await RenameFixedAsync(),
-            FixedSetChange.Nails => await GenerateFixedAsync(),
-            _ when _setId == null => await GenerateFixedAsync(),
-            _ => await SaveFixedPlacementAsync(support),
-        };
-        if (stored)
-            CloseEditorToList();
+            case RunOutcomeAction.Refuse:
+                ShowFixedRefusal(result.Report);
+                break;
+            case RunOutcomeAction.Store:
+                await _stores.Run(() => StoreRunAsync(run, draft, result));
+                break;
+        }
     }
 
-    // Stores the name and the position of the stored set shown, with the nails it holds. True when they are stored.
-    private async Task<bool> SaveFixedPlacementAsync(SupportItem support)
+    // Stores the nails of a successful run, in the queue of the stores (_stores). A stored set keeps the name it holds when its turn
+    // comes, unless the run carries the description of its values: that name follows the shape (FollowShapeName). A typed name is
+    // stored on commit only, so a run never takes back a name committed meanwhile. A run that a newer change made stale stores
+    // nothing. True when the set is stored.
+    private async Task<bool> StoreRunAsync(LatestRunner run, FixedSetDraft draft, FillRunResult result)
     {
-        SetFixedBusy(true);
+        if (run.Superseded)
+            return false;
+        FixedSetDraft current = draft.Id is int id && draft.Name != DescriptionOf(draft.Shape, draft.OffsetXmm, draft.OffsetYmm)
+            ? draft with { Name = Fixed.FixedSetsOf(draft.FrameId).FirstOrDefault(set => set.Id == id)?.Name ?? draft.Name }
+            : draft;
         SaveResult saved;
         try
         {
-            saved = await Fixed.SaveFixedSetAsync(DraftOf(support), Array.Empty<Native.LoomoraNail>(), _lifetime.Token);
+            saved = await Fixed.SaveFixedSetAsync(current, result.Nails, _lifetime.Token);
         }
         catch (OperationCanceledException)
         {
-            // The page was left while the save was pending: nothing is shown.
+            // The page was left while the store was pending: nothing is shown.
             return false;
         }
-        finally
+        if (!saved.Succeeded)
         {
-            SetFixedBusy(false);
+            ShowFixedRefusal(saved.Message);
+            return false;
         }
-        ShowFixedRefusal(saved.Succeeded ? null : saved.Message);
-        return saved.Succeeded;
+        ShowRunStored(current, result.Report);
+        return true;
     }
 
-    // Renames the stored set to the name of the Name box. The core refuses an empty name and a name another set uses. True when the
-    // name is stored.
-    private async Task<bool> RenameFixedAsync()
+    // Shows a stored run. A new set takes its identifier, so the dropdown lists it and the stage reads its nails. When the set of the
+    // run is still the set shown, its report is shown too. The fields are not read again: they hold what the person typed meanwhile.
+    private void ShowRunStored(FixedSetDraft stored, string report)
     {
-        if (_setId is not int id || _working)
-            return false;
-        SetFixedBusy(true);
+        int? id = stored.Id ?? Fixed.FixedSetsOf(stored.FrameId).FirstOrDefault(set => set.Name == stored.Name)?.Id;
+        if (id is not int saved)
+        {
+            ShowFixedRefusal(NotListed);
+            return;
+        }
+        if (_setId == stored.Id)
+        {
+            _setId = saved;
+            ShowFixedRefusal(null);
+            ShowFixedReport(report);
+        }
+        ReadFixedSets();
+        ApplyFixedState();
+        _ = ShowFixedStageAsync();
+    }
+
+    // The draft of the set shown as its fields show it: a new set (no identifier) or a stored one. Internal for SupportsPageSelfTest.
+    internal FixedSetDraft DraftOf(SupportItem support) => new FixedSetDraft(
+        _setId, (int)support.Id, NameOfDraft(), FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox), _fill,
+        Number(FixedGridSpacingBox), Whole(FixedCountBox), Number(FixedDiameterBox), Number(FixedMinDistanceBox),
+        FixedOutlineBox.IsChecked == true, _method);
+
+    // The name a run carries: the text of the dropdown. A new set with a blank text takes the description.
+    private string NameOfDraft() => _setId == null ? NameOrDescription(FixedSetBox.Text, DescriptionNow()) : FixedSetBox.Text;
+
+    // Renames a stored set (a set that a String uses can change its name only). The core refuses an empty name and a name another set
+    // uses. The dropdown shows the stored name after the rename. True when the name is stored.
+    private async Task<bool> RenameFixedAsync(int id, string name)
+    {
         SaveResult renamed;
         try
         {
-            renamed = await Fixed.RenameFixedSetAsync(id, FixedNameBox.Text, _lifetime.Token);
+            renamed = await Fixed.RenameFixedSetAsync(id, name, _lifetime.Token);
         }
         catch (OperationCanceledException)
         {
             // The page was left while the rename was pending: nothing is shown.
             return false;
         }
-        finally
+        if (renamed.Succeeded)
         {
-            SetFixedBusy(false);
+            ReadFixedSets();
+            ApplyFixedState();
         }
         ShowFixedRefusal(renamed.Succeeded ? null : renamed.Message);
         return renamed.Succeeded;
@@ -711,7 +756,8 @@ public sealed partial class SupportsPage
 
     // Draws the support, the nailing area of the set and its nails, while Fixed nails is shown. A set that a String uses draws its
     // stored shape at its stored offset. An editable set draws the shape and the offset of its fields. A stored set draws its nails
-    // read from the project, and a new set draws none until Generate stores it.
+    // read from the project, and a new set draws none until its first run stores it. The view options hide the nailing area and the
+    // nails each on its own (ShowFixedAreaBox, ShowNailsBox).
     private async Task ShowFixedStageAsync()
     {
         int ticket = ++_stageTicket;
@@ -719,6 +765,7 @@ public sealed partial class SupportsPage
             return;
         if (_editing is not SupportItem support)
         {
+            _drawnStage = null;
             SupportStage.SetLayoutShapes(NoOutline, Array.Empty<LayoutNailMm>());
             SupportStage.SetLayoutNailingArea(null);
             return;
@@ -741,17 +788,32 @@ public sealed partial class SupportsPage
             area = flat == null ? null : StagePointsOf(flat);
             offset = (stored.OffsetXmm, stored.OffsetYmm);
         }
-        if (stored != null)
+        if (stored != null && ShowNailsBox.IsChecked == true)
             nails = await ReadNailsAsync((uint)stored.Id) ?? new List<LayoutNailMm>();
         if (ticket != _stageTicket || _tab != SupportTab.FixedNails)
             return;
-        SupportStage.Readout = StageReadout.LayoutOffset;
-        SupportStage.ReadOnly = usedSet || Session.IsReadOnly;
-        SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
-        SupportStage.SetSupportColour(support.Background);
-        SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
-        SupportStage.SetLayoutNailingArea(area);
-        SupportStage.LayoutOffsetMm = offset;
+        var key = new FixedStageKey(support.Id, support.Background, support.StoredOutline, usedSet || Session.IsReadOnly,
+                                    AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape), area?.Points.ToArray(), offset,
+                                    FixedMinDistanceBox.Value, ShowFixedAreaBox.IsChecked == true, nails.ToArray());
+        if (_drawnStage is { } drawn && drawn.SameAs(key))
+            return;
+        _drawnStage = key;
+        SupportStage.BeginUpdate();
+        try
+        {
+            SupportStage.Readout = StageReadout.LayoutOffset;
+            SupportStage.ReadOnly = usedSet || Session.IsReadOnly;
+            SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
+            SupportStage.SetSupportColour(support.Background);
+            SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
+            SupportStage.SetLayoutNailingArea(ShowFixedAreaBox.IsChecked == true ? area : null);
+            SupportStage.LayoutMinDistanceMm = FixedMinDistanceBox.Value;
+            SupportStage.LayoutOffsetMm = offset;
+        }
+        finally
+        {
+            SupportStage.EndUpdate();
+        }
     }
 
     // The nailing area of an editable set, as its fields give it, outlined at the origin of the stage. Null while the shape fields
@@ -782,12 +844,8 @@ public sealed partial class SupportsPage
         return list;
     }
 
-    // A flat list of x, y pairs of the core (y down) in the frame of the stage (y up), as the nails are.
-    internal static SupportOutlineMm StagePointsOf(double[] flat)
-    {
-        var points = PointsOf(flat).Select(point => (point.X, -point.Y)).ToList();
-        return new SupportOutlineMm(points);
-    }
+    // A flat list of x, y pairs of the core (y up, as the nails are) in the frame of the stage: the same frame, no flip.
+    internal static SupportOutlineMm StagePointsOf(double[] flat) => new SupportOutlineMm(PointsOf(flat));
 
     // The points of a flat list of x, y pairs (mm). Empty for no list.
     private static List<(double X, double Y)> PointsOf(double[]? flat)
@@ -802,16 +860,44 @@ public sealed partial class SupportsPage
 
     // ---- the rules and the names ----
 
-    // The reason Generate is off for a support: the Strings that use it with an image that has anchored nails (spec FR-007). Null
-    // when no String blocks it.
-    internal static string? GenerateBlockReason(NailSources sources, uint supportId)
+    // The reason the nails of a support are not computed: the Strings that use it with an image that has anchored nails (spec FR-007).
+    // Null when no String blocks it.
+    internal static string? FixedBlockReason(NailSources sources, uint supportId)
     {
         if (!sources.Frames.TryGetValue(supportId, out FrameSource? source) || source.BlockedBy.Count == 0)
             return null;
         string names = JoinQuoted(source.BlockedBy.Select(blocked => blocked.Name).ToList());
         string usage = source.BlockedBy.Count == 1 ? "the String " + names + " uses" : "the Strings " + names + " use";
-        return "Generate is off: " + usage + " this support with an image that has anchored nails.";
+        return "The nails are not computed: " + usage + " this support with an image that has anchored nails.";
     }
+
+    // The reason the grid spacing of the Interior fill breaks its rule, or null when it does not. On Grid the spacing is a whole multiple
+    // of the minimum distance, so the grid is regular. On Delaunay it is at least the minimum distance. Both are compared in whole
+    // micrometres, rounded from the millimetres. A non-positive value is left to the number checks.
+    internal static string? GridSpacingReason(string fill, string method, double gridSpacingMm, double minDistanceMm)
+    {
+        if (fill != FillInterior || !double.IsFinite(gridSpacingMm) || !double.IsFinite(minDistanceMm))
+            return null;
+        double spacingUm = Math.Round(gridSpacingMm * 1000, MidpointRounding.AwayFromZero);
+        double minUm = Math.Round(minDistanceMm * 1000, MidpointRounding.AwayFromZero);
+        if (spacingUm <= 0 || minUm <= 0)
+            return null;
+        string minimum = (minUm / 1000).ToString("0.###", CultureInfo.InvariantCulture) + " mm";
+        if (method == LayoutStore.MethodGrid)
+            return spacingUm % minUm == 0 ? null : "The grid spacing must be a multiple of the minimum distance, " + minimum + ".";
+        if (method == LayoutStore.MethodDelaunay)
+            return spacingUm >= minUm ? null : "The grid spacing must be at least the minimum distance, " + minimum + ".";
+        return null;
+    }
+
+    // Whether a run of the set shown starts: a set is shown, the set is editable (a set that a String uses is not), and no reason
+    // blocks it (FixedProblem).
+    internal static bool RunStarts(bool setShown, bool editable, string? problem) => setShown && editable && problem == null;
+
+    // What a finished run does with its result: a newer change made it stale, so it is dropped whatever it holds. Otherwise a refused
+    // run shows its reason and a successful one is stored.
+    internal static RunOutcomeAction ActionOf(bool superseded, bool succeeded) =>
+        superseded ? RunOutcomeAction.Drop : succeeded ? RunOutcomeAction.Store : RunOutcomeAction.Refuse;
 
     // A set that a String uses is read only, and so is every set of a light project. A new set (null) and a stored set that no
     // String uses are editable otherwise.
@@ -841,29 +927,110 @@ public sealed partial class SupportsPage
         };
     }
 
-    // The name of a new fixed nail set: the first "Fixed nail set <n>" that none of the taken names has.
-    internal static string DefaultSetName(IEnumerable<string> taken)
+    // The description of a nailing area, the default name of a set: its kind, its size and its offset in mm, as "Circle 70 mm at X -55 Y 0"
+    // or "Rectangle 200 x 150 mm at X 0 Y 0". A circle or a square has one size. Plain ASCII.
+    internal static string DescriptionOf(ShapeSpec area, double offsetXmm, double offsetYmm)
     {
-        var names = new HashSet<string>(taken);
-        int number = 1;
-        while (names.Contains(NewSetName + " " + number.ToString(CultureInfo.InvariantCulture)))
-            number++;
-        return NewSetName + " " + number.ToString(CultureInfo.InvariantCulture);
+        string size = Math.Abs(area.WidthMm - area.HeightMm) < 1e-9
+            ? NumberText(area.WidthMm) + " mm"
+            : NumberText(area.WidthMm) + " x " + NumberText(area.HeightMm) + " mm";
+        return area.Shape + " " + size + " at X " + NumberText(offsetXmm) + " Y " + NumberText(offsetYmm);
     }
 
-    // The fill of a stored or a new set in the Fill dropdown and in the run.
-    private static string FillLabel(string fill) => fill switch
+    // A number with at most one decimal, in the invariant culture. A value that rounds to zero reads 0, not -0. A value that is not a
+    // number (an empty box) reads ?.
+    private static string NumberText(double value)
+    {
+        if (!double.IsFinite(value))
+            return "?";
+        double rounded = Math.Round(value, 1);
+        return rounded == 0 ? "0" : rounded.ToString("0.#", CultureInfo.InvariantCulture);
+    }
+
+    // The name the dropdown shows after a change of the shape: the description follows the shape while the dropdown shows the description
+    // it had (shownDescription). A typed name, or a stored name (shownDescription null), is kept.
+    internal static string NameAfterShapeChange(string shown, string? shownDescription, string description) =>
+        shown == shownDescription ? description : shown;
+
+    // The name of a set when the dropdown is blank: the description. A typed name is kept.
+    internal static string NameOrDescription(string typed, string description) =>
+        string.IsNullOrWhiteSpace(typed) ? description : typed;
+
+    // The name is typed in the dropdown of the sets while a set is shown, on a project that is not light (a light project is read only).
+    internal static bool SetNameEditable(bool setShown, bool lightProject) => setShown && !lightProject;
+
+    // The description of the nailing area as its fields give it now.
+    private string DescriptionNow() => DescriptionOf(FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox));
+
+    // Shows the description as the name of the new set, and remembers it: the name follows the shape while the dropdown still shows it.
+    private void ShowDescriptionName()
+    {
+        _shownDescription = DescriptionNow();
+        FixedSetBox.Text = _shownDescription;
+    }
+
+    // A change of the shape or the offset moves the name to the new description, while the dropdown shows the description. A typed name
+    // or a stored name is kept, and the description stops following the shape.
+    private void FollowShapeName()
+    {
+        string shown = FixedSetBox.Text;
+        string description = DescriptionNow();
+        string next = NameAfterShapeChange(shown, _shownDescription, description);
+        _shownDescription = shown == _shownDescription ? description : null;
+        if (next != shown)
+            FixedSetBox.Text = next;
+    }
+
+    // + gives the focus to the dropdown of the sets, with its whole name selected, so that the person sees that a name is expected.
+    private void SelectSetName()
+    {
+        if (FindSetNameBox(FixedSetBox) is not { } box)
+            return;
+        box.Focus(FocusState.Programmatic);
+        box.SelectAll();
+    }
+
+    // The text box that edits the dropdown (its template part EditableText), or null when the template has none.
+    private static TextBox? FindSetNameBox(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (child is TextBox { Name: "EditableText" } box)
+                return box;
+            if (FindSetNameBox(child) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    // The name of a fill in the Fill dropdown (its accessible name too). The interior fill is shown as Interior, the antonym of Outline.
+    internal static string FillLabel(string fill) => fill switch
     {
         FillOutline => "Outline",
-        FillGrid => "Grid",
+        FillInterior => "Interior",
         _ => fill,
     };
 
-    // The icon of a fill in the placement icons (PlacementIcons.Fill): Outline 0, Grid 3.
+    // The check box Combine with outline and the placement are shown for the Interior fill only: they apply to the interior fill.
+    internal static bool InteriorOptionsShown(string fill) => fill == FillInterior;
+
+    // The view options under the stage (the nailing area and the nails) are shown on Fixed nails only: Shape draws the support alone.
+    internal static bool ViewOptionsShown(SupportTab tab) => tab == SupportTab.FixedNails;
+
+    // The name of an interior placement in its dropdown (and its accessible name): Delaunay or Grid.
+    internal static string PlacementLabel(string method) => method switch
+    {
+        LayoutStore.MethodDelaunay => "Delaunay",
+        LayoutStore.MethodGrid => "Grid",
+        _ => method,
+    };
+
+    // The icon of a fill in the placement icons (PlacementIcons.Fill): Outline 0, Interior 3.
     internal static int IconIndexOf(string fill) => fill switch
     {
         FillOutline => 0,
-        FillGrid => 3,
+        FillInterior => 3,
         _ => throw new ArgumentOutOfRangeException(nameof(fill), fill, "There is no icon for this fill."),
     };
 
@@ -964,11 +1131,11 @@ public sealed partial class SupportsPage
         },
     };
 
-    // The icon of a fill, centred in the thumbnail square, as PlacementIcons draws it on white.
+    // The icon of a fill, centred on white in the thumbnail square: the support and its nails, no shape (FixedSetFill).
     private static UIElement FillIcon(int placement)
     {
         var icon = new Canvas { Width = FillIconSize, Height = FillIconSize, Background = new SolidColorBrush(Microsoft.UI.Colors.White) };
-        PlacementIcons.Fill(icon, placement);
+        PlacementIcons.FixedSetFill(icon, placement);
         var frame = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
         Canvas.SetLeft(icon, (ThumbnailSize - FillIconSize) / 2);
         Canvas.SetTop(icon, (ThumbnailSize - FillIconSize) / 2);

@@ -95,6 +95,14 @@ Route graph_route(const placement::Graph &graph, Pairing pairing, std::size_t st
 // than 3 nails is not a cycle and is skipped. `duplicated_strings` is always 0.
 Route outline_route(const std::vector<std::vector<placement::Nail> > &cycles);
 
+// The route of open outline chains (FR-008, research R-10). A chain is a run of nails of an
+// outline in walk order, and its consecutive nails are joined by one pattern string each. A closed
+// cycle is a chain whose last nail is its first nail again. The walk goes on from the last nail of
+// a chain to the first nail of the next chain with a joining string. A chain with fewer than 2
+// nails has no string and is skipped. outline_route is this route over the closed cycles.
+// `duplicated_strings` is always 0.
+Route outline_chains_route(const std::vector<std::vector<placement::Nail>> &chains);
+
 // The outline, then the zigzag of hatching on a solid shape (spec 010, research R-05, R-10). The outline is the route
 // of outline_route over `cycles`. The zigzag of `parts` starts at the first nail of the last cycle walked, where the
 // outline ends. Contract: `cycles` are in route order, and the cycle that holds `start_nail` comes first and starts at

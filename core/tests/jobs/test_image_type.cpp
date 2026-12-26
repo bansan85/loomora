@@ -59,7 +59,22 @@ const char kMotifObject[] =
 
 TEST_CASE("image type: a placement the new type still allows is kept, with no warning",
           "[string]") {
-    // A density placement is allowed on a photograph and on a solid shape.
+    // An edge placement is allowed on a photograph and on a solid shape.
+    const std::string compute =
+        "{\"version\":1,\"images\":{\"1\":" + anchored_image("photograph", "edge", kEdgeObject) +
+        "}}";
+    int64_t issues = 0;
+    int32_t severity = 0;
+    const std::string out = set_type(compute, 1, "solid_shapes", &issues, &severity);
+    CHECK(out.find("\"type\":\"solid_shapes\"") != std::string::npos);
+    CHECK(out.find("\"placement\":\"edge\"") != std::string::npos);
+    CHECK(out.find(kEdgeObject) != std::string::npos);
+    CHECK(issues == 0);
+}
+
+TEST_CASE("image type: a density placement becomes edge when the image becomes solid shapes",
+          "[string]") {
+    // Density is a fill of the photograph only, so a solid shape resets it to edge with a warning.
     const std::string compute =
         "{\"version\":1,\"images\":{\"1\":" +
         anchored_image("photograph", "density",
@@ -69,8 +84,11 @@ TEST_CASE("image type: a placement the new type still allows is kept, with no wa
     int32_t severity = 0;
     const std::string out = set_type(compute, 1, "solid_shapes", &issues, &severity);
     CHECK(out.find("\"type\":\"solid_shapes\"") != std::string::npos);
-    CHECK(out.find("\"placement\":\"density\"") != std::string::npos);
-    CHECK(issues == 0);
+    CHECK(out.find("\"placement\":\"edge\"") != std::string::npos);
+    CHECK(out.find(kEdgeObject) != std::string::npos);
+    CHECK(out.find("\"density\"") == std::string::npos);
+    CHECK(issues == 1);
+    CHECK(severity == 1); // a warning, not a refusal
 }
 
 TEST_CASE("image type: a placement the new type forbids becomes edge with the Edge defaults",

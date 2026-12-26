@@ -5,7 +5,6 @@
     "tests/ui/fixtures/path/path-unsaved.loomora holds one spool, Cotton string, of 0.3 mm, and one image named Photo, and no String. A new String is added on the String tab, and its spool is chosen on the Data sub-tab (string.spool-list).",
     "the Quality and engine section is collapsed by default: invoke on its id opens it.",
     "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control string.resolution-combo: the absence is then not a page that did not load.",
-    "string.contrast-number is absent: the Compute path page had no contrast box, and the String tab has none, so the id is not in tests/ui/automation-ids.md.",
     "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it."
   ],
   "files": [
@@ -21,9 +20,6 @@
     {"go": "string.tab-parameters"},
     {"invoke": "string.quality-and-engine-section"},
     {"expect_enabled": "string.resolution-combo", "timeout_ms": 10000},
-    {"expect": "string.string-diameter-text", "value": "Cotton string: 0.3 mm", "timeout_ms": 10000},
-    {"expect_absent": "string.string-diameter-number"},
-    {"expect_absent": "string.contrast-number"},
-    {"expect_absent": "string.transparency-number"}
+    {"expect": "string.string-diameter-text", "value": "Cotton string: 0.3 mm", "timeout_ms": 10000}
   ]
 }

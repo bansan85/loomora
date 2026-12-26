@@ -161,7 +161,7 @@ def build_entries(spec, nails, steps, images):
     if frame["id"] != FRAME_ID or layout["id"] != LAYOUT_ID or spool["id"] != SPOOL_ID:
         raise Fail("the field matrix ids changed: frame %r, layout %r, spool %r" % (frame["id"], layout["id"], spool["id"]))
     frame["doc"]["name"] = u"Large frame"
-    layout["doc"]["name"] = u"Grid of %d nails" % nails
+    layout["doc"]["name"] = u"Interior of %d nails" % nails
     layout["doc"]["nail_count"] = nails
     layout["nails"] = OrderedDict([("nails", [
         OrderedDict([("id", i), ("x", x), ("y", y), ("diameter", NAIL_DIAMETER_MM), ("kind", "interior")])

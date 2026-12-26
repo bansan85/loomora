@@ -1,14 +1,16 @@
-// The checks of the fixed nail sets that need no project: a run refuses a fill other than Outline and Grid before it reads the
+// The checks of the fixed nail sets that need no project: a run refuses a fill other than Outline and Interior before it reads the
 // project, and the dependents dialog names each kind of item. Called by Settings.SelfTest. Each failing check is added to the
 // list as a sentence.
 using System.Collections.Generic;
+using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading;
 
 namespace Loomora.WinUI.Session;
 
 internal static class FixedNailsSelfTest
 {
-    private const string FillReason = "Choose a fill: outline or grid.";
+    private const string FillReason = "Choose a fill: outline or interior.";
 
     internal static void Run(List<string> failures)
     {
@@ -20,6 +22,11 @@ internal static class FixedNailsSelfTest
             Expect(failures, !run.Succeeded && run.Report == FillReason,
                 "a fixed nail set run must refuse the fill \"" + fill + "\" with the reason of the fills");
         }
+        CheckStoredOptions(failures);
+        CheckStoredFill(failures);
+        CheckWrittenFill(failures);
+        CheckRunMesh(failures);
+        CheckRunRequest(failures);
 
         Expect(failures, DependentsDialog.ItemText(new DependentItem(Native.KindLayout, 3, "Top")) == "Fixed nail set \"Top\"",
             "a dependent fixed nail set must be named Fixed nail set \"<name>\"");
@@ -29,10 +36,114 @@ internal static class FixedNailsSelfTest
             "a dependent result must be named Result \"<name>\"");
     }
 
-    // A draft of a circle of 150 mm on frame 1 at offset 0, with the given fill.
-    private static FixedSetDraft DraftWithFill(string fill) =>
+    // A stored set without the outline and method members reads unchecked and grid, and one with them reads them (LayoutStore.ParseParams).
+    private static void CheckStoredOptions(List<string> failures)
+    {
+        byte[] without = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2}}}");
+        byte[] stored = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"outline\":true," +
+                                               "\"method\":\"delaunay\"}}}");
+        byte[] grid = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"method\":\"grid\"}}}");
+        Expect(failures, !LayoutStore.ParseParams(without, 3).Outline,
+            "a stored fixed nail set without the outline member must read unchecked");
+        Expect(failures, LayoutStore.ParseParams(without, 3).Method == "grid",
+            "a stored fixed nail set without the method member must read the grid placement");
+        Expect(failures, LayoutStore.ParseParams(stored, 3) is { Outline: true, Method: "delaunay" },
+            "a stored fixed nail set with outline true and method delaunay must read both");
+        Expect(failures, LayoutStore.ParseParams(grid, 3).Method == "grid",
+            "a stored fixed nail set with method grid must read the grid placement");
+    }
+
+    // A stored set reads its fill (interior, else outline) and its grid spacing (the default 10 mm when the entry has none).
+    private static void CheckStoredFill(List<string> failures)
+    {
+        byte[] interior = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"fill\":\"interior\"," +
+                                                 "\"grid_spacing_mm\":20}}}");
+        byte[] outline = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2,\"fill\":\"outline\"}}}");
+        byte[] absent = Encoding.UTF8.GetBytes("{\"layouts\":{\"3\":{\"min_distance_mm\":10,\"nail_diameter_mm\":1.2}}}");
+        Expect(failures, LayoutStore.ParseParams(interior, 3).Fill == "interior",
+            "a stored fixed nail set with the fill interior must read the Interior fill");
+        Expect(failures, LayoutStore.ParseParams(outline, 3).Fill == "outline" && LayoutStore.ParseParams(absent, 3).Fill == "outline",
+            "a stored fixed nail set with the fill outline, or with no fill member, must read the Outline fill");
+        Expect(failures, LayoutStore.ParseParams(interior, 3).GridSpacingMm == 20,
+            "a stored fixed nail set with grid_spacing_mm 20 must read the grid spacing 20");
+        Expect(failures, LayoutStore.ParseParams(absent, 3).GridSpacingMm == 10,
+            "a stored fixed nail set with no grid_spacing_mm member must read the default grid spacing of 10 mm");
+    }
+
+    // The entry the store writes holds the fill token and the grid spacing, and reads back the same. A null fill keeps the member the
+    // entry holds (a rename gives none).
+    private static void CheckWrittenFill(List<string> failures)
+    {
+        var entry = new JsonObject();
+        using NailSet nails = NailSet.Empty();
+        LayoutStore.WriteParams(entry, new LayoutEdit(null, 1, "Top", nails, 10, 1.2, Fill: "interior", GridSpacingMm: 20));
+        Expect(failures, entry["fill"]?.GetValue<string>() == "interior" && entry["grid_spacing_mm"]?.GetValue<double>() == 20,
+            "the entry written for an Interior set must hold the fill interior and the grid spacing 20");
+        var root = new JsonObject { ["layouts"] = new JsonObject { ["3"] = entry } };
+        LayoutParams read = LayoutStore.ParseParams(Encoding.UTF8.GetBytes(root.ToJsonString()), 3);
+        Expect(failures, read.Fill == "interior" && read.GridSpacingMm == 20,
+            "an entry written for an Interior set must read back as the Interior fill with the grid spacing 20");
+
+        var outlined = new JsonObject();
+        LayoutStore.WriteParams(outlined, new LayoutEdit(null, 1, "Top", nails, 10, 1.2, Fill: "outline", GridSpacingMm: 10));
+        Expect(failures, outlined["fill"]?.GetValue<string>() == "outline" && outlined["grid_spacing_mm"]?.GetValue<double>() == 10,
+            "the entry written for an Outline set must hold the fill outline and its grid spacing");
+
+        LayoutStore.WriteParams(entry, new LayoutEdit(null, 1, "Top", nails, 10, 1.2));
+        Expect(failures, entry["fill"]?.GetValue<string>() == "interior" && entry["grid_spacing_mm"]?.GetValue<double>() == 20,
+            "an edit with no fill and no grid spacing must keep the fill and the grid spacing the entry holds");
+    }
+
+    // The mesh of an Interior run follows the placement, and the check box is the outline flag whatever the placement: Delaunay runs
+    // the Delaunay mesh, grid the adaptive grid, and each takes the flag when the box is checked (RunMeshOf). The Outline fill runs
+    // the adaptive grid with no flag, whatever the placement and the check box.
+    private static void CheckRunMesh(List<string> failures)
+    {
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "delaunay", true) == ("delaunay_triangulation", true),
+            "an Interior fixed nail set with Delaunay and the outline must run the Delaunay mesh with the outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "delaunay", false) == ("delaunay_triangulation", false),
+            "an Interior fixed nail set with Delaunay alone must run the Delaunay mesh with no outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "grid", true) == ("adaptive_grid", true),
+            "an Interior fixed nail set with the grid and the outline must run the adaptive grid with the outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("interior", "grid", false) == ("adaptive_grid", false),
+            "an Interior fixed nail set with the grid alone must run the adaptive grid with no outline flag");
+        Expect(failures, FixedNailsSession.RunMeshOf("outline", "delaunay", true) == ("adaptive_grid", false)
+            && FixedNailsSession.RunMeshOf("outline", "grid", false) == ("adaptive_grid", false),
+            "the Outline fill must run with no outline flag and no mesh change, whatever the placement and the check box");
+    }
+
+    // The run request of a set: the top-level outline flag when the box is checked on the Interior fill, and the mesh of the placement.
+    private static void CheckRunRequest(List<string> failures)
+    {
+        var layout = new LayoutParams(10, 1.2, Stored: true);
+        JsonObject delaunayOutlined = RequestOf(DraftWithFill("interior", true, "delaunay"), layout);
+        JsonObject gridOutlined = RequestOf(DraftWithFill("interior", true, "grid"), layout);
+        JsonObject delaunayAlone = RequestOf(DraftWithFill("interior", false, "delaunay"), layout);
+        JsonObject outlined = RequestOf(DraftWithFill("outline", true, "delaunay"), layout);
+        Expect(failures, delaunayOutlined["outline"]?.GetValue<bool>() == true
+            && delaunayOutlined["placement"]?.GetValue<string>() == "mesh"
+            && delaunayOutlined["mesh"]?["method"]?.GetValue<string>() == "delaunay_triangulation"
+            && delaunayOutlined["mesh"]?["contours"]?.GetValue<bool>() == false,
+            "a Delaunay Interior run request with the outline must hold the outline flag and the Delaunay mesh with no contours");
+        Expect(failures, gridOutlined["outline"]?.GetValue<bool>() == true
+            && gridOutlined["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
+            "a grid Interior run request with the outline must hold the outline flag and the adaptive grid");
+        Expect(failures, delaunayAlone["outline"] == null
+            && delaunayAlone["mesh"]?["method"]?.GetValue<string>() == "delaunay_triangulation",
+            "a Delaunay Interior run request without the outline must hold no outline flag");
+        Expect(failures, outlined["outline"] == null && outlined["placement"]?.GetValue<string>() == "outline"
+            && outlined["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
+            "an Outline run request must hold no outline flag and no mesh change");
+    }
+
+    // The run request of a draft as the placement check and run take it (JobsEntry.PlacementJson always returns an object).
+    private static JsonObject RequestOf(FixedSetDraft draft, LayoutParams layout) =>
+        (JsonObject)JsonNode.Parse(JobsEntry.PlacementJson(FixedNailsSession.ParametersOf(draft), layout, false))!;
+
+    // A draft of a circle of 150 mm on frame 1 at offset 0, with the given fill, check box and placement.
+    private static FixedSetDraft DraftWithFill(string fill, bool outline = false, string method = "delaunay") =>
         new FixedSetDraft(null, 1, "Top", new Prototype.ShapeSpec("Circle", 150, 150, new Prototype.ShapeDetails()), 0, 0, fill,
-                          10, 5, 1.2, 2);
+                          10, 5, 1.2, 2, outline, method);
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

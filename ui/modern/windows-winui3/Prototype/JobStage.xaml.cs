@@ -102,12 +102,45 @@ public sealed partial class JobStage : UserControl
     // The shape of the layout (its nailing area), in mm from the centre of the support: null when none is shown.
     private SupportOutlineMm? _nailingArea;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
+    // The minimum distance of the nails from the outline, in mm (LayoutMinDistanceMm).
+    private double _minDistanceMm;
     // The message of the last refused move, so that a refusal repeated on each move is reported once.
     private string? _refusal;
     private double _mmScale = SupportSidePx / DefaultSupportMm;
     // The extent of the support in mm (width, height), read with the layout's outline (SetLayoutShapes).
     private (double Width, double Height) _supportMm = (DefaultSupportMm, DefaultSupportMm);
     private (double X, double Y) _offset;
+
+    // The renders requested inside a batch (BeginUpdate, EndUpdate) are done once, at the end of the outermost batch.
+    private int _updateDepth;
+    private bool _updatePending;
+
+    // Starts a batch: the setters of the layout (SetLayoutShapes, SetLayoutNailingArea, LayoutMinDistanceMm, LayoutOffsetMm, ReadOnly)
+    // do not render until EndUpdate. Batches may nest.
+    internal void BeginUpdate() => _updateDepth++;
+
+    // Ends a batch. At the end of the outermost one, the stage renders once if a setter asked for it.
+    internal void EndUpdate()
+    {
+        if (_updateDepth > 0)
+            _updateDepth--;
+        if (_updateDepth == 0 && _updatePending)
+        {
+            _updatePending = false;
+            Render();
+        }
+    }
+
+    // Runs render now, or at the end of the batch when one is open. Outside a batch the behaviour is unchanged.
+    private void RequestRender(Action render)
+    {
+        if (_updateDepth > 0)
+        {
+            _updatePending = true;
+            return;
+        }
+        render();
+    }
 
     // The drag in progress, and what it needs to end or to be cancelled: the pointer and the offset at the press (in mm),
     // and the last offset the check accepted.
@@ -190,6 +223,7 @@ public sealed partial class JobStage : UserControl
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
         _preview = new LatestRunner(ShowPreviewAsync);
         Unloaded += (sender, e) => ClearBlurs();
+        Stage.WheelTurned = TurnWheel;
         _view.Changed += (sender, e) => Render();
         ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageMiddle(), StageView.StepFactor);
         ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageMiddle(), 1 / StageView.StepFactor);
@@ -223,6 +257,7 @@ public sealed partial class JobStage : UserControl
         NailingAreaPath.StrokeThickness = DrawingStyle.NailingAreaThickness;
         NailingAreaPath.StrokeDashArray = DrawingStyle.NailingAreaDashes();
         NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
+        NoNailZonePath.Fill = DrawingStyle.Brush(DrawingStyle.NoNailZoneColor);
         ImageOutline.BorderBrush = DrawingStyle.Brush(DrawingStyle.ImageColor);
         ImageOutline.BorderThickness = new Thickness(DrawingStyle.ImageThickness);
         GripsPath.Fill = DrawingStyle.Brush(DrawingStyle.ImageColor);
@@ -241,8 +276,8 @@ public sealed partial class JobStage : UserControl
 
     // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
     // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button"), of the support fill ("<prefix>.support-fill"), of the nailing
-    // area ("<prefix>.nailing-area") and of the nails ("<prefix>.nails"): the page's own, set before the stage is used. The image
-    // editor keeps the ids of the markup.
+    // area ("<prefix>.nailing-area"), of the zone where no nail fits ("<prefix>.no-nail-zone") and of the nails ("<prefix>.nails"):
+    // the page's own, set before the stage is used. The image editor keeps the ids of the markup.
     public string ViewIdPrefix
     {
         get => ViewTools.IdPrefix;
@@ -253,6 +288,7 @@ public sealed partial class JobStage : UserControl
             {
                 AutomationProperties.SetAutomationId(SupportFill, value + ".support-fill");
                 AutomationProperties.SetAutomationId(NailingAreaPath, value + ".nailing-area");
+                AutomationProperties.SetAutomationId(NoNailZonePath, value + ".no-nail-zone");
                 AutomationProperties.SetAutomationId(NailsPath, value + ".nails");
             }
         }
@@ -267,11 +303,15 @@ public sealed partial class JobStage : UserControl
         {
             _readOnly = value;
             StageFocus.IsTabStop = _layoutMode && !value;
-            Render();
+            RequestRender(Render);
         }
     }
 
     private bool _readOnly;
+
+    // False keeps the layout (its nails and its nailing area) where the page puts it: a press and the arrow keys then move the image
+    // only. The String tab sets it off, since its fixed nails stay with their support (ADR 0046, point 4).
+    public bool LayoutMovable { get; set; } = true;
 
     // The message of the last failure to show the image: a read-only stage has no caption of its own, so it shows this.
     private string _message = string.Empty;
@@ -348,7 +388,7 @@ public sealed partial class JobStage : UserControl
         set
         {
             _offset = value;
-            ApplyLayoutOffset();
+            RequestRender(ApplyLayoutOffset);
         }
     }
 
@@ -365,7 +405,7 @@ public sealed partial class JobStage : UserControl
         _supportMm = extent;
         if (anotherSupport)
             _view.Reset();
-        RenderLayout();
+        RequestRender(RenderLayout);
     }
 
     // Sets the shape of the layout (its nailing area, the area its nails may lie in), in mm from the centre of the support like the nails.
@@ -373,7 +413,19 @@ public sealed partial class JobStage : UserControl
     public void SetLayoutNailingArea(SupportOutlineMm? nailingArea)
     {
         _nailingArea = nailingArea;
-        RenderLayout();
+        RequestRender(RenderLayout);
+    }
+
+    // The minimum distance in mm that a nail keeps from the support outline. The part of the nailing area closer than that to the
+    // outline is drawn in red (NoNailZonePath), over the area. Zero draws none.
+    public double LayoutMinDistanceMm
+    {
+        get => _minDistanceMm;
+        set
+        {
+            _minDistanceMm = value;
+            RequestRender(RenderNoNailZone);
+        }
     }
 
     // How the pointer edits the nailing area (None by default: the String tab). With Free or KeepRatio, and a stage that is not
@@ -891,11 +943,12 @@ public sealed partial class JobStage : UserControl
     // The middle of the stage: the point the buttons of the zoom strip zoom around.
     private Point StageMiddle() => new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2);
 
-    // A point in mm from the centre of the support, in the stage's pixels, and back. The mm are y up, as the nails and the
-    // outlines of the project (the pixels are y down).
-    private Point ToStage(double x, double y) => new Point(CentreX + x * MmScale, CentreY - y * MmScale);
+    // A point in mm from the centre of the support, in the stage's pixels, and back (StageMapping).
+    private Point ToStage(double x, double y) =>
+        new Point(StageMapping.PixelX(CentreX, x, MmScale), StageMapping.PixelY(CentreY, y, MmScale));
 
-    private (double X, double Y) ToMm(Point p) => ((p.X - CentreX) / MmScale, (CentreY - p.Y) / MmScale);
+    private (double X, double Y) ToMm(Point p) =>
+        (StageMapping.MmX(CentreX, p.X, MmScale), StageMapping.MmY(CentreY, p.Y, MmScale));
 
     // The side of the support in mm: the longer side of the extent of its outline, or the default when it has none.
     private static double SupportSideMm(SupportOutlineMm outline)
@@ -947,6 +1000,7 @@ public sealed partial class JobStage : UserControl
         if (!_layoutMode)
         {
             RenderAreaHandles();
+            RenderNoNailZone();
             return;
         }
         SyncView();
@@ -1026,6 +1080,39 @@ public sealed partial class JobStage : UserControl
         AreaGripsPath.Visibility = Visibility.Visible;
     }
 
+    // Draws the zone where no nail fits (LayoutMinDistanceMm): the nailing area at the layout offset, inside the support and closer
+    // than the minimum distance to its outline. Collapsed while the area is not shown or the minimum distance is zero.
+    private void RenderNoNailZone()
+    {
+        if (!_layoutMode || _outline is not { } outline || DrawnArea() is not { } area)
+        {
+            NoNailZonePath.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SupportOutlineMm placed = NoNailZone.Moved(area, _offset);
+        var zone = new GeometryGroup();
+        foreach ((double x, double y, double width, double height) in NoNailZone.Rectangles(outline, placed, _minDistanceMm, 1 / MmScale, VisibleMm()))
+        {
+            Point topLeft = ToStage(x, y + height);
+            Point bottomRight = ToStage(x + width, y);
+            zone.Children.Add(new RectangleGeometry
+            {
+                Rect = new Rect(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y),
+            });
+        }
+        NoNailZonePath.Data = zone;
+        NoNailZonePath.Visibility = zone.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // The part of the stage in mm from the centre of the support: left, bottom, right and top. The zone is only drawn there, since
+    // what lies outside the stage is clipped, and a zoomed stage would otherwise compute cells it never shows.
+    private (double Left, double Bottom, double Right, double Top) VisibleMm()
+    {
+        (double left, double top) = ToMm(new Point(0, 0));
+        (double right, double bottom) = ToMm(new Point(Stage.ActualWidth, Stage.ActualHeight));
+        return (left, bottom, right, top);
+    }
+
     // The layout offset (mm) that puts an area, scaled by `scale` about its origin, with the bottom left corner of its box at
     // `boundsMm` (Left, Bottom), given the bottom left corner of the box of the unscaled area from its origin (`areaMin`). Pure.
     internal static (double X, double Y) AreaOffsetAfter((double X, double Y) areaMin, (double X, double Y) scale,
@@ -1040,13 +1127,15 @@ public sealed partial class JobStage : UserControl
     // and shows the readout of Readout.
     private void ApplyLayoutOffset()
     {
-        double x = _offset.X * MmScale;
-        double y = -_offset.Y * MmScale; // y up in mm, down in pixels
+        // The offset moves the nails and the shape from the centre: a positive y moves them up.
+        double x = StageMapping.PixelX(0, _offset.X, MmScale);
+        double y = StageMapping.PixelY(0, _offset.Y, MmScale);
         NailsMove.X = x;
         NailsMove.Y = y;
         NailingAreaMove.X = x;
         NailingAreaMove.Y = y;
         RenderAreaHandles();
+        RenderNoNailZone();
         ShowReadout(IdleText());
     }
 
@@ -1167,9 +1256,9 @@ public sealed partial class JobStage : UserControl
     private StageDrag DragAt(Point p)
     {
         (double x, double y) = ToMm(p);
-        if (NailAt(x, y) >= 0)
+        if (LayoutMovable && NailAt(x, y) >= 0)
             return StageDrag.Layout;
-        if (AreaBounds() is { } area)
+        if (LayoutMovable && AreaBounds() is { } area)
         {
             if (OutlineHandles.At(area, p).Any)
                 return StageDrag.AreaScale;
@@ -1352,9 +1441,9 @@ public sealed partial class JobStage : UserControl
     private InputSystemCursorShape HoverCursor(Point p)
     {
         (double x, double y) = ToMm(p);
-        if (NailAt(x, y) >= 0)
+        if (LayoutMovable && NailAt(x, y) >= 0)
             return InputSystemCursorShape.SizeAll;
-        if (AreaBounds() is { } area)
+        if (LayoutMovable && AreaBounds() is { } area)
         {
             if (OutlineHandles.Cursor(OutlineHandles.At(area, p)) is { } areaResize)
                 return areaResize;
@@ -1369,21 +1458,57 @@ public sealed partial class JobStage : UserControl
         return InputSystemCursorShape.Arrow;
     }
 
-    // Sets the stage cursor for the shape under the pointer. Called on each move, with no cache of the last shape.
+    // The cursor of each shape, created on first use and kept: a move sets the stage cursor, so one object per shape is enough.
+    private readonly Dictionary<InputSystemCursorShape, InputSystemCursor> _stageCursors = new();
+
+    // Sets the stage cursor for the shape under the pointer. Called on each move.
     private void SetCursor(InputSystemCursorShape shape)
     {
-        Stage.StageCursor = InputSystemCursor.Create(shape);
+        if (!_stageCursors.TryGetValue(shape, out InputSystemCursor? cursor))
+        {
+            cursor = InputSystemCursor.Create(shape);
+            _stageCursors[shape] = cursor;
+        }
+        Stage.StageCursor = cursor;
     }
 
     // The wheel zooms the view around the pointer (LayoutMode, not during a drag): the whole scene, rulers included, not the size
     // of the image, which the handles, the Size slider and the + and - keys set.
     private void Stage_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        if (!_layoutMode || _drag != StageDrag.None)
+        PointerPoint wheel = e.GetCurrentPoint(Stage);
+        e.Handled = TurnWheel(wheel.Properties.MouseWheelDelta, wheel.Position);
+    }
+
+    // Adds a turn of the wheel at the pixel `p` of the stage to the pending turns, and queues their zoom. False when the turn is not
+    // taken: not in LayoutMode, a drag in progress, or a turn of 0.
+    private bool TurnWheel(int delta, Point p)
+    {
+        if (!_layoutMode || _drag != StageDrag.None || delta == 0)
+            return false;
+        _pendingWheel.Add(delta, (p.X, p.Y));
+        // The zoom and its render wait for the queue: turns that arrive before then are summed into one zoom.
+        if (!_wheelScheduled)
+        {
+            _wheelScheduled = true;
+            DispatcherQueue.TryEnqueue(ApplyWheelZoom);
+        }
+        return true;
+    }
+
+    // The turns of the wheel not applied yet (PendingWheelZoom), and whether ApplyWheelZoom is queued.
+    private readonly PendingWheelZoom _pendingWheel = new();
+    private bool _wheelScheduled;
+
+    // Applies the turns of the wheel that arrived since the last call: one zoom, so one render, then the readout at the pointer.
+    private void ApplyWheelZoom()
+    {
+        _wheelScheduled = false;
+        if (!_pendingWheel.Take(out int delta, out (double X, double Y) anchor))
             return;
-        Point p = e.GetCurrentPoint(Stage).Position;
-        e.Handled = _view.TryZoomWheel(e, p);
-        if (e.Handled && !_readOnly)
+        Point p = new Point(anchor.X, anchor.Y);
+        _view.ZoomWheel(delta, p);
+        if (!_readOnly)
             ShowPointer(p);
     }
 
@@ -1531,7 +1656,7 @@ public sealed partial class JobStage : UserControl
             return;
         bool shift = IsShiftDown();
         // After a press on the image or on one of its handles, the arrow keys move the image under the frame.
-        if (_nudgeTarget is StageDrag.Image or StageDrag.Scale)
+        if (_nudgeTarget is StageDrag.Image or StageDrag.Scale || !LayoutMovable)
         {
             double px = (shift ? ImageNudgeShiftPx : ImageNudgePx) / _view.Zoom;
             Apply(_edit with { PanX = _edit.PanX + dx * px, PanY = _edit.PanY + dy * px });
@@ -1540,12 +1665,14 @@ public sealed partial class JobStage : UserControl
         if (_outline == null && _nails.Count == 0)
             return;
         double step = shift ? 1.0 : 0.1;
-        // The offset is kept to 0.001 mm, so that repeated steps do not drift.
-        // The arrow Up (dy -1) raises the layout: y is up in mm.
-        (double X, double Y) candidate = (Math.Round(_offset.X + dx * step, 3), Math.Round(_offset.Y - dy * step, 3));
-        if (TryMove(candidate))
+        if (TryMove(NudgedOffset(_offset, dx, dy, step)))
             LayoutOffsetCommitted?.Invoke(this, _offset);
     }
+
+    // The layout offset after one arrow key: the arrow moves it by `step` mm in its direction, Right and Up raising x and y (mm,
+    // y up). The offset is kept to 0.001 mm, so that repeated steps do not drift.
+    internal static (double X, double Y) NudgedOffset((double X, double Y) offset, double dx, double dy, double step) =>
+        (Math.Round(offset.X + dx * step, 3), Math.Round(offset.Y - dy * step, 3));
 
     // The rectangle the image takes in the box once fitted (Stretch Uniform, centred on the box: no offset from its centre), for a
     // image of width x height pixels. StringStage's ScaleOf takes the same fit for the conversion of the stored fractions.
@@ -1691,15 +1818,15 @@ public sealed partial class JobStage : UserControl
     private const double MinZoomPercent = 5;
     private const double MaxZoomPercent = 2000;
 
-    // The image's position in mm: its pan from the centre of its crop frame, over the scale of the support (LayoutMode). Setting
-    // it moves the image under the frame, as a drag does.
+    // The image's position in mm, y up: its pan from the centre of its crop frame, over the scale of the support (LayoutMode).
+    // Setting it moves the image under the frame, as a drag does.
     public (double X, double Y) ImageOffsetMm
     {
-        get => ((_edit.PanX - FrameCentreX) / _mmScale, (_edit.PanY - FrameCentreY) / _mmScale);
+        get => (StageMapping.MmX(FrameCentreX, _edit.PanX, _mmScale), StageMapping.MmY(FrameCentreY, _edit.PanY, _mmScale));
         set => Apply(_edit with
         {
-            PanX = value.X * _mmScale + FrameCentreX,
-            PanY = value.Y * _mmScale + FrameCentreY,
+            PanX = StageMapping.PixelX(FrameCentreX, value.X, _mmScale),
+            PanY = StageMapping.PixelY(FrameCentreY, value.Y, _mmScale),
         });
     }
 

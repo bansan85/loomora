@@ -7,6 +7,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "placement/delaunay_refine.hpp"
@@ -17,6 +18,7 @@ using placement::DelaunayInput;
 using placement::DelaunayResult;
 using placement::Point;
 using placement::PointUm;
+using placement::ShapeLoop;
 
 namespace {
 
@@ -214,8 +216,8 @@ TEST_CASE("contour mode: the nails lie in the solid shape, on its contours or in
     // Layout: 100 mm square, spacing 5 mm. Shape: 40 mm square with a 10 mm square hole at its centre.
     DelaunayInput in = square_input(50.0, 5000.0);
     in.contour_domain = true;
-    in.shape_loops.push_back(square_um(20000));
-    in.shape_loops.push_back(square_um(5000));
+    in.shape_loops.push_back(ShapeLoop{square_um(20000), true});
+    in.shape_loops.push_back(ShapeLoop{square_um(5000), true});
     in.shape_inside = [](const PointUm &p) { return inside_square(p, 20000) && !strictly_inside_square(p, 5000); };
     placement::Prng prng(7u);
     const DelaunayResult result = placement::delaunay_refine(in, prng);
@@ -242,7 +244,7 @@ TEST_CASE("contour mode: the nails stay out of an exclusion zone that lies in th
     DelaunayInput in = square_input(50.0, 5000.0);
     in.contour_domain = true;
     in.exclusions.push_back(square(10.0));
-    in.shape_loops.push_back(square_um(20000));
+    in.shape_loops.push_back(ShapeLoop{square_um(20000), true});
     in.shape_inside = [](const PointUm &p) { return inside_square(p, 20000); };
     placement::Prng prng(11u);
     const DelaunayResult result = placement::delaunay_refine(in, prng);
@@ -264,7 +266,7 @@ TEST_CASE("contour mode: the nails stay in the layout when the shape is larger t
           "[delaunay][placement][contours]") {
     DelaunayInput in = square_input(50.0, 5000.0);
     in.contour_domain = true;
-    in.shape_loops.push_back(square_um(60000));
+    in.shape_loops.push_back(ShapeLoop{square_um(60000), true});
     in.shape_inside = [](const PointUm &p) { return inside_square(p, 60000); };
     placement::Prng prng(13u);
     const DelaunayResult result = placement::delaunay_refine(in, prng);
@@ -305,8 +307,8 @@ TEST_CASE("contour mode: sides that touch at a corner are not all constraints, a
     // Delaunay keeps the one it meets first and counts the others, instead of refusing the input (ADR 0036).
     DelaunayInput in = square_input(50.0, 5000.0);
     in.contour_domain = true;
-    in.shape_loops.push_back(box_um(-20000, -20000, 0, 0));
-    in.shape_loops.push_back(box_um(0, 0, 20000, 20000));
+    in.shape_loops.push_back(ShapeLoop{box_um(-20000, -20000, 0, 0), true});
+    in.shape_loops.push_back(ShapeLoop{box_um(0, 0, 20000, 20000), true});
     in.shape_inside = [](const PointUm &p) {
         return in_box_um(p, -20000, -20000, 0, 0) || in_box_um(p, 0, 0, 20000, 20000);
     };
@@ -319,4 +321,137 @@ TEST_CASE("contour mode: sides that touch at a corner are not all constraints, a
         INFO("nail " << i << " at " << p.x << ", " << p.y);
         CHECK((in_box_um(p, -20000, -20000, 0, 0) || in_box_um(p, 0, 0, 20000, 20000)));
     }
+}
+
+namespace {
+
+// The pi of the tests, as the other placement tests write it.
+const double kPi = 3.14159265358979323846;
+
+// The vertices of a half circle of radius_um micrometres centred on the origin, from (radius, 0)
+// through the upper half plane to (-radius, 0), with steps equal angles.
+std::vector<PointUm> half_circle_um(double radius_um, int steps) {
+    std::vector<PointUm> p;
+    for (int k = 0; k <= steps; ++k) {
+        const double angle = kPi * static_cast<double>(k) / static_cast<double>(steps);
+        const std::int64_t x = static_cast<std::int64_t>(std::lround(radius_um * std::cos(angle)));
+        const std::int64_t y = static_cast<std::int64_t>(std::lround(radius_um * std::sin(angle)));
+        p.push_back(PointUm{x, y});
+    }
+    return p;
+}
+
+// True when two positions are the same micrometre.
+bool same_um(const PointUm &a, const PointUm &b) {
+    return a.x == b.x && a.y == b.y;
+}
+
+} // namespace
+
+TEST_CASE("contour mode: an open chain has the sides between its points, no side back to its first",
+          "[delaunay][placement][contours]") {
+    // A half circle of 20 mm radius in 30 steps, as an open chain in the 100 mm layout: 30 sides,
+    // one per step.
+    const std::vector<PointUm> chain = half_circle_um(20000.0, 30);
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.shape_loops.push_back(ShapeLoop{chain, false});
+    const std::vector<std::pair<PointUm, PointUm> > sides = placement::contour_constraint_sides(in);
+    REQUIRE(sides.size() == 30u);
+    for (std::size_t k = 0; k < sides.size(); ++k) {
+        INFO("side " << k);
+        CHECK(same_um(sides[k].first, chain[k]));
+        CHECK(same_um(sides[k].second, chain[k + 1]));
+        // The last point starts no side and the first point ends none: no side closes the chain.
+        CHECK_FALSE(same_um(sides[k].first, chain.back()));
+        CHECK_FALSE(same_um(sides[k].second, chain.front()));
+    }
+}
+
+TEST_CASE("contour mode: a closed loop keeps the side from its last point back to its first",
+          "[delaunay][placement][contours]") {
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.shape_loops.push_back(ShapeLoop{square_um(20000), true});
+    const std::vector<std::pair<PointUm, PointUm> > sides = placement::contour_constraint_sides(in);
+    REQUIRE(sides.size() == 4u);
+    const std::vector<PointUm> corners = square_um(20000);
+    CHECK(same_um(sides[3].first, corners[3]));
+    CHECK(same_um(sides[3].second, corners[0]));
+}
+
+TEST_CASE("contour mode: an open chain gives nails on the chain only",
+          "[delaunay][placement][contours]") {
+    // No point lies in the shape, so the nails are the points on the chain.
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.shape_loops.push_back(ShapeLoop{half_circle_um(20000.0, 30), false});
+    in.shape_inside = [](const PointUm &) { return false; };
+    placement::Prng prng(23u);
+    const DelaunayResult result = placement::delaunay_refine(in, prng);
+    CHECK(!result.nails.empty());
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        const PointUm &p = result.nails[i];
+        INFO("nail " << i << " at " << p.x << ", " << p.y);
+        // A chord lies inside the arc by at most 30 um (the sagitta of a 6 degree step at 20 mm).
+        const double r = std::sqrt(static_cast<double>(p.x) * static_cast<double>(p.x) +
+                                   static_cast<double>(p.y) * static_cast<double>(p.y));
+        CHECK(r >= 19960.0);
+        CHECK(r <= 20002.0);
+        CHECK(p.y >= -1);
+    }
+}
+
+namespace {
+
+// The distance in micrometres from p to the contour of a square of half side half_um, for a point
+// inside it: the nearest of its four sides.
+std::int64_t square_margin_um(const PointUm &p, std::int64_t half_um) {
+    const std::int64_t ax = p.x < 0 ? -p.x : p.x;
+    const std::int64_t ay = p.y < 0 ? -p.y : p.y;
+    return half_um - (ax > ay ? ax : ay);
+}
+
+} // namespace
+
+TEST_CASE("the node rule refuses the nails too close to the outline, and counts them",
+          "[delaunay][placement]") {
+    // The 100 mm square of square_input: a node 3 mm from the outline is refused, and so are the
+    // nodes on the outline.
+    DelaunayInput in = square_input(50.0, 10000.0);
+    in.node_accepts = [](const PointUm &p) -> bool { return square_margin_um(p, 50000) >= 3000; };
+    placement::Prng prng(20261225u);
+    const DelaunayResult r = placement::delaunay_refine(in, prng);
+    REQUIRE(r.nails.size() > 20u);
+    for (std::size_t i = 0; i < r.nails.size(); ++i) {
+        INFO("nail " << i << " at " << r.nails[i].x << ", " << r.nails[i].y);
+        CHECK(square_margin_um(r.nails[i], 50000) >= 3000);
+    }
+    // Without the rule, the same run keeps nails under 3 mm from the outline.
+    DelaunayInput unruled_input = square_input(50.0, 10000.0);
+    placement::Prng unruled_prng(20261225u);
+    const DelaunayResult unruled = placement::delaunay_refine(unruled_input, unruled_prng);
+    std::size_t near_edge = 0;
+    for (std::size_t i = 0; i < unruled.nails.size(); ++i)
+        if (square_margin_um(unruled.nails[i], 50000) < 3000)
+            ++near_edge;
+    CHECK(near_edge > 0u);
+    CHECK(r.dropped_min_distance > 0u);
+}
+
+TEST_CASE("a node rule that accepts every node leaves the nails and the count as they are",
+          "[delaunay][placement]") {
+    DelaunayInput plain = square_input(50.0, 10000.0);
+    DelaunayInput accepting = square_input(50.0, 10000.0);
+    accepting.node_accepts = [](const PointUm &) -> bool { return true; };
+    placement::Prng plain_prng(20261225u);
+    placement::Prng accepting_prng(20261225u);
+    const DelaunayResult a = placement::delaunay_refine(plain, plain_prng);
+    const DelaunayResult b = placement::delaunay_refine(accepting, accepting_prng);
+    REQUIRE(a.nails.size() == b.nails.size());
+    for (std::size_t i = 0; i < a.nails.size(); ++i) {
+        CHECK(a.nails[i].x == b.nails[i].x);
+        CHECK(a.nails[i].y == b.nails[i].y);
+    }
+    CHECK(a.dropped_min_distance == b.dropped_min_distance);
 }

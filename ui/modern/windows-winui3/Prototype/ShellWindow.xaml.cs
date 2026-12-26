@@ -47,6 +47,8 @@ public sealed partial class ShellWindow : Window
     public ShellWindow()
     {
         InitializeComponent();
+        // Applies the wheel turns that the touchpad driver posts to this window.
+        PostedWheelRouter.Attach(this);
         Current = this;
         // The stored theme is set before the window is shown (the window is activated after its construction).
         ApplyTheme(ThemeOf(Settings.Current.Theme));
@@ -222,13 +224,6 @@ public sealed partial class ShellWindow : Window
             Nav.SelectedItem = item;
     }
 
-    // Shows the section that the first-run flow opens after an object is added (FirstRunFlow).
-    internal void ContinueFirstRun(FirstRunObject added, int countBefore)
-    {
-        if (FirstRunFlow.SectionAfter(added, countBefore) is string tag)
-            ShowSection(tag);
-    }
-
     private NavigationViewItem? FindTab(string tag) => FindItem(Nav.MenuItems, tag) ?? FindItem(Nav.FooterMenuItems, tag);
 
     // Gives the focus to the project title of the title bar, with its whole text selected (ShellTitleBar.FocusTitle).
@@ -373,6 +368,8 @@ public sealed partial class ShellWindow : Window
 
     // The section whose page is shown, and the flag that tells the selection set back by RestoreSelection apart.
     private string? _shownTag;
+    // The title of the section whose page is shown (the header of the shell, RefreshHeader).
+    private string? _shownTitle;
     private bool _restoringSelection;
 
     // True while the editor of the shown page is being saved before the shell leaves its tab (LeaveEditorAsync).
@@ -451,7 +448,21 @@ public sealed partial class ShellWindow : Window
             ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
             _shownTag = tag;
         }
-        Nav.Header = Navigation.Find(tag)?.Title;
+        _shownTitle = Navigation.Find(tag)?.Title;
+        RefreshHeader();
+    }
+
+    // Shows the header of the shown page: its title, and the sub-window the page is in (ISubWindowTab). The pages call it when
+    // their sub-window opens or closes.
+    public void RefreshHeader()
+    {
+        if (_shownTitle == null)
+        {
+            Nav.Header = null;
+            return;
+        }
+        ISubWindowTab? tab = ContentFrame.Content as ISubWindowTab;
+        Nav.Header = new PageHeader(_shownTitle, tab?.SubWindowName, tab);
     }
 
     // Puts the selection back on the section whose page is shown (Home before any page is shown).

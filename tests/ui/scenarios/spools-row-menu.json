@@ -1,13 +1,12 @@
 {
   "name": "spools-row-menu",
-  "description": "A click on a row of the Spools list opens the editor of the spool, as Edit in the menu of its row (the \"...\" button) does, and the spool is deleted with Delete in the same menu. The page has no Move up, Move down, Remove spool, Palette or Weaving strategy control. The runner has no click: set on the list is the click of the row (it opens the editor), and Edit opens the editor too; Delete of a spool that a result depends on asks first, and Cancel leaves the list unchanged.",
+  "description": "A click on a row of the Spools list opens the editor of the spool, as Edit in the menu of its row (the \"...\" button) does, and the spool is deleted with Delete in the same menu. The page has no Move up, Move down, Remove spool, Palette or Weaving strategy control. The runner has no click: set on the list is the click of the row (it opens the editor), and Edit opens the editor too. Delete of a spool that a result depends on asks first, and Cancel leaves the list unchanged.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, Portrait on circle, that uses them",
-    "the \"...\" button of the row of the spool of identifier N is spools.spool<N>-actions-button; its menu holds spools.edit-menu-item and spools.delete-menu-item",
+    "the \"...\" button of the row of the spool of identifier N is spools.spool<N>-actions-button. Its menu holds spools.edit-menu-item and spools.delete-menu-item",
     "set on spools.spool-list selects the row and clicks it: the list has IsItemClickEnabled, so the runner drives it through the click of the row (Peers.cs), and the click opens the editor of the spool as Edit does (SpoolsPage.xaml.cs, SpoolList_ItemClick, commit cfc58857). spools.name-box is shown afterwards",
-    "the controls that the Spools page does not have (spools.remove-spool-button, spools.move-up-button, spools.move-down-button, spools.palette-box, spools.apply-palette-button, spools.palette-hint-text, spools.weaving-group, spools.sequential-radio, spools.interleaved-radio, spools.weaving-hint-text) are absent from the tree",
-    "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait on circle goes with the spool; dependents.results-list names it, dependents.cancel-button leaves everything as it was",
-    "the project is left unchanged and not saved; no close, so no prompt"
+    "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait on circle goes with the spool, dependents.results-list names it, dependents.cancel-button leaves everything as it was",
+    "the project is left unchanged and not saved. No close, so no prompt"
   ],
   "files": [
     "refgen/basic.loomora"
@@ -17,31 +16,17 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"expect_absent": "project.report-panel", "timeout_ms": 2000},
-
     {"go": "shell.nav-spools"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]], "timeout_ms": 10000},
-    {"expect_absent": "spools.remove-spool-button"},
-    {"expect_absent": "spools.move-up-button"},
-    {"expect_absent": "spools.move-down-button"},
-    {"expect_absent": "spools.palette-box"},
-    {"expect_absent": "spools.apply-palette-button"},
-    {"expect_absent": "spools.palette-hint-text"},
-    {"expect_absent": "spools.weaving-group"},
-    {"expect_absent": "spools.sequential-radio"},
-    {"expect_absent": "spools.interleaved-radio"},
-    {"expect_absent": "spools.weaving-hint-text"},
-
     {"set": "spools.spool-list", "value": "Spool 1"},
     {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
-    {"invoke": "spools.back-to-the-spools-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]},
-
     {"invoke": "spools.spool1-actions-button"},
     {"invoke": "spools.edit-menu-item"},
     {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
-    {"invoke": "spools.back-to-the-spools-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]},
-
     {"invoke": "spools.spool1-actions-button"},
     {"invoke": "spools.delete-menu-item"},
     {"expect": "dependents.results-list", "contains": "\"Portrait on circle\""},

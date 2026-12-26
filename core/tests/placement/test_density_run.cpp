@@ -82,7 +82,8 @@ TEST_CASE("the density run places nails inside the support at the minimum distan
     REQUIRE(r.nails.size() > 150u);
     REQUIRE(min_distance_holds(r.nails, 5000));
     for (std::size_t i = 0; i < r.nails.size(); ++i) {
-        // The outer contour takes nails on its line, so the bounds are closed.
+        // The nails stay inside the support: the bounds are closed, as a nail on the edge is
+        // refused.
         REQUIRE(r.nails[i].x_um >= -50000);
         REQUIRE(r.nails[i].x_um <= 50000);
         REQUIRE(r.nails[i].y_um >= -50000);
@@ -90,16 +91,50 @@ TEST_CASE("the density run places nails inside the support at the minimum distan
     }
 }
 
-TEST_CASE("without the interior target every nail lies on the outer contour", "[density-run][placement]") {
+TEST_CASE("without the interior target every nail lies on the selected contour",
+          "[density-run][placement]") {
+    // An exclusion square of 60 mm in the 100 mm support: its 240 mm of contour takes the 40 nails,
+    // 6 mm apart. The
+    // outer contour is not selected, so no nail is refused for the support edge.
+    Geometry g = flat_geometry(128);
+    g.exclusions.push_back(square(30.0));
     Params p = density_params();
+    p.targets.outer = false;
+    p.targets.exclusions = true;
     p.targets.interior = false;
     p.count = 40;
-    const placement::Result r = placement::place(p, flat_geometry(128), NULL, NULL);
+    const placement::Result r = placement::place(p, g, NULL, NULL);
     REQUIRE(r.nails.size() == 40u);
     // The image is flat, so the reason is no_detail (R7), though every nail is placed.
     REQUIRE(r.report.reason == placement::kNoDetail);
     for (std::size_t i = 0; i < r.nails.size(); ++i)
-        REQUIRE(r.nails[i].kind == static_cast<std::uint32_t>(placement::kKindBoundary));
+        REQUIRE(r.nails[i].kind == static_cast<std::uint32_t>(placement::kKindExclusionBoundary));
+}
+
+TEST_CASE("an interior density run keeps every nail the minimum distance from a close support edge",
+          "[density-run][placement][edge]") {
+    // A 20 mm support and a 3 mm minimum distance: the interior nails lie in the 14 mm square 3 mm
+    // inside the edge.
+    Geometry g = flat_geometry(128);
+    g.width_mm = 20.0;
+    g.height_mm = 20.0;
+    g.outline = square(10.0);
+    Params p = density_params();
+    p.targets.outer = false;
+    p.targets.interior = true;
+    p.min_distance_mm = 3.0;
+    p.count = 10;
+    const placement::Result r = placement::place(p, g, NULL, NULL);
+    REQUIRE_FALSE(r.nails.empty());
+    REQUIRE(min_distance_holds(r.nails, 3000));
+    for (std::size_t i = 0; i < r.nails.size(); ++i) {
+        INFO("nail " << i << " at " << r.nails[i].x_um << ", " << r.nails[i].y_um);
+        REQUIRE(r.nails[i].kind == static_cast<std::uint32_t>(placement::kKindInterior));
+        REQUIRE(r.nails[i].x_um >= -7000);
+        REQUIRE(r.nails[i].x_um <= 7000);
+        REQUIRE(r.nails[i].y_um >= -7000);
+        REQUIRE(r.nails[i].y_um <= 7000);
+    }
 }
 
 TEST_CASE("the interior nails stay out of an exclusion zone", "[density-run][placement]") {
@@ -155,9 +190,15 @@ TEST_CASE("a flat grey image gives reason no_detail, and the nails are placed", 
     Params p = density_params();
     p.density_percent = 100.0;
     const placement::Result r = placement::place(p, flat_geometry(128), NULL, NULL);
-    REQUIRE(r.nails.size() == static_cast<std::size_t>(p.count));
+    // The outer contour takes its share on the support edge, where the rule refuses every nail: the
+    // run ends
+    // short of the count, with the interior nails only.
+    REQUIRE_FALSE(r.nails.empty());
+    REQUIRE(r.nails.size() < static_cast<std::size_t>(p.count));
     REQUIRE(min_distance_holds(r.nails, 5000));
     REQUIRE(r.report.reason == placement::kNoDetail);
+    for (std::size_t i = 0; i < r.nails.size(); ++i)
+        REQUIRE(r.nails[i].kind == static_cast<std::uint32_t>(placement::kKindInterior));
 }
 
 TEST_CASE("the density run with the same seed gives the same nails", "[density-run][placement]") {
@@ -273,6 +314,22 @@ double left_share(const std::vector<PlacedNail> &nails) {
 }
 
 } // namespace
+
+TEST_CASE("the outer contour of a density run keeps no nail, each lies on the support edge",
+          "[density-run][placement][edge]") {
+    // Only the outer contour is selected: its nails all lie on the edge, under the 4 mm minimum, so
+    // none is kept.
+    // The image has two levels (not flat), so the reason is min_distance.
+    Params p = density_params();
+    p.targets.interior = false;
+    p.density_percent = 50.0;
+    p.count = 60;
+    p.min_distance_mm = 4.0;
+    const placement::Result r = placement::place(p, two_halves_geometry(), NULL, NULL);
+    REQUIRE_FALSE(r.cancelled);
+    REQUIRE(r.nails.empty());
+    REQUIRE(r.report.reason == placement::kMinDistance);
+}
 
 TEST_CASE("the Poisson disk nails of a density run follow the darkness, not one cluster", "[density-run][placement]") {
     // Density 50 %: rho is 1 on the black half and 0.5 on the white one, so the black half should take 2 / 3 of the

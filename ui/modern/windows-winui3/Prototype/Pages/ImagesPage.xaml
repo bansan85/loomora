@@ -55,7 +55,7 @@
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is the first view; the editor of an image
-         replaces it (ImagesPage.Edit.cs), with its Back button on top, as for the supports. -->
+         replaces it (ImagesPage.Edit.cs), and the page title is the way back, as for the supports. -->
     <Grid>
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
@@ -100,246 +100,308 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- The editor of one image: reached by a click on its row, or through Edit… in the "…" menu of the row. Three
-             sub-tabs: Source (name, file, type, removal), Customisation (orientation, tone, filters) and Anchored nails
-             (the fill of the anchored rules). Back leaves it without saving; OK stores what changed and goes back to the list. -->
-        <ScrollViewer x:Name="EditorScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <Button x:Name="BackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
-                        AutomationProperties.Name="Back to the images"
-                        ToolTipService.ToolTip="Back to the images"
-                        AutomationProperties.AutomationId="images.back-to-the-images-button">
-                    <SymbolIcon Symbol="Back" />
-                </Button>
+        <!-- The editor of one image: reached by a click on its row, or through Edit… in the "…" menu of the row. The image
+             as customised stays on the left on every sub-tab, as the stage of the supports does. The rail on the right holds
+             three sub-tabs: Source (name, file, type), Customisation (orientation, tone, filters) and Anchored nails (the fill
+             of the anchored rules). Each change is stored as its control commits it: there is no OK. The title of the page
+             returns to the list. -->
+        <ScrollViewer x:Name="EditorScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Padding="24,0,24,24" Spacing="24">
+                <Grid x:Name="Workbench" ColumnSpacing="24" VerticalAlignment="Top">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="340" />
+                    </Grid.ColumnDefinitions>
 
-                <SelectorBar x:Name="EditTabBar" SelectionChanged="EditTabBar_SelectionChanged"
-                             AutomationProperties.Name="Image tabs"
-                             AutomationProperties.AutomationId="images.subtabs">
-                    <SelectorBarItem x:Name="TabSource" Text="Source" Tag="0"
-                                     AutomationProperties.Name="Source"
-                                     AutomationProperties.AutomationId="images.tab-source" />
-                    <SelectorBarItem x:Name="TabCustomisation" Text="Customisation" Tag="1"
-                                     AutomationProperties.Name="Customisation"
-                                     AutomationProperties.AutomationId="images.tab-customisation" />
-                    <SelectorBarItem x:Name="TabAnchored" Text="Anchored nails" Tag="2"
-                                     AutomationProperties.Name="Anchored nails"
-                                     AutomationProperties.AutomationId="images.tab-anchored" />
-                </SelectorBar>
-
-                <!-- Source: the name, the file and the type of the image, and its removal. -->
-                <StackPanel x:Name="SourcePanel" Spacing="24">
-                    <TextBlock Text="Rename the image, change its type or replace its file."
-                               Style="{StaticResource Lead}" />
-
-                    <StackPanel Spacing="4">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="EditNameBox" Header="Name" HorizontalAlignment="Stretch"
-                                     TextChanged="EditName_TextChanged"
-                                     AutomationProperties.Name="Name"
-                                     AutomationProperties.AutomationId="images.edit-name-box" />
-                            <Button x:Name="EditReplaceButton" Grid.Column="1" Content="Replace image…" Tag="window"
-                                    VerticalAlignment="Bottom" Click="EditReplace_Click"
-                                    AutomationProperties.Name="Replace image"
-                                    AutomationProperties.HelpText="Chooses another file (PNG, JPEG or WebP) for this image."
-                                    AutomationProperties.AutomationId="images.edit-replace-button" />
+                    <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
+                    <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
+                            VerticalAlignment="Top">
+                        <Grid RowDefinitions="*,Auto">
+                            <Image x:Name="CustomisationPreview" Stretch="Uniform"
+                                   AutomationProperties.Name="Preview of the customised image"
+                                   AutomationProperties.AutomationId="images.customisation-preview" />
+                            <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
+                            <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
+                                    SizeChanged="AnchoredPreviewCanvas_SizeChanged"
+                                    AutomationProperties.Name="Anchored nails preview"
+                                    AutomationProperties.AutomationId="images.anchored-preview-canvas" />
+                            <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
+                            <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       AutomationProperties.AutomationId="images.anchored-preview-text" />
                         </Grid>
-                        <!-- The file name of the chosen replacement, under the name; collapsed while the image stays. -->
-                        <TextBlock x:Name="EditImageText" Style="{StaticResource Hint}" Visibility="Collapsed"
-                                   AutomationProperties.AutomationId="images.edit-image-text" />
-                    </StackPanel>
-
-                    <ComboBox x:Name="EditTypeBox" Header="Image type" MinWidth="260"
-                              SelectionChanged="EditType_SelectionChanged"
-                              AutomationProperties.Name="Image type"
-                              AutomationProperties.AutomationId="images.edit-type-combo" />
-
-                    <!-- Removes the image after the confirmation of the results that use it. Enabled unless the page is busy,
-                         also for a new image with no anchored choice: this is the way out of that choice. -->
-                    <Button x:Name="RemoveImageButton" Content="Remove image" Tag="window" HorizontalAlignment="Left"
-                            Click="RemoveImage_Click"
-                            AutomationProperties.Name="Remove image"
-                            AutomationProperties.AutomationId="images.remove-image-button" />
-                </StackPanel>
-
-                <!-- Customisation: the preview of the image as customised, then three groups collapsed at first, and Reset all
-                     edits outside them. The ranges are those of spec 012 FR-011, FR-012 and FR-015. -->
-                <StackPanel x:Name="CustomisationPanel" Spacing="16" Visibility="Collapsed">
-                    <Border Background="#F3F3F3" CornerRadius="8" Padding="12" HorizontalAlignment="Left">
-                        <Image x:Name="CustomisationPreview" Stretch="Uniform" MaxWidth="512" MaxHeight="360"
-                               AutomationProperties.Name="Preview of the customised image"
-                               AutomationProperties.AutomationId="images.customisation-preview" />
                     </Border>
 
-                    <Expander x:Name="OrientationSection" Header="Orientation" HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Stretch" IsExpanded="False"
-                              Expanding="ImageGroup_Expanding"
-                              AutomationProperties.Name="Orientation"
-                              AutomationProperties.AutomationId="images.orientation-section">
-                        <StackPanel Spacing="8">
-                            <Grid ColumnSpacing="8" RowSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Button x:Name="RotateLeftButton" Content="Rotate left" HorizontalAlignment="Stretch"
-                                        Click="RotateLeft_Click"
-                                        AutomationProperties.Name="Rotate left"
-                                        AutomationProperties.AutomationId="images.rotate-left-button" />
-                                <Button x:Name="RotateRightButton" Grid.Column="1" Content="Rotate right" HorizontalAlignment="Stretch"
-                                        Click="RotateRight_Click"
-                                        AutomationProperties.Name="Rotate right"
-                                        AutomationProperties.AutomationId="images.rotate-right-button" />
-                                <ToggleButton x:Name="MirrorHorizontalToggle" Grid.Row="1" Content="Mirror horizontal"
-                                              HorizontalAlignment="Stretch" Click="Customisation_Click"
-                                              AutomationProperties.Name="Mirror horizontal"
-                                              AutomationProperties.AutomationId="images.mirror-horizontal-toggle" />
-                                <ToggleButton x:Name="MirrorVerticalToggle" Grid.Row="1" Grid.Column="1" Content="Mirror vertical"
-                                              HorizontalAlignment="Stretch" Click="Customisation_Click"
-                                              AutomationProperties.Name="Mirror vertical"
-                                              AutomationProperties.AutomationId="images.mirror-vertical-toggle" />
-                            </Grid>
-                            <Slider x:Name="RotationSlider" Header="Rotation (degrees)" Minimum="-180" Maximum="180" StepFrequency="1"
-                                    Value="0" ValueChanged="Customisation_ValueChanged"
-                                    AutomationProperties.Name="Rotation in degrees"
-                                    AutomationProperties.AutomationId="images.rotation-slider" />
-                        </StackPanel>
-                    </Expander>
+                    <StackPanel x:Name="RailHost" Grid.Column="1" Spacing="24">
+                        <SelectorBar x:Name="EditTabBar" SelectionChanged="EditTabBar_SelectionChanged"
+                                     AutomationProperties.Name="Image tabs"
+                                     AutomationProperties.AutomationId="images.subtabs">
+                            <SelectorBarItem x:Name="TabSource" Text="Source" Tag="0"
+                                             AutomationProperties.Name="Source"
+                                             AutomationProperties.AutomationId="images.tab-source" />
+                            <SelectorBarItem x:Name="TabCustomisation" Text="Customisation" Tag="1"
+                                             AutomationProperties.Name="Customisation"
+                                             AutomationProperties.AutomationId="images.tab-customisation" />
+                            <SelectorBarItem x:Name="TabAnchored" Text="Anchored nails" Tag="2"
+                                             AutomationProperties.Name="Anchored nails"
+                                             AutomationProperties.AutomationId="images.tab-anchored" />
+                        </SelectorBar>
 
-                    <Expander x:Name="ToneSection" Header="Tone" HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Stretch" IsExpanded="False"
-                              Expanding="ImageGroup_Expanding"
-                              AutomationProperties.Name="Tone"
-                              AutomationProperties.AutomationId="images.tone-section">
-                        <StackPanel Spacing="8">
-                            <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
-                                    Value="0" ValueChanged="Customisation_ValueChanged"
-                                    AutomationProperties.Name="Brightness"
-                                    AutomationProperties.AutomationId="images.brightness-slider" />
-                            <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" StepFrequency="1"
-                                    Value="0" ValueChanged="Customisation_ValueChanged"
-                                    AutomationProperties.Name="Contrast"
-                                    AutomationProperties.AutomationId="images.contrast-slider" />
-                            <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01"
-                                    Value="1" ValueChanged="Customisation_ValueChanged"
-                                    AutomationProperties.Name="Gamma"
-                                    AutomationProperties.AutomationId="images.gamma-slider" />
-                        </StackPanel>
-                    </Expander>
+                        <!-- Source: the name, the file and the type of the image. -->
+                        <StackPanel x:Name="SourcePanel" Spacing="24">
+                            <TextBlock Text="Rename the image, change its type or replace its file."
+                                       Style="{StaticResource Lead}" />
 
-                    <Expander x:Name="FiltersSection" Header="Filters" HorizontalAlignment="Stretch"
-                              HorizontalContentAlignment="Stretch" IsExpanded="False"
-                              Expanding="ImageGroup_Expanding"
-                              AutomationProperties.Name="Filters"
-                              AutomationProperties.AutomationId="images.filters-section">
-                        <StackPanel Spacing="8">
-                            <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
-                                    Value="0" ValueChanged="Customisation_ValueChanged"
-                                    AutomationProperties.Name="Blur"
-                                    AutomationProperties.AutomationId="images.blur-slider" />
-                            <CheckBox x:Name="ThresholdCheck" Content="Threshold" Click="Customisation_Click"
-                                      AutomationProperties.AutomationId="images.threshold-check" />
-                            <Slider x:Name="ThresholdSlider" Minimum="0" Maximum="255" StepFrequency="1"
-                                    Value="128" ValueChanged="Customisation_ValueChanged"
-                                    AutomationProperties.Name="Threshold"
-                                    AutomationProperties.AutomationId="images.threshold-slider" />
-                            <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Customisation_Click"
-                                      AutomationProperties.AutomationId="images.grayscale-check" />
-                            <CheckBox x:Name="InvertCheck" Content="Invert" Click="Customisation_Click"
-                                      AutomationProperties.AutomationId="images.invert-check" />
-                        </StackPanel>
-                    </Expander>
+                            <StackPanel Spacing="4">
+                                <TextBox x:Name="EditNameBox" Header="Name" HorizontalAlignment="Stretch"
+                                         TextChanged="EditName_TextChanged"
+                                         LostFocus="EditName_LostFocus" KeyDown="EditName_KeyDown"
+                                         AutomationProperties.Name="Name"
+                                         AutomationProperties.AutomationId="images.edit-name-box" />
+                                <Button x:Name="EditReplaceButton" Content="Replace image…" Tag="window"
+                                        HorizontalAlignment="Left" Click="EditReplace_Click"
+                                        AutomationProperties.Name="Replace image"
+                                        AutomationProperties.HelpText="Chooses another file (PNG, JPEG or WebP) for this image."
+                                        AutomationProperties.AutomationId="images.edit-replace-button" />
+                                <!-- The file name of the chosen replacement, under the name; collapsed while the image stays. -->
+                                <TextBlock x:Name="EditImageText" Style="{StaticResource Hint}" Visibility="Collapsed"
+                                           AutomationProperties.AutomationId="images.edit-image-text" />
+                            </StackPanel>
 
-                    <Button x:Name="ResetEditsButton" Content="Reset all edits" Tag="window" HorizontalAlignment="Left"
-                            Click="ResetEdits_Click"
-                            AutomationProperties.Name="Reset all edits"
-                            AutomationProperties.HelpText="Returns the rotation, the mirrors, the tones and the filters to their defaults."
-                            AutomationProperties.AutomationId="images.reset-edits-button" />
-                </StackPanel>
-
-                <!-- Anchored nails: the fill of the anchored rules and its options. Nothing is placed or stored on this tab. -->
-                <StackPanel x:Name="AnchoredPanel" Spacing="16" Visibility="Collapsed">
-                    <TextBlock Text="Anchored nails are placed when a String runs on this image. Nothing is placed or stored on this tab."
-                               Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                    <ComboBox x:Name="AnchoredFillBox" Header="Fill" PlaceholderText="Choose a fill" HorizontalAlignment="Stretch"
-                              SelectionChanged="AnchoredFill_SelectionChanged"
-                              AutomationProperties.Name="Fill"
-                              AutomationProperties.AutomationId="images.anchored-fill-combo" />
-
-                    <StackPanel x:Name="AnchoredFields" Spacing="12" Visibility="Collapsed">
-                        <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
-                            <RadioButtons x:Name="DensityRadio" Header="Density method" SelectionChanged="Anchored_SelectionChanged"
-                                          AutomationProperties.Name="Density method"
-                                          AutomationProperties.AutomationId="images.anchored-density-radio">
-                                <RadioButton Content="Blue noise" Tag="blue_noise" AutomationProperties.Name="Blue noise"
-                                             AutomationProperties.AutomationId="images.anchored-density-blue-noise-radio" />
-                                <RadioButton Content="Voronoi halftoning" Tag="voronoi_halftoning"
-                                             AutomationProperties.Name="Voronoi halftoning"
-                                             AutomationProperties.AutomationId="images.anchored-density-voronoi-radio" />
-                                <RadioButton Content="Poisson disk sampling" Tag="poisson_disk_sampling"
-                                             AutomationProperties.Name="Poisson disk sampling"
-                                             AutomationProperties.AutomationId="images.anchored-density-poisson-radio" />
-                            </RadioButtons>
+                            <ComboBox x:Name="EditTypeBox" Header="Image type" HorizontalAlignment="Stretch"
+                                      SelectionChanged="EditType_SelectionChanged"
+                                      AutomationProperties.Name="Image type"
+                                      AutomationProperties.AutomationId="images.edit-type-combo" />
                         </StackPanel>
 
-                        <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
-                            <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="Anchored_SelectionChanged"
-                                          AutomationProperties.Name="Motif pattern"
-                                          AutomationProperties.AutomationId="images.anchored-motif-radio">
-                                <RadioButton Content="Hatching" Tag="hatching" AutomationProperties.Name="Hatching"
-                                             AutomationProperties.AutomationId="images.anchored-motif-hatching-radio" />
-                                <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
-                                             AutomationProperties.AutomationId="images.anchored-motif-triangulation-radio" />
-                            </RadioButtons>
-                            <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
-                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
-                                       AutomationProperties.Name="Motif step in millimetres"
-                                       AutomationProperties.HelpText="From 1 to 100 mm."
-                                       AutomationProperties.AutomationId="images.anchored-motif-step-number" />
+                        <!-- Customisation: three groups collapsed at first, and Reset all edits outside them. The ranges are those of
+                             spec 012 FR-011, FR-012 and FR-015. -->
+                        <StackPanel x:Name="CustomisationPanel" Spacing="16" Visibility="Collapsed">
+                            <TextBlock Text="Turn, mirror, tone and filter the image. The picture on the left shows it as customised."
+                                       Style="{StaticResource Lead}" />
+
+                            <Expander x:Name="OrientationSection" Header="Orientation" HorizontalAlignment="Stretch"
+                                      HorizontalContentAlignment="Stretch" IsExpanded="False"
+                                      Expanding="ImageGroup_Expanding"
+                                      AutomationProperties.Name="Orientation"
+                                      AutomationProperties.AutomationId="images.orientation-section">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnSpacing="8" RowSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Button x:Name="RotateLeftButton" Content="Rotate left" HorizontalAlignment="Stretch"
+                                                Click="RotateLeft_Click"
+                                                AutomationProperties.Name="Rotate left"
+                                                AutomationProperties.AutomationId="images.rotate-left-button" />
+                                        <Button x:Name="RotateRightButton" Grid.Column="1" Content="Rotate right" HorizontalAlignment="Stretch"
+                                                Click="RotateRight_Click"
+                                                AutomationProperties.Name="Rotate right"
+                                                AutomationProperties.AutomationId="images.rotate-right-button" />
+                                        <ToggleButton x:Name="MirrorHorizontalToggle" Grid.Row="1" Content="Mirror horizontal"
+                                                      HorizontalAlignment="Stretch" Click="Customisation_Click"
+                                                      AutomationProperties.Name="Mirror horizontal"
+                                                      AutomationProperties.AutomationId="images.mirror-horizontal-toggle" />
+                                        <ToggleButton x:Name="MirrorVerticalToggle" Grid.Row="1" Grid.Column="1" Content="Mirror vertical"
+                                                      HorizontalAlignment="Stretch" Click="Customisation_Click"
+                                                      AutomationProperties.Name="Mirror vertical"
+                                                      AutomationProperties.AutomationId="images.mirror-vertical-toggle" />
+                                    </Grid>
+                                    <Slider x:Name="RotationSlider" Header="Rotation (degrees)" Minimum="-180" Maximum="180" StepFrequency="1"
+                                            Value="0" ValueChanged="Customisation_ValueChanged"
+                                            AutomationProperties.Name="Rotation in degrees"
+                                            AutomationProperties.AutomationId="images.rotation-slider" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Expander x:Name="ToneSection" Header="Tone" HorizontalAlignment="Stretch"
+                                      HorizontalContentAlignment="Stretch" IsExpanded="False"
+                                      Expanding="ImageGroup_Expanding"
+                                      AutomationProperties.Name="Tone"
+                                      AutomationProperties.AutomationId="images.tone-section">
+                                <StackPanel Spacing="8">
+                                    <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" StepFrequency="1"
+                                            Value="0" ValueChanged="Customisation_ValueChanged"
+                                            AutomationProperties.Name="Brightness"
+                                            AutomationProperties.AutomationId="images.brightness-slider" />
+                                    <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" StepFrequency="1"
+                                            Value="0" ValueChanged="Customisation_ValueChanged"
+                                            AutomationProperties.Name="Contrast"
+                                            AutomationProperties.AutomationId="images.contrast-slider" />
+                                    <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01"
+                                            Value="1" ValueChanged="Customisation_ValueChanged"
+                                            AutomationProperties.Name="Gamma"
+                                            AutomationProperties.AutomationId="images.gamma-slider" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Expander x:Name="FiltersSection" Header="Filters" HorizontalAlignment="Stretch"
+                                      HorizontalContentAlignment="Stretch" IsExpanded="False"
+                                      Expanding="ImageGroup_Expanding"
+                                      AutomationProperties.Name="Filters"
+                                      AutomationProperties.AutomationId="images.filters-section">
+                                <StackPanel Spacing="8">
+                                    <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="100" StepFrequency="0.1"
+                                            Value="0" ValueChanged="Customisation_ValueChanged"
+                                            AutomationProperties.Name="Blur"
+                                            AutomationProperties.AutomationId="images.blur-slider" />
+                                    <CheckBox x:Name="ThresholdCheck" Content="Threshold" Click="Customisation_Click"
+                                              AutomationProperties.AutomationId="images.threshold-check" />
+                                    <Slider x:Name="ThresholdSlider" Minimum="0" Maximum="255" StepFrequency="1"
+                                            Value="128" ValueChanged="Customisation_ValueChanged"
+                                            AutomationProperties.Name="Threshold"
+                                            AutomationProperties.AutomationId="images.threshold-slider" />
+                                    <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Customisation_Click"
+                                              AutomationProperties.AutomationId="images.grayscale-check" />
+                                    <CheckBox x:Name="InvertCheck" Content="Invert" Click="Customisation_Click"
+                                              AutomationProperties.AutomationId="images.invert-check" />
+                                </StackPanel>
+                            </Expander>
+
+                            <Button x:Name="ResetEditsButton" Content="Reset all edits" Tag="window" HorizontalAlignment="Left"
+                                    Click="ResetEdits_Click"
+                                    AutomationProperties.Name="Reset all edits"
+                                    AutomationProperties.HelpText="Returns the rotation, the mirrors, the tones and the filters to their defaults."
+                                    AutomationProperties.AutomationId="images.reset-edits-button" />
                         </StackPanel>
 
-                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
-                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged" Visibility="Collapsed"
-                                   AutomationProperties.Name="Grid spacing in millimetres"
-                                   AutomationProperties.AutomationId="images.anchored-grid-spacing-number" />
-                        <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
-                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
-                                   AutomationProperties.Name="Nail diameter in millimetres"
-                                   AutomationProperties.AutomationId="images.anchored-diameter-number" />
-                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="1" SmallChange="0.1"
-                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
-                                   AutomationProperties.Name="Minimum distance in millimetres"
-                                   AutomationProperties.AutomationId="images.anchored-min-distance-number" />
-                        <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
-                                   Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
-                                   ValueChanged="Anchored_ValueChanged"
-                                   AutomationProperties.Name="Maximum number of nails"
-                                   AutomationProperties.AutomationId="images.anchored-max-number" />
+                        <!-- Anchored nails: the fill of the anchored rules and its options. Nothing is placed on this tab: a String places them. -->
+                        <StackPanel x:Name="AnchoredPanel" Spacing="16" Visibility="Collapsed">
+                            <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support. Choose one of the two."
+                                       Style="{StaticResource Lead}" />
+                            <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this width. -->
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <NumberBox x:Name="WidthCmBox" Header="Width (cm)" Width="200" Value="10" SmallChange="0.5" LargeChange="5"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="Width_ValueChanged"
+                                           AutomationProperties.Name="Width of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-width-number" />
+                                <TextBlock x:Name="HeightCmText" VerticalAlignment="Bottom" Margin="0,0,0,8"
+                                           AutomationProperties.Name="Height of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-height-text" />
+                            </StackPanel>
+                            <ComboBox x:Name="AnchoredFillBox" Header="Fill" PlaceholderText="Choose a fill" HorizontalAlignment="Stretch"
+                                      SelectionChanged="AnchoredFill_SelectionChanged"
+                                      AutomationProperties.Name="Fill"
+                                      AutomationProperties.AutomationId="images.anchored-fill-combo" />
+
+                            <StackPanel x:Name="AnchoredFields" Spacing="12" Visibility="Collapsed">
+                                <!-- Nails: the diameter, the minimum distance and the maximum number of nails. Open at first. -->
+                                <Expander x:Name="NailsSection" Header="Nails" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" IsExpanded="True"
+                                          AutomationProperties.Name="Nails"
+                                          AutomationProperties.AutomationId="images.anchored-nails-section">
+                                    <StackPanel Spacing="12">
+                                        <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Nail diameter in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-diameter-number" />
+                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="1" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Minimum distance in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-min-distance-number" />
+                                        <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
+                                                   Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
+                                                   ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Maximum number of nails"
+                                                   AutomationProperties.AutomationId="images.anchored-max-number" />
+                                    </StackPanel>
+                                </Expander>
+
+                                <!-- The options of the chosen fill, named after the fill. Hidden for a fill with no option, closed at first. -->
+                                <Expander x:Name="FillOptionsSection" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" IsExpanded="False" Visibility="Collapsed"
+                                          AutomationProperties.AutomationId="images.anchored-options-section">
+                                    <StackPanel Spacing="12">
+                                        <!-- The detector and the thresholds of Edge: the thresholds are whole numbers from 0 to 255. -->
+                                        <StackPanel x:Name="EdgeOptions" Spacing="12" Visibility="Collapsed">
+                                            <ComboBox x:Name="EdgeDetectorBox" Header="Detector" Width="200" SelectedIndex="0"
+                                                      SelectionChanged="Anchored_SelectionChanged"
+                                                      AutomationProperties.Name="Edge detector"
+                                                      AutomationProperties.AutomationId="images.anchored-edge-detector-combo">
+                                                <ComboBoxItem Content="Canny" Tag="canny" AutomationProperties.Name="Canny" />
+                                                <ComboBoxItem Content="Sobel" Tag="sobel" AutomationProperties.Name="Sobel" />
+                                            </ComboBox>
+                                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                                <NumberBox x:Name="EdgeLowBox" Header="Low threshold" Width="160" Value="50"
+                                                           Minimum="0" Maximum="255" SmallChange="1" LargeChange="10"
+                                                           SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                           AutomationProperties.Name="Low threshold of the edge detector"
+                                                           AutomationProperties.HelpText="Whole number from 0 to 255."
+                                                           AutomationProperties.AutomationId="images.anchored-edge-low-number" />
+                                                <NumberBox x:Name="EdgeHighBox" Header="High threshold" Width="160" Value="150"
+                                                           Minimum="0" Maximum="255" SmallChange="1" LargeChange="10"
+                                                           SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                           AutomationProperties.Name="High threshold of the edge detector"
+                                                           AutomationProperties.HelpText="Whole number from 0 to 255, at least the low threshold."
+                                                           AutomationProperties.AutomationId="images.anchored-edge-high-number" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="DensityOptions" Spacing="4" Visibility="Collapsed">
+                                            <RadioButtons x:Name="DensityRadio" Header="Density method" SelectionChanged="Anchored_SelectionChanged"
+                                                          AutomationProperties.Name="Density method"
+                                                          AutomationProperties.AutomationId="images.anchored-density-radio">
+                                                <RadioButton Content="Blue noise" Tag="blue_noise" AutomationProperties.Name="Blue noise"
+                                                             AutomationProperties.AutomationId="images.anchored-density-blue-noise-radio" />
+                                                <RadioButton Content="Voronoi halftoning" Tag="voronoi_halftoning"
+                                                             AutomationProperties.Name="Voronoi halftoning"
+                                                             AutomationProperties.AutomationId="images.anchored-density-voronoi-radio" />
+                                                <RadioButton Content="Poisson disk sampling" Tag="poisson_disk_sampling"
+                                                             AutomationProperties.Name="Poisson disk sampling"
+                                                             AutomationProperties.AutomationId="images.anchored-density-poisson-radio" />
+                                            </RadioButtons>
+                                            <NumberBox x:Name="DensityPercentBox" Header="Percent" Width="160" Value="50"
+                                                       Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                       AutomationProperties.Name="Density percent"
+                                                       AutomationProperties.HelpText="From 0 to 100."
+                                                       AutomationProperties.AutomationId="images.anchored-density-percent-number" />
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
+                                            <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="Anchored_SelectionChanged"
+                                                          AutomationProperties.Name="Motif pattern"
+                                                          AutomationProperties.AutomationId="images.anchored-motif-radio">
+                                                <RadioButton Content="Hatching" Tag="hatching" AutomationProperties.Name="Hatching"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-hatching-radio" />
+                                                <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-triangulation-radio" />
+                                            </RadioButtons>
+                                            <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                       AutomationProperties.Name="Motif step in millimetres"
+                                                       AutomationProperties.HelpText="From 1 to 100 mm."
+                                                       AutomationProperties.AutomationId="images.anchored-motif-step-number" />
+                                        </StackPanel>
+
+                                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
+                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged" Visibility="Collapsed"
+                                                   AutomationProperties.Name="Grid spacing in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-grid-spacing-number" />
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- The notice of a fill that a type change reset: shown on Anchored nails, and kept until the next change is stored. -->
+                        <TextBlock x:Name="EditNoticeText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                   AutomationProperties.LiveSetting="Polite" />
+
+                        <!-- In the tree even when there is no problem, so that a test can read it back. Collapsed then, so that
+                             an empty block takes no space. -->
+                        <TextBlock x:Name="EditProblemText" TextWrapping="Wrap" Visibility="Collapsed"
+                                   Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="images.edit-problem-text" />
                     </StackPanel>
-                </StackPanel>
-
-                <!-- The notice of a fill that a type change reset: shown on Anchored nails, and kept until the next save. -->
-                <TextBlock x:Name="EditNoticeText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                           AutomationProperties.LiveSetting="Polite" />
-
-                <!-- In the tree even when there is no problem, so that a test can read it back. Collapsed then, so that
-                     the gap above OK is the gap of the other pages (an empty block would add one). -->
-                <TextBlock x:Name="EditProblemText" TextWrapping="Wrap" Visibility="Collapsed"
-                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                           AutomationProperties.LiveSetting="Polite"
-                           AutomationProperties.AutomationId="images.edit-problem-text" />
-
-                <Button x:Name="EditSaveButton" Content="OK" Style="{StaticResource AccentButtonStyle}" Tag="window"
-                        HorizontalAlignment="Left" Click="EditSave_Click"
-                        AutomationProperties.Name="OK"
-                        AutomationProperties.AutomationId="images.edit-save-button" />
+                </Grid>
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -7,13 +7,16 @@
 // The request members are method, motif, min_distance_mm and nail_diameter_mm (required, Q17 of the
 // owner's recommendations), and string_diameter_mm, max_nails and image_type (optional). An
 // accepted motif is the answer
-// {"status":"ok","nail_count","dropped_lines","refused_strings","motif"} in the report of the
-// handle, with the nails of the motif as the records of the handle. A refused motif is an answer
+// {"status":"ok","nail_count","dropped_lines","dropped_min_distance","refused_strings","motif"}
+// in the report of the handle, with the nails of the motif as the records of the handle. A refused
+// motif is an answer
 // too (return 0, no nail): {"status":"refused","code", "reason"} with the code and the text of
 // data-model.md section 3. A member of the request that is missing or has the wrong type is refused
 // with LOOMORA_ERR_INVALID_ITEM and its name in `field`.
 #include <catch2/catch.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -39,11 +42,15 @@ struct Editor {
     Editor &operator=(const Editor &);
 };
 
-// The 50 mm square centred on the origin, in a 100 mm frame.
+// The square support centred on the origin, in a 100 mm frame. Its half side is `half_mm`: the
+// 50 mm square by default, or the 100 mm square of kWideHalfMm, which keeps 25 mm of clearance
+// around the 50 mm image.
+const double kWideHalfMm = 50.0;
+
 struct Input {
     std::vector<loomora_point> outline;
-    Input() {
-        const double h = 25.0;
+    explicit Input(double half_mm = 25.0) {
+        const double h = half_mm;
         const loomora_point corners[4] = {{-h, -h}, {h, -h}, {h, h}, {-h, h}};
         outline.assign(corners, corners + 4);
     }
@@ -60,6 +67,10 @@ struct Input {
 
 const char kHatching45[] = "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}";
 const char kHatching0[] = "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}}";
+
+// The members of a request with a 2 mm minimum distance, or a 3 mm one, and a 2 mm nail.
+const char kMembers[] = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
+const char kMembers3[] = ",\"min_distance_mm\":3,\"nail_diameter_mm\":2";
 
 // The side of the gray raster of the tests, in pixels (one pixel per millimetre of the 100 mm frame).
 const std::size_t kImageSide = 100;
@@ -82,8 +93,9 @@ struct Answer {
     Answer &operator=(const Answer &);
 };
 
-void run_ok(Editor &editor, const std::string &params, Answer &answer, const std::vector<uint8_t> *gray = NULL) {
-    Input input;
+void run_ok(Editor &editor, const std::string &params, Answer &answer,
+            const std::vector<uint8_t> *gray = NULL, double half_mm = 25.0) {
+    Input input(half_mm);
     loomora_placement_input in = input.make(params);
     if (gray != NULL) {
         in.gray = &(*gray)[0];
@@ -196,18 +208,22 @@ TEST_CASE("test_motif_method_requires_min_distance_and_motif", "[placement][moti
 }
 
 TEST_CASE("test_motif_method_ok_answer", "[placement][motif]") {
-    // contracts/motif-layout.md section 3, Success: status ok, nail_count, dropped_lines, refused_strings and the motif
-    // with every member written out. The nails of the handle are those of the answer, ids 1 to N.
+    // contracts/motif-layout.md section 3, Success: status ok, nail_count, dropped_lines,
+    // dropped_min_distance, refused_strings and the motif with every member written out. The nails
+    // of the handle are those of the answer, ids 1 to N. The 50 mm image lies inside a 100 mm
+    // support, so no nail is on the support edge.
     Editor editor;
     Answer answer;
+    const std::vector<uint8_t> gray = square_image(false);
     run_ok(editor, request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45}}",
                            ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"),
-           answer);
+           answer, &gray, kWideHalfMm);
     CHECK(text_of(answer.doc, "status") == "ok");
     REQUIRE(answer.doc["nail_count"].IsUint64());
     CHECK(static_cast<int64_t>(answer.doc["nail_count"].GetUint64()) == answer.nails);
     CHECK(answer.nails > 0);
     CHECK(answer.doc["dropped_lines"].GetUint64() == 0u);
+    CHECK(answer.doc["dropped_min_distance"].GetUint64() == 0u);
     CHECK(answer.doc["refused_strings"].GetUint64() == 0u);
     // The step_mm that the request left out is written with its default of 5 mm.
     REQUIRE(answer.doc.HasMember("motif"));
@@ -279,8 +295,11 @@ TEST_CASE("test_motif_method_refusals_are_answers", "[placement][motif]") {
               "no string of the pattern fits the shape: no line of hatching crosses the shape at this step");
     }
     SECTION("V3: more nails than the maximum of the layout") {
+        // The cap counts the nails kept after the support edge check, so the image lies inside the
+        // support.
         Answer answer;
-        run_ok(editor, request(kHatching45, base + ",\"max_nails\":4"), answer);
+        const std::vector<uint8_t> gray = square_image(false);
+        run_ok(editor, request(kHatching45, base + ",\"max_nails\":4"), answer, &gray, kWideHalfMm);
         CHECK(answer.nails == 0);
         CHECK(text_of(answer.doc, "code") == "nail_cap_exceeded");
     }
@@ -473,20 +492,25 @@ TEST_CASE("test_motif_validate_leaves_layout_requests_alone", "[placement][motif
     CHECK(v.code != 0);
 }
 
-TEST_CASE("test_motif_method_corner_nails_on_the_outline_and_the_hole", "[placement][motif]") {
-    // The sharp corners of the traced image get one nail each: the four corners of the 50 mm square
-    // at (+-25, +-25) mm are boundary nails, the four corners of the 20 mm hole at (+-10, +-10) mm
-    // are exclusion_boundary nails, and each has bit 2 of flags. The hatching ends (0 degrees, 5 mm
-    // step, lines at -22.5 to 22.5 mm) keep kind interior and no corner bit. The nearest hatching
-    // end is 2.5 mm from every corner, so a 2 mm minimum distance keeps all eight.
+TEST_CASE("test_motif_method_corner_nails_on_the_hole_and_not_on_the_support_edge",
+          "[placement][motif]") {
+    // The sharp corners of the traced image get one nail each, unless they lie closer than the
+    // minimum distance to the support edge. The 50 mm square is the support too, so its four
+    // corners at (+-25, +-25) mm lie on the edge and are dropped (reason min_distance). The four
+    // corners of the 20 mm hole at (+-10, +-10) mm are exclusion_boundary nails with bit 2 of
+    // flags. The hatching ends (0 degrees, 5 mm step, lines at -22.5 to 22.5 mm) at x = +-25 mm
+    // lie on the edge and are dropped too. The ends at x = +-10 mm keep kind interior and no corner
+    // bit. The nearest kept hatching end is 2.5 mm from every hole corner, so a 2 mm minimum
+    // distance keeps the four of them. The kept nails are the 8 hatching ends and the 4 hole
+    // corners.
     Editor editor;
     const std::vector<uint8_t> gray = square_image(true);
     Answer answer;
-    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), answer, &gray);
+    run_ok(editor, request(kHatching0, kMembers), answer, &gray);
     CHECK(text_of(answer.doc, "status") == "ok");
     const std::vector<loomora_nail> nails = records_of(answer);
-    REQUIRE(nails.size() > 8);
-    CHECK(corner_count(nails) == 8);
+    REQUIRE(nails.size() == 12u);
+    CHECK(corner_count(nails) == 4);
     for (std::size_t i = 0; i < nails.size(); ++i) {
         if ((nails[i].flags & 4u) == 0) {
             CHECK(nails[i].kind == 3);
@@ -496,19 +520,22 @@ TEST_CASE("test_motif_method_corner_nails_on_the_outline_and_the_hole", "[placem
     const double outer[4][2] = {{-25, -25}, {-25, 25}, {25, -25}, {25, 25}};
     const double hole[4][2] = {{-10, -10}, {-10, 10}, {10, -10}, {10, 10}};
     for (std::size_t k = 0; k < 4; ++k) {
-        CHECK(corners_at(nails, outer[k][0], outer[k][1], 1) == 1);
+        CHECK(corners_at(nails, outer[k][0], outer[k][1], 1) == 0);
         CHECK(corners_at(nails, hole[k][0], hole[k][1], 2) == 1);
     }
     REQUIRE(answer.doc["nail_count"].IsUint64());
     CHECK(answer.doc["nail_count"].GetUint64() == nails.size());
+    REQUIRE(answer.doc["dropped_min_distance"].IsUint64());
+    CHECK(answer.doc["dropped_min_distance"].GetUint64() == 24u);
 }
 
 TEST_CASE("test_motif_method_plain_square_gives_four_corner_nails", "[placement][motif]") {
-    // A square without a hole has four corners, all boundary nails with bit 2 of flags.
+    // A square without a hole has four corners, all boundary nails with bit 2 of flags. The support
+    // is wider than the square, so the corners keep the minimum distance from its edge.
     Editor editor;
     const std::vector<uint8_t> gray = square_image(false);
     Answer answer;
-    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), answer, &gray);
+    run_ok(editor, request(kHatching0, kMembers), answer, &gray, kWideHalfMm);
     const std::vector<loomora_nail> nails = records_of(answer);
     CHECK(corner_count(nails) == 4);
     CHECK(corners_at(nails, -25, -25, 1) == 1);
@@ -520,12 +547,13 @@ TEST_CASE("test_motif_method_plain_square_gives_four_corner_nails", "[placement]
 TEST_CASE("test_motif_method_corner_nail_closer_than_min_distance_is_dropped", "[placement][motif]") {
     // The nearest hatching end is 2.5 mm from every corner, so a 3 mm minimum distance drops all eight corners. The
     // hatching ends are the same as with a 2 mm minimum distance, and nail_count counts them alone.
+    // The support is wider than the image, so no nail is dropped for its edge.
     Editor editor;
     const std::vector<uint8_t> gray = square_image(true);
     Answer kept;
-    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), kept, &gray);
+    run_ok(editor, request(kHatching0, kMembers), kept, &gray, kWideHalfMm);
     Answer dropped;
-    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":3,\"nail_diameter_mm\":2"), dropped, &gray);
+    run_ok(editor, request(kHatching0, kMembers3), dropped, &gray, kWideHalfMm);
     const std::vector<loomora_nail> nails = records_of(dropped);
     REQUIRE(nails.size() > 0);
     CHECK(corner_count(nails) == 0);
@@ -534,4 +562,104 @@ TEST_CASE("test_motif_method_corner_nail_closer_than_min_distance_is_dropped", "
     CHECK(static_cast<std::size_t>(dropped.nails) + 8 == static_cast<std::size_t>(kept.nails));
     REQUIRE(dropped.doc["nail_count"].IsUint64());
     CHECK(dropped.doc["nail_count"].GetUint64() == nails.size());
+}
+
+namespace {
+
+// The distance in mm from a nail to the edge of the square support of half side `half_mm`, centred
+// on the origin. The nail lies inside the support.
+double edge_distance_of(const loomora_nail &nail, double half_mm) {
+    return std::min(half_mm - std::fabs(nail.x), half_mm - std::fabs(nail.y));
+}
+
+// The count of nails dropped for the minimum distance to the support edge, from the answer.
+std::size_t dropped_min_distance_of(const Answer &answer) {
+    REQUIRE(answer.doc["dropped_min_distance"].IsUint64());
+    return static_cast<std::size_t>(answer.doc["dropped_min_distance"].GetUint64());
+}
+
+} // namespace
+
+TEST_CASE("test_motif_method_nails_keep_the_minimum_distance_from_the_edge",
+          "[placement][motif]") {
+    // The support is a 52 mm square and the image the 50 mm square with its 20 mm hole. The
+    // hatching ends at x = +-25 mm lie 1 mm from the support edge, under the 2 mm minimum distance:
+    // 20 of them are dropped, and the four outer corners too. The ends at x = +-10 mm and the hole
+    // corners lie 16 mm from the edge and are kept. The kept nails keep their order: they are the
+    // nails of the same run on a wide support, without the dropped ones.
+    Editor editor;
+    const std::vector<uint8_t> gray = square_image(true);
+    Answer tight;
+    run_ok(editor, request(kHatching0, kMembers), tight, &gray, 26.0);
+    Answer loose;
+    run_ok(editor, request(kHatching0, kMembers), loose, &gray, kWideHalfMm);
+
+    CHECK(text_of(tight.doc, "status") == "ok");
+    CHECK(tight.nails == 12);
+    CHECK(dropped_min_distance_of(tight) == 24u);
+    const std::vector<loomora_nail> kept = records_of(tight);
+    REQUIRE(kept.size() == 12u);
+    for (std::size_t i = 0; i < kept.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(edge_distance_of(kept[i], 26.0) >= 2.0);
+    }
+
+    CHECK(dropped_min_distance_of(loose) == 0u);
+    const std::vector<loomora_nail> all = records_of(loose);
+    std::vector<loomora_nail> expected;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (edge_distance_of(all[i], 26.0) >= 2.0)
+            expected.push_back(all[i]);
+    }
+    REQUIRE(kept.size() == expected.size());
+    for (std::size_t i = 0; i < kept.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(kept[i].x == expected[i].x);
+        CHECK(kept[i].y == expected[i].y);
+        CHECK(kept[i].kind == expected[i].kind);
+        CHECK(kept[i].flags == expected[i].flags);
+    }
+}
+
+TEST_CASE("test_motif_method_nails_far_from_the_edge_are_all_kept", "[placement][motif]") {
+    // A 100 mm support around the 50 mm square with its hole: every hatching end and every corner
+    // lies 25 mm or more from the edge, so none is dropped. The run keeps the 28 hatching ends and
+    // the 8 corners of the image.
+    Editor editor;
+    const std::vector<uint8_t> gray = square_image(true);
+    Answer answer;
+    run_ok(editor, request(kHatching0, kMembers), answer, &gray, kWideHalfMm);
+    CHECK(text_of(answer.doc, "status") == "ok");
+    CHECK(answer.nails == 36);
+    CHECK(dropped_min_distance_of(answer) == 0u);
+    const std::vector<loomora_nail> nails = records_of(answer);
+    CHECK(corner_count(nails) == 8);
+    CHECK(corners_at(nails, -25, -25, 1) == 1);
+    CHECK(corners_at(nails, -25, 25, 1) == 1);
+    CHECK(corners_at(nails, 25, -25, 1) == 1);
+    CHECK(corners_at(nails, 25, 25, 1) == 1);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(edge_distance_of(nails[i], kWideHalfMm) >= 25.0);
+    }
+}
+
+TEST_CASE("test_motif_method_triangulation_nails_on_the_edge_are_dropped", "[placement][motif]") {
+    // The triangulation puts nails along the outline of the 50 mm square, 1 mm inside a 52 mm
+    // support. Those nails are dropped for the minimum distance, and the interior nails that keep
+    // 2 mm from the edge are kept.
+    Editor editor;
+    const std::vector<uint8_t> gray = square_image(false);
+    const std::string motif =
+        "{\"pattern\":\"triangulation\",\"triangulation\":{\"spacing_mm\":5}}";
+    Answer answer;
+    run_ok(editor, request(motif, kMembers), answer, &gray, 26.0);
+    CHECK(text_of(answer.doc, "status") == "ok");
+    CHECK(dropped_min_distance_of(answer) > 0u);
+    CHECK(answer.nails > 0);
+    const std::vector<loomora_nail> nails = records_of(answer);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << i);
+        CHECK(edge_distance_of(nails[i], 26.0) >= 2.0);
+    }
 }

@@ -2,18 +2,23 @@
 // stage on a wide page, under it on a narrow one), the stage of Shape names the size of the support, and the outline of a support
 // is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
 // (DrawingStyle.SupportThickness). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
-// shapes and the default specs of a nailing area, and the stage orientation are checked here too.
+// shapes and the default specs of a nailing area, and the stage orientation are checked here too. The editor stores its
+// changes in order (SerialWork), a new support starts on the defaults of its tile, and Enter is the key that commits a value.
+// The view options of Fixed nails (the check boxes of the stage) are checked too.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
+using Windows.System;
+using ShapePath = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -25,7 +30,9 @@ internal static class SupportsPageSelfTest
         CheckShapeReadout(failures);
         CheckFieldFrameAlignment(failures);
         CheckAccordion(failures);
-        CheckFixedSetChange(failures);
+        CheckRunStarts(failures);
+        CheckRunOutcome(failures);
+        CheckGridSpacingRule(failures);
         CheckAreaHandles(failures);
         CheckOutlineColour(failures);
         CheckOutlineThickness(failures);
@@ -33,8 +40,11 @@ internal static class SupportsPageSelfTest
         CheckIntroBlink(failures);
         CheckSubTabs(failures);
         CheckFixedFills(failures);
+        CheckFillLabels(failures);
+        CheckInteriorOptions(failures);
+        CheckPlacementLabels(failures);
         CheckNailCount(failures);
-        CheckGenerateReason(failures);
+        CheckFixedBlockReason(failures);
         CheckStoredSetReadOnly(failures);
         CheckNailingAreaKeys(failures);
         CheckNailingAreaThumbnails(failures);
@@ -42,9 +52,22 @@ internal static class SupportsPageSelfTest
         CheckDefaultSpecs(failures);
         CheckFillIcons(failures);
         CheckIconNails(failures);
-        CheckDefaultSetName(failures);
+        CheckFixedSetFill(failures);
+        CheckMinDistanceDefault(failures);
+        CheckMinDistanceLabel(failures);
+        CheckGridSpacingDefault(failures);
+        CheckSetDescription(failures);
+        CheckSetNameTyping(failures);
+        CheckSetNameEditable(failures);
+        CheckNameMessage(failures);
         CheckFit(failures);
+        CheckStarTipAtTop(failures);
         CheckStageOrientation(failures);
+        CheckCommitKey(failures);
+        CheckNewSupportSpecs(failures);
+        CheckSerialStores(failures);
+        CheckFixedBlocks(failures);
+        CheckViewOptions(failures);
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.
@@ -54,11 +77,39 @@ internal static class SupportsPageSelfTest
             "the sub-tabs of the support editor must be Shape, then Fixed nails");
     }
 
-    // The Fill dropdown of Fixed nails lists Outline and Grid only, in that order.
+    // The Fill dropdown of Fixed nails lists Outline and Interior only, in that order.
     private static void CheckFixedFills(List<string> failures)
     {
-        Expect(failures, SupportsPage.FixedFills.SequenceEqual(new[] { "outline", "grid" }),
-            "the Fill list of Fixed nails must be Outline and Grid only");
+        Expect(failures, SupportsPage.FixedFills.SequenceEqual(new[] { "outline", "interior" }),
+            "the Fill list of Fixed nails must be Outline and Interior only");
+    }
+
+    // The interior fill is shown as Interior, the antonym of Outline. Its value is interior in the core and in the stored sets.
+    private static void CheckFillLabels(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FillLabel("outline") == "Outline" && SupportsPage.FillLabel("interior") == "Interior",
+            "the Fill list of Fixed nails must show Outline and Interior (the interior fill)");
+    }
+
+    // The check box Combine with outline and the placement choice are shown for the Interior fill only. A new set is checked and Delaunay.
+    // A stored set without the members reads unchecked and grid (FixedNailsSelfTest).
+    private static void CheckInteriorOptions(List<string> failures)
+    {
+        Expect(failures, SupportsPage.DefaultOutline,
+            "the Combine with outline check box of a new fixed nail set must be checked");
+        Expect(failures, SupportsPage.DefaultMethod == "delaunay",
+            "the placement of a new fixed nail set must be Delaunay");
+        Expect(failures, SupportsPage.InteriorOptionsShown("interior") && !SupportsPage.InteriorOptionsShown("outline"),
+            "the Combine with outline check box and the placement must be shown for the Interior fill only");
+    }
+
+    // The placement of the Interior fill lists Delaunay, then Grid, and shows them as their names.
+    private static void CheckPlacementLabels(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FixedPlacements.SequenceEqual(new[] { "delaunay", "grid" }),
+            "the placement list of Fixed nails must be Delaunay, then Grid");
+        Expect(failures, SupportsPage.PlacementLabel("delaunay") == "Delaunay" && SupportsPage.PlacementLabel("grid") == "Grid",
+            "the placement of Fixed nails must show Delaunay and Grid");
     }
 
     // The maximum number of nails of a fixed nail set is 5 to 100,000, and 500 by default.
@@ -70,9 +121,9 @@ internal static class SupportsPageSelfTest
             "the maximum number of nails must be described as 5 to 100,000, default 500");
     }
 
-    // Generate is off, with the reason, when a String uses the support with an image that has anchored nails. The reason names
-    // those Strings. A support that no String blocks, or one with an empty list, gives no reason.
-    private static void CheckGenerateReason(List<string> failures)
+    // The nails of a support are not computed, with the reason, when a String uses the support with an image that has anchored
+    // nails. The reason names those Strings. A support that no String blocks, or one with an empty list, gives no reason.
+    private static void CheckFixedBlockReason(List<string> failures)
     {
         var sources = new NailSources(
             new Dictionary<uint, FrameSource>
@@ -81,13 +132,13 @@ internal static class SupportsPageSelfTest
                 [8] = new FrameSource(false, Array.Empty<(uint Id, string Name)>()),
             },
             new Dictionary<uint, ImageSource>());
-        string? blocked = SupportsPage.GenerateBlockReason(sources, 7);
+        string? blocked = SupportsPage.FixedBlockReason(sources, 7);
         Expect(failures, blocked != null && blocked.Contains("Logo") && blocked.Contains("String"),
-            "Generate must be off with a reason that names the Strings blocking the support");
-        Expect(failures, SupportsPage.GenerateBlockReason(sources, 8) == null,
-            "Generate must not be off for a support that no String blocks");
-        Expect(failures, SupportsPage.GenerateBlockReason(sources, 9) == null,
-            "Generate must not be off for a support the project does not list");
+            "the nails must not be computed with a reason that names the Strings blocking the support");
+        Expect(failures, SupportsPage.FixedBlockReason(sources, 8) == null,
+            "the nails must not be blocked for a support that no String blocks");
+        Expect(failures, SupportsPage.FixedBlockReason(sources, 9) == null,
+            "the nails must not be blocked for a support the project does not list");
     }
 
     // A fixed nail set is read only while a String uses it, and every set of a light project is. A new set and a stored set that no
@@ -119,7 +170,7 @@ internal static class SupportsPageSelfTest
     }
 
     // The thumbnails of the Nailing area dropdown draw the nailing area as the stage does: its outline only, dashed, in the one
-    // nailing area colour of the app (DrawingStyle.NailingAreaColor), which the nails of the fill icons take too.
+    // nailing area colour of the app (DrawingStyle.NailingAreaColor).
     private static void CheckNailingAreaThumbnails(List<string> failures)
     {
         foreach (string token in SupportsPage.NailingAreaKeys.Where(token => token != "free"))
@@ -159,11 +210,11 @@ internal static class SupportsPageSelfTest
             "a new clover fixed nail set must start with the default number of petals");
     }
 
-    // The icon of each Fixed nails fill, in the order of PlacementIcons: Outline 0, Grid 3.
+    // The icon of each Fixed nails fill, in the order of PlacementIcons: Outline 0, Interior 3.
     private static void CheckFillIcons(List<string> failures)
     {
         Expect(failures, SupportsPage.IconIndexOf("outline") == 0, "the Outline fill must use icon 0");
-        Expect(failures, SupportsPage.IconIndexOf("grid") == 3, "the Grid fill must use icon 3");
+        Expect(failures, SupportsPage.IconIndexOf("interior") == 3, "the Interior fill must use icon 3");
     }
 
     // The icons of the Fixed nails fills draw nails.
@@ -174,15 +225,154 @@ internal static class SupportsPageSelfTest
                 "the icon of the " + fill + " fill must draw nails");
     }
 
-    // The name of a new fixed nail set is the first "Fixed nail set <n>" that no set of the project has.
-    private static void CheckDefaultSetName(List<string> failures)
+    // The Fill miniature of Fixed nails draws the support and its nails only: no black shape, and every nail twice as large as in
+    // the placement icons, so that the nails on the outline stay visible.
+    private static void CheckFixedSetFill(List<string> failures)
     {
-        Expect(failures, SupportsPage.DefaultSetName(Array.Empty<string>()) == "Fixed nail set 1",
-            "a new fixed nail set in a project with none must be named Fixed nail set 1");
-        Expect(failures, SupportsPage.DefaultSetName(new[] { "Fixed nail set 1", "Fixed nail set 2" }) == "Fixed nail set 3",
-            "a new fixed nail set must take the first free number after the taken ones");
-        Expect(failures, SupportsPage.DefaultSetName(new[] { "Fixed nail set 2" }) == "Fixed nail set 1",
-            "a new fixed nail set must reuse the free name Fixed nail set 1");
+        Expect(failures, PlacementIcons.FixedSetNailRadius == 2 * PlacementIcons.NailRadius,
+            "the nails of the Fixed nails fill miniatures must be twice as large as the nails of the placement icons");
+        foreach (string fill in SupportsPage.FixedFills)
+        {
+            int placement = SupportsPage.IconIndexOf(fill);
+            var icon = new Canvas();
+            PlacementIcons.FixedSetFill(icon, placement);
+            var paths = icon.Children.OfType<ShapePath>().ToList();
+            Expect(failures, icon.Children.Count == 2 && paths.Count == 2,
+                "the " + fill + " fill miniature must draw the support and its nails only");
+            Expect(failures, paths.All(path => !IsBlack(path.Fill)),
+                "the " + fill + " fill miniature must draw no black shape");
+            var nails = paths.Count == 2 ? paths[1].Data as Microsoft.UI.Xaml.Media.GeometryGroup : null;
+            Expect(failures, nails != null && nails.Children.Count == PlacementIcons.NailPoints(placement).Count,
+                "the " + fill + " fill miniature must draw every nail");
+            Expect(failures, nails != null && nails.Children.OfType<Microsoft.UI.Xaml.Media.EllipseGeometry>()
+                    .All(nail => NearExact(nail.RadiusX, PlacementIcons.FixedSetNailRadius) && NearExact(nail.RadiusY, PlacementIcons.FixedSetNailRadius)),
+                "the nails of the " + fill + " fill miniature must have the doubled radius");
+        }
+    }
+
+    private static bool IsBlack(Microsoft.UI.Xaml.Media.Brush? brush) =>
+        brush is Microsoft.UI.Xaml.Media.SolidColorBrush solid && SameRgb(solid.Color, Microsoft.UI.Colors.Black);
+
+    // The minimum distance of a new fixed nail set is 1 cm (10 mm).
+    private static void CheckMinDistanceDefault(List<string> failures)
+    {
+        Expect(failures, SupportsPage.DefaultMinDistanceMm == 10,
+            "the minimum distance of a new fixed nail set must be 10 mm (1 cm)");
+    }
+
+    // The minimum distance is labelled Minimum distance. Its help text keeps the meaning: nail centres, and the support edge.
+    private static void CheckMinDistanceLabel(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FixedMinDistanceLabel == "Minimum distance (mm)",
+            "the minimum distance of Fixed nails must be labelled Minimum distance (mm)");
+        Expect(failures, SupportsPage.FixedMinDistanceName == "Minimum distance in millimetres",
+            "the minimum distance of Fixed nails must be named Minimum distance in millimetres");
+        Expect(failures,
+            SupportsPage.FixedMinDistanceHelp == "The smallest distance between the centres of two nails, and between a nail centre and the edge of the support, in millimetres.",
+            "the help text of the minimum distance must say that it applies between nail centres and between a nail centre and the support edge");
+    }
+
+    // A new fixed nail set takes a grid spacing of 1 cm, a multiple of its default minimum distance, so its Grid placement is valid.
+    private static void CheckGridSpacingDefault(List<string> failures)
+    {
+        Expect(failures, SupportsPage.DefaultGridSpacingMm == 10,
+            "the grid spacing of a new fixed nail set must be 10 mm (1 cm)");
+        Expect(failures, SupportsPage.GridSpacingReason("interior", LayoutStore.MethodGrid,
+                SupportsPage.DefaultGridSpacingMm, SupportsPage.DefaultMinDistanceMm) == null,
+            "a new fixed nail set with the default grid spacing and minimum distance must be valid on Grid");
+    }
+
+    // The grid spacing of the Interior fill: a whole multiple of the minimum distance on Grid, at least the minimum distance on Delaunay.
+    // Values are rounded to 1 um. The Outline fill ignores the grid spacing, and a non-positive value is left to the number checks.
+    private static void CheckGridSpacingRule(List<string> failures)
+    {
+        const string interior = "interior";
+        const string outline = "outline";
+        const string grid = LayoutStore.MethodGrid;
+        const string delaunay = LayoutStore.MethodDelaunay;
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 10, 10) == null,
+            "a Grid spacing of 10 mm with a minimum distance of 10 mm must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 20, 10) == null,
+            "a Grid spacing of 20 mm with a minimum distance of 10 mm must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 10.0004, 10) == null,
+            "a Grid spacing that rounds to 10 mm at 1 um must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 10.0006, 10) is { } above
+            && above.Contains("10 mm", StringComparison.Ordinal),
+            "a Grid spacing of 10.0006 mm rounds to 10.001 mm and must be refused, naming the minimum distance of 10 mm");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 15, 10) is { } between
+            && between.Contains("10 mm", StringComparison.Ordinal),
+            "a Grid spacing of 15 mm with a minimum distance of 10 mm must be refused, naming the minimum distance of 10 mm");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 5, 10) != null,
+            "a Grid spacing of 5 mm with a minimum distance of 10 mm must be refused");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, delaunay, 5, 10) != null,
+            "a Delaunay grid spacing of 5 mm with a minimum distance of 10 mm must be refused");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, delaunay, 10, 10) == null,
+            "a Delaunay grid spacing of 10 mm with a minimum distance of 10 mm must be accepted");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, delaunay, 12.5, 10) == null,
+            "a Delaunay grid spacing of 12.5 mm with a minimum distance of 10 mm must be accepted (no multiple)");
+        Expect(failures, SupportsPage.GridSpacingReason(outline, grid, 5, 10) == null,
+            "the Outline fill must accept any grid spacing on Grid");
+        Expect(failures, SupportsPage.GridSpacingReason(outline, delaunay, 5, 10) == null,
+            "the Outline fill must accept any grid spacing on Delaunay");
+        Expect(failures, SupportsPage.GridSpacingReason(interior, grid, 0, 10) == null,
+            "a non-positive grid spacing is left to the number checks, not judged by the rule");
+    }
+
+    // The default name of a fixed nail set that is not typed: its kind, its size and its offset, in mm, in plain ASCII. A circle or a
+    // square has one size, the other shapes have width x height.
+    private static void CheckSetDescription(List<string> failures)
+    {
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -55, 0) == "Circle 70 mm at X -55 Y 0",
+            "the description of a circle must read Circle 70 mm at X -55 Y 0");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Star", 120, 120, new ShapeDetails()), 10.5, -3) == "Star 120 mm at X 10.5 Y -3",
+            "the description of a star must keep the offset with one decimal");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Crescent moon", 80, 80, new ShapeDetails()), 0, 0) == "Crescent moon 80 mm at X 0 Y 0",
+            "the description of a crescent moon must read Crescent moon 80 mm at X 0 Y 0");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()), 0, 0) == "Rectangle 200 x 150 mm at X 0 Y 0",
+            "the description of a rectangle must give its width and its height");
+        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -0.04, 0) == "Circle 70 mm at X 0 Y 0",
+            "an offset that rounds to zero must read 0, not -0");
+    }
+
+    // The name of a new set follows its shape until a name is typed: a typed name is kept when the shape changes, a stored name is
+    // kept too, and a blank name falls back to the description.
+    private static void CheckSetNameTyping(List<string> failures)
+    {
+        const string before = "Circle 70 mm at X 0 Y 0";
+        const string after = "Circle 80 mm at X 0 Y 0";
+        Expect(failures, SupportsPage.NameAfterShapeChange(before, before, after) == after,
+            "the name of a new set must follow the shape while no name is typed");
+        Expect(failures, SupportsPage.NameAfterShapeChange("Dog", before, after) == "Dog",
+            "a typed name must be kept when the shape changes");
+        Expect(failures, SupportsPage.NameAfterShapeChange(before, null, after) == before,
+            "a stored name must be kept when the shape changes");
+        Expect(failures, SupportsPage.NameOrDescription(string.Empty, after) == after,
+            "an empty name must fall back to the description");
+        Expect(failures, SupportsPage.NameOrDescription("   ", after) == after,
+            "a name of spaces must fall back to the description");
+        Expect(failures, SupportsPage.NameOrDescription("Dog", after) == "Dog",
+            "a typed name must be the name of the set");
+    }
+
+    // The name is typed in the dropdown of the sets: it is editable on a new set and on a stored set, but not with no set shown or on
+    // a light project.
+    private static void CheckSetNameEditable(List<string> failures)
+    {
+        Expect(failures, SupportsPage.SetNameEditable(setShown: true, lightProject: false),
+            "the dropdown of the sets must be editable on a new set");
+        Expect(failures, !SupportsPage.SetNameEditable(setShown: false, lightProject: false),
+            "the dropdown of the sets must not be editable with no set shown");
+        Expect(failures, !SupportsPage.SetNameEditable(setShown: true, lightProject: true),
+            "the dropdown of the sets must not be editable on a light project");
+    }
+
+    // A name that another fixed nail set of the project uses is refused with the page's reason. Any other refusal keeps its text.
+    private static void CheckNameMessage(List<string> failures)
+    {
+        Expect(failures, FixedNailsSession.NameMessage("a layout of the project already has this name") == "The name is already used in the project.",
+            "a name that another fixed nail set uses must be refused with The name is already used in the project.");
+        Expect(failures, FixedNailsSession.NameMessage("the frame is missing") == "the frame is missing",
+            "a refusal of a name that is not a duplicate must keep the text of the core");
     }
 
     // A 200 by 150 mm outline in a 40 px square with a 2 px margin: 36 by 27 px (the proportions kept), centred on both axes.
@@ -191,30 +381,48 @@ internal static class SupportsPageSelfTest
         var rectangle = new (double X, double Y)[] { (-100, -75), (100, -75), (100, 75), (-100, 75) };
         List<Point> fitted = ShapeThumbnails.FitPoints(rectangle, 40, 2);
         Expect(failures, fitted.Count == 4, "the fit must keep every point of the outline");
-        Expect(failures, NearExact(fitted[0].X, 2) && NearExact(fitted[0].Y, 6.5), "the fit must place the top left corner at (2, 6.5)");
-        Expect(failures, NearExact(fitted[2].X, 38) && NearExact(fitted[2].Y, 33.5), "the fit must place the bottom right corner at (38, 33.5)");
-        Expect(failures, NearExact(fitted[2].X - fitted[0].X, 36) && NearExact(fitted[2].Y - fitted[0].Y, 27),
+        Expect(failures, NearExact(fitted[0].X, 2) && NearExact(fitted[0].Y, 33.5),
+               "the fit must place the bottom left corner (y = -75) at (2, 33.5)");
+        Expect(failures, NearExact(fitted[2].X, 38) && NearExact(fitted[2].Y, 6.5),
+               "the fit must place the top right corner (y = +75) at (38, 6.5)");
+        Expect(failures, NearExact(fitted[2].X - fitted[0].X, 36) && NearExact(fitted[0].Y - fitted[2].Y, 27),
                "the fit must draw a 200 by 150 outline as 36 by 27 px");
     }
 
     private static bool NearExact(double read, double expected) => Math.Abs(read - expected) < 1e-9;
 
-    // The tip of a heart (the point lowest on the support picker) is drawn below the centre in the core (y down). The stage takes
-    // y up, as the nails are, so the stage outline is the core outline with y negated.
+    // The top tip of a star is the point highest on the support picker: the core is y up, so the tip has the greatest y, lies
+    // above the centre, and the picker draws it above the centre too (centre - y * scale).
+    private static void CheckStarTipAtTop(List<string> failures)
+    {
+        double[] star = SupportStore.Resolve(new ShapeSpec("Star", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
+        int top = 0;
+        for (int i = 0; i + 1 < star.Length; i += 2)
+        {
+            if (star[i + 1] > star[2 * top + 1])
+                top = i / 2;
+        }
+        Expect(failures, star[2 * top + 1] > 0, "the top tip of a star must lie above the centre in the core (y up)");
+        var drawn = LayoutDrawing.PolylinePoints(star, 1, 100);
+        Expect(failures, drawn[top].Y < 100, "the picker must draw the top tip of a star above the centre");
+    }
+
+    // The tip of a heart (the point lowest on the support picker) is drawn below the centre in the core (y up): the tip has the
+    // least y. The stage takes y up, as the nails do, so the stage outline is the core outline.
     private static void CheckStageOrientation(List<string> failures)
     {
         double[] heart = SupportStore.Resolve(new ShapeSpec("Heart", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
         int tip = 0;
         for (int i = 0; i + 1 < heart.Length; i += 2)
         {
-            if (heart[i + 1] > heart[2 * tip + 1])
+            if (heart[i + 1] < heart[2 * tip + 1])
                 tip = i / 2;
         }
         double lowest = heart[2 * tip + 1];
-        Expect(failures, lowest > 0, "the tip of the heart must lie below the centre in the core (y down)");
+        Expect(failures, lowest < 0, "the tip of the heart must lie below the centre in the core (y up)");
         SupportOutlineMm stage = SupportsPage.StagePointsOf(heart);
-        Expect(failures, Near(stage.Points[tip].Y, -lowest), "the Fixed nails stage outline must be the core outline with y negated");
-        Expect(failures, Near(0 - stage.Points[tip].Y, lowest), "the Fixed nails stage must draw the heart tip where the picker does");
+        Expect(failures, Near(stage.Points[tip].Y, lowest), "the Fixed nails stage outline must be the core outline");
+        Expect(failures, Near(0 - stage.Points[tip].Y, -lowest), "the Fixed nails stage must draw the heart tip below the centre");
     }
 
     // The exploded views (ExplodedView) are shown from Assets, next to the executable. The build copies them from ui/assets/exploded-view.
@@ -334,22 +542,110 @@ internal static class SupportsPageSelfTest
         Expect(failures, first.IsExpanded && !second.IsExpanded && !third.IsExpanded, "OpenFirst must open the first block alone");
     }
 
-    // OK stores what changed in a set since it was shown: nothing, its name or its position alone (its nails stay), or its nails too
-    // when its shape, its sizes, its fill or its options changed.
-    private static void CheckFixedSetChange(List<string> failures)
+    // The fields of a set stand in two blocks of the Fixed nails rail. Layout holds the shape, the fill, the placement and Combine
+    // with outline. Size and position holds the grid spacing, the shape panel (with the diameter and the other shape sizes) and X
+    // and Y. The page is built without a window, so the check reads the XAML tree through the parents of the fields.
+    private static void CheckFixedBlocks(List<string> failures)
     {
-        var loaded = new FixedSetDraft(4, 1, "Ring", new ShapeSpec("Circle", 200, 200, new ShapeDetails()), 0, 0, "outline", 5, 500, 1, 1);
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded) == FixedSetChange.None, "an untouched set must have nothing to store");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Name = "Halo" }) == FixedSetChange.NameOrPosition,
-            "a new name alone must keep the nails");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { OffsetXmm = 12, OffsetYmm = -3 }) == FixedSetChange.NameOrPosition,
-            "a new position alone must keep the nails");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Shape = new ShapeSpec("Circle", 150, 150, new ShapeDetails()) })
-                         == FixedSetChange.Nails, "a new size must compute the nails again");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { Fill = "grid" }) == FixedSetChange.Nails,
-            "a new fill must compute the nails again");
-        Expect(failures, SupportsPage.ChangeOf(loaded, loaded with { MinDistanceMm = 2 }) == FixedSetChange.Nails,
-            "a new option must compute the nails again");
+        var page = new SupportsPage();
+        if (page.FindName("FixedLayoutBlock") is not Expander { Content: StackPanel layoutRows }
+            || page.FindName("FixedSizeBlock") is not Expander { Content: StackPanel sizeRows })
+        {
+            failures.Add("supports editor, the Layout and Size and position blocks must be expanders that hold a stack of fields");
+            return;
+        }
+        foreach (string name in new[] { "FixedAreaBox", "FixedFillBox", "FixedPlacementBox", "FixedOutlineBox" })
+            Expect(failures, InPanel(page.FindName(name), layoutRows), name + " must be in the Layout block");
+        foreach (string name in new[] { "FixedGridSpacingBox", "FixedAreaShape", "FixedOffsetXBox", "FixedOffsetYBox" })
+            Expect(failures, InPanel(page.FindName(name), sizeRows), name + " must be in the Size and position block");
+        Expect(failures, page.FindName("FixedAreaShape") is ShapeConfigPanel shape
+                         && FindById(shape, "supports.fixed-area-diameter-number") != null,
+            "the Diameter field must be in the shape panel of the Size and position block");
+    }
+
+    // The two view options of Fixed nails are check boxes that show or hide the nailing area and the nails on the stage. Both are
+    // checked by default. They are shown on Fixed nails only (ViewOptionsShown), and they are not stored: the set shown has the same
+    // draft whatever their state.
+    private static void CheckViewOptions(List<string> failures)
+    {
+        var page = new SupportsPage();
+        if (page.FindName("ShowFixedAreaBox") is not CheckBox area || page.FindName("ShowNailsBox") is not CheckBox nails)
+        {
+            failures.Add("supports editor, the Show fixed nail area and Show nails check boxes must exist");
+            return;
+        }
+        Expect(failures, area.IsChecked == true && nails.IsChecked == true,
+            "the Show fixed nail area and Show nails check boxes must be checked by default");
+        Expect(failures, (string?)area.Content == "Show fixed nail area"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(area) == "Show fixed nail area",
+            "the Show fixed nail area check box must be labelled and named Show fixed nail area");
+        Expect(failures, (string?)nails.Content == "Show nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(nails) == "Show nails",
+            "the Show nails check box must be labelled and named Show nails");
+        Expect(failures, !SupportsPage.ViewOptionsShown(SupportTab.Shape) && SupportsPage.ViewOptionsShown(SupportTab.FixedNails),
+            "the view options must be shown on the Fixed nails sub-tab only");
+        Expect(failures, page.FindName("ViewOptionsPanel") is StackPanel { Visibility: Visibility.Collapsed },
+            "the view options must be hidden while the editor shows the Shape sub-tab");
+        var support = new SupportItem(1, "Support", false, new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()), null,
+            Array.Empty<ZoneItem>(), string.Empty, "#ffffff", Array.Empty<double>());
+        FixedSetDraft shown = page.DraftOf(support);
+        area.IsChecked = false;
+        nails.IsChecked = false;
+        Expect(failures, page.DraftOf(support) == shown,
+            "the view options must not change the draft of the fixed nail set, so they are not stored");
+    }
+
+    // True when the parents of the element, through FrameworkElement.Parent, reach the panel.
+    private static bool InPanel(object? element, DependencyObject panel)
+    {
+        for (DependencyObject? node = element as DependencyObject; node != null; node = (node as FrameworkElement)?.Parent)
+        {
+            if (node == panel)
+                return true;
+        }
+        return false;
+    }
+
+    // The element of the visual tree under the root that has the automation id, or null.
+    private static DependencyObject? FindById(DependencyObject root, string id)
+    {
+        for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement element && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(element) == id)
+                return element;
+            if (FindById(child, id) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    // A run of the set shown starts only when a set is shown, the set is editable (a set that a String uses is not), and no reason
+    // blocks it. The checks of the values are the reasons of the run (FixedProblem), so a refused value starts no run.
+    private static void CheckRunStarts(List<string> failures)
+    {
+        Expect(failures, !SupportsPage.RunStarts(setShown: false, editable: true, problem: null),
+            "no run must start with no fixed nail set shown");
+        Expect(failures, !SupportsPage.RunStarts(setShown: true, editable: false, problem: null),
+            "no run must start for a fixed nail set that a String uses");
+        Expect(failures, !SupportsPage.RunStarts(setShown: true, editable: true, problem: "The name is missing."),
+            "no run must start while a reason blocks it");
+        Expect(failures, SupportsPage.RunStarts(setShown: true, editable: true, problem: null),
+            "a run must start for an editable set with valid values");
+    }
+
+    // A run that a newer change made stale is dropped, whatever its result. A refused latest run shows its reason and stores nothing,
+    // and a successful latest run is stored.
+    private static void CheckRunOutcome(List<string> failures)
+    {
+        Expect(failures, SupportsPage.ActionOf(superseded: true, succeeded: true) == RunOutcomeAction.Drop,
+            "a successful run that a newer change made stale must be dropped");
+        Expect(failures, SupportsPage.ActionOf(superseded: true, succeeded: false) == RunOutcomeAction.Drop,
+            "a refused run that a newer change made stale must be dropped");
+        Expect(failures, SupportsPage.ActionOf(superseded: false, succeeded: false) == RunOutcomeAction.Refuse,
+            "a refused latest run must show its reason and store nothing");
+        Expect(failures, SupportsPage.ActionOf(superseded: false, succeeded: true) == RunOutcomeAction.Store,
+            "a successful latest run must be stored");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;
@@ -364,6 +660,56 @@ internal static class SupportsPageSelfTest
             "a circular nailing area must keep its ratio when its handles resize it");
         Expect(failures, SupportsPage.AreaHandlesOf(true, "Rectangle") == NailingAreaHandles.Free,
             "a rectangular nailing area must take its width and its height from its handles on their own");
+    }
+
+    // A value is committed when its field loses focus or Enter is pressed, not on each keystroke: Enter is the commit key.
+    private static void CheckCommitKey(List<string> failures)
+    {
+        Expect(failures, FieldGate.IsCommitKey(VirtualKey.Enter), "Enter must commit the value of a field");
+        Expect(failures, !FieldGate.IsCommitKey(VirtualKey.A) && !FieldGate.IsCommitKey(VirtualKey.Number1),
+            "a typed character must not commit the value of a field: only Enter or the loss of focus does");
+    }
+
+    // A new support starts on the defaults of its picker tile: 200 by 200 mm with the default details, named after its description.
+    private static void CheckNewSupportSpecs(List<string> failures)
+    {
+        foreach (string shape in new[] { "Circle", "Ellipse", "Rectangle", "Square", "Regular polygon", "Heart", "Drop", "Star", "Clover", "Crescent moon" })
+        {
+            ShapeSpec spec = SupportsPage.NewSupportSpec(shape);
+            Expect(failures, spec == new ShapeSpec(shape, 200, 200, new ShapeDetails()),
+                "a new " + shape + " support must start at 200 by 200 mm with the default details");
+            Expect(failures, spec.Description == shape + " 200 mm", "a new " + shape + " support must be named " + shape + " 200 mm");
+        }
+    }
+
+    // The stores of the editor run one after the other: a store starts when the store before it has ended, and each store returns
+    // its own result. The check runs on a worker thread, as the async checks of StringsSelfTest do.
+    private static void CheckSerialStores(List<string> failures) =>
+        Task.Run(() => CheckSerialStoresAsync(failures)).GetAwaiter().GetResult();
+
+    private static async Task CheckSerialStoresAsync(List<string> failures)
+    {
+        var stores = new SerialWork();
+        var release = new TaskCompletionSource<bool>();
+        var order = new List<string>();
+        Task<bool> first = stores.Run(async () =>
+        {
+            order.Add("first starts");
+            await release.Task;
+            order.Add("first ends");
+            return false;
+        });
+        Task<bool> second = stores.Run(() =>
+        {
+            order.Add("second starts");
+            return Task.FromResult(true);
+        });
+        Expect(failures, order.SequenceEqual(new[] { "first starts" }), "a store must start at once when no store is in progress");
+        release.SetResult(true);
+        bool[] results = await Task.WhenAll(first, second);
+        Expect(failures, order.SequenceEqual(new[] { "first starts", "first ends", "second starts" }),
+            "a store must start only when the store before it has ended");
+        Expect(failures, !results[0] && results[1], "each store must return its own result");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

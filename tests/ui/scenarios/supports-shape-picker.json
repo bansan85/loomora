@@ -10,6 +10,7 @@
     "a tile click raises no notice: shell.notice-bar (the notice bar of the window, closed until a notice opens it) is absent after the Square tile click, since the tiles are tagged window and are not wired to the disclaimer (Notice.WireAll)",
     "the project is left unchanged and not saved: the editor is closed by its Back, which returns to the picker, and the picker is closed by its own Back, so no prompt"
   ],
+  "files": [],
   "steps": [
     {"invoke": "home.new-project-button"},
     {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
@@ -23,9 +24,7 @@
     {"expect": "supports.name-box", "value": "Square 200 mm", "timeout_ms": 10000},
     {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
     {"expect": "shape.side-number", "value": 200},
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000}
   ]
 }

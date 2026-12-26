@@ -3,7 +3,6 @@
 // with these helpers. The conversions between the stage's fractions and the stored geometry and placement are here too.
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -74,14 +73,15 @@ internal static class StringStage
     internal static ImageGeometry GeometryOf(StringGeometry stage) =>
         new ImageGeometry(stage.Rotation, stage.FlipHorizontal, stage.FlipVertical);
 
-    // The placement the stage holds: the zoom, the pan and the crop as fractions of the image after the rotation. The crop may
-    // extend beyond the image (its uncovered part is transparent and gives no nail).
+    // The placement the stage holds: the zoom, the pan and the crop as fractions of the image after the rotation. The pan is
+    // stored y up, as the mm position of the image is: the stage's pan is down positive. The crop may extend beyond the image
+    // (its uncovered part is transparent and gives no nail). The 0.0 subtraction gives +0 for a zero pan, not -0.
     internal static StringPlacement PlacementOf(StringGeometry stage, (int Width, int Height) canvas, (double Width, double Height) box)
     {
         (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height, box);
         double left = 0.5 + (stage.CropX - 0.5) * kx;
         double top = 0.5 + (stage.CropY - 0.5) * ky;
-        return new StringPlacement(stage.ZoomPercent, new PlacementPoint(stage.PanX * kx, stage.PanY * ky),
+        return new StringPlacement(stage.ZoomPercent, new PlacementPoint(stage.PanX * kx, 0.0 - stage.PanY * ky),
             new PlacementCrop(left, top, stage.CropWidth * kx, stage.CropHeight * ky));
     }
 
@@ -92,7 +92,7 @@ internal static class StringStage
         (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height, box);
         return new StringGeometry(
             geometry.RotationDeg, geometry.FlipHorizontal, geometry.FlipVertical, placement.ZoomPercent,
-            placement.Pan.X / kx, placement.Pan.Y / ky,
+            placement.Pan.X / kx, 0.0 - placement.Pan.Y / ky,
             0.5 + (placement.Crop.Left - 0.5) / kx, 0.5 + (placement.Crop.Top - 0.5) / ky,
             placement.Crop.Width / kx, placement.Crop.Height / ky);
     }
@@ -153,14 +153,11 @@ internal static class StringStage
         return new SupportOutlineMm(points);
     }
 
-    // The outline of the support in the frame of the stage: mm, y up, as the nails are (spec 002 FR-015). JobStage draws y up.
-    internal static SupportOutlineMm StageOutlineOf(FrameInfo frame) => StageFrame(OutlineOf(frame));
+    // The outline of the support in the frame of the stage: mm, y up, as the core and the nails are (spec 002 FR-015).
+    internal static SupportOutlineMm StageOutlineOf(FrameInfo frame) => OutlineOf(frame);
 
-    // A flat list of x, y pairs of the core (y down) in the frame of the stage (y up).
-    internal static SupportOutlineMm StagePointsOf(double[] flat) => StageFrame(PointsOf(flat));
-
-    private static SupportOutlineMm StageFrame(SupportOutlineMm outline) =>
-        new SupportOutlineMm(outline.Points.Select(point => (point.X, -point.Y)).ToList());
+    // A flat list of x, y pairs of the core (y up) in the frame of the stage: the same frame, no flip.
+    internal static SupportOutlineMm StagePointsOf(double[] flat) => PointsOf(flat);
 
     // The points of a flat list of x, y pairs (mm).
     private static SupportOutlineMm PointsOf(double[] flat)

@@ -85,20 +85,14 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- The editor. Its header (the arrow back to the list, and the three sub-tabs) is at the top. Below it, the panel of the
-                 chosen sub-tab. -->
-            <Grid x:Name="WizardPanel" Visibility="Collapsed" Padding="24,8,24,24" RowSpacing="24">
+            <!-- The editor. Its header (the three sub-tabs) is at the top. Below it, the panel of the chosen sub-tab. The title of the
+                 page returns to the list. -->
+            <Grid x:Name="WizardPanel" Visibility="Collapsed" Padding="24,0,24,24" RowSpacing="12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0" Spacing="24">
-                    <Button x:Name="BackToListButton" Tag="window" HorizontalAlignment="Left" Click="BackToList_Click"
-                            AutomationProperties.Name="Back to the strings"
-                            ToolTipService.ToolTip="Back to the strings"
-                            AutomationProperties.AutomationId="string.back-to-the-strings-button">
-                        <SymbolIcon Symbol="Back" />
-                    </Button>
+                <StackPanel Grid.Row="0" Spacing="12">
                     <SelectorBar x:Name="TabBar" SelectionChanged="TabBar_SelectionChanged"
                                  AutomationProperties.Name="String tabs"
                                  AutomationProperties.AutomationId="string.subtabs">

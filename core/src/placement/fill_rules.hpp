@@ -14,17 +14,10 @@ enum class ImageKind {
     kNone         // no image
 };
 
-// The fill of a compute_nails object (spec 011, fixed names A). The grid is the mesh without
-// contours, so kGrid is nailing area only. kMeshContours is the mesh with contours, the grid
+// The fill of a compute_nails object (spec 011, fixed names A). The interior is the mesh without
+// contours, so kInterior is nailing area only. kMeshContours is the mesh with contours, the grid
 // following the contours.
-enum class FillKind {
-    kOutline,
-    kGrid,
-    kEdge,
-    kDensity,
-    kMotif,
-    kMeshContours
-};
+enum class FillKind { kOutline, kInterior, kEdge, kDensity, kMotif, kMeshContours };
 
 // True when `fill` is allowed for `image` (contracts/nails-format.md section 2).
 bool fill_allowed(ImageKind image, FillKind fill);
@@ -33,9 +26,10 @@ bool fill_allowed(ImageKind image, FillKind fill);
 // contours).
 bool fill_is_dependent(FillKind fill);
 
-// The reason `fill` is refused for `image`: "a fill needs an image" without an image, otherwise "needs solid
-// shapes" (the notice of the Nails page reads "Motif needs solid shapes"). Returns nullptr when the fill is allowed.
-// The string is a literal, never freed.
+// The reason `fill` is refused for `image`: "a fill needs an image" without an image, "needs a
+// photograph" for density on solid shapes, otherwise "needs solid shapes" (the notice of the Nails
+// page reads "Motif needs solid shapes"). Returns nullptr when the fill is allowed. The string is a
+// literal, never freed.
 const char *fill_refusal_reason(ImageKind image, FillKind fill);
 
 } // namespace placement

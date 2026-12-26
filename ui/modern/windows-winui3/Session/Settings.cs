@@ -198,8 +198,14 @@ internal sealed class Settings
             NoStringSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
             OutlineHandlesSelfTest.Run(failures);
+            StageMappingSelfTest.Run(failures);
+            NoNailZoneSelfTest.Run(failures);
+            PendingWheelZoomSelfTest.Run(failures);
+            FixedStageKeySelfTest.Run(failures);
             LatestRunnerSelfTest.Run(failures);
             InputThreadMouseMoveFilterSelfTest.Run(failures);
+            PostedWheelFilterSelfTest.Run(failures);
+            PostedWheelRouterSelfTest.Run(failures);
             BlurCacheSelfTest.Run(failures);
             StoredThumbnailSelfTest.Run(failures);
             PreviewCopySelfTest.Run(failures);
@@ -209,6 +215,7 @@ internal sealed class Settings
             StringsSelfTest.Run(failures);
             FixedNailsSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
+            BusySelfTest.Run(failures);
         }
         catch (Exception exception)
         {

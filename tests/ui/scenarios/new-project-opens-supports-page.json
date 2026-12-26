@@ -5,7 +5,7 @@
     "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
     "the Supports page is shown: its section title (shell.page-title) reads Supports, the shape picker (supports.shape-picker) is not shown, and supports.add-support-button is enabled (FirstRunFlow.StartSection opens the list and does not start the Add action)",
     "supports.add-support-button opens the shape picker, and the Rectangle tile of the picker (supports.shape-rectangle) opens the editor of a new support on a Rectangle of 200 mm by 200 mm. The Exclusion zones section is disabled (not implemented): its header reads Exclusion zones (not implemented) and it cannot be expanded or edited",
-    "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker (supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again"
+    "The page title (shell.page-title-button) of the editor of a new support returns to the list, where supports.add-support-button is enabled again, and the picker has no back button of its own"
   ],
   "files": [],
   "steps": [
@@ -17,9 +17,7 @@
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"expect": "supports.shape-picker", "timeout_ms": 10000},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000}
   ]
 }

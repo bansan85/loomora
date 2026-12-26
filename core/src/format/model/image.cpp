@@ -45,6 +45,11 @@ void check_image(const Image &img, Profile profile, const std::string &entry, Re
         add_value_error(report, entry, kItemImage, img.id, "width_px must be at least 1");
     if (img.height_px < 1)
         add_value_error(report, entry, kItemImage, img.id, "height_px must be at least 1");
+    if (img.has_width_cm &&
+        check_finite(report, entry, kItemImage, img.id, "width_cm", img.width_cm) &&
+        !(img.width_cm > 0 && img.width_cm <= 1000))
+        add_value_error(report, entry, kItemImage, img.id,
+                        "width_cm must be greater than 0 and at most 1000");
     if (img.has_source)
         check_entry_ref(report, entry, kItemImage, img.id, "source", img.source);
     else if (profile == kProfileFull)

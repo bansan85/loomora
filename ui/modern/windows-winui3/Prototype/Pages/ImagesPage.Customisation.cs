@@ -1,8 +1,8 @@
 // The Customisation sub-tab of the image editor (spec 014 FR-011, FR-012, FR-015, User Story 4): the orientation (rotation
 // and mirrors), the tone (brightness, contrast, gamma) and the filters (blur, threshold, grayscale, invert). Each group is
 // collapsed at first. The preview shows the image as customised, on a copy of at most PreviewMaxSide px, and follows each
-// change. ResetEdits gives the reset values, and the controls then show them. The geometry and the adjustments are stored
-// on leaving the editor (SaveCustomisationAsync).
+// change. ResetEdits gives the reset values, and the controls then show them. A slider follows its drag in the preview and
+// stores its value when the pointer is released or a key is lifted. The other controls store at once (SaveCustomisationAsync).
 using System;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -10,6 +10,7 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -55,15 +56,15 @@ public sealed partial class ImagesPage
         }
     }
 
-    private void RotateLeft_Click(object sender, RoutedEventArgs e) => Rotate(-QuarterTurn);
+    private async void RotateLeft_Click(object sender, RoutedEventArgs e) => await Rotate(-QuarterTurn);
 
-    private void RotateRight_Click(object sender, RoutedEventArgs e) => Rotate(QuarterTurn);
+    private async void RotateRight_Click(object sender, RoutedEventArgs e) => await Rotate(QuarterTurn);
 
-    // Turns the image by `degrees`. The slider shows the turn in (-180, 180].
-    private void Rotate(double degrees)
+    // Turns the image by `degrees` and stores the turn. The slider shows the turn in (-180, 180].
+    private Task Rotate(double degrees)
     {
         Quietly(() => RotationSlider.Value = NormalizedDegrees(RotationSlider.Value + degrees));
-        CustomisationChanged();
+        return CustomisationCommittedAsync();
     }
 
     // The degrees of a turn in (-180, 180], as the Rotation slider shows them.
@@ -73,9 +74,26 @@ public sealed partial class ImagesPage
         return turned > 180 ? turned - 360 : turned;
     }
 
+    // A slider follows its drag in the preview. Its value is stored on release (WireSliders).
     private void Customisation_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => CustomisationChanged();
 
-    private void Customisation_Click(object sender, RoutedEventArgs e) => CustomisationChanged();
+    // A toggle or a check box: the change is stored at once.
+    private async void Customisation_Click(object sender, RoutedEventArgs e) => await CustomisationCommittedAsync();
+
+    // The sliders store their value when the pointer is released or a key is lifted. A slider handles both events, so they are
+    // wired with handledEventsToo.
+    private void WireSliders()
+    {
+        foreach (Slider slider in new[] { RotationSlider, BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdSlider })
+        {
+            slider.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(Slider_PointerReleased), true);
+            slider.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler(Slider_KeyUp), true);
+        }
+    }
+
+    private async void Slider_PointerReleased(object sender, PointerRoutedEventArgs e) => await CustomisationCommittedAsync();
+
+    private async void Slider_KeyUp(object sender, KeyRoutedEventArgs e) => await CustomisationCommittedAsync();
 
     // A control changed: the geometry and the adjustments follow the controls, and the preview follows them.
     private void CustomisationChanged()
@@ -94,10 +112,19 @@ public sealed partial class ImagesPage
             Grayscale = GrayscaleCheck.IsChecked == true,
             Invert = InvertCheck.IsChecked == true,
         };
-        _dirty = true;
         ApplyEditorState();
         RefreshPreview();
     }
+
+    // A change that is final (a toggle, a rotation, a release): the controls are read, then stored.
+    private Task CustomisationCommittedAsync()
+    {
+        CustomisationChanged();
+        return CommitCustomisationAsync();
+    }
+
+    private Task CommitCustomisationAsync() =>
+        CommitAsync(edited => SaveCustomisationAsync(edited.Facts.Id, "Edit of \"" + edited.Facts.Name + "\""));
 
     // The threshold while its check is on: the slider value rounded to a whole number (Math.Round rounds a half to the even
     // neighbour), null (off) otherwise.
@@ -114,13 +141,13 @@ public sealed partial class ImagesPage
              InvertMode = "auto",
          });
 
-    private void ResetEdits_Click(object sender, RoutedEventArgs e)
+    private async void ResetEdits_Click(object sender, RoutedEventArgs e)
     {
         (_geometry, _adjustments) = ResetEdits(_geometry, _adjustments);
-        _dirty = true;
         ShowCustomisation();
         ApplyEditorState();
         RefreshPreview();
+        await CommitCustomisationAsync();
     }
 
     // The controls of the Customisation tab show the geometry and the adjustments of the editor.
@@ -162,8 +189,14 @@ public sealed partial class ImagesPage
 
     // ---- the preview ----
 
-    // Shows the image as customised. A request that a newer one overtakes shows nothing.
-    private void RefreshPreview() => _ = UpdatePreviewAsync();
+    // Shows the image as customised, its height in the width label, and the anchored nails of it when their sub-tab is shown. A
+    // request that a newer one overtakes shows nothing.
+    private void RefreshPreview()
+    {
+        _ = UpdatePreviewAsync();
+        _ = ShowHeightAsync();
+        RefreshAnchoredPreview();
+    }
 
     private async Task UpdatePreviewAsync()
     {
@@ -177,7 +210,7 @@ public sealed partial class ImagesPage
             PreviewSource source = await PreviewSourceAsync(edited.Facts.Id);
             RgbaImage shown = await CustomisedAsync(source, geometry, adjustments);
             byte[] png = await Images.EncodePngAsync(shown);
-            if (ticket == _previewTicket && ReferenceEquals(_edited, edited))
+            if (ticket == _previewTicket && IsEditing(edited))
                 CustomisationPreview.Source = PngSource.FromPng(png);
         }
         catch (ImageException ex)
@@ -186,11 +219,9 @@ public sealed partial class ImagesPage
         }
     }
 
-    // The source of the preview: the image chosen with Replace image, else the stored image, decoded once per editor.
+    // The source of the preview: the stored image, decoded once per image and cleared when a replacement is stored.
     private async Task<PreviewSource> PreviewSourceAsync(uint id)
     {
-        if (_replacement is { } chosen)
-            return await CopyOfAsync(chosen.Image.Image, id);
         if (_previewSource is { } kept && kept.Id == id)
             return kept;
         DecodedImage full = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, id));
@@ -207,13 +238,15 @@ public sealed partial class ImagesPage
         return new PreviewSource(copy, scale, id);
     }
 
+    // The flags of the mirrors of a geometry (ImageOperations.FlipHorizontal, FlipVertical).
+    private static uint FlipsOf(ImageGeometry geometry) =>
+        (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u) | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
+
     // The image as the settings make it: turned and mirrored over the whole canvas (loomora_image_crop_rotate), then adjusted
     // (loomora_image_adjust).
     private static async Task<RgbaImage> CustomisedAsync(PreviewSource source, ImageGeometry geometry, ImageAdjustments adjustments)
     {
-        uint flips = (geometry.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u)
-                     | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
-        RgbaImage turned = await ImageOperations.CropRotateAsync(source.Copy, flips, geometry.RotationDeg, 0, 0, 0, 0);
+        RgbaImage turned = await ImageOperations.CropRotateAsync(source.Copy, FlipsOf(geometry), geometry.RotationDeg, 0, 0, 0, 0);
         uint levels = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
                       | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
                       | (adjustments.Invert ? ImageOperations.Invert : 0u);

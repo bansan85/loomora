@@ -17,7 +17,7 @@
     {"pick": "matrix/matrix.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-    {"expect": "project.warnings-list", "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)", "timeout_ms": 10000},
+    {"expect": "project.warnings-list", "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)", "timeout_ms": 10000},
     {"invoke": "project.close-report-button"},
     {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-positioning"},

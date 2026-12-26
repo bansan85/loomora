@@ -79,6 +79,10 @@
                     <TranslateTransform x:Name="NailingAreaMove" />
                 </Path.RenderTransform>
             </Path>
+            <!-- The zone where no nail fits (LayoutMode only): the part of the nailing area closer than the minimum distance to the
+                 support outline, in red over the area. It is computed at the layout offset and placed by RenderNoNailZone, so it has
+                 no transform. -->
+            <Path x:Name="NoNailZonePath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="No nail zone" />
             <Path x:Name="NailsPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">
                 <Path.RenderTransform>
                     <TranslateTransform x:Name="NailsMove" />

@@ -342,6 +342,10 @@ void parse_image(const Value &root, Image &im, const std::string &entry) {
         fail_value(entry, "shape is not one of circle, landscape, portrait, square, free");
     im.width_px = f.u64("width_px");
     im.height_px = f.u64("height_px");
+    if (f.has("width_cm")) {
+        im.has_width_cm = true;
+        im.width_cm = f.number("width_cm");
+    }
     im.has_source = f.has("source");
     if (im.has_source)
         parse_entry_ref(f, "source", im.source);

@@ -5,8 +5,8 @@
 // (ImagesPage.Edit.cs), where the person changes the name, the type or the image. The type and the mode are stored
 // in compute.json (ADR 0025, the images section); the mode is the detected one, the editor never changes it. The Remove
 // item of the menu asks through the dependents dialog. Every change goes through
-// ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
-// disabled with the reason as their help text.
+// ProjectSession.EditAsync or EditWithDependentsAsync. Import creates a project when none is open. With no project, the
+// editing controls of an image are disabled with the reason as their help text. A light project disables Import as well.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -59,8 +59,12 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
     public override int GetHashCode() => HashCode.Combine(Id, Name, Summary);
 }
 
-public sealed partial class ImagesPage : Page, IEditorTab
+public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
 {
+    // The sub-window names of the page header: the editor of a new image is opened by Import image.
+    private const string ImportLabel = "Import image";
+    private const string EditLabel = "Edit";
+
     // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each image.
     private const string ComputeEntry = "compute.json";
 
@@ -158,12 +162,12 @@ public sealed partial class ImagesPage : Page, IEditorTab
         return string.Join(", ", parts);
     }
 
-    // The Import button: disabled, with the reason as help text, while there is no project, while another operation
-    // runs, or while the project is light (read-only, ReadOnly.Reason). The "…" button of each row follows the same
-    // reason (ImageItem.BlockedReason, set by Refresh).
+    // The Import button: disabled, with the reason as help text, while another operation runs or while the project is
+    // light (read-only, ReadOnly.Reason). With no project it is enabled: the import creates one. The "…" button of each
+    // row follows Blocked, which also needs a project (ImageItem.BlockedReason, set by Refresh).
     private void ApplyState()
     {
-        string? reason = Blocked();
+        string? reason = ImportBlocked();
         ImportImageButton.IsEnabled = reason == null;
         string importHelp = Images.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
         AutomationProperties.SetHelpText(ImportImageButton, reason ?? importHelp);
@@ -171,11 +175,17 @@ public sealed partial class ImagesPage : Page, IEditorTab
             ApplyEditorState();
     }
 
-    // Why an import, an edit or a removal cannot run now; null when it can. The read-only reason comes before the busy one, so
-    // that a light project shows it while another operation runs.
-    private string? Blocked() =>
-        !Session.HasProject ? NoProjectReason
-        : ReadOnly.Reason(Session) ?? (_working || Session.IsBusy ? BusyReason : null);
+    // Why an import cannot run now, or null when it can.
+    private string? ImportBlocked() => ImportBlockReason(ReadOnly.Reason(Session), _working || Session.IsBusy);
+
+    // Why an edit of an image (its row menu, its editor or its removal) cannot run now, or null when it can. An edit needs
+    // a project first.
+    private string? Blocked() => !Session.HasProject ? NoProjectReason : ImportBlocked();
+
+    // The rule of the Import button. The read-only reason comes before the busy one, so that a light project shows it while
+    // another operation runs. Without a project the read-only reason is null, so the button is enabled.
+    internal static string? ImportBlockReason(string? readOnlyReason, bool busy) =>
+        readOnlyReason ?? (busy ? BusyReason : null);
 
     // ---- the row menu ----
 
@@ -220,13 +230,11 @@ public sealed partial class ImagesPage : Page, IEditorTab
 
     private async void ImportImage_Click(object sender, RoutedEventArgs e) => await AddImageAsync();
 
-    // The + button: picks an image and adds it. The editor of the new image opens on Anchored nails, with no fill chosen. The
-    // first-run flow continues once that editor is done (EditSave_Click).
+    // The + button: picks an image and adds it. The editor of the new image opens on Source, with No anchored nails shown.
     private async Task AddImageAsync()
     {
-        if (Blocked() != null)
+        if (ImportBlocked() != null)
             return;
-        int countBefore = Session.Items(Native.KindImage).Count;
         _working = true;
         Refresh(null);
         uint? added = null;
@@ -242,10 +250,7 @@ public sealed partial class ImagesPage : Page, IEditorTab
         if (added is not uint id)
             return;
         _resetNotice = null;
-        if (ShowEditorOf(id, StartTab(newImage: true), newImage: true))
-            _firstRunCount = countBefore;
-        else if (ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Image, countBefore);
+        ShowEditorOf(id, StartTab(), newImage: true);
     }
 
     // The handle of the shell window, which owns the file picker.
@@ -314,6 +319,17 @@ public sealed partial class ImagesPage : Page, IEditorTab
         if (name.Length == 0)
             name = "Image";
         string json = ImageJson(name, image, detected);
+        // With no project open the import creates one, as a save does on the Supports tab. It is created once the image is
+        // valid, so that a cancelled picker or a refused image leaves no empty project behind.
+        if (!Session.HasProject)
+        {
+            SessionResult created = Session.New(ProjectCommands.NewProjectTitle);
+            if (!created.Succeeded)
+            {
+                Notice.Error(operation, created.Reason, created.Unchanged, "Try again.");
+                return null;
+            }
+        }
         uint id = 0;
         // The thumbnail is kept inside the edit: the session tells the pages as soon as the edit is done, and the list
         // they rebuild then already finds it.
@@ -588,7 +604,10 @@ public sealed partial class ImagesPage : Page, IEditorTab
                            && modeElement.ValueKind == JsonValueKind.String
             ? modeElement.GetString() ?? string.Empty
             : string.Empty;
-        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Image " + value, width, height, colorMode);
+        double? widthCm = item.TryGetProperty("width_cm", out JsonElement cmElement) && cmElement.TryGetDouble(out double cm)
+            ? cm
+            : (double?)null;
+        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Image " + value, width, height, colorMode, widthCm);
     }
 
     // The two-call convention of the C API: the length needed, then the bytes. Null on an error.
@@ -607,5 +626,6 @@ public sealed partial class ImagesPage : Page, IEditorTab
         }
     }
 
-    private sealed record ImageFacts(uint Id, string Name, long Width, long Height, string ColorMode = "");
+    // The size in pixels, the colour mode and the width in centimetres (null when the image holds none).
+    private sealed record ImageFacts(uint Id, string Name, long Width, long Height, string ColorMode = "", double? WidthCm = null);
 }

@@ -62,8 +62,9 @@ double density_at(const DensityField &field, const FrameBox &frame, const PointU
 // The callbacks of a method, with the roles of Context::accepts, Context::add_nail and Context::attempt.
 // All three must be set.
 struct DensityHooks {
-    // True when the point may take a nail: at least d_min away from every accepted nail of the run.
-    // The support and the exclusion zones are the caller's business (they belong in this predicate).
+    // True when the point may take a nail: at least d_min away from every accepted nail of the run
+    // and from the support edge. The support and the exclusion zones are the caller's business
+    // (they belong in this predicate).
     std::function<bool(const PointUm &)> accepts;
     // Keeps an accepted point, in generation order. Called once per nail.
     std::function<void(const PointUm &)> add;

@@ -78,8 +78,12 @@ internal sealed class SpoolItem
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. A click on a row and the Edit item of its "…" menu open the
 // editor. Delete is an item of the menu only.
-public sealed partial class SpoolsPage : Page, IEditorTab
+public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
 {
+    // The sub-window names of the page header: the editor of a new spool is Add spool, the editor of a spool of the list is Edit.
+    private const string AddLabel = "Add spool";
+    private const string EditLabel = "Edit";
+
     // A project holds at most this many spools (the requirements, section 7.1).
     private const int MaxSpools = 12;
 
@@ -181,8 +185,6 @@ public sealed partial class SpoolsPage : Page, IEditorTab
 
     private void AddSpool_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
 
-    private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
-
     // ---- showing the project ----
 
     // Shows the spools of the open project, and the state of the controls.
@@ -254,6 +256,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         EditorBar.Visibility = Visibility.Collapsed;
         ListPanel.Visibility = Visibility.Visible;
         EditorPanel.Visibility = Visibility.Collapsed;
+        ShellWindow.Current?.RefreshHeader();
     }
 
     private void ShowEditor()
@@ -261,7 +264,18 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         EditorBar.Visibility = Visibility.Visible;
         ListPanel.Visibility = Visibility.Collapsed;
         EditorPanel.Visibility = Visibility.Visible;
+        ShellWindow.Current?.RefreshHeader();
     }
+
+    // ---- the sub-window of the page header (ISubWindowTab, Navigation.cs) ----
+
+    // The editor of a new spool is Add spool, the editor of a spool of the list is Edit.
+    public string? SubWindowName =>
+        EditorBar.Visibility != Visibility.Visible ? null : _editingId == null ? AddLabel : EditLabel;
+
+    // The title returns to the list as a click on the tab does (EditorLeave.ReturnToListAsync): the spool is saved or added first,
+    // and a refused spool keeps the editor open with its reason.
+    public Task ReturnToMainAsync() => EditorLeave.ReturnToListAsync(this);
 
     // Shows the colour in the button.
     private void SetColour(string hex)
@@ -300,22 +314,15 @@ public sealed partial class SpoolsPage : Page, IEditorTab
         if (_working)
             return;
         _working = true;
-        bool adding = _editingId == null;
-        int countBefore = _items.Count;
-        bool saved;
         try
         {
-            saved = await SaveEditorAsync() != null;
-            if (saved)
+            if (await SaveEditorAsync() != null)
                 ShowList();
         }
         finally
         {
             _working = false;
         }
-        // The first spool of the project opens the Nails tab (FirstRunFlow).
-        if (saved && adding && ShellWindow.Current is { } shell)
-            shell.ContinueFirstRun(FirstRunObject.Spool, countBefore);
     }
 
     // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool with the name and
@@ -336,7 +343,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab
     }
 
     // The reason the editor cannot be saved as it is: no name, or a number field out of range (FieldRules). Null when it can.
-    private string? InputProblem() => string.IsNullOrWhiteSpace(NameBox.Text) ? "The colour has no name" : _gate.Check();
+    private string? InputProblem() => string.IsNullOrWhiteSpace(NameBox.Text) ? "The spool has no name" : _gate.Check();
 
     private async Task<uint?> SaveNewAsync(string name)
     {
@@ -383,9 +390,10 @@ public sealed partial class SpoolsPage : Page, IEditorTab
 
     public async Task<bool> TryLeaveEditorAsync()
     {
-        if (!EditorOpen)
+        // Nothing to save: the editor leaves whatever its input (EditorLeave.RefusalOf).
+        if (!EditorOpen || !HasChanges())
             return true;
-        string? refusal = EditorLeave.RefusalOf(HasChanges(), InputProblem(), ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
+        string? refusal = EditorLeave.RefusalOf(true, InputProblem(), ReadOnly.Reason(Session) ?? (_working ? BusyReason : null));
         if (refusal != null)
         {
             Notice.Error("Save the spool", refusal, "The spool was not saved.",

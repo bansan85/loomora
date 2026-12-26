@@ -674,3 +674,48 @@ TEST_CASE("test_fill_string_equal_to_outline_side_is_duplicated", "[path][route]
     CHECK(route.joining_strings == 0);
     CHECK(is_continuous(route, 0));
 }
+
+TEST_CASE("test_outline_chains_join_open_chains", "[path][route]") {
+    // The walk of an outline cut at a refused nail is two chains. The first is walked, then a
+    // joining string leads from its last nail to the first nail of the second, which is walked
+    // too. The strings of the cut nail are not drawn.
+    const std::vector<Nail> ring = square_outline();
+    std::vector<std::vector<Nail>> chains;
+    chains.push_back(std::vector<Nail>(ring.begin(), ring.begin() + 3));
+    chains.push_back(std::vector<Nail>(ring.begin() + 3, ring.begin() + 5));
+    const Route route = path::outline_chains_route(chains);
+
+    REQUIRE(route.strings.size() == 4);
+    check_string(route.strings[0], 0, 1, StringKind::kPattern, 5000);
+    check_string(route.strings[1], 1, 2, StringKind::kPattern, 5000);
+    check_string(route.strings[2], 2, 3, StringKind::kJoining, 5000);
+    check_string(route.strings[3], 3, 4, StringKind::kPattern, 5000);
+    CHECK(route.joining_strings == 1);
+    CHECK(route.duplicated_strings == 0);
+    CHECK(is_continuous(route, 0));
+}
+
+TEST_CASE("test_outline_chains_skip_chain_of_one_nail", "[path][route]") {
+    // A chain of one nail has no string, so it is skipped and no joining string leads to it.
+    std::vector<std::vector<Nail>> chains;
+    chains.push_back(std::vector<Nail>(1, nail(0, 0, 0)));
+    std::vector<Nail> two_nails;
+    two_nails.push_back(nail(1, 5000, 0));
+    two_nails.push_back(nail(2, 10000, 0));
+    chains.push_back(two_nails);
+    const Route route = path::outline_chains_route(chains);
+
+    REQUIRE(route.strings.size() == 1);
+    check_string(route.strings[0], 1, 2, StringKind::kPattern, 5000);
+    CHECK(route.joining_strings == 0);
+}
+
+TEST_CASE("test_closed_cycle_as_chain_is_outline_route", "[path][route]") {
+    // A closed cycle given with its first nail again at the end is walked as outline_route does.
+    std::vector<Nail> closed = square_outline();
+    const Nail first = closed.front();
+    closed.push_back(first);
+    const std::vector<std::vector<Nail>> chains(1, closed);
+    const std::vector<std::vector<Nail>> cycles(1, square_outline());
+    CHECK(same_route(path::outline_chains_route(chains), path::outline_route(cycles)));
+}

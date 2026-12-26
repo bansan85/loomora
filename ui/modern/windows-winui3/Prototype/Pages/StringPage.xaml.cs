@@ -18,8 +18,13 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-public sealed partial class StringPage : Page, IEditorTab
+public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
 {
+    // The sub-window names of the page header: the editor of a new String is Add String, the editor of a saved one is Edit.
+    private const string AddLabel = "Add String";
+    private const string EditLabel = "Edit";
+    private bool _newString;
+
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string NameReason = "Enter a name for the String first.";
     private const string SupportReason = "Choose a support first.";
@@ -253,6 +258,7 @@ public sealed partial class StringPage : Page, IEditorTab
         Quietly(() => NameBox.Text = DefaultStringName(_strings.Select(stored => stored.Name)));
         ShowStringValues(ComputePathParams.Default, DefaultResultName);
         ShowCoreDefaults();
+        _newString = true;
         OpenEditor();
     }
 
@@ -275,6 +281,7 @@ public sealed partial class StringPage : Page, IEditorTab
         Quietly(() => NameBox.Text = stored.Name);
         ShowStringValues(stored.Compute, stored.ResultName);
         ShowMissingCoreDefaults(stored, ensured.Succeeded);
+        _newString = false;
         OpenEditor();
     }
 
@@ -297,8 +304,11 @@ public sealed partial class StringPage : Page, IEditorTab
         ApplyState();
     }
 
-    // The arrow under the title: back to the list, whatever the sub-tab. The String is saved first (TryLeaveEditorAsync).
-    private async void BackToList_Click(object sender, RoutedEventArgs e) => await TryLeaveEditorAsync();
+    // The sub-window of the page header (ISubWindowTab, Navigation.cs): the editor of a new String is Add String.
+    public string? SubWindowName => !_editing ? null : _newString ? AddLabel : EditLabel;
+
+    // The title returns to the list, whatever the sub-tab. The String is saved first (TryLeaveEditorAsync), as a click on the tab does.
+    public Task ReturnToMainAsync() => TryLeaveEditorAsync();
 
     // Renames the String chosen in the list, after the person types its new name. The core checks the name (unique, 1 to 256).
     private async void Rename_Click(object sender, RoutedEventArgs e)
@@ -398,8 +408,8 @@ public sealed partial class StringPage : Page, IEditorTab
         DataPanel.Visibility = VisibleIf(_editing && _tab == Tab.Data);
         ParamsPanel.Visibility = VisibleIf(_editing && _tab == Tab.Parameters);
         RunPanel.Visibility = VisibleIf(_editing && _tab == Tab.Run);
+        ShellWindow.Current?.RefreshHeader();
         ShowTabBar();
-        BackToListButton.IsEnabled = _editing;
         AddButton.IsEnabled = !_editing && Session.HasProject;
         RenameButton.IsEnabled = !_editing && StringList.SelectedItem is StringParams;
         DeleteButton.IsEnabled = !_editing && StringList.SelectedItem is StringParams;

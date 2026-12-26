@@ -20,6 +20,7 @@
 #include "format/codec/nails_codec.hpp"
 #include "format/codec/sequence_codec.hpp"
 #include "format/io/memory_io.hpp"
+#include "format/item_json.hpp"
 #include "format/json/json_in.hpp"
 #include "format/report.hpp"
 #include "format/sha256.hpp"
@@ -458,11 +459,11 @@ class Reopened {
     loomora_project *project_;
 };
 
-// The item JSON of layout `id` as the reader gives it.
-std::string layout_item_json(loomora_project *p, uint32_t id) {
+// The item JSON of the item `id` of `kind` as the reader gives it.
+std::string item_json(loomora_project *p, int32_t kind, uint32_t id) {
     std::vector<char> buf(65536);
-    const int64_t n = loomora_project_item_json(p, LOOMORA_KIND_LAYOUT, id, reinterpret_cast<uint8_t *>(&buf[0]),
-                                                buf.size());
+    const int64_t n =
+        loomora_project_item_json(p, kind, id, reinterpret_cast<uint8_t *>(&buf[0]), buf.size());
     REQUIRE(n > 0);
     return std::string(buf.begin(), buf.begin() + n);
 }
@@ -476,6 +477,18 @@ void expect_offset(const std::string &text, double x, double y) {
     CHECK(f.number("y_mm") == y);
 }
 
+// Reads the width_cm member of the image item JSON `text`: false when absent, else its value in
+// `cm`.
+bool width_cm_of(const std::string &text, double &cm) {
+    json::Document doc;
+    json::parse_document(text.data(), text.size(), doc, "image.json");
+    json::Fields f(doc, "image.json", "");
+    if (!f.has("width_cm"))
+        return false;
+    cm = f.number("width_cm");
+    return true;
+}
+
 } // namespace
 
 TEST_CASE("a layout has the offset 0,0 by default", "[format][editor][layout]") {
@@ -485,7 +498,7 @@ TEST_CASE("a layout has the offset 0,0 by default", "[format][editor][layout]") 
     REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
     const Reopened r(e);
     loomora_editor_close(e);
-    expect_offset(layout_item_json(r.project(), layout), 0.0, 0.0);
+    expect_offset(item_json(r.project(), LOOMORA_KIND_LAYOUT, layout), 0.0, 0.0);
 }
 
 TEST_CASE("the offset of a layout is saved and read back", "[format][editor][layout]") {
@@ -496,7 +509,7 @@ TEST_CASE("the offset of a layout is saved and read back", "[format][editor][lay
     REQUIRE(loomora_editor_layout_set_offset(e, layout, 12.5, -3.25) == 0);
     const Reopened r(e);
     loomora_editor_close(e);
-    expect_offset(layout_item_json(r.project(), layout), 12.5, -3.25);
+    expect_offset(item_json(r.project(), LOOMORA_KIND_LAYOUT, layout), 12.5, -3.25);
 }
 
 TEST_CASE("a layout added with an offset keeps it", "[format][editor][layout]") {
@@ -512,7 +525,7 @@ TEST_CASE("a layout added with an offset keeps it", "[format][editor][layout]") 
     REQUIRE(loomora_editor_add_layout(e, frame, "{\"name\":\"Shifted\",\"x_mm\":7,\"y_mm\":-2}", &nail, 1, &layout) == 0);
     const Reopened r(e);
     loomora_editor_close(e);
-    expect_offset(layout_item_json(r.project(), layout), 7.0, -2.0);
+    expect_offset(item_json(r.project(), LOOMORA_KIND_LAYOUT, layout), 7.0, -2.0);
 }
 
 TEST_CASE("replacing a layout by JSON sets its offset", "[format][editor][layout]") {
@@ -524,7 +537,7 @@ TEST_CASE("replacing a layout by JSON sets its offset", "[format][editor][layout
             0);
     const Reopened r(e);
     loomora_editor_close(e);
-    expect_offset(layout_item_json(r.project(), layout), 5.0, 6.0);
+    expect_offset(item_json(r.project(), LOOMORA_KIND_LAYOUT, layout), 5.0, 6.0);
 }
 
 TEST_CASE("a layout offset that is not finite is refused and changes nothing", "[format][editor][layout]") {
@@ -553,7 +566,128 @@ TEST_CASE("a layout offset that is not finite is refused and changes nothing", "
     }
     const Reopened r(e);
     loomora_editor_close(e);
-    expect_offset(layout_item_json(r.project(), layout), 0.0, 0.0);
+    expect_offset(item_json(r.project(), LOOMORA_KIND_LAYOUT, layout), 0.0, 0.0);
+}
+
+TEST_CASE("an image has no width_cm by default", "[format][editor][image]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t image = 0;
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    double cm = 0;
+    CHECK_FALSE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
+}
+
+TEST_CASE("the width of an image in cm is saved and read back", "[format][editor][image]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t image = 0;
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    REQUIRE(loomora_editor_image_set_width_cm(e, image, 12.5) == 0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    double cm = 0;
+    REQUIRE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
+    CHECK(cm == 12.5);
+}
+
+TEST_CASE("an image width in cm that is not in (0, 1000] is refused and changes nothing",
+          "[format][editor][image]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t image = 0;
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    REQUIRE(loomora_editor_image_set_width_cm(e, image, 4.0) == 0);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    CHECK(loomora_editor_image_set_width_cm(e, image, 1000.0) == 0);
+    CHECK(loomora_editor_image_set_width_cm(e, image, 0.0) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_image_set_width_cm(e, image, -1.0) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_image_set_width_cm(e, image, 1000.5) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_image_set_width_cm(e, image, nan) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_image_set_width_cm(e, image, inf) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_image_set_width_cm(e, 999, 1.0) == LOOMORA_ERR_NOT_FOUND);
+    CHECK(loomora_editor_image_set_width_cm(nullptr, image, 1.0) == LOOMORA_ERR_INVALID);
+    // The error of the core names the field.
+    try {
+        e->editor.image_set_width_cm(image, 0.0);
+        FAIL("a width of 0 cm must be refused");
+    } catch (const loomora::format::FormatError &err) {
+        CHECK(std::string(err.what()).find("width_cm") != std::string::npos);
+    }
+    const Reopened r(e);
+    loomora_editor_close(e);
+    double cm = 0;
+    REQUIRE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
+    CHECK(cm == 1000.0);
+}
+
+TEST_CASE("an image added with a width_cm that is not a number or not in (0, 1000] is refused",
+          "[format][editor][image]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    const Bytes source = basic_project::make_png(8, 8, 40);
+    const Bytes target = basic_project::make_png(8, 8, 90);
+    const Bytes thumb = basic_project::make_png(4, 4, 10);
+    auto add = [&](const std::string &member, uint32_t *id) {
+        const std::string json =
+            "{\"name\":\"Portrait\",\"color_mode\":\"bw\",\"shape\":\"circle\",\"width_px\":8,"
+            "\"height_px\":8" +
+            member + "}";
+        return loomora_editor_add_image(e, json.c_str(), &source[0], source.size(), &target[0],
+                                        target.size(), &thumb[0], thumb.size(), id);
+    };
+    uint32_t id = 0;
+    CHECK(add(",\"width_cm\":\"wide\"", &id) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(add(",\"width_cm\":null", &id) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(add(",\"width_cm\":0", &id) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(add(",\"width_cm\":-2", &id) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(add(",\"width_cm\":1000.5", &id) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(add(",\"width_cm\":NaN", &id) == LOOMORA_ERR_INVALID_ITEM);
+    // The reader names the field of a value of the wrong type.
+    try {
+        loomora::format::model::Image img;
+        loomora::format::parse_image_json(
+            "{\"name\":\"x\",\"color_mode\":\"bw\",\"shape\":\"circle\",\"width_px\":8,"
+            "\"height_px\":8,\"width_cm\":\"wide\"}",
+            img);
+        FAIL("a width_cm that is a string must be refused");
+    } catch (const loomora::format::FormatError &err) {
+        CHECK(std::string(err.what()).find("width_cm") != std::string::npos);
+    }
+    REQUIRE(add(",\"width_cm\":1000", &id) == 0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    double cm = 0;
+    REQUIRE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, id), cm));
+    CHECK(cm == 1000.0);
+}
+
+TEST_CASE("replacing an image by JSON sets or clears its width_cm", "[format][editor][image]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t image = 0;
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    const std::string head =
+        "{\"name\":\"Portrait\",\"color_mode\":\"bw\",\"shape\":\"circle\",\"width_px\":8,"
+        "\"height_px\":8";
+    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
+                                        (head + ",\"width_cm\":3}").c_str(), 0) == 0);
+    {
+        const Reopened r(e);
+        double cm = 0;
+        REQUIRE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
+        CHECK(cm == 3.0);
+    }
+    // A JSON without the member clears it: the image then has no width_cm.
+    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image, (head + "}").c_str(), 0) ==
+            0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    double cm = 0;
+    CHECK_FALSE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
 }
 
 TEST_CASE("a corner flag alone changes the nails and is saved", "[format][editor][nails]") {

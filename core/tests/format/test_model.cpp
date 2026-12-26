@@ -400,6 +400,35 @@ TEST_CASE("model: layout and image rules", "[model]") {
     CHECK(check(i, kProfileLight) == "schema.value");
 }
 
+TEST_CASE("model: image width_cm is optional, finite, above 0 and at most 1000", "[model][image]") {
+    // Absent: no size is stored, so nothing is checked, whatever the value field holds.
+    CHECK(check(image()) == "");
+    Image i = image();
+    i.width_cm = kNaN;
+    CHECK(check(i) == "");
+    i.has_width_cm = true;
+    i.width_cm = 2.5;
+    CHECK(check(i) == "");
+    i.width_cm = 1000;
+    CHECK(check(i) == "");
+    i.width_cm = 0;
+    CHECK(check(i) == "schema.value");
+    i.width_cm = -3;
+    CHECK(check(i) == "schema.value");
+    i.width_cm = 1000.5;
+    CHECK(check(i) == "schema.value");
+    i.width_cm = kNaN;
+    CHECK(check(i) == "num.not_finite");
+    i.width_cm = kInf;
+    CHECK(check(i) == "num.not_finite");
+    // The refusal names the field.
+    i.width_cm = 0;
+    Report r;
+    check_image(i, kProfileFull, "images/1/image.json", r);
+    REQUIRE(r.count() == 1);
+    CHECK(r.at(0).message.find("width_cm") != std::string::npos);
+}
+
 TEST_CASE("model: nail rules", "[model]") {
     NailTable t2(false);
     t2.add(nail2d(1));

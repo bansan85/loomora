@@ -302,7 +302,12 @@ TEST_CASE("placement run: each placement with its image gives a handle", "[place
     for (size_t i = 0; i < 4; ++i) {
         INFO(placements[i]);
         Probe probe = {0, 0, 0};
-        const Outcome o = run_call(f.editor, call_of(spec_for(f, placements[i])), &probe);
+        Spec spec = spec_for(f, placements[i]);
+        // The outer contour of the support keeps no nail on its edge, so a density run takes its
+        // interior.
+        if (std::string(placements[i]) == "density")
+            spec.targets = kInteriorOnly;
+        const Outcome o = run_call(f.editor, call_of(spec), &probe);
         REQUIRE(o.rc == 0);
         REQUIRE(o.handle != NULL);
         REQUIRE(probe.calls >= 1);
@@ -711,7 +716,7 @@ TEST_CASE("placement run: the same input gives the same report and the same nail
     loomora_placement_free(second.handle);
 }
 
-TEST_CASE("placement run: the outline gives count, read and reason none, and the editor gains one layout",
+TEST_CASE("placement run: the outline of a plain support keeps no nail on its edge",
           "[placement][c_api]") {
     Fixture f;
     const std::string before = layouts_text(f.editor);
@@ -722,44 +727,15 @@ TEST_CASE("placement run: the outline gives count, read and reason none, and the
     // The run writes nothing to the editor: its layouts are those of the fixture.
     REQUIRE(layouts_text(f.editor) == before);
 
-    // count and read give the 100 nails, in generation order, each on the 200 mm square of the call.
-    REQUIRE(loomora_placement_count(o.handle) == 100);
-    const std::vector<loomora_nail> nails = nails_of(o.handle);
-    REQUIRE(nails.size() == 100u);
-    for (size_t k = 0; k < nails.size(); ++k) {
-        INFO(k);
-        REQUIRE(nails[k].id == k + 1);
-        REQUIRE(nails[k].kind == 1u);
-        const double x = nails[k].x;
-        const double y = nails[k].y;
-        const bool on_square = (std::fabs(std::fabs(x) - 100.0) <= 0.001 && std::fabs(y) <= 100.001) ||
-                               (std::fabs(std::fabs(y) - 100.0) <= 0.001 && std::fabs(x) <= 100.001);
-        REQUIRE(on_square);
-    }
+    // Every nail of the outline lies on the 200 mm square edge of the call, under the 2 mm minimum:
+    // none is kept.
+    REQUIRE(loomora_placement_count(o.handle) == 0);
 
-    // The report: every requested nail is placed, so the reason is none.
+    // The report: the requested nails are not placed, and the refusals give min_distance.
     expect_report(o.handle, 100);
     rapidjson::Document doc;
     doc.Parse(report_text(o.handle).c_str());
-    REQUIRE(std::string(doc["reason"].GetString()) == "none");
-
-    // The caller adds the nails as a layout (the page's write, data-model.md section 5): the editor gains one
-    // layout, with the expected nail count.
-    uint32_t added = 0;
-    REQUIRE(loomora_editor_add_layout(f.editor, f.frame, "{\"name\":\"Outline 100\"}", &nails[0], nails.size(),
-                                      &added) == 0);
-    rapidjson::Document layouts;
-    layouts.Parse(layouts_text(f.editor).c_str());
-    REQUIRE_FALSE(layouts.HasParseError());
-    REQUIRE(layouts.Size() == 2u);
-    bool found = false;
-    for (rapidjson::SizeType i = 0; i < layouts.Size(); ++i) {
-        if (layouts[i]["id"].GetUint() == added) {
-            found = true;
-            REQUIRE(layouts[i]["nail_count"].GetUint() == 100u);
-        }
-    }
-    REQUIRE(found);
+    REQUIRE(std::string(doc["reason"].GetString()) == "min_distance");
     loomora_placement_free(o.handle);
 }
 
@@ -780,31 +756,79 @@ Call call_with_limits(const Fixture &f, const std::string &extra) {
 TEST_CASE("placement run: the nailing area of the layout keeps the outline nails inside it",
           "[placement][c_api]") {
     Fixture f;
-    // A nailing area that holds the whole 200 mm square: nothing is dropped.
+    // A nailing area that holds the whole 200 mm square: its nails all lie on the support edge, so
+    // none is kept.
     Outcome o = run_call(f.editor,
                          call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":300,\"height_mm\":300}"),
                          NULL);
     REQUIRE(o.rc == 0);
-    CHECK(loomora_placement_count(o.handle) == 100);
-    expect_report(o.handle, 100);
+    CHECK(loomora_placement_count(o.handle) == 0);
     loomora_placement_free(o.handle);
 
     // A nailing area that holds the left and right sides over 100 mm of height: the outline is
-    // clipped to the nailing area before the placement, so the 100 nails lie inside it and none is
-    // dropped (the placements keep to the nailing area of the layout).
+    // clipped to the
+    // nailing area before the placement. Its two vertical sides are the support edge, so no nail
+    // lies on them, and
+    // the nails on the horizontal sides keep 2 mm from the vertical edges. The run is short of the
+    // 100 requested.
     o = run_call(f.editor,
                  call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}"),
                  NULL);
     REQUIRE(o.rc == 0);
     const std::vector<loomora_nail> nails = nails_of(o.handle);
-    CHECK(nails.size() == 100u);
-    for (size_t k = 0; k < nails.size(); ++k)
+    REQUIRE_FALSE(nails.empty());
+    CHECK(nails.size() < 100u);
+    for (size_t k = 0; k < nails.size(); ++k) {
         CHECK(std::fabs(nails[k].y) <= 50.011);
+        CHECK(std::fabs(nails[k].x) <= 98.011);
+    }
     rapidjson::Document doc;
     doc.Parse(report_text(o.handle).c_str());
     REQUIRE_FALSE(doc.HasParseError());
-    CHECK(std::string(doc["reason"].GetString()) == "none");
+    CHECK(std::string(doc["reason"].GetString()) == "min_distance");
     CHECK(doc["placed"].GetUint() == nails.size());
+
+    // The caller adds the nails as a layout (the page's write, data-model.md section 5): the editor
+    // gains one
+    // layout, with the nails of the run.
+    uint32_t added = 0;
+    REQUIRE(loomora_editor_add_layout(f.editor, f.frame, "{\"name\":\"Narrow 100\"}", &nails[0],
+                                      nails.size(), &added) == 0);
+    rapidjson::Document layouts;
+    layouts.Parse(layouts_text(f.editor).c_str());
+    REQUIRE_FALSE(layouts.HasParseError());
+    REQUIRE(layouts.Size() == 2u);
+    bool found = false;
+    for (rapidjson::SizeType i = 0; i < layouts.Size(); ++i) {
+        if (layouts[i]["id"].GetUint() == added) {
+            found = true;
+            REQUIRE(layouts[i]["nail_count"].GetUint() == nails.size());
+        }
+    }
+    REQUIRE(found);
+    loomora_placement_free(o.handle);
+}
+
+TEST_CASE(
+    "placement run: the nails of a layout with an offset lie inside the support at that offset",
+    "[placement][c_api]") {
+    Fixture f;
+    // The layout is moved 75 mm along X. Its nails are stored relative to its own centre, so
+    // shifted by the offset they must stay on the 200 mm square.
+    REQUIRE(loomora_editor_layout_set_offset(f.editor, f.layout, 75.0, 0.0) == 0);
+    // A 66 mm circle centred on the layout is the nailing area: at the origin of the nails it fits
+    // the square only once the offset is applied.
+    Outcome o = run_call(
+        f.editor,
+        call_with_limits(f, "\"shape\":{\"shape\":\"circle\",\"width_mm\":66,\"height_mm\":66}"),
+        NULL);
+    REQUIRE(o.rc == 0);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    REQUIRE(nails.size() > 0);
+    for (size_t k = 0; k < nails.size(); ++k) {
+        CHECK(std::fabs(nails[k].x + 75.0) <= 100.01);
+        CHECK(std::fabs(nails[k].y) <= 100.01);
+    }
     loomora_placement_free(o.handle);
 }
 
@@ -815,9 +839,12 @@ TEST_CASE("placement run: a count above the maximum of the layout is refused wit
     CHECK(o.rc == LOOMORA_ERR_INVALID_ITEM);
     CHECK(o.field == "count");
     CHECK(o.handle == NULL);
+    // The maximum is accepted: the run returns a handle (the outline of a plain support keeps no
+    // nail).
     o = run_call(f.editor, call_with_limits(f, "\"max_nails\":100"), NULL);
     REQUIRE(o.rc == 0);
-    CHECK(loomora_placement_count(o.handle) == 100);
+    REQUIRE(o.handle != NULL);
+    CHECK(loomora_placement_count(o.handle) == 0);
     loomora_placement_free(o.handle);
 }
 

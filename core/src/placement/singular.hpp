@@ -151,9 +151,11 @@ std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, 
 // The outline of a closed loop in millimetres, for the fill of FR-007a (place_on_contour of outline.hpp).
 std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &frame);
 
-// The loops of the outline fill (FR-007a, FR-002b): a closed outline as it is, and an open chain whose two ends lie on
-// the image border closed along the border (the shorter walk, the clockwise one on a tie). The chains that do not
-// end on the border are left out. The singular points keep the traced outlines.
+// The outlines of the fill (FR-007a, FR-002b): a closed outline as it is, and an open chain as it
+// is when both its ends lie on the image border. The border is not part of the shape, so the nails
+// of an open chain lie on its arc only. The other open chains are left out. width and height are
+// the size of the raster the outlines were traced from. The singular points keep the traced
+// outlines.
 std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, std::uint32_t width,
                                           std::uint32_t height);
 
@@ -164,10 +166,18 @@ std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, 
 std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates, std::int64_t min_distance_um,
                                            std::uint32_t count);
 
-// The nail kind of a point of the layout, in micrometres (research R5, FR-004, FR-005): kKindBoundary when the point
-// lies within half_pixel_mm of the outer contour, kKindExclusionBoundary when it lies within half_pixel_mm of an
-// exclusion contour, kKindInterior otherwise. A point outside the outer contour, or strictly inside an exclusion
-// zone, is not in the layout and gives 0.
+// The distance, in millimetres, under which a point lies on a contour: one micrometre, the rounding
+// of a node of the mesh (delaunay_refine.cpp). A point on the outer contour within it has the kind
+// kKindBoundary with layout_kind.
+constexpr double kOnContourMm = 1.0e-3;
+
+// The nail kind of a point of the layout, in micrometres (research R5, FR-004, FR-005):
+// kKindBoundary when the point lies within the contour tolerance of the outer contour,
+// kKindExclusionBoundary when it lies within it of an exclusion contour, kKindInterior otherwise.
+// The contour tolerance is half_pixel_mm, or kOnContourMm when that is larger. The singular points
+// pass half a raster pixel. The mesh passes half its grid spacing, since a support has no raster
+// (mesh_band_mm). A point outside the outer contour, or strictly inside an exclusion zone, is not
+// in the layout and gives 0.
 std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::int64_t x_um, std::int64_t y_um);
 
 } // namespace placement

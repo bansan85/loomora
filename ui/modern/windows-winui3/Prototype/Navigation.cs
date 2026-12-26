@@ -22,36 +22,21 @@ internal interface IEditorTab
     void ShowList();
 }
 
-// The objects of the first-run flow. The first object of each kind opens the next section (FirstRunFlow.SectionAfter).
-internal enum FirstRunObject
+// A page with sub-windows (the picker and the editor of Supports, the editor of Images, Spools and String). The header of the shell
+// names the sub-window shown after the page title, and a click on the title returns the page to its main window.
+internal interface ISubWindowTab
 {
-    Support,
-    Image,
-    Spool,
+    // The name of the sub-window shown, as the page already writes it, or null on the main window.
+    string? SubWindowName { get; }
+
+    // Returns the page to its main window, as a click on its tab does: the same save, and the same refusal, as TryLeaveEditorAsync.
+    Task ReturnToMainAsync();
 }
 
-// The first-run flow. A new project shows the Supports page. The first support shows the Images tab, the first image the
-// Spools tab and the first spool the String tab. The flow starts no add action: the + button of each page adds the
-// element. An object that is not the first of its kind shows nothing.
+// The first-run flow: the section a new project opens. Adding an object opens no other section: the list and the tabs do.
 internal static class FirstRunFlow
 {
-    // The section a new project opens.
     public const string StartSection = "supports";
-
-    // The section the flow opens after an object is added, given the number of objects of its kind before the add. Null when
-    // the object is not the first of its kind.
-    public static string? SectionAfter(FirstRunObject added, int countBefore)
-    {
-        if (countBefore != 0)
-            return null;
-        return added switch
-        {
-            FirstRunObject.Support => "images",
-            FirstRunObject.Image => "spools",
-            FirstRunObject.Spool => "string",
-            _ => throw new ArgumentOutOfRangeException(nameof(added), added, "not an object of the first-run flow"),
-        };
-    }
 }
 
 // Whether an open editor can be left, as the pages decide it. With nothing to save, the editor always leaves. Otherwise the
@@ -60,6 +45,13 @@ internal static class EditorLeave
 {
     public static string? RefusalOf(bool hasChanges, string? inputProblem, string? blockedReason) =>
         hasChanges ? (inputProblem ?? blockedReason) : null;
+
+    // Shows the list when the editor can be left, as a click on its tab does. A refused editor stays open with its input.
+    public static async Task ReturnToListAsync(IEditorTab editor)
+    {
+        if (await editor.TryLeaveEditorAsync())
+            editor.ShowList();
+    }
 }
 
 internal enum PartState

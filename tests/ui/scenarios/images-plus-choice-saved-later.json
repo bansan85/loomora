@@ -1,11 +1,11 @@
 {
   "name": "images-plus-choice-saved-later",
-  "description": "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory without a save, and the import shows no notice. Its choice made, Back saves the image in memory with that choice, as OK does, and the image is listed. The file on disk keeps its bytes, and the choice shows when the image is edited again.",
+  "description": "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory without a save, and the import shows no notice. Its choice made is stored at once, and Back then lists the image. The file on disk keeps its bytes, and the choice shows when the image is edited again.",
   "assumptions": [
     "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
     "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes the id 3",
     "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
-    "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor, and Back stores it",
+    "FR-010: the fill shows No anchored nails (images.anchored-fill-combo) by default, and the choice made is stored at once",
     "expect_file same-bytes: the import and Back change the project in memory only, the file keeps its bytes"
   ],
   "files": [
@@ -20,16 +20,18 @@
     {"go": "shell.nav-images"},
     {"pick": "images/exif-orientation-6.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
+    {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
+    {"go": "images.tab-anchored", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"expect_absent": "shell.notice-bar"},
     {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
-    {"invoke": "images.back-to-the-images-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_enabled": "images.image3-actions-button", "timeout_ms": 10000},
     {"invoke": "images.image3-actions-button", "timeout_ms": 10000},
     {"invoke": "images.edit-menu-item"},
     {"go": "images.tab-anchored"},
     {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
-    {"invoke": "images.back-to-the-images-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
   ]
 }

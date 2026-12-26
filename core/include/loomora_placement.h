@@ -8,7 +8,14 @@
    is the opaque loomora_placement handle, freed by loomora_placement_free. A function that fails
    returns its LOOMORA_ERR_* code, leaves the output handle NULL and keeps no memory. The text of
    params_json is the compute_nails block of data-model.md section 1, with the min_distance_mm and
-   nail_diameter_mm of the chosen layout (section 2). */
+   nail_diameter_mm of the chosen layout (section 2). Its optional outline boolean (false when
+   absent) is for the interior fill (mesh without contours), with either mesh.method, and is refused
+   for any other fill. True adds the nails of the outline of the nailing area, at the grid spacing.
+   False, a Delaunay mesh keeps no nail on that outline. Its optional layout_offset object (x_mm,
+   y_mm, finite, in mm from the centre of the support, y up)
+   gives the offset of the layout for the run: a layout that is not stored yet has none in the
+   editor. Without it the stored offset of the layout is used, and no shift when the layout is not
+   stored. */
 #ifndef LOOMORA_PLACEMENT_H
 #define LOOMORA_PLACEMENT_H
 
@@ -89,21 +96,27 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
                                           loomora_progress_fn progress, void *user,
                                           loomora_placement **out, char *field, size_t field_cap);
 
-/* Method "motif" of loomora_placement_run: when the params_json holds "method":"motif", the run places the nails of a
-   motif (the object "motif" with its pattern and parameters, "min_distance_mm", "nail_diameter_mm", and optional
-   "string_diameter_mm", "max_nails", "image_type") on the solid shapes of the input, and
-   stores no layout. The answer is the report of the handle: {"status":"ok","nail_count",...,"refused_strings",
-   "motif"} when the motif is accepted, or {"status":"refused","code","reason"} when it is refused.
-   When `gray` is given, the solid shapes are traced from the image raster (a pixel below 128 is solid, as the vector
-   run traces them) and the motif is placed on the image as a whole: one bounding box over all the shapes, one
-   hatching family or lattice, and one triangulation. The nails are one list, and dropped_lines and refused_strings
-   count over the whole image. An image with no solid shape is refused with "no_solid_shape". When `gray` is NULL, the one outline of the input is the shape and its exclusions are the holes.
+/* Method "motif" of loomora_placement_run: when the params_json holds "method":"motif", the run places the
+   nails of a motif (the object "motif" with its pattern and parameters, "min_distance_mm",
+   "nail_diameter_mm", and optional "string_diameter_mm", "max_nails", "image_type") on the solid shapes of
+   the input, and stores no layout. The answer is the report of the handle:
+   {"status":"ok","nail_count",...,"dropped_lines","dropped_min_distance","refused_strings","motif"} when
+   the motif is accepted, or {"status":"refused","code","reason"} when it is refused.
+   When `gray` is given, the solid shapes are traced from the image raster (a pixel below 128 is solid,
+   as the vector run traces them) and the motif is placed on the image as a whole: one bounding box over
+   all the shapes, one hatching family or lattice, and one triangulation. The nails are one list, and
+   dropped_lines, dropped_min_distance and refused_strings count over the whole image. An image with no
+   solid shape is refused with "no_solid_shape". When `gray` is NULL, the one outline of the input is the
+   shape and its exclusions are the holes.
+   The outline of the input is the support edge: a nail closer than min_distance_mm to it is not kept,
+   and counts in dropped_min_distance. When the image fills the support, the nails on its outline are
+   never kept.
    The sharp corners of the image's outlines get one nail each: a boundary nail on an outer ring, an
-   exclusion_boundary nail on a hole, with the flag LOOMORA_NAIL_FLAG_CORNER. A corner nearer than min_distance_mm
-   to a hatching end or to another kept corner is dropped. The corner nails count in nail_count. With `gray` NULL
-   there is no corner nail.
-   A refused motif returns 0 with a handle that holds no nail. Refusal codes are the closed list of motif.hpp
-   (contracts/motif-layout.md, section 3). */
+   exclusion_boundary nail on a hole, with the flag LOOMORA_NAIL_FLAG_CORNER. A corner nearer than
+   min_distance_mm to a hatching end, to another kept corner or to the outline of the input is dropped.
+   The corner nails count in nail_count. With `gray` NULL there is no corner nail.
+   A refused motif returns 0 with a handle that holds no nail. Refusal codes are the closed list of
+   motif.hpp (contracts/motif-layout.md, section 3). */
 /* The number of placed nails (0 or more), or LOOMORA_ERR_INVALID for a NULL handle. */
 LOOMORA_API int64_t loomora_placement_count(const loomora_placement *p);
 
@@ -128,14 +141,15 @@ LOOMORA_API void loomora_placement_free(loomora_placement *p);
    additive: LOOMORA_ABI_VERSION stays 1. */
 LOOMORA_API uint32_t loomora_placement_default_threshold(const uint8_t *rgba, int32_t width, int32_t height);
 
-/* The fill check of the nails wizard (spec 011, Q10, tasks.md section G): whether the fill `fill` is allowed on the
-   image type `image_type`, by the fill table of contracts/nails-format.md section 2. The names are case-sensitive.
-   The image types are "photograph", "solid_shapes" and "none". The fills are "outline", "grid", "edge", "density",
-   "motif" and "mesh" (the mesh that follows the contours). Returns 1 when the fill is allowed. Returns 0 when it is
-   refused: the reason, "a fill needs an image" or "the image is not solid shapes", is written to `reason`, truncated
-   to reason_size and NUL-terminated. Nothing is written to reason when reason_size is 0. Returns -1 for a NULL argument
-   or an unknown name, and writes nothing. The function allocates nothing and reads no state. Additive:
-   LOOMORA_ABI_VERSION stays 1. */
+/* The fill check of the nails wizard (spec 011, Q10, tasks.md section G): whether the fill `fill`
+   is allowed on the image type `image_type`, by the fill table of contracts/nails-format.md
+   section 2. The names are case-sensitive. The image types are "photograph", "solid_shapes" and
+   "none". The fills are "outline", "interior", "edge", "density", "motif" and "mesh" (the mesh that
+   follows the contours). Returns 1 when the fill is allowed. Returns 0 when it is refused: the
+   reason, "a fill needs an image" or "the image is not solid shapes", is written to `reason`,
+   truncated to reason_size and NUL-terminated. Nothing is written to reason when reason_size is 0.
+   Returns -1 for a NULL argument or an unknown name, and writes nothing. The function allocates
+   nothing and reads no state. Additive: LOOMORA_ABI_VERSION stays 1. */
 LOOMORA_API int loomora_fill_check(const char *image_type, const char *fill, char *reason, size_t reason_size);
 
 #ifdef __cplusplus

@@ -134,9 +134,9 @@ Reason place_density(Context &ctx) {
     const double area = interior ? interior_area_mm2(support) : 0.0;
     const double mean = area > 0.0 ? interior_mean_rho(field, support) : 0.0;
 
-    // The contour nails are checked against the distance only; the interior nails also against the
-    // support and the nailing areas. A contour nail takes the kind of its nailing area, which
-    // begin_nailing_area announces.
+    // Every nail is checked by ctx.accepts (the minimum distance and the support edge). The
+    // interior nails also against the support and the exclusion zones. A contour nail takes the
+    // kind of its nailing area, which begin_nailing_area announces.
     bool interior_phase = false;
     std::uint32_t nailing_area_kind = static_cast<std::uint32_t>(kKindBoundary);
     DensityHooks hooks;
@@ -203,7 +203,8 @@ Reason place_density(Context &ctx) {
 
 // The mesh placement (T064; research R8): the nodes of the adaptive grid or of the Delaunay triangulation after the
 // count cap (mesh_placement). The nodes lie in the layout: inside it, or on its outer and exclusion contours (spec 008,
-// FR-012), and each nail takes the kind of its node. Reason: no_room when no node is kept, min_distance when fewer
+// FR-012), and at least the minimum distance from the outer contour of the support. Each nail
+// takes the kind of its node. Reason: no_room when no node is kept, min_distance when fewer
 // nails than requested were placed, none otherwise.
 Reason place_mesh(Context &ctx) {
     const Params &params = ctx.params();
@@ -428,7 +429,7 @@ nailing_area_parts(const std::vector<Point> &polygon,
 // arc length (FR-007a), on the same minimum distance. Reason: no_singular when the image has no
 // singular point and no shape outline (a uniform image), outside_nailing_area when a candidate
 // lies outside the layout, min_distance when a candidate or a fill nail is refused by the minimum
-// distance, no_room otherwise.
+// distance to another nail or to the support edge, no_room otherwise.
 Reason place_singular(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
@@ -469,13 +470,18 @@ Reason place_singular(Context &ctx) {
     if (outlines.empty() && candidates.empty())
         return kNoSingular;
 
+    // The singular points are not checked by Context::accepts: they are added before any fill nail,
+    // so only the support edge is checked here (clear_of_edge). Their spacing is select_singular's.
     bool dropped_outside = false;
+    bool refused_edge = false;
     std::vector<SingularPoint> inside;
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         if (!ctx.attempt())
             return kNone; // cancelled: no reason is kept
         if (layout_kind(support, half_pixel_mm, candidates[i].x_um, candidates[i].y_um) == 0)
             dropped_outside = true;
+        else if (!ctx.clear_of_edge(candidates[i].x_um, candidates[i].y_um))
+            refused_edge = true;
         else
             inside.push_back(candidates[i]);
     }
@@ -489,15 +495,26 @@ Reason place_singular(Context &ctx) {
     }
     const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
 
-    // The outline fill (FR-007a, research R9): the missing nails are shared between the closed loops of the fill (an open
-    // chain on the image border is closed along the border) by length, and each loop spreads its share between the nails
-    // already placed (fill_positions). A pass that leaves nails missing is followed by another, which fills the gaps.
+    // The outline fill (FR-007a, research R9): the missing nails are shared between the loops of
+    // the fill by length. A closed loop spreads its share between the nails already placed
+    // (fill_positions), and an open chain takes its share on its arc (place_on_open_chain). A pass
+    // that leaves nails missing is followed by another, which fills the gaps.
     std::uint32_t outline_count = 0;
     const std::vector<Outline> fills = closed_fill_outlines(outlines, frame.columns, frame.rows);
     std::vector<std::vector<Point> > contours;
     std::vector<std::int64_t> lengths;
+    std::vector<bool> is_open; // is_open[i]: contours[i] is an open chain
     for (std::size_t i = 0; i < fills.size(); ++i) {
         const std::vector<Point> polygon = outline_polygon(fills[i], frame);
+        // An open chain is not clipped: layout_kind drops its nails outside the layout.
+        if (!fills[i].closed) {
+            if (polygon.size() < 2)
+                continue;
+            lengths.push_back(round_to_um(open_arc_length(polygon)));
+            contours.push_back(polygon);
+            is_open.push_back(true);
+            continue;
+        }
         if (polygon.size() < 3)
             continue;
         // The fill follows the outline inside the nailing area of the layout: the outline outside
@@ -510,6 +527,7 @@ Reason place_singular(Context &ctx) {
         for (std::size_t k = 0; k < parts.size(); ++k) {
             lengths.push_back(round_to_um(closed_arc_length(parts[k])));
             contours.push_back(parts[k]);
+            is_open.push_back(false);
         }
     }
     for (int pass = 0; pass < kFillPasses && ctx.nails().size() < params.count; ++pass) {
@@ -520,8 +538,12 @@ Reason place_singular(Context &ctx) {
             if (shares[i] == 0)
                 continue;
             bool cancelled = false;
-            const std::vector<PointUm> positions = fill_positions(ctx, support, half_pixel_mm, contours[i], shares[i],
-                                                                  min_um, dropped_outside, cancelled);
+            std::vector<PointUm> positions;
+            if (is_open[i])
+                positions = place_on_open_chain(contours[i], shares[i], min_um);
+            else
+                positions = fill_positions(ctx, support, half_pixel_mm, contours[i], shares[i],
+                                           min_um, dropped_outside, cancelled);
             if (cancelled)
                 return kNone;
             for (std::size_t k = 0; k < positions.size(); ++k) {
@@ -550,7 +572,7 @@ Reason place_singular(Context &ctx) {
         return kNone;
     if (dropped_outside)
         return kOutsideNailingArea;
-    if (refused_spacing)
+    if (refused_spacing || refused_edge)
         return kMinDistance;
     return kNoRoom;
 }
@@ -606,8 +628,8 @@ Geometry geometry_in_nailing_area(const Geometry &geometry, const Params &params
     Geometry clipped = Geometry();
     clipped.width_mm = geometry.width_mm;
     clipped.height_mm = geometry.height_mm;
-    clipped.centre_x_mm = 0.0;
-    clipped.centre_y_mm = 0.0;
+    clipped.centre_x_mm = geometry.centre_x_mm;
+    clipped.centre_y_mm = geometry.centre_y_mm;
     clipped.outline = geometry.outline;
     // The nails stay in the nailing area of the layout, as the layout's nailing area is kept in the
     // nails' own coordinates.
@@ -652,9 +674,18 @@ bool Progress::call() {
 
 Context::Context(const Params &params, const Geometry &geometry, Progress &progress)
     : params_(params), geometry_(geometry), progress_(progress),
+      min_distance_um_(std::max<std::int64_t>(1, round_to_um(params.min_distance_mm))),
       grid_(round_to_um(params.min_distance_mm)), nails_(),
       spacing_um_(round_to_um(params.grid_spacing_mm)), placed_singular_(0), placed_outline_(0),
       dropped_constraint_sides_(0) {}
+
+bool Context::accepts(std::int64_t x_um, std::int64_t y_um) const {
+    return grid_.accepts(x_um, y_um) && clear_of_edge(x_um, y_um);
+}
+
+bool Context::clear_of_edge(std::int64_t x_um, std::int64_t y_um) const {
+    return clear_of_outer_contour(geometry_.outline, min_distance_um_, PointUm{x_um, y_um});
+}
 
 void Context::add_nail(std::uint32_t kind, std::int64_t x_um, std::int64_t y_um) {
     const PlacedNail nail = {kind, x_um, y_um};

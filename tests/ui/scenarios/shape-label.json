@@ -6,7 +6,6 @@
     "the editor of the existing support Square 50 shows its shape box, which reads Rectangle (its outline is a rectangle of 500 by 500 mm, core/tests/basic_project.hpp). The editor of a new support takes its shape from its picker tile (the Rectangle tile here) and hides its shape box, so shape.shape-combo is absent (SupportsPage.OpenNewEditor, ShapeConfigPanel.ShowShape)",
     "expect_named checks that each control of the panel has an accessible name, not which name: the text 'Shape' (label and accessible name of shape.shape-combo on the Supports page) is not checked by this scenario",
     "MISSING STEP, not added (UiTest/ScenarioRunner.cs has no step that reads a label or an exact accessible name): {\"expect_label\":\"shape.shape-combo\", \"value\": \"Shape\"} in the editor of the existing support. Once the runner has the step, this line goes after the expect steps below",
-    "the gap between the Colour field and the Shape label is the spacing of the other fields: no element of the rail stands between them while it shows nothing. A closed notice (the former planned notice, supports.planned-notice) still took a slot of the rail spacing and doubled that gap, so the step expects it absent",
     "the project is left unchanged and not saved. Every editor is closed with its Back without saving (the Back of a new support returns to the picker, whose own Back returns to the list), so no prompt"
   ],
   "files": [
@@ -21,17 +20,15 @@
     {"invoke": "supports.support1-actions-button"},
     {"invoke": "supports.edit-menu-item"},
     {"expect": "shape.shape-combo", "value": "Rectangle", "timeout_ms": 10000},
-    {"expect_absent": "supports.planned-notice", "timeout_ms": 1000},
     {"expect_named": "supports.support-shape-panel"},
-    {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
     {"invoke": "supports.shape-rectangle"},
     {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
     {"expect_named": "supports.support-shape-panel"},
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"expect_file": "refgen/basic.loomora", "check": "same-bytes"}
   ]

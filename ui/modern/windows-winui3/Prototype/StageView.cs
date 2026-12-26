@@ -1,5 +1,4 @@
 using System;
-using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype;
@@ -97,15 +96,12 @@ internal sealed class StageView
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // Zooms around the pointer for a turn of the mouse wheel: the zoom grows when the wheel is pushed away. Returns false, and does
-    // nothing, when the event is not a wheel turn.
-    internal bool TryZoomWheel(PointerRoutedEventArgs e, Point anchor)
+    // Zooms around the anchor for a sum of wheel turns (120 for one notch): the zoom grows when the wheel is pushed away. Does
+    // nothing for a sum of 0.
+    internal void ZoomWheel(int delta, Point anchor)
     {
-        int delta = e.GetCurrentPoint(null).Properties.MouseWheelDelta;
-        if (delta == 0)
-            return false;
-        ZoomAt(anchor, Math.Pow(StepFactor, delta / WheelNotch));
-        return true;
+        if (delta != 0)
+            ZoomAt(anchor, Math.Pow(StepFactor, delta / WheelNotch));
     }
 
     // Starts a drag of the view at the pixel `start`.

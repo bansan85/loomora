@@ -59,7 +59,7 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-The Support, Images and String scenarios (spec 014, NAILS_SCENARIOS), the String Run, Parameters and Data scenarios (string-*.json, spec 014, STRING_SCENARIOS and STRING_ENGINE_SCENARIOS) and the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) are written by the same command. engine_time_text is the
+The Support, Images and String scenarios (spec 014, NAILS_SCENARIOS), the String Run, Parameters and Data scenarios (string-*.json, spec 014, STRING_SCENARIOS and STRING_ENGINE_SCENARIOS) and the Positioning scenarios (positioning-*.json, spec 013, POSITIONING_SCENARIOS) are written by the same command, and so are the Supports, Images and Spools scenarios and the accessibility names of the window (PAGE_SCENARIOS). engine_time_text is the
 reference of the time rule of the engine line (seconds with one decimal below one minute, else minutes and seconds, spec 009):
 the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
 
@@ -1671,7 +1671,7 @@ REPORT_LOOKAHEAD = 12
 # The exact report of the files that open with warnings: the rows of project.warnings-list, joined by line breaks.
 # matrix/matrix.loomora (tools/gen_field_matrix.py, case typical) holds an entry the format does not define and a frame
 # whose box is off the origin.
-MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format; it is kept "
+MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept "
                    "(x-acme/notes.txt)\n"
                    "warn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin "
                    "(tolerance 0.01 mm) (frames/12/frame.json)")
@@ -1681,14 +1681,14 @@ KNOWN_WARNINGS = {"matrix/matrix.loomora": MATRIX_WARNINGS,
                   'refgen/one.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
                   'corpus/warning-warn.light_project.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
                   'corpus/warning-warn.light_project-mesh3d.loomora': 'warn.light_project: this is a light copy: it has no source images and no settings and cannot be edited (manifest.json)',
-                  'corpus/warning-warn.unknown_entry.loomora': 'warn.unknown_entry: the entry x-acme/note.txt is not defined by this version of the format; it is kept (x-acme/note.txt)',
+                  'corpus/warning-warn.unknown_entry.loomora': 'warn.unknown_entry: the entry x-acme/note.txt is not defined by this version of the format. It is kept (x-acme/note.txt)',
                   'corpus/warning-warn.nail_distance.loomora': 'warn.nail_distance: nails 0 and 7 are 1 mm apart, closer than the sum of their radii (2 mm) (frames/1/layouts/1/nails.json)',
                   'corpus/warning-warn.timestamp.loomora': 'warn.timestamp: created_at 2026-02-31T00:00:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
                   'corpus/warning-warn.timestamp-leap-second.loomora': 'warn.timestamp: modified_at 2026-06-30T23:59:60Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
                   'corpus/warning-warn.timestamp-result.loomora': 'warn.timestamp: created_at 2025-02-29T09:30:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (results/1/result.json)',
                   'corpus/warning-warn.origin_offset.loomora': 'warn.origin_offset: the bounding box of the frame is centred at x = 10 mm, not at the origin (tolerance 0.01 mm) (frames/1/frame.json)',
                   'corpus/warning-warn.thumbnail_size.loomora': 'warn.thumbnail_size: the thumbnail is not a PNG within 256 x 256 px and 64 KiB (images/1/thumb.png)',
-                  'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format; it is kept (x-loomora/jobs.json)'}
+                  'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format. It is kept (x-loomora/jobs.json)'}
 
 
 def open_report_steps(steps, i):
@@ -1733,8 +1733,8 @@ def is_action(step):
 
 def report_anchor(steps, i):
     """The index of the step after which the report check of the Open at i goes: the title expectation that follows the
-    Open before the next action, else the Open itself. None when the Open is checked already, that is when a report
-    step comes before the next action (within REPORT_LOOKAHEAD steps)."""
+    Open before the next action, else the Open itself. None when the Open is checked already: a report step comes
+    before the next action (within REPORT_LOOKAHEAD steps), or right after the title expectation."""
     anchor = i
     for j in range(i + 1, min(len(steps), i + 1 + REPORT_LOOKAHEAD)):
         if mentions_report(steps[j]):
@@ -1743,6 +1743,8 @@ def report_anchor(steps, i):
             break
         if steps[j].get("expect") == "project.title-box":
             anchor = j
+            if j + 1 < len(steps) and mentions_report(steps[j + 1]):
+                return None
             break
     return anchor
 
@@ -1831,14 +1833,14 @@ def gen_open_valid(cases):
         count += 1
     assumptions = [
         "the run takes about 250 s (414 steps): timeout_s gives it 600 s, instead of the 120 s default of tools/run_ui_tests.py",
-        "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
-        "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
-        "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
+        "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py). They are not committed",
+        "every file is opened with Open in the title bar. A file that was not edited is not unsaved, so no prompt appears between two files",
+        "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error. A warning-only file lists its code in project.warnings-list",
         "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'), each read from the file itself by tools/gen_ui_scenarios.py",
         "the report popup is read when it opens and closed before the next step (it is modal)",
-        "the Supports list shows every item, a 3D one read-only; the Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
+        "the Supports list shows every item, a 3D one read-only. The Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
         "same-bytes: opening a file leaves its bytes and modification time unchanged (FR-004)",
-        "expected content of a corpus file is read from the file itself by tools/gen_ui_scenarios.py; the one of a refgen reference is its REFGEN table, checked against the real outputs by --refgen-dir",
+        "expected content of a corpus file is read from the file itself by tools/gen_ui_scenarios.py. The one of a refgen reference is its REFGEN table, checked against the real outputs by --refgen-dir",
     ]
     desc = ("Every loomora_refgen reference (%s), every valid-* and every warning-* file of the corpus opens and each page lists the "
             "expected items. %d files." % (", ".join(names), count))
@@ -1879,14 +1881,14 @@ def gen_open_invalid(cases):
     steps.append({"expect_no_file": "*.tmp-*"})
     assumptions = [
         "the files are fixtures written by python tools/gen_ui_scenarios.py --fixtures into tests/ui/fixtures/corpus/ (not committed)",
-        "the current project is " + CURRENT + " (title " + CURRENT_TITLE + ", not edited, so no unsaved-changes prompt); after each refused file the title is read back unchanged",
-        "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py) when the contract names it (contract_code); otherwise only its family prefix is expected (for example schema.), because the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them (the rule of tools/check_cli_validate.py)",
+        "the current project is " + CURRENT + " (title " + CURRENT_TITLE + ", not edited, so no unsaved-changes prompt). After each refused file the title is read back unchanged",
+        "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py) when the contract names it (contract_code). Otherwise only its family prefix is expected (for example schema.), because the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them (the rule of tools/check_cli_validate.py)",
         "contains on a list id compares a part of the rows' texts joined by line breaks (the contract states it for an InfoBar message: the same step is read on the report lists, whose rows are texts that carry the issue code)",
         "close-report clears the report so that a code left by the previous file cannot satisfy the next check",
         "same-bytes: a refused file is left as it was (bytes and modification time)",
         "no temporary file is left in the work directory by a refusal",
     ]
-    desc = ("Every invalid-* and hostile-* file of the corpus is refused with the expected issue code in the report; the open project "
+    desc = ("Every invalid-* and hostile-* file of the corpus is refused with the expected issue code in the report. The open project "
             "stays the same. %d files." % count)
     return count, dumps_scenario("open-invalid", desc, assumptions, files, steps)
 
@@ -1921,10 +1923,13 @@ def edit_image(n):
 
 
 def import_image_steps():
-    """Goes to the Images list and imports NAILS_IMAGE_FILE with "+": the editor opens on Anchored nails."""
+    """Goes to the Images list and imports NAILS_IMAGE_FILE with "+": the editor opens on Source, and Anchored nails is then shown."""
     return [{"go": "shell.nav-images"}, {"pick": NAILS_IMAGE_FILE},
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
+            {"go": "images.tab-anchored", "timeout_ms": 10000},
             {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000}]
+
 
 
 NAILS_SCENARIOS = (
@@ -1937,8 +1942,8 @@ NAILS_SCENARIOS = (
             NAILS_SETUP_ASSUMPTION,
             "FR-003: the sub-tabs are supports.tab-shape and supports.tab-fixed-nails, in this order, and Shape holds the name box "
             "(supports.name-box)",
-            "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and OK "
-            "(supports.fixed-ok-button) and - (supports.fixed-remove-set-button) stay available",
+            "FR-008: a stored fixed nail set is read only: its nailing area combo (supports.fixed-area-combo) is disabled, and - "
+            "(supports.fixed-remove-set-button) stays available",
             "the fixed nail sets are in the dropdown supports.fixed-set-combo, which opens on the first set of the support",
             "the stage supports.stage is the one stage of the editor. On Shape it is named after the size of the support and draws "
             "no nailing area (supports.nailing-area) and no nails (supports.nails): JobStage collapses both while it has none. On "
@@ -1956,11 +1961,10 @@ NAILS_SCENARIOS = (
             {"go": "supports.tab-fixed-nails"},
             {"expect": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT, "timeout_ms": 10000},
             {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
-            {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_RECT},
+            {"expect": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
             {"expect": "supports.nailing-area", "timeout_ms": 10000},
             {"expect": "supports.nails", "timeout_ms": 10000},
             {"expect_disabled": "supports.fixed-area-combo"},
-            {"expect_enabled": "supports.fixed-ok-button"},
             {"expect_enabled": "supports.fixed-remove-set-button"},
             {"go": "supports.tab-shape"},
             {"expect_absent": "supports.nails", "timeout_ms": 2000},
@@ -1969,24 +1973,25 @@ NAILS_SCENARIOS = (
     ),
     (
         "images-plus-import",
-        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Anchored nails with no fill chosen. Leaving that editor "
-        "is refused while no choice is made, and Remove image on Source removes the new image and closes the editor.",
+        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Source, where Anchored nails shows No anchored "
+        "nails with no choice to make. The title closes the editor at once. Remove in the row menu removes the new image.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
             "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
-            "FR-010: the editor opens with images.anchored-fill-combo enabled and no fill chosen. Back (images.back-to-the-images-button) "
-            "is refused, so the editor stays open on Anchored nails",
-            "FR-010: Remove image on Source (images.remove-image-button) removes the new image and shows the list again, which has no "
-            "row %d" % NAILS_IMPORTED_IMAGE,
-            "expect_file same-bytes: the import and the removal save nothing",
+            "FR-010: the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows No anchored nails "
+            "(images.anchored-fill-combo) with no fill chosen: a new image closes with no anchored rules, so the title "
+            "(shell.page-title-button) closes the editor at once",
+            "Remove (images.remove-menu-item) of the row removes the new image, and the list has no row %d" % NAILS_IMPORTED_IMAGE,
+            "expect_file same-bytes: the import and the removal save nothing to the project file",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + import_image_steps() + [
-            {"invoke": "images.back-to-the-images-button"},
-            {"expect_enabled": "images.anchored-fill-combo"},
-            {"go": "images.tab-source"},
-            {"invoke": "images.remove-image-button"},
+            {"expect": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
+            {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
+            {"invoke": "images.remove-menu-item"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"expect_absent": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
@@ -2010,16 +2015,16 @@ NAILS_SCENARIOS = (
             {"set": "images.anchored-fill-combo", "value": "Edge"},
             {"expect": "images.anchored-max-number", "value": 500},
             {"set": "images.anchored-max-number", "value": ""},
-            {"invoke": "images.back-to-the-images-button"},
+            {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.anchored-max-number"},
             {"set": "images.anchored-max-number", "value": 300},
-            {"invoke": "images.back-to-the-images-button"},
+            {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
         ] + edit_image(NAILS_IMPORTED_IMAGE) + [
             {"go": "images.tab-anchored"},
             {"expect": "images.anchored-fill-combo", "value": "Edge"},
             {"expect": "images.anchored-max-number", "value": 300},
-            {"invoke": "images.back-to-the-images-button"},
+            {"invoke": "shell.page-title-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -2074,7 +2079,7 @@ NAILS_SCENARIOS = (
             {"expect": "string.support-combo", "value": NAILS_SUPPORT_A},
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
             {"expect_enabled": "string.image-combo"},
-            {"invoke": "string.back-to-the-strings-button"},
+            {"invoke": "shell.page-title-button"},
             {"set": "string.string-list", "value": "Shapes on circle"},
             {"expect": "string.name-box", "value": "Shapes on circle"},
             {"expect": "string.support-combo", "value": NAILS_SUPPORT_B},
@@ -2113,27 +2118,27 @@ NAILS_SCENARIOS = (
     ),    (
         "images-plus-choice-saved-later",
         "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
-        "without a save, and the import shows no notice. Its choice made, Back saves the image in memory with that choice, as OK "
-        "does, and the image is listed. The file on disk keeps its bytes, and the choice shows when the image is edited again.",
+        "without a save, and the import shows no notice. Its choice made is stored at once, and Back then lists the image. "
+        "The file on disk keeps its bytes, and the choice shows when the image is edited again.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "
             "the id %d" % NAILS_IMPORTED_IMAGE,
             "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
-            "FR-010: No anchored nails (images.anchored-fill-combo) is the choice that lets Back close the editor, and Back stores it",
+            "FR-010: the fill shows No anchored nails (images.anchored-fill-combo) by default, and the choice made is stored at once",
             "expect_file same-bytes: the import and Back change the project in memory only, the file keeps its bytes",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + [{"expect_absent": "shell.notice-bar"}] + import_image_steps() + [
             {"expect_absent": "shell.notice-bar"},
             {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
-            {"invoke": "images.back-to-the-images-button"},
+            {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.edit-menu-item"},
             {"go": "images.tab-anchored"},
             {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
-            {"invoke": "images.back-to-the-images-button"},
+            {"invoke": "shell.page-title-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -2469,7 +2474,7 @@ STRING_SCENARIOS = (
             {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
             {"expect": "supports.colour-hex-text", "value": "#ffffff", "timeout_ms": 10000},
-            {"invoke": "supports.back-to-the-supports-button"},
+            {"invoke": "shell.page-title-button"},
             {"go": "shell.nav-string"},
             {"invoke": "string.add-button", "timeout_ms": 10000},
             {"set": "string.name-box", "value": "Ring outline"},
@@ -2759,8 +2764,6 @@ STRING_SCENARIOS = (
             "the Quality and engine section is collapsed by default: invoke on its id opens it.",
             "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control "
             "string.resolution-combo: the absence is then not a page that did not load.",
-            "string.contrast-number is absent: the Compute path page had no contrast box, and the String tab has none, so the id is not in "
-            "tests/ui/automation-ids.md.",
             "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it.",
         ],
         [PATH_UNSAVED_FIXTURES[0]],
@@ -2772,9 +2775,6 @@ STRING_SCENARIOS = (
             {"invoke": "string.quality-and-engine-section"},
             {"expect_enabled": "string.resolution-combo", "timeout_ms": 10000},
             {"expect": "string.string-diameter-text", "value": "Cotton string: 0.3 mm", "timeout_ms": 10000},
-            {"expect_absent": "string.string-diameter-number"},
-            {"expect_absent": "string.contrast-number"},
-            {"expect_absent": "string.transparency-number"},
         ],
     ),
     (
@@ -2830,27 +2830,28 @@ def gen_string():
 COVERAGE_SCENARIOS = (
     (
         "support-fixed-nails-generate",
-        "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is generated on a support, and Generate is disabled on a support "
-        "that a String uses with an image that has anchored rules. Once generated, the set stays editable while no String uses it. "
-        "Nothing is saved.",
+        "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is computed on a support as its values change, and its nails are stored "
+        "by the first successful run. The nails are not computed on a support that a String uses with an image that has anchored rules, "
+        "and the reason is shown. Once computed, the set stays editable while no String uses it. Nothing is saved.",
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-007: Square 50 is used by the Strings Portrait rectangle and Portrait circle with the photograph Portrait, which has no "
-            "anchored rules, so Generate is enabled for a new set named Square fresh",
-            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so Generate is "
-            "disabled for a new set named Circle fresh (the reason is not read: its text is not in contracts/ui.md)",
-            "FR-008: a fixed nail set is read only only while a String uses it: the generated set keeps its name and stays editable "
+            "anchored rules, so its new set named Square fresh is computed and stored",
+            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so the nails of a "
+            "new set named Circle fresh are not computed: supports.fixed-reason-text gives the reason, and the set is not stored",
+            "FR-008: a fixed nail set is read only while a String uses it: the computed set keeps its name and stays editable "
             "(supports.fixed-area-combo is enabled), while Nailing area 1, which a String uses, is read only",
-            "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has "
-            "no set, so its Fixed nails opens with no set: the dropdown is empty, no field is shown (supports.fixed-set-name-box is "
-            "absent), and + starts a new set, which the dropdown names New fixed nail set",
-            "the fields are in two blocks that open one at a time, the first open: Dimension and position "
-            "(supports.fixed-area-block), which holds the fill under the shape, and Nails (supports.fixed-nails-block). A field "
+            "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has no "
+            "set, so its Fixed nails opens with no set: the dropdown is empty, no field is shown and + starts a new set, which the dropdown "
+            "names New fixed nail set until a run stores it",
+            "the fields are in three blocks that open one at a time, the first open: Layout (supports.fixed-layout-block), which "
+            "holds the shape, the fill, the placement and Combine with outline, Size and position (supports.fixed-size-block), which "
+            "holds the grid spacing, the shape sizes and options, X and Y, and Nails (supports.fixed-nails-block). A field "
             "of a closed block is not shown, so the steps open its block first, and opening a block closes the one that was open",
             "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
-            "Generate runs in the background. The name box already holds the typed name, so it does not wait for the run: the step "
-            "waits until the dropdown of the sets (supports.fixed-set-combo) shows the stored set Square fresh",
-            "expect_file same-bytes: Generate changes the project in memory only",
+            "A run starts with each change of a value, so the steps do not wait for a button: the step waits until the dropdown of the "
+            "sets (supports.fixed-set-combo) shows the stored set Square fresh",
+            "expect_file same-bytes: the runs change the project in memory only",
         ],
         [NAILS_PATH],
         open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
@@ -2859,46 +2860,44 @@ COVERAGE_SCENARIOS = (
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set"},
             {"expect": "supports.fixed-area-combo"},
             {"expect_absent": "supports.fixed-count-number", "timeout_ms": 1000},
-            {"set": "supports.fixed-set-name-box", "value": "Square fresh"},
+            {"set": "supports.fixed-set-combo", "value": "Square fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
             {"expect": "supports.fixed-area-combo", "value": "Circle"},
-            {"set": "supports.fixed-area-diameter-number", "value": 150},
             {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"invoke": "supports.fixed-size-block"},
+            {"set": "supports.fixed-area-diameter-number", "value": 150},
             {"invoke": "supports.fixed-nails-block"},
             {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
             {"set": "supports.fixed-count-number", "value": 12},
-            {"invoke": "supports.fixed-generate-button", "timeout_ms": 60000},
             {"expect": "supports.fixed-set-combo", "value": "Square fresh", "timeout_ms": 60000},
-            {"expect": "supports.fixed-set-name-box", "value": "Square fresh", "timeout_ms": 60000},
             {"expect_enabled": "supports.fixed-area-combo"},
             {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
             {"expect_disabled": "supports.fixed-area-combo", "timeout_ms": 10000},
             {"expect_live": "supports.fixed-report-text", "setting": "polite"},
-            {"invoke": "supports.back-to-the-supports-button"},
+            {"invoke": "shell.page-title-button"},
         ] + edit_support(2) + [
             {"go": "supports.tab-fixed-nails"},
             {"expect_enabled": "supports.fixed-add-set-button", "timeout_ms": 10000},
-            {"expect_absent": "supports.fixed-set-name-box", "timeout_ms": 1000},
             {"invoke": "supports.fixed-add-set-button"},
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
-            {"set": "supports.fixed-set-name-box", "value": "Circle fresh"},
+            {"set": "supports.fixed-set-combo", "value": "Circle fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
-            {"expect_disabled": "supports.fixed-generate-button"},
-            {"expect_live": "supports.fixed-refusal-text", "setting": "assertive"},
+            {"expect": "supports.fixed-reason-text", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
     (
         "support-fixed-nails-rename-delete",
-        "FR-008 and FR-043 of spec 014: a fixed nail set is renamed from its name box and OK, which stores the name and returns to "
-        "the supports. The - button beside the dropdown "
+        "FR-008 and FR-043 of spec 014: a fixed nail set is renamed by typing its name in the dropdown of the sets, which stores the name "
+        "when the box loses focus or Enter is pressed, and the page title returns to the supports. The - button beside the dropdown "
         "of the sets deletes the chosen set through the dependents dialog: Cancel keeps the set, and Remove all removes it with the "
         "String that uses it. Nothing is saved.",
         [
             NAILS_SETUP_ASSUMPTION,
-            "FR-008: OK (supports.fixed-ok-button) stores the name typed in supports.fixed-set-name-box and returns to the supports "
-            "list. Nailing area 1 is used by a String, so only its name changes. The editor opened again shows the set under its new "
-            "name",
+            "FR-008: the name typed in the dropdown supports.fixed-set-combo is stored when the box loses focus or Enter is pressed, and "
+            "the page title (shell.page-title-button) returns to the supports list. Nailing area 1 is used by a String, so only its name "
+            "changes. The editor opened again shows the set under its new name",
             "FR-044: Nailing area 2 is used by the String Portrait circle, so - (supports.fixed-remove-set-button) lists it in "
             "dependents.results-list, and Cancel (dependents.cancel-button) keeps the set",
             "Remove all (dependents.confirm-button) removes the set and the String in memory only",
@@ -2908,18 +2907,18 @@ COVERAGE_SCENARIOS = (
         open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
             {"go": "supports.tab-fixed-nails"},
             {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
-            {"set": "supports.fixed-set-name-box", "value": "Rectangle nails"},
-            {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
+            {"set": "supports.fixed-set-combo", "value": "Rectangle nails"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"expect": "supports.support-list", "timeout_ms": 10000},
         ] + edit_support(1) + [
             {"go": "supports.tab-fixed-nails"},
             {"set": "supports.fixed-set-combo", "value": "Rectangle nails", "timeout_ms": 10000},
-            {"expect": "supports.fixed-set-name-box", "value": "Rectangle nails", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "Rectangle nails", "timeout_ms": 10000},
             {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
             {"invoke": "supports.fixed-remove-set-button", "timeout_ms": 10000},
             {"expect": "dependents.results-list", "contains": "\"Portrait circle\"", "timeout_ms": 10000},
             {"invoke": "dependents.cancel-button"},
-            {"expect": "supports.fixed-set-name-box", "value": NAILS_NAILING_AREA_CIRCLE, "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE, "timeout_ms": 10000},
             {"invoke": "supports.fixed-remove-set-button", "timeout_ms": 10000},
             {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
@@ -3052,8 +3051,8 @@ FIRST_RUN_SCENARIOS = (
             "supports.add-support-button opens the shape picker, and the Rectangle tile of the picker (supports.shape-rectangle) "
             "opens the editor of a new support on a Rectangle of 200 mm by 200 mm. The Exclusion zones section is disabled "
             "(not implemented): its header reads Exclusion zones (not implemented) and it cannot be expanded or edited",
-            "Back to the supports in the editor of a new support returns to the picker, and the back button of the picker "
-            "(supports.shape-picker-back-button) returns to the list, where supports.add-support-button is enabled again",
+            "The page title (shell.page-title-button) of the editor of a new support returns to the list, where supports.add-support-button "
+            "is enabled again, and the picker has no back button of its own",
         ],
         [],
         [
@@ -3065,9 +3064,7 @@ FIRST_RUN_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"invoke": "supports.back-to-the-supports-button"},
-            {"expect": "supports.shape-picker", "timeout_ms": 10000},
-            {"invoke": "supports.shape-picker-back-button"},
+            {"invoke": "shell.page-title-button"},
             {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
         ],
     ),
@@ -3117,20 +3114,20 @@ FIRST_RUN_SCENARIOS = (
     ),
     (
         "support-add-saves",
-        "Adding a 2D support with Next (supports.next-button), then OK on Fixed nails (supports.fixed-ok-button), keeps the "
-        "application running. The first support of "
-        "the project opens the Images tab on its list, with no file picker, and the Supports page is still there when it is shown "
-        "again. The first row of the list must not end the application: its thumbnail Clip is a RectangleGeometry of its own, "
-        "never shared. The project is not saved.",
+        "Adding a 2D support from its picker tile, then Fixed nails (supports.tab-fixed-nails) and the page title (shell.page-title-button) "
+        "returns to the list, keeps the application running. The first support of the project opens no other page: the Images tab is "
+        "opened from its nav item, and the Supports page is still there when it is shown again. The first row of the list must not end "
+        "the application: its thumbnail Clip is a RectangleGeometry of its own, never shared. The project is not saved.",
         [
             "no fixture: the project is created by New project on the Home page, as new-project-opens-supports-page.json does: the "
             "Supports page is shown on its list, with supports.add-support-button enabled",
             "the Add support button (supports.add-support-button) opens the shape picker, and the Clover tile (supports.shape-clover) "
-            "opens the editor of a new support of 200 mm, Next adds it (SupportsPage.SaveAsync, Session.EditAsync) and opens Fixed "
-            "nails, and OK on Fixed nails closes the editor",
-            "the support is the first of the project, so OK on Fixed nails opens the Images tab on its list (FirstRunFlow). No file picker opens: "
-            "a picker that opens with no pick step armed fails the scenario (PickerHook), so the scenario has no pick step",
-            "after the Images tab, the Supports tab is shown again (shell.nav-supports): the application stayed alive, and the page holds its Add support button, enabled",
+            "adds a new support of 200 mm at once (SupportsPage.AddSupportAsync, Session.EditAsync) and opens its editor. The Fixed nails "
+            "sub-tab (supports.tab-fixed-nails) opens Fixed nails, and the page title (shell.page-title-button) returns to the list",
+            "the first support of the project opens no other page (the first-run flow no longer navigates after an add), and no file "
+            "picker opens: a picker that opens with no pick step armed fails the scenario (PickerHook), so the scenario has no pick step",
+            "the Images tab (shell.nav-images) shows its list, empty, and the Supports tab is shown again (shell.nav-supports): the "
+            "application stayed alive, and the page holds its Add support button, enabled",
         ],
         [],
         [
@@ -3139,27 +3136,28 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "supports.add-support-button", "timeout_ms": 10000},
             {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
             {"invoke": "supports.shape-clover", "timeout_ms": 10000},
-            {"expect": "supports.next-button", "timeout_ms": 10000},
-            {"invoke": "supports.next-button", "timeout_ms": 10000},
-            {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
+            {"expect": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"wait": 3000},
-            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"go": "shell.nav-images", "timeout_ms": 10000},
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
-            {"go": "shell.nav-supports"},
+            {"go": "shell.nav-supports", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
             {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
         ],
     ),
     (
-        "support-next-back-first-run",
-        "Next on the Shape sub-tab saves a new support and opens Fixed nails. Back from there closes the editor as OK does: "
-        "the first support of the project opens the Images tab on its list. The project is not saved.",
+        "support-fixed-nails-title-first-run",
+        "The Rectangle tile adds a new support at once. The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails, and the "
+        "page title (shell.page-title-button) returns to the list of supports, with no other page opened. The project is not saved.",
         [
             "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
-            "Next (supports.next-button) adds the Rectangle of 200 mm (SupportsPage.SaveAsync) and opens Fixed nails, whose OK "
-            "button (supports.fixed-ok-button) is shown",
-            "Back (supports.back-to-the-supports-button) closes the editor of the saved support, and the support is the first of "
-            "the project, so the Images tab opens on its list (FirstRunFlow, SupportsPage.CloseEditorToList)",
+            "The Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm and opens its editor. The Fixed nails sub-tab "
+            "(supports.tab-fixed-nails) opens Fixed nails, whose + button (supports.fixed-add-set-button) is shown, with no set",
+            "The page title (shell.page-title-button) returns to the supports list (shell.page-title reads Supports): the first support "
+            "of the project opens no other page, as no first-run flow navigates after an add",
         ],
         [],
         [
@@ -3168,29 +3166,28 @@ FIRST_RUN_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"invoke": "supports.next-button", "timeout_ms": 10000},
-            {"expect": "supports.fixed-ok-button", "timeout_ms": 10000},
-            {"invoke": "supports.back-to-the-supports-button"},
-            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
-            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
+            {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"expect": "supports.fixed-add-set-button", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
         ],
     ),
     (
         "first-run-flow",
-        "The first-run flow of a new project, step by step. New project opens the Supports page on its list. Next, then OK on "
-        "Fixed nails, on the first support opens the Images tab on its list. The + of the Images tab imports the image, its editor opens on Anchored nails, "
-        "No anchored nails is chosen and Back closes it, and the first image opens the "
-        "Spools tab on its list. The + of the Spools tab starts the spool, and OK on the first spool opens the String tab on its "
-        "list, with no String started. The flow starts no add action itself, and nothing is saved.",
+        "The first-run flow of a new project, step by step. New project opens the Supports page on its list. The Rectangle tile adds "
+        "the first support, and the page title (shell.page-title-button) returns to the list. The + of the Images tab imports the image: "
+        "its editor opens on Source, Anchored nails shows No anchored nails, and the page title closes the editor. The + of the Spools "
+        "tab starts a spool, and the String tab opens on its list, with no String started. Adding an element never opens the next tab: "
+        "each tab is opened from its nav item. The flow starts no add action itself, and nothing is saved.",
         [
             "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
             "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker that the + of the Images tab opens (pick)",
-            "the Rectangle of 200 mm is saved with no zone by supports.next-button, and OK on Fixed nails (supports.fixed-ok-button) "
-            "closes its editor with no fixed nail set. The spool is saved with its default name Spool (spools.save-spool-button)",
-            "the Spools tab is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty",
-            "the String tab opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and "
-            "no editor is opened, so string.support-combo is absent",
+            "the Rectangle of 200 mm is added with no zone by its tile (supports.shape-rectangle), the Fixed nails sub-tab (supports.tab-fixed-nails) opens, and the page title (shell.page-title-button) returns to the supports list with no fixed nail set",
+            "the Images tab (shell.nav-images) is shown on its list, empty. After the import the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows No anchored nails with no choice made",
+            "the Spools tab (shell.nav-spools) is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty. The spool is saved with its default name Spool (spools.save-spool-button)",
+            "the String tab (shell.nav-string) opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and no editor is opened, so string.support-combo is absent",
         ],
         ["images/exif-orientation-6.jpg"],
         [
@@ -3201,21 +3198,25 @@ FIRST_RUN_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"invoke": "supports.next-button", "timeout_ms": 10000},
-            {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
-            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"go": "shell.nav-images", "timeout_ms": 10000},
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
             {"pick": "images/exif-orientation-6.jpg"},
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
-            {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
-            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
-            {"invoke": "images.back-to-the-images-button"},
-            {"expect": "shell.page-title", "value": "Spools", "timeout_ms": 10000},
+            {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
+            {"go": "images.tab-anchored", "timeout_ms": 10000},
+            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
+            {"go": "shell.nav-spools", "timeout_ms": 10000},
             {"expect_absent": "spools.name-box", "timeout_ms": 1000},
             {"expect_list": "spools.spool-list", "rows": [], "timeout_ms": 10000},
             {"invoke": "spools.add-spool-button", "timeout_ms": 10000},
             {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
             {"invoke": "spools.save-spool-button", "timeout_ms": 10000},
+            {"go": "shell.nav-string", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "String", "timeout_ms": 10000},
             {"expect_list": "string.string-list", "rows": [], "timeout_ms": 10000},
             {"expect_enabled": "string.add-button", "timeout_ms": 10000},
@@ -3229,7 +3230,7 @@ FIRST_RUN_SCENARIOS = (
         [
             "fixture refgen/basic.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen writes it, not committed): the title "
             "Living room, the support Square 50 and three spools, so OK on a new support or a new spool is not the first of its kind",
-            "the Clover tile of the picker (supports.shape-clover) saves a second support with Next and OK on Fixed nails, and the "
+            "the Clover tile of the picker (supports.shape-clover) adds a second support at once, then OK on Fixed nails, and the "
             "Supports page stays shown with its Add support button enabled",
             "the spool saved with OK (spools.save-spool-button, name Spool) keeps the Spools page shown, with its Add spool button (spools.add-spool-button) enabled",
         ],
@@ -3242,9 +3243,9 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "supports.add-support-button", "timeout_ms": 10000},
             {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
             {"invoke": "supports.shape-clover", "timeout_ms": 10000},
-            {"expect": "supports.next-button", "timeout_ms": 10000},
-            {"invoke": "supports.next-button", "timeout_ms": 10000},
-            {"invoke": "supports.fixed-ok-button", "timeout_ms": 10000},
+            {"expect": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
             {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
             {"go": "shell.nav-spools"},
@@ -3264,6 +3265,2183 @@ def gen_first_run():
             for name, description, assumptions, files, steps in FIRST_RUN_SCENARIOS}
 
 
+# ---- the Supports, Images and Spools pages, the features they share with the other pages, and the accessibility
+# names of the window: each entry holds the steps and expectations of its scenario file ----
+PAGE_SCENARIOS = (
+    (
+        "3d-preserved",
+        "A project with a 3D frame, its mesh, a 3D layout and results of that frame (the field matrix "
+        "project, matrix/matrix.loomora: frames 11 to 20 are 3D, frame 11 has its mesh, mesh source and the "
+        "3D layout 7, results 8, 9 and 10 are computed on them) opens unchanged (the 3D layout is kept in the "
+        "file, and no page shows it: the product has no Nail layouts page, spec 011). The frames are listed "
+        "read-only as '3D, planned', the 3D support choice is not offered, the "
+        "3D results are not offered to the workshop or the path export page (the nail positioning page has no "
+        "result list: it exports a layout of a 2D support), their check boxes of the Project page are "
+        "disabled as '3D, planned', and Save, Save as full and Save as light carry the 3D frames, the layout "
+        "and the results unchanged (compared with the independent checker). 54 steps.",
+        [
+            "the fixture is matrix/matrix.loomora (python tools/gen_ui_scenarios.py --fixtures writes it with "
+            "tools/gen_field_matrix.py --build). Its 3D case is the matrix rows 3d-typical to 3d-text-longest "
+            "(frames 11 to 20), the layout 3d (7, kept in the file, shown by no page: the product has no Nail "
+            "layouts page, spec 011) and the results view-typical, view-min and view-max (8, 9, 10)",
+            "the rows follow the display order of the manifest of the matrix (python tools/gen_ui_scenarios.py "
+            "--check reads core/tests/format/field_matrix.json and compares them again). A row holds only the "
+            "cells the data model fixes: the name, the label '3D, planned' of a 3D frame, and the steps and "
+            "spools of a Workshop row (read from result.json of the fixture, in the form ResultRow.Facts shows)",
+            "the Export options moved to the Transfer page, which is not available yet: the Project page has no "
+            "export option, and the Transfer item is disabled (expect_disabled, reason as in "
+            "disabled-features.json)",
+            "listed read-only: a 3D frame is a row with the second cell '3D, planned' (the same words as the 3D "
+            "radio button). A 3D result is listed by the check boxes of the Export options on the Transfer page "
+            "(transfer.result8-check, 9 and 10: waiting for the Transfer implementation), disabled, named, with "
+            "'3D, planned' in the help text. There is no other list of every result in the application",
+            "not offered: workshop.available-list and path-export.path-combo list the nine results of 2D frames "
+            "in display order, then the eleven anchored results (their frame is the 2D heart outline, spec 014 "
+            "FR-033), and none of the three 3D results (a closed combo box realizes only the container of its "
+            "selected item, so expect_list cannot read it: each 2D result name is chosen with set and read back "
+            "with expect. The absence of a 3D result from the combo is not checked, no step can prove an absent "
+            "item, and the Workshop list above shows the nine 2D results and the eleven anchored results. The "
+            "result with an empty name is not chosen, its label is not stated by the scenario)",
+            "the 3D support choice is not offered: 3D supports are planned (\u00a72.3). "
+            "The + button opens the shape picker (supports.shape-picker), which has no kind choice and whose page "
+            "title returns to the list. No action on a 3D row can be tried, since a 3D row opens no editor",
+            "The export of the Project page (the Save as button saves the project itself "
+            "and ignores the profile) moved to the Transfer page (transfer.export-button, "
+            "transfer.export-report-text). The 3D checks of the exports wait for the Transfer implementation",
+            "Save in place: the title is edited, the project is saved and reopened after a restart. The 3D "
+            "entries of the saved file equal the matrix, which is what the file carried before",
+            "same-bytes: opening the project leaves its bytes and modification time unchanged (FR-004)",
+        ],
+        [
+            "matrix/matrix.loomora",
+        ],
+        [
+            {"pick": "matrix/matrix.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {
+                "expect": "project.warnings-list",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "timeout_ms": 10000,
+            },
+            {"invoke": "project.close-report-button"},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"expect_file": "matrix/matrix.loomora", "check": "same-bytes"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [
+                    ["Frame typical"],
+                    [""],
+                    [
+                        "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+                    ],
+                    ["Frame absent"],
+                    ["Cafe\u0301 re\u0301sume\u0301 A\u030a"],
+                    ["Loom \U0001f9f5 \U0001f9f6 weave \U0001f9f5"],
+                    ["  padded  text  "],
+                    [
+                        "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+                    ],
+                    ["Frame outline-heart"],
+                    ["Frame outline-star"],
+                    ["Frame outline-svg"],
+                    ["Frame outline-polygon"],
+                    ["Frame 3d-typical", "3D, planned"],
+                    ["", "3D, planned"],
+                    [
+                        "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+                        "3D, planned",
+                    ],
+                    ["Frame 3d-extrusion", "3D, planned"],
+                    ["Frame 3d-revolution", "3D, planned"],
+                    ["Frame 3d-csg", "3D, planned"],
+                    ["Cafe\u0301 re\u0301sume\u0301 A\u030a", "3D, planned"],
+                    ["Loom \U0001f9f5 \U0001f9f6 weave \U0001f9f5", "3D, planned"],
+                    ["  padded  text  ", "3D, planned"],
+                    [
+                        "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+                        "3D, planned",
+                    ],
+                ],
+            },
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_disabled": "shell.nav-transfer",
+                "reason": "Transfer to a phone or a machine is not available in this version.",
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Result typical", "12 steps, 2 spools"],
+                    ["", "0 steps, 1 spool"],
+                    [
+                        "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+                        "200 steps, 3 spools",
+                    ],
+                    ["Result absent", "3 steps, 1 spool"],
+                    ["Cafe\u0301 re\u0301sume\u0301 A\u030a", "3 steps, 1 spool"],
+                    ["Loom \U0001f9f5 \U0001f9f6 weave \U0001f9f5", "3 steps, 1 spool"],
+                    ["  padded  text  ", "3 steps, 1 spool"],
+                    [
+                        "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+                        "3 steps, 1 spool",
+                    ],
+                    ["Result levels", "12 steps, 2 spools"],
+                    ["Result anchored-typical", "3 steps, 1 spool"],
+                    ["Result anchored-min", "3 steps, 1 spool"],
+                    ["Result anchored-density-min", "3 steps, 1 spool"],
+                    ["Result anchored-density-max", "3 steps, 1 spool"],
+                    ["Result anchored-edge-min", "3 steps, 1 spool"],
+                    ["Result anchored-edge-optional", "3 steps, 1 spool"],
+                    ["Result anchored-edge-typical", "3 steps, 1 spool"],
+                    ["Result anchored-max", "3 steps, 1 spool"],
+                    ["Result anchored-mesh-typical", "3 steps, 1 spool"],
+                    ["Result anchored-mesh-max", "3 steps, 1 spool"],
+                    ["Result anchored-motif", "3 steps, 1 spool"],
+                ],
+            },
+            {"go": "shell.nav-path-export"},
+            {"set": "path-export.path-combo", "value": "Result typical"},
+            {"expect": "path-export.path-combo", "value": "Result typical"},
+            {
+                "set": "path-export.path-combo",
+                "value": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            },
+            {
+                "expect": "path-export.path-combo",
+                "value": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            },
+            {"set": "path-export.path-combo", "value": "Result absent"},
+            {"expect": "path-export.path-combo", "value": "Result absent"},
+            {"set": "path-export.path-combo", "value": "Cafe\u0301 re\u0301sume\u0301 A\u030a"},
+            {"expect": "path-export.path-combo", "value": "Cafe\u0301 re\u0301sume\u0301 A\u030a"},
+            {"set": "path-export.path-combo", "value": "Loom \U0001f9f5 \U0001f9f6 weave \U0001f9f5"},
+            {"expect": "path-export.path-combo", "value": "Loom \U0001f9f5 \U0001f9f6 weave \U0001f9f5"},
+            {"set": "path-export.path-combo", "value": "  padded  text  "},
+            {"expect": "path-export.path-combo", "value": "  padded  text  "},
+            {
+                "set": "path-export.path-combo",
+                "value": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            },
+            {
+                "expect": "path-export.path-combo",
+                "value": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            },
+            {"set": "path-export.path-combo", "value": "Result levels"},
+            {"expect": "path-export.path-combo", "value": "Result levels"},
+            {"pick": "matrix/matrix.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {
+                "expect": "project.warnings-list",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "timeout_ms": 10000,
+            },
+            {"invoke": "project.close-report-button"},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {
+                "expect_disabled": "shell.nav-transfer",
+                "reason": "Transfer to a phone or a machine is not available in this version.",
+            },
+            {"pick": "matrix/matrix.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {
+                "expect": "project.warnings-list",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "timeout_ms": 10000,
+            },
+            {"invoke": "project.close-report-button"},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"set": "project.title-box", "value": "Living room edited"},
+            {"expect_enabled": "project.save-button", "help": "Writes the changes", "timeout_ms": 10000},
+            {"invoke": "project.save-button", "timeout_ms": 10000},
+            {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 10000},
+            {"restart": True},
+            {"pick": "matrix/matrix.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room edited", "timeout_ms": 10000},
+            {
+                "expect": "project.warnings-list",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "timeout_ms": 10000,
+            },
+            {"invoke": "project.close-report-button"},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"expect_file": "matrix/matrix.loomora", "check": "validate"},
+            {"expect_file": "matrix/matrix.loomora", "check": "matrix:frames", "case": "matrix"},
+            {"expect_file": "matrix/matrix.loomora", "check": "matrix:layouts", "case": "matrix"},
+            {"expect_file": "matrix/matrix.loomora", "check": "matrix:nails", "case": "matrix"},
+            {"expect_file": "matrix/matrix.loomora", "check": "matrix:results", "case": "matrix"},
+        ],
+    ),
+    (
+        "dependents",
+        "A change or a removal that would also remove results asks first. On the reference project multi (3 "
+        "frames, 5 layouts, 4 images, 6 spools, 5 results) the frame Square 50 is changed and Wide 60 "
+        "removed, the image Portrait is removed, the spool Spool 1 is changed and Spool 6 removed: the dialog "
+        "lists the dependent results, Cancel changes nothing, the same action then confirmed removes them "
+        "(and the layouts of a removed frame), and the project saved afterwards is valid. A rename of a frame "
+        "or a spool, and a change of the available length of a spool, remove nothing and show no dialog. The "
+        "fixed nail sets of a removed support are listed with it. The Strings that use a removed item are "
+        "checked in support-delete-confirmation and support-fixed-nails-rename-delete.",
+        [
+            "the fixture is refgen/multi.loomora (python tools/gen_ui_scenarios.py --fixtures --refgen "
+            "<loomora_refgen>). Its relations (core/tests/multi_project.hpp, build_multi): Heart is on Square 50, "
+            "layout Heart 190, image Portrait, spools 1 and 2. Circle on Square 50, Circle 200, Landscape, spools "
+            "2, 3, 4. Ring on Wide 60, Ring 100, Portrait, spools 1 and 4. Cube on the 3D frame Cube 100, layout "
+            "Top ring, images Color and Square, spools 5 and 6. Circle again on Square 50, Circle 200, Color, "
+            "spools 1, 3, 5, 6. The layout Ring 50 is used by no result",
+            "which changes remove results follows the table 'Which changes count' of "
+            "docs/implementation/specs/002-loomora-file-format/data-model.md: a frame geometry change removes the "
+            "results of the layouts of the frame and keeps the layouts, a frame removal removes its layouts and "
+            "their results, a layout change or removal removes the results that use it, an image removal removes "
+            "the results that use it, a spool diameter change or removal removes the results that select it. A "
+            "name and an available_length_mm remove nothing",
+            "the dialog is the one of Session/DependentsDialog.cs: dependents.results-list holds one text per "
+            "dependent item with its name between quotes (a layout and a result alike, as a frame removal lists "
+            "its layouts), dependents.confirm-button is 'Remove the results' and dependents.cancel-button is "
+            "'Cancel'. None of the three is in automation-ids.md, and the dialog is read with expect contains on "
+            "the group dependents.results-list, which the runner must read as the joined texts of its children. A "
+            "name is looked for between quotes so that Heart is not found in Heart 190",
+            "the action that raises the dialog is invoked, the dialog is read, then answered with an invoke of "
+            "its button, answer is not used because it would close the dialog before it is read",
+            "Cancel closes the dialog and leaves the editor of the item open with the typed value (the change was "
+            "not made): the scenario goes back to the list with the Back button of the editor before it reads the "
+            "lists again. Cancel changes nothing: after it the lists of the Supports, Images and Spools pages and "
+            "the Workshop available list are read again and equal those of the opened project. The same action is "
+            "then repeated and confirmed, so a Cancel also leaves the editor usable",
+            "workshop.available-list shows the results of 2D frames in display order (the Cube result, on a 3D "
+            "frame, is never listed), so the removal of Cube is read through the dialog only",
+            "a change is typed into the editor of the selected item and applied by the Fixed nails sub-tab of a "
+            "support (supports.tab-fixed-nails, which stores it and opens Fixed nails. A Cancel leaves the change "
+            "pending, so the page title asks again and a second Cancel closes the editor, and the step after a "
+            "confirm goes through shell.nav-supports to show the list) and by the Save button of a spool "
+            "(save-spool), which shows the list again. A removal uses the remove button (remove-support) or, for "
+            "an image, a layout and a spool, the Delete or Remove item of the menu of its row. A selected row of "
+            "the Supports list opens its editor, and a spool in the same way with spools.spool<N>-actions-button "
+            "(N the identifier of the spool: Spool 1 to Spool 6 are 1 to 6) and spools.edit-menu-item or "
+            "spools.delete-menu-item",
+            "the product has no Nail layouts page (spec 011, FR-001): no step opens a layout or changes a nailing "
+            "area",
+            "after a confirmation, and after a change without a dialog, the project is saved with Save as to "
+            "dependents-<case>.loomora and checked with the backend (check validate). Save as also clears the "
+            "unsaved state, so the next Open shows no prompt. Save as runs on a worker, so the step before the "
+            "file check waits for project.saved-notice to name the file",
+            "a list row is read as the cells it shows: the name, then its detail when it has one (Images: the "
+            "size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'). "
+            "The Images page shows a name and a size, as large-project.json expects too",
+            "an image is removed only: the Images page edits nothing (requirements 4.1), so no step changes a "
+            "stored image",
+            "the Remove item of the row menu (supports.remove-menu-item) opens the dependents dialog directly: "
+            "the separate 'Remove support?' dialog is deleted (contracts/ui.md, section 5, research R9), so no "
+            "answer step is used before it. The editor of a support has no Remove button "
+            "(the removal is only in the list)",
+        ],
+        [
+            "refgen/multi.loomora",
+        ],
+        [
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"set": "shape.width-number", "value": 450},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect": "dependents.results-list", "contains": "\"Heart\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle again\""},
+            {"invoke": "dependents.cancel-button"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "dependents.cancel-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"set": "shape.width-number", "value": 450},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect": "dependents.results-list", "contains": "\"Heart\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle again\""},
+            {"invoke": "dependents.confirm-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {"expect_list": "workshop.available-list", "rows": [["Ring", "300 steps, 2 spools"]]},
+            {"pick": "dependents-frame-change.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"expect_file": "dependents-frame-change.loomora", "check": "validate"},
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"set": "supports.name-box", "value": "Wide 60 renamed"},
+            {"go": "supports.tab-fixed-nails"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60 renamed"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"pick": "dependents-frame-rename.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"expect_file": "dependents-frame-rename.loomora", "check": "validate"},
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Ring 100\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring 50\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring\""},
+            {"invoke": "dependents.cancel-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Ring 100\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring 50\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring\""},
+            {"invoke": "dependents.confirm-button"},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Cube 100", "3D, planned"]]},
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"pick": "dependents-frame-remove.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"expect_file": "dependents-frame-remove.loomora", "check": "validate"},
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-images"},
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.remove-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Heart\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring\""},
+            {"invoke": "dependents.cancel-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"go": "shell.nav-images"},
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.remove-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Heart\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring\""},
+            {"invoke": "dependents.confirm-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["Landscape", "8 \u00d7 8 px"], ["Color", "8 \u00d7 8 px"], ["Square", "8 \u00d7 8 px"]],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [["Circle", "600 steps, 3 spools"], ["Circle again", "500 steps, 4 spools"]],
+            },
+            {"pick": "dependents-image-remove.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"expect_file": "dependents-image-remove.loomora", "check": "validate"},
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-spools"},
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.edit-menu-item"},
+            {"set": "spools.diameter-number", "value": 0.4},
+            {"invoke": "spools.save-spool-button"},
+            {"expect": "dependents.results-list", "contains": "\"Heart\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle again\""},
+            {"invoke": "dependents.cancel-button"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "dependents.cancel-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.edit-menu-item"},
+            {"set": "spools.diameter-number", "value": 0.4},
+            {"invoke": "spools.save-spool-button"},
+            {"expect": "dependents.results-list", "contains": "\"Heart\""},
+            {"expect": "dependents.results-list", "contains": "\"Ring\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle again\""},
+            {"invoke": "dependents.confirm-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.4 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {"expect_list": "workshop.available-list", "rows": [["Circle", "600 steps, 3 spools"]]},
+            {"pick": "dependents-spool-change.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"expect_file": "dependents-spool-change.loomora", "check": "validate"},
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-spools"},
+            {"invoke": "spools.spool2-actions-button"},
+            {"invoke": "spools.edit-menu-item"},
+            {"set": "spools.name-box", "value": "Spool 2 renamed"},
+            {"set": "spools.length-number", "value": 250},
+            {"invoke": "spools.save-spool-button"},
+            {"expect_absent": "spools.name-box", "timeout_ms": 30000},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2 renamed", "#ff0000, 0.3 mm, 250 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"pick": "dependents-spool-rename-length.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"expect_file": "dependents-spool-rename-length.loomora", "check": "validate"},
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-spools"},
+            {"invoke": "spools.spool6-actions-button"},
+            {"invoke": "spools.delete-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Cube\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle again\""},
+            {"invoke": "dependents.cancel-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                    ["Spool 6", "#808080, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                    ["Circle again", "500 steps, 4 spools"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {"invoke": "spools.spool6-actions-button"},
+            {"invoke": "spools.delete-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Cube\""},
+            {"expect": "dependents.results-list", "contains": "\"Circle again\""},
+            {"invoke": "dependents.confirm-button"},
+            {"go": "shell.nav-supports"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]],
+            },
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [
+                    ["Portrait", "64 \u00d7 64 px"],
+                    ["Landscape", "8 \u00d7 8 px"],
+                    ["Color", "8 \u00d7 8 px"],
+                    ["Square", "8 \u00d7 8 px"],
+                ],
+            },
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool 4", "#00aa00, 0.3 mm, 200 m"],
+                    ["Spool 5", "#ffaa00, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-workshop"},
+            {
+                "expect_list": "workshop.available-list",
+                "rows": [
+                    ["Heart", "400 steps, 2 spools"],
+                    ["Circle", "600 steps, 3 spools"],
+                    ["Ring", "300 steps, 2 spools"],
+                ],
+            },
+            {"pick": "dependents-spool-remove.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"expect_file": "dependents-spool-remove.loomora", "check": "validate"},
+        ],
+    ),
+    (
+        "disabled-features",
+        "The features of Session/Unavailable.cs (research D13, FR-031 to FR-033, SC-007) are shown disabled "
+        "with their reason and cannot be invoked: the Network section (its navigation item), Nail positioning "
+        "(the whole Augmented reality group), Transfer (navigation item), the 3D row, the CSV file choice of "
+        "the CSV coordinates shape, Workshop (Voice mode), Settings (Voice and Language). The String tab is "
+        "not in that table: Stop is disabled while no run is in progress, and Save computation until a "
+        "computation is done (spec 014, FR-025). The Parameters stay editable and are saved in the project. "
+        "Settings lists every feature with its reason.",
+        [
+            "the reason texts and the feature locations are those of "
+            "ui/modern/windows-winui3/Session/Unavailable.cs, copied exactly. expect_disabled checks that the "
+            "reason is in the help text, that the control is disabled and named, and that an invoke is refused "
+            "(contract)",
+            "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): "
+            "refgen/basic.loomora (title Living room, one frame Square 50, one fixed nail set Circle 200 on it, "
+            "one image Portrait, the String Test, three spools, one result), refgen/multi.loomora (title Several "
+            "items, frames Square 50, Wide 60 and the 3D frame Cube 100) for the 3D row, path-reference.loomora "
+            "(the String Test, one spool) for the last step, images/exif-orientation-6.jpg, which the Images step "
+            "imports with + (the backend detects it as solid shapes, so the step sets its type to Photograph "
+            "before Density, which solid shapes refuse)",
+            "a radio is read back with expect and value true when it is selected (set takes value true, the "
+            "convention of the other scenarios)",
+            "a list is chosen with set on its id and the row name (the convention of export-profiles and "
+            "roundtrip-matrix): the 3D row is named Cube 100, 3D, planned "
+            "(ui/modern/windows-winui3/Prototype/Pages/SupportZones.cs, RowName)",
+            "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on "
+            "their section id, the convention of the Export options section, now on the Transfer page "
+            "(transfer.export-options-section): settings.workshop-section, workshop.mode-and-pace-section, "
+            "compute.weaving-and-limits-section, compute.quality-and-engine-section. The Workshop expander is "
+            "inside the player, which is shown only once a result is started (workshop.result1-start-button, the "
+            "one result of the basic fixture), so that step comes first. Each is invoked once per page visit, a "
+            "restart or a new page visit collapses them again",
+            "settings.unavailable-features-list (a List, the twelve rows of Settings > Features not available "
+            "here, two cells per row: the location, then the reason, in the table order of Unavailable.cs). Used "
+            "by the expect_list of the Settings part. The list is always shown on the Settings page (no "
+            "expander), so no step opens a section for it",
+            "Network: the Network section is disabled as a whole (shell.nav-network, Unavailable.cs id network, "
+            "requirements section 2.3, changelog 2026-12-13): its page cannot be opened, so its remote controls "
+            "(network.a-remote-server-radio, network.server-address-box, network.connect-button, "
+            "network.disconnect-button, network.remote-tls-toggle) are not checked here",
+            "Positioning: the Augmented reality group (positioning.augmented-reality-button and the panel with "
+            "ar-back-button, the three millimetre boxes, Export marker sheet and Start placement session) is in a "
+            "panel that is Visibility Collapsed in the current XAML (PositioningPage.xaml, ArPanel). The runner "
+            "finds no collapsed control. T088 must show the group disabled, not collapsed, for these steps to "
+            "pass. The planned notice positioning.planned-notice is an InfoBar, not a control: its text is not "
+            "checked here",
+            "Transfer: shell.nav-transfer stays visible and unselectable (T089). Go on it is not used because go "
+            "fails when the item is unavailable",
+            "Support CSV: the button supports.choose-csv-file-button (accessible name Choose CSV file, in "
+            "FreeCsvPanel of SupportsPage.xaml) is collapsed unless the shape is CSV coordinates, so the step "
+            "first sets shape.shape-combo (ShapeConfigPanel) to CSV coordinates, checks its hint and the "
+            "free-shape text, checks the button disabled with the reason of Unavailable.cs (support.csv), then "
+            "sets the shape back to Square, the shape of Square 50 (the ComboBoxItem names of "
+            "ShapeConfigPanel.xaml). The revert is not checked in the session",
+            "Support 3D: the 3D choice is not offered, the Add support button "
+            "(supports.add-support-button) is reached from the list through the page title "
+            "(shell.page-title-button) of the editor of the 2D row Square 50. The \"...\" button of the 3D row "
+            "(supports.support3-actions-button, id 3 of Cube 100) is disabled with the reason as help text "
+            "(SupportZones.cs, ActionsHelp). supports.import-mesh-button is not checked: it sits in Shape3DPanel, "
+            "which SupportsPage.xaml.cs keeps collapsed (line 200) and a 3D row opens no editor, so the runner "
+            "cannot reach it. The page owner must decide how the mesh action of a 3D support is shown",
+            "Support 2D: the + button (supports.add-support-button) opens the shape picker "
+            "(supports.shape-picker), checked as shown. The page title (shell.page-title-button) returns to the "
+            "list",
+            "Persistence: the title is changed so that Save writes the file. Restart, then Open on the same file "
+            "(a restart does not reopen the last project). The values read back are the ones saved in the "
+            "project. expect_file validate checks the saved file. The bytes of compute.json are compared by "
+            "roundtrip-matrix (T096), not here. The Settings not-stored check of Voice and Language belongs to "
+            "settings.json (T091)",
+            "no unsaved prompt is armed before the open of path-reference: the project is not dirty at that point "
+            "(nothing the scenario does after the restart edits it), so Session/ProjectCommands.cs OpenFileAsync "
+            "opens the file without asking. An answer step failed with no dialog",
+            "String tab: the Interleaved weaving choice of spec 006 (FR-018) and the solid-shapes choice of the "
+            "image type have no control in contracts/ui.md, so they are not checked here (open point, T014). "
+            "Image type is set on Images > Source.",
+            "String tab: Save computation (string.save-result-button) is disabled until a computation is done, "
+            "and Stop (string.stop-button) while no run is in progress. The reasons are those of the former "
+            "Compute path page.",
+            "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only. "
+            "The photograph String Test hides its controls, which is checked with expect_absent.",
+            "Images: the Density method is one of the choices of Anchored nails "
+            "(images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Source "
+            "(images.edit-name-box), its type is set to Photograph on Source (images.edit-type-combo), then "
+            "Anchored nails (images.tab-anchored) is opened: Density is chosen, its options group "
+            "(images.anchored-options-section) is opened, its Poisson method is chosen, and the rules and the "
+            "Photograph type are kept after a save and a restart. The fixed nail sets have Outline and Interior "
+            "only.",
+        ],
+        [
+            "refgen/multi.loomora",
+            "refgen/basic.loomora",
+            "path-reference.loomora",
+            "images/exif-orientation-6.jpg",
+        ],
+        [
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"set": "shape.shape-combo", "value": "CSV coordinates"},
+            {
+                "expect": "shape.free-shape-hint-text",
+                "contains": "Coordinates come from a CSV file (x, y in mm).",
+            },
+            {"expect": "supports.free-shape-text", "contains": "No preview for CSV coordinates"},
+            {
+                "expect_disabled": "supports.choose-csv-file-button",
+                "reason": "CSV coordinates supports are not available in this version.",
+            },
+            {"set": "shape.shape-combo", "value": "Square"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_disabled": "supports.support3-actions-button",
+                "reason": "3D supports are planned and not available in this version.",
+            },
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {
+                "expect_disabled": "shell.nav-network",
+                "reason": "Network computation is not available in this version.",
+            },
+            {"go": "shell.nav-images"},
+            {"pick": "images/exif-orientation-6.jpg"},
+            {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
+            {"set": "images.edit-type-combo", "value": "Photograph"},
+            {"go": "images.tab-anchored", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
+            {"set": "images.anchored-fill-combo", "value": "Density"},
+            {"invoke": "images.anchored-options-section"},
+            {"set": "images.anchored-density-poisson-radio", "value": True},
+            {"expect": "images.anchored-density-poisson-radio", "value": True},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"go": "shell.nav-string"},
+            {"set": "string.string-list", "value": "Test", "timeout_ms": 10000},
+            {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
+            {"go": "string.tab-run"},
+            {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
+            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
+            {"go": "string.tab-parameters"},
+            {"set": "string.lines-number", "value": 400},
+            {"expect": "string.lines-number", "value": 400},
+            {"invoke": "string.quality-and-engine-section"},
+            {"set": "string.resolution-combo", "value": "2 px, high quality"},
+            {"expect": "string.resolution-combo", "value": "2 px, high quality"},
+            {"set": "string.engine-combo", "value": "CPU"},
+            {"expect": "string.engine-combo", "value": "CPU"},
+            {"expect_absent": "string.hatching-radio"},
+            {"expect_absent": "string.hatch-angle-number"},
+            {"expect_absent": "string.hatch-step-number"},
+            {"go": "shell.nav-positioning"},
+            {
+                "expect_disabled": "positioning.augmented-reality-button",
+                "reason": "Augmented reality placement is not available in this version.",
+            },
+            {
+                "expect_disabled": "positioning.ar-back-button",
+                "reason": "Augmented reality placement is not available in this version.",
+            },
+            {
+                "expect_disabled": "positioning.marker-side-millimetres-box",
+                "reason": "Augmented reality placement is not available in this version.",
+            },
+            {
+                "expect_disabled": "positioning.marker-sheet-margin-millimetres-box",
+                "reason": "Augmented reality placement is not available in this version.",
+            },
+            {
+                "expect_disabled": "positioning.placement-tolerance-millimetres-box",
+                "reason": "Augmented reality placement is not available in this version.",
+            },
+            {
+                "expect_disabled": "positioning.export-marker-sheet-button",
+                "reason": "Augmented reality placement is not available in this version.",
+            },
+            {
+                "expect_disabled": "positioning.start-placement-session-button",
+                "reason": "Augmented reality placement is not available in this version.",
+            },
+            {
+                "expect_disabled": "shell.nav-transfer",
+                "reason": "Transfer to a phone or a machine is not available in this version.",
+            },
+            {"go": "shell.nav-workshop"},
+            {"invoke": "workshop.result1-start-button", "timeout_ms": 10000},
+            {"invoke": "workshop.mode-and-pace-section"},
+            {
+                "expect_disabled": "workshop.voice-mode-radio",
+                "reason": "Speech recognition is not available in this version.",
+            },
+            {"go": "shell.nav-settings"},
+            {
+                "expect_disabled": "settings.language-combo",
+                "reason": "Only English is available in this version.",
+            },
+            {"invoke": "settings.workshop-section"},
+            {
+                "expect_disabled": "settings.voice-toggle",
+                "reason": "Spoken narration is not available in this version.",
+            },
+            {
+                "expect_list": "settings.unavailable-features-list",
+                "rows": [
+                    [
+                        "Network: \"A remote server\" and its controls",
+                        "Remote computation is not available in this version.",
+                    ],
+                    [
+                        "Nail positioning: Augmented reality group",
+                        "Augmented reality placement is not available in this version.",
+                    ],
+                    ["Network section", "Network computation is not available in this version."],
+                    [
+                        "Transfer section",
+                        "Transfer to a phone or a machine is not available in this version.",
+                    ],
+                    [
+                        "Supports: 3D support choice and actions on a 3D frame",
+                        "3D supports are planned and not available in this version.",
+                    ],
+                    [
+                        "Supports: Choose CSV file for the CSV coordinates shape",
+                        "CSV coordinates supports are not available in this version.",
+                    ],
+                    [
+                        "Supports: Fixed nails, Nailing area: CSV coordinates",
+                        "Reading a CSV file is not available in this version.",
+                    ],
+                    ["Workshop: Voice mode", "Speech recognition is not available in this version."],
+                    ["Settings: Voice option", "Spoken narration is not available in this version."],
+                    ["Settings: Language option", "Only English is available in this version."],
+                    ["Home: Quick tour", "The quick tour will come in a later version."],
+                    ["Home: Long tour", "The long tour will come in a later version."],
+                ],
+            },
+            {"set": "project.title-box", "value": "Living room saved"},
+            {"invoke": "project.save-button", "timeout_ms": 10000},
+            {"restart": True},
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room saved", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {
+                "expect_disabled": "shell.nav-network",
+                "reason": "Network computation is not available in this version.",
+            },
+            {"go": "shell.nav-images"},
+            {"invoke": "images.image2-actions-button", "timeout_ms": 10000},
+            {"invoke": "images.edit-menu-item"},
+            {"expect": "images.edit-type-combo", "value": "Photograph", "timeout_ms": 10000},
+            {"go": "images.tab-anchored"},
+            {"expect": "images.anchored-fill-combo", "value": "Density", "timeout_ms": 10000},
+            {"invoke": "images.anchored-options-section"},
+            {"expect": "images.anchored-density-poisson-radio", "value": True},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"go": "shell.nav-string"},
+            {"set": "string.string-list", "value": "Test", "timeout_ms": 10000},
+            {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"invoke": "string.quality-and-engine-section"},
+            {"expect": "string.lines-number", "value": 400},
+            {"expect": "string.resolution-combo", "value": "2 px, high quality"},
+            {"expect": "string.engine-combo", "value": "CPU"},
+            {"expect_file": "refgen/basic.loomora", "check": "validate"},
+            {"pick": "path-reference.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-string"},
+            {"set": "string.string-list", "value": "Test", "timeout_ms": 10000},
+            {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
+            {"go": "string.tab-run"},
+            {"expect_enabled": "string.start-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "shape-label",
+        "The shape box of the shape panel is labelled by the page that hosts the panel: \"Shape\" on the "
+        "Supports page (supports.support-shape-panel). The label is the text on the left of the box when the "
+        "options column is wide, and the text above the box when the column is narrow and its accessible name "
+        "(ShapeConfigPanel.ShapeHeader). The product has no Nail layouts page (spec 011, ADR 0044), and the "
+        "Nails page does not use the panel. This scenario opens the editor of an existing support (Edit), "
+        "whose shape box is shown, and the editor of a new support, whose shape comes from its picker tile "
+        "and whose shape box is hidden. It checks that each panel names its controls, and leaves every editor "
+        "without saving. The label itself cannot be read by a step yet (see the assumptions).",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50 (500 mm square), one layout Circle 200 on it",
+            "the editor of the existing support Square 50 shows its shape box, which reads Rectangle (its outline "
+            "is a rectangle of 500 by 500 mm, core/tests/basic_project.hpp). The editor of a new support takes "
+            "its shape from its picker tile (the Rectangle tile here) and hides its shape box, so "
+            "shape.shape-combo is absent (SupportsPage.OpenNewEditor, ShapeConfigPanel.ShowShape)",
+            "expect_named checks that each control of the panel has an accessible name, not which name: the text "
+            "'Shape' (label and accessible name of shape.shape-combo on the Supports page) is not checked by this "
+            "scenario",
+            "MISSING STEP, not added (UiTest/ScenarioRunner.cs has no step that reads a label or an exact "
+            "accessible name): {\"expect_label\":\"shape.shape-combo\", \"value\": \"Shape\"} in the editor of the "
+            "existing support. Once the runner has the step, this line goes after the expect steps below",
+            "the project is left unchanged and not saved. Every editor is closed with its Back without saving "
+            "(the Back of a new support returns to the picker, whose own Back returns to the list), so no prompt",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "shape.shape-combo", "value": "Rectangle", "timeout_ms": 10000},
+            {"expect_named": "supports.support-shape-panel"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
+            {"expect_named": "supports.support-shape-panel"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"expect_file": "refgen/basic.loomora", "check": "same-bytes"},
+        ],
+    ),
+    (
+        "subwindow-title",
+        "Spec 014 sub-windows of the pages (Supports, Images, Spools, String): the page title reads Title > "
+        "sub-window, with no back button under it. A click on the title returns the page to its main window, "
+        "as the back button did. The project is not saved.",
+        [
+            "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
+            "the page title is shell.page-title (its text is the page name). While a sub-window is shown, the "
+            "title is a button (shell.page-title-button) and the sub-window name is shell.page-subtitle, after "
+            "the decorative separator shell.page-subtitle-separator, which no step reads (it is hidden from "
+            "assistive technology)",
+            "Add support (supports.add-support-button) opens the shape picker: the sub-window name is Add "
+            "support, and the picker has no back button",
+            "a click on the title (shell.page-title-button) returns to the main window of the Supports page, the "
+            "list: the sub-window name is no longer shown",
+            "the colour of the title (greyed while a sub-window is shown, its own colour again on pointer enter, "
+            "the hand cursor) is not checked by a scenario step: the steps read the text and the presence of the "
+            "controls only",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_absent": "shell.page-subtitle", "timeout_ms": 1000},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect": "shell.page-subtitle", "value": "Add support", "timeout_ms": 10000},
+            {"expect_enabled": "shell.page-title-button", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"expect_absent": "supports.shape-picker", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_absent": "shell.page-subtitle", "timeout_ms": 1000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "images-edit",
+        "The Images page adds an image with + (the detection gives its type and mode), and the editor opens "
+        "on Anchored nails, where the scenario chooses No anchored nails before it leaves the editor. A click "
+        "on its row, or Edit\u2026 in the row menu (the \u2026 button), opens the editor, which replaces the list "
+        "inside the page (no dialog, no window). The \u2026 button only opens the menu, and Remove in that menu "
+        "deletes the image. A new project imports images/exif-orientation-6.jpg: the row shows the detected "
+        "type and the size, with no dialog. The editor changes the type to Photograph (the change is stored "
+        "at once), the title (Back) returns to the list, and Replace image picks another image "
+        "(images/Image.jpg), stored at once, after which the type is the one detected for it. The name is "
+        "renamed to Front view (an empty name shows the problem text), and Remove empties the list. The "
+        "editor has no title and no mode field.",
+        [
+            "the Import image button (shown as +) adds the image at once: there is no step answer between the "
+            "pick and the invoke, and the invoke fails if a dialog stays open waiting for an answer that is not "
+            "armed",
+            "the detection of images/exif-orientation-6.jpg is Solid shapes, with the gray mode (the summary the "
+            "Images part of roundtrip-matrix expects for every image it imports, tools/gen_roundtrip_scenario.py "
+            "part_images, shows the type and the size only). The size shown is the one after the orientation is "
+            "applied, 16 \u00d7 32 px",
+            "images/Image.jpg is one of the name variants of the matrix: the same image content as the EXIF one "
+            "with another file name, so its detection is the same (Solid shapes, gray) and its size 16 \u00d7 32 px. "
+            "The row keeps the name of the image it replaces",
+            "the editor is ImagesPage.Edit.cs, a view of the page that replaces the list (it is not a dialog and "
+            "not a window): images.edit-image-text shows New image: followed by the file name once a replacement "
+            "is chosen, and is collapsed before, images.edit-type-combo holds the type (its items are named Solid "
+            "shapes and Photograph), images.edit-name-box holds the name, images.edit-problem-text the reason a "
+            "name is refused, images.edit-replace-button picks the other image (the picker answer is the pick "
+            "step), each change is stored when its control commits it (there is no OK), and "
+            "shell.page-title-button (Back) shows the list again. No step answer is used, there is no dialog",
+            "the editor is opened in two ways: images.image1-actions-button (the \u2026 button of the row of image 1, "
+            "the first image of a new project) opens the menu, and images.edit-menu-item (Edit\u2026) opens the "
+            "editor. A set of the row name on images.image-list clicks the row, which opens the editor as Edit\u2026 "
+            "does (the list has IsItemClickEnabled). The runner invokes the \u2026 button and cannot press at a "
+            "position, so the step after that invoke checks only that the editor stays absent. The click on the "
+            "button itself is checked by hand",
+            "images.remove-menu-item removes the image, which has no dependents here, so no dialog is shown. The "
+            "list is visible again when the steps after the title button (Back) read it",
+            "the type and the mode are fields of compute.json, which the scenario reads through the list summary "
+            "only (the type and the size)",
+            "after the choice and Back, the page title still reads Images, and shell.nav-images shows the Images "
+            "tab on its list before the list is read",
+        ],
+        [
+            "images/exif-orientation-6.jpg",
+            "images/Image.jpg",
+        ],
+        [
+            {"invoke": "project.new-project-button"},
+            {"set": "project.title-box", "value": "Images"},
+            {"go": "shell.nav-images"},
+            {"expect_absent": "images.image1-actions-button"},
+            {"pick": "images/exif-orientation-6.jpg"},
+            {"invoke": "images.import-image-button", "timeout_ms": 10000},
+            {"go": "images.tab-anchored", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
+            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"go": "shell.nav-images"},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Solid shapes, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"expect_absent": "images.edit-name-box"},
+            {"invoke": "images.edit-menu-item"},
+            {"expect": "images.edit-name-box", "value": "exif-orientation-6", "timeout_ms": 10000},
+            {"set": "images.edit-type-combo", "value": "Photograph"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Photograph, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"set": "images.image-list", "value": "exif-orientation-6"},
+            {"expect": "images.edit-name-box", "value": "exif-orientation-6", "timeout_ms": 10000},
+            {"set": "images.edit-type-combo", "value": "Solid shapes"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Solid shapes, 16 \u00d7 32 px"]],
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.edit-menu-item"},
+            {"pick": "images/Image.jpg"},
+            {"invoke": "images.edit-replace-button", "timeout_ms": 10000},
+            {"expect": "images.edit-image-text", "contains": "Image.jpg", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["exif-orientation-6", "Solid shapes, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.edit-menu-item"},
+            {"expect": "images.edit-name-box", "value": "exif-orientation-6", "timeout_ms": 10000},
+            {"set": "images.edit-name-box", "value": ""},
+            {"expect": "images.edit-problem-text", "contains": "name", "timeout_ms": 10000},
+            {"set": "images.edit-name-box", "value": "Front view"},
+            {"expect": "images.edit-problem-text", "value": ""},
+            {"go": "images.tab-customisation"},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "images.image-list",
+                "rows": [["Front view", "Solid shapes, 16 \u00d7 32 px"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "images.image1-actions-button"},
+            {"invoke": "images.remove-menu-item"},
+            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "spools-add-editor",
+        "The Add spool button of the list (spools.add-spool-button) keeps the accessible name \"Add spool\". "
+        "Its label is \"+\". A new spool opens an editor with no title (spools.editor-title-text is empty) and "
+        "the default name \"Spool\" in the name box. Its save button (spools.save-spool-button) is named \"Add "
+        "spool\" and shows \"+\". The editor of an existing spool shows the name of the spool as its title, and "
+        "its save button is named \"Save spool\".",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, "
+            "Portrait on circle, as in spools-row-menu",
+            "a button reads back as its accessible name (AutomationProperties.Name), so the scenario checks the "
+            "names \"Add spool\" and \"Save spool\". The \"OK\" label and the tooltip \"Add spool\" are not read by the "
+            "runner and are checked on the page",
+            "the editor of a new spool opens with Add spool (spools.add-spool-button). The editor of Spool 1 "
+            "opens with Edit in the menu of its row (spools.spool1-actions-button, then spools.edit-menu-item)",
+            "the editor is left with the page title (shell.page-title-button), which does not ask anything. "
+            "Nothing is saved, so the project is left unchanged",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-spools"},
+            {"expect": "spools.add-spool-button", "value": "Add spool", "timeout_ms": 10000},
+            {"invoke": "spools.add-spool-button"},
+            {"expect": "spools.editor-title-text", "value": "", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
+            {"expect": "spools.save-spool-button", "value": "Add spool", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.edit-menu-item"},
+            {"expect": "spools.editor-title-text", "value": "Spool 1", "timeout_ms": 10000},
+            {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
+            {"expect": "spools.save-spool-button", "value": "Save spool", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+        ],
+    ),
+    (
+        "spools-row-menu",
+        "A click on a row of the Spools list opens the editor of the spool, as Edit in the menu of its row "
+        "(the \"...\" button) does, and the spool is deleted with Delete in the same menu. The page has no Move "
+        "up, Move down, Remove spool, Palette or Weaving strategy control. The runner has no click: set on "
+        "the list is the click of the row (it opens the editor), and Edit opens the editor too. Delete of a "
+        "spool that a result depends on asks first, and Cancel leaves the list unchanged.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, "
+            "Portrait on circle, that uses them",
+            "the \"...\" button of the row of the spool of identifier N is spools.spool<N>-actions-button. Its menu "
+            "holds spools.edit-menu-item and spools.delete-menu-item",
+            "set on spools.spool-list selects the row and clicks it: the list has IsItemClickEnabled, so the "
+            "runner drives it through the click of the row (Peers.cs), and the click opens the editor of the "
+            "spool as Edit does (SpoolsPage.xaml.cs, SpoolList_ItemClick, commit cfc58857). spools.name-box is "
+            "shown afterwards",
+            "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait "
+            "on circle goes with the spool, dependents.results-list names it, dependents.cancel-button leaves "
+            "everything as it was",
+            "the project is left unchanged and not saved. No close, so no prompt",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+                "timeout_ms": 10000,
+            },
+            {"set": "spools.spool-list", "value": "Spool 1"},
+            {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.edit-menu-item"},
+            {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+            {"invoke": "spools.spool1-actions-button"},
+            {"invoke": "spools.delete-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Portrait on circle\""},
+            {"invoke": "dependents.cancel-button"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [
+                    ["Spool 1", "#000000, 0.3 mm, 200 m"],
+                    ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
+                    ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                ],
+            },
+        ],
+    ),
+    (
+        "a11y-names",
+        "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working "
+        "control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible "
+        "name (expect_named window: the shell and the page. The expanders are opened first so that their "
+        "controls are shown. The rows of the lists are named too). Part 2: the status texts and info bars "
+        "that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or "
+        "Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner "
+        "receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a "
+        "refused open (a missing file, an invalid file) and the unsaved and saved notices of the shell. Part "
+        "4: Tab follows the reading order on the Home, String (list), Spools (list) and Workshop (paths and "
+        "player) pages (expect_tab_order: the Tab key is posted to the window, each stop has a listed "
+        "automation id, the stops follow the rows from the top and each row from the left, every working "
+        "control of the page that takes the focus is reached).",
+        [
+            "MISSING STEP (contract), added with this scenario: expect_named, expect_live, expect_announced and "
+            "expect_tab_order (contracts/ui-test-mode.md, UiTest/ScenarioRunnerA11y.cs). The runner reads the "
+            "names through the automation peers (GetName), the live setting through the property and the peer, "
+            "the live-region events through a UI Automation client event handler on the main window (a screen "
+            "reader's way), and the Tab order by posting the Tab key to the window of the XAML content "
+            "(WM_KEYDOWN, never SendInput: the system keyboard would go to the window in front, which another "
+            "application or another test run may own).",
+            "WinUI raises no LiveRegionChanged event when a TextBlock or an InfoBar that has a LiveSetting "
+            "changes (observed with WinAppSDK 2.6.5: the handler received the invoke events and none of that "
+            "kind). Prototype/LiveRegions.cs raises it, for every element of a page or of the shell whose "
+            "LiveSetting is Polite or Assertive. Without that class the expect_announced steps of Part 3 fail.",
+            "expect_named does not count the parts of a control's own template (the pane button of the "
+            "navigation, the toggle of an expander, the scroll bars) nor the controls inside the rows of a list "
+            "(their ids are bound, automation-ids.md: Not covered). It does check that each row of a list has a "
+            "name that is not the name of its class (a row without ToString() is read as its class name).",
+            "refgen/basic.loomora (title Living room, one frame Square 50, one fixed nail set (nailing area) "
+            "Circle 200, one image Portrait, the String Test, three spools, one result Portrait on circle) is "
+            "written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed). The editor that "
+            "needs a row (support) is reached with set on the list and the row name, as in the other scenarios. "
+            "The Workshop player is reached by invoke on workshop.result1-start-button (automation-ids.md, added "
+            "with this scenario: a row button of a data template has no id otherwise).",
+            "after the Images page was visited, the row menu of support 1 opened right after the Supports page is "
+            "shown was found closed in about three runs out of four (cause not found, a reload of the rows is "
+            "suspected): the runner waits 1500 ms before it opens it, which gave 8 passes out of 8",
+            "The Transfer page is not visited: its item is disabled in this version (disabled-features covers "
+            "it).",
+            "Tab: a ListView takes the focus on its first row (a list itself is not a stop), an empty list takes "
+            "none, the radio buttons of a group are one stop (the arrow keys move inside), the pages are checked "
+            "in the states named in the steps (Project with its report and export options open, String list, "
+            "Spools list, Workshop paths, Workshop player). The String editor has no tab order check of its three "
+            "sub-tabs: its first stop is the + button of the String list, which is listed in automation-ids.md.",
+            "The String tab replaces the Nails and Compute path pages (spec 014): the scenario checks the String "
+            "tab and the Fixed nails sub-tab in their place",
+            "a failed open (here a missing file) also opens the report popup (modal, as open-errors): it is read "
+            "and closed before the next step, so the invalid file of Part 3 opens with no popup left open",
+        ],
+        [
+            "refgen/basic.loomora",
+            "corpus/invalid-entry.size.loomora",
+        ],
+        [
+            {"expect_named": "window"},
+            {"expect_tab_order": "shell.content-frame", "first": "home.new-project-button"},
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"pick": "errors/missing.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "shell.notice-bar", "contains": "was not found", "timeout_ms": 10000},
+            {"expect_announced": "shell.notice-bar"},
+            {"invoke": "project.close-report-button"},
+            {"pick": "corpus/invalid-entry.size.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect_announced": "project.report-source-text"},
+            {"expect_named": "project.report-panel"},
+            {"expect_live": "shell.notice-bar", "setting": "polite"},
+            {"expect_live": "project.report-source-text", "setting": "polite"},
+            {"invoke": "project.close-report-button"},
+            {"go": "shell.nav-images"},
+            {"expect_named": "window"},
+            {"go": "shell.nav-supports"},
+            {"expect_named": "window"},
+            {"expect_enabled": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"wait": 1500},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect_named": "window"},
+            {"set": "shape.width-number", "value": 0},
+            {"expect_live": "supports.shape-problem-notice", "setting": "assertive"},
+            {"expect_live": "supports.read-only-notice", "setting": "polite"},
+            {"set": "shape.width-number", "value": 50},
+            {"expect_absent": "supports.shape-problem-notice"},
+            {"invoke": "shell.page-title-button"},
+            {"go": "shell.nav-string"},
+            {"expect_named": "window"},
+            {"expect_tab_order": "shell.content-frame", "first": "string.add-button"},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_named": "window"},
+            {"expect_live": "supports.fixed-refusal-text", "setting": "assertive"},
+            {"expect_live": "supports.fixed-report-text", "setting": "polite"},
+            {"invoke": "shell.page-title-button"},
+            {"go": "shell.nav-spools"},
+            {"expect_named": "window"},
+            {"expect_tab_order": "shell.content-frame", "first": "spools.add-spool-button"},
+            {
+                "expect_disabled": "shell.nav-network",
+                "reason": "Network computation is not available in this version.",
+            },
+            {"expect_named": "window"},
+            {"go": "shell.nav-string"},
+            {"set": "string.string-list", "value": "Test", "timeout_ms": 10000},
+            {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
+            {"go": "string.tab-parameters"},
+            {"invoke": "string.weaving-and-limits-section"},
+            {"invoke": "string.quality-and-engine-section"},
+            {"expect_named": "window"},
+            {"expect_live": "string.job-text", "setting": "polite"},
+            {"expect_live": "string.ready-text", "setting": "polite"},
+            {"expect_live": "string.residual-text", "setting": "polite"},
+            {"expect_live": "string.engine-text", "setting": "polite"},
+            {"go": "shell.nav-workshop"},
+            {"expect_named": "window"},
+            {"expect_tab_order": "shell.content-frame", "first": "workshop.available-list"},
+            {"invoke": "workshop.result1-start-button"},
+            {"invoke": "workshop.mode-and-pace-section"},
+            {"expect_named": "window"},
+            {"expect_tab_order": "shell.content-frame", "first": "workshop.back-button"},
+            {"expect_live": "workshop.step-line-text", "setting": "polite"},
+            {"expect_live": "workshop.step-text", "setting": "polite"},
+            {"expect_live": "workshop.repeat-text", "setting": "polite"},
+            {"expect_live": "workshop.bookmark-status-text", "setting": "polite"},
+            {"invoke": "workshop.next-nail-button"},
+            {"expect_announced": "workshop.step-text"},
+            {"expect_announced": "workshop.step-line-text"},
+            {"invoke": "workshop.repeat-button"},
+            {"expect_announced": "workshop.repeat-text"},
+            {"invoke": "workshop.add-bookmark-button"},
+            {"expect_announced": "workshop.bookmark-status-text"},
+            {"go": "shell.nav-positioning"},
+            {"expect_named": "window"},
+            {"go": "shell.nav-path-export"},
+            {"expect_named": "window"},
+            {"go": "shell.nav-settings"},
+            {"invoke": "settings.workshop-section"},
+            {"expect_named": "window"},
+            {"expect_live": "settings.register-files-text", "setting": "polite"},
+            {"set": "project.title-box", "value": "Living room, renamed"},
+            {"pick": "a11y-saved.loomora"},
+            {"invoke": "project.save-as-button", "timeout_ms": 10000},
+            {"set": "project.title-box", "value": "Living room, renamed again"},
+        ],
+    ),
+    (
+        "supports-default-name",
+        "A new support is named after its shape: the description of the shape (ShapeSpec.Description), "
+        "\"Rectangle 200 mm\" for the default 200 mm rectangle, \"Circle 120 mm\" once the diameter changes. A "
+        "circle, a square and the other single-size shapes take one size (diameter or side), which is both the "
+        "width and the height. The name follows the shape while the person has not typed one, and a name typed "
+        "by the person is kept when the size changes. A name emptied by the person follows the shape again. The "
+        "rules of a shape change are checked on the existing support Square 50, whose shape box is shown: a name "
+        "typed by the person is kept, and a rectangle keeps the size of the square it was (Rectangle 60 mm). A "
+        "change of its width gives a size with \" \u00d7 \".",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50, a rectangle of 500 by 500 mm whose shape box reads Rectangle "
+            "(core/tests/basic_project.hpp)",
+            "the Rectangle tile of the picker (supports.shape-rectangle) opens a new support on a Rectangle of 200 "
+            "mm by 200 mm (SupportsPage.OpenNewEditor), whose description is \"Rectangle 200 mm\" (the size has one "
+            "number when the width and the height are equal)",
+            "a new support takes its shape from its tile and hides its shape box (SupportShape.ShowShape false), so "
+            "the shape rules are checked on the existing support Square 50, opened with Edit: a single-size shape "
+            "(Circle, Square) takes the shorter of the width and the height as its one size, in "
+            "shape.diameter-number or shape.side-number, so the Circle and the Square start at 500 mm, and the width "
+            "and the height are then equal, so the description has one number",
+            "a size is written with at most one decimal and without trailing zeros (0.#), the unit once at the end, "
+            "the two sizes separated by \" \u00d7 \"",
+            "the project is left unchanged and not saved. The editor is closed without saving, so no prompt",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-circle"},
+            {"expect": "supports.name-box", "value": "Circle 200 mm"},
+            {"set": "shape.diameter-number", "value": 120},
+            {"expect": "supports.name-box", "value": "Circle 120 mm"},
+            {"set": "supports.name-box", "value": "My support"},
+            {"set": "shape.diameter-number", "value": 100},
+            {"expect": "supports.name-box", "value": "My support"},
+            {"set": "supports.name-box", "value": ""},
+            {"set": "shape.diameter-number", "value": 80},
+            {"expect": "supports.name-box", "value": "Circle 80 mm"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"set": "shape.width-number", "value": 120},
+            {"expect": "supports.name-box", "value": "Rectangle 120 \u00d7 200 mm"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_enabled": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"set": "supports.name-box", "value": "My support"},
+            {"set": "shape.shape-combo", "value": "Circle"},
+            {"expect": "supports.name-box", "value": "My support"},
+            {"set": "supports.name-box", "value": ""},
+            {"set": "shape.shape-combo", "value": "Square"},
+            {"expect": "supports.name-box", "value": "Square 500 mm"},
+            {"set": "shape.side-number", "value": 60},
+            {"expect": "supports.name-box", "value": "Square 60 mm"},
+            {"set": "shape.shape-combo", "value": "Rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 60 mm"},
+            {"set": "shape.width-number", "value": 120},
+            {"expect": "supports.name-box", "value": "Rectangle 120 \u00d7 60 mm"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "supports-drawings",
+        "The Supports page draws the outline of a support as a solid line in the accent colour, in the list "
+        "thumbnail and on the stage of the editor (the same line style everywhere). Opening the support shows "
+        "its stage, named after the size of the support, and the list keeps its row. The drawn line itself "
+        "(colour, thickness, dash) is not observable by UI Automation: this scenario guards the flow the drawing "
+        "code runs on.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50 (500 mm square), one fixed nail set Circle 200 (Fixed nails sub-tab)",
+            "the support row is supports.support-list. Its menu (supports.support1-actions-button, then "
+            "supports.edit-menu-item) opens its editor, which shows the stage supports.stage with the outline of the "
+            "support. The stage is named after the size of the support it draws (JobStage.SupportSizeText): Square "
+            "50 is a 500 mm square, and a new Rectangle is 200 by 200 mm",
+            "the project is left unchanged and not saved. No close, so no prompt",
+            "a new support is a Rectangle of 200 mm, created from its picker tile (supports.shape-rectangle)",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"wait": 1000},
+            {"expect": "supports.stage", "contains": "Support 500.0 \u00d7 500.0 mm", "timeout_ms": 10000},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.stage", "contains": "Support 200.0 \u00d7 200.0 mm", "timeout_ms": 10000},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "supports-field-range",
+        "Each number field of the support shape holds a value the shape module takes, or it is flagged: its "
+        "frame turns to the error colour and the shape problem notice names the field and the bound. A value out "
+        "of range is never clamped and never taken: the preview keeps the last valid shape, and OK refuses to "
+        "save while a field is flagged. A flagged field is flagged again as soon as the value is out of range, "
+        "and the notice closes when the last flagged field is corrected.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50",
+            "the Rectangle tile of the picker (supports.shape-rectangle) opens a new support on a Rectangle of 200 "
+            "mm by 200 mm (SupportsPage.OpenNewEditor). A new support keeps the shape of its tile and hides its "
+            "shape box, so each shape of this scenario is a new support of its own tile "
+            "(supports.shape-regular-polygon, supports.shape-crescent-moon), reached with the page title "
+            "(shell.page-title-button), which returns to the list and then Add support again",
+            "the messages are those of ShapeFieldRules (Prototype/ShapeFieldRules.cs): the label of the field, then "
+            "the bound, for example 'Corner radius (%): must be from 0 to 50'. The labels are the accessible names "
+            "of the fields",
+            "the bounds are the ones the shape module takes (core/src/shape/shape.cpp, loomora_shape.h): width and "
+            "height 10 to 2000 mm, sides 3 to 12 (whole), corner radius 0 to 50 %, inner circle radius 10 to 100 %, "
+            "offset 0 to 100 % with the circles crossing (inner circle radius + offset above 100)",
+            "the Exclusion zones section of the editor is disabled (not implemented): its header reads Exclusion "
+            "zones (not implemented) and it cannot be expanded or edited, so this scenario checks no zone position",
+            "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the "
+            "reviewer, the scenario checks the value and the notice",
+            "the project is left unchanged and not saved. OK refuses the save while a field is flagged, so the "
+            "editor stays open",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"set": "shape.corner-number", "value": 60},
+            {"expect": "shape.corner-number", "value": 60},
+            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+            {"set": "shape.width-number", "value": 0},
+            {"expect": "shape.width-number", "value": 0},
+            {"expect": "supports.shape-problem-notice", "contains": "Width (mm): must be from 10 to 2000"},
+            {"set": "shape.width-number", "value": 200},
+            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect": "shape.corner-number", "value": 60},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm"},
+            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+            {"set": "shape.corner-number", "value": 50},
+            {"expect_absent": "supports.shape-problem-notice"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-regular-polygon"},
+            {"set": "shape.sides-number", "value": 4.5},
+            {"expect": "supports.shape-problem-notice", "contains": "Sides: must be a whole number from 3 to 50"},
+            {"set": "shape.sides-number", "value": 5},
+            {"expect_absent": "supports.shape-problem-notice"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-crescent-moon"},
+            {"set": "shape.crescent-number", "value": 80},
+            {"set": "shape.offset-number", "value": 20},
+            {
+                "expect": "supports.shape-problem-notice",
+                "contains": "Circle offset (%): must be above 20 so that the two circles cross",
+            },
+            {"go": "supports.tab-fixed-nails"},
+            {"expect": "supports.name-box", "value": "Crescent moon 200 mm"},
+            {"set": "shape.offset-number", "value": 21},
+            {"expect_absent": "supports.shape-problem-notice"},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "supports-row-menu",
+        "A click on a row of the Supports list opens the editor of the support, as Edit in the menu of its row "
+        "(the \"...\" button) does, and the support is removed with Remove in the same menu, as the Images page "
+        "does. The \"...\" button of a 3D row is disabled with the reason of support.3d as help text. The runner "
+        "has no click: set on the list is the click of the row and opens the editor. Remove of a support that no "
+        "result depends on takes it out at once. Remove of Square 50, which a fixed nail set, a String and a "
+        "result depend on, asks through the dependents dialog, and Cancel leaves the list unchanged. The project "
+        "is not saved.",
+        [
+            "fixture refgen/multi.loomora (title Several items: frames Square 50 (identifier 1), Wide 60 (identifier "
+            "2) and the 3D frame Cube 100 (identifier 3), named Cube 100, 3D, planned in the list): its row menu "
+            "button is disabled with the reason of support.3d. It is opened first, then refgen/basic.loomora, which "
+            "is not modified so that no prompt appears",
+            "fixture refgen/basic.loomora (title Living room: one frame Square 50 (identifier 1), the fixed nail set "
+            "Circle 200 on it, the String Test and the result Portrait on circle that uses the set): Remove of "
+            "Square 50 asks through the dependents dialog (Session/DependentsDialog.cs), which names Portrait on "
+            "circle",
+            "the \"...\" button of the row of support N is supports.support<N>-actions-button (SupportItem.ActionsId). "
+            "Its menu holds supports.edit-menu-item and supports.remove-menu-item, created in code "
+            "(SupportsPage.xaml.cs, ShowMenu)",
+            "set on supports.support-list selects the row and clicks it: the list has IsItemClickEnabled, so the "
+            "runner drives it through the click of the row (Peers.cs), and the click opens the editor of the support "
+            "as Edit does (SupportsPage.xaml.cs, commit cfc58857). supports.name-box is shown afterwards",
+            "Add support opens the shape picker (supports.shape-picker), and its Rectangle tile "
+            "(supports.shape-rectangle) adds Rectangle 200 mm at once and opens its editor (name Rectangle 200 mm). "
+            "The Fixed nails sub-tab (supports.tab-fixed-nails) opens Fixed nails of the support after Square 50, "
+            "which has the next identifier, 2, whose page title (shell.page-title-button) shows the list again, so "
+            "its row menu is supports.support2-actions-button",
+            "the Remove of the support with identifier 2 has no dependents, so no dialog is shown. The project is "
+            "left modified in memory and not saved, so the scenario ends without a prompt",
+        ],
+        [
+            "refgen/multi.loomora",
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/multi.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]]},
+            {
+                "expect_disabled": "supports.support3-actions-button",
+                "reason": "3D supports are planned and not available in this version.",
+            },
+            {"expect_enabled": "supports.support2-actions-button"},
+            {"set": "supports.support-list", "value": "Wide 60"},
+            {"expect": "supports.name-box", "value": "Wide 60", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.name-box", "value": "Wide 60", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Wide 60"], ["Cube 100", "3D, planned"]]},
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"expect_enabled": "supports.support1-actions-button"},
+            {"set": "supports.support-list", "value": "Square 50"},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.edit-menu-item"},
+            {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"go": "supports.tab-fixed-nails", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Square 50"], ["Rectangle 200 mm"]],
+                "timeout_ms": 10000,
+            },
+            {"invoke": "supports.support2-actions-button"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button"},
+            {"invoke": "supports.remove-menu-item"},
+            {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+            {"invoke": "dependents.cancel-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "supports-shape-picker",
+        "Add support opens the shape picker of the Supports page, which replaces the list: a grid of eleven "
+        "shape tiles, each named after its shape. CSV coordinates is shown disabled, with its reason as help "
+        "text. The Square tile opens the editor of a new support on a Square of 200 mm, whose shape box is "
+        "hidden because the tile chose the shape. Back to the supports returns to the picker, and the back "
+        "button of the picker returns to the list.",
+        [
+            "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt "
+            "is asked",
+            "the picker (supports.shape-picker) replaces the list. Its grid (supports.shape-picker-grid) holds one "
+            "tile per shape, supports.shape-<slug>, with the slugs of the tiles listed in the XAML of the page "
+            "(circle, ellipse, rectangle, square, regular-polygon, heart, drop, star, clover, crescent-moon, "
+            "csv-coordinates), in the order of the shape box",
+            "CSV coordinates is disabled, not hidden: its tile has the reason of support.csv "
+            "(Session/Unavailable.cs) as help text, checked by expect_disabled, which also checks that an invoke is "
+            "refused",
+            "expect_named on the picker checks that every button and the grid have an id listed in "
+            "tests/ui/automation-ids.md and an accessible name",
+            "the Square tile opens a new support named Square 200 mm (the description of the shape, "
+            "SupportsPage.OpenNewEditor): its shape box is hidden (ShapeConfigPanel.ShowShape false), so "
+            "shape.shape-combo is absent, and shape.side-number reads 200",
+            "a tile click raises no notice: shell.notice-bar (the notice bar of the window, closed until a notice "
+            "opens it) is absent after the Square tile click, since the tiles are tagged window and are not wired to "
+            "the disclaimer (Notice.WireAll)",
+            "the project is left unchanged and not saved: the editor is closed by its Back, which returns to the "
+            "picker, and the picker is closed by its own Back, so no prompt",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button"},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker-grid", "timeout_ms": 10000},
+            {"expect_named": "supports.shape-picker"},
+            {
+                "expect_disabled": "supports.shape-csv-coordinates",
+                "reason": "CSV coordinates supports are not available in this version.",
+            },
+            {"invoke": "supports.shape-square"},
+            {"expect_absent": "shell.notice-bar", "timeout_ms": 1000},
+            {"expect": "supports.name-box", "value": "Square 200 mm", "timeout_ms": 10000},
+            {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
+            {"expect": "shape.side-number", "value": 200},
+            {"invoke": "shell.page-title-button"},
+            {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "support-colour-set",
+        "The editor of a support has a colour: a button (supports.colour-button, named Colour) that opens the "
+        "colour picker, and the hex text it shows (supports.colour-hex-text). A new support starts at #ffffff, "
+        "and the stage of the editor fills the support with its colour (supports.support-fill). The colour "
+        "picker is not driven by the runner (no step types or picks a colour, as for the spool colour), so this "
+        "scenario checks the default colour and the button only. The project is left unchanged and not saved.",
+        [
+            "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
+            "committed): one frame Square 50, as in supports-default-name.json",
+            "a new support starts on the Rectangle tile of the picker (supports.shape-rectangle): a Rectangle of 200 "
+            "mm by 200 mm with the colour #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenNewEditor)",
+            "the hex text (supports.colour-hex-text) reads the colour in lower case, #rrggbb",
+            "the stage (supports.stage) draws the new support filled with its colour: its support fill "
+            "(supports.support-fill) is shown",
+            "the colour button is enabled in an editable project (ReadOnly.Apply, the reason of a light project is "
+            "its help text)",
+            "the project is left unchanged and not saved. The editor is closed by Back, which returns to the picker, "
+            "and the picker is closed by its own Back, so no prompt",
+        ],
+        [
+            "refgen/basic.loomora",
+        ],
+        [
+            {"pick": "refgen/basic.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.add-support-button"},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"expect_enabled": "supports.colour-button"},
+            {"expect": "supports.colour-hex-text", "value": "#ffffff"},
+            {"expect": "supports.support-fill", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button"},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+        ],
+    ),
+    (
+        "support-fixed-nails-set-list",
+        "Spec 014, the Fixed nails dropdown: it is disabled while the support has no fixed nail set, enabled "
+        "while it has one, and + lists and selects the new set at once, with the dropdown enabled. The Name "
+        "field sits under the dropdown, outside the Layout, Size and position and Nails blocks. Nothing is saved: the file "
+        "keeps its bytes.",
+        [
+            "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "
+            "committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 and Nailing area 2, "
+            "and the support Circle 200 (id 2) with no fixed nail set",
+            "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and it is "
+            "not editable",
+            "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects "
+            "it, the dropdown is enabled and editable, and its whole text, the description of the new set, is "
+            "selected",
+            "on Square 50 the dropdown holds the stored sets and is enabled",
+        ],
+        [
+            "nails/nails-project.loomora",
+        ],
+        [
+            {"pick": "nails/nails-project.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 10000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support2-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"invoke": "supports.fixed-add-set-button"},
+            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
+            {"expect_enabled": "supports.fixed-set-combo"},
+            {"go": "supports.tab-shape"},
+            {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"},
+            {"go": "shell.nav-supports"},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "Nailing area 1", "timeout_ms": 10000},
+            {"go": "supports.tab-shape"},
+            {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"},
+        ],
+    ),
+    (
+        "support-title-without-fixed-nails",
+        "A new support is added at once from its picker tile, with no save button on the Shape sub-tab. The page "
+        "title (shell.page-title-button) returns to the list from there: the support is kept with no fixed nail "
+        "set, and the first support of the project opens the Images tab (first-run flow). The project is not "
+        "saved.",
+        [
+            "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
+            "the Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm at once and opens its editor "
+            "on the Shape sub-tab. No Next or Finish button exists there",
+            "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to "
+            "the list. The support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
+            "SupportsPage.CloseEditorToList)",
+            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown disabled and "
+            "empty (support-fixed-nails-set-list.json)",
+        ],
+        [],
+        [
+            {"invoke": "home.new-project-button", "timeout_ms": 10000},
+            {"invoke": "supports.add-support-button", "timeout_ms": 10000},
+            {"expect": "supports.shape-picker", "timeout_ms": 10000},
+            {"invoke": "supports.shape-rectangle"},
+            {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+            {"invoke": "shell.page-title-button", "timeout_ms": 10000},
+            {"wait": 3000},
+            {"expect_absent": "supports.fixed-add-set-button", "timeout_ms": 2000},
+            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Rectangle 200 mm"]], "timeout_ms": 10000},
+            {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
+            {"invoke": "supports.edit-menu-item"},
+            {"go": "supports.tab-fixed-nails"},
+            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+        ],
+    ),
+    (
+        "large-project",
+        "The generated project of 100,000 nails and 5,000,000 steps (python tools/gen_large_project.py --kind "
+        "large: one frame, one fixed nail set (layout) of 100,000 nails, one image, one String, one spool, one "
+        "result of 5,000,000 steps) opens, is browsed page by page and is saved. The String Large string takes "
+        "the fixed nail set Interior of 100000 nails, shown in the Fixed nail set dropdown of its editor with the "
+        "stored nails drawn on the stage. A heartbeat timer of the UI thread fails the check when the window was "
+        "blocked for more than 1 s during the whole run (SC-004). The times of the open, of the first edit (the "
+        "editor reads the file once more) and of the save are measured and reported, with no limit (the 3 s "
+        "limit is the one of the usual project, usual-project-timing).",
+        [
+            "the file is a fixture: python tools/gen_ui_scenarios.py --fixtures writes "
+            "tests/ui/fixtures/large/large-project.loomora (about 14 MB, about 10 s). It is not committed",
+            "the heartbeat covers the open, the browse and the save: it starts before the Open step and is checked "
+            "once the save has ended. The host steps after it (expect_file) do not run in the application process of "
+            "the heartbeat",
+            "the fixed nail set of the generated project has the identifier 2 (the case absent of the field matrix "
+            "model, tools/gen_field_matrix.py FIXED_IDS), and it is the only fixed nail set of its support. The "
+            "String Large string (String 1 of compute.json, written by tools/gen_large_project.py) takes that "
+            "support, that set, the image Image 1 (a photograph) and the spool of the project, so the Fixed nail set "
+            "dropdown (string.fixed-set-combo) lists the set as Interior of 100000 nails and the image combo "
+            "(string.image-combo) shows Image 1, Photograph",
+            "the limit is 1000 ms between two ticks of the dispatcher timer of the UI thread (100 ms period), the "
+            "largest gap included: the check fails on a long block, never on the work itself, which runs on a worker "
+            "thread behind the progress dialog",
+            "the generated project holds exactly the warning thresholds of the format (100,000 nails, 5,000,000 "
+            "steps), which warn above them: the report lists no warning",
+            "the run needs more than the 60 s default of tools/run_ui_tests.py: python tools/run_ui_tests.py "
+            "--timeout 600 large-project",
+            "same-bytes: browsing leaves the file as it was. Validate: the saved file is read back by the backend "
+            "(it holds the new title and the same counts)",
+        ],
+        [
+            "large/large-project.loomora",
+        ],
+        [
+            {"heartbeat": "start"},
+            {"timer": "open"},
+            {"pick": "large/large-project.loomora"},
+            {"invoke": "project.open-project-button", "timeout_ms": 120000},
+            {"expect": "project.title-box", "value": "Large project", "timeout_ms": 120000},
+            {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+            {"timer_stop": "open"},
+            {"expect_absent": "project.errors-list"},
+            {"expect_absent": "project.warnings-list"},
+            {"go": "shell.nav-images"},
+            {"expect_list": "images.image-list", "rows": [["Image 1", "Photograph, 640 \u00d7 480 px"]]},
+            {"go": "shell.nav-supports"},
+            {"expect_list": "supports.support-list", "rows": [["Large frame"]]},
+            {"go": "shell.nav-spools"},
+            {
+                "expect_list": "spools.spool-list",
+                "rows": [["Cotton string", "#336699, 0.3 mm, 200 m"]],
+                "timeout_ms": 10000,
+            },
+            {"go": "shell.nav-string"},
+            {"expect_list": "string.string-list", "rows": [["Large string"]], "timeout_ms": 30000},
+            {"set": "string.string-list", "value": "Large string", "timeout_ms": 30000},
+            {"expect": "string.support-combo", "value": "Large frame", "timeout_ms": 30000},
+            {"expect": "string.image-combo", "value": "Image 1, Photograph", "timeout_ms": 30000},
+            {"set": "string.fixed-set-combo", "value": "Interior of 100000 nails", "timeout_ms": 30000},
+            {"expect": "string.fixed-set-combo", "value": "Interior of 100000 nails", "timeout_ms": 30000},
+            {"go": "shell.nav-workshop"},
+            {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},
+            {"go": "shell.nav-path-export"},
+            {
+                "expect_disabled": "shell.nav-transfer",
+                "reason": "Transfer to a phone or a machine is not available in this version.",
+            },
+            {"expect_file": "large/large-project.loomora", "check": "same-bytes"},
+            {"timer": "first-edit"},
+            {"set": "project.title-box", "value": "Large project saved"},
+            {"expect_enabled": "project.save-button", "timeout_ms": 120000},
+            {"timer_stop": "first-edit"},
+            {"timer": "save"},
+            {"invoke": "project.save-button", "timeout_ms": 120000},
+            {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 120000},
+            {"timer_stop": "save"},
+            {"heartbeat": "check", "max_ms": 1000},
+            {"expect_file": "large/large-project.loomora", "check": "validate"},
+            {"expect_no_file": "*.tmp-*"},
+        ],
+    ),
+)
+
+
+def gen_pages():
+    """The scenarios of the pages (PAGE_SCENARIOS), as {file name: (file count, text)}."""
+    return {name + ".json": (len(files), dumps_scenario(name, description, assumptions, files, steps))
+            for name, description, assumptions, files, steps in PAGE_SCENARIOS}
+
+
 def generate():
     cases = corpus_cases()
     out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
@@ -3272,6 +5450,7 @@ def generate():
     out.update(gen_string())
     out.update(gen_positioning())
     out.update(gen_first_run())
+    out.update(gen_pages())
     return out
 
 
@@ -3313,6 +5492,19 @@ def check_committed_fixture():
     return len(have)
 
 
+def check_report_anchor():
+    """The report check goes after the title of an Open, unless the file checks the window there already (report_anchor)."""
+    title = {"expect": "project.title-box", "value": "Title", "timeout_ms": OPEN_MS}
+    absent = {"expect_absent": REPORT_PANEL, "timeout_ms": REPORT_ABSENT_MS}
+    go = {"go": "shell.nav-images"}
+    opened = [{"invoke": PROJECT_OPEN, "timeout_ms": OPEN_MS}, title]
+    if with_report_checks(opened + [go]) != opened + [absent, go]:
+        raise Fail("the report check is not added after the title of an Open")
+    if with_report_checks(opened + [absent, go]) != opened + [absent, go]:
+        raise Fail("the report check is added twice after the title of an Open")
+    return 2
+
+
 def do_check():
     for fname, (count, text) in sorted(generate().items()):
         path = os.path.join(SCENARIOS, fname)
@@ -3347,6 +5539,8 @@ def do_check():
           % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.string_name,
              ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
     print("ok the time rule of the engine control gives the expected text on %d edge values" % check_engine_time())
+    print("ok the report check after an Open is not added twice where the file checks the window after its title (%d cases)"
+          % check_report_anchor())
 
 
 def do_write():

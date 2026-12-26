@@ -17,7 +17,6 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"expect_absent": "project.report-panel", "timeout_ms": 2000},
-
     {"go": "shell.nav-supports"},
     {"invoke": "supports.add-support-button"},
     {"expect": "supports.shape-picker", "timeout_ms": 10000},
@@ -26,10 +25,7 @@
     {"expect_enabled": "supports.colour-button"},
     {"expect": "supports.colour-hex-text", "value": "#ffffff"},
     {"expect": "supports.support-fill", "timeout_ms": 10000},
-
-    {"invoke": "supports.back-to-the-supports-button"},
-    {"expect": "supports.shape-picker", "timeout_ms": 10000},
-    {"invoke": "supports.shape-picker-back-button"},
+    {"invoke": "shell.page-title-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
   ]
 }

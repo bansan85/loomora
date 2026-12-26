@@ -108,10 +108,13 @@ bool same_2d_nail(const loomora_nail &stored, const loomora_nail &computed) {
 }
 
 // The compute_nails block of the run (data-model.md section 3): the outline placement of the frame, with the
-// minimum distance and the nail diameter of the chosen layout.
+// minimum distance and the nail diameter of the chosen layout. The nailing area is a 300 mm circle
+// inside the
+// 500 mm support, so its outline keeps clear of the support edge, where no nail can lie.
 std::string params_json(uint32_t frame, uint32_t layout) {
     return "{\"frame\":" + basic_project::num(frame) + ",\"layout\":" + basic_project::num(layout) +
            ",\"placement\":\"outline\"" +
+           ",\"shape\":{\"shape\":\"circle\",\"width_mm\":300,\"height_mm\":300}" +
            ",\"count\":" + basic_project::num(kCount) + ",\"seed\":\"" + kSeed + "\",\"computed_name\":\"" +
            kLayoutName + "\",\"min_distance_mm\":" + kMinDistance + ",\"nail_diameter_mm\":" + kNailDiameter + "}";
 }

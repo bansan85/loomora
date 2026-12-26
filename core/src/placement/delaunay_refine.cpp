@@ -470,17 +470,19 @@ std::vector<CellKey> cell_keys(const Edge &e) {
     return keys;
 }
 
-// The constraint sides of the solid shape, in the order of the loops and of their sides (see above).
+// The constraint sides of the solid shape, in the order of the loops and of their sides (see
+// above). An open chain has no side from its last point back to its first one.
 std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built, std::uint64_t &dropped) {
     std::vector<Edge> kept;
     std::map<CellKey, std::vector<std::size_t> > cells;
     for (std::size_t j = 0; j < in.shape_loops.size(); ++j) {
-        const std::vector<PointUm> &loop = in.shape_loops[j];
+        const std::vector<PointUm> &loop = in.shape_loops[j].points;
         const std::size_t n = loop.size();
         if (n < 2)
             continue;
         const std::size_t ring = built.rings.size() + j;
-        for (std::size_t i = 0; i < n; ++i) {
+        const std::size_t sides = in.shape_loops[j].closed ? n : n - 1;
+        for (std::size_t i = 0; i < sides; ++i) {
             const Edge side = Edge{loop[i], loop[(i + 1) % n], ring, i, n};
             if (side.a.x == side.b.x && side.a.y == side.b.y)
                 continue;
@@ -522,6 +524,22 @@ bool on_shape_side(const PointUm &p, const EdgeGrid &grid, const std::vector<Edg
         if (e.ring < first_shape)
             continue;
         if (distance_to_edge(static_cast<double>(p.x), static_cast<double>(p.y), e) < kMinFeatureDistanceUm)
+            return true;
+    }
+    return false;
+}
+
+// True when a point of the triangulation lies on the outer ring (ring 0) at the distance of one
+// micrometre.
+bool on_outer_ring(const PointUm &p, const EdgeGrid &grid, const std::vector<Edge> &edges,
+                   std::vector<std::size_t> &near) {
+    grid.near(p, near);
+    for (std::size_t k = 0; k < near.size(); ++k) {
+        const Edge &e = edges[near[k]];
+        if (e.ring != 0)
+            continue;
+        if (distance_to_edge(static_cast<double>(p.x), static_cast<double>(p.y), e) <
+            kMinFeatureDistanceUm)
             return true;
     }
     return false;
@@ -598,6 +616,17 @@ bool delaunay_validate(const DelaunayInput &in, std::string *field, std::string 
         return refuse(field, reason, "exclusions",
                       "no interior point of an exclusion zone was found");
     return true;
+}
+
+std::vector<std::pair<PointUm, PointUm> > contour_constraint_sides(const DelaunayInput &in) {
+    Rings built;
+    build_rings(in, built);
+    std::uint64_t dropped = 0;
+    const std::vector<Edge> sides = contour_sides(in, built, dropped);
+    std::vector<std::pair<PointUm, PointUm> > ends;
+    for (std::size_t k = 0; k < sides.size(); ++k)
+        ends.push_back(std::make_pair(sides[k].a, sides[k].b));
+    return ends;
 }
 
 DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
@@ -740,22 +769,33 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     triangulate(switches, &input, &output, &vorout);
     g_target = NULL;
 
-    // The nails: the vertices of the refined triangulation, rounded to the micrometre, in Triangle's order. An
-    // interior vertex (marker 0) is kept when it lies inside the outline and outside the zones. A contour vertex
-    // (marker 1, on the outline or an exclusion contour) is kept as it is (research R7): the rounding moves it by
-    // less than 1 um, and the input checks keep the contours 1 um apart, so it stays on its own contour.
+    // The nails: the vertices of the refined triangulation, rounded to the micrometre, in
+    // Triangle's order. An interior vertex (marker 0) is kept when it lies inside the outline and
+    // outside the zones. A contour vertex (marker 1, on the outline or an exclusion contour) is
+    // kept as it is (research R7): the rounding moves it by less than 1 um, and the input checks
+    // keep the contours 1 um apart, so it stays on its own contour. Without the outline member
+    // (DelaunayInput::outline_nails), the vertices of the outer ring are not kept.
     std::vector<PointUm> candidates;
     std::vector<std::size_t> near_sides;
+    std::uint32_t refused = 0; // vertices refused by node_accepts
     for (int i = 0; i < output.numberofpoints; ++i) {
         const PointUm p = PointUm{round_um(output.pointlist[2 * i]), round_um(output.pointlist[2 * i + 1])};
         const bool contour = output.pointmarkerlist != NULL && output.pointmarkerlist[i] != 0;
         bool keep;
-        if (!in.contour_domain)
-            keep = contour || (inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um));
-        else if (contour) // a contour point is kept on the contour of the shape, or in the shape (ADR 0036)
+        if (!in.contour_domain) {
+            if (contour) // without the outline member, the vertices of the outer ring are no nails
+                keep = in.outline_nails || !on_outer_ring(p, grid, edges, near_sides);
+            else
+                keep = inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um);
+        } else if (contour) // a contour point is kept on the contour of the shape, or in the shape
+                            // (ADR 0036)
             keep = in.shape_inside(p) || on_shape_side(p, grid, edges, rings.size(), near_sides);
         else
             keep = inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um) && in.shape_inside(p);
+        if (keep && in.node_accepts && !in.node_accepts(p)) {
+            keep = false;
+            ++refused;
+        }
         if (keep)
             candidates.push_back(p);
     }
@@ -764,7 +804,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     // A vertex closer than s to a nail already kept is dropped (research R8, reason min_distance). The
     // spatial hash has cells of side s: a neighbour of a point lies in the 3 by 3 cells around it.
     DelaunayResult result;
-    result.dropped_min_distance = 0;
+    result.dropped_min_distance = refused;
     result.dropped_constraint_sides = dropped_sides;
     std::map<std::pair<std::int64_t, std::int64_t>, std::vector<std::size_t> > hash;
     for (std::size_t c = 0; c < candidates.size(); ++c) {

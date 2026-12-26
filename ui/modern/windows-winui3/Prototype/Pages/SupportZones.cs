@@ -54,7 +54,7 @@ internal sealed record SupportItem(uint Id, string Name, bool Is3D, ShapeSpec Sp
 }
 
 // An exclusion zone of a support: a shape (and the polyline of a free silhouette), centred at X, Y mm from the centre
-// of the owning support (X to the right, Y downwards, as the screen). SupportId is the support whose shape it was
+// of the owning support (X to the right, Y up, as the core writes them). SupportId is the support whose shape it was
 // copied from, when there is one that still has the same shape.
 internal sealed class ZoneItem : INotifyPropertyChanged
 {
@@ -150,7 +150,7 @@ internal static class SupportPoints
     {
         PointCollection points = new PointCollection();
         for (int i = 0; i + 1 < polyline.Length; i += 2)
-            points.Add(new Point(centre + (polyline[i] + dx) * scale, centre + (polyline[i + 1] + dy) * scale));
+            points.Add(new Point(StageMapping.PixelX(centre, polyline[i] + dx, scale), StageMapping.PixelY(centre, polyline[i + 1] + dy, scale)));
         return points;
     }
 

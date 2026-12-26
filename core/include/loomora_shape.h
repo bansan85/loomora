@@ -20,7 +20,7 @@
      "offset_percent"   crescent: offset of the cut-out circle, 0 to 100 % (default 50); the two circles must
                         cross: crescent_percent + offset_percent must be above 100
      "corner_percent"   rectangle, square: corner radius, 0 to 50 % of the shorter side (default 0)
-     "exponent"         drop: the m of x = sin(t) sin^m(t / 2), y = -cos(t), 0.5 to 50 (default 1): the tip is at the
+     "exponent"         drop: the m of x = sin(t) sin^m(t / 2), y = cos(t), 0.5 to 50 (default 1): the tip is at the
                         top, the round end at the bottom
      "polyline"         free: [[x, y], ...] in mm, at least 3 points (a repeated first point is dropped)
      "name"             loomora_shape_frame_json and loomora_shape_validate only: the name of the frame (optional, at most 256 bytes,
@@ -28,7 +28,7 @@
      "background"       loomora_shape_frame_json and loomora_shape_validate only: "#rrggbb" (optional, default "#ffffff")
      "exclusions"       loomora_shape_frame_json and loomora_shape_validate only: an array of shapes, each
                         with the members above and "x_mm", "y_mm" (default 0): the centre of the exclusion
-                        from the centre of the outline, x to the right and y downwards
+                        from the centre of the outline, x to the right and y up
 
    The "form" member of a clover: "through_centre" or no "form" is a clover. Any other value is refused,
    "central_disk" included.
@@ -37,7 +37,7 @@
    stretched to the bounding box (width_mm x height_mm), a regular shape (circle, square, regular_polygon,
    star, crescent) to a square whose side is the shorter of the two. The result is a closed polyline in mm
    (the last point joins the first and is not repeated, no two consecutive points are equal), x to the
-   right, y downwards, the origin at the centre of the bounding box, coordinates rounded to 1e-6 mm. */
+   right, y up, the origin at the centre of the bounding box, coordinates rounded to 1e-6 mm. */
 #ifndef LOOMORA_SHAPE_H
 #define LOOMORA_SHAPE_H
 

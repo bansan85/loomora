@@ -291,7 +291,7 @@ double petal_cot(const Spec &s) {
     return std::cos(alpha) / std::sin(alpha);
 }
 
-// The points of the shape in its own units, y downwards.
+// The points of the shape in its own units, y downwards. resolve flips them to y up.
 std::vector<Point> natural(const Spec &s, double width, double height) {
     std::vector<Point> p;
     switch (s.kind) {
@@ -313,16 +313,19 @@ std::vector<Point> natural(const Spec &s, double width, double height) {
         }
         break;
     case kHeart:
-        // x = 16 sin^3 t, y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (y up in the formula, so flipped)
+        // x = 16 sin^3 t, y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (y up in the formula, so
+        // flipped)
         for (int i = 0; i < kCurveSamples; ++i) {
             const double t = 2 * kPi * i / kCurveSamples;
             const double st = std::sin(t);
-            const double y = 13 * std::cos(t) - 5 * std::cos(2 * t) - 2 * std::cos(3 * t) - std::cos(4 * t);
+            const double y =
+                13 * std::cos(t) - 5 * std::cos(2 * t) - 2 * std::cos(3 * t) - std::cos(4 * t);
             p.push_back(Point(16 * st * st * st, -y));
         }
         break;
     case kDrop:
-        // x = sin t sin^m(t / 2), y = -cos t: the tip at the top (t = 0), the round end at the bottom (t = pi)
+        // x = sin t sin^m(t / 2), y = -cos t: the tip at the top (t = 0), the round end at the
+        // bottom (t = pi)
         for (int i = 0; i < kCurveSamples; ++i) {
             const double t = 2 * kPi * i / kCurveSamples;
             p.push_back(Point(std::sin(t) * std::pow(std::sin(t / 2), s.exponent), -std::cos(t)));
@@ -517,18 +520,16 @@ std::vector<Point> resolve(const Spec &spec, const std::string &prefix) {
     drop_repeats(p); // two points that rounding made equal
     if (p.size() < 3)
         refuse("shape.value", field, "needs at least 3 distinct points");
+    // Generated points are y downwards in natural. A free silhouette is given y up (spec 002
+    // FR-015).
+    if (spec.kind != kFree)
+        for (std::size_t i = 0; i < p.size(); ++i)
+            p[i].y = 0.0 - p[i].y; // + 0.0 of the subtraction: no negative zero
     return p;
 }
 
 std::vector<Point> resolve_nailing_area(const Value &object, const std::string &prefix) {
     return resolve(parse_spec(object, prefix), prefix);
-}
-
-std::vector<Point> resolve_nailing_area_frame(const Value &object, const std::string &prefix) {
-    std::vector<Point> p = resolve_nailing_area(object, prefix);
-    for (std::size_t i = 0; i < p.size(); ++i)
-        p[i].y = 0.0 - p[i].y; // + 0.0 of the subtraction: no negative zero (as the offsets of the placement)
-    return p;
 }
 
 ResolvedFrame resolve_frame(const FrameParams &frame) {

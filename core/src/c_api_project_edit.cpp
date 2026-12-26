@@ -341,6 +341,17 @@ int32_t loomora_editor_layout_set_offset(loomora_editor *e, uint32_t layout, dou
     }
 }
 
+int32_t loomora_editor_image_set_width_cm(loomora_editor *e, uint32_t image, double width_cm) {
+    if (LOOMORA_UNLIKELY(e == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        e->editor.image_set_width_cm(image, width_cm);
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int32_t loomora_editor_add_image(loomora_editor *e, const char *json, const uint8_t *source, size_t source_len,
                                  const uint8_t *target_png, size_t target_len, const uint8_t *thumb_png,
                                  size_t thumb_len, uint32_t *id) {

@@ -572,8 +572,7 @@ struct ShapeCase {
 // The nails on a 3 mm grid inside the outline are drawn at their places in the frame of the outline, and the outline
 // is centred on the origin with the size of the case.
 void check_shape(const ShapeCase &c) {
-    // The outline of the resolver is y down, its frame is y up (resolve_nailing_area_frame negates
-    // y).
+    // The outline of the resolver is already in the frame of the nails (Y up).
     std::vector<double> xy(2 * kResolveCap);
     std::size_t count = 0;
     REQUIRE(loomora_shape_resolve(c.json, &xy[0], kResolveCap, &count) == 0);
@@ -581,7 +580,7 @@ void check_shape(const ShapeCase &c) {
     for (std::size_t i = 0; i < count; ++i) {
         Point p;
         p.x = xy[2 * i];
-        p.y = -xy[2 * i + 1];
+        p.y = xy[2 * i + 1];
         frame.push_back(p);
     }
     const Box box = bounds(frame);

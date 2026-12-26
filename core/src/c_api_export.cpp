@@ -115,7 +115,7 @@ TemplateNailingArea nailing_area_of(const loomora_nail_template_input &input,
     rapidjson::Document doc;
     loomora::shape::parse_text(input.shape_json, std::strlen(input.shape_json), doc);
     const std::vector<loomora::shape::Point> outline =
-        loomora::shape::resolve_nailing_area_frame(doc, std::string());
+        loomora::shape::resolve_nailing_area(doc, std::string());
     for (std::size_t i = 0; i < outline.size(); ++i)
         nailing_area.outline.push_back(std::make_pair(outline[i].x, outline[i].y));
     return nailing_area;

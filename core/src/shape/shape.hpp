@@ -91,21 +91,15 @@ Spec parse_spec(const rapidjson::Value &object, const std::string &prefix);
 // The members of a whole frame: parse_spec of the root, "name", "background", "exclusions".
 FrameParams parse_frame(const rapidjson::Value &root);
 
-// The closed polyline of a shape, centred at the origin, y downwards, rounded to 1e-6 mm, without a repeated
+// The closed polyline of a shape, centred at the origin, y up, rounded to 1e-6 mm, without a repeated
 // point. Throws FormatError when the outline is degenerate (a free silhouette without area); `prefix` is the
 // prefix of the field names in the message ("exclusions[1]").
 std::vector<Point> resolve(const Spec &spec, const std::string &prefix = std::string());
 
 // The nailing area a layout allows its nails in: parse_spec of `object` then resolve, the field
-// names starting with `prefix`. The points stay y downwards, as the shape outlines are.
+// names starting with `prefix`. The points are y up, as the shape outlines are.
 std::vector<Point> resolve_nailing_area(const rapidjson::Value &object, const std::string &prefix);
 
-// The same nailing area in the frame of the placement and of the nails (spec 002 FR-015: origin at
-// the centre of the bounding box, x to the right, y UP): resolve_nailing_area with the y of every
-// point negated. The layouts and the nails are checked against this one, never against
-// resolve_nailing_area.
-std::vector<Point> resolve_nailing_area_frame(const rapidjson::Value &object,
-                                              const std::string &prefix);
 
 // The outline and the exclusions of a frame resolved, each exclusion moved to its position, and checked: every
 // point of an exclusion inside the outline or within the tolerance of the format (0.01 mm).

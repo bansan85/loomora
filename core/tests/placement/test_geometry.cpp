@@ -1,6 +1,6 @@
-// Geometry of the placement (spec 005, T012; research R4, R5): arc length of a closed polyline,
-// even-odd point in polygon, and the rounding of a millimetre coordinate to the micrometre, half
-// away from zero.
+// Geometry of the placement (spec 005, T012, research R4 and R5): arc length of a closed polyline and of
+// an open one, even-odd point in polygon, and the rounding of a millimetre coordinate to the micrometre,
+// half away from zero.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -13,6 +13,7 @@
 
 using loomora::placement::Point;
 using loomora::placement::closed_arc_length;
+using loomora::placement::open_arc_length;
 using loomora::placement::point_in_polygon;
 using loomora::placement::round_to_um;
 
@@ -38,6 +39,20 @@ TEST_CASE("arc length of a closed polyline includes the closing segment", "[plac
     // A 2 mm square: the last side goes from the last vertex back to the first one.
     std::vector<Point> square = {{0.0, 0.0}, {2.0, 0.0}, {2.0, 2.0}, {0.0, 2.0}};
     REQUIRE(closed_arc_length(square) == Approx(8.0));
+}
+
+TEST_CASE("arc length of an open polyline leaves out the closing segment",
+          "[placement][geometry]") {
+    // The 2 mm square as an open chain of three sides: the side from the last vertex to the first is not counted.
+    std::vector<Point> chain = {{0.0, 0.0}, {2.0, 0.0}, {2.0, 2.0}, {0.0, 2.0}};
+    REQUIRE(open_arc_length(chain) == Approx(6.0));
+}
+
+TEST_CASE("arc length of an open polyline with fewer than two vertices is 0",
+          "[placement][geometry]") {
+    REQUIRE(open_arc_length(std::vector<Point>()) == 0.0);
+    const std::vector<Point> single = {{1.0, 1.0}};
+    REQUIRE(open_arc_length(single) == 0.0);
 }
 
 TEST_CASE("arc length of a 3-4-5 triangle is its perimeter", "[placement][geometry]") {

@@ -49,10 +49,11 @@ struct PlacedNail {
     std::int64_t y_um;
 };
 
-// The frame the placement works on, in millimetres, frame convention: the bounding box (width_mm by
-// height_mm, centred on (centre_x_mm, centre_y_mm), which is the origin for a layout),
-// the outline, the exclusion polygons, and the adjusted luminance raster (width 0 when the placement uses
-// no image).
+// The frame the placement works on, in millimetres, in the frame of the nails of the layout: the
+// bounding box (width_mm by height_mm, centred on (centre_x_mm, centre_y_mm), the centre of the
+// support, which is minus the layout offset), the outline, the exclusion polygons, and the adjusted
+// luminance raster (width 0 when the placement uses no image). The outline and the exclusions are
+// in that same frame.
 struct Geometry {
     double width_mm = 0.0;
     double height_mm = 0.0;
@@ -112,8 +113,13 @@ class Context {
     // Counts one candidate attempt. A method checks it after each attempt and returns when it is false.
     bool attempt() { return progress_.attempt(); }
 
-    // True when (x_um, y_um) is at least the minimum distance away from every nail accepted so far.
-    bool accepts(std::int64_t x_um, std::int64_t y_um) const { return grid_.accepts(x_um, y_um); }
+    // True when (x_um, y_um) is at least the minimum distance away from every nail accepted so far
+    // and from the support edge (clear_of_edge).
+    bool accepts(std::int64_t x_um, std::int64_t y_um) const;
+
+    // True when (x_um, y_um) is at least the minimum distance away from the outline of the support,
+    // the physical edge before the clip to the nailing area.
+    bool clear_of_edge(std::int64_t x_um, std::int64_t y_um) const;
 
     // Keeps a nail of the given NailKind at (x_um, y_um), in generation order. The caller checks
     // accepts() first.
@@ -139,6 +145,7 @@ class Context {
     const Params &params_;
     const Geometry &geometry_;
     Progress &progress_;
+    std::int64_t min_distance_um_; // the minimum distance, at least 1 micrometre
     DistanceGrid grid_;
     std::vector<PlacedNail> nails_;
     std::int64_t spacing_um_;

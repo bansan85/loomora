@@ -317,6 +317,10 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorLayoutSetOffset(nint editor, uint layout, double xMm, double yMm);
 
+    [LibraryImport(Library, EntryPoint = "loomora_editor_image_set_width_cm")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorImageSetWidthCm(nint editor, uint image, double widthCm);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_add_image")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorAddImage(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
@@ -554,8 +558,8 @@ internal static unsafe partial class Native
                                                int hasImage, byte* field, nuint fieldCap, byte* message, nuint messageCap);
 
     // The whole check of a run's input (loomora_placement.h, spec 005): the rules of loomora_placement_check, then the
-    // outline, the exclusions and the raster of the input, as loomora_placement_run refuses them. It enables Generate
-    // nails. 0 when every rule holds, otherwise the code, with the JSON name of the refused member in field and the English
+    // outline, the exclusions and the raster of the input, as loomora_placement_run refuses them. It enables the run
+    // that computes the nails. 0 when every rule holds, otherwise the code, with the JSON name of the refused member in field and the English
     // reason in message (both NUL-terminated).
     [LibraryImport(Library, EntryPoint = "loomora_placement_validate")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
