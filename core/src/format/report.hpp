@@ -22,7 +22,8 @@ enum ItemKind {
     kItemLayout = 2,
     kItemImage = 3,
     kItemSpool = 4,
-    kItemResult = 5
+    kItemResult = 5,
+    kItemAnchored = 7
 };
 
 struct Issue {

@@ -177,6 +177,10 @@ void build_plan(const ProjectEditor &e, std::vector<Planned> &plan) {
     std::map<std::uint32_t, std::vector<std::uint32_t> > layouts_of;
     for (std::map<std::uint32_t, StagedLayout>::const_iterator it = e.layouts().begin(); it != e.layouts().end(); ++it)
         layouts_of[it->second.layout.frame].push_back(it->first);
+    std::map<std::uint32_t, std::vector<std::uint32_t>> sets_of;
+    for (std::map<std::uint32_t, model::AnchoredSet>::const_iterator it = e.anchored().begin();
+         it != e.anchored().end(); ++it)
+        sets_of[it->second.image].push_back(it->first);
 
     for (std::map<std::uint32_t, StagedFrame>::const_iterator fit = e.frames().begin(); fit != e.frames().end();
          ++fit) {
@@ -220,6 +224,10 @@ void build_plan(const ProjectEditor &e, std::vector<Planned> &plan) {
         if (img.image.has_target)
             add_blob(plan, img.image.target.entry, img.target);
         add_blob(plan, img.image.thumbnail.entry, img.thumbnail);
+        const std::vector<std::uint32_t> &sets = sets_of[it->first];
+        for (std::size_t i = 0; i < sets.size(); ++i)
+            add_text(plan, anchored_entry(it->first, sets[i]),
+                     anchored_json(e.anchored().find(sets[i])->second));
     }
     for (std::map<std::uint32_t, StagedResult>::const_iterator it = e.results().begin(); it != e.results().end();
          ++it) {

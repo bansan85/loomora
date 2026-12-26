@@ -352,6 +352,32 @@ int32_t loomora_editor_image_set_width_cm(loomora_editor *e, uint32_t image, dou
     }
 }
 
+int32_t loomora_editor_add_anchored(loomora_editor *e, uint32_t image, const char *json,
+                                    uint32_t *id) {
+    if (LOOMORA_UNLIKELY(e == nullptr || json == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        const uint32_t added =
+            e->editor.add_anchored(image, loomora::format::anchored_name_of_json(text_of(json)));
+        if (id != nullptr)
+            *id = added;
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_editor_anchored_rename(loomora_editor *e, uint32_t set, const char *name) {
+    if (LOOMORA_UNLIKELY(e == nullptr || name == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        e->editor.anchored_rename(set, std::string(name));
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int32_t loomora_editor_add_image(loomora_editor *e, const char *json, const uint8_t *source, size_t source_len,
                                  const uint8_t *target_png, size_t target_len, const uint8_t *thumb_png,
                                  size_t thumb_len, uint32_t *id) {

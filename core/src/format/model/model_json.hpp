@@ -1,16 +1,19 @@
 // Reading the JSON entries of a project into the model structs (project-format.md section 4):
-// manifest.json, spools.json, frame.json, layout.json, image.json and result.json. The input is a
-// parsed DOM (json::parse_document); unknown members are ignored (FR-020), a missing required
-// member, a value of the wrong type or a value outside its set is a FormatError(LOOMORA_ERR_CORRUPT)
-// with the schema.* / num.not_finite codes of json_in.hpp. These functions only read: the rules of
-// the data model (ranges, lengths, patterns) are the check_* functions of the model headers.
+// manifest.json, spools.json, frame.json, layout.json, image.json, result.json and anchored.json.
+// The input is a parsed DOM (json::parse_document). Unknown members are ignored (FR-020), except in
+// the closed anchored.json. A missing required member, a value of the wrong type or a value outside
+// its set is a FormatError(LOOMORA_ERR_CORRUPT) with the schema.* / num.not_finite codes of
+// json_in.hpp. These functions only read: the rules of the data model (ranges, lengths, patterns)
+// are the check_* functions of the model headers.
 #ifndef LOOMORA_FORMAT_MODEL_MODEL_JSON_HPP
 #define LOOMORA_FORMAT_MODEL_MODEL_JSON_HPP
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
 #include "format/json/json_in.hpp"
+#include "format/model/anchored.hpp"
 #include "format/model/frame.hpp"
 #include "format/model/image.hpp"
 #include "format/model/layout.hpp"
@@ -30,6 +33,11 @@ void parse_manifest(const json::Value &root, Manifest &out, const std::string &e
 void parse_spools(const json::Value &root, std::vector<Spool> &out, std::vector<std::string> *texts,
                   const std::string &entry);
 void parse_frame(const json::Value &root, Frame &out, const std::string &entry);
+// Refuses a member of `object` that is not one of the `count` names (foreign_member, ADR 0028).
+void refuse_foreign_members(const json::Value &object, const char *const *names, std::size_t count,
+                            const std::string &entry);
+// The whole anchored.json object: id, name and image required, no other member (ADR 0048 point 2).
+void parse_anchored(const json::Value &root, AnchoredSet &out, const std::string &entry);
 void parse_layout(const json::Value &root, Layout &out, const std::string &entry);
 void parse_image(const json::Value &root, Image &out, const std::string &entry);
 void parse_result(const json::Value &root, Result &out, const std::string &entry);

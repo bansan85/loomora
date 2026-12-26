@@ -46,6 +46,7 @@
 #include <vector>
 
 #include "format/codec/sequence_codec.hpp"
+#include "format/model/anchored.hpp"
 #include "format/model/frame.hpp"
 #include "format/model/image.hpp"
 #include "format/model/layout.hpp"
@@ -95,6 +96,8 @@ std::string frame_entry(std::uint32_t frame);                       // frames/<f
 std::string mesh_entry_name(std::uint32_t frame);                    // frames/<fid>/mesh.bin
 std::string layout_entry(std::uint32_t frame, std::uint32_t layout); // .../layouts/<lid>/layout.json
 std::string nails_entry(std::uint32_t frame, std::uint32_t layout);  // .../layouts/<lid>/nails.json
+std::string anchored_entry(std::uint32_t image,
+                           std::uint32_t set); // images/<iid>/anchored/<set>/anchored.json
 std::string image_entry(std::uint32_t image);                       // images/<iid>/image.json
 std::string image_source_entry(std::uint32_t image, const std::string &ext); // source.<ext>
 std::string image_target_entry(std::uint32_t image);                // target.png
@@ -213,6 +216,14 @@ class ProjectEditor {
     // Sets the offset of a layout in mm (X to the right, Y up). NOT_FOUND for an unknown layout;
     // LOOMORA_ERR_INVALID_ITEM when x_mm or y_mm is not finite, the message of the error names the field.
     void layout_set_offset(std::uint32_t layout, double x_mm, double y_mm);
+    // An anchored nail set of `image` named `name` (ADR 0048). The identifier is next_anchored_id
+    // of compute.json (1 when there is none), which is then stored as the next one. NOT_FOUND for
+    // an unknown image. LOOMORA_ERR_INVALID_ITEM for an empty name, a name over 256 bytes or a name
+    // another set of the image has. The rules of the set are compute.json's (set_compute), not this
+    // call's.
+    std::uint32_t add_anchored(std::uint32_t image, const std::string &name);
+    // Renames an anchored set, with the rules of add_anchored. NOT_FOUND for an unknown set.
+    void anchored_rename(std::uint32_t set, const std::string &name);
     // `source` is required (a full project keeps the source image), `target` is optional,
     // `thumbnail` is required. Metadata is stripped from every image; the thumbnail must be a PNG
     // within 256 x 256 px and 64 KiB.
@@ -255,9 +266,10 @@ class ProjectEditor {
     std::string compute_text() const;
 
     // ---- editing (dependency rules in the file comment) ---------------------------------------
-    // What `operation` (kOpRemove, kOpChange) on an item would remove: layouts first, then the
-    // Strings of compute.json (kind LOOMORA_KIND_STRING, removals only), then results, each in
-    // increasing identifier. NOT_FOUND for an unknown item, INVALID for an unknown operation.
+    // What `operation` (kOpRemove, kOpChange) on an item would remove: the anchored sets of an
+    // image (removals only), then layouts, then the Strings of compute.json (kind
+    // LOOMORA_KIND_STRING, removals only), then results, each in increasing identifier. NOT_FOUND
+    // for an unknown item, INVALID for an unknown operation.
     std::vector<ItemRef> dependents(int kind, std::uint32_t id, int operation) const;
     // The JSON part of an item (the fields the editor does not own are kept).
     void replace_item(int kind, std::uint32_t id, const std::string &json, bool confirm);
@@ -291,6 +303,8 @@ class ProjectEditor {
     const model::Manifest &manifest() const { return manifest_; }
     const std::map<std::uint32_t, StagedFrame> &frames() const { return frames_; }
     const std::map<std::uint32_t, StagedLayout> &layouts() const { return layouts_; }
+    // The anchored nail sets (ADR 0048), keyed by set identifier. Each names its image.
+    const std::map<std::uint32_t, model::AnchoredSet> &anchored() const { return anchored_; }
     const std::map<std::uint32_t, StagedImage> &images() const { return images_; }
     const std::map<std::uint32_t, model::Spool> &spools() const { return spools_; }
     const std::map<std::uint32_t, StagedResult> &results() const { return results_; }
@@ -337,6 +351,7 @@ class ProjectEditor {
     model::Manifest manifest_;
     std::map<std::uint32_t, StagedFrame> frames_;
     std::map<std::uint32_t, StagedLayout> layouts_;
+    std::map<std::uint32_t, model::AnchoredSet> anchored_;
     std::map<std::uint32_t, StagedImage> images_;
     std::map<std::uint32_t, model::Spool> spools_;
     std::map<std::uint32_t, StagedResult> results_;

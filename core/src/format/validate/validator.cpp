@@ -6,12 +6,14 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "format/codec/image_meta.hpp"
 #include "format/codec/mesh_codec.hpp"
 #include "format/codec/sequence_codec.hpp"
 #include "format/limits.hpp"
+#include "format/project_editor.hpp"
 #include "format/project_reader.hpp"
 #include "format/validate/geometry.hpp"
 
@@ -109,6 +111,7 @@ struct Validator {
     // ---- layouts and steps --------------------------------------------------------------------------
     void layouts();
     void anchored_results();
+    void anchored_sets();
     void layout(const LayoutRecord &lr);
     void nails_in_frame(const LayoutRecord &lr, const FrameRecord &fr, const model::NailTable &t);
     void steps(const ResultRecord &rr, const std::vector<std::uint32_t> &sorted_ids, bool dense);
@@ -470,6 +473,20 @@ void Validator::layouts() {
 }
 
 // The steps of an anchored run name the nails the run stores (spec 014), not the nails of a layout.
+// The anchored sets of the reader against its images (ADR 0048): a set of a missing image is an
+// error.
+void Validator::anchored_sets() {
+    std::map<std::uint32_t, model::AnchoredSet> sets;
+    for (std::map<std::uint32_t, AnchoredRecord>::const_iterator it = rd.anchored().begin();
+         it != rd.anchored().end(); ++it)
+        sets[it->first] = it->second.set;
+    std::set<std::uint32_t> image_ids;
+    for (std::map<std::uint32_t, ImageRecord>::const_iterator it = rd.images().begin();
+         it != rd.images().end(); ++it)
+        image_ids.insert(it->first);
+    check_anchored_sets(sets, image_ids, report);
+}
+
 void Validator::anchored_results() {
     for (std::map<std::uint32_t, ResultRecord>::const_iterator it = rd.results().begin();
          it != rd.results().end(); ++it) {
@@ -581,10 +598,28 @@ void validate_semantic(const ProjectReader &reader, Report &report) {
     if (v.full) {
         v.layouts();
         v.anchored_results();
+        v.anchored_sets();
     }
     v.thumbnails();
     v.timestamps();
     v.thresholds();
+}
+
+void check_anchored_sets(const std::map<std::uint32_t, model::AnchoredSet> &sets,
+                         const std::set<std::uint32_t> &image_ids, Report &report) {
+    std::set<std::pair<std::uint32_t, std::string>> names; // (image, name) of the sets seen so far
+    for (std::map<std::uint32_t, model::AnchoredSet>::const_iterator it = sets.begin();
+         it != sets.end(); ++it) {
+        const model::AnchoredSet &s = it->second;
+        const std::string entry = anchored_entry(s.image, s.id);
+        if (image_ids.count(s.image) == 0)
+            error(report, "ref.missing", entry, kItemAnchored, s.id,
+                  "image " + num(s.image) + " does not exist");
+        if (!names.insert(std::make_pair(s.image, s.name)).second)
+            error(report, "anchored.duplicate_name", entry, kItemAnchored, s.id,
+                  "name \"" + s.name + "\" is already used by another set of image " +
+                      num(s.image));
+    }
 }
 
 } // namespace format

@@ -9,6 +9,8 @@
 #include "format/io/memory_io.hpp"
 #include "format/item_json.hpp"
 #include "format/json/json_in.hpp"
+#include "format/json/json_out.hpp"
+#include "format/validate/validator.hpp"
 #include "format/zip/zip_reader.hpp"
 #include "jobs/jobs.hpp"
 #include "loomora.h"
@@ -68,7 +70,7 @@ void require_utf8(const std::string &text, const char *what) {
 // counter above the largest identifier means that every identifier of the kind is taken.
 std::uint32_t peek_id(std::uint64_t counter, const char *what) {
     if (counter == 0 || counter > kMaxIdentifier)
-        throw FormatError(LOOMORA_ERR_INVALID_ITEM, std::string("no identifier left for a ") + what);
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, std::string("no identifier left for ") + what);
     return static_cast<std::uint32_t>(counter);
 }
 
@@ -81,9 +83,10 @@ std::vector<std::uint8_t> clean_thumbnail(const ByteSpan &thumb, ItemKind kind, 
     return clean;
 }
 
-
+// The kinds the editor takes: the items of the project (LOOMORA_KIND_FRAME to LOOMORA_KIND_RESULT)
+// and the anchored sets. A String (kind 6) is not an item of the editor.
 ItemKind item_kind_of(int kind) {
-    if (kind < LOOMORA_KIND_FRAME || kind > LOOMORA_KIND_RESULT)
+    if ((kind < LOOMORA_KIND_FRAME || kind > LOOMORA_KIND_RESULT) && kind != LOOMORA_KIND_ANCHORED)
         not_found("unknown item kind " + dec(static_cast<std::uint64_t>(kind < 0 ? 0 : kind)));
     return static_cast<ItemKind>(kind);
 }
@@ -206,6 +209,126 @@ std::string entry_extension(const std::string &entry) {
     return dot == std::string::npos ? std::string() : entry.substr(dot + 1);
 }
 
+// ---- anchored sets (ADR 0048) ----------------------------------------------------------------------
+
+// next_anchored_id of the object `root` (compute.json), 0 when there is none. A member that is not
+// an unsigned integer is refused. A root that is not an object has none.
+std::uint64_t next_anchored_id_in(const json::Value &root) {
+    if (!root.IsObject())
+        return 0;
+    json::Value::ConstMemberIterator m = root.FindMember("next_anchored_id");
+    if (m == root.MemberEnd())
+        return 0;
+    if (!m->value.IsUint64())
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, "next_anchored_id must be an unsigned integer");
+    return m->value.GetUint64();
+}
+
+// next_anchored_id of the compute.json text `text` (0 for an empty text).
+std::uint64_t next_anchored_id_of(const std::string &text) {
+    if (text.empty())
+        return 0;
+    json::Document doc;
+    json::parse_document(text.data(), text.size(), doc, kComputeName);
+    return next_anchored_id_in(doc);
+}
+
+// The compute.json text `text` with next_anchored_id set to `next`. The other members are kept. An
+// empty text gives an object that holds only that member.
+std::string with_next_anchored_id(const std::string &text, std::uint64_t next) {
+    json::Document doc;
+    if (text.empty())
+        doc.SetObject();
+    else
+        json::parse_document(text.data(), text.size(), doc, kComputeName);
+    if (!doc.IsObject())
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, "compute.json is not a JSON object");
+    json::Value::MemberIterator m = doc.FindMember("next_anchored_id");
+    if (m != doc.MemberEnd()) {
+        m->value.SetUint64(next);
+    } else {
+        static const char kName[] = "next_anchored_id";
+        json::Value key(kName, static_cast<rapidjson::SizeType>(sizeof kName - 1),
+                        doc.GetAllocator());
+        json::Value value(next);
+        doc.AddMember(key, value, doc.GetAllocator());
+    }
+    std::string out;
+    json::JsonWriter writer(out);
+    writer.value(doc);
+    return out;
+}
+
+// The String identifier of a key of the "strings" object of compute.json: a decimal number from 1
+// to 4,294,967,295 without a leading zero. Any other key is not a String (0).
+std::uint32_t string_id_of_key(const char *key, std::size_t len) {
+    if (len == 0 || len > 10 || (len > 1 && key[0] == '0'))
+        return 0;
+    std::uint64_t value = 0;
+    for (std::size_t i = 0; i < len; ++i) {
+        if (key[i] < '0' || key[i] > '9')
+            return 0;
+        value = value * 10 + static_cast<std::uint64_t>(key[i] - '0');
+    }
+    return (value == 0 || value > kMaxIdentifier) ? 0 : static_cast<std::uint32_t>(value);
+}
+
+// The identifiers of the Strings of the compute.json text `text` whose member "anchored" is the set
+// `set` (ADR 0048 point 6), in increasing order. An empty text, or one without such a String, gives
+// none.
+std::set<std::uint32_t> strings_with_set(const std::string &text, std::uint32_t set) {
+    std::set<std::uint32_t> out;
+    if (text.empty())
+        return out;
+    json::Document doc;
+    json::parse_document(text.data(), text.size(), doc, kComputeName);
+    const json::Value &root = doc;
+    if (!root.IsObject())
+        return out;
+    json::Value::ConstMemberIterator strings = root.FindMember("strings");
+    if (strings == root.MemberEnd() || !strings->value.IsObject())
+        return out;
+    for (json::Value::ConstMemberIterator it = strings->value.MemberBegin();
+         it != strings->value.MemberEnd(); ++it) {
+        const std::uint32_t id = string_id_of_key(it->name.GetString(), it->name.GetStringLength());
+        if (id == 0 || !it->value.IsObject())
+            continue;
+        json::Value::ConstMemberIterator set_member = it->value.FindMember("anchored");
+        if (set_member != it->value.MemberEnd() && set_member->value.IsUint64() &&
+            set_member->value.GetUint64() == set)
+            out.insert(id);
+    }
+    return out;
+}
+
+// The identifiers of the anchored sets of `image`, in increasing order.
+std::vector<std::uint32_t> sets_of_image(const std::map<std::uint32_t, model::AnchoredSet> &sets,
+                                         std::uint32_t image) {
+    std::vector<std::uint32_t> out;
+    for (std::map<std::uint32_t, model::AnchoredSet>::const_iterator it = sets.begin();
+         it != sets.end(); ++it)
+        if (it->second.image == image)
+            out.push_back(it->first);
+    return out;
+}
+
+// The rules of a set name, for an add or a rename: not empty, at most 256 bytes, UTF-8, and not the
+// name of another set of the same image. `set` carries the new name.
+void check_anchored_name(const std::map<std::uint32_t, model::AnchoredSet> &sets,
+                         const model::AnchoredSet &set) {
+    const std::string entry = anchored_entry(set.image, set.id);
+    require_utf8(set.name, "name");
+    Report report;
+    model::check_anchored(set, entry, report);
+    throw_if_errors(report);
+    for (std::map<std::uint32_t, model::AnchoredSet>::const_iterator it = sets.begin();
+         it != sets.end(); ++it)
+        if (it->first != set.id && it->second.image == set.image && it->second.name == set.name)
+            invalid_item("anchored.duplicate_name", entry, kItemAnchored, set.id,
+                         "name \"" + set.name + "\" is already used by another set of image " +
+                             dec(set.image));
+}
+
 } // namespace
 
 // ---- entry names ---------------------------------------------------------------------------------
@@ -216,6 +339,9 @@ std::string layout_entry(std::uint32_t f, std::uint32_t l) {
 }
 std::string nails_entry(std::uint32_t f, std::uint32_t l) {
     return "frames/" + dec(f) + "/layouts/" + dec(l) + "/nails.json";
+}
+std::string anchored_entry(std::uint32_t i, std::uint32_t s) {
+    return "images/" + dec(i) + "/anchored/" + dec(s) + "/anchored.json";
 }
 std::string mesh_entry_name(std::uint32_t f) { return "frames/" + dec(f) + "/mesh.bin"; }
 std::string image_entry(std::uint32_t i) { return "images/" + dec(i) + "/image.json"; }
@@ -268,7 +394,7 @@ void ProjectEditor::set_generator(const model::Generator &generator) {
 
 std::uint32_t ProjectEditor::add_spool(const model::Spool &spool) {
     model::Spool s = spool;
-    s.id = peek_id(manifest_.next_id.spool, "spool");
+    s.id = peek_id(manifest_.next_id.spool, "a spool");
     Report report;
     model::check_spool(s, "spools.json", report);
     throw_if_errors(report);
@@ -281,7 +407,7 @@ std::uint32_t ProjectEditor::add_spool(const model::Spool &spool) {
 
 std::uint32_t ProjectEditor::add_frame(const model::Frame &frame) {
     model::Frame f = frame;
-    f.id = peek_id(manifest_.next_id.frame, "frame");
+    f.id = peek_id(manifest_.next_id.frame, "a frame");
     // A "mesh" object in the JSON only carries the optional description (watertight, manifold, source,
     // construction); the counts and flags come with frame_set_mesh, so the frame has no mesh yet.
     f.has_mesh = false;
@@ -304,7 +430,7 @@ std::uint32_t ProjectEditor::add_layout(std::uint32_t frame, const model::Layout
         not_found("frame " + dec(frame) + " does not exist");
     StagedLayout staged;
     staged.layout = layout;
-    staged.layout.id = peek_id(manifest_.next_id.layout, "layout");
+    staged.layout.id = peek_id(manifest_.next_id.layout, "a layout");
     staged.layout.frame = frame;
     staged.layout.nail_count = nails.size();
     const std::string entry = layout_entry(frame, staged.layout.id);
@@ -380,12 +506,45 @@ void ProjectEditor::layout_set_label(std::uint32_t layout, std::uint32_t nail_id
     }
 }
 
+std::uint32_t ProjectEditor::add_anchored(std::uint32_t image, const std::string &name) {
+    if (images_.find(image) == images_.end())
+        not_found("image " + dec(image) + " does not exist");
+    // The identifier is next_anchored_id (1 when compute.json has none). A set identifier is never
+    // reused.
+    const std::string text = compute_text();
+    const std::uint64_t next = next_anchored_id_of(text);
+    model::AnchoredSet set;
+    set.id = peek_id(next == 0 ? 1 : next, "an anchored set");
+    set.image = image;
+    set.name = name;
+    check_anchored_name(anchored_, set);
+    if (anchored_.find(set.id) != anchored_.end())
+        invalid_item("anchored.id_used", anchored_entry(image, set.id), kItemAnchored, set.id,
+                     "next_anchored_id of compute.json is not above the identifiers of the sets");
+    const std::string stored = with_next_anchored_id(text, static_cast<std::uint64_t>(set.id) + 1);
+    anchored_[set.id] = set;
+    compute_ = Blob();
+    compute_.bytes.assign(stored.begin(), stored.end());
+    has_compute_ = true;
+    return set.id;
+}
+
+void ProjectEditor::anchored_rename(std::uint32_t set, const std::string &name) {
+    std::map<std::uint32_t, model::AnchoredSet>::iterator it = anchored_.find(set);
+    if (it == anchored_.end())
+        not_found("anchored set " + dec(set) + " does not exist");
+    model::AnchoredSet renamed = it->second;
+    renamed.name = name;
+    check_anchored_name(anchored_, renamed);
+    it->second = renamed;
+}
+
 std::uint32_t ProjectEditor::add_image(const model::Image &image, const ByteSpan &source, const ByteSpan &target,
                                        const ByteSpan &thumbnail) {
     StagedImage staged;
     model::Image &img = staged.image;
     img = image;
-    img.id = peek_id(manifest_.next_id.image, "image");
+    img.id = peek_id(manifest_.next_id.image, "an image");
     const std::string entry = image_entry(img.id);
 
     if (!source.present())
@@ -428,7 +587,7 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, const model
     StagedResult staged;
     model::Result &r = staged.result;
     r = result;
-    r.id = peek_id(manifest_.next_id.result, "result");
+    r.id = peek_id(manifest_.next_id.result, "a result");
     const std::string entry = result_entry(r.id);
     if (step_count > 0xFFFFFFFFull)
         invalid_item("seq.count", entry, kItemResult, r.id, "a sequence holds at most 4,294,967,295 steps");
@@ -614,6 +773,9 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base) : base_(
         sr.nails_kept = sr.result.has_nails;
         results_[it->first] = sr;
     }
+    for (std::map<std::uint32_t, AnchoredRecord>::const_iterator it = r.anchored().begin();
+         it != r.anchored().end(); ++it)
+        anchored_[it->first] = it->second.set;
     const std::vector<ZipEntry> &entries = r.zip().entries();
     for (std::size_t i = 0; i < entries.size(); ++i)
         if (classify_entry(entries[i].name).role == kRoleUnknown)
@@ -711,7 +873,7 @@ std::vector<ItemRef> ProjectEditor::dependents(int kind, std::uint32_t id, int o
         throw FormatError(LOOMORA_ERR_INVALID, "operation must be LOOMORA_OP_REMOVE or LOOMORA_OP_CHANGE");
     item_kind_of(kind);
     std::vector<ItemRef> out;
-    std::vector<std::uint32_t> layouts, results;
+    std::vector<std::uint32_t> sets, layouts, results;
     switch (kind) {
     case LOOMORA_KIND_FRAME:
         if (frames_.find(id) == frames_.end())
@@ -726,9 +888,16 @@ std::vector<ItemRef> ProjectEditor::dependents(int kind, std::uint32_t id, int o
             not_found("layout " + dec(id) + " does not exist");
         results = results_of_layout(id);
         break;
+    case LOOMORA_KIND_ANCHORED:
+        if (anchored_.find(id) == anchored_.end())
+            not_found("anchored set " + dec(id) + " does not exist");
+        break;
     case LOOMORA_KIND_IMAGE:
         if (images_.find(id) == images_.end())
             not_found("image " + dec(id) + " does not exist");
+        // Removing an image removes its anchored sets. Changing its pixels keeps them.
+        if (operation == kOpRemove)
+            sets = sets_of_image(anchored_, id);
         results = results_of_image(id);
         break;
     case LOOMORA_KIND_SPOOL:
@@ -741,21 +910,35 @@ std::vector<ItemRef> ProjectEditor::dependents(int kind, std::uint32_t id, int o
             not_found("result " + dec(id) + " does not exist");
         break;
     }
-    // The Strings of compute.json that use a removed frame, layout or image (spec 014, data-model
-    // Dependencies).
-    std::vector<jobs::StringRef> strings;
-    if (operation == kOpRemove &&
-        (kind == LOOMORA_KIND_FRAME || kind == LOOMORA_KIND_LAYOUT || kind == LOOMORA_KIND_IMAGE)) {
+    // The Strings of compute.json that use a removed frame, layout, image or anchored set (spec
+    // 014, data-model Dependencies, ADR 0048 point 9). A String names its set with its member
+    // "anchored".
+    std::set<std::uint32_t> strings;
+    if (operation == kOpRemove && (kind == LOOMORA_KIND_FRAME || kind == LOOMORA_KIND_LAYOUT ||
+                                   kind == LOOMORA_KIND_IMAGE || kind == LOOMORA_KIND_ANCHORED)) {
         const std::string text = compute_text();
-        const jobs::ItemKind item = kind == LOOMORA_KIND_FRAME    ? jobs::ItemKind::frame
-                                    : kind == LOOMORA_KIND_LAYOUT ? jobs::ItemKind::layout
-                                                                  : jobs::ItemKind::image;
-        strings = jobs::strings_using(text.data(), text.size(), item, id);
+        if (kind == LOOMORA_KIND_ANCHORED) {
+            strings = strings_with_set(text, id);
+        } else {
+            const jobs::ItemKind item = kind == LOOMORA_KIND_FRAME    ? jobs::ItemKind::frame
+                                        : kind == LOOMORA_KIND_LAYOUT ? jobs::ItemKind::layout
+                                                                      : jobs::ItemKind::image;
+            const std::vector<jobs::StringRef> named =
+                jobs::strings_using(text.data(), text.size(), item, id);
+            for (std::size_t i = 0; i < named.size(); ++i)
+                strings.insert(named[i].id);
+        }
+        for (std::size_t i = 0; i < sets.size(); ++i) {
+            const std::set<std::uint32_t> users = strings_with_set(text, sets[i]);
+            strings.insert(users.begin(), users.end());
+        }
     }
+    for (std::size_t i = 0; i < sets.size(); ++i)
+        out.push_back(ItemRef(LOOMORA_KIND_ANCHORED, sets[i]));
     for (std::size_t i = 0; i < layouts.size(); ++i)
         out.push_back(ItemRef(LOOMORA_KIND_LAYOUT, layouts[i]));
-    for (std::size_t i = 0; i < strings.size(); ++i)
-        out.push_back(ItemRef(LOOMORA_KIND_STRING, strings[i].id));
+    for (std::set<std::uint32_t>::const_iterator it = strings.begin(); it != strings.end(); ++it)
+        out.push_back(ItemRef(LOOMORA_KIND_STRING, *it));
     for (std::size_t i = 0; i < results.size(); ++i)
         out.push_back(ItemRef(LOOMORA_KIND_RESULT, results[i]));
     return out;
@@ -764,25 +947,31 @@ std::vector<ItemRef> ProjectEditor::dependents(int kind, std::uint32_t id, int o
 void ProjectEditor::require_confirmed(const std::vector<ItemRef> &deps, bool confirm, int kind, std::uint32_t id) const {
     if (deps.empty() || confirm)
         return;
-    static const char *const names[] = {"", "frame", "layout", "image", "spool", "result"};
-    std::size_t layouts = 0, strings = 0, results = 0;
+    static const char *const names[] = {"",      "frame",  "layout", "image",
+                                        "spool", "result", "",       "anchored set"};
+    std::size_t layouts = 0, sets = 0, strings = 0, results = 0;
     for (std::size_t i = 0; i < deps.size(); ++i) {
         if (deps[i].kind == LOOMORA_KIND_LAYOUT)
             ++layouts;
+        else if (deps[i].kind == LOOMORA_KIND_ANCHORED)
+            ++sets;
         else if (deps[i].kind == LOOMORA_KIND_STRING)
             ++strings;
         else
             ++results;
     }
-    std::string msg = std::string(names[kind]) + " " + dec(id) + " has dependents (";
-    if (layouts != 0)
-        msg += dec(layouts) + " layout(s)" + (strings != 0 || results != 0 ? ", " : "");
-    if (strings != 0)
-        msg += dec(strings) + " String(s)" + (results != 0 ? ", " : "");
-    if (results != 0)
-        msg += dec(results) + " result(s)";
-    msg += "): confirm to remove them";
-    throw FormatError(LOOMORA_ERR_HAS_DEPENDENTS, msg);
+    const std::pair<std::size_t, std::string> counts[] = {
+        std::make_pair(layouts, std::string("layout(s)")),
+        std::make_pair(sets, std::string("anchored set(s)")),
+        std::make_pair(strings, std::string("String(s)")),
+        std::make_pair(results, std::string("result(s)"))};
+    std::string listed;
+    for (std::size_t i = 0; i < 4; ++i)
+        if (counts[i].first != 0)
+            listed += (listed.empty() ? "" : ", ") + dec(counts[i].first) + " " + counts[i].second;
+    throw FormatError(LOOMORA_ERR_HAS_DEPENDENTS, std::string(names[kind]) + " " + dec(id) +
+                                                      " has dependents (" + listed +
+                                                      "): confirm to remove them");
 }
 
 void ProjectEditor::erase_order(std::vector<std::uint32_t> &list, std::uint32_t id) {
@@ -939,20 +1128,30 @@ std::string ProjectEditor::compute_text() const {
 }
 
 void ProjectEditor::set_compute(const ByteSpan &data) {
+    // A saved next_anchored_id is never lowered, and compute.json is not removed while it holds one
+    // (ADR 0048 point 4): an anchored set identifier is never reused.
+    const std::uint64_t saved = next_anchored_id_of(compute_text());
     if (data.data == nullptr) {
+        if (saved != 0)
+            throw FormatError(LOOMORA_ERR_INVALID_ITEM,
+                              "compute.json holds next_anchored_id and cannot be removed");
         has_compute_ = false;
         compute_ = Blob();
         return;
     }
     // Well-formed JSON is the only rule here: the caller validated the content with jobs::validate.
+    json::Document doc;
     try {
-        json::Document doc;
         json::parse_document(reinterpret_cast<const char *>(data.data), data.len, doc, kComputeName);
     } catch (const FormatError &e) {
         if (e.has_issue())
             throw FormatError(LOOMORA_ERR_INVALID, e.issue());
         throw FormatError(LOOMORA_ERR_INVALID, e.what());
     }
+    if (next_anchored_id_in(doc) < saved)
+        throw FormatError(
+            LOOMORA_ERR_INVALID_ITEM,
+            "next_anchored_id is lower than the saved one: an identifier is never reused");
     compute_ = Blob();
     compute_.bytes.assign(data.data, data.data + data.len);
     has_compute_ = true;
@@ -975,6 +1174,10 @@ void ProjectEditor::replace_item(int kind, std::uint32_t id, const std::string &
     case LOOMORA_KIND_SPOOL:
         replace_spool_json(id, json, confirm);
         break;
+    case LOOMORA_KIND_ANCHORED:
+        // Not a result: the default branch below would change one with the same identifier.
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM,
+                          "replace_item does not change an anchored set: rename it instead");
     default:
         replace_result_json(id, json);
         break;
@@ -1287,11 +1490,8 @@ void ProjectEditor::remove_item(int kind, std::uint32_t id, bool confirm) {
     item_kind_of(kind);
     const std::vector<ItemRef> deps = dependents(kind, id, kOpRemove); // also checks that the item exists
     require_confirmed(deps, confirm, kind, id);
-    for (std::size_t i = 0; i < deps.size(); ++i) {
-        if (deps[i].kind == LOOMORA_KIND_LAYOUT)
-            remove_layout(deps[i].id);
-    }
-    // The Strings go out of compute.json in one rewrite; the results are removed after them.
+    // The Strings go out of compute.json in one rewrite, before anything else changes: a refused
+    // rewrite then leaves the editor as it was. The results are removed after them.
     std::set<std::uint32_t> strings;
     for (std::size_t i = 0; i < deps.size(); ++i)
         if (deps[i].kind == LOOMORA_KIND_STRING)
@@ -1302,6 +1502,12 @@ void ProjectEditor::remove_item(int kind, std::uint32_t id, bool confirm) {
         compute_ = Blob();
         compute_.bytes.assign(kept.begin(), kept.end());
         has_compute_ = true;
+    }
+    for (std::size_t i = 0; i < deps.size(); ++i) {
+        if (deps[i].kind == LOOMORA_KIND_LAYOUT)
+            remove_layout(deps[i].id);
+        else if (deps[i].kind == LOOMORA_KIND_ANCHORED)
+            anchored_.erase(deps[i].id);
     }
     switch (kind) {
     case LOOMORA_KIND_FRAME:
@@ -1324,6 +1530,9 @@ void ProjectEditor::remove_item(int kind, std::uint32_t id, bool confirm) {
         erase_order(manifest_.order.spools, id);
         spools_kept_ = false;
         break;
+    case LOOMORA_KIND_ANCHORED:
+        anchored_.erase(id);
+        break;
     default:
         remove_results(std::vector<std::uint32_t>(1, id));
         break;
@@ -1332,6 +1541,8 @@ void ProjectEditor::remove_item(int kind, std::uint32_t id, bool confirm) {
 
 void ProjectEditor::set_order(int kind, const std::vector<std::uint32_t> &ids) {
     item_kind_of(kind);
+    if (kind == LOOMORA_KIND_ANCHORED)
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, "the anchored sets have no display order");
     std::vector<std::uint32_t> *list = nullptr;
     switch (kind) {
     case LOOMORA_KIND_FRAME: list = &manifest_.order.frames; break;
@@ -1370,6 +1581,15 @@ void ProjectEditor::check_ready() const {
                                  " is above its available length");
         }
     }
+    // The anchored sets: each image exists and a name is unique among the sets of its image. The
+    // writer writes the sets of each image, so a set of a missing image would be lost without this.
+    std::set<std::uint32_t> image_ids;
+    for (std::map<std::uint32_t, StagedImage>::const_iterator it = images_.begin();
+         it != images_.end(); ++it)
+        image_ids.insert(it->first);
+    Report report;
+    check_anchored_sets(anchored_, image_ids, report);
+    throw_if_errors(report);
 }
 
 std::vector<model::Spool> ProjectEditor::spools_in_order() const {

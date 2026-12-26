@@ -120,6 +120,10 @@ EntryClass classify_entry(const std::string &name) {
             c.role = kRoleLayoutJson;
         else if (p[4] == "nails.json")
             c.role = kRoleNails;
+    } else if (p.size() == 5 && p[0] == "images" && p[2] == "anchored" &&
+               parse_id(p[1], c.parent) && parse_id(p[3], c.id)) {
+        if (p[4] == "anchored.json")
+            c.role = kRoleAnchoredJson;
     } else if (p.size() == 3 && p[0] == "images" && parse_id(p[1], c.id)) {
         if (p[2] == "image.json")
             c.role = kRoleImageJson;
@@ -651,6 +655,7 @@ struct ReaderPass {
     void load_frames();
     void load_layouts();
     void load_images();
+    void load_anchored();
     void load_results();
     void verify_mesh(FrameRecord &fr);
     void verify_sequence(ResultRecord &rr);
@@ -1041,6 +1046,47 @@ void ReaderPass::load_images() {
     }
 }
 
+void ReaderPass::load_anchored() {
+    const std::vector<ZipEntry> &entries = r.zip_.entries();
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const ZipEntry &e = entries[i];
+        const EntryClass c = classify_entry(e.name);
+        if (c.role != kRoleAnchoredJson || bad.count(e.name) != 0)
+            continue;
+        json::Document doc;
+        if (!load_json(e, kItemJsonMaxBytes, doc, kItemAnchored, c.id))
+            continue;
+        const std::size_t errors = report.error_count();
+        try {
+            AnchoredRecord rec;
+            model::parse_anchored(doc, rec.set, e.name);
+            rec.entry = e.name;
+            if (rec.set.id != c.id)
+                error("schema.value", e.name,
+                      "id " + id_text(rec.set.id) + " differs from the folder " + id_text(c.id),
+                      kItemAnchored, c.id);
+            if (rec.set.image != c.parent)
+                error("schema.value", e.name,
+                      "image " + id_text(rec.set.image) + " differs from the folder " +
+                          id_text(c.parent),
+                      kItemAnchored, c.id);
+            model::check_anchored(rec.set, e.name, report);
+            // The identifiers are project-wide: a second set with the same one would be lost here.
+            if (r.anchored_.count(c.id) != 0)
+                error("schema.value", e.name,
+                      "anchored set " + id_text(c.id) + " is also in another entry", kItemAnchored,
+                      c.id);
+            else
+                r.anchored_.insert(std::make_pair(c.id, rec));
+        } catch (const FormatError &ex) {
+            if (!recover(ex, "schema.type", e.name, kItemAnchored, c.id))
+                throw;
+        }
+        if (report.error_count() != errors)
+            complete = false;
+    }
+}
+
 void ReaderPass::load_results() {
     const std::vector<ZipEntry> &entries = r.zip_.entries();
     for (std::size_t i = 0; i < entries.size(); ++i) {
@@ -1228,6 +1274,7 @@ int ProjectReader::open(std::unique_ptr<Source> source, loomora_progress_fn prog
         pass.load_frames();
         pass.load_layouts();
         pass.load_images();
+        pass.load_anchored();
         pass.load_results();
         pass.check_content();
         if (reader->manifest_.profile == model::kProfileLight)

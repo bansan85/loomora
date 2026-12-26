@@ -26,6 +26,7 @@ typedef struct loomora_report loomora_report;
 #define LOOMORA_KIND_RESULT 5
 #define LOOMORA_KIND_STRING                                                                        \
     6 /* a String of compute.json (spec 014), only in dependents and reports */
+#define LOOMORA_KIND_ANCHORED 7 /* an anchored nail set of an image (ADR 0048) */
 
 /* Negative error codes of the project API (the codes -1 to -4 of loomora.h also apply). */
 #define LOOMORA_ERR_IO -10                     /* read, write, flush, rename, disk full */
@@ -245,6 +246,20 @@ LOOMORA_API int32_t loomora_editor_add_result(loomora_editor *e, const char *jso
                                               const loomora_step *steps, size_t step_count,
                                               const uint8_t *thumb_png, size_t thumb_len,
                                               const char *settings_json_or_null, uint32_t *id);
+/* An anchored nail set of an image (ADR 0048). `json` holds the "name" (an "id" member is ignored,
+   any other member is refused). The image is the argument. The identifier is returned in *id (it
+   may be NULL). It is taken from next_anchored_id of compute.json, which the editor stores back as
+   the next one. Errors: LOOMORA_ERR_INVALID (a NULL pointer), LOOMORA_ERR_NOT_FOUND (unknown
+   image), LOOMORA_ERR_INVALID_ITEM (an empty name, a name over 256 bytes, or a name another set of
+   the image has). A failed call changes nothing. A set is removed with loomora_editor_remove_item
+   and LOOMORA_KIND_ANCHORED. */
+LOOMORA_API int32_t loomora_editor_add_anchored(loomora_editor *e, uint32_t image, const char *json,
+                                                uint32_t *id);
+/* Renames an anchored set with the rules of loomora_editor_add_anchored. Returns 0,
+   LOOMORA_ERR_NOT_FOUND for an unknown set, or LOOMORA_ERR_INVALID_ITEM for a refused name (the
+   name is unchanged). */
+LOOMORA_API int32_t loomora_editor_anchored_rename(loomora_editor *e, uint32_t set,
+                                                   const char *name);
 LOOMORA_API int32_t loomora_editor_set_title(loomora_editor *e, const char *title);
 
 /* Validates the staged project, writes a new archive and replaces `path` atomically: after any
@@ -306,7 +321,8 @@ LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *
    loomora_jobs_validate first. Sets the entry (replacing one kept from the opened file), or removes it when data is
    NULL (len must be 0; removing an absent entry is not an error). A project without the entry has no compute
    parameters (the page defaults apply). The entry is kept and copied by every save and by a light or a full export.
-   Never has dependents: no result is removed. */
+   Never has dependents: no result is removed. A saved next_anchored_id is never lowered, and the
+   entry is not removed while it holds one (LOOMORA_ERR_INVALID_ITEM). */
 LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len);
 
 /* Validates and normalises the text of compute.json (the compute parameters; ADR 0025, spec 014)
