@@ -1,6 +1,7 @@
 // The checks of the zone where no nail fits (NoNailZone) that need no UI: a point 1 mm inside a 10 mm square support is in the
 // zone when the nailing area covers it, a point 5 mm inside is not, a point outside the support is not, the zone is the band
-// 2 mm wide inside the outline, and the nailing area moves with the layout offset, and a window keeps the cells inside it. Called by Settings.SelfTest. Each failing
+// 2 mm wide inside the outline, the nailing area moves with the layout offset, a window keeps the cells inside it, and the
+// rectangles of a window cover the cells the per-cell rule (Contains) puts in the zone. Called by Settings.SelfTest. Each failing
 // check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -33,6 +34,7 @@ internal static class NoNailZoneSelfTest
         CheckAreaMovesWithOffset(failures);
         CheckNoMinDistance(failures);
         CheckWindow(failures);
+        CheckCellsFollowContains(failures);
     }
 
     // A point 1 mm inside the support, in the nailing area, is closer than 2 mm to the outline: it is in the zone.
@@ -84,6 +86,37 @@ internal static class NoNailZoneSelfTest
         foreach (var rectangle in NoNailZone.Rectangles(Support, Covering, MinDistance, 1, (-5, -5, 0, 5)))
             area += rectangle.Width * rectangle.Height;
         Expect(failures, Math.Abs(area - 32) < 1e-9, "a window must keep the cells whose centres lie in it");
+    }
+
+    // An irregular outline on whole millimetres, and a nailing area that covers its box. No cell centre (x.5) lies on an edge, so
+    // the checks have no tie at the boundary.
+    private static readonly SupportOutlineMm Irregular = new(new[]
+    {
+        (11.0, 6.0), (7.0, 4.0), (2.0, 8.0), (-3.0, 10.0), (-7.0, 7.0), (-13.0, 7.0), (-12.0, 2.0), (-13.0, -5.0), (10.0, -9.0), (12.0, -2.0),
+    });
+    private static readonly SupportOutlineMm Broad = new(new[] { (-12.0, -10.0), (12.0, -10.0), (12.0, 10.0), (-12.0, 10.0) });
+
+    // The rectangles cover exactly the cells whose centres the per-cell rule (Contains) puts in the zone. The windows are on whole
+    // millimetres: the whole box, the middle, and a window that crosses the outline. The minimum distance of 25 mm reaches every
+    // edge, as a high zoom does.
+    private static void CheckCellsFollowContains(List<string> failures)
+    {
+        var windows = new[] { (-12.0, -10.0, 12.0, 10.0), (-3.0, -2.0, 6.0, 5.0), (4.0, -9.0, 14.0, 0.0) };
+        foreach (var window in windows)
+            foreach (double minDistance in new[] { 3.0, 25.0 })
+            {
+                var covered = new HashSet<(int, int)>();
+                foreach (var rectangle in NoNailZone.Rectangles(Irregular, Broad, minDistance, 1, window))
+                    for (int column = (int)rectangle.X; column < rectangle.X + rectangle.Width; column++)
+                        covered.Add((column, (int)rectangle.Y));
+                var expected = new HashSet<(int, int)>();
+                for (int column = (int)window.Item1; column < window.Item3; column++)
+                    for (int row = (int)window.Item2; row < window.Item4; row++)
+                        if (NoNailZone.Contains(Irregular, Broad, minDistance, column + 0.5, row + 0.5))
+                            expected.Add((column, row));
+                Expect(failures, covered.SetEquals(expected),
+                    "the rectangles of a window must cover the cells that the per-cell rule puts in the zone");
+            }
     }
 
     private static void Expect(List<string> failures, bool condition, string what)
