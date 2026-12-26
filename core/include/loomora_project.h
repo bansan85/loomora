@@ -246,18 +246,21 @@ LOOMORA_API int32_t loomora_editor_add_result(loomora_editor *e, const char *jso
                                               const loomora_step *steps, size_t step_count,
                                               const uint8_t *thumb_png, size_t thumb_len,
                                               const char *settings_json_or_null, uint32_t *id);
-/* An anchored nail set of an image (ADR 0048). `json` holds the "name" (an "id" member is ignored,
-   any other member is refused). The image is the argument. The identifier is returned in *id (it
-   may be NULL). It is taken from next_anchored_id of compute.json, which the editor stores back as
-   the next one. Errors: LOOMORA_ERR_INVALID (a NULL pointer), LOOMORA_ERR_NOT_FOUND (unknown
-   image), LOOMORA_ERR_INVALID_ITEM (an empty name, a name over 256 bytes, or a name another set of
-   the image has). A failed call changes nothing. A set is removed with loomora_editor_remove_item
-   and LOOMORA_KIND_ANCHORED. */
+/* An anchored nail set of an image (ADR 0048). `json` is a JSON object holding "name". An "id"
+   member is ignored, and any other member is refused with LOOMORA_ERR_INVALID_ITEM, "image"
+   included: the image is the argument. The identifier is returned in *id (it may be NULL). It is
+   next_anchored_id of compute.json (1 when there is none), and the editor stores the next one back
+   there. The rules of the set are not set by this call: loomora_editor_set_compute holds them.
+   Errors: LOOMORA_ERR_INVALID (a NULL pointer), LOOMORA_ERR_NOT_FOUND (unknown image),
+   LOOMORA_ERR_INVALID_ITEM (an empty name, a name over 256 bytes, or a name another set of the
+   image has). A failed call changes nothing. A set is removed with loomora_editor_remove_item and
+   LOOMORA_KIND_ANCHORED. */
 LOOMORA_API int32_t loomora_editor_add_anchored(loomora_editor *e, uint32_t image, const char *json,
                                                 uint32_t *id);
-/* Renames an anchored set with the rules of loomora_editor_add_anchored. Returns 0,
-   LOOMORA_ERR_NOT_FOUND for an unknown set, or LOOMORA_ERR_INVALID_ITEM for a refused name (the
-   name is unchanged). */
+/* Renames an anchored set. `name` is the new name as NUL-terminated UTF-8 text (not JSON). Returns
+   0 on success. LOOMORA_ERR_INVALID for a NULL pointer or a name that is not valid UTF-8,
+   LOOMORA_ERR_NOT_FOUND for an unknown set, LOOMORA_ERR_INVALID_ITEM for an empty name, a name over
+   256 bytes or a name another set of the image has. A refused call leaves the name unchanged. */
 LOOMORA_API int32_t loomora_editor_anchored_rename(loomora_editor *e, uint32_t set,
                                                    const char *name);
 LOOMORA_API int32_t loomora_editor_set_title(loomora_editor *e, const char *title);
@@ -315,14 +318,17 @@ LOOMORA_API int32_t loomora_editor_frame_set_attached_source(loomora_editor *e, 
 LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *name, const uint8_t *data,
                                                  size_t len);
 
-/* The compute parameters of the project, the official entry compute.json at the root of the archive (ADR 0029; the
-   content and its rules are those of loomora_jobs_validate). `data` is UTF-8 JSON text that must be well-formed JSON
-   (an empty text is not): anything else is refused with LOOMORA_ERR_INVALID. The caller validates the content with
-   loomora_jobs_validate first. Sets the entry (replacing one kept from the opened file), or removes it when data is
-   NULL (len must be 0; removing an absent entry is not an error). A project without the entry has no compute
-   parameters (the page defaults apply). The entry is kept and copied by every save and by a light or a full export.
-   Never has dependents: no result is removed. A saved next_anchored_id is never lowered, and the
-   entry is not removed while it holds one (LOOMORA_ERR_INVALID_ITEM). */
+/* The compute parameters of the project, the official entry compute.json at the root of the archive
+   (ADR 0029; the content and its rules are those of loomora_jobs_validate). `data` is UTF-8 JSON
+   text that must be well-formed JSON (an empty text is not): anything else is refused with
+   LOOMORA_ERR_INVALID. The caller validates the content with loomora_jobs_validate first. Sets the
+   entry (replacing one kept from the opened file), or removes it when data is NULL (len must be 0;
+   removing an absent entry is not an error). A project without the entry has no compute parameters
+   (the page defaults apply). The entry is kept and copied by every save and by a light or a full
+   export. Never has dependents: no result is removed. compute.json holds the rules of the anchored
+   sets (the object anchored.<set>, each with its "image") and next_anchored_id (ADR 0048). A saved
+   next_anchored_id is never lowered, and the entry is not removed while it holds one (both
+   LOOMORA_ERR_INVALID_ITEM). */
 LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len);
 
 /* Validates and normalises the text of compute.json (the compute parameters; ADR 0025, spec 014)
@@ -344,9 +350,10 @@ LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t 
    strings.<id>.name) is required, has at most 256 characters, counted in Unicode code points, and
    is valid UTF-8. Two Strings of `json` with the same name are refused with
    LOOMORA_ERR_INVALID_ITEM, the code "string.duplicate_name" and the reason "a String of the
-   project already has this name". A String whose frame has fixed nails and whose image has anchored
-   rules is refused, code "string.nail_source_conflict". A fill that the image type does not allow
-   is refused, code "jobs.fill_not_allowed". Only `json` is compared: the caller passes the whole
+   project already has this name". A String that names both a layout and an anchored set, or whose
+   frame has fixed nails and that uses an anchored set, is refused, code
+   "string.nail_source_conflict" (ADR 0048 point 6). A fill that the image type does not allow is
+   refused, code "jobs.fill_not_allowed". Only `json` is compared: the caller passes the whole
    compute.json of the project, and a name used in another project file is accepted. A NULL json or
    e, or a NULL buf with a sufficient cap, is LOOMORA_ERR_INVALID. *report (if not NULL) is set on
    success and on a refusal. Free it with loomora_report_free. */
@@ -356,11 +363,14 @@ LOOMORA_API int64_t loomora_jobs_validate(const char *json, const loomora_editor
    FR-014a, FR-020). compute_json: the compute.json text the UI holds (NUL-terminated). e: the
    editor (frames, layouts, images). Writes a compact UTF-8 JSON object to buf when cap is large
    enough, and returns its length in bytes, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM
-   when compute_json is not a JSON object). Pure: changes nothing. The object has "frames" (each
-   frame: "fixed", whether it has a layout, and "blocked_by", the Strings that use it with an image
-   that has anchored rules) and "images" (each image: "anchored", and "blocked_by", the Strings that
-   use it on a frame with fixed nails). Each "blocked_by" entry is {"string": <id>, "name": <name>},
-   in ascending id order. Thread-safety: as loomora_jobs_validate. */
+   when compute_json is not a JSON object, LOOMORA_ERR_INVALID for a NULL pointer). Pure: changes
+   nothing. The object has "frames", where each frame id maps to "fixed" (whether it has a layout)
+   and "blocked_by" (the Strings that use one of the anchored sets of an image on it), and "images",
+   where each image id maps to "anchored" (whether it has a set), "blocked_by" (the Strings that use
+   one of its sets) and "sets" (its anchored sets in ascending id order, each {"id", "blocked_by"}).
+   The sets are read from the anchored.<set> objects of compute.json (ADR 0048 point 3). Each
+   "blocked_by" entry is {"string": <id>, "name": <name>}, in ascending id order. Thread-safety: as
+   loomora_jobs_validate. */
 LOOMORA_API int64_t loomora_jobs_nail_sources(const char *compute_json, const loomora_editor *e,
                                               uint8_t *buf, size_t cap);
 /* The default maximum length and line count of a String (spec 014, FR-024). string_json: the String
@@ -377,16 +387,17 @@ LOOMORA_API int64_t loomora_jobs_nail_sources(const char *compute_json, const lo
 LOOMORA_API int64_t loomora_jobs_string_defaults(const char *string_json, const loomora_editor *e,
                                                  uint8_t *buf, size_t cap);
 /* Sets images.<image>.adjustments.type of the compute.json text to `type` (spec 014 FR-016),
-   creating the image record when absent. When images.<image>.anchored.placement is not allowed for
-   `type`, it becomes "edge" with the Edge defaults of the core, the object {"detector": "canny",
-   "low_threshold": 50, "high_threshold": 150}; the object of the previous placement is removed, and
-   max_nails, seed, min_distance_mm and nail_diameter_mm are kept. *report (if not NULL) is set on
-   every return. It holds the warning "jobs.fill_reset", with the message
-   "images.<id>.anchored.placement: <previous> is not allowed for <type>: <reason>", when the
-   placement was reset. Writes the new compact text to buf when cap is large enough, and returns its
-   length, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM when compute_json is not a JSON
-   object or `type` is not an image type). The caller validates the text with loomora_jobs_validate
-   before storing it. Free *report with loomora_report_free. */
+   creating the image record when absent. Each anchored set of `image` (the anchored.<set> objects
+   whose "image" is `image`, ADR 0048 point 10) whose placement is not allowed for `type` becomes
+   "edge" with the Edge defaults of the core, the object {"detector": "canny", "low_threshold": 50,
+   "high_threshold": 150}; the object of the previous placement is removed, and max_nails, seed,
+   min_distance_mm and nail_diameter_mm are kept. The sets of other images are not changed. *report
+   (if not NULL) is set on every return. It holds one warning "jobs.fill_reset" per reset set, with
+   the message "anchored.<set>.placement: <previous> is not allowed for <type>: <reason>", where
+   <set> is the identifier of the set. Writes the new compact text to buf when cap is large enough,
+   and returns its length, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM when compute_json
+   is not a JSON object or `type` is not an image type). The caller validates the text with
+   loomora_jobs_validate before storing it. Free *report with loomora_report_free. */
 LOOMORA_API int64_t loomora_jobs_set_image_type(const char *compute_json, uint32_t image,
                                                 const char *type, uint8_t *buf, size_t cap,
                                                 loomora_report **report);
@@ -419,11 +430,12 @@ LOOMORA_API int32_t loomora_editor_replace_thumbnail(loomora_editor *e, int32_t 
                                                      const uint8_t *png, size_t len);
 /* Removes an item and what depends on it, after the confirmation of confirm_dependents (spec 014,
    FR-044). A frame: its layouts, the Strings that use it and the results computed on it. A layout:
-   the Strings that name it and the results computed with it. An image: the Strings that use it and
-   the results computed with it. A spool: the results that use it. A result: nothing else. The
-   Strings are removed from compute.json in the same call. Without confirm_dependents, a removal
-   that has dependents is refused with LOOMORA_ERR_HAS_DEPENDENTS and nothing changes
-   (loomora_editor_dependents lists them). An identifier removed is never reused. */
+   the Strings that name it and the results computed with it. An image: its anchored sets, the
+   Strings that use the image or one of its sets, and the results computed with it. An anchored set
+   (LOOMORA_KIND_ANCHORED): the Strings that name it. A spool: the results that use it. A result:
+   nothing else. The Strings are removed from compute.json in the same call. Without
+   confirm_dependents, a removal that has dependents is refused with LOOMORA_ERR_HAS_DEPENDENTS and
+   nothing changes (loomora_editor_dependents lists them). An identifier removed is never reused. */
 LOOMORA_API int32_t loomora_editor_remove_item(loomora_editor *e, int32_t kind, uint32_t id,
                                                int32_t confirm_dependents);
 /* loomora_editor_remove_item with a report of the failure (spec 011, FR-016). The removal, its
@@ -444,12 +456,17 @@ LOOMORA_API int64_t loomora_editor_dependents(const loomora_editor *e, int32_t k
                                               int32_t operation, uint32_t *pairs, size_t cap_pairs);
 /* The display order of a kind: `ids` is a permutation of the identifiers of the kind. */
 LOOMORA_API int32_t loomora_editor_set_order(loomora_editor *e, int32_t kind, const uint32_t *ids, size_t n);
-/* All the items of a kind, in display order, as one JSON array of the per-item JSON of
-   loomora_project_item_json (an item kept from the opened file keeps its old bytes). Variable-size result:
-   the total length needed (>= 2, "[]" when there is no item) or a negative error (LOOMORA_ERR_INVALID for a
-   NULL editor or a NULL buf with a sufficient cap, LOOMORA_ERR_NOT_FOUND for an unknown kind); bytes are
-   written only when cap is at least that length. No NUL is written. */
-LOOMORA_API int64_t loomora_editor_items_json(const loomora_editor *e, int32_t kind, uint8_t *buf, size_t cap);
+/* All the items of a kind as one JSON array. LOOMORA_KIND_FRAME to LOOMORA_KIND_RESULT list their
+   items in display order, each as the per-item JSON of loomora_project_item_json (an item kept from
+   the opened file keeps its old bytes). LOOMORA_KIND_ANCHORED lists the anchored sets in ascending
+   identifier order, each as {"id", "name", "image"} (ADR 0048). The sets have no display order, so
+   loomora_editor_set_order refuses them. A String is not an item. Variable-size result: the total
+   length needed (>= 2, "[]" when there is no item) or a negative error (LOOMORA_ERR_INVALID for a
+   NULL editor or a NULL buf with a sufficient cap, LOOMORA_ERR_NOT_FOUND for an unknown kind or for
+   LOOMORA_KIND_STRING); bytes are written only when cap is at least that length. No NUL is written.
+ */
+LOOMORA_API int64_t loomora_editor_items_json(const loomora_editor *e, int32_t kind, uint8_t *buf,
+                                              size_t cap);
 
 /* ---- end of editor: 3D, edit, dependents ---- */
 
