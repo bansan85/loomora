@@ -120,6 +120,8 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     public SpoolsPage()
     {
         InitializeComponent();
+        // The decimal spin step of the diameter (SpinStep). Each corrected value goes through the field check.
+        SpinStep.Attach(DiameterBox, 0.1m, (sender, args) => _gate.Check());
         // The images of the introduction of the list (ExplodedView).
         SpoolsIntroImage.Source = ExplodedView.Source(ExplodedView.SpoolFile);
         SpoolsIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);

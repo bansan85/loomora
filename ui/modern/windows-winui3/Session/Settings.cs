@@ -313,6 +313,7 @@ internal sealed class Settings
             PlacementJsonSelfTest.Run(failures);
             PlacementRunSelfTest.Run(failures);
             SpinStepSelfTest.Run(failures);
+            SpoolsPageSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
             BusySelfTest.Run(failures);
             FileStampSelfTest.Run(failures);

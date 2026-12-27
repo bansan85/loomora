@@ -14,6 +14,7 @@ internal static class SpinStepSelfTest
         CheckSmallSteps(failures);
         CheckTypedValue(failures);
         CheckTwoSteps(failures);
+        CheckSpoolDiameterStep(failures);
     }
 
     // A spin up from 1 by 0.1 gives 1.1 exactly, not 1.100000001: the box adds the step as a single-precision number.
@@ -39,6 +40,10 @@ internal static class SpinStepSelfTest
     // A change of two steps is kept as typed, not redone.
     private static void CheckTwoSteps(List<string> failures) =>
         Expect(failures, SpinStep.Corrected(1.0, 1.2, 0.1m) == 1.2, "a change of two steps must be kept as typed");
+
+    // The diameter of a spool steps from 0.1: a spin up from 0.1 by 0.1 gives 0.2.
+    private static void CheckSpoolDiameterStep(List<string> failures) =>
+        Expect(failures, SpinStep.Corrected(0.1, 0.1 + 0.1f, 0.1m) == 0.2, "a spin up from 0.1 by 0.1 must give 0.2");
 
     private static void Expect(List<string> failures, bool condition, string what)
     {
