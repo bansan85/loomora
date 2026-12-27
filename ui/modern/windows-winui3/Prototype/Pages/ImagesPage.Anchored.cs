@@ -3,8 +3,8 @@
 // nail diameter, the minimum distance and the maximum number of nails. A set has rules only once a fill is picked. Its rules go with
 // the set when the set is removed. A set that a String uses is read only, with a note that names the Strings. Nothing is placed on
 // this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync). The width of the image, in
-// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync). A Solid shape image needs a set:
-// until it has one, this tab says so (ImageSetRules).
+// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync). A Solid shape image may have
+// no set: until it has one, this tab says so (ImageSetRules).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -800,16 +800,10 @@ public sealed partial class ImagesPage
         return true;
     }
 
-    // Removes a set through the dependents dialog, which lists the Strings it removes and asks first. True when removed. The last set of
-    // a Solid shape image is kept, as the image needs one (ImageSetRules): the refusal is shown before the dialog opens.
+    // Removes a set through the dependents dialog, which lists the Strings it removes and asks first. True when removed.
     private async Task<bool> RemoveSetAsync(EditedImage edited, uint set, string name)
     {
         string operation = "Removal of the anchored nail set \"" + name + "\"";
-        if (ImageSetRules.RemovalProblem(TypeToken(edited.Current.Type), _sets.Count) is { } problem)
-        {
-            Notice.Error(operation, problem, ImageSetRules.LastSetUnchanged, ImageSetRules.LastSetNextStep);
-            return false;
-        }
         SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindAnchored, set, confirm),
             Native.KindAnchored, set, DependentsChange.Remove, "Removing the anchored nail set \"" + name + "\"");

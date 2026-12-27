@@ -501,8 +501,6 @@ public sealed partial class ImagesPage
     private async Task<bool> StoreReplacementAsync(EditedImage edited, ChosenImage chosen)
     {
         string operation = "Edit of \"" + edited.Facts.Name + "\"";
-        if (RefuseTypeChange(edited, chosen.Type, operation))
-            return false;
         var choice = new EditChoice(edited.Facts.Name, chosen.Type, chosen);
         if (!await SaveImageAsync(edited, choice, operation))
             return false;
@@ -562,26 +560,12 @@ public sealed partial class ImagesPage
             || Refused(stored, null, operation, "The image is changed, but its compute parameters are not.", "Try again.");
     }
 
-    // Refuses a change of the image to the type `type` when the image would be Solid shape with no anchored set (ImageSetRules). The
-    // reason is shown and nothing is stored. True when the change is refused.
-    private bool RefuseTypeChange(EditedImage edited, int type, string operation)
-    {
-        if (type == edited.Current.Type)
-            return false;
-        if (ImageSetRules.TypeChangeProblem(TypeToken(type), _sets.Count) is not { } problem)
-            return false;
-        Notice.Error(operation, problem, NothingChanged, ImageSetRules.TypeChangeNextStep);
-        return true;
-    }
-
     // Stores the type of the image through the core, which sets a fill the new type forbids to Edge. The reset is shown on
     // Anchored nails. True when the type is stored, or unchanged.
     private async Task<bool> SaveTypeAsync(EditedImage edited, EditChoice choice, string operation)
     {
         if (choice.Type == edited.Current.Type)
             return true;
-        if (RefuseTypeChange(edited, choice.Type, operation))
-            return false;
         uint id = edited.Facts.Id;
         string type = TypeToken(choice.Type);
         (SessionResult result, string? problem, IReadOnlyList<AnchoredReset> resets) =
