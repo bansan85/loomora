@@ -498,9 +498,6 @@ public sealed partial class ImagesPage
             : StepProblem("Motif step (mm)", MotifStepBox.Value, MinDistanceBox.Value);
     }
 
-    // The size box of the chosen motif pattern: the cell size of polygonal patterns, the step or spacing of the others.
-    private NumberBox MotifSizeBox() => MotifToken() == MotifPolygonal ? CellSizeBox : MotifStepBox;
-
     private string DetectorToken() => EdgeDetectorBox.SelectedItem is ComboBoxItem { Tag: string detector } ? detector : DetectorCanny;
 
     // The method of Density the radio buttons hold, or `fallback` while none is chosen.
