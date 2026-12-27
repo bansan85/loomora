@@ -223,6 +223,7 @@ internal sealed class Settings
             SpinStepSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
             BusySelfTest.Run(failures);
+            SpoolItemsSelfTest.Run(failures);
         }
         catch (Exception exception)
         {

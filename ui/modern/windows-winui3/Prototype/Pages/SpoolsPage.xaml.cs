@@ -363,10 +363,10 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
             return id; // the spool is gone: there is nothing to save, and the editor closes
         string? colour = _colourChanged ? _hex : null;
         double? diameter = !double.IsNaN(DiameterBox.Value) && DiameterBox.Value != _loadedDiameter
-            ? Math.Round(DiameterBox.Value, 4)
+            ? DiameterBox.Value
             : null;
         double? length = !double.IsNaN(LengthBox.Value) && LengthBox.Value != _loadedLength
-            ? Math.Round(LengthBox.Value * SpoolItems.MillimetresPerMetre, 3)
+            ? SpoolItems.LengthMmOf(LengthBox.Value)
             : null;
         if (name == item.Name && colour == null && diameter == null && length == null)
             return id; // nothing changed: nothing to write, the project stays as it is
@@ -452,8 +452,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
             if (!created.Succeeded)
                 return (created, 0);
         }
-        string json = SpoolItems.NewJson(name, colour, SpoolItems.NewOpacity, Math.Round(diameterMm, 4),
-                                         Math.Round(lengthMetres * SpoolItems.MillimetresPerMetre, 3));
+        string json = SpoolItems.NewJson(name, colour, SpoolItems.NewOpacity, diameterMm, SpoolItems.LengthMmOf(lengthMetres));
         uint id = 0;
         SessionResult result = await Session.EditAsync(editor => Native.EditorAddSpool(editor, json, out id));
         return (result, id);
