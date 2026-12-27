@@ -583,8 +583,8 @@ internal static class SupportsPageSelfTest
             "the Diameter field must be in the shape panel of the Size and position block");
     }
 
-    // The view options of Fixed nails are check boxes under the stage: Show fixed nail area and Show nails, checked by default, which
-    // show or hide the nailing area and the nails, and Enlarge nails, unchecked by default, which draws each nail at least 5 px across.
+    // The view options of Fixed nails are check boxes under the stage: Show fixed nail area and Show nails, which show or hide the nailing
+    // area and the nails, and Enlarge nails, which draws each nail at least 5 px across. All three are checked by default.
     // They are shown on Fixed nails only (ViewOptionsShown), and they are not stored: the set shown has the same draft whatever their state.
     private static void CheckViewOptions(List<string> failures)
     {
@@ -597,8 +597,10 @@ internal static class SupportsPageSelfTest
         }
         Expect(failures, area.IsChecked == true && nails.IsChecked == true,
             "the Show fixed nail area and Show nails check boxes must be checked by default");
-        Expect(failures, enlarge.IsChecked != true,
-            "the Enlarge nails check box must be unchecked by default, so that the nails are drawn at their real size");
+        Expect(failures, enlarge.IsChecked == true,
+            "the Enlarge nails check box must be checked by default, so that each nail is drawn at least 5 px across");
+        Expect(failures, page.FindName("SupportStage") is JobStage { EnlargeNails: true },
+            "the stage must start with Enlarge nails on, as its check box shows");
         Expect(failures, (string?)enlarge.Content == "Enlarge nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails",
             "the Enlarge nails check box must be labelled and named Enlarge nails");
