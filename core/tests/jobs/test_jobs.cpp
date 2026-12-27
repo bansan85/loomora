@@ -1101,7 +1101,8 @@ TEST_CASE("jobs_validate: least_squares is checked when present, whichever algor
              "strings.1.compute.least_squares.regularisation_lambda");
     // Greedy takes none, and the object is kept when present: it is checked the same way.
     d.accept(add_to_path(d.valid(), Ls::make("1", "true")));
-    d.refuse(add_to_path(d.valid(), Ls::make("-1", "true")), "strings.1.compute.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(d.valid(), Ls::make("-1", "true")),
+             "strings.1.compute.least_squares.regularisation_lambda");
 }
 
 TEST_CASE("jobs_validate: metaheuristic is checked when present, whichever algorithm", "[jobs]") {
@@ -1122,12 +1123,14 @@ TEST_CASE("jobs_validate: metaheuristic is checked when present, whichever algor
     d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "\"10\"")), "strings.1.compute.metaheuristic.iterations");
     // Greedy takes none, and the object is kept when present: it is checked the same way.
     d.accept(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")));
-    d.refuse(add_to_path(d.valid(), Mh::make("\"tabu\"", "10")), "strings.1.compute.metaheuristic.variant");
+    d.refuse(add_to_path(d.valid(), Mh::make("\"tabu\"", "10")),
+             "strings.1.compute.metaheuristic.variant");
 }
 
 TEST_CASE("jobs_validate: both algorithm objects are kept when one algorithm is chosen", "[jobs]") {
     Doc d;
-    const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
+    const std::string base =
+        replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
     const std::string both = add_to_path(add_to_path(base, kLeastSquares), kMetaheuristic);
     const Validated v = validate(d.e, both);
     REQUIRE(v.status >= 0);
@@ -1135,8 +1138,9 @@ TEST_CASE("jobs_validate: both algorithm objects are kept when one algorithm is 
     CHECK(v.json.find(kLeastSquares) != std::string::npos);
     CHECK(v.json.find(kMetaheuristic) != std::string::npos);
     // The object that is not chosen is checked too: an iteration count of 0 is refused.
-    d.refuse(add_to_path(base, "\"metaheuristic\":{\"variant\":\"genetic_algorithm\",\"iterations\":0}"),
-             "strings.1.compute.metaheuristic.iterations");
+    d.refuse(
+        add_to_path(base, "\"metaheuristic\":{\"variant\":\"genetic_algorithm\",\"iterations\":0}"),
+        "strings.1.compute.metaheuristic.iterations");
 }
 
 TEST_CASE("jobs_validate: seed and compare_strategies", "[jobs]") {
@@ -1707,7 +1711,7 @@ TEST_CASE("images: rotation is kept as typed in [-180, 180]", "[string]") {
         double out;
     };
     // Both ends are accepted, and a value is stored as given (-90 is not read as 270).
-    const Row rows[] = {{"0", 0.0},    {"90", 90.0},   {"-90", -90.0}, {"-180", -180.0},
+    const Row rows[] = {{"0", 0.0},     {"90", 90.0},   {"-90", -90.0},  {"-180", -180.0},
                         {"180", 180.0}, {"-0.5", -0.5}, {"179.5", 179.5}};
     for (std::size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
         INFO("rotation " << rows[i].in);
@@ -2039,25 +2043,32 @@ TEST_CASE("fill: a placement the image type does not allow is refused (jobs.fill
 TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-model.md)", "[anchored]") {
     Doc d;
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    // The motif object is required by the motif placement. On another placement it is kept when valid.
+    // The motif object is required by the motif placement. On another placement it is kept when
+    // valid.
     d.accept(placed_on(solid, "motif", kMotifObject));
     d.refuse(placed_on(solid, "motif", ""), "anchored.1.motif");
     d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "anchored.1.motif");
     d.refuse(placed_on(solid, "outline", kMotifObject), "anchored.1.placement");
     d.accept(placed_on(solid, "edge", kMotifObject + std::string(kEdge)));
-    // A value out of range in the motif object is refused on any placement, and the reason names it.
-    d.refuse(placed_on(solid, "edge", std::string(kEdge) + replaced(kMotifObject, "\"step_mm\":5", "\"step_mm\":101")),
-             "anchored.1.motif");
+    // A value out of range in the motif object is refused on any placement, and the reason names
+    // it.
+    d.refuse(
+        placed_on(solid, "edge",
+                  std::string(kEdge) + replaced(kMotifObject, "\"step_mm\":5", "\"step_mm\":101")),
+        "anchored.1.motif");
 }
 
-TEST_CASE("fill: every object of an anchored fill is kept whichever placement is chosen", "[anchored]") {
+TEST_CASE("fill: every object of an anchored fill is kept whichever placement is chosen",
+          "[anchored]") {
     Doc d;
-    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    // The motif placement is chosen with the triangulation pattern. The other pattern objects and the
-    // other placement objects are present too: each is checked and kept.
+    const std::string solid =
+        replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    // The motif placement is chosen with the triangulation pattern. The other pattern objects and
+    // the other placement objects are present too: each is checked and kept.
     const std::string motif =
         ",\"motif\":{\"pattern\":\"triangulation\",\"hatching\":{\"angle_deg\":30,\"step_mm\":4},"
-        "\"triangulation\":{\"spacing_mm\":6},\"polygonal_patterns\":{\"shape\":\"diamonds\",\"cell_size_mm\":8},"
+        "\"triangulation\":{\"spacing_mm\":6},\"polygonal_patterns\":{\"shape\":\"diamonds\","
+        "\"cell_size_mm\":8},"
         "\"eulerian_path\":{\"spacing_mm\":7}}";
     const std::string all = std::string(kEdge) + kDensity + kMesh + motif;
     const std::string text = placed_on(solid, "motif", all);
@@ -2065,18 +2076,22 @@ TEST_CASE("fill: every object of an anchored fill is kept whichever placement is
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.json == text);
-    // A value out of range in each object that is not chosen is refused, and the reason names the member.
-    d.refuse(placed_on(solid, "motif", replaced(all, "\"step_mm\":4", "\"step_mm\":0")), "hatching.step_mm");
+    // A value out of range in each object that is not chosen is refused, and the reason names the
+    // member.
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"step_mm\":4", "\"step_mm\":0")),
+             "hatching.step_mm");
     d.refuse(placed_on(solid, "motif", replaced(all, "\"cell_size_mm\":8", "\"cell_size_mm\":0")),
              "polygonal_patterns.cell_size_mm");
     d.refuse(placed_on(solid, "motif", replaced(all, "\"spacing_mm\":7", "\"spacing_mm\":1000")),
              "eulerian_path.spacing_mm");
-    d.refuse(placed_on(solid, "motif", replaced(all, "\"high_threshold\":150", "\"high_threshold\":300")),
+    d.refuse(placed_on(solid, "motif",
+                       replaced(all, "\"high_threshold\":150", "\"high_threshold\":300")),
              "anchored.1.edge.high_threshold");
     d.refuse(placed_on(solid, "motif", replaced(all, "\"percent\":40", "\"percent\":150")),
              "anchored.1.density.percent");
-    d.refuse(placed_on(solid, "motif", replaced(all, "\"grid_spacing_mm\":10", "\"grid_spacing_mm\":0")),
-             "anchored.1.mesh.grid_spacing_mm");
+    d.refuse(
+        placed_on(solid, "motif", replaced(all, "\"grid_spacing_mm\":10", "\"grid_spacing_mm\":0")),
+        "anchored.1.mesh.grid_spacing_mm");
 }
 
 TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)", "[anchored]") {

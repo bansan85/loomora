@@ -398,7 +398,8 @@ bool parse_motif(const std::string &json, Motif &out, Refusal &refusal) {
                       "pattern value " + token + " is not one of " + kPatternList);
 
     // The motif object is closed: `pattern` and the four pattern objects. Every present object is
-    // parsed, so that each stored value is valid. The object named by `pattern` is the one the run uses.
+    // parsed, so that each stored value is valid. The object named by `pattern` is the one the run
+    // uses.
     const char *const members[] = {"pattern", "hatching", "triangulation", "polygonal_patterns",
                                    "eulerian_path"};
     if (!check_members(doc, members, 5, "motif", refusal))

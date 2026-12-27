@@ -107,15 +107,17 @@ void read_layout_motif(const Fields &layout, Layout &out) {
         static const char *const objects[] = {"hatching", "triangulation", "polygonal_patterns",
                                               "eulerian_path"};
         const Value::ConstMemberIterator pattern = member->FindMember("pattern");
-        const std::string owner = pattern != member->MemberEnd() && pattern->value.IsString()
-                                      ? std::string(pattern->value.GetString(), pattern->value.GetStringLength())
-                                      : std::string();
+        const std::string owner =
+            pattern != member->MemberEnd() && pattern->value.IsString()
+                ? std::string(pattern->value.GetString(), pattern->value.GetStringLength())
+                : std::string();
         for (std::size_t i = 0; i < sizeof objects / sizeof objects[0]; ++i)
             if (owner != objects[i] && member->HasMember(objects[i]))
                 json::fail(layout.entry(),
                            ::loomora::placement::refusal_token(
                                ::loomora::placement::RefusalCode::kForeignMember),
-                           layout.path_of("motif") + ": " + objects[i] + " is not a member of " + owner);
+                           layout.path_of("motif") + ": " + objects[i] + " is not a member of " +
+                               owner);
     }
     // The text goes to the one parser of the motif: it checks the closed member lists, the tokens
     // and the ranges, and gives the refusal code.

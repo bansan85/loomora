@@ -45,16 +45,16 @@ struct ItemIds {
 // placement and the geometry of a String, an anchored set, and the parameter objects
 // of a fill). The members an entry saved before ADR 0028 lacks get the defaults of the page, added
 // at the end of their object, so the text returned is complete. The image geometry gets its
-// defaults (rotation 0, flips false), and its rotation is kept as typed, from -180 to 180. The entries of
-// `layouts`, `images` and `anchored` that name an id absent from `items` are removed, one warning
-// of code "jobs.pruned" for each. An anchored set that is pruned is not checked (a removed image
-// leaves its sets behind). A String is never pruned: one that names a missing frame, layout or
-// image, or that has no nail source, is kept with one warning of code "jobs.string_incomplete" for
-// the first reason found. The spools of a String that name no spool are removed from its array, one
-// warning each. Nothing else is clamped or repaired. Anything else wrong (syntax, a number that is
-// not finite, a type, a range, a token outside its closed list, a missing member of a present
-// object, a reference of a String to an item of another kind, a duplicate name (code
-// "string.duplicate_name"), a layout and an anchored set in one String (code
+// defaults (rotation 0, flips false), and its rotation is kept as typed, from -180 to 180. The
+// entries of `layouts`, `images` and `anchored` that name an id absent from `items` are removed,
+// one warning of code "jobs.pruned" for each. An anchored set that is pruned is not checked (a
+// removed image leaves its sets behind). A String is never pruned: one that names a missing frame,
+// layout or image, or that has no nail source, is kept with one warning of code
+// "jobs.string_incomplete" for the first reason found. The spools of a String that name no spool
+// are removed from its array, one warning each. Nothing else is clamped or repaired. Anything else
+// wrong (syntax, a number that is not finite, a type, a range, a token outside its closed list, a
+// missing member of a present object, a reference of a String to an item of another kind, a
+// duplicate name (code "string.duplicate_name"), a layout and an anchored set in one String (code
 // "string.nail_source_conflict"), a String on a solid shape image with no
 // anchored set (code "string.solid_needs_anchored"), a fill the image type does not allow (code
 // "jobs.fill_not_allowed"), a nails member of an anchored fill (code "jobs.nails_not_allowed"), an

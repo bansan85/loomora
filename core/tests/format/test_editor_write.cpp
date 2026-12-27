@@ -690,11 +690,12 @@ TEST_CASE("replacing an image by JSON keeps its width_cm unless the JSON gives o
     REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
                                         (head + ",\"width_cm\":7}").c_str(), 0) == 0);
     // A width of 0 or above 1000 is refused and changes nothing.
-    CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image, (head + ",\"width_cm\":0}").c_str(),
+    CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
+                                      (head + ",\"width_cm\":0}").c_str(),
                                       0) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
-                                      (head + ",\"width_cm\":1000.5}").c_str(), 0) ==
-          LOOMORA_ERR_INVALID_ITEM);
+                                      (head + ",\"width_cm\":1000.5}").c_str(),
+                                      0) == LOOMORA_ERR_INVALID_ITEM);
     const Reopened r(e);
     loomora_editor_close(e);
     double cm = 0;
@@ -708,7 +709,8 @@ TEST_CASE("a frame colour is saved in the case it was typed", "[format][editor][
         loomora_editor *e = nullptr;
         REQUIRE(basic_project::create(&e) == 0);
         uint32_t frame = 0;
-        REQUIRE(loomora_editor_add_frame(e, multi_project::rect_json("Frame", 500, 500, colour).c_str(), &frame) == 0);
+        REQUIRE(loomora_editor_add_frame(
+                    e, multi_project::rect_json("Frame", 500, 500, colour).c_str(), &frame) == 0);
         const Reopened r(e);
         loomora_editor_close(e);
         const std::string text = item_json(r.project(), LOOMORA_KIND_FRAME, frame);
@@ -736,7 +738,8 @@ TEST_CASE("the max nails and shape of a layout are saved, and a layout update ke
         "{\"version\":1,\"layouts\":{\"" + std::to_string(layout) +
         "\":{\"min_distance_mm\":2,\"nail_diameter_mm\":2,\"max_nails\":750,"
         "\"shape\":{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200}}}}";
-    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const uint8_t *>(compute.data()), compute.size()) == 0);
+    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const uint8_t *>(compute.data()),
+                                       compute.size()) == 0);
     // A parameter update of the layout leaves the nails of its set in place.
     REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_LAYOUT, layout,
                                         "{\"name\":\"Moved\",\"x_mm\":5,\"y_mm\":6}", 0) == 0);
