@@ -698,6 +698,14 @@ bool has_nail_at(const placement::MotifPlacement &p, std::int64_t x_um, std::int
     return false;
 }
 
+// Requires every edge of the placement to be at least min_um long. The edges of an Eulerian
+// placement join the consecutive nails of each cycle, the closing pair included.
+void require_edges_at_least(const placement::MotifPlacement &p, double min_um) {
+    REQUIRE_FALSE(p.edges.empty());
+    for (std::size_t i = 0; i < p.edges.size(); ++i)
+        REQUIRE(edge_length_um(p, p.edges[i]) >= min_um);
+}
+
 } // namespace
 
 TEST_CASE("test_eulerian_path_places_the_outline_nails", "[placement][motif]") {
@@ -721,11 +729,14 @@ TEST_CASE("test_eulerian_path_places_the_outline_nails", "[placement][motif]") {
     }
 }
 
-TEST_CASE("test_eulerian_path_long_spacing_keeps_the_corners", "[placement][motif]") {
-    // A spacing above the side length cuts no side: the four corners remain, joined by the sides.
+TEST_CASE("test_eulerian_path_long_spacing_keeps_the_far_corners", "[placement][motif]") {
+    // A spacing above the side length keeps only the corners at least the spacing apart: the two
+    // diagonal corners, 70.7 mm apart, joined by one string.
     const placement::MotifPlacement p = place_ok(square_shape(50.0), eulerian_motif(60000), 2000);
-    REQUIRE(p.nails.size() == 4);
-    REQUIRE(p.edges.size() == 4);
+    REQUIRE(p.nails.size() == 2);
+    REQUIRE(p.edges.size() == 1);
+    REQUIRE(has_nail_at(p, 0, 0));
+    REQUIRE(has_nail_at(p, 50000, 50000));
 }
 
 TEST_CASE("test_eulerian_path_places_hole_outlines", "[placement][motif]") {
@@ -740,6 +751,89 @@ TEST_CASE("test_eulerian_path_places_hole_outlines", "[placement][motif]") {
     REQUIRE(has_nail_at(p, 5000, -5000));
     REQUIRE(has_nail_at(p, 5000, 5000));
     REQUIRE(has_nail_at(p, -5000, 5000));
+}
+
+TEST_CASE("test_eulerian_step_keeps_consecutive_nails_apart", "[placement][motif]") {
+    // A 10 mm square with a 0.4 mm step on its bottom side. The 0.4 mm side keeps its start corner
+    // (4, 0) only, and the corner (4, 0.4) lies 0.4 mm from it: that corner is dropped (spacing and
+    // minimum distance 1 mm).
+    const Point corners[6] = {{0.0, 0.0},  {4.0, 0.0},   {4.0, 0.4},
+                              {10.0, 0.4}, {10.0, 10.0}, {0.0, 10.0}};
+    placement::SolidShape shape;
+    shape.outers.push_back(std::vector<Point>(corners, corners + 6));
+    const placement::MotifPlacement p = place_ok(shape, eulerian_motif(1000), 1000);
+    require_edges_at_least(p, 1000.0);
+    REQUIRE(p.edges.size() == p.nails.size());
+    REQUIRE(has_nail_at(p, 4000, 0));
+    REQUIRE_FALSE(has_nail_at(p, 4000, 400));
+}
+
+TEST_CASE("test_eulerian_step_with_hole_keeps_consecutive_nails_apart", "[placement][motif]") {
+    // The step of the previous test and a 2 mm hole. The hole has 8 nails, 1 mm apart, and each
+    // cycle closes on its own.
+    const Point corners[6] = {{0.0, 0.0},  {4.0, 0.0},   {4.0, 0.4},
+                              {10.0, 0.4}, {10.0, 10.0}, {0.0, 10.0}};
+    placement::SolidShape shape;
+    shape.outers.push_back(std::vector<Point>(corners, corners + 6));
+    shape.holes.push_back(rectangle(6.0, 3.0, 8.0, 5.0));
+    const placement::MotifPlacement p = place_ok(shape, eulerian_motif(1000), 1000);
+    require_edges_at_least(p, 1000.0);
+    REQUIRE(p.edges.size() == p.nails.size());
+    REQUIRE_FALSE(has_nail_at(p, 4000, 400));
+    REQUIRE(has_nail_at(p, 6000, 3000));
+}
+
+TEST_CASE("test_eulerian_closing_pair_keeps_nails_apart", "[placement][motif]") {
+    // A notch on the left side. The nail (0.4, 5) lies 0.4 mm from (0, 5), so it is dropped. The
+    // last nail, (0.4, 0), lies 0.4 mm from the first corner (0, 0), so it is dropped too: the
+    // closing edge joins (0, 0) to (0.4, 1).
+    const Point corners[7] = {{0.0, 0.0}, {10.0, 0.0}, {10.0, 10.0}, {0.0, 10.0},
+                              {0.0, 5.0}, {0.4, 5.0},  {0.4, 0.0}};
+    placement::SolidShape shape;
+    shape.outers.push_back(std::vector<Point>(corners, corners + 7));
+    const placement::MotifPlacement p = place_ok(shape, eulerian_motif(1000), 1000);
+    require_edges_at_least(p, 1000.0);
+    REQUIRE_FALSE(has_nail_at(p, 400, 0));
+    REQUIRE(has_nail_at(p, 0, 0));
+    REQUIRE(has_edge(p, 0, static_cast<std::uint32_t>(p.nails.size() - 1)));
+}
+
+TEST_CASE("test_eulerian_sides_at_least_spacing_keep_all_nails", "[placement][motif]") {
+    // A 30 mm by 20 mm rectangle at 5 mm: every side is at least the spacing, so no nail is
+    // dropped. The nails follow the cycle from the first corner, as they did before the minimum
+    // distance rule.
+    const Point corners[4] = {{0.0, 0.0}, {30.0, 0.0}, {30.0, 20.0}, {0.0, 20.0}};
+    placement::SolidShape shape;
+    shape.outers.push_back(std::vector<Point>(corners, corners + 4));
+    const placement::MotifPlacement p = place_ok(shape, eulerian_motif(5000), 2000);
+    const std::int64_t expected[20][2] = {
+        {0, 0},         {5000, 0},      {10000, 0},     {15000, 0},     {20000, 0},
+        {25000, 0},     {30000, 0},     {30000, 5000},  {30000, 10000}, {30000, 15000},
+        {30000, 20000}, {25000, 20000}, {20000, 20000}, {15000, 20000}, {10000, 20000},
+        {5000, 20000},  {0, 20000},     {0, 15000},     {0, 10000},     {0, 5000}};
+    REQUIRE(p.nails.size() == 20);
+    for (std::size_t i = 0; i < 20; ++i) {
+        REQUIRE(p.nails[i].x_um == expected[i][0]);
+        REQUIRE(p.nails[i].y_um == expected[i][1]);
+    }
+    require_edges_at_least(p, 5000.0);
+}
+
+TEST_CASE("test_eulerian_side_equal_to_spacing_keeps_its_nails", "[placement][motif]") {
+    // A 10 mm by 30 mm rectangle at 10 mm. The 10 mm sides keep one nail each, and the corners lie
+    // exactly 10 mm apart, which is not nearer than the spacing.
+    const Point corners[4] = {{0.0, 0.0}, {10.0, 0.0}, {10.0, 30.0}, {0.0, 30.0}};
+    placement::SolidShape shape;
+    shape.outers.push_back(std::vector<Point>(corners, corners + 4));
+    const placement::MotifPlacement p = place_ok(shape, eulerian_motif(10000), 2000);
+    const std::int64_t expected[8][2] = {{0, 0},         {10000, 0}, {10000, 10000}, {10000, 20000},
+                                         {10000, 30000}, {0, 30000}, {0, 20000},     {0, 10000}};
+    REQUIRE(p.nails.size() == 8);
+    for (std::size_t i = 0; i < 8; ++i) {
+        REQUIRE(p.nails[i].x_um == expected[i][0]);
+        REQUIRE(p.nails[i].y_um == expected[i][1]);
+    }
+    require_edges_at_least(p, 10000.0);
 }
 
 TEST_CASE("test_squares_spacing_equals_cell_size", "[placement][motif]") {

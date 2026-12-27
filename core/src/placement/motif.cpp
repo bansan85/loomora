@@ -1062,12 +1062,30 @@ bool place_triangulation(const Image &image, const TriangulationParams &params,
 
 // ---- Eulerian path: the outline nails ----
 
+// The nails of one outline cycle in whole micrometres, thinned to `threshold_um`. A nail is kept
+// when it is not nearer than the threshold to the last kept nail. The last kept nail is dropped
+// while it is nearer than the threshold to the first one, so the closing pair is kept apart too.
+std::vector<PointUm> thin_cycle(const std::vector<PointUm> &loop, std::int64_t threshold_um) {
+    std::vector<PointUm> kept;
+    for (std::size_t i = 0; i < loop.size(); ++i) {
+        if (kept.empty() ||
+            !nearer_than(loop[i].x, loop[i].y, kept.back().x, kept.back().y, threshold_um))
+            kept.push_back(loop[i]);
+    }
+    while (kept.size() >= 2 &&
+           nearer_than(kept.back().x, kept.back().y, kept.front().x, kept.front().y, threshold_um))
+        kept.pop_back();
+    return kept;
+}
+
 // The nails of the outline of the image, cut as the triangulation cuts its outline
-// (outline_points). The sides between two consecutive nails of each cycle are the edges. No nail
-// lies inside the shape. The count is bounded before the nails are made, as for the triangulation.
-bool place_eulerian(const Image &image, const EulerianParams &params, MotifPlacement &out,
-                    Refusal &refusal) {
+// (outline_points), then thinned by thin_cycle to max(spacing, min_distance_um). The sides between
+// two consecutive nails of each cycle are the edges. No nail lies inside the shape. The count is
+// bounded before the nails are made, as for the triangulation.
+bool place_eulerian(const Image &image, const EulerianParams &params, std::int64_t min_distance_um,
+                    MotifPlacement &out, Refusal &refusal) {
     const double spacing = static_cast<double>(params.spacing_um);
+    const std::int64_t threshold_um = std::max(params.spacing_um, min_distance_um);
     // A side of length L gives max(1, floor(L / spacing)) nails, at most L / spacing + 1.
     double estimate = 0.0;
     for (std::size_t c = 0; c < image.cycles.size(); ++c) {
@@ -1084,7 +1102,8 @@ bool place_eulerian(const Image &image, const EulerianParams &params, MotifPlace
 
     std::vector<Nail> nails;
     for (std::size_t c = 0; c < image.cycles.size(); ++c) {
-        const std::vector<PointUm> loop = loop_um(image.cycles[c], spacing);
+        const std::vector<PointUm> loop =
+            thin_cycle(loop_um(image.cycles[c], spacing), threshold_um);
         for (std::size_t i = 0; i < loop.size(); ++i) {
             const Nail nail = {nails.size(), loop[i].x, loop[i].y};
             nails.push_back(nail);
@@ -1362,7 +1381,7 @@ bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_d
         placed = place_polygonal(image, motif.polygonal, result, refusal);
         break;
     case MotifPattern::kEulerianPath:
-        placed = place_eulerian(image, motif.eulerian, result, refusal);
+        placed = place_eulerian(image, motif.eulerian, min_distance_um, result, refusal);
         break;
     }
     if (!placed)
