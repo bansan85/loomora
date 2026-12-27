@@ -2,7 +2,7 @@
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
 // the maximum number of nails, the reset of the customisation, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
-// fit of the box on the stage), the nail colour, the outline and the picture of the image area, the reason that disables the Import button, the empty stage once the list is
+// fit of the box on the stage), the nail colour, the outline of the frame of the image, the reason that disables the Import button, the empty stage once the list is
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
@@ -68,48 +68,51 @@ internal static class ImagesPageSelfTest
         CheckEditOffReason(failures);
         CheckWarningRow(failures);
         CheckViewOptions(failures);
-        CheckImageAreaOutline(failures);
+        CheckFrameOutline(failures);
     }
 
-    // The Show image area check box hides the outline of the frame only. The picture is drawn whatever the check box: the rule for the
-    // picture takes no check box, and the outline needs both the frame and the check box.
-    private static void CheckImageAreaOutline(List<string> failures)
+    // The frame of the image and its outline are drawn whenever the image has a frame, whatever the view options of the stage. Without a
+    // frame, the frame is hidden.
+    private static void CheckFrameOutline(List<string> failures)
     {
-        Expect(failures, ImageStage.OutlineShown(framed: true, showArea: true),
-               "with a frame and Show image area checked, the outline of the frame must be drawn");
-        Expect(failures, !ImageStage.OutlineShown(framed: true, showArea: false),
-               "with a frame and Show image area cleared, the outline of the frame must be hidden");
-        Expect(failures, ImageStage.PictureShown(framed: true),
-               "with a frame, the picture must be drawn whatever the Show image area check box");
-        Expect(failures, !ImageStage.OutlineShown(framed: false, showArea: true) && !ImageStage.PictureShown(framed: false),
-               "without a frame, neither the outline nor the picture must be drawn");
+        var stage = new ImageStage();
+        if (stage.FindName("FrameBorder") is not Microsoft.UI.Xaml.Controls.Border frame)
+        {
+            failures.Add("images page, the frame of the image on the stage must exist");
+            return;
+        }
+        stage.ShowNails = false;
+        stage.EnlargeNails = false;
+        stage.SetFrame(100, 50);
+        Expect(failures, frame.Visibility == Microsoft.UI.Xaml.Visibility.Visible && frame.BorderBrush != null,
+               "with a frame, the frame of the image and its outline must be drawn whatever the view options");
+        stage.SetFrame(0, 0);
+        Expect(failures, frame.Visibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+               "without a frame, the frame of the image must be hidden");
     }
 
-    // The view options under the stage: Show image area, Show nails and Enlarge nails are check boxes under the stage, above the width
-    // block. They are checked by default, and the stage starts with every option on. They are hidden until the Anchored nails sub-tab
-    // is shown, and they are not stored.
+    // The view options under the stage: Show nails and Enlarge nails are check boxes under the stage, above the width block. They are
+    // checked by default, and the stage starts with both on. They are hidden until the Anchored nails sub-tab is shown, and they are
+    // not stored. The Show image area check box is gone: the frame of the image is always shown.
     private static void CheckViewOptions(List<string> failures)
     {
         var page = new ImagesPage();
-        if (page.FindName("ShowImageAreaBox") is not Microsoft.UI.Xaml.Controls.CheckBox area
-            || page.FindName("ShowNailsBox") is not Microsoft.UI.Xaml.Controls.CheckBox nails
+        if (page.FindName("ShowNailsBox") is not Microsoft.UI.Xaml.Controls.CheckBox nails
             || page.FindName("EnlargeNailsBox") is not Microsoft.UI.Xaml.Controls.CheckBox enlarge
             || page.FindName("ViewOptionsPanel") is not Microsoft.UI.Xaml.Controls.StackPanel panel
             || page.FindName("PreviewStage") is not ImageStage stage)
         {
-            failures.Add("images page, the Show image area, Show nails and Enlarge nails check boxes, their panel and the stage must exist");
+            failures.Add("images page, the Show nails and Enlarge nails check boxes, their panel and the stage must exist");
             return;
         }
-        Expect(failures, area.IsChecked == true && nails.IsChecked == true && enlarge.IsChecked == true,
-               "the Show image area, Show nails and Enlarge nails check boxes must be checked by default");
-        Expect(failures, stage.ShowArea && stage.ShowNails && stage.EnlargeNails,
-               "the stage must start with every view option on, as its check boxes show");
+        Expect(failures, page.FindName("ShowImageAreaBox") is null,
+               "the Show image area check box must be gone, since the frame of the image is always shown");
+        Expect(failures, nails.IsChecked == true && enlarge.IsChecked == true,
+               "the Show nails and Enlarge nails check boxes must be checked by default");
+        Expect(failures, stage.ShowNails && stage.EnlargeNails,
+               "the stage must start with both view options on, as its check boxes show");
         Expect(failures, panel.Visibility == Microsoft.UI.Xaml.Visibility.Collapsed,
                "the view options must be hidden until the Anchored nails sub-tab is shown");
-        Expect(failures, (string?)area.Content == "Show image area"
-                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(area) == "Show image area"
-                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(area) == "images.anchored-show-area-check",
-               "the Show image area check box must be labelled and named Show image area, with the id images.anchored-show-area-check");
         Expect(failures, (string?)nails.Content == "Show nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(nails) == "Show nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(nails) == "images.anchored-show-nails-check",

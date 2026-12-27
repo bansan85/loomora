@@ -30,8 +30,7 @@ internal sealed partial class ImageStage : UserControl
     private (double Width, double Height) _frameMm;
     private IReadOnlyList<Native.LoomoraNail> _nails = Array.Empty<Native.LoomoraNail>();
 
-    // The view options of the stage, on at start: the frame is drawn, the nails are drawn, and each nail is drawn at least 5 px across.
-    private bool _showArea = true;
+    // The view options of the stage, on at start: the nails are drawn, and each nail is drawn at least 5 px across.
     private bool _showNails = true;
     private bool _enlargeNails = true;
 
@@ -66,23 +65,6 @@ internal sealed partial class ImageStage : UserControl
 
     // The fill of the nail dots: the nail colour of DrawingStyle.
     internal Brush? NailFill => NailsPath.Fill;
-
-    // The outline of the frame is drawn when the frame is set and Show image area is on.
-    internal static bool OutlineShown(bool framed, bool showArea) => framed && showArea;
-
-    // The picture is drawn with the frame, whatever Show image area is.
-    internal static bool PictureShown(bool framed) => framed;
-
-    // Show image area: the outline of the frame is drawn when true. The picture is drawn either way.
-    internal bool ShowArea
-    {
-        get => _showArea;
-        set
-        {
-            _showArea = value;
-            Render();
-        }
-    }
 
     // Show nails: the anchored nails are drawn when true.
     internal bool ShowNails
@@ -131,9 +113,7 @@ internal sealed partial class ImageStage : UserControl
         double centreX = _view.CentreX;
         double centreY = _view.CentreY;
         bool framed = _frameMm.Width > 0 && _frameMm.Height > 0;
-        FrameBorder.Visibility = PictureShown(framed) ? Visibility.Visible : Visibility.Collapsed;
-        // A null brush paints no outline and keeps the border inset, so the picture keeps its size.
-        FrameBorder.BorderBrush = OutlineShown(framed, _showArea) ? _outlineBrush : null;
+        FrameBorder.Visibility = framed ? Visibility.Visible : Visibility.Collapsed;
         if (framed)
         {
             double width = _frameMm.Width * scale;
