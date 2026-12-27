@@ -57,7 +57,7 @@ public sealed partial class ImagesPage
     // The defaults of the hatching angle and of the cell size of polygonal patterns, in degrees and millimetres (the core defaults).
     internal const double DefaultHatchAngleDeg = 45;
     internal const double DefaultCellSizeMm = 10;
-    // The range of a motif step and of a grid spacing, in mm, as the core takes it (StepMinimumOf gives the smallest one).
+    // The range of a motif step and of a grid spacing, in mm, as the core takes it.
     internal const double MinStepMm = 1;
     internal const double MaxStepMm = 100;
     private const string DetectorCanny = "canny";
@@ -301,8 +301,6 @@ public sealed partial class ImagesPage
             MaxNailsBox.Value = rules?.Fill.Count ?? MaxNailsDefault;
             DiameterBox.Value = rules?.NailDiameterMm ?? DefaultDiameterMm;
             MinDistanceBox.Value = rules?.MinDistanceMm ?? DefaultMinDistanceMm;
-            // The minimums first: a step box keeps its value within the minimum it holds, which an earlier image may have set.
-            ShowStepMinimums(CurrentFill());
             GridSpacingBox.Value = rules?.Fill.GridSpacingMm ?? DefaultGridSpacingMm;
             DensityRadio.SelectedIndex = rules?.Fill.DensityMethod switch
             {
@@ -314,7 +312,6 @@ public sealed partial class ImagesPage
         });
         ShowMotifValues();
         ShowMotifFields();
-        ShowStepMinimums(CurrentFill());
     }
 
     // The motif controls show the values of the chosen pattern that `_rules` holds, and the defaults of those it does not hold.
@@ -336,12 +333,11 @@ public sealed partial class ImagesPage
     internal static double MotifStepShown(JsonObject? motif, double minDistanceMm) =>
         MotifStepOf(motif) ?? (MotifPatternOf(motif) == MotifEulerian ? DefaultEulerianSpacingMm(minDistanceMm) : DefaultMotifStepMm);
 
-    // The smallest motif step and grid spacing for a minimum distance: the minimum distance, kept within the range of a step. A minimum
-    // distance that is not a number leaves the smallest step at MinStepMm.
+    // The minimum distance kept within the range of a step, 1 to 100 mm. A minimum distance that is not a number gives MinStepMm.
     internal static double StepMinimumOf(double minDistanceMm) =>
         double.IsFinite(minDistanceMm) ? Math.Clamp(minDistanceMm, MinStepMm, MaxStepMm) : MinStepMm;
 
-    // The spacing Eulerian path takes when it is picked: the minimum distance, which is also its smallest spacing.
+    // The spacing Eulerian path shows while none is stored: the minimum distance, within the range of a step.
     internal static double DefaultEulerianSpacingMm(double minDistanceMm) => StepMinimumOf(minDistanceMm);
 
     // Why the hatching angle cannot be stored, or null when it can: a number from 0 to 180 degrees, as the core takes it.
@@ -356,27 +352,6 @@ public sealed partial class ImagesPage
         return stepMm < minDistanceMm
             ? label + ": must be at least the minimum distance, " + FieldRule.Show(minDistanceMm) + " mm."
             : null;
-    }
-
-    // Sets the minimum of the motif step, the cell size and the grid spacing from the minimum distance. The box of the chosen fill is raised to
-    // that minimum when it holds less. The change is quiet, so the caller stores the value it shows.
-    internal void ShowStepMinimums(string? fill)
-    {
-        double minimum = StepMinimumOf(MinDistanceBox.Value);
-        Quietly(() =>
-        {
-            MotifStepBox.Minimum = minimum;
-            CellSizeBox.Minimum = minimum;
-            GridSpacingBox.Minimum = minimum;
-            NumberBox? step = fill switch
-            {
-                JobsEntry.PlacementMotif => MotifSizeBox(),
-                JobsEntry.PlacementMesh => GridSpacingBox,
-                _ => null,
-            };
-            if (step is { } box && box.Value < minimum)
-                box.Value = minimum;
-        });
     }
 
     // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill and
@@ -923,12 +898,12 @@ public sealed partial class ImagesPage
         return named;
     }
 
-    // An option or a number changed: the minimums of the steps follow the minimum distance, then the rules are stored when they are valid.
+    // An option or a number changed: the rules are stored when they are valid. A step below the minimum distance is refused, and its
+    // reason is shown by ApplyEditorState, so no value is changed without a word.
     private async Task AnchoredChangedAsync()
     {
         if (_quiet || _edited == null)
             return;
-        ShowStepMinimums(CurrentFill());
         ApplyEditorState();
         RefreshAnchoredPreview();
         await CommitAsync(StoreAnchoredAsync);

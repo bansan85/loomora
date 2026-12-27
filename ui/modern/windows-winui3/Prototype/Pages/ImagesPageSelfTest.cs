@@ -705,8 +705,8 @@ internal static class ImagesPageSelfTest
     }
 
     // The motif step and the grid spacing are at least the minimum distance, and at most 100 mm (the core range). The defaults are
-    // 10 mm, the default minimum distance, so the default rules hold. A minimum distance change moves the minimum of both boxes, and
-    // raises the value of the box of the chosen fill when it is below.
+    // 10 mm, the default minimum distance, so the default rules hold. A minimum distance change moves no box: a step below it is
+    // refused with its reason, and the value stays as it is.
     private static void CheckStepMinimums(List<string> failures)
     {
         Expect(failures, ImagesPage.StepMinimumOf(10) == 10 && ImagesPage.StepMinimumOf(25) == 25,
@@ -740,20 +740,17 @@ internal static class ImagesPageSelfTest
         }
         Expect(failures, motif.Minimum == 1 && motif.Maximum == 100 && grid.Minimum == 1 && grid.Maximum == 100,
                "the motif step and the grid spacing must range from 1 to 100 mm");
+        motif.Value = 10;
+        grid.Value = 10;
         minDistance.Value = 25;
-        page.ShowStepMinimums(JobsEntry.PlacementMotif);
-        Expect(failures, motif.Minimum == 25 && motif.Value == 25,
-               "the motif step must follow the minimum distance, and be raised to it when it is below");
-        Expect(failures, grid.Minimum == 25, "the grid spacing must follow the minimum distance too");
-        page.ShowStepMinimums(JobsEntry.PlacementMesh);
-        Expect(failures, grid.Value == 25,
-               "the grid spacing must be raised to the minimum distance when the fill is Grid following the contours");
-
-        // A minimum left by an earlier image must not change the step shown: the minimums are set before the values are.
-        motif.Minimum = 25;
+        Expect(failures, motif.Value == 10 && motif.Minimum == 1 && grid.Value == 10 && grid.Minimum == 1,
+               "a minimum distance above the step must not raise the motif step or the grid spacing");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", motif.Value, minDistance.Value) is not null
+                         && ImagesPage.StepProblem("Grid spacing (mm)", grid.Value, minDistance.Value) is not null,
+               "a motif step or a grid spacing of 10 mm must be refused under a minimum distance of 25 mm");
         page.ShowAnchoredValues();
-        Expect(failures, motif.Value == 10 && motif.Minimum == 10,
-               "the motif step shown must be its stored value (10 mm by default), whatever minimum an earlier image left");
+        Expect(failures, motif.Value == 10 && motif.Minimum == 1,
+               "the motif step shown must be its stored value (10 mm by default), and the range must stay 1 to 100 mm");
     }
 
     // The Motif pattern group lists Hatching, Triangulation, Polygonal patterns and Eulerian path, in this order. Each pattern shows
@@ -806,9 +803,8 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.DefaultEulerianSpacingMm(25) == 25 && ImagesPage.DefaultEulerianSpacingMm(0.5) == 1,
                "the default spacing of Eulerian path must be the minimum distance, and at least 1 mm");
         minDistance.Value = 25;
-        page.ShowStepMinimums(JobsEntry.PlacementMotif);
-        Expect(failures, step.Minimum == 25 && cell.Minimum == 25,
-               "the step, the spacing and the cell size of a motif must be at least the minimum distance");
+        Expect(failures, step.Minimum == 1 && cell.Minimum == 1,
+               "the step, the spacing and the cell size of a motif keep the range of 1 to 100 mm: a minimum distance does not move them");
         Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 20, 25) is not null
                          && ImagesPage.StepProblem("Motif step (mm)", ImagesPage.DefaultEulerianSpacingMm(25), 25) is null,
                "a spacing of Eulerian path below the minimum distance must be refused, and the minimum distance accepted");
