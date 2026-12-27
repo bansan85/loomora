@@ -29,6 +29,7 @@ internal static class SupportsPageSelfTest
         CheckWorkbench(failures);
         CheckShapeReadout(failures);
         CheckFieldFrameAlignment(failures);
+        CheckCornerSpinRange(failures);
         CheckAccordion(failures);
         CheckRunStarts(failures);
         CheckRunOutcome(failures);
@@ -560,6 +561,15 @@ internal static class SupportsPageSelfTest
         Expect(failures, margin.Left == -border.Left && margin.Top == -border.Top && margin.Right == -border.Right
                          && margin.Bottom == -border.Bottom,
             "the frame of a rail field must lie outside the field, so that the field lines up with the fields that have no frame");
+    }
+
+    // The corner radius spinner runs from 0 to 50, so that its arrows stop at the bounds of its rule.
+    private static void CheckCornerSpinRange(List<string> failures)
+    {
+        var panel = new ShapeConfigPanel();
+        var corner = panel.FindName("CornerBox") as NumberBox;
+        Expect(failures, corner != null && corner.Minimum == 0 && corner.Maximum == 50,
+            "the corner radius spinner must run from 0 to 50");
     }
 
     // The blocks of Fixed nails open one at a time: opening a block closes the others, and OpenFirst opens the first block alone.
