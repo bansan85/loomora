@@ -20,8 +20,8 @@ using Microsoft.UI.Xaml.Input;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// One choice of the Fill list: its token, its text, and whether the person can pick it.
-internal sealed record AnchoredChoice(string Fill, string Text, bool Allowed);
+// One choice of the Fill list: its token and its text.
+internal sealed record AnchoredChoice(string Fill, string Text);
 
 // One anchored set a type change reset: its name, the fill it had (ResetFrom), the fill it holds now (StoredFill) and the core reason
 // of the fill for the type.
@@ -103,18 +103,13 @@ public sealed partial class ImagesPage
     };
 
     // The Fill list: the fills the image type allows, among Edge, Density, Motif and Grid following the contours, in that order.
-    // A fill that `blockedBy` names is disabled with those names.
-    internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills,
-                                                                  IReadOnlyList<string> blockedBy)
+    internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills)
     {
         var choices = new List<AnchoredChoice>();
         foreach (string fill in AnchoredOrder)
         {
-            if (!fills.First(entry => entry.Fill == fill).Allowed)
-                continue;
-            string? reason = blockedBy.Count > 0 ? BlockedReason(blockedBy) : null;
-            string text = reason == null ? AnchoredLabel(fill) : AnchoredLabel(fill) + " (" + reason.TrimEnd('.') + ")";
-            choices.Add(new AnchoredChoice(fill, text, reason == null));
+            if (fills.First(entry => entry.Fill == fill).Allowed)
+                choices.Add(new AnchoredChoice(fill, AnchoredLabel(fill)));
         }
         return choices;
     }
@@ -129,8 +124,7 @@ public sealed partial class ImagesPage
         _ => throw new ArgumentOutOfRangeException(nameof(fill), fill, "There is no icon for this fill."),
     };
 
-    // A Fill entry: the icon of an anchored fill and its text. The text is the name of the entry for assistive technology, and
-    // holds the reason of a disabled fill.
+    // A Fill entry: the icon of an anchored fill and its text, which is also the name of the entry for assistive technology.
     private static ComboBoxItem FillEntry(AnchoredChoice choice)
     {
         var labels = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
@@ -141,7 +135,7 @@ public sealed partial class ImagesPage
         row.Children.Add(FillIcon(choice.Fill));
         Grid.SetColumn(labels, 1);
         row.Children.Add(labels);
-        var item = new ComboBoxItem { Tag = choice.Fill, Content = row, IsEnabled = choice.Allowed };
+        var item = new ComboBoxItem { Tag = choice.Fill, Content = row };
         AutomationProperties.SetName(item, choice.Text);
         return item;
     }
@@ -162,10 +156,6 @@ public sealed partial class ImagesPage
         frame.Children.Add(icon);
         return frame;
     }
-
-    // The reason of a fill that Strings with fixed nails block: they use the support of this image with fixed nails.
-    private static string BlockedReason(IReadOnlyList<string> names) =>
-        "blocked by the fixed nails of " + string.Join(", ", names.Select(name => "\"" + name + "\""));
 
     // The notice line of an anchored set that a type change reset: the core reason of its fill, and the fill its rules now hold. The
     // core reason is used as it is, without its last full stop.
@@ -283,11 +273,11 @@ public sealed partial class ImagesPage
     private string? CurrentFill() =>
         _setId != null && AnchoredFillBox.SelectedItem is ComboBoxItem { Tag: string fill } ? fill : null;
 
-    // The Fill list under the type `type`, with `select` chosen (null for none). No fill is blocked: a set that a String uses is read
-    // only as a whole (UsersOfChosenSet).
+    // The Fill list under the type `type`, with `select` chosen (null for none). The fills are never disabled: a set that a String
+    // uses is read only as a whole (UsersOfChosenSet).
     private void ShowAnchoredChoices(string type, string? select)
     {
-        IReadOnlyList<AnchoredChoice> choices = AnchoredChoices(JobsEntry.AnchoredFillsFor(type), Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = AnchoredChoices(JobsEntry.AnchoredFillsFor(type));
         Quietly(() =>
         {
             AnchoredFillBox.Items.Clear();

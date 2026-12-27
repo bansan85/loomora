@@ -24,10 +24,8 @@ internal static class ImagesPageSelfTest
         CheckTabs(failures);
         CheckStartTab(failures);
         CheckAnchoredOrder(failures);
-        CheckChoiceText(failures);
         CheckPhotographFills(failures);
         CheckSolidShapesFills(failures);
-        CheckBlockedFills(failures);
         CheckFillOptionsHeader(failures);
         CheckAnchoredGroups(failures);
         CheckEdgeThresholds(failures);
@@ -216,12 +214,12 @@ internal static class ImagesPageSelfTest
             new FillAvailability("density", true, string.Empty, true),
             new FillAvailability("edge", true, string.Empty, true),
         };
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(fills, Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(fills);
         Expect(failures, choices.Count == 4, "the anchored fill list must hold the four fills");
         if (choices.Count != 4)
             return;
-        Expect(failures, choices[0].Fill == "edge" && choices[0].Text == "Edge" && choices[0].Allowed,
-               "Edge must come first in the Fill list, named Edge and allowed");
+        Expect(failures, choices[0].Fill == "edge" && choices[0].Text == "Edge",
+               "Edge must come first in the Fill list, named Edge");
         Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(new[] { "edge", "density", "motif", "mesh" }),
                "the anchored fills must follow the order Edge, Density, Motif, Grid following the contours");
         Expect(failures,
@@ -231,58 +229,23 @@ internal static class ImagesPageSelfTest
                "the Fill list must have no entry that removes the rules, since a set with no fill shows the placeholder");
     }
 
-    // An allowed fill shows its name alone. A fill blocked by fixed nails stays listed, disabled, with the reason in parentheses.
-    private static void CheckChoiceText(List<string> failures)
-    {
-        IReadOnlyList<FillAvailability> allowed = new[]
-        {
-            new FillAvailability("edge", true, string.Empty, true),
-            new FillAvailability("density", true, string.Empty, true),
-            new FillAvailability("motif", true, string.Empty, true),
-            new FillAvailability("mesh", true, string.Empty, true),
-        };
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(allowed, Array.Empty<string>());
-        Expect(failures, Choice(choices, "density") is { Allowed: true, Text: "Density" }, "an allowed fill must show its name alone");
-        IReadOnlyList<AnchoredChoice> blocked = ImagesPage.AnchoredChoices(allowed, new[] { "Support A" });
-        Expect(failures, Choice(blocked, "edge") is { Allowed: false, Text: "Edge (blocked by the fixed nails of \"Support A\")" },
-               "a fill blocked by fixed nails must show its reason in parentheses after its name");
-    }
-
-    // A photograph allows Edge and Density: the list has no Motif or Grid following the contours entry, and no disabled entry.
+    // A photograph allows Edge and Density: the list has no Motif or Grid following the contours entry.
     private static void CheckPhotographFills(List<string> failures)
     {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("photograph"), Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("photograph"));
         Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(new[] { "edge", "density" }),
                "a photograph must list Edge and Density, in this order, and no other fill");
-        Expect(failures, Choice(choices, "edge") is { Allowed: true }, "a photograph must allow Edge");
-        Expect(failures, Choice(choices, "density") is { Allowed: true }, "a photograph must allow Density");
         Expect(failures, Choice(choices, "motif") is null, "a photograph must not list Motif");
         Expect(failures, Choice(choices, "mesh") is null, "a photograph must not list Grid following the contours");
-        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list must have no disabled entry for a photograph");
     }
 
-    // Solid shapes allow Edge, Motif and Grid following the contours, not Density: the list has no Density entry and no disabled entry.
+    // Solid shapes allow Edge, Motif and Grid following the contours, not Density: the list has no Density entry.
     private static void CheckSolidShapesFills(List<string> failures)
     {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"), Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"));
         Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(
                    new[] { JobsEntry.PlacementEdge, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh }),
                "solid shapes must list Edge, Motif and Grid following the contours, in this order, and no Density");
-        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list of solid shapes must have no disabled entry");
-    }
-
-    // While Strings use the image on a support with fixed nails, the fills of the image type are disabled and their reason names
-    // those Strings (spec FR-014a).
-    private static void CheckBlockedFills(List<string> failures)
-    {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"),
-                                                                           new[] { "Square String", "Round String" });
-        Expect(failures, choices.Count == 3, "the three fills of solid shapes must stay listed while Strings block them");
-        Expect(failures, choices.All(choice => !choice.Allowed),
-               "every anchored fill must be disabled while a String uses fixed nails with this image");
-        Expect(failures, choices.All(choice => choice.Text.Contains("Square String", StringComparison.Ordinal)
-                                               && choice.Text.Contains("Round String", StringComparison.Ordinal)),
-               "the reason of a blocked fill must name the Strings that block it");
     }
 
     // The options of a fill form their own group, named after the fill. Edge, Density, Motif and Grid following the contours have
