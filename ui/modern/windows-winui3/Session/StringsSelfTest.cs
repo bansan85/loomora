@@ -29,6 +29,7 @@ internal static class StringsSelfTest
         CheckRequest(failures);
         CheckRoundTrip(failures);
         CheckStartNailOnlyWithFixedSet(failures);
+        CheckAlgorithmObjectsKept(failures);
         CheckSetMotifFill(failures);
         CheckSetMotifPatterns(failures);
         // The project checks await the core. They run on a worker thread, so that no UI context waits for them.
@@ -287,6 +288,30 @@ internal static class StringsSelfTest
         Expect(failures, read.Single(s => s.Id == 4).Compute.StartNail == null, "an anchored set must store no start nail");
         Expect(failures, JsonNode.Parse(JobsEntry.RequestText(null, anchored))?["start_nail"] == null,
             "the request of an anchored set must carry no start nail");
+    }
+
+    // The least squares and metaheuristic objects are written and read back whichever algorithm is chosen, with the typed values.
+    private static void CheckAlgorithmObjectsKept(List<string> failures)
+    {
+        var leastSquares = new LeastSquaresParams(0.7, true);
+        var metaheuristic = new MetaheuristicParams("simulated_annealing", 4321);
+        foreach (string algorithm in new[] { JobsEntry.Greedy, JobsEntry.LeastSquares, JobsEntry.Metaheuristic })
+        {
+            StringParams s = SampleString(3, 5);
+            s = s with { Compute = s.Compute with { Algorithm = algorithm, LeastSquares = leastSquares, Metaheuristic = metaheuristic } };
+            JsonObject? request = JsonNode.Parse(JobsEntry.RequestText(null, s)) as JsonObject;
+            Expect(failures, request?["least_squares"]?["regularisation_lambda"]?.GetValue<double>() == 0.7
+                && request?["least_squares"]?["non_negative"]?.GetValue<bool>() == true,
+                "the least squares object must hold the typed values whichever algorithm is chosen: " + algorithm);
+            Expect(failures, request?["metaheuristic"]?["variant"]?.GetValue<string>() == "simulated_annealing"
+                && request?["metaheuristic"]?["iterations"]?.GetValue<int>() == 4321,
+                "the metaheuristic object must hold the typed values whichever algorithm is chosen: " + algorithm);
+            var root = new JsonObject { ["version"] = 1 };
+            JobsEntry.SetString(root, s);
+            ComputePathParams read = JobsEntry.ReadStrings(root).Single(item => item.Id == 3).Compute;
+            Expect(failures, read.LeastSquares == leastSquares && read.Metaheuristic == metaheuristic,
+                "the algorithm objects must read back as they were written, for algorithm " + algorithm);
+        }
     }
 
     // The String with its start nail set to `start`.

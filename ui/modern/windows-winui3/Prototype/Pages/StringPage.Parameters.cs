@@ -330,12 +330,12 @@ public sealed partial class StringPage
 
     // ---- saving ----
 
-    // The number fields and their rules. A field of a pattern or of an algorithm that is not chosen is not checked, as it is not saved.
+    // The number fields and their rules. Both algorithm objects are saved whichever algorithm is chosen, so their fields are checked
+    // even when their panel is hidden.
     private void RegisterFields()
     {
-        _gate.Add(LambdaBox, LambdaFrame, FieldRules.Lambda.Problem, () => AlgorithmChosen() == JobsEntry.LeastSquares);
-        _gate.Add(IterationsBox, IterationsFrame, FieldRules.Iterations.Problem,
-                  () => AlgorithmChosen() == JobsEntry.Metaheuristic);
+        _gate.Add(LambdaBox, LambdaFrame, FieldRules.Lambda.Problem, () => true);
+        _gate.Add(IterationsBox, IterationsFrame, FieldRules.Iterations.Problem, () => true);
         _gate.Add(SeedBox, SeedFrame, FieldRules.Seed.Problem);
         _gate.Add(LinesBox, LinesFrame, FieldRules.Lines.Problem);
         _gate.Add(MaxLengthBox, MaxLengthFrame, FieldRules.MaxLength.Problem);

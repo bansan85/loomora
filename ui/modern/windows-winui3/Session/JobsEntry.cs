@@ -26,10 +26,10 @@ namespace Loomora.WinUI.Session;
 // hatching step, or the spacing of triangulation and Eulerian path. Shape and CellSizeMm belong to polygonal patterns.
 internal sealed record MotifParams(string Pattern, double AngleDeg, double StepMm, string Shape, double CellSizeMm);
 
-// The object of the least_squares algorithm of a String's compute object: written only for "least_squares".
+// The object of the least_squares parameters of a String's compute object, written whichever algorithm is chosen.
 internal sealed record LeastSquaresParams(double RegularisationLambda, bool NonNegative);
 
-// The object of the metaheuristic algorithm of a String's compute object: written only for "metaheuristic".
+// The object of the metaheuristic parameters of a String's compute object, written whichever algorithm is chosen.
 internal sealed record MetaheuristicParams(string Variant, int Iterations);
 
 // The members of the compute object of a String (ADR 0026, point 1, ADR 0028, points 2 and 3, spec 014, research R5). `nail_count`
@@ -404,16 +404,16 @@ internal static class JobsEntry
             {
                 ["spacing_mm"] = ImagesPage.MotifStepOf(motif) ?? ImagesPage.DefaultMotifStepMm,
             });
-        SetOrRemove(compute, LeastSquares, p.Algorithm != LeastSquares ? null : new JsonObject
+        compute[LeastSquares] = new JsonObject
         {
             ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
             ["non_negative"] = p.LeastSquares.NonNegative,
-        });
-        SetOrRemove(compute, Metaheuristic, p.Algorithm != Metaheuristic ? null : new JsonObject
+        };
+        compute[Metaheuristic] = new JsonObject
         {
             ["variant"] = p.Metaheuristic.Variant,
             ["iterations"] = p.Metaheuristic.Iterations,
-        });
+        };
     }
 
     // Gives the layout of a String its parameters in layouts.<id> when the entry has none: the backend takes the minimum step from
