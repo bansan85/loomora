@@ -334,8 +334,7 @@ public sealed partial class ImagesPage
     }
 
     // Sets the minimum of the motif step and of the grid spacing from the minimum distance. The box of the chosen fill is raised to
-    // that minimum when it holds less: the other box keeps its value, as its fill is not chosen. The change is quiet, so the caller
-    // stores the value it shows.
+    // that minimum when it holds less. The change is quiet, so the caller stores the value it shows.
     internal void ShowStepMinimums(string? fill)
     {
         double minimum = StepMinimumOf(MinDistanceBox.Value);
