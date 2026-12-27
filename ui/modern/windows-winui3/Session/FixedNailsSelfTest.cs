@@ -27,6 +27,7 @@ internal static class FixedNailsSelfTest
         CheckWrittenFill(failures);
         CheckRunMesh(failures);
         CheckRunRequest(failures);
+        CheckEmptyRunWrites(failures);
 
         Expect(failures, DependentsDialog.ItemText(new DependentItem(Native.KindLayout, 3, "Top")) == "Fixed nail set \"Top\"",
             "a dependent fixed nail set must be named Fixed nail set \"<name>\"");
@@ -134,6 +135,20 @@ internal static class FixedNailsSelfTest
         Expect(failures, outlined["outline"] == null && outlined["placement"]?.GetValue<string>() == "outline"
             && outlined["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
             "an Outline run request must hold no outline flag and no mesh change");
+    }
+
+    // A run that finds no nail writes the empty set, so the nails the set holds are cleared. The edit of a stored set names the set.
+    private static void CheckEmptyRunWrites(List<string> failures)
+    {
+        using NailSet none = NailSet.Empty();
+        var layout = new LayoutParams(10, 1.2, Stored: true);
+        LayoutEdit added = FixedNailsSession.EditOf(DraftWithFill("outline"), null, none, layout);
+        Expect(failures, added.WritesNails && added.Nails.Count == 0,
+            "a successful run with no nail must write the empty set, so that the nails of the layout are cleared");
+        var stored = new LayoutInfo(3, "Top", 1, false, 4, "{}");
+        LayoutEdit saved = FixedNailsSession.EditOf(DraftWithFill("outline"), stored, none, layout);
+        Expect(failures, saved.WritesNails && saved.Nails.Count == 0 && saved.Existing == stored,
+            "a successful run with no nail on a stored fixed nail set must write the empty set over the nails the set holds");
     }
 
     // The run request of a draft as the placement check and run take it (JobsEntry.PlacementJson always returns an object).
