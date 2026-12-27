@@ -701,6 +701,40 @@ TEST_CASE("replacing an image by JSON keeps its width_cm unless the JSON gives o
     CHECK(cm == 7.0);
 }
 
+TEST_CASE("the max nails and shape of a layout are saved, and a layout update keeps its nails",
+          "[format][editor][layout]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    loomora_nail nails[2] = {};
+    nails[0].id = 1;
+    nails[0].kind = 1;
+    nails[0].diameter = 2.0;
+    nails[1].id = 2;
+    nails[1].kind = 1;
+    nails[1].x = 10.0;
+    nails[1].diameter = 2.0;
+    REQUIRE(loomora_editor_replace_layout_nails(e, layout, nails, 2, 0) == 0);
+    // compute.json holds the parameters of the layout: its max nails and its nailing area.
+    const std::string compute =
+        "{\"version\":1,\"layouts\":{\"" + std::to_string(layout) +
+        "\":{\"min_distance_mm\":2,\"nail_diameter_mm\":2,\"max_nails\":750,"
+        "\"shape\":{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200}}}}";
+    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const uint8_t *>(compute.data()), compute.size()) == 0);
+    // A parameter update of the layout leaves the nails of its set in place.
+    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_LAYOUT, layout,
+                                        "{\"name\":\"Moved\",\"x_mm\":5,\"y_mm\":6}", 0) == 0);
+    const Archive a(save_memory(e));
+    const Reopened r(e);
+    loomora_editor_close(e);
+    const Bytes saved = a.read("compute.json");
+    CHECK(std::string(saved.begin(), saved.end()) == compute);
+    loomora_nail back[2] = {};
+    CHECK(loomora_layout_read_nails(r.project(), layout, 0, 2, back) == 2);
+    CHECK(back[1].x == 10.0);
+}
+
 TEST_CASE("a corner flag alone changes the nails and is saved", "[format][editor][nails]") {
     loomora_editor *e = nullptr;
     REQUIRE(basic_project::create(&e) == 0);
