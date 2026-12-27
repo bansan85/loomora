@@ -204,6 +204,11 @@ internal static unsafe partial class Native
     internal static partial long ProjectItemJson(nint project, int kind, uint id, byte* buffer,
                                                  nuint capacity);
 
+    // The anchored sets of the project file as a JSON array: each {"id", "name", "image", "placement"} (null while a set has no rules).
+    [LibraryImport(Library, EntryPoint = "loomora_project_anchored_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectAnchoredJson(nint project, byte* buffer, nuint capacity);
+
     [LibraryImport(Library, EntryPoint = "loomora_project_entry_size")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long ProjectEntrySize(nint project,

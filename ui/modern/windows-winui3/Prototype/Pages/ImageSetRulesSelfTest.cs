@@ -1,10 +1,11 @@
 // The checks of the anchored nail set rule of an image of type Solid shape (ImageSetRules): such an image may have no anchored set.
 // A change to Solid shape and the removal of its last set are allowed, and the Anchored nails tab notes the missing set. The note names
 // the String use, because only a String that uses the image needs a set. A photograph needs no set. The issues of an image in the
-// Images list (IssuesOf) follow the same rule, and a set with no fill. The checks need no UI.
+// Images list (IssuesOf) follow the same rule, and a set with no fill, also for the sets the read API lists. The checks need no UI.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
+using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -22,6 +23,32 @@ internal static class ImageSetRulesSelfTest
         CheckSolidWithFilledSetNoIssue(failures);
         CheckSetWithoutFillIssue(failures);
         CheckPhotographWithoutSetNoIssue(failures);
+        CheckIssuesFromReadApi(failures);
+    }
+
+    // The Images warnings read the sets of the project file (loomora_project_anchored_json), with no editor. A set whose placement is
+    // null has no fill, and a Solid shape image with no set of its own has the missing-set issue.
+    private static void CheckIssuesFromReadApi(List<string> failures)
+    {
+        IReadOnlyList<AnchoredSetEntry> noFill = JobsEntry.ParseAnchoredListing(
+            "[{\"id\":1,\"name\":\"Ring\",\"image\":2,\"placement\":null}]");
+        IReadOnlyList<string> noFillIssues = ImageSetRules.IssuesOf(SolidShapes, ImageSetRules.FillsOf(noFill, 2));
+        Expect(failures, noFillIssues.Count == 1 && noFillIssues[0] == ImageSetRules.NoFillIssue("Ring"),
+            "a set of the read API with a null placement must have the no-fill issue, which names the set");
+
+        IReadOnlyList<AnchoredSetEntry> filled = JobsEntry.ParseAnchoredListing(
+            "[{\"id\":1,\"name\":\"Ring\",\"image\":2,\"placement\":\"edge\"}]");
+        Expect(failures, ImageSetRules.IssuesOf(SolidShapes, ImageSetRules.FillsOf(filled, 2)).Count == 0,
+            "a set of the read API with the placement edge must have no issue");
+        Expect(failures, ImageSetRules.IssuesOfListing(SolidShapes, null, 2).Count == 0,
+            "when the read API fails, a Solid shape image must show no set issue rather than a false missing-set issue");
+
+        IReadOnlyList<string> otherImage = ImageSetRules.IssuesOf(SolidShapes, ImageSetRules.FillsOf(filled, 3));
+        Expect(failures, otherImage.Count == 1 && otherImage[0] == ImageSetRules.NoSetIssue,
+            "a Solid shape image with no set of its own must have the missing-set issue, whatever the sets of other images");
+        IReadOnlyList<string> noSets = ImageSetRules.IssuesOf(SolidShapes, ImageSetRules.FillsOf(JobsEntry.ParseAnchoredListing("[]"), 2));
+        Expect(failures, noSets.Count == 1 && noSets[0] == ImageSetRules.NoSetIssue,
+            "a Solid shape image with no set in an empty read API list must have the missing-set issue");
     }
 
     // A Solid shape image with no anchored set has one issue, the missing set, as the Images list warns about it.

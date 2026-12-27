@@ -4,6 +4,7 @@
 // A photograph needs no set.
 using System.Collections.Generic;
 using System.Linq;
+using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -32,6 +33,14 @@ internal static class ImageSetRules
 
     // The issue of an anchored set with no fill, as the Images list shows it. The name is in straight quotes.
     internal static string NoFillIssue(string setName) => "Anchored nail set \"" + setName + "\" has no fill.";
+
+    // The fills of the sets of image `image` among `sets`, as IssuesOf takes them.
+    internal static IReadOnlyList<SetFill> FillsOf(IEnumerable<AnchoredSetEntry> sets, uint image) =>
+        sets.Where(set => set.Image == image).Select(set => new SetFill(set.Name, set.Placement)).ToList();
+
+    // The issues of image `image` from the sets of the read API (null when the read failed: no issue is shown then).
+    internal static IReadOnlyList<string> IssuesOfListing(string type, IReadOnlyList<AnchoredSetEntry>? sets, uint image) =>
+        sets == null ? new List<string>() : IssuesOf(type, FillsOf(sets, image));
 
     // The issues of an image of type `type` with the anchored sets `sets`, in the order of the rules: a Solid shape image with no set,
     // then each set with no fill. Empty when the image has no issue. An issue is a warning only: nothing is refused on it.

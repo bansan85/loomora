@@ -72,6 +72,10 @@ internal sealed record AnchoredSet(uint Id, string Name, uint Image)
     public override string ToString() => Name;
 }
 
+// An anchored set as the read API lists it (loomora_project_anchored_json): its identity, and the placement token of its rules, null
+// while the set has none. The Images warnings read these, so they need no editor.
+internal sealed record AnchoredSetEntry(uint Id, string Name, uint Image, string? Placement);
+
 // The rules of an anchored set (anchored.<id> of compute.json, spec 014 data-model.md): the fill, whose Count is the maximum number
 // of nails, and the minimum distance and the diameter of the nails.
 internal sealed record AnchoredRules(ComputeNailsParams Fill, double MinDistanceMm, double NailDiameterMm);
@@ -509,6 +513,17 @@ internal static class JobsEntry
         string? text = PathComputationSession.ReadText((buffer, capacity) =>
             Native.EditorItemsJson(session.EditorHandle, Native.KindAnchored, buffer, capacity));
         return text == null ? Array.Empty<AnchoredSet>() : ParseAnchoredSets(text);
+    }
+
+    // The anchored sets of the project file, in ascending identifier order, from the read API. Empty when no project is open, and null
+    // when the read fails. The editor is not opened.
+    public static unsafe IReadOnlyList<AnchoredSetEntry>? AnchoredSetEntriesOf(ProjectSession session)
+    {
+        nint reader = session.ReaderHandle;
+        if (reader == 0)
+            return Array.Empty<AnchoredSetEntry>();
+        string? text = PathComputationSession.ReadText((buffer, capacity) => Native.ProjectAnchoredJson(reader, buffer, capacity));
+        return text == null ? null : ParseAnchoredListing(text);
     }
 
     // The rules of an anchored set (anchored.<id> of compute.json), or null when the set has none.
@@ -1021,6 +1036,20 @@ internal static class JobsEntry
         {
             if (item is JsonObject set && Id(set, "id") is uint id && Token(set, "name") is string name && Id(set, "image") is uint image)
                 sets.Add(new AnchoredSet(id, name, image));
+        }
+        return sets;
+    }
+
+    // The anchored sets of the JSON array of loomora_project_anchored_json. An entry that cannot be read is left out.
+    internal static IReadOnlyList<AnchoredSetEntry> ParseAnchoredListing(string text)
+    {
+        var sets = new List<AnchoredSetEntry>();
+        if (JsonNode.Parse(text) is not JsonArray items)
+            return sets;
+        foreach (JsonNode? item in items)
+        {
+            if (item is JsonObject set && Id(set, "id") is uint id && Token(set, "name") is string name && Id(set, "image") is uint image)
+                sets.Add(new AnchoredSetEntry(id, name, image, Token(set, "placement")));
         }
         return sets;
     }

@@ -103,9 +103,6 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
     // True while an import or a removal runs: the controls are disabled, so that one of them runs at a time.
     private bool _working;
 
-    // The project (ProjectKey) whose editor the list asked for: the list asks once per project (OpenSetsAsync).
-    private string _setsAskedFor = string.Empty;
-
     public ImagesPage()
     {
         InitializeComponent();
@@ -120,7 +117,6 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             ProjectState.Changed -= ProjectState_Changed;
             ProjectState.Changed += ProjectState_Changed;
             Refresh(null);
-            _ = OpenSetsAsync();
         };
         Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         Refresh(null);
@@ -133,31 +129,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         ExplodedView.Blink(ImagesIntroImage, ImagesIntroPlainImage);
     }
 
-    private void ProjectState_Changed(object? sender, EventArgs e)
-    {
-        Refresh(null);
-        _ = OpenSetsAsync();
-    }
-
-    // The issues of the list read the anchored sets from the project editor (JobsEntry.AnchoredSetsOf), which a project opened from its
-    // file has not created yet (research D4). The list opens it once per project, while the page is shown. A light project has no editor,
-    // and a busy session is asked again when its operation ends. A failure is shown once and not asked again, so it does not loop.
-    private async Task OpenSetsAsync()
-    {
-        if (!Session.HasProject)
-        {
-            _setsAskedFor = string.Empty;
-            return;
-        }
-        string key = ProjectKey();
-        if (Session.HasEditor || Session.IsLight || Session.IsBusy || key == _setsAskedFor)
-            return;
-        _setsAskedFor = key;
-        SessionResult ensured = await Session.EnsureEditorAsync();
-        if (!ensured.Succeeded && !ensured.Cancelled)
-            Notice.Error("Read of the anchored nail sets", ensured.Reason,
-                "The list shows no warning about the anchored nail sets.", "Fix the project file, then show the Images tab again.");
-    }
+    private void ProjectState_Changed(object? sender, EventArgs e) => Refresh(null);
 
     // ---- the list ----
 
@@ -182,7 +154,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             return Array.Empty<ImageItem>();
         JsonObject? jobs = JobsBase(out _);
         Dictionary<uint, ImageFacts> facts = ReadImageFacts();
-        IReadOnlyList<AnchoredSet> sets = JobsEntry.AnchoredSetsOf(Session);
+        IReadOnlyList<AnchoredSetEntry>? sets = JobsEntry.AnchoredSetEntriesOf(Session);
         return Session.Items(Native.KindImage).Select(id =>
         {
             ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Image " + id, 0, 0);
@@ -190,21 +162,9 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             return new ImageItem(id, known.Name, Summary(jobs, known), Session.ImageThumbnail(id),
                                  type == null ? string.Empty : TypeText(type))
             {
-                Issues = IssuesOfImage(type, sets, id),
+                Issues = ImageSetRules.IssuesOfListing(type ?? string.Empty, sets, id),
             };
         }).ToArray();
-    }
-
-    // The issues of an image in the list (ImageSetRules.IssuesOf). None while the editor is closed: the sets are read from the editor, and
-    // AnchoredSetsOf is empty then, so a set issue would be wrong. The list shows them once the editor is open (OpenSetsAsync).
-    private static IReadOnlyList<string> IssuesOfImage(string? type, IReadOnlyList<AnchoredSet> sets, uint image)
-    {
-        if (!Session.HasEditor)
-            return Array.Empty<string>();
-        List<SetFill> fills = OwnSets(sets, image)
-            .Select(set => new SetFill(set.Name, JobsEntry.AnchoredRulesOf(Session, set.Id)?.Fill.Placement))
-            .ToList();
-        return ImageSetRules.IssuesOf(type ?? string.Empty, fills);
     }
 
     // "Photograph, 2400 × 3000 px": the type saved for the image, then its size.
