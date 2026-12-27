@@ -37,6 +37,24 @@ internal static class FixedNailsSelfTest
             "a dependent String must be named String \"<name>\"");
         Expect(failures, DependentsDialog.ItemText(new DependentItem(Native.KindResult, 5, "Shot")) == "Result \"Shot\"",
             "a dependent result must be named Result \"<name>\"");
+        CheckDependentLines(failures);
+    }
+
+    // The dialog shows one line per dependent, in the order the backend gives: the Strings and results by name, or by identifier when
+    // the item has no name. No dependent gives no line.
+    private static void CheckDependentLines(List<string> failures)
+    {
+        var items = new List<DependentItem>
+        {
+            new DependentItem(Native.KindString, 4, "Border"),
+            new DependentItem(Native.KindResult, 5, string.Empty),
+            new DependentItem(Native.KindResult, 6, "Shot"),
+        };
+        IReadOnlyList<string> lines = DependentsDialog.ListLines(items);
+        Expect(failures, lines.Count == 3 && lines[0] == "String \"Border\"" && lines[1] == "Result 5" && lines[2] == "Result \"Shot\"",
+            "the dependents dialog must list one line per dependent, in the order given, each named or else by identifier");
+        Expect(failures, DependentsDialog.ListLines(new List<DependentItem>()).Count == 0,
+            "a removal with no dependent must list no line");
     }
 
     // A stored set without the outline and method members reads unchecked and grid, and one with them reads them (LayoutStore.ParseParams).

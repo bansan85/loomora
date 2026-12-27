@@ -93,8 +93,8 @@ internal static class DependentsDialog
         var list = new StackPanel { Spacing = 4 };
         AutomationProperties.SetAutomationId(list, ListId);
         AutomationProperties.SetName(list, "Items that will be removed");
-        foreach (DependentItem item in items)
-            list.Children.Add(new TextBlock { Text = ItemText(item), TextWrapping = TextWrapping.Wrap });
+        foreach (string line in ListLines(items))
+            list.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap });
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock
         {
@@ -141,6 +141,15 @@ internal static class DependentsDialog
         {
             open = false;
         }
+    }
+
+    // One line per dependent, in the order given.
+    internal static IReadOnlyList<string> ListLines(IReadOnlyList<DependentItem> items)
+    {
+        var lines = new List<string>(items.Count);
+        foreach (DependentItem item in items)
+            lines.Add(ItemText(item));
+        return lines;
     }
 
     internal static string ItemText(DependentItem item) =>
