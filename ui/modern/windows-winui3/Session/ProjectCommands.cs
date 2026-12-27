@@ -314,7 +314,6 @@ internal static class ProjectCommands
                 Notice.Error("New project", result.Reason, result.Unchanged, NextStep(result.Code, "Try again."));
                 return false;
             }
-            ProjectState.MarkClean();
             ShellWindow.Current?.FocusProjectTitle();
             if (ShellWindow.Current is { } shell)
                 shell.ShowSection(FirstRunFlow.StartSection);
@@ -362,7 +361,6 @@ internal static class ProjectCommands
                                                    "Loomora project."));
                 return;
             }
-            ProjectState.MarkClean();
             SessionIssue? warning = result.Issues.FirstOrDefault(issue => !issue.IsError);
             if (warning != null)
             {
@@ -437,8 +435,6 @@ internal static class ProjectCommands
     {
         SessionResult result = await Session.SaveAsync(path);
         Notice.Save(result, path ?? Session.Path);
-        if (result.Succeeded)
-            ProjectState.MarkClean();
         return result;
     }
 

@@ -1,6 +1,5 @@
-// The state of the project shown by the pages: the title and whether there are unsaved changes. The real
-// project is Session (spec 004); the pages move onto it page by page, and the prototype flag below only
-// covers the pages that are not on it yet. Nothing is read from or written to a file by that flag.
+// The state of the project shown by the pages: the title and whether there are unsaved changes. The project is
+// Session (spec 004), and the pages read it here.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -11,11 +10,9 @@ namespace Loomora.WinUI.Prototype;
 
 internal static class ProjectState
 {
-    private static bool _prototypeDirty;
-
     static ProjectState()
     {
-        // A change of the real session (dirty flag, title) refreshes the shell like a change of the flag.
+        // A change of the session (dirty flag, title) refreshes the shell.
         Session.Changed += (sender, e) => Changed?.Invoke(null, EventArgs.Empty);
         // The progress dialog of Open, Validate and Save, with Cancel, on whatever page is shown.
         OperationProgress.Attach(Session);
@@ -31,36 +28,17 @@ internal static class ProjectState
     public static string Title =>
         Session.HasProject && Session.Title.Length > 0 ? Session.Title : ProjectCommands.UntitledTitle;
 
-    // Unsaved changes: those of the real session, or those of the prototype pages that are not on it yet.
-    public static bool IsDirty => Session.IsDirty || _prototypeDirty;
+    // Unsaved changes of the open project.
+    public static bool IsDirty => Session.IsDirty;
 
-    public static void MarkDirty()
-    {
-        _prototypeDirty = true;
-        Changed?.Invoke(null, EventArgs.Empty);
-    }
-
-    // Called after Save: the prototype pages have no unsaved change left.
-    public static void MarkClean()
-    {
-        _prototypeDirty = false;
-        Changed?.Invoke(null, EventArgs.Empty);
-    }
-
-    // Transitional: the check run by the window close (Prototype/ShellWindow.xaml.cs), the one caller left.
-    // The title bar, the Home page and the shortcuts use Session/UnsavedPrompt.cs through Session/ProjectCommands.cs.
-    // It stays while pages that are not on the session (Images, Supports, Nail layouts, Spools, Compute
-    // nails, Workshop) still set the prototype flag. For the real session, true only when Save succeeded
-    // or Discard was chosen (a failed save or a Cancel stops the action and keeps the project). For the
-    // prototype flag, true for Save and Discard and false for Cancel. Nothing is asked without unsaved changes.
+    // The check run by the window close (Prototype/ShellWindow.xaml.cs). True when the close may go on: nothing is unsaved, or
+    // Save succeeded or Discard was chosen. A failed save or a Cancel keeps the project and the window.
     public static async Task<bool> ConfirmDiscardAsync(XamlRoot root)
     {
         await Session.WaitIdleAsync();
-        if (Session.IsDirty)
-            return (await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded;
-        if (!_prototypeDirty)
+        if (!Session.IsDirty)
             return true;
-        return await UnsavedPrompt.AskAsync(root, Title) != UnsavedChoice.Cancel;
+        return (await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded;
     }
 
     // Asks before a change that deletes the results computed from it. Nothing is asked when no result depends on it.
