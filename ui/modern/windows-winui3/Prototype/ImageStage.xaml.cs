@@ -21,6 +21,7 @@ internal sealed partial class ImageStage : UserControl
     private const double DefaultFrameMm = 100;
 
     private readonly MmRulers _rulers;
+    private readonly Brush _outlineBrush = DrawingStyle.Brush(DrawingStyle.ImageColor);
     private readonly StageView _view = new StageView();
     private readonly PendingWheelZoom _pendingWheel = new PendingWheelZoom();
     private bool _wheelScheduled;
@@ -38,7 +39,7 @@ internal sealed partial class ImageStage : UserControl
     {
         InitializeComponent();
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
-        FrameBorder.BorderBrush = DrawingStyle.Brush(DrawingStyle.ImageColor);
+        FrameBorder.BorderBrush = _outlineBrush;
         FrameBorder.BorderThickness = new Thickness(DrawingStyle.ImageThickness);
         NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
         Stage.WheelTurned = TurnWheel;
@@ -66,7 +67,13 @@ internal sealed partial class ImageStage : UserControl
     // The fill of the nail dots: the nail colour of DrawingStyle.
     internal Brush? NailFill => NailsPath.Fill;
 
-    // Show image area: the frame of the image, with its picture, is drawn when true.
+    // The outline of the frame is drawn when the frame is set and Show image area is on.
+    internal static bool OutlineShown(bool framed, bool showArea) => framed && showArea;
+
+    // The picture is drawn with the frame, whatever Show image area is.
+    internal static bool PictureShown(bool framed) => framed;
+
+    // Show image area: the outline of the frame is drawn when true. The picture is drawn either way.
     internal bool ShowArea
     {
         get => _showArea;
@@ -124,7 +131,9 @@ internal sealed partial class ImageStage : UserControl
         double centreX = _view.CentreX;
         double centreY = _view.CentreY;
         bool framed = _frameMm.Width > 0 && _frameMm.Height > 0;
-        FrameBorder.Visibility = framed && _showArea ? Visibility.Visible : Visibility.Collapsed;
+        FrameBorder.Visibility = PictureShown(framed) ? Visibility.Visible : Visibility.Collapsed;
+        // A null brush paints no outline and keeps the border inset, so the picture keeps its size.
+        FrameBorder.BorderBrush = OutlineShown(framed, _showArea) ? _outlineBrush : null;
         if (framed)
         {
             double width = _frameMm.Width * scale;

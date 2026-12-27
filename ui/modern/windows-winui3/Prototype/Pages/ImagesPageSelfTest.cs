@@ -2,7 +2,7 @@
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
 // the maximum number of nails, the reset of the customisation, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
-// fit of the box on the stage), the nail colour, the reason that disables the Import button, the empty stage once the list is
+// fit of the box on the stage), the nail colour, the outline and the picture of the image area, the reason that disables the Import button, the empty stage once the list is
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
@@ -68,6 +68,21 @@ internal static class ImagesPageSelfTest
         CheckEditOffReason(failures);
         CheckWarningRow(failures);
         CheckViewOptions(failures);
+        CheckImageAreaOutline(failures);
+    }
+
+    // The Show image area check box hides the outline of the frame only. The picture is drawn whatever the check box: the rule for the
+    // picture takes no check box, and the outline needs both the frame and the check box.
+    private static void CheckImageAreaOutline(List<string> failures)
+    {
+        Expect(failures, ImageStage.OutlineShown(framed: true, showArea: true),
+               "with a frame and Show image area checked, the outline of the frame must be drawn");
+        Expect(failures, !ImageStage.OutlineShown(framed: true, showArea: false),
+               "with a frame and Show image area cleared, the outline of the frame must be hidden");
+        Expect(failures, ImageStage.PictureShown(framed: true),
+               "with a frame, the picture must be drawn whatever the Show image area check box");
+        Expect(failures, !ImageStage.OutlineShown(framed: false, showArea: true) && !ImageStage.PictureShown(framed: false),
+               "without a frame, neither the outline nor the picture must be drawn");
     }
 
     // The view options under the stage: Show image area, Show nails and Enlarge nails are check boxes under the stage, above the width
