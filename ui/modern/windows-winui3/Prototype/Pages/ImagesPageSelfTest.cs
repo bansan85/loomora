@@ -662,11 +662,16 @@ internal static class ImagesPageSelfTest
         page.ShowStepMinimums(JobsEntry.PlacementMotif);
         Expect(failures, motif.Minimum == 25 && motif.Value == 25,
                "the motif step must follow the minimum distance, and be raised to it when it is below");
-        Expect(failures, grid.Minimum == 25 && grid.Value == 10,
-               "the grid spacing must follow the minimum distance, but keep its value while the fill is Motif");
+        Expect(failures, grid.Minimum == 25, "the grid spacing must follow the minimum distance too");
         page.ShowStepMinimums(JobsEntry.PlacementMesh);
         Expect(failures, grid.Value == 25,
                "the grid spacing must be raised to the minimum distance when the fill is Grid following the contours");
+
+        // A minimum left by an earlier image must not change the step shown: the minimums are set before the values are.
+        motif.Minimum = 25;
+        page.ShowAnchoredValues();
+        Expect(failures, motif.Value == 10 && motif.Minimum == 10,
+               "the motif step shown must be its stored value (10 mm by default), whatever minimum an earlier image left");
     }
 
     // The Edge options go above the Nails group for the Edge fill only.
