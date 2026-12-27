@@ -1388,6 +1388,11 @@ void ProjectEditor::replace_image(std::uint32_t id, const std::string &json, con
     const std::string entry = image_entry(id);
     model::Image ni;
     parse_image_json(json, ni);
+    // A JSON without width_cm keeps the stored width.
+    if (!ni.has_width_cm) {
+        ni.has_width_cm = si.image.has_width_cm;
+        ni.width_cm = si.image.width_cm;
+    }
     ni.id = id;
     ni.has_source = si.image.has_source;
     ni.source = si.image.source;
