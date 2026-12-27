@@ -1795,6 +1795,12 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             if (is_motif_fill(*rules)) {
                 s.anchored_motif = true;
                 s.motif_request = motif_request_of(*rules, adjustments.solid, diameter_mm);
+                // The motif of the set feeds the vector run (spec 010). A motif that does not parse
+                // keeps has_motif false: the placement step reads the same text and refuses it.
+                placement::Refusal motif_refusal;
+                if (placement::parse_motif(s.motif_request.motif_json, s.vector_input.motif,
+                                           motif_refusal))
+                    s.vector_input.has_motif = true;
             } else {
                 s.placement_params =
                     placement_params_of(*rules, checked.frame, checked.image, adjustments.solid);
