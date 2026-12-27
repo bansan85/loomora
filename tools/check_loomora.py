@@ -106,7 +106,6 @@ SUBCODES = {
     "jobs.string_incomplete": "compute.json: a String without its frame, layout, image or nail source (kept, warning)",
     "string.nail_source_conflict": "compute.json: a String with both a layout and an anchored set",
     "string.solid_needs_anchored": "compute.json: a String on a solid shape image that names no anchored set",
-    "image.solid_needs_anchored": "compute.json: a solid shape image of the project that no anchored set belongs to",
     "string.duplicate_name": "compute.json: two Strings have the same name",
     "anchored.duplicate_name": "compute.json: two anchored sets of one image have the same name (ADR 0048)",
     # others
@@ -1365,17 +1364,6 @@ class Checker(object):
                          % (names[string["name"]], sid, string["name"]), "string", int(sid))
             names.setdefault(string["name"], sid)
             self.check_string(sid, string, images)
-        # A solid shape image of the project needs an anchored set (core jobs::validate). A String that names no set on
-        # such an image is refused by check_string, so the image is not reported again.
-        owned = set(doc["image"] for doc in self.anchored.values())
-        refused = set(int(s["image"]) for s in cp.get("strings", {}).values() if s.get("anchored") is None and
-                      images.get(str(s["image"]), {}).get("adjustments", {}).get("type") == "solid_shapes")
-        for key, record in images.items():
-            iid = int(key)
-            if (iid in self.images and iid not in owned and iid not in refused
-                    and record.get("adjustments", {}).get("type") == "solid_shapes"):
-                self.err("image.solid_needs_anchored", "compute.json", "images.%s.adjustments.type: image %d is a solid "
-                         "shape image, which needs an anchored nail set" % (key, iid), "image", iid)
 
     def check_string(self, sid, string, images):
         """The nail source of one String (data-model.md, Nail source): fixed nails from a layout of its frame, nails
