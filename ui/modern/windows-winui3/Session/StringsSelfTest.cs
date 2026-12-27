@@ -28,6 +28,8 @@ internal static class StringsSelfTest
     {
         CheckRequest(failures);
         CheckRoundTrip(failures);
+        CheckSetMotifFill(failures);
+        CheckSetMotifPatterns(failures);
         // The project checks await the core. They run on a worker thread, so that no UI context waits for them.
         Task.Run(() => CheckProjectAsync(failures)).GetAwaiter().GetResult();
     }
@@ -67,6 +69,79 @@ internal static class StringsSelfTest
         Expect(failures, read.Any(s => s.Id == 4 && SameString(s, anchored)),
             "a String with an anchored set must read back as it was written");
     }
+
+    // A String on an anchored set with a hatching motif is a vector run with hatching, and its hatching object mirrors the motif. The
+    // fill the String stores is not used: the set decides it.
+    private static void CheckSetMotifFill(List<string> failures)
+    {
+        JsonObject? compute = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("hatching", 30, 7, JobsEntry.SquaresShape, 10)));
+        Expect(failures, FillOf(compute) == "hatching", "a String on a hatching motif must fill with hatching");
+        Expect(failures, compute?["hatching"]?["angle_deg"]?.GetValue<double>() == 30 && compute?["hatching"]?["step_mm"]?.GetValue<double>() == 7,
+            "the hatching object of a String must mirror the angle and the step of the motif of its set");
+        Expect(failures, compute?["polygonal_patterns"] == null, "a hatching String must hold no polygonal_patterns object");
+        JsonObject fixedRoot = new JsonObject { ["version"] = 1 };
+        JobsEntry.SetString(fixedRoot, SampleString(3, 5));
+        Expect(failures, FillOf(StoredCompute(fixedRoot, 3)) == JobsEntry.NoFillPattern, "a String with fixed nails must be a photograph");
+    }
+
+    // Each motif gives its own fill: triangulation and polygonal patterns write their object with the motif's values, Eulerian path
+    // writes none, and a set with no motif (edge) gives a photograph with no fill.
+    private static void CheckSetMotifPatterns(List<string> failures)
+    {
+        JsonObject? triangles = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("triangulation", 45, 8, JobsEntry.SquaresShape, 10)));
+        Expect(failures, FillOf(triangles) == "triangulation" && triangles?["triangulation"]?["spacing_mm"]?.GetValue<double>() == 8
+                         && triangles?["hatching"] == null && triangles?["polygonal_patterns"] == null,
+            "a String on a triangulation motif must hold the triangulation object with the spacing of the motif, and no other pattern");
+        JsonObject? polygons = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("polygonal_patterns", 45, 10, "honeycomb", 12)));
+        Expect(failures, FillOf(polygons) == "polygonal_patterns" && polygons?["polygonal_patterns"]?["shape"]?.GetValue<string>() == "honeycomb"
+                         && polygons?["polygonal_patterns"]?["cell_size_mm"]?.GetValue<double>() == 12 && polygons?["hatching"] == null,
+            "a String on a polygonal motif must hold the polygonal_patterns object of the motif, and no other pattern");
+        JsonObject? eulerian = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("eulerian_path", 45, 9, JobsEntry.SquaresShape, 10)));
+        Expect(failures, FillOf(eulerian) == "eulerian_path" && NoPatternObject(eulerian),
+            "a String on an Eulerian path motif must fill with eulerian_path and hold no pattern object");
+        JsonObject? edges = StringComputeOn("edge", null);
+        Expect(failures, FillOf(edges) == JobsEntry.NoFillPattern && NoPatternObject(edges),
+            "a String on an anchored set with no motif must be a photograph with no fill and no pattern object");
+    }
+
+    // The compute object of a String on the anchored set 2 of the image 2, which has `placement` and the motif `motif` (or none).
+    private static JsonObject? StringComputeOn(string placement, JsonObject? motif)
+    {
+        JsonObject root = RootWithSet(2, placement, motif);
+        JobsEntry.SetString(root, SampleString(4, null) with { Anchored = 2 });
+        return StoredCompute(root, 4);
+    }
+
+    // A compute.json object with the anchored set `set` of the image 2, with its placement and its motif object when it has one.
+    private static JsonObject RootWithSet(uint set, string placement, JsonObject? motif)
+    {
+        var rules = new JsonObject
+        {
+            ["image"] = 2,
+            ["placement"] = placement,
+            ["max_nails"] = 300,
+            ["seed"] = AnchoredSeed,
+            ["min_distance_mm"] = 2,
+            ["nail_diameter_mm"] = 1,
+        };
+        if (motif != null)
+            rules["motif"] = motif;
+        return new JsonObject
+        {
+            ["version"] = 1,
+            ["anchored"] = new JsonObject { [set.ToString(CultureInfo.InvariantCulture)] = rules },
+        };
+    }
+
+    // The compute object of the String `id` of a compute.json object, or null when it holds none.
+    private static JsonObject? StoredCompute(JsonObject root, uint id) =>
+        ((root["strings"] as JsonObject)?[id.ToString(CultureInfo.InvariantCulture)] as JsonObject)?["compute"] as JsonObject;
+
+    private static string? FillOf(JsonObject? compute) => compute?["fill_pattern"]?.GetValue<string>();
+
+    // True when a compute object holds none of the pattern objects.
+    private static bool NoPatternObject(JsonObject? compute) =>
+        compute != null && new[] { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" }.All(name => compute[name] == null);
 
     private static async Task CheckProjectAsync(List<string> failures)
     {

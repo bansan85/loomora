@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -37,6 +38,18 @@ internal static class StringPageSelfTest
         CheckAnchoredCountText(failures);
         CheckStageOrientation(failures);
         CheckPanUp(failures);
+        CheckFillControlRemoved(failures);
+    }
+
+    // The fill is not chosen on the String page: its controls and their list are not members of the page (the fill of a String comes
+    // from the motif of its anchored set, Images > Anchored nails > Motif pattern).
+    private static void CheckFillControlRemoved(List<string> failures)
+    {
+        const BindingFlags anyMember = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        foreach (string name in new[] { "FillPanel", "FillPatternRadios", "FillPatterns", "HatchPanel", "HatchAngleBox", "HatchStepBox",
+                                        "PolygonShapeBox", "CellSizeBox", "TriangulationHint", "EulerianHint" })
+            Expect(failures, typeof(StringPage).GetField(name, anyMember) == null,
+                "the String page must not have the fill control " + name);
     }
 
     // The sub-tabs of the String editor are Data, Parameters and Run, in this order.
