@@ -352,11 +352,12 @@ LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t 
    LOOMORA_ERR_INVALID_ITEM, the code "string.duplicate_name" and the reason "a String of the
    project already has this name". A String that names both a layout and an anchored set, or whose
    frame has fixed nails and that uses an anchored set, is refused, code
-   "string.nail_source_conflict" (ADR 0048 point 6). A fill that the image type does not allow is
-   refused, code "jobs.fill_not_allowed". Only `json` is compared: the caller passes the whole
-   compute.json of the project, and a name used in another project file is accepted. A NULL json or
-   e, or a NULL buf with a sufficient cap, is LOOMORA_ERR_INVALID. *report (if not NULL) is set on
-   success and on a refusal. Free it with loomora_report_free. */
+   "string.nail_source_conflict" (ADR 0048 point 6). A String on a solid shape image that names no
+   anchored set is refused, code "string.solid_needs_anchored". A fill that the image type does not
+   allow is refused, code "jobs.fill_not_allowed". Only `json` is compared: the caller passes the
+   whole compute.json of the project, and a name used in another project file is accepted. A NULL
+   json or e, or a NULL buf with a sufficient cap, is LOOMORA_ERR_INVALID. *report (if not NULL) is
+   set on success and on a refusal. Free it with loomora_report_free. */
 LOOMORA_API int64_t loomora_jobs_validate(const char *json, const loomora_editor *e, uint8_t *buf, size_t cap,
                                           loomora_report **report);
 /* The nail sources of the project for the dropdowns and the edits of the UI (spec 014, FR-007,

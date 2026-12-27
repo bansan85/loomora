@@ -620,8 +620,9 @@ void check_anchored_sets(const Value &sets, const ItemIds &items,
 // ---- Strings (spec 014, data-model.md String and Nail source, ADR 0035)
 // ----------------------------------------- A String is kept whatever it names: a reference to an
 // item that does not exist is a warning, never a pruning. A reference to an item of another kind, a
-// 3D frame as support, a layout of another frame, a duplicate name, two nail sources at once, or a
-// fill the image type does not allow is refused, with the field of the member.
+// 3D frame as support, a layout of another frame, a duplicate name, two nail sources at once, a
+// solid shape image with no anchored set, or a fill the image type does not allow is refused, with
+// the field of the member.
 
 // A number that is finite (the parser reads a literal beyond the range of a double as an infinite number).
 void finite_at(const Value &v, const std::string &path) {
@@ -762,11 +763,22 @@ bool frame_has_layouts(const ItemIds &items, std::uint32_t frame) {
     return false;
 }
 
+// The kind of each image of compute.json, by image id (check_image_record).
+using ImageKinds = std::map<std::uint32_t, loomora::placement::ImageKind>;
+
+// True when the image `image` is a solid shape. An image that is not in `kinds` is not.
+bool is_solid_shape(const ImageKinds &kinds, std::uint32_t image) {
+    const ImageKinds::const_iterator kind = kinds.find(image);
+    return kind != kinds.end() && kind->second == loomora::placement::ImageKind::kSolidShapes;
+}
+
 // One String `s` at `path` (strings.<id>): its members, its closed objects, its ranges and its
 // references. `missing` gets the reason of the first missing item, or of a String that has no nail
-// source (empty when the String is complete). A complete String has one nail source (data-model.md, Nail source): its fixed nail
-// set, or an anchored set of its image (ADR 0048, point 6).
-void check_string(const Value &s, const std::string &path, const ItemIds &items, std::string &missing) {
+// source (empty when the String is complete). A complete String has one nail source (data-model.md,
+// Nail source): its fixed nail set, or an anchored set of its image (ADR 0048, point 6). A String
+// on a solid shape image needs an anchored set, or it is refused.
+void check_string(const Value &s, const std::string &path, const ItemIds &items,
+                  const ImageKinds &kinds, std::string &missing) {
     object_at(s, path);
     name_in(required(s, "name", path), join(path, "name"));
     const std::uint32_t frame = reference_at(s, "frame", path);
@@ -802,6 +814,10 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
         refuse("string.nail_source_conflict", path,
                "String " + name + ": support " + format::json::dec(frame) +
                    " has fixed nails and the String uses an anchored set");
+    if (image_known && !has_set && is_solid_shape(kinds, image))
+        refuse("string.solid_needs_anchored", path,
+               "String " + name + ": image " + format::json::dec(image) +
+                   " is a solid shape image, which needs an anchored nail set");
     if (!missing.empty())
         return;
     if (frame_fixed) {
@@ -825,8 +841,8 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
 // The Strings object: each key a canonical id (ADR 0026, point 5), each String checked. Two Strings
 // never share a name (string.duplicate_name, at the name of the later one). `ids` gets the ids,
 // `incomplete` the reason of each String that is kept incomplete.
-void check_strings(const Value &list, const ItemIds &items, std::set<std::uint32_t> &ids,
-                   std::vector<std::string> &incomplete) {
+void check_strings(const Value &list, const ItemIds &items, const ImageKinds &kinds,
+                   std::set<std::uint32_t> &ids, std::vector<std::string> &incomplete) {
     // shortcut: names are compared byte for byte, so the NFC and NFD spellings of one name are two names, upgrade when
     // names are normalised on input.
     std::set<std::string> names;
@@ -834,7 +850,7 @@ void check_strings(const Value &list, const ItemIds &items, std::set<std::uint32
         const std::uint32_t id = id_key(it->name, "strings");
         const std::string path = join("strings", key_of(it->name));
         std::string missing;
-        check_string(it->value, path, items, missing);
+        check_string(it->value, path, items, kinds, missing);
         if (!names.insert(str_of(*find(it->value, "name"))).second)
             refuse("string.duplicate_name", join(path, "name"),
                    "a String of the project already has this name");
@@ -1075,7 +1091,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     if (next != nullptr)
         next_id = uint64_at(*next, "next_string_id", 1);
     if (strings != nullptr)
-        check_strings(*strings, items, string_ids, incomplete);
+        check_strings(*strings, items, image_kinds, string_ids, incomplete);
     if (next != nullptr)
         for (std::set<std::uint32_t>::const_iterator id = string_ids.begin();
              id != string_ids.end(); ++id)
