@@ -141,7 +141,8 @@ int bench_vector(const std::string &path) {
         std::fprintf(stderr, "bench_path vector: the reference project could not be built\n");
         return 1;
     }
-    // A solid shape image needs an anchored set (ADR 0048), which the reference project lacks.
+    // A String on a solid shape image needs an anchored set (ADR 0048), which the reference project
+    // lacks.
     std::uint32_t set = 0;
     if (loomora_editor_add_anchored(editor, ids.image, "{\"name\":\"Edge\"}", &set) != 0) {
         std::fprintf(stderr, "bench_path vector: the anchored set could not be added\n");

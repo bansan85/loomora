@@ -285,8 +285,6 @@ class ProjectEditor {
     void image_set_width_cm(std::uint32_t image, double width_cm);
     // The thumbnail of an image or a result.
     void replace_thumbnail(int kind, std::uint32_t id, const ByteSpan &png);
-    // An anchored set of a solid shape image is removed only when another set of the image remains
-    // (code image.solid_needs_anchored).
     void remove_item(int kind, std::uint32_t id, bool confirm);
     // `ids` must be a permutation of the identifiers of the kind (INVALID_ITEM otherwise).
     void set_order(int kind, const std::vector<std::uint32_t> &ids);
