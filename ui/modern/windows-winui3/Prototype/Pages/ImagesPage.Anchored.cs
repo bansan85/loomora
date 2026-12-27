@@ -47,6 +47,8 @@ public sealed partial class ImagesPage
     private const string MotifTriangulation = "triangulation";
     private const string MotifPolygonal = "polygonal_patterns";
     private const string MotifEulerian = "eulerian_path";
+    // The motif patterns in the order of the Motif pattern radio buttons.
+    private static readonly string[] MotifPatterns = { MotifHatching, MotifTriangulation, MotifPolygonal, MotifEulerian };
     private const double DefaultDiameterMm = 1;
     internal const double DefaultMinDistanceMm = 10;
     // The defaults of a grid spacing and of a motif step: 10 mm, so that they hold with the default minimum distance.
@@ -312,14 +314,18 @@ public sealed partial class ImagesPage
             // The minimums first: a step box keeps its value within the minimum it holds, which an earlier image may have set.
             ShowStepMinimums(CurrentFill());
             GridSpacingBox.Value = rules?.Fill.GridSpacingMm ?? DefaultGridSpacingMm;
+            MotifAngleBox.Value = MotifAngleOf(rules?.Fill.Motif);
             MotifStepBox.Value = MotifStepOf(rules?.Fill.Motif) ?? DefaultMotifStepMm;
+            CellSizeBox.Value = MotifCellOf(rules?.Fill.Motif);
+            string shape = MotifShapeOf(rules?.Fill.Motif);
+            PolygonShapeBox.SelectedItem = PolygonShapeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (item.Tag as string) == shape);
             DensityRadio.SelectedIndex = rules?.Fill.DensityMethod switch
             {
                 DensityVoronoi => 1,
                 DensityPoisson => 2,
                 _ => 0,
             };
-            MotifRadio.SelectedIndex = MotifPatternOf(rules?.Fill.Motif) == MotifTriangulation ? 1 : 0;
+            MotifRadio.SelectedIndex = Math.Max(0, Array.IndexOf(MotifPatterns, MotifPatternOf(rules?.Fill.Motif)));
         });
         ShowMotifFields();
         ShowStepMinimums(CurrentFill());
@@ -430,19 +436,40 @@ public sealed partial class ImagesPage
         DefaultDiameterMm);
 
     // The pattern of a motif object (JobsEntry.MotifObject), hatching when it holds none.
-    private static string MotifPatternOf(JsonObject? motif) =>
+    internal static string MotifPatternOf(JsonObject? motif) =>
         motif?["pattern"] is JsonValue pattern && pattern.TryGetValue(out string? name) && name != null ? name : MotifHatching;
 
-    // The step of a motif object in millimetres, or null when it holds none.
-    private static double? MotifStepOf(JsonObject? motif)
+    // The number that a motif object holds under `member` of the object of `pattern`, or null when it holds none.
+    private static double? MotifNumberOf(JsonObject? motif, string pattern, string member) =>
+        motif?[pattern] is JsonObject parameters && parameters[member] is JsonValue value && value.TryGetValue(out double number)
+            ? number
+            : null;
+
+    // The step of a motif object in millimetres: the hatching step, or the spacing of triangulation and Eulerian path. Null for
+    // polygonal patterns, which have none, and for a motif that holds none.
+    internal static double? MotifStepOf(JsonObject? motif)
     {
-        if (motif?["hatching"] is JsonObject hatching && hatching["step_mm"] is JsonValue step && step.TryGetValue(out double stepMm))
-            return stepMm;
-        if (motif?["triangulation"] is JsonObject triangulation && triangulation["spacing_mm"] is JsonValue spacing
-            && spacing.TryGetValue(out double spacingMm))
-            return spacingMm;
-        return null;
+        string pattern = MotifPatternOf(motif);
+        return pattern switch
+        {
+            MotifHatching => MotifNumberOf(motif, pattern, "step_mm"),
+            MotifTriangulation or MotifEulerian => MotifNumberOf(motif, pattern, "spacing_mm"),
+            _ => null,
+        };
     }
+
+    // The hatching angle of a motif object in degrees, DefaultHatchAngleDeg when it holds none.
+    internal static double MotifAngleOf(JsonObject? motif) => MotifNumberOf(motif, MotifHatching, "angle_deg") ?? DefaultHatchAngleDeg;
+
+    // The cell size of a motif object in millimetres, DefaultCellSizeMm when it holds none.
+    internal static double MotifCellOf(JsonObject? motif) => MotifNumberOf(motif, MotifPolygonal, "cell_size_mm") ?? DefaultCellSizeMm;
+
+    // The shape of the polygonal patterns of a motif object, Squares when it holds none.
+    internal static string MotifShapeOf(JsonObject? motif) =>
+        motif?[MotifPolygonal] is JsonObject parameters && parameters["shape"] is JsonValue value && value.TryGetValue(out string? shape)
+        && shape != null
+            ? shape
+            : JobsEntry.SquaresShape;
 
     // The rules the controls hold. The members the controls do not show come from `basis`. The maximum number of nails is read as
     // a whole number: AnchoredProblem refuses any other value before the rules are read.
