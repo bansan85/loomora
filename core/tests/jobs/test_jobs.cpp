@@ -1788,8 +1788,7 @@ TEST_CASE("strings: spools is an array of spool ids with at least one id", "[str
     d.refuse_at(replaced(base, spools, "\"spools\":5"), "strings.1.spools");
 }
 
-TEST_CASE("strings: a frame with fixed nails and an image with anchored sets are refused together",
-          "[string]") {
+TEST_CASE("strings: a String that names a layout and an anchored set is refused", "[string]") {
     StrDoc d;
     const std::string set = "\"1\":" + set_text(d.image());
     // The String on frame_a (layout_a1) that names set 1 of its image: string.nail_source_conflict.
@@ -1825,7 +1824,7 @@ TEST_CASE("strings: removing a layout that a String names needs the confirmation
     CHECK((!s.has(kCompute) || s.text(kCompute).find("\"Portrait\"") == std::string::npos));
 }
 
-TEST_CASE("strings: a layout cannot be added to a frame that an anchored String uses", "[string]") {
+TEST_CASE("strings: a layout can be added to a frame that an anchored String uses", "[string]") {
     StrDoc d;
     const std::string text =
         sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored_on("1"));
@@ -1833,10 +1832,13 @@ TEST_CASE("strings: a layout cannot be added to a frame that an anchored String 
     const std::size_t before = Opened(save_memory(d.e)).ids(LOOMORA_KIND_LAYOUT).size();
     const std::vector<loomora_nail> nails = multi_project::ring_2d(24, 100.0);
     std::uint32_t layout = 0;
-    CHECK(loomora_editor_add_layout(d.e, d.bare, "{\"name\":\"Ring\"}", &nails[0], nails.size(), &layout) ==
-          LOOMORA_ERR_INVALID_ITEM);
+    // The anchored set of the String does not block the fixed nails of the frame.
+    CHECK(loomora_editor_add_layout(d.e, d.bare, "{\"name\":\"Ring\"}", &nails[0], nails.size(),
+                                    &layout) == 0);
     const Opened s(save_memory(d.e));
-    CHECK(s.ids(LOOMORA_KIND_LAYOUT).size() == before);
+    CHECK(s.ids(LOOMORA_KIND_LAYOUT).size() == before + 1);
+    // The String, which names no layout, is still accepted on the frame that now has one.
+    d.accept(text);
 }
 
 TEST_CASE("jobs_validate: an anchored mesh has no contours member (ADR 0044)", "[anchored]") {
@@ -2200,10 +2202,14 @@ TEST_CASE("anchored sets: a String has one nail source, a layout or an anchored 
     // A String that names a layout and an anchored set.
     d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(d.fixed(), "\"image\":", ref)),
                        "string.nail_source_conflict");
-    // A fixed support, the frame of the layout, takes no anchored set.
+    // A fixed support takes an anchored set too: the String names no layout, and its start nail is
+    // null.
     const std::string bare_fixed = d.make("\"Portrait\"", d.frame(), std::string(), d.image());
-    d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(bare_fixed, "\"image\":", ref)),
-                       "string.nail_source_conflict");
+    const std::string on_fixed =
+        sets_doc(d, rules, "2", "\"1\":" + replaced(bare_fixed, "\"image\":", ref));
+    d.accept(on_fixed);
+    d.refuse_at(replaced(on_fixed, "\"start_nail\":null", "\"start_nail\":3"),
+                "strings.1.compute.start_nail");
 }
 
 namespace {
