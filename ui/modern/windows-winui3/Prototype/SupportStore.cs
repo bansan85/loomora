@@ -313,7 +313,7 @@ internal static unsafe class SupportStore
 
     // ---- the colour ----
 
-    // The colour as the file stores it: "#rrggbb" in lower case, whatever the case typed. Null for any other text: the # sign
+    // The colour as the file stores it: "#RRGGBB" with the letter case typed. Null for any other text: the # sign
     // and exactly six hexadecimal digits are required (no space, no short form, no alpha).
     public static string? NormaliseColour(string? text)
     {
@@ -326,7 +326,7 @@ internal static unsafe class SupportStore
             if (!hex)
                 return null;
         }
-        return text.ToLowerInvariant();
+        return text;
     }
 
     // A line of colour `line` reads on a fill of colour `fill` when their contrast ratio is at least 3:1 (the WCAG threshold for

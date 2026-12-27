@@ -204,8 +204,8 @@ public sealed partial class SupportsPage
         }
     }
 
-    // Shows the chosen set, on its first block: a new set takes the defaults and starts its first run, a stored one shows its values
-    // and its stored nails (no run: a run would compute new nails).
+    // Shows the chosen set, on its first block: a new set takes the defaults until CreateFixedSetAsync stores it, a stored one shows its
+    // values and its stored nails (no run: a run would compute new nails).
     private void ChooseFixedSet(int? setId)
     {
         _setOpen = true;
@@ -216,8 +216,6 @@ public sealed partial class SupportsPage
         FillFixedFields();
         ApplyFixedState();
         _ = ShowFixedStageAsync();
-        if (setId == null)
-            RequestFixedRun();
     }
 
     // Reads the sets again after a change of the session. The fields are filled again only when the set shown changed: a store of
@@ -437,7 +435,11 @@ public sealed partial class SupportsPage
     // The reason a run of the set cannot start, or null when it can: a light project, a nailing area out of range, a number that is not
     // filled in, a maximum number of nails that is not a whole number, or a grid spacing that breaks its rule. A blank name is not a
     // reason: it falls back to the description (NameOfDraft).
-    private string? FixedProblem()
+    private string? FixedProblem() =>
+        FixedValuesProblem() ?? GridSpacingReason(_fill, _method, FixedGridSpacingBox.Value, FixedMinDistanceBox.Value);
+
+    // The first refusal of the fields of the set that a stored value cannot pass: the project, the nailing area, the numbers and the count.
+    private string? FixedValuesProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
             return readOnly;
@@ -445,9 +447,7 @@ public sealed partial class SupportsPage
             return shapeProblem;
         if (!NumbersFilled())
             return NumbersNeeded;
-        if (NailCountRule.Problem(FixedCountBox.Value) is string countProblem)
-            return countProblem;
-        return GridSpacingReason(_fill, _method, FixedGridSpacingBox.Value, FixedMinDistanceBox.Value);
+        return NailCountRule.Problem(FixedCountBox.Value);
     }
 
     // Whether every number of the new set holds a number. The grid spacing counts only for the Interior fill.
@@ -466,6 +466,77 @@ public sealed partial class SupportsPage
         FollowShapeName();
         ApplyFixedState();
         ShowStageLater();
+        StoreFixedValues();
+        RequestFixedRun();
+    }
+
+    // Stores the values of the set shown when one changes, as typed: one edit holds them with the offset, and the nails stay (a run
+    // stores its own). A value the fields refuse is not stored, and its reason is shown.
+    private void StoreFixedValues()
+    {
+        if (_editing is not SupportItem support || _setId is null || !_setOpen || !FixedSetIsEditable(ShownSet(), Session.IsReadOnly))
+            return;
+        if (FixedValuesProblem() is string problem)
+        {
+            ShowFixedRefusal(problem);
+            return;
+        }
+        FixedSetDraft draft = DraftOf(support);
+        _ = _stores.Run(() => StoreFixedValuesAsync(draft));
+    }
+
+    // Stores the values of a draft of the set, in the queue of the stores. A refusal shows its reason, and the fields keep their values.
+    private async Task<bool> StoreFixedValuesAsync(FixedSetDraft draft)
+    {
+        SaveResult saved;
+        try
+        {
+            saved = await Fixed.SaveFixedSetAsync(WithStoredName(draft), null, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left while the store was pending: nothing is shown.
+            return false;
+        }
+        if (!saved.Succeeded)
+            ShowFixedRefusal(saved.Message);
+        return saved.Succeeded;
+    }
+
+    // + makes a set with the defaults and stores it at once, with its name and values and no nails. The page is busy until the set
+    // is stored, so its fields cannot change a set that does not exist yet. Then the set is shown and its first run starts.
+    private async Task CreateFixedSetAsync()
+    {
+        if (_editing is not SupportItem support)
+            return;
+        FixedSetDraft draft = DraftOf(support) with { Name = FixedSetNameFor(DescriptionNow(), _sets.Select(set => set.Name)) };
+        SaveResult? created = null;
+        SetFixedBusy(true);
+        try
+        {
+            await _stores.Run(async () =>
+            {
+                created = await Fixed.SaveFixedSetAsync(draft, Array.Empty<Native.LoomoraNail>(), _lifetime.Token);
+                return created.Succeeded;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left while the set was made: nothing is shown.
+            return;
+        }
+        finally
+        {
+            SetFixedBusy(false);
+        }
+        if (created is not { Succeeded: true, Id: int id })
+        {
+            ShowFixedRefusal(created?.Message);
+            return;
+        }
+        FixedSetBox.Text = draft.Name;
+        ChooseFixedSet(id);
+        SelectSetName();
         RequestFixedRun();
     }
 
@@ -482,12 +553,12 @@ public sealed partial class SupportsPage
         ChooseFixedSet(id);
     }
 
-    // + starts a new set with the defaults, and the dropdown takes its name: the focus and the whole text go to it.
+    // + starts a new set with the defaults, which is stored at once (CreateFixedSetAsync).
     private void FixedAddSet_Click(object sender, RoutedEventArgs e)
     {
         ShowFixedRefusal(null);
         ChooseFixedSet(null);
-        SelectSetName();
+        _ = CreateFixedSetAsync();
     }
 
     // A shape of the Nailing area dropdown: a new set takes the default box of the shape. CSV coordinates is disabled, so never chosen.
@@ -648,7 +719,7 @@ public sealed partial class SupportsPage
     private async Task RunFixedJobAsync(LatestRunner run)
     {
         if (_editing is not SupportItem support
-            || !RunStarts(_setOpen, FixedSetIsEditable(ShownSet(), Session.IsReadOnly), FixedProblem()))
+            || !RunStarts(_setId != null, FixedSetIsEditable(ShownSet(), Session.IsReadOnly), FixedProblem()))
             return;
         FixedSetDraft draft = DraftOf(support);
         FillRunResult result;
@@ -680,9 +751,7 @@ public sealed partial class SupportsPage
     {
         if (run.Superseded)
             return false;
-        FixedSetDraft current = draft.Id is int id && draft.Name != draft.Shape.Description
-            ? draft with { Name = Fixed.FixedSetsOf(draft.FrameId).FirstOrDefault(set => set.Id == id)?.Name ?? draft.Name }
-            : draft;
+        FixedSetDraft current = WithStoredName(draft);
         SaveResult saved;
         try
         {
@@ -730,6 +799,13 @@ public sealed partial class SupportsPage
 
     // The name a run carries: the text of the dropdown. A new set with a blank text takes the description.
     private string NameOfDraft() => _setId == null ? NameOrDescription(FixedSetBox.Text, DescriptionNow()) : FixedSetBox.Text;
+
+    // The draft with the name the stored set holds, when the name is typed: a typed name is stored on commit only (CommitFixedName).
+    // A name that is the description of the shape follows the shape, so it is stored with the values.
+    private FixedSetDraft WithStoredName(FixedSetDraft draft) =>
+        draft.Id is int id && draft.Name != draft.Shape.Description
+            ? draft with { Name = Fixed.FixedSetsOf(draft.FrameId).FirstOrDefault(set => set.Id == id)?.Name ?? draft.Name }
+            : draft;
 
     // Renames a stored set (a set that a String uses can change its name only). The core refuses an empty name and a name another set
     // uses. The dropdown shows the stored name after the rename. True when the name is stored.
@@ -966,6 +1042,21 @@ public sealed partial class SupportsPage
         string.IsNullOrWhiteSpace(typed) ? description : typed;
 
     // The name is typed in the dropdown of the sets while a set is shown, on a project that is not light (a light project is read only).
+    // The name a new fixed nail set takes: its description, or the description with the lowest number from 2 that no set of the support
+    // holds.
+    internal static string FixedSetNameFor(string description, IEnumerable<string> usedNames)
+    {
+        var used = new HashSet<string>(usedNames, StringComparer.Ordinal);
+        if (!used.Contains(description))
+            return description;
+        for (int number = 2; ; number++)
+        {
+            string name = description + " " + number.ToString(CultureInfo.InvariantCulture);
+            if (!used.Contains(name))
+                return name;
+        }
+    }
+
     internal static bool SetNameEditable(bool setShown, bool lightProject) => setShown && !lightProject;
 
     // The dropdown of the fixed nail sets is off while an operation is pending, and with no set to choose: no stored set and no new set open.

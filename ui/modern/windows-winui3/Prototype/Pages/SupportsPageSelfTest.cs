@@ -72,6 +72,32 @@ internal static class SupportsPageSelfTest
         CheckViewOptions(failures);
         CheckSupportNameFollows(failures);
         CheckEnlargedNails(failures);
+        CheckColourCase(failures);
+        CheckFixedSetNames(failures);
+    }
+
+    // A new fixed nail set takes its description, numbered from 2 while a set of the support holds that name.
+    private static void CheckFixedSetNames(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FixedSetNameFor("Rectangle", new[] { "Top" }) == "Rectangle",
+            "a new fixed nail set takes its description when no set holds it");
+        Expect(failures, SupportsPage.FixedSetNameFor("Rectangle", new[] { "Rectangle" }) == "Rectangle 2",
+            "a new fixed nail set takes the number 2 after a set that holds its description");
+        Expect(failures, SupportsPage.FixedSetNameFor("Rectangle", new[] { "Rectangle", "Rectangle 2" }) == "Rectangle 3",
+            "a new fixed nail set takes the lowest free number after its description");
+    }
+
+    // A colour is stored as typed: its letter case is kept, and the other text is refused.
+    private static void CheckColourCase(List<string> failures)
+    {
+        Expect(failures, SupportStore.NormaliseColour("#1A2B3C") == "#1A2B3C",
+            "a colour typed in upper case must be stored in upper case");
+        Expect(failures, SupportStore.NormaliseColour("#1a2b3c") == "#1a2b3c",
+            "a colour typed in lower case must be stored in lower case");
+        Expect(failures, SupportStore.NormaliseColour("#1A2b3C") == "#1A2b3C",
+            "a colour with mixed case must keep its case");
+        Expect(failures, SupportStore.NormaliseColour("#12345") == null,
+            "a colour with five digits must be refused");
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.

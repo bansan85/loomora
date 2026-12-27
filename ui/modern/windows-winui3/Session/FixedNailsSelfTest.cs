@@ -28,6 +28,8 @@ internal static class FixedNailsSelfTest
         CheckRunMesh(failures);
         CheckRunRequest(failures);
         CheckEmptyRunWrites(failures);
+        CheckEditCarriesTypedValues(failures);
+        CheckNewSetIsValuesFirst(failures);
 
         Expect(failures, DependentsDialog.ItemText(new DependentItem(Native.KindLayout, 3, "Top")) == "Fixed nail set \"Top\"",
             "a dependent fixed nail set must be named Fixed nail set \"<name>\"");
@@ -141,14 +143,37 @@ internal static class FixedNailsSelfTest
     private static void CheckEmptyRunWrites(List<string> failures)
     {
         using NailSet none = NailSet.Empty();
-        var layout = new LayoutParams(10, 1.2, Stored: true);
-        LayoutEdit added = FixedNailsSession.EditOf(DraftWithFill("outline"), null, none, layout);
+        LayoutEdit added = FixedNailsSession.EditOf(DraftWithFill("outline"), null, none, writesNails: true);
         Expect(failures, added.WritesNails && added.Nails.Count == 0,
             "a successful run with no nail must write the empty set, so that the nails of the layout are cleared");
         var stored = new LayoutInfo(3, "Top", 1, false, 4, "{}");
-        LayoutEdit saved = FixedNailsSession.EditOf(DraftWithFill("outline"), stored, none, layout);
+        LayoutEdit saved = FixedNailsSession.EditOf(DraftWithFill("outline"), stored, none, writesNails: true);
         Expect(failures, saved.WritesNails && saved.Nails.Count == 0 && saved.Existing == stored,
             "a successful run with no nail on a stored fixed nail set must write the empty set over the nails the set holds");
+    }
+
+    // The edit of a set takes the typed count as its maximum number of nails, and the typed offset in the same edit.
+    private static void CheckEditCarriesTypedValues(List<string> failures)
+    {
+        using NailSet none = NailSet.Empty();
+        FixedSetDraft draft = DraftWithFill("outline") with { OffsetXmm = 3, OffsetYmm = 4 };
+        LayoutEdit edit = FixedNailsSession.EditOf(draft, null, none, writesNails: true);
+        Expect(failures, edit.MaxNails == draft.Count,
+            "the edit of a fixed nail set must carry the typed number of nails, not the number the layout held");
+        Expect(failures, edit.Offset == (3.0, 4.0),
+            "the edit of a fixed nail set must carry the typed offset, so that it is stored with the values");
+        LayoutEdit valuesOnly = FixedNailsSession.EditOf(draft, null, none, writesNails: false);
+        Expect(failures, !valuesOnly.WritesNails && valuesOnly.MaxNails == draft.Count,
+            "a save of the values alone must keep the nails of the set and still carry the typed values");
+    }
+
+    // A new set is made with its name and values and no nail, before any run starts (the edit adds the set).
+    private static void CheckNewSetIsValuesFirst(List<string> failures)
+    {
+        using NailSet none = NailSet.Empty();
+        LayoutEdit created = FixedNailsSession.EditOf(DraftWithFill("outline"), null, none, writesNails: true);
+        Expect(failures, created.Existing == null && created.Name == "Top" && created.Nails.Count == 0,
+            "a new fixed nail set must be made with its name and values and no nail, before any run");
     }
 
     // The run request of a draft as the placement check and run take it (JobsEntry.PlacementJson always returns an object).

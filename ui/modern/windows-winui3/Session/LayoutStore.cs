@@ -114,10 +114,11 @@ internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm,
 // save of a fixed nail set with a new run writes nails (spec 014). Outline is written as the outline member of the entry only
 // when true. Method is written as the method member when it is not null, and null keeps the member as the entry holds it.
 // Fill and GridSpacingMm are written as the fill and grid_spacing_mm members when they are not null, and null keeps them as the
-// entry holds them.
+// entry holds them. Offset is the offset of the layout in mm, set in the same edit; null keeps the offset the layout holds.
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
                                   double NailDiameterMm, int MaxNails = 0, string? NailingAreaJson = null, bool WritesNails = true,
-                                  bool Outline = false, string? Method = null, string? Fill = null, double? GridSpacingMm = null);
+                                  bool Outline = false, string? Method = null, string? Fill = null, double? GridSpacingMm = null,
+                                  (double X, double Y)? Offset = null);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
 // line, then warnings) and, on a refusal, the reason in one sentence.
@@ -389,6 +390,8 @@ internal sealed class LayoutStore
                 refused = SessionResult.Fail(Native.ErrInvalidItem, check.Message, string.Empty);
         }
         if (refused == null)
+            refused = await MoveOffsetAsync(id, edit.Offset);
+        if (refused == null)
             refused = await SetLabelsAsync(id, nails.LabelChanges());
         if (refused != null)
         {
@@ -474,7 +477,7 @@ internal sealed class LayoutStore
         const string NailsKept = "The nails were saved, but the rest of the layout was not.";
         SessionResult? failure = null;
 
-        // 4. The labels and the parameters: the nails are in the project now, so a refusal here keeps them.
+        // 4. The labels, the parameters and the offset: the nails are in the project now, so a refusal here keeps them.
         if (failure == null)
             failure = await SetLabelsAsync(existing.Id, nails.LabelChanges());
         if (failure == null && normalisedJobs != null)
@@ -483,13 +486,24 @@ internal sealed class LayoutStore
             if (!stored.Succeeded)
                 failure = stored;
         }
+        if (failure == null && edit.Offset is { } offset && offset != existing.Offset)
+            failure = await MoveOffsetAsync(existing.Id, offset);
         // The staged nails of a layout are its own nails: a save that writes none stages nothing.
         if (edit.WritesNails)
         {
             nails.MarkCommitted();
             session.StageNails(existing.Id, nails);
         }
-        return failure == null ? SessionResult.Ok() : WithUnchanged(failure, NailsKept);
+        return failure == null ? SessionResult.Ok() : WithUnchanged(failure, edit.WritesNails ? NailsKept : Untouched);
+    }
+
+    // Sets the offset of a layout when an edit gives one. Null when none is given or the offset is set.
+    private async Task<SessionResult?> MoveOffsetAsync(uint layout, (double X, double Y)? offset)
+    {
+        if (offset is not { } target)
+            return null;
+        SessionResult moved = await SetOffset(layout, target.X, target.Y);
+        return moved.Succeeded ? null : moved;
     }
 
     // Removes a fixed nail set (a layout); the dependents dialog lists the Strings and the results that go with it.
