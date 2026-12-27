@@ -750,15 +750,17 @@ public sealed partial class ImagesPage
 
     // The name typed in the dropdown is stored on Enter or when the box loses focus. A blank name is not stored: the box shows the name
     // the set has. A name is stored only when it differs from the stored one.
-    private async Task CommitSetNameAsync()
+    private Task<bool> CommitSetNameAsync()
     {
         if (_quiet || _edited == null || _setId is not uint set)
-            return;
+            return Task.FromResult(true);
         string name = AnchoredSetBox.Text.Trim();
         if (name.Length == 0)
+        {
             ShowAnchoredSetNames();
-        else if (name != CurrentSetName())
-            await CommitAsync(_ => RenameSetAsync(set, name));
+            return Task.FromResult(true);
+        }
+        return name == CurrentSetName() ? Task.FromResult(true) : CommitAsync(_ => RenameSetAsync(set, name));
     }
 
     // Renames a set. The core refuses a name another set of the image uses, and the page shows its text.

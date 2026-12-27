@@ -172,6 +172,10 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
 
     public void ShowList() => CloseEditor();
 
+    // Saves the String of the editor through the nail rule, and keeps the editor open. A refused save keeps the input, with the reason.
+    public Task<bool> CommitPendingAsync() =>
+        !_editing || !Session.HasProject || Session.IsReadOnly ? Task.FromResult(true) : SaveWithNailRuleAsync();
+
     // ---- the project and the list ----
 
     private void ProjectState_Changed(object? sender, EventArgs e)

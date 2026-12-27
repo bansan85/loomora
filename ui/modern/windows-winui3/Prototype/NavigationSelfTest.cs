@@ -15,6 +15,7 @@ internal static class NavigationSelfTest
     {
         CheckUnavailableTabs(failures);
         CheckEditorLeave(failures);
+        CheckCommits(failures);
         CheckReturnToList(failures);
         CheckSpoolIconColour(failures);
         CheckStartSection(failures);
@@ -96,6 +97,8 @@ internal static class NavigationSelfTest
 
         public Task<bool> TryLeaveEditorAsync() => Task.FromResult(_leaves);
 
+        public Task<bool> CommitPendingAsync() => Task.FromResult(_leaves);
+
         public void ShowList() => ListShown++;
     }
 
@@ -110,6 +113,14 @@ internal static class NavigationSelfTest
         Expect(failures, Navigation.UnavailableReasonOf("supports") == null, "the Supports tab is available");
         Expect(failures, Navigation.UnavailableReasonOf("string") == null, "the String tab is available");
         Expect(failures, Navigation.UnavailableReasonOf(null) == null, "no tag is an unavailable tab");
+    }
+
+    // A save stops when a pending value is refused. It goes on when every value is stored, or when no value is pending.
+    private static void CheckCommits(List<string> failures)
+    {
+        Expect(failures, EditorLeave.CommitsStored(new bool[0]), "a save with no pending value does not go on");
+        Expect(failures, EditorLeave.CommitsStored(new[] { true, true }), "a save with every value stored does not go on");
+        Expect(failures, !EditorLeave.CommitsStored(new[] { true, false }), "a save goes on after a refused value");
     }
 
     private static void Expect(List<string> failures, bool passed, string what)

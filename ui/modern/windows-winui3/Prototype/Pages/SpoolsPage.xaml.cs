@@ -388,7 +388,10 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     // shown. ShowList closes the editor.
     public bool EditorOpen => EditorPanel.Visibility == Visibility.Visible;
 
-    public async Task<bool> TryLeaveEditorAsync()
+    public Task<bool> TryLeaveEditorAsync() => CommitPendingAsync();
+
+    // Stores the spool with the editor kept open: the spool is shown as the project holds it, and a refused value keeps the input.
+    public async Task<bool> CommitPendingAsync()
     {
         // Nothing to save: the editor leaves whatever its input (EditorLeave.RefusalOf).
         if (!EditorOpen || !HasChanges())

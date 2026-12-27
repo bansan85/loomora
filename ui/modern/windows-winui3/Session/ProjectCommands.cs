@@ -303,7 +303,7 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !await ConfirmNewAsync(root))
+            if (root == null || !await CommitEditorAsync() || !await ConfirmNewAsync(root))
                 return false;
             if (!await ConfirmStopRunAsync(root, "A computation is running. Creating a new project stops it.",
                                            "Stop and create"))
@@ -341,7 +341,7 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
+            if (root == null || !await CommitEditorAsync() || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
                 return;
             string? path = recentPath;
             if (path == null)
@@ -392,6 +392,8 @@ internal static class ProjectCommands
         running = true;
         try
         {
+            if (!await CommitEditorAsync())
+                return null;
             return SaveRouteNow() == SaveRoute.ToFile ? await SaveToAsync(null) : await SaveToPickedPathAsync();
         }
         finally
@@ -416,6 +418,8 @@ internal static class ProjectCommands
         running = true;
         try
         {
+            if (!await CommitEditorAsync())
+                return null;
             return await SaveToPickedPathAsync();
         }
         finally
@@ -423,6 +427,11 @@ internal static class ProjectCommands
             running = false;
         }
     }
+
+    // Stores the values the open editor has not stored yet, so that the save writes them (ShellWindow.CommitOpenEditorAsync). A
+    // refused value stops the command. True when it may go on.
+    internal static async Task<bool> CommitEditorAsync() =>
+        ShellWindow.Current is not { } shell || await shell.CommitOpenEditorAsync();
 
     private static async Task<SessionResult?> SaveToPickedPathAsync()
     {

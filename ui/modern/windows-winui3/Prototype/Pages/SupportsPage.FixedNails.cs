@@ -539,32 +539,38 @@ public sealed partial class SupportsPage
     private void EnlargeNailsBox_Click(object sender, RoutedEventArgs e) => SupportStage.EnlargeNails = EnlargeNailsBox.IsChecked == true;
 
     // The name in the dropdown is stored when the dropdown loses focus or Enter is pressed (CommitFixedName).
-    private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
+    private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => _ = CommitFixedName();
 
     private void FixedSetBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (FieldGate.IsCommitKey(e.Key))
-            CommitFixedName();
+            _ = CommitFixedName();
     }
 
     // Stores the name typed in the dropdown. A blank name falls back to the description, which is shown again. The name of a new set is
     // stored by its first run, so its commit starts one. A stored set is renamed when the name is not the one it has. The set and the
     // name are read now, as a store waits its turn in the queue (_stores), and the dropdown may show another set by then. The core
     // refuses a name another set uses, and that refusal is shown.
-    private void CommitFixedName()
+    private Task<bool> CommitFixedName()
     {
         if (_fixedLoading || !_setOpen)
-            return;
+            return Task.FromResult(true);
         if (string.IsNullOrWhiteSpace(FixedSetBox.Text))
             ShowDescriptionName();
         if (ShownSet() is not { } set)
         {
             RequestFixedRun();
-            return;
+            return Task.FromResult(true);
         }
         string name = FixedSetBox.Text;
-        if (name != set.Name)
-            _ = _stores.Run(() => RenameFixedAsync(set.Id, name));
+        return name == set.Name ? Task.FromResult(true) : _stores.Run(() => RenameFixedAsync(set.Id, name));
+    }
+
+    // Takes the typed text of the number boxes of the set. A value that changes starts its run, as a commit of the box does.
+    internal void FixedCommitTyped()
+    {
+        foreach (NumberBox box in new[] { FixedOffsetXBox, FixedOffsetYBox, FixedCountBox, FixedDiameterBox, FixedMinDistanceBox, FixedGridSpacingBox })
+            FieldGate.TakeTypedText(box);
     }
 
     // A drag (of a nail, or inside the box of the nailing area) or a keyboard nudge of the stage moves the nailing area of an

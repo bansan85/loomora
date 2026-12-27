@@ -633,7 +633,18 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // nothing to store, or stored. False keeps the editor and its input, and the reason is shown. ShowList closes the editor and the picker.
     public bool EditorOpen => EditorScroll.Visibility == Visibility.Visible;
 
-    public Task<bool> TryLeaveEditorAsync() => StoreAsync("Saving the support");
+    public Task<bool> TryLeaveEditorAsync() => CommitPendingAsync();
+
+    // Stores the typed values of the support with the editor kept open: the boxes take their typed text, then the support and the
+    // name of the fixed nail set are stored. True when both are stored or none is pending.
+    public async Task<bool> CommitPendingAsync()
+    {
+        SupportShape.CommitTyped();
+        FixedCommitTyped();
+        bool stored = await StoreAsync("Saving the support");
+        bool named = await CommitFixedName();
+        return stored && named;
+    }
 
     // Stores the changes of the open support when there are some and they are valid. A value that is not valid, or a project that cannot
     // be changed, refuses the store: the reason is shown, and the editor keeps its input. The controls keep their values: only the support

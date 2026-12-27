@@ -609,6 +609,25 @@ public sealed partial class ImagesPage
         return true;
     }
 
+    // Stores the typed values of the editor with the editor kept open: the width (its box takes the typed text first), the name, then the
+    // anchored set name. A name or a width not valid stops the command with its reason shown. True when all are stored.
+    public async Task<bool> CommitPendingAsync()
+    {
+        if (_edited is not { } edited)
+            return true;
+        FieldGate.TakeTypedText(WidthCmBox);
+        string? problem = NameProblem(EditNameBox.Text) ?? WidthProblem(WidthCmBox.Value);
+        if (problem != null)
+        {
+            Notice.Error("Edit of \"" + edited.Facts.Name + "\"", problem, NothingChanged, "Correct the value, then save again.");
+            return false;
+        }
+        bool named = await CommitAsync(StoreNameAsync);
+        bool sized = await CommitAsync(StoreWidthAsync);
+        bool set = await CommitSetNameAsync();
+        return EditorLeave.CommitsStored(new[] { named, sized, set });
+    }
+
     // The type and the mode the project keeps for the image. When compute.json has none (a project made elsewhere),
     // they come from the colour mode of the image: black and white is a solid-shapes image.
     private static (int Type, int Mode) CurrentChoice(JsonObject jobs, ImageFacts facts)
