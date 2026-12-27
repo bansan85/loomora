@@ -195,7 +195,7 @@ Two groups below the Fill list: Nails, open at first, and the options of the cho
 | RadioButtons | `images.anchored-motif-radio` | RadioButtons | Motif pattern |
 | RadioButton | `images.anchored-motif-hatching-radio`, `images.anchored-motif-triangulation-radio` | RadioButton | Motif: Hatching, Triangulation |
 | NumberBox | `images.anchored-motif-step-number`, `images.anchored-grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
-| NumberBox | `images.anchored-diameter-number`, `images.anchored-min-distance-number`, `images.anchored-max-number` | NumberBox | Nail diameter, Minimum distance in millimetres (defaults to 10 mm), Maximum number of nails (5 to 100,000, default 500, required) |
+| NumberBox | `images.anchored-diameter-number`, `images.anchored-min-distance-number`, `images.anchored-max-number` | NumberBox | Nail diameter, Minimum distance in millimetres (defaults to 10 mm), Maximum number of nails (whole number from 5 to 100,000, default 500, required) |
 
 ## Job stage (`imgedit.`)
 
@@ -288,7 +288,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Interior (grid spacing shown for Interior), under the shape. Hidden on a set that a String uses |
 | ComboBox | `supports.fixed-placement-combo` | ComboBox | Placement (labelled Placement), under the Fill: Delaunay, Grid. Shown for Interior only, Delaunay for a new set, Grid for a stored set without it. Hidden on a set that a String uses |
 | CheckBox | `supports.fixed-outline-check` | CheckBox | Combine with outline, under the Placement: shown for Interior only, checked for a new set, unchecked for a stored set without it. Hidden on a set that a String uses |
-| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres (labelled Minimum distance (mm), default 10 mm, help text: the smallest distance between the centres of two nails, and between a nail centre and the edge of the support) |
+| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (whole number from 5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres (labelled Minimum distance (mm), default 10 mm, help text: the smallest distance between the centres of two nails, and between a nail centre and the edge of the support) |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused run or a refused rename or deletion, under the rail |
 | TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
 | Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
