@@ -2346,16 +2346,11 @@ std::string set_type_text(const std::string &text, std::uint32_t image, const ch
 
 } // namespace
 
-TEST_CASE("image: a solid shape image with no anchored set is refused on validate",
+TEST_CASE("image: a solid shape image with no anchored set is accepted on validate",
           "[anchored][image]") {
     StrDoc d;
-    const std::uint32_t plain = add_plain_image(d.e);
-    const std::string id = std::to_string(plain);
-    const Validated v = validate(d.e, typed_image_doc(plain, "solid_shapes"));
-    CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
-    CHECK(v.mentions("image.solid_needs_anchored"));
-    CHECK(v.mentions("images." + id + ".adjustments.type: image " + id +
-                     " is a solid shape image, which needs an anchored nail set"));
+    // The image needs no set of its own: only a String on it does (string.solid_needs_anchored).
+    d.accept(typed_image_doc(add_plain_image(d.e), "solid_shapes"));
 }
 
 TEST_CASE("image: a solid shape image with an anchored set and a photograph with none are accepted",
@@ -2366,36 +2361,25 @@ TEST_CASE("image: a solid shape image with an anchored set and a photograph with
     d.accept(typed_image_doc(add_plain_image(d.e), "photograph"));
 }
 
-TEST_CASE("image: changing an image to solid shapes with no anchored set is refused on validate",
+TEST_CASE("image: changing an image to solid shapes with no anchored set is accepted on validate",
           "[anchored][image]") {
     StrDoc d;
     const std::uint32_t plain = add_plain_image(d.e);
     const std::string photograph = typed_image_doc(plain, "photograph");
     d.accept(photograph);
     // The caller validates the text of loomora_jobs_set_image_type before it stores it.
-    d.refuse_with_code(set_type_text(photograph, plain, "solid_shapes"),
-                       "image.solid_needs_anchored");
+    d.accept(set_type_text(photograph, plain, "solid_shapes"));
 }
 
-TEST_CASE("anchored: removing the last anchored set of a solid shape image is refused",
+TEST_CASE("anchored: removing the last anchored set of a solid shape image is accepted",
           "[anchored][image]") {
     StrDoc d;
     // The editor holds next_anchored_id 2 after StrDoc adds set 1, and set_compute never lowers it.
     REQUIRE(set_compute(d.e, typed_image_doc(d.big, "solid_shapes", ",\"next_anchored_id\":2").c_str()) == 0);
-    loomora_report *report = nullptr;
-    CHECK(loomora_editor_remove_item_report(d.e, LOOMORA_KIND_ANCHORED, 1, 1, &report) ==
-          LOOMORA_ERR_INVALID_ITEM);
-    REQUIRE(report != nullptr);
-    REQUIRE(loomora_report_count(report) == 1);
-    CHECK(report_text(report, 0, 1) == "image.solid_needs_anchored");
-    CHECK(report_text(report, 0, 3)
-              .find("image " + d.image() +
-                    " is a solid shape image, which needs an anchored nail set") !=
-          std::string::npos);
-    loomora_report_free(report);
-    // Nothing changed: the set is still in the project.
+    REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_ANCHORED, 1, 1) == 0);
+    // The set is gone and the image stays a solid shape: a String on it is what needs a set.
     const Opened s(save_memory(d.e));
-    CHECK(s.ids(LOOMORA_KIND_ANCHORED) == std::vector<std::uint32_t>(1, 1));
+    CHECK(s.ids(LOOMORA_KIND_ANCHORED).empty());
 }
 
 TEST_CASE("anchored: removing one of two anchored sets of a solid shape image is accepted",
