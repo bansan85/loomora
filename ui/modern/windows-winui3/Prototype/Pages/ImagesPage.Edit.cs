@@ -588,8 +588,8 @@ public sealed partial class ImagesPage
 
     // ---- leaving the tab (IEditorTab, Navigation.cs) ----
 
-    // The tab is left with the editor open. The stores that wait are done first. A refused value, or a new image with no anchored
-    // choice, keeps the editor open with the reason. Otherwise the editor shows the image as the project holds it.
+    // The tab is left with the editor open. The stores that wait are done first. The name is checked (NameProblem), then the anchored
+    // choice (AnchoredProblem): a refusal keeps the editor open with its reason. Otherwise the editor shows the image as the project holds it.
     // Import adds an image without an editor, so this page has no element to add.
     public bool EditorOpen => _edited != null;
 
