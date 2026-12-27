@@ -1,7 +1,7 @@
 // The checks of the answer of a placement run that need no project: the report of an ordinary run, the report of an accepted motif
-// (its dropped nails count as requested), the reason of a motif that the core refused, the outcome that each answer gives, and the
-// text of the error codes a run can give (a code never shows as a bare number). Called by Settings.SelfTest. Each failing check is
-// added to the list as a sentence.
+// (its dropped nails count as requested), the reason of a motif that the core refused, the outcome that each answer gives, the count
+// text of a run for the anchored preview, and the text of the error codes a run can give (a code never shows as a bare number).
+// Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System.Collections.Generic;
 using System.Linq;
 
@@ -27,6 +27,7 @@ internal static class PlacementRunSelfTest
         CheckMotifReport(failures);
         CheckMotifRefusal(failures);
         CheckOutcomes(failures);
+        CheckCountText(failures);
         CheckErrorTexts(failures);
     }
 
@@ -73,6 +74,20 @@ internal static class PlacementRunSelfTest
                "a refused motif must show its reason as the text of the run");
         Expect(failures, PlacementRunBackend.OutcomeOf("garbage", null).Code == Native.ErrInternal,
                "an answer of neither kind must be an internal error");
+    }
+
+    // The count text of a run, as the anchored preview shows it: every nail created reads N of N, a shortfall gives its reason, and a
+    // side left out of the triangulation adds its sentence. The name of the run is not in the text.
+    private static void CheckCountText(List<string> failures)
+    {
+        Expect(failures, new PlacementReport(10, 7, "min_distance").CountText()
+                         == "7 of 10 nails created: some nails would have been closer than the minimum distance.",
+               "a run that places 7 of 10 nails must read 7 of 10 nails created, with the reason of the shortfall");
+        Expect(failures, new PlacementReport(7, 7, "none").CountText() == "7 of 7 nails created.",
+               "a run that places every nail must read N of N nails created, with no reason");
+        Expect(failures, new PlacementReport(7, 7, "none", 1).CountText()
+                         == "7 of 7 nails created. 1 side of the shape was left out of the triangulation: it touches another side or lies within 0.001 mm of it.",
+               "a run that places every nail but leaves out one side of the shape must add the sentence of that side");
     }
 
     // The error codes of the core and of the session have a text, and the text never shows the number of the code. The codes are the ones

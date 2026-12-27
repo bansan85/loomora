@@ -26,9 +26,6 @@ public sealed partial class ImagesPage
     // The longest side of the image the run receives, in px: the core takes 4096 px a side at most.
     internal const int PlacementMaxSide = 4096;
 
-    // The name the computed nails of a preview carry. The run needs one, and nothing is stored under it.
-    private const string PreviewName = "Anchored nails preview";
-
     // The last shown preview (null while none is shown), the cancellation source of the run in progress, and whether a run is
     // waiting on the store queue (one waits at most: it reads the newest settings when it starts).
     private AnchoredPreviewShown? _anchoredShown;
@@ -158,7 +155,7 @@ public sealed partial class ImagesPage
                 return;
             }
             using NailSet nails = outcome.Nails!;
-            _anchoredShown = new AnchoredPreviewShown(FixedNailsSession.CopyOf(nails), outcome.Report!.Text(PreviewName), Refused: false);
+            _anchoredShown = new AnchoredPreviewShown(FixedNailsSession.CopyOf(nails), outcome.Report!.CountText(), Refused: false);
             DrawAnchoredPreview();
         }
         catch (ImageException ex)

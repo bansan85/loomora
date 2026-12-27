@@ -36,6 +36,16 @@ internal sealed record PlacementReport(long Requested, long Placed, string Reaso
         return DroppedConstraintSides > 0 ? text + " " + ConstraintText(DroppedConstraintSides) : text;
     }
 
+    // The count of a run for the preview: every nail created, or how many were and why not. The sides of the shape that the
+    // triangulation left out (ADR 0036) follow, when there are some. The name of the run is not in the text.
+    public string CountText()
+    {
+        string count = Placed.ToString(CultureInfo.InvariantCulture) + " of " +
+                       Requested.ToString(CultureInfo.InvariantCulture) + " nails created";
+        string text = Placed == Requested ? count + "." : count + ": " + ReasonText(Reason) + ".";
+        return DroppedConstraintSides > 0 ? text + " " + ConstraintText(DroppedConstraintSides) : text;
+    }
+
     // The sentence of the sides left out of the triangulation: they touch another side, or lie within 0.001 mm of it.
     internal static string ConstraintText(long count) => count == 1
         ? "1 side of the shape was left out of the triangulation: it touches another side or lies within 0.001 mm of it."
