@@ -880,8 +880,8 @@ TEST_CASE("anchored String: a budget that holds the canvas but not the run's hea
 namespace {
 
 // A black square of 312 pixels centred on a white RGBA8 target. Its half side is about 152.3 mm, so
-// each corner lies 2.3 mm from the nearest end of a hatching line at a 5 mm step: no corner is dropped
-// for the minimum distance of 2 mm.
+// each corner lies 2.3 mm from the nearest end of a hatching line at a 5 mm step: no corner is
+// dropped for the minimum distance of 2 mm.
 std::vector<std::uint8_t> square_rgba() {
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 255);
     for (std::uint32_t y = 100; y < 412; ++y)
@@ -902,17 +902,17 @@ std::string eulerian_compute(const path_reference::Ids &ids, unsigned max_nails,
                         "\"pattern\":\"eulerian_path\"");
 }
 
-// Creates the vector job of the request `request` on `target`, with 1 GiB available. The C API refuses
-// a vector run on an anchored String, so the job is created by path::Job::create.
+// Creates the vector job of the request `request` on `target`, with 1 GiB available. The C API
+// refuses a vector run on an anchored String, so the job is created by path::Job::create.
 std::unique_ptr<loomora::path::Job> vector_job_of(const loomora_project *project,
                                                   const std::string &request,
                                                   const std::vector<std::uint8_t> &target) {
     char msg[512];
     std::memset(msg, 0, sizeof msg);
     std::unique_ptr<loomora::path::Job> job;
-    REQUIRE(loomora::path::Job::create(*project->reader, request.c_str(), request.size(), &target[0],
-                                       kTargetSide, kTargetSide, kAvailableBytes, &job, msg,
-                                       sizeof msg, nullptr) == 0);
+    REQUIRE(loomora::path::Job::create(*project->reader, request.c_str(), request.size(),
+                                       &target[0], kTargetSide, kTargetSide, kAvailableBytes, &job,
+                                       msg, sizeof msg, nullptr) == 0);
     return job;
 }
 
@@ -971,8 +971,8 @@ TEST_CASE("test_anchored_corner_nail_takes_no_part_in_hatching", "[anchored]") {
     CHECK(corners.size() == 4u);
 
     // A corner nail is an end of its two outline strings only, so two pattern strings touch it. A
-    // hatching pair on it would add a third. The strings are the steps: the step with nail `to` of kind
-    // `kind` is the string from the previous nail (the start nail 0 for the first step).
+    // hatching pair on it would add a third. The strings are the steps: the step with nail `to` of
+    // kind `kind` is the string from the previous nail (the start nail 0 for the first step).
     const std::uint64_t count = job->step_count();
     std::vector<loomora::path::JobStep> steps(static_cast<std::size_t>(count));
     if (count > 0u)
@@ -1006,8 +1006,8 @@ TEST_CASE("test_anchored_eulerian_places_outline_nails", "[anchored]") {
     run_vector_job(*job);
     CHECK(job->placement_failure().empty());
 
-    // The Eulerian path places the outline nails of the disk: an outline is at least 3 nails, and none
-    // of them is an interior nail.
+    // The Eulerian path places the outline nails of the disk: an outline is at least 3 nails, and
+    // none of them is an interior nail.
     const std::vector<loomora::path::JobNail> &nails = job->placed_nails();
     CHECK(nails.size() >= 3u);
     for (std::size_t i = 0; i < nails.size(); ++i) {
