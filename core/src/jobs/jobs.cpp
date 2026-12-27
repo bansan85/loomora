@@ -860,6 +860,30 @@ void check_strings(const Value &list, const ItemIds &items, const ImageKinds &ki
     }
 }
 
+// True when an anchored set of the project belongs to the image `image`.
+bool image_has_set(const ItemIds &items, std::uint32_t image) {
+    for (std::map<std::uint32_t, std::uint32_t>::const_iterator it = items.anchored_image.begin();
+         it != items.anchored_image.end(); ++it)
+        if (it->second == image)
+            return true;
+    return false;
+}
+
+// A solid shape image of the project needs an anchored set. Each image of `kinds` that is in the
+// project and is a solid shape must have one, or it is refused. Images with no record are not checked.
+void check_solid_images_have_sets(const ImageKinds &kinds, const ItemIds &items) {
+    for (ImageKinds::const_iterator it = kinds.begin(); it != kinds.end(); ++it) {
+        if (it->second != loomora::placement::ImageKind::kSolidShapes ||
+            items.images.count(it->first) == 0)
+            continue;
+        if (image_has_set(items, it->first))
+            continue;
+        const std::string id = format::json::dec(it->first);
+        refuse("image.solid_needs_anchored", join(join("images", id), "adjustments.type"),
+               "image " + id + " is a solid shape image, which needs an anchored nail set");
+    }
+}
+
 // The member `name` of `obj` is erased, when present.
 void erase_member(Value &obj, const char *name) {
     Value::MemberIterator it = obj.FindMember(name);
@@ -1097,6 +1121,10 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
              id != string_ids.end(); ++id)
             if (static_cast<std::uint64_t>(*id) >= next_id)
                 refuse("jobs.value", "next_string_id", "must be greater than every String id");
+
+    // The solid shape images need an anchored set. This runs after the Strings, so a String's
+    // refusal wins.
+    check_solid_images_have_sets(image_kinds, items);
 
     // 2. The members an entry saved before ADR 0028 lacks get the defaults of the page (ADR 0028,
     // point 4), and the image geometry its defaults. Nothing here can refuse: every check above has
@@ -1560,6 +1588,22 @@ std::string string_defaults(const char *json, std::size_t len, const StringSizes
         w.null_value();
     w.end_object();
     return out;
+}
+
+bool is_solid_image(const char *json, std::size_t len, std::uint32_t image) {
+    format::json::Document doc;
+    if (!parse_object(json, len, doc))
+        refuse("jobs.type", kEntryName, "must be a JSON object");
+    const Value *images = find(doc, "images");
+    if (images == nullptr || !images->IsObject())
+        return false;
+    const std::string key = format::json::dec(image);
+    const Value *record = find(*images, key.c_str());
+    if (record == nullptr || !record->IsObject())
+        return false;
+    const Value *adjustments = find(*record, "adjustments");
+    return adjustments != nullptr && adjustments->IsObject() &&
+           kind_of(*adjustments) == loomora::placement::ImageKind::kSolidShapes;
 }
 
 std::string set_image_type(const char *json, std::size_t len, std::uint32_t image, const char *type,

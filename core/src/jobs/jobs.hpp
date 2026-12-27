@@ -56,7 +56,8 @@ struct ItemIds {
 // object, a reference of a String to an item of another kind, a duplicate name (code
 // "string.duplicate_name"), a layout and an anchored set in one String, or a fixed frame with an
 // anchored set (code "string.nail_source_conflict"), a String on a solid shape image with no
-// anchored set (code "string.solid_needs_anchored"), a fill the image type does not allow (code
+// anchored set (code "string.solid_needs_anchored"), a solid shape image of the project with no
+// anchored set (code "image.solid_needs_anchored"), a fill the image type does not allow (code
 // "jobs.fill_not_allowed"), a nails member of an anchored fill (code "jobs.nails_not_allowed"), an
 // anchored set whose image is not in the project, an anchored member of an image, or a start nail
 // on an anchored String) throws FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue
@@ -157,11 +158,17 @@ struct StringSizes {
 // (LOOMORA_ERR_INVALID_ITEM) when the text is not a JSON object.
 std::string string_defaults(const char *json, std::size_t len, const StringSizes &sizes);
 
+// True when the record of the image `image` in the text `json` has the type solid_shapes. False
+// when the text holds no record of it. Throws format::FormatError (LOOMORA_ERR_INVALID_ITEM) when
+// the text is not a JSON object.
+bool is_solid_image(const char *json, std::size_t len, std::uint32_t image);
+
 // The compute.json text `json` with the type of the image `image` set to `type` (contracts/c-api.md
 // section 7.2). The placement of each anchored set of the image that the new type does not allow
 // becomes edge with the Edge defaults, and the warning "jobs.fill_reset" is added to `warnings` for
-// each set, with its id. Throws format::FormatError (LOOMORA_ERR_INVALID_ITEM) when the text is not
-// a JSON object or `type` is not an image type.
+// each set, with its id. The anchored sets are items of the project, which this text does not hold:
+// validate refuses a solid shape image with no set. Throws format::FormatError
+// (LOOMORA_ERR_INVALID_ITEM) when the text is not a JSON object or `type` is not an image type.
 std::string set_image_type(const char *json, std::size_t len, std::uint32_t image, const char *type,
                            format::Report &warnings);
 

@@ -353,11 +353,13 @@ LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t 
    project already has this name". A String that names both a layout and an anchored set, or whose
    frame has fixed nails and that uses an anchored set, is refused, code
    "string.nail_source_conflict" (ADR 0048 point 6). A String on a solid shape image that names no
-   anchored set is refused, code "string.solid_needs_anchored". A fill that the image type does not
-   allow is refused, code "jobs.fill_not_allowed". Only `json` is compared: the caller passes the
-   whole compute.json of the project, and a name used in another project file is accepted. A NULL
-   json or e, or a NULL buf with a sufficient cap, is LOOMORA_ERR_INVALID. *report (if not NULL) is
-   set on success and on a refusal. Free it with loomora_report_free. */
+   anchored set is refused, code "string.solid_needs_anchored". A solid shape image of the project
+   that no anchored set of the project belongs to is refused, code "image.solid_needs_anchored". A
+   fill that the image type does not allow is refused, code "jobs.fill_not_allowed". Only `json` is
+   compared: the caller passes the whole compute.json of the project, and a name used in another
+   project file is accepted. A NULL json or e, or a NULL buf with a sufficient cap, is
+   LOOMORA_ERR_INVALID. *report (if not NULL) is set on success and on a refusal. Free it with
+   loomora_report_free. */
 LOOMORA_API int64_t loomora_jobs_validate(const char *json, const loomora_editor *e, uint8_t *buf, size_t cap,
                                           loomora_report **report);
 /* The nail sources of the project for the dropdowns and the edits of the UI (spec 014, FR-007,
@@ -397,8 +399,10 @@ LOOMORA_API int64_t loomora_jobs_string_defaults(const char *string_json, const 
    the message "anchored.<set>.placement: <previous> is not allowed for <type>: <reason>", where
    <set> is the identifier of the set. Writes the new compact text to buf when cap is large enough,
    and returns its length, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM when compute_json
-   is not a JSON object or `type` is not an image type). The caller validates the text with
-   loomora_jobs_validate before storing it. Free *report with loomora_report_free. */
+   is not a JSON object or `type` is not an image type). The anchored sets are items of the project,
+   not of compute_json, so this call does not refuse a solid shape image with no anchored set:
+   loomora_jobs_validate does. The caller validates the text with loomora_jobs_validate before
+   storing it. Free *report with loomora_report_free. */
 LOOMORA_API int64_t loomora_jobs_set_image_type(const char *compute_json, uint32_t image,
                                                 const char *type, uint8_t *buf, size_t cap,
                                                 loomora_report **report);
@@ -436,7 +440,9 @@ LOOMORA_API int32_t loomora_editor_replace_thumbnail(loomora_editor *e, int32_t 
    (LOOMORA_KIND_ANCHORED): the Strings that name it. A spool: the results that use it. A result:
    nothing else. The Strings are removed from compute.json in the same call. Without
    confirm_dependents, a removal that has dependents is refused with LOOMORA_ERR_HAS_DEPENDENTS and
-   nothing changes (loomora_editor_dependents lists them). An identifier removed is never reused. */
+   nothing changes (loomora_editor_dependents lists them). The last anchored set of a solid shape
+   image is refused with LOOMORA_ERR_INVALID_ITEM, code "image.solid_needs_anchored", and nothing
+   changes. An identifier removed is never reused. */
 LOOMORA_API int32_t loomora_editor_remove_item(loomora_editor *e, int32_t kind, uint32_t id,
                                                int32_t confirm_dependents);
 /* loomora_editor_remove_item with a report of the failure (spec 011, FR-016). The removal, its

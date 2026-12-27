@@ -312,6 +312,21 @@ std::vector<std::uint32_t> sets_of_image(const std::map<std::uint32_t, model::An
     return out;
 }
 
+// Refuses the removal of the anchored set `set` when it is the last set of a solid shape image
+// (code image.solid_needs_anchored). `text` is compute.json, which holds the type of the image. The
+// project would then fail jobs::validate.
+void require_solid_keeps_set(const std::map<std::uint32_t, model::AnchoredSet> &sets,
+                             std::uint32_t set, const std::string &text) {
+    const std::uint32_t image = sets.at(set).image;
+    if (sets_of_image(sets, image).size() > 1 || text.empty() ||
+        !jobs::is_solid_image(text.data(), text.size(), image))
+        return;
+    invalid_item("image.solid_needs_anchored", jobs::kEntryName, kItemImage, image,
+                 "image " + dec(image) +
+                     " is a solid shape image, which needs an anchored nail set: set " + dec(set) +
+                     " is its last one");
+}
+
 // The rules of a set name, for an add or a rename: not empty, at most 256 bytes, UTF-8, and not the
 // name of another set of the same image. `set` carries the new name.
 void check_anchored_name(const std::map<std::uint32_t, model::AnchoredSet> &sets,
@@ -1489,6 +1504,8 @@ void ProjectEditor::replace_thumbnail(int kind, std::uint32_t id, const ByteSpan
 void ProjectEditor::remove_item(int kind, std::uint32_t id, bool confirm) {
     item_kind_of(kind);
     const std::vector<ItemRef> deps = dependents(kind, id, kOpRemove); // also checks that the item exists
+    if (kind == LOOMORA_KIND_ANCHORED)
+        require_solid_keeps_set(anchored_, id, compute_text());
     require_confirmed(deps, confirm, kind, id);
     // The Strings go out of compute.json in one rewrite, before anything else changes: a refused
     // rewrite then leaves the editor as it was. The results are removed after them.
