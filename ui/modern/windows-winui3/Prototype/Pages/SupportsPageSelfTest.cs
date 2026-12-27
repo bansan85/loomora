@@ -45,7 +45,7 @@ internal static class SupportsPageSelfTest
         CheckInteriorOptions(failures);
         CheckPlacementLabels(failures);
         CheckNailCount(failures);
-        CheckFixedBlockReason(failures);
+        CheckAnchoredUseKeepsFixedSet(failures);
         CheckStoredSetReadOnly(failures);
         CheckNailingAreaKeys(failures);
         CheckNailingAreaThumbnails(failures);
@@ -127,24 +127,19 @@ internal static class SupportsPageSelfTest
             "the maximum number of nails must refuse a decimal and take a whole number");
     }
 
-    // The nails of a support are not computed, with the reason, when a String uses the support with an image that has anchored
-    // nails. The reason names those Strings. A support that no String blocks, or one with an empty list, gives no reason.
-    private static void CheckFixedBlockReason(List<string> failures)
+    // A String that uses its support with an image that has anchored nails does not block the fixed nail sets of the support. The
+    // fields of a set follow the set alone: a set that a String names is read only, any other set is editable and its run starts.
+    private static void CheckAnchoredUseKeepsFixedSet(List<string> failures)
     {
-        var sources = new NailSources(
-            new Dictionary<uint, FrameSource>
-            {
-                [7] = new FrameSource(false, new[] { (3u, "Logo") }),
-                [8] = new FrameSource(false, Array.Empty<(uint Id, string Name)>()),
-            },
-            new Dictionary<uint, ImageSource>());
-        string? blocked = SupportsPage.FixedBlockReason(sources, 7);
-        Expect(failures, blocked != null && blocked.Contains("Logo") && blocked.Contains("String"),
-            "the nails must not be computed with a reason that names the Strings blocking the support");
-        Expect(failures, SupportsPage.FixedBlockReason(sources, 8) == null,
-            "the nails must not be blocked for a support that no String blocks");
-        Expect(failures, SupportsPage.FixedBlockReason(sources, 9) == null,
-            "the nails must not be blocked for a support the project does not list");
+        var used = new FixedSetSummary(5, "Ring", 2, 0, 0, new[] { "Logo" });
+        var unused = new FixedSetSummary(6, "Spare", 2, 0, 0, Array.Empty<string>());
+        bool editable = SupportsPage.FixedFieldsEditable(unused, lightProject: false, working: false);
+        Expect(failures, editable,
+            "a fixed nail set that no String names must stay editable when a String uses its support with an anchored set");
+        Expect(failures, SupportsPage.RunStarts(setShown: true, editable: editable, problem: null),
+            "a run of a fixed nail set that no String names must start when a String uses its support with an anchored set");
+        Expect(failures, !SupportsPage.FixedFieldsEditable(used, lightProject: false, working: false),
+            "a fixed nail set that a String names must stay read only");
     }
 
     // A fixed nail set is read only while a String uses it, and every set of a light project is. A new set and a stored set that no

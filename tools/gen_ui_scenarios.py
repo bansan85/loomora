@@ -2866,14 +2866,14 @@ COVERAGE_SCENARIOS = (
     (
         "support-fixed-nails-generate",
         "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is computed on a support as its values change, and its nails are stored "
-        "by the first successful run. The nails are not computed on a support that a String uses with an image that has anchored rules, "
-        "and the reason is shown. Once computed, the set stays editable while no String uses it. Nothing is saved.",
+        "by the first successful run. A support that a String uses with an image that has anchored rules keeps its fixed nail sets, "
+        "whose nails are computed as on any other support. Once computed, the set stays editable while no String uses it. Nothing is saved.",
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-007: Square 50 is used by the Strings Portrait rectangle and Portrait circle with the photograph Portrait, which has no "
             "anchored rules, so its new set named Square fresh is computed and stored",
-            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so the nails of a "
-            "new set named Circle fresh are not computed: supports.fixed-reason-text gives the reason, and the set is not stored",
+            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, and that does not "
+            "block its fixed nails: the new set named Circle fresh is computed and stored, and supports.fixed-reason-text stays hidden",
             "FR-008: a fixed nail set is read only while a String uses it: the computed set keeps its name and stays editable "
             "(supports.fixed-area-combo is enabled), while Nailing area 1, which a String uses, is read only",
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has no "
@@ -2917,8 +2917,15 @@ COVERAGE_SCENARIOS = (
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
             {"set": "supports.fixed-set-combo", "value": "Circle fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
-            {"expect": "supports.fixed-reason-text", "timeout_ms": 10000},
-            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set"},
+            {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"invoke": "supports.fixed-size-block"},
+            {"set": "supports.fixed-area-diameter-number", "value": 150},
+            {"invoke": "supports.fixed-nails-block"},
+            {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
+            {"set": "supports.fixed-count-number", "value": 12},
+            {"expect": "supports.fixed-set-combo", "value": "Circle fresh", "timeout_ms": 60000},
+            {"expect_absent": "supports.fixed-reason-text", "timeout_ms": 1000},
+            {"expect_enabled": "supports.fixed-area-combo"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
