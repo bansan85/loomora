@@ -792,6 +792,7 @@ void ReaderPass::check_manifest_fields() {
         if (me.path == kMimetypeName || me.path == kManifestName)
             error("manifest.entries", e, "entries must not list " + me.path);
     }
+    model::check_export_settings(m.export_settings, m.order.results, report);
 }
 
 void ReaderPass::check_entries() {
