@@ -210,10 +210,8 @@ LOOMORA_API int32_t loomora_editor_add_spool(loomora_editor *e, const char *json
 LOOMORA_API int32_t loomora_editor_add_frame(loomora_editor *e, const char *json, uint32_t *id);
 /* `json` holds the "name" and optionally "x_mm" and "y_mm" (the offset of the layout, 0 by
    default); "frame" and "nail_count" come from the arguments. The "label" bit of loomora_nail.flags
-   is ignored: labels are set with loomora_editor_layout_set_label. A layout of a frame that a
-   String uses with an image that has anchored rules is refused with LOOMORA_ERR_INVALID_ITEM, and
-   nothing changes: the refusal has the code jobs.fixed_nails_blocked, and its message names those
-   Strings (spec 014, research R7). */
+   is ignored: labels are set with loomora_editor_layout_set_label. A layout may be added to a frame
+   that a String uses with an anchored set: that String keeps its set. */
 LOOMORA_API int32_t loomora_editor_add_layout(loomora_editor *e, uint32_t frame, const char *json,
                                               const loomora_nail *nails, size_t count, uint32_t *id);
 LOOMORA_API int32_t loomora_editor_layout_set_label(loomora_editor *e, uint32_t layout, uint32_t nail_id,
@@ -350,9 +348,9 @@ LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t 
    strings.<id>.name) is required, has at most 256 characters, counted in Unicode code points, and
    is valid UTF-8. Two Strings of `json` with the same name are refused with
    LOOMORA_ERR_INVALID_ITEM, the code "string.duplicate_name" and the reason "a String of the
-   project already has this name". A String that names both a layout and an anchored set, or whose
-   frame has fixed nails and that uses an anchored set, is refused, code
-   "string.nail_source_conflict" (ADR 0048 point 6). A String on a solid shape image that names no
+   project already has this name". A String that names both a layout and an anchored set is refused,
+   code "string.nail_source_conflict" (ADR 0048 point 6). A String with an anchored set is accepted
+   on a frame that has fixed nails. A String on a solid shape image that names no
    anchored set is refused, code "string.solid_needs_anchored". A solid shape image of the project
    that no anchored set of the project belongs to is refused, code "image.solid_needs_anchored". A
    fill that the image type does not allow is refused, code "jobs.fill_not_allowed". Only `json` is

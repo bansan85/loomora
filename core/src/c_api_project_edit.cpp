@@ -22,8 +22,6 @@
 #include "format/project_writer.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
-#include "internal/decimal.hpp"
-#include "jobs/jobs.hpp"
 
 static_assert(sizeof(loomora_nail) == 88, "loomora_nail is 88 bytes");
 static_assert(sizeof(loomora_step) == 12, "loomora_step is 12 bytes");
@@ -37,41 +35,6 @@ using loomora::format::Report;
 
 [[noreturn]] void invalid_item(const std::string &message) {
     throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
-}
-
-// The issue of the refusal of a layout on `frame`, which the Strings of `blocked` (the frame's blocked_by
-// list) keep from it: the message names them in their order.
-loomora::format::Issue fixed_nails_blocked_issue(const loomora::jobs::FrameSource &blocked, uint32_t frame) {
-    using loomora::format::Issue;
-    std::string named;
-    for (std::size_t i = 0; i < blocked.blocked_by.size(); ++i) {
-        const loomora::jobs::StringRef &s = blocked.blocked_by[i];
-        if (!named.empty())
-            named += ", ";
-        named += "\"" + s.name + "\" (id " + loomora::internal::decimal(s.id) + ")";
-    }
-    Issue issue;
-    issue.severity = loomora::format::kError;
-    issue.code = "jobs.fixed_nails_blocked";
-    issue.entry = loomora::jobs::kEntryName;
-    issue.item_kind = loomora::format::kItemFrame;
-    issue.item_id = frame;
-    issue.message = "a layout cannot be added to frame " + loomora::internal::decimal(frame) +
-                    ": the Strings " + named + " use an image with anchored nails on it";
-    return issue;
-}
-
-// Refuses a layout on a frame that a String with anchored nails blocks (code jobs.fixed_nails_blocked):
-// the nails of the frame are then the ones the anchored run places, and a new layout would have no room.
-void require_frame_open_to_layouts(const loomora_editor *e, uint32_t frame) {
-    const std::string text = e->editor.compute_text();
-    if (text.empty())
-        return;
-    const loomora::jobs::NailSources sources =
-        loomora::jobs::nail_sources(text.data(), text.size(), editor_item_ids(e));
-    const std::map<uint32_t, loomora::jobs::FrameSource>::const_iterator it = sources.frames.find(frame);
-    if (it != sources.frames.end() && !it->second.blocked_by.empty())
-        throw FormatError(LOOMORA_ERR_INVALID_ITEM, fixed_nails_blocked_issue(it->second, frame));
 }
 
 // The nails of the caller's array as a NailTable of the frame's dimension. On a 3D frame every nail
@@ -304,7 +267,6 @@ int32_t loomora_editor_add_layout(loomora_editor *e, uint32_t frame, const char 
     try {
         loomora::format::model::Layout layout;
         loomora::format::parse_layout_json(text_of(json), layout);
-        require_frame_open_to_layouts(e, frame);
         const uint32_t added =
             e->editor.add_layout(frame, layout, nails_of(nails, count, e->editor.frame_is_3d(frame)));
         if (id != nullptr)

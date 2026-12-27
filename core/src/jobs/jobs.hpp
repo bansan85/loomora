@@ -54,8 +54,8 @@ struct ItemIds {
 // warning each. Nothing else is clamped or repaired. Anything else wrong (syntax, a number that is
 // not finite, a type, a range, a token outside its closed list, a missing member of a present
 // object, a reference of a String to an item of another kind, a duplicate name (code
-// "string.duplicate_name"), a layout and an anchored set in one String, or a fixed frame with an
-// anchored set (code "string.nail_source_conflict"), a String on a solid shape image with no
+// "string.duplicate_name"), a layout and an anchored set in one String (code
+// "string.nail_source_conflict"), a String on a solid shape image with no
 // anchored set (code "string.solid_needs_anchored"), a solid shape image of the project with no
 // anchored set (code "image.solid_needs_anchored"), a fill the image type does not allow (code
 // "jobs.fill_not_allowed"), a nails member of an anchored fill (code "jobs.nails_not_allowed"), an
@@ -90,8 +90,8 @@ struct StringRef {
     std::string name;
 };
 
-// The nail source of a frame: whether it has fixed nails, and the Strings that block a new layout
-// on it. Those Strings use the frame with an anchored set (ADR 0048, point 7).
+// The nail source of a frame: whether it has fixed nails, and the Strings that use the frame with
+// an anchored set (ADR 0048, point 7). Those Strings do not block a layout on the frame.
 struct FrameSource {
     bool fixed;
     std::vector<StringRef> blocked_by;

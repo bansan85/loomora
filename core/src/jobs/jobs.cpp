@@ -775,8 +775,9 @@ bool is_solid_shape(const ImageKinds &kinds, std::uint32_t image) {
 // One String `s` at `path` (strings.<id>): its members, its closed objects, its ranges and its
 // references. `missing` gets the reason of the first missing item, or of a String that has no nail
 // source (empty when the String is complete). A complete String has one nail source (data-model.md,
-// Nail source): its fixed nail set, or an anchored set of its image (ADR 0048, point 6). A String
-// on a solid shape image needs an anchored set, or it is refused.
+// Nail source): its layout, or an anchored set of its image (ADR 0048, point 6). A support with
+// fixed nails takes a String with an anchored set. A String on a solid shape image needs an
+// anchored set, or it is refused.
 void check_string(const Value &s, const std::string &path, const ItemIds &items,
                   const ImageKinds &kinds, std::string &missing) {
     object_at(s, path);
@@ -810,32 +811,28 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
     if (has_layout && has_set)
         refuse("string.nail_source_conflict", path,
                "String " + name + ": a layout and an anchored set are both named");
-    if (frame_fixed && has_set)
-        refuse("string.nail_source_conflict", path,
-               "String " + name + ": support " + format::json::dec(frame) +
-                   " has fixed nails and the String uses an anchored set");
     if (image_known && !has_set && is_solid_shape(kinds, image))
         refuse("string.solid_needs_anchored", path,
                "String " + name + ": image " + format::json::dec(image) +
                    " is a solid shape image, which needs an anchored nail set");
     if (!missing.empty())
         return;
+    if (has_set) {
+        const Value &start = *find(*find(s, "compute"), "start_nail");
+        if (!start.IsNull())
+            refuse("jobs.value", join(join(path, "compute"), "start_nail"),
+                   "must be null with anchored nails");
+        return;
+    }
     if (frame_fixed) {
         if (!has_layout)
             missing = join(path, "layout") +
                       ": the support has fixed nails and no layout is named, the String is kept";
         return;
     }
-    if (!has_set) {
-        missing = join(path, "anchored") +
-                  ": no nail source, the support has no fixed nails and no anchored set is named, "
-                  "the String is kept";
-        return;
-    }
-    const Value &start = *find(*find(s, "compute"), "start_nail");
-    if (!start.IsNull())
-        refuse("jobs.value", join(join(path, "compute"), "start_nail"),
-               "must be null with anchored nails");
+    missing = join(path, "anchored") +
+              ": no nail source, the support has no fixed nails and no anchored set is named, "
+              "the String is kept";
 }
 
 // The Strings object: each key a canonical id (ADR 0026, point 5), each String checked. Two Strings
@@ -1457,8 +1454,9 @@ NailSources nail_sources(const char *json, std::size_t len, const ItemIds &items
                 uses[id] = use;
             }
     }
-    // A String that names an anchored set of its image blocks that set, its image and its frame
-    // (ADR 0048, point 7). A String whose set is not in its image blocks nothing.
+    // A String that names an anchored set of its image blocks that set and its image (ADR 0048,
+    // point 7). Its frame lists it too, but a layout on that frame is not blocked. A String whose
+    // set is not in its image blocks nothing.
     for (std::map<std::uint32_t, Use>::const_iterator it = uses.begin(); it != uses.end(); ++it) {
         const Use &use = it->second;
         std::map<std::uint32_t, ImageSource>::iterator image = sources.images.find(use.image);
