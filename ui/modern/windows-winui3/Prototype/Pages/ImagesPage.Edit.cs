@@ -610,13 +610,14 @@ public sealed partial class ImagesPage
     }
 
     // Stores the typed values of the editor with the editor kept open: the width (its box takes the typed text first), the name, then the
-    // anchored set name. A name or a width not valid stops the command with its reason shown. True when all are stored.
+    // anchored set name. A name, a width or an anchored value not valid stops the command with its reason shown, the same refusal as
+    // TryLeaveEditorAsync. True when all are stored.
     public async Task<bool> CommitPendingAsync()
     {
         if (_edited is not { } edited)
             return true;
         FieldGate.TakeTypedText(WidthCmBox);
-        string? problem = NameProblem(EditNameBox.Text) ?? WidthProblem(WidthCmBox.Value);
+        string? problem = NameProblem(EditNameBox.Text) ?? WidthProblem(WidthCmBox.Value) ?? AnchoredProblem();
         if (problem != null)
         {
             Notice.Error("Edit of \"" + edited.Facts.Name + "\"", problem, NothingChanged, "Correct the value, then save again.");
