@@ -350,12 +350,35 @@ std::size_t nail_cap_of(const loomora::path::Checked &checked) {
     return cap != nullptr && cap->IsUint() ? static_cast<std::size_t>(cap->GetUint()) : 0;
 }
 
-// The checks of a vector request that need the project, in the order of data-model.md section 3: V1, the image,
-// V5 and V5b, V6 and the nail cap. The checks of the request alone (the parameters, the engine, the pattern token)
-// have run in parse_request, and the checks that read the traced shapes of the image run in Job::create. The checks
-// of check_project run first, with the start nail left out, so that a missing start nail is the refusal
-// start_nail_missing and not the photographic one. On success *checked is what check_project gives, with the start
-// nail found. Returns 0, the code of check_project, or LOOMORA_ERR_INVALID_ITEM with the refusal in msg.
+// The motif of the anchored set of a checked String, read by parse_motif from the rules of the set.
+// *has_motif is false when the set places its nails another way (edge or density): such a set gives
+// no vector fill. Returns false with the refusal of parse_motif when the motif of the set does not
+// parse.
+bool set_motif_of(const loomora::path::Checked &checked, bool *has_motif, placement::Motif *motif,
+                  placement::Refusal *refusal) {
+    *has_motif = loomora::path::is_motif_placement(checked.anchored_rules);
+    if (!*has_motif)
+        return true;
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    const rapidjson::Value *object = member_of(checked.anchored_rules, "motif");
+    if (object != nullptr) {
+        object->Accept(w);
+    } else {
+        w.StartObject();
+        w.EndObject();
+    }
+    return placement::parse_motif(std::string(out.GetString(), out.GetSize()), *motif, *refusal);
+}
+
+// The checks of a vector request that need the project, in the order of data-model.md section 3:
+// V1, the image, V5 and V5b, V6 and the nail cap. The checks of the request alone (the parameters,
+// the engine, the pattern token) have run in parse_request, and the checks that read the traced
+// shapes of the image run in Job::create. The checks of check_project run first, with the start
+// nail left out, so that a missing start nail is the refusal start_nail_missing and not the
+// photographic one. On success *checked is what check_project gives, with the start nail found.
+// Returns 0, the code of check_project, or LOOMORA_ERR_INVALID_ITEM with the refusal in msg. An
+// anchored String runs the motif of its set in place of the motif of a layout.
 int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
                          const char *text, loomora::path::Checked *checked, char *msg, std::size_t cap) {
     loomora::path::Request probe = rq;
@@ -363,15 +386,10 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
     const int32_t checked_rc = loomora::path::check_project(reader, probe, checked, msg, cap);
     if (checked_rc != 0)
         return checked_rc;
-    // A vector run draws the motif of a fixed nail set. An anchored String has none: no code covers
-    // this refusal, so it keeps the photographic text (contracts/c-api-path.md, vector refusals).
-    if (checked->anchored) {
-        write_message("mode: a vector run needs a fixed nail set, not anchored nails", msg, cap);
-        return LOOMORA_ERR_INVALID_ITEM;
-    }
     const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
-    const loomora::format::LayoutRecord *layout = reader.layout(checked->layout);
-    if (spool == nullptr || layout == nullptr)
+    const loomora::format::LayoutRecord *layout =
+        checked->anchored ? nullptr : reader.layout(checked->layout);
+    if (spool == nullptr || (!checked->anchored && layout == nullptr))
         return LOOMORA_ERR_NOT_FOUND;
 
     std::string token;
@@ -381,24 +399,48 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
     if (!run_motif_of(text, &token, &has_run_motif, &run, &refusal))
         return refuse_vector(refusal, msg, cap);
 
-    // V1 at the run: the spool is known here only.
-    if (has_run_motif &&
-        !placement::check_string_diameter(run, loomora::path::mm_to_um(spool->spool.diameter_mm), refusal))
+    // The motif the run is checked against: the set's for an anchored String (its vector fill is
+    // the pattern of that motif), the layout's for a fixed one. A set with no motif gives no vector
+    // fill, so the run is refused here.
+    placement::Motif set_motif;
+    const placement::Motif *stored = nullptr;
+    if (checked->anchored) {
+        bool set_has_motif = false;
+        if (!set_motif_of(*checked, &set_has_motif, &set_motif, &refusal))
+            return refuse_vector(refusal, msg, cap);
+        if (!set_has_motif)
+            return refuse_vector(placement::RefusalCode::kPatternNotVector,
+                                 "the String " + loomora::format::json::dec(checked->string_id) +
+                                     " has an anchored nail set with no motif (edge or density "
+                                     "fill): it gives no vector "
+                                     "fill",
+                                 msg, cap);
+        stored = &set_motif;
+    } else if (layout->layout.has_motif) {
+        stored = &layout->layout.motif;
+    }
+
+    // V1 at the run: the spool is known here only. The motif drawn is the set's, or the request's
+    // for a fixed String.
+    const placement::Motif *drawn = checked->anchored ? stored : (has_run_motif ? &run : nullptr);
+    if (drawn != nullptr && !placement::check_string_diameter(
+                                *drawn, loomora::path::mm_to_um(spool->spool.diameter_mm), refusal))
         return refuse_vector(refusal, msg, cap);
 
     // The image is solid shapes (FR-013).
     if (!image_is_solid(*checked))
         return refuse_vector(placement::RefusalCode::kNotSolidShapes, "the image is not solid shapes", msg, cap);
 
-    // V5b and V5: a layout that holds a motif accepts its own pattern and parameters only. The Eulerian path has no
-    // motif, so it is always another pattern than the one of a motif layout.
-    if (layout->layout.has_motif) {
+    // V5b and V5: a layout that holds a motif accepts its own pattern and parameters only. The
+    // Eulerian path has no motif, so it is always another pattern than the one of a motif layout.
+    // An anchored String runs the parameters of its set, so they are not compared with the request.
+    if (!checked->anchored && stored != nullptr) {
         if (!has_run_motif)
             return refuse_vector(placement::RefusalCode::kMotifOfOtherPattern,
-                                 std::string("the layout is the motif of ") + motif_token(layout->layout.motif.pattern) +
-                                     ", not of " + token,
+                                 std::string("the layout is the motif of ") +
+                                     motif_token(stored->pattern) + ", not of " + token,
                                  msg, cap);
-        if (!placement::check_run_matches(layout->layout.motif, run, refusal))
+        if (!placement::check_run_matches(*stored, run, refusal))
             return refuse_vector(refusal, msg, cap);
     }
 
