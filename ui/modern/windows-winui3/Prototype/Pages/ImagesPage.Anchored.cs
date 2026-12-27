@@ -1,9 +1,9 @@
 // The Anchored nails sub-tab of the image editor (spec 014 FR-013 to FR-016, ADR 0048): the named anchored nail sets of the image,
 // chosen in a dropdown with + and - as the Supports editor does for fixed nail sets. The chosen set has its fill, its options, the
-// nail diameter, the minimum distance and the maximum number of nails. "No anchored nails" removes the rules of the set. A set that
-// a String uses is read only, with a note that names the Strings. Nothing is placed on this tab: the String runs place the nails.
-// The rules are stored as they change (StoreAnchoredAsync). The width of the image, in centimetres, is the image's own: it sits
-// under the stage and is stored on commit (StoreWidthAsync).
+// nail diameter, the minimum distance and the maximum number of nails. A set has rules only once a fill is picked. Its rules go with
+// the set when the set is removed. A set that a String uses is read only, with a note that names the Strings. Nothing is placed on
+// this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync). The width of the image, in
+// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -28,7 +28,7 @@ internal sealed record FillReset(string SetName, string ResetFrom, string Stored
 
 public sealed partial class ImagesPage
 {
-    // The choice that removes the anchored rules of the image. It is listed first.
+    // No longer a choice of the Fill list: kept only for the comparison in ImagesPage.AnchoredPreview.cs, removed with it.
     internal const string NoAnchoredFill = "none";
 
     // The range and the default of the maximum number of nails of a set of anchored rules (spec FR-015).
@@ -64,7 +64,7 @@ public sealed partial class ImagesPage
     private const double FillIconSize = 36;
     private const double FillThumbnailSize = 40;
 
-    // The fills of the Fill list after "No anchored nails", in their order.
+    // The fills of the Fill list, in their order.
     private static readonly string[] AnchoredOrder =
     {
         JobsEntry.PlacementEdge, JobsEntry.PlacementDensity, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh,
@@ -82,7 +82,6 @@ public sealed partial class ImagesPage
     // The name of a fill as the page shows it: in the Fill list, and in the notice of a reset.
     internal static string AnchoredLabel(string fill) => fill switch
     {
-        NoAnchoredFill => "No anchored nails",
         JobsEntry.PlacementEdge => "Edge",
         JobsEntry.PlacementDensity => "Density",
         JobsEntry.PlacementMotif => "Motif",
@@ -90,12 +89,12 @@ public sealed partial class ImagesPage
         _ => fill,
     };
 
-    // The Fill list: "No anchored nails" first, then the fills the image type allows, among Edge, Density, Motif and Grid following
-    // the contours. A fill that `blockedBy` names is disabled with those names. "No anchored nails" stays available.
+    // The Fill list: the fills the image type allows, among Edge, Density, Motif and Grid following the contours, in that order.
+    // A fill that `blockedBy` names is disabled with those names.
     internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills,
                                                                   IReadOnlyList<string> blockedBy)
     {
-        var choices = new List<AnchoredChoice> { new AnchoredChoice(NoAnchoredFill, AnchoredLabel(NoAnchoredFill), true) };
+        var choices = new List<AnchoredChoice>();
         foreach (string fill in AnchoredOrder)
         {
             if (!fills.First(entry => entry.Fill == fill).Allowed)
@@ -126,8 +125,7 @@ public sealed partial class ImagesPage
         var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(FillThumbnailSize) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        if (choice.Fill != NoAnchoredFill)
-            row.Children.Add(FillIcon(choice.Fill));
+        row.Children.Add(FillIcon(choice.Fill));
         Grid.SetColumn(labels, 1);
         row.Children.Add(labels);
         var item = new ComboBoxItem { Tag = choice.Fill, Content = row, IsEnabled = choice.Allowed };
@@ -312,7 +310,7 @@ public sealed partial class ImagesPage
     }
 
     // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill and
-    // No anchored nails: the group is hidden then.
+    // for a fill with no option: the group is hidden then.
     internal static string? FillOptionsHeader(string? fill) => fill switch
     {
         JobsEntry.PlacementEdge or JobsEntry.PlacementDensity or JobsEntry.PlacementMotif or JobsEntry.PlacementMesh => AnchoredLabel(fill),
@@ -327,7 +325,7 @@ public sealed partial class ImagesPage
         string? fill = CurrentFill();
         string? options = FillOptionsHeader(fill);
         AnchoredFillBox.Visibility = VisibleIf(_setId != null);
-        AnchoredFields.Visibility = VisibleIf(fill != null && fill != NoAnchoredFill);
+        AnchoredFields.Visibility = VisibleIf(fill != null);
         DensityOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementDensity);
         MotifOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementMotif);
         GridSpacingBox.Visibility = VisibleIf(fill == JobsEntry.PlacementMesh);
@@ -445,7 +443,7 @@ public sealed partial class ImagesPage
     private string? AnchoredProblem()
     {
         string? fill = CurrentFill();
-        if (fill == null || fill == NoAnchoredFill)
+        if (fill == null)
             return null;
         if (!NumbersFilled(fill))
             return NumbersNeeded;
@@ -457,8 +455,8 @@ public sealed partial class ImagesPage
         };
     }
 
-    // Stores the anchored rules when a set and a fill are chosen and the numbers are filled. Until a choice is made (an image with no
-    // set), nothing is stored. True when nothing needs storing, or the rules are stored.
+    // Stores the anchored rules when a set and a fill are chosen and the numbers are filled. Until a fill is chosen, nothing is
+    // stored. True when nothing needs storing, or the rules are stored.
     private async Task<bool> StoreAnchoredAsync(EditedImage edited)
     {
         if (CurrentFill() == null)
@@ -468,14 +466,13 @@ public sealed partial class ImagesPage
         return await SaveAnchoredAsync("Edit of \"" + edited.Facts.Name + "\"");
     }
 
-    // Stores the anchored rules of the controls on the chosen set: none for "No anchored nails". True when stored.
+    // Stores the anchored rules of the controls on the chosen set. True when stored.
     private async Task<bool> SaveAnchoredAsync(string operation)
     {
-        string fill = CurrentFill() ?? throw new InvalidOperationException("The anchored choice is made before the editor is saved.");
+        if (CurrentFill() == null)
+            throw new InvalidOperationException("The anchored choice is made before the editor is saved.");
         AnchoredSet set = ChosenSet() ?? throw new InvalidOperationException("The anchored set is chosen before the editor is saved.");
-        AnchoredRules? rules = fill == NoAnchoredFill
-            ? null
-            : ReadRules(_rules ?? throw new InvalidOperationException("A fill chosen on the page has its rules."));
+        AnchoredRules rules = ReadRules(_rules ?? throw new InvalidOperationException("A fill chosen on the page has its rules."));
         (SessionResult result, string? problem) = await JobsEntry.SetAnchoredRulesAsync(Session, set, rules);
         if (result.Succeeded)
             return true;
@@ -574,7 +571,7 @@ public sealed partial class ImagesPage
         if (_edited == null)
             return;
         ShowAnchoredSetNames();
-        ShowAnchoredChoices(TypeToken(TagOf(EditTypeBox)), OpeningFill(_rules?.Fill.Placement));
+        ShowAnchoredChoices(TypeToken(TagOf(EditTypeBox)), _rules?.Fill.Placement);
         ShowAnchoredValues();
         ShowAnchoredFields();
         ApplyEditorState();
@@ -646,7 +643,8 @@ public sealed partial class ImagesPage
             || Refused(renamed, SetNameMessage(renamed.Reason), operation, renamed.Unchanged, "Type another name, then press Enter.");
     }
 
-    // Adds a set to the image, named with the lowest free number, and chooses it. Its rules are none (No anchored nails).
+    // Adds a set to the image, named with the lowest free number, and chooses it. A new set has no fill, so no rules, until
+    // one is picked.
     private async Task<bool> AddSetAsync(EditedImage edited)
     {
         uint image = edited.Facts.Id;
@@ -716,12 +714,12 @@ public sealed partial class ImagesPage
             ShowAnchoredSetLayout();
     }
 
-    // A fill is picked: its rules take the defaults of the fill, and a new seed. "No anchored nails" removes the rules.
+    // A fill is picked: its rules take the defaults of the fill, and a new seed.
     private async void AnchoredFill_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_quiet || _edited == null || CurrentFill() is not { } fill)
             return;
-        _rules = fill == NoAnchoredFill ? null : DefaultRules(fill);
+        _rules = DefaultRules(fill);
         ShowAnchoredValues();
         ShowAnchoredFields();
         ApplyEditorState();

@@ -4,8 +4,7 @@
 // nails (ImagesPage.Anchored.cs). Each change is stored when its control commits it (Enter, lost focus, a toggle, a
 // selection, the release of a slider), in the order of the changes (CommitAsync). A refused value is not stored: its
 // reason is shown and the control keeps the value. There is no OK.
-// "+" opens the editor of the new image on Anchored nails with no fill chosen. The editor is left only once a fill or
-// "No anchored nails" is chosen (spec 014 FR-010), so the refusal shows until then.
+// "+" opens the editor of the new image on Anchored nails with no fill chosen (spec 014 FR-010). The editor is left as before.
 // The title returns to the list, and so does a tab change that leaves the page. Both store the commits that wait first.
 using System;
 using System.Collections.Generic;
@@ -143,9 +142,6 @@ public sealed partial class ImagesPage
 
     // The editor opens on Source, for a new image as for an image of the list.
     internal static Tab StartTab() => Tab.Source;
-
-    // The fill the Fill list shows first: the stored one, else No anchored nails (a new image, or an image with no rules).
-    internal static string OpeningFill(string? storedFill) => storedFill ?? NoAnchoredFill;
 
     private static Visibility VisibleIf(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
