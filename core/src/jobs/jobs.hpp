@@ -159,10 +159,11 @@ std::string string_defaults(const char *json, std::size_t len, const StringSizes
 
 // The compute.json text `json` with the type of the image `image` set to `type` (contracts/c-api.md
 // section 7.2). The placement of each anchored set of the image that the new type does not allow
-// becomes edge with the Edge defaults, and the warning "jobs.fill_reset" is added to `warnings` for
-// each set, with its id. The anchored sets are items of the project, which this text does not hold:
-// validate refuses a String on a solid shape image with no set. Throws format::FormatError
-// (LOOMORA_ERR_INVALID_ITEM) when the text is not a JSON object or `type` is not an image type.
+// becomes edge, and the fill objects of the set are kept. The warning "jobs.fill_reset" is added to
+// `warnings` for each set, with its id. The anchored sets are items of the project, which this text
+// does not hold: validate refuses a String on a solid shape image with no set. Throws
+// format::FormatError (LOOMORA_ERR_INVALID_ITEM) when the text is not a JSON object or `type` is
+// not an image type.
 std::string set_image_type(const char *json, std::size_t len, std::uint32_t image, const char *type,
                            format::Report &warnings);
 

@@ -1253,9 +1253,10 @@ const char *refused_placement(const std::string &placement, loomora::placement::
     return nullptr;
 }
 
-// The anchored set `set` (its object in anchored.<id>) becomes edge with the Edge defaults when the
-// new type `new_type` does not allow its placement (ADR 0044, spec 014 FR-016). Its other rules are
-// kept. The warning "jobs.fill_reset" names the set by its id.
+// The anchored set `set` (its object in anchored.<id>) becomes edge when the new type `new_type`
+// does not allow its placement (ADR 0044, spec 014 FR-016). Its other members are kept, and the
+// edge object gets the Edge defaults when it is absent. The warning "jobs.fill_reset" names the
+// set by its id.
 void reset_anchored_set(Value &set, std::uint32_t id, const std::string &new_type, Allocator &alloc,
                         Report &warnings) {
     const Value *placement = find(set, "placement");
@@ -1268,14 +1269,13 @@ void reset_anchored_set(Value &set, std::uint32_t id, const std::string &new_typ
     const char *reason = refused_placement(previous, kind);
     if (reason == nullptr)
         return;
-    erase_member(set, "edge");
-    erase_member(set, "density");
-    erase_member(set, "mesh");
-    erase_member(set, "motif");
     set.FindMember("placement")->value.SetString("edge", alloc);
-    Value edge(rapidjson::kObjectType);
-    put_edge_defaults(edge, alloc);
-    put_object(set, "edge", edge, alloc);
+    // Keeps the fill objects: each stored one stays valid whichever placement is chosen.
+    if (set.FindMember("edge") == set.MemberEnd()) {
+        Value edge(rapidjson::kObjectType);
+        put_edge_defaults(edge, alloc);
+        put_object(set, "edge", edge, alloc);
+    }
     warnings.add(format::kWarning, "jobs.fill_reset", kEntryName,
                  "anchored." + format::json::dec(id) + ".placement: " + previous +
                      " is not allowed for " + new_type + ": " + reason,

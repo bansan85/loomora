@@ -419,9 +419,10 @@ LOOMORA_API int64_t loomora_jobs_string_defaults(const char *string_json, const 
 /* Sets images.<image>.adjustments.type of the compute.json text to `type` (spec 014 FR-016),
    creating the image record when absent. Each anchored set of `image` (the anchored.<set> objects
    whose "image" is `image`, ADR 0048 point 10) whose placement is not allowed for `type` becomes
-   "edge" with the Edge defaults of the core, the object {"detector": "canny", "low_threshold": 50,
-   "high_threshold": 150}; the object of the previous placement is removed, and max_nails, seed,
-   min_distance_mm and nail_diameter_mm are kept. The sets of other images are not changed. *report
+   "edge". Its "edge" object is kept, or, when the set has none, the Edge defaults of the core are
+   added: the object {"detector": "canny", "low_threshold": 50, "high_threshold": 150}. The other
+   fill objects, max_nails, seed, min_distance_mm and nail_diameter_mm are kept. The sets of other
+   images are not changed. *report
    (if not NULL) is set on every return. It holds one warning "jobs.fill_reset" per reset set, with
    the message "anchored.<set>.placement: <previous> is not allowed for <type>: <reason>", where
    <set> is the identifier of the set. Writes the new compact text to buf when cap is large enough,
