@@ -59,6 +59,7 @@ internal static class SupportsPageSelfTest
         CheckSetDescription(failures);
         CheckSetNameTyping(failures);
         CheckSetNameEditable(failures);
+        CheckFixedSetBoxEnabled(failures);
         CheckNameMessage(failures);
         CheckFit(failures);
         CheckStarTipAtTop(failures);
@@ -386,6 +387,16 @@ internal static class SupportsPageSelfTest
             "the dropdown of the sets must not be editable with no set shown");
         Expect(failures, !SupportsPage.SetNameEditable(setShown: true, lightProject: true),
             "the dropdown of the sets must not be editable on a light project");
+    }
+
+    // The dropdown of the fixed nail sets stays enabled with no set, so the rail keeps the same controls: it is disabled only while an
+    // operation is pending.
+    private static void CheckFixedSetBoxEnabled(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FixedSetBoxEnabled(working: false),
+            "the dropdown of the fixed nail sets must stay enabled with no fixed nail set");
+        Expect(failures, !SupportsPage.FixedSetBoxEnabled(working: true),
+            "the dropdown of the fixed nail sets must be disabled while an operation is pending");
     }
 
     // A name that another fixed nail set of the project uses is refused with the page's reason. Any other refusal keeps its text.
