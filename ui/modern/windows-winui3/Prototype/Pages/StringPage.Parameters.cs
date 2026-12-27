@@ -414,13 +414,11 @@ public sealed partial class StringPage
     private ComputePathParams PageParameters() => new ComputePathParams(
         VectorMode ? JobsEntry.ModeVector : JobsEntry.ModePhoto,
         AlgorithmChosen(),
-        JobsEntry.NoFillPattern,
         DoubleOf(MaxLengthBox.Value), DoubleOf(ErrorThresholdBox.Value),
         double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value),
         IntOf(LinesBox.Value),
         Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
         Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
-        ComputePathParams.Default.Hatching, ComputePathParams.Default.Polygonal,
         new LeastSquaresParams(DoubleOf(LambdaBox.Value), NonNegativeCheck.IsChecked == true),
         new MetaheuristicParams(
             Variants[Math.Clamp(MetaheuristicVariantRadios.SelectedIndex, 0, Variants.Length - 1)],
@@ -505,7 +503,7 @@ public sealed partial class StringPage
         StringParams? stored = JobsEntry.Strings(Session).FirstOrDefault(item => item.Id == _stringId);
         if (stored == null)
             return null;
-        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(stored));
+        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(Session, stored));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.

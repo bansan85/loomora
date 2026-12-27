@@ -37,7 +37,7 @@ internal static class StringsSelfTest
     // The request names the String and carries its compute members, and none of the items the String holds.
     private static void CheckRequest(List<string> failures)
     {
-        JsonObject? request = JsonNode.Parse(JobsEntry.RequestFor(SampleString(3, 5))) as JsonObject;
+        JsonObject? request = JsonNode.Parse(JobsEntry.RequestText(null, SampleString(3, 5))) as JsonObject;
         if (request == null)
         {
             Expect(failures, false, "the request of a String must be a JSON object");
@@ -263,9 +263,8 @@ internal static class StringsSelfTest
         id, "Bird outline", 2, layout, null, 2,
         new StringPlacement(80, new PlacementPoint(0.1, 0), new PlacementCrop(0, 0, 1, 1)),
         new uint[] { 1 },
-        new ComputePathParams(JobsEntry.ModeVector, JobsEntry.Greedy, JobsEntry.NoFillPattern, 60, 1, null, 900,
+        new ComputePathParams(JobsEntry.ModeVector, JobsEntry.Greedy, 60, 1, null, 900,
                               JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential,
-                              new HatchingParams(45, 5), new PolygonalParams(JobsEntry.SquaresShape, 10),
                               new LeastSquaresParams(0.1, false), new MetaheuristicParams(JobsEntry.GeneticVariant, 10000),
                               42, false),
         "Bird");
