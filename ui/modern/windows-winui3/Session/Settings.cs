@@ -201,6 +201,7 @@ internal sealed class Settings
             StageMappingSelfTest.Run(failures);
             NoNailZoneSelfTest.Run(failures);
             StageClipSelfTest.Run(failures);
+            StageViewSelfTest.Run(failures);
             PendingWheelZoomSelfTest.Run(failures);
             FixedStageKeySelfTest.Run(failures);
             LatestRunnerSelfTest.Run(failures);
