@@ -1998,21 +1998,23 @@ NAILS_SCENARIOS = (
     ),
     (
         "images-plus-import",
-        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Source, where Anchored nails shows No anchored "
-        "nails with no choice to make. The title closes the editor at once. Remove in the row menu removes the new image.",
+        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Source, where Anchored nails shows no choice in its "
+        "Fill list (the placeholder Choose a fill), with no choice to make. The title closes the editor at once. Remove in the row menu "
+        "removes the new image.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
             "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
-            "FR-010: the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows No anchored nails "
-            "(images.anchored-fill-combo) with no fill chosen: a new image closes with no anchored rules, so the title "
+            "FR-010: the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows no choice in its "
+            "Fill list (images.anchored-fill-combo, the placeholder Choose a fill) with no fill chosen: a new image closes with no anchored "
+            "rules, so the title "
             "(shell.page-title-button) closes the editor at once",
             "Remove (images.remove-menu-item) of the row removes the new image, and the list has no row %d" % NAILS_IMPORTED_IMAGE,
             "expect_file same-bytes: the import and the removal save nothing to the project file",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + import_image_steps() + [
-            {"expect": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"expect": "images.anchored-fill-combo", "value": ""},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
@@ -2025,7 +2027,9 @@ NAILS_SCENARIOS = (
     (
         "images-anchored-rules",
         "US2 of spec 014, FR-013 to FR-015: an Edge fill chosen on a new image fills its maximum with the default 500, an empty maximum "
-        "keeps the editor open, and a valid maximum is kept with the image on Back. No nail is placed on this sub-tab.",
+        "keeps the editor open, and a valid maximum is kept with the image on Back. No nail is placed on this sub-tab. The Edge and "
+        "Nails controls stay enabled after a value change (the preview run does not turn them off), and the minimum distance defaults "
+        "to 10 mm.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
@@ -2038,6 +2042,10 @@ NAILS_SCENARIOS = (
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + import_image_steps() + [
             {"set": "images.anchored-fill-combo", "value": "Edge"},
+            {"expect": "images.anchored-min-distance-number", "value": 10, "timeout_ms": 10000},
+            {"set": "images.anchored-diameter-number", "value": 1.2},
+            {"expect_enabled": "images.anchored-diameter-number", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-set-combo", "timeout_ms": 10000},
             {"expect": "images.anchored-max-number", "value": 500},
             {"set": "images.anchored-max-number", "value": ""},
             {"invoke": "shell.page-title-button"},
@@ -2143,26 +2151,28 @@ NAILS_SCENARIOS = (
     ),    (
         "images-plus-choice-saved-later",
         "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
-        "without a save, and the import shows no notice. Its choice made is stored at once, and Back then lists the image. "
+        "without a save, and the import shows no notice. The Fill list has no choice by default (its placeholder Choose a fill). "
+        "The choice made, Edge, is stored at once, and Back then lists the image. "
         "The file on disk keeps its bytes, and the choice shows when the image is edited again.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "
             "the id %d" % NAILS_IMPORTED_IMAGE,
             "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
-            "FR-010: the fill shows No anchored nails (images.anchored-fill-combo) by default, and the choice made is stored at once",
+            "FR-010: the Fill list shows no choice by default (images.anchored-fill-combo, its placeholder Choose a fill), and the choice "
+            "made (Edge) is stored at once",
             "expect_file same-bytes: the import and Back change the project in memory only, the file keeps its bytes",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + [{"expect_absent": "shell.notice-bar"}] + import_image_steps() + [
             {"expect_absent": "shell.notice-bar"},
-            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"set": "images.anchored-fill-combo", "value": "Edge"},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.edit-menu-item"},
             {"go": "images.tab-anchored"},
-            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"expect": "images.anchored-fill-combo", "value": "Edge", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
@@ -3202,7 +3212,8 @@ FIRST_RUN_SCENARIOS = (
         "first-run-flow",
         "The first-run flow of a new project, step by step. New project opens the Supports page on its list. The Rectangle tile adds "
         "the first support, and the page title (shell.page-title-button) returns to the list. The + of the Images tab imports the image: "
-        "its editor opens on Source, Anchored nails shows No anchored nails, and the page title closes the editor. The + of the Spools "
+        "its editor opens on Source, Anchored nails shows the placeholder Choose a fill with no choice made, and the page title closes the "
+        "editor. The + of the Spools "
         "tab starts a spool, and the String tab opens on its list, with no String started. Adding an element never opens the next tab: "
         "each tab is opened from its nav item. The flow starts no add action itself, and nothing is saved.",
         [
@@ -3210,7 +3221,7 @@ FIRST_RUN_SCENARIOS = (
             "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker that the + of the Images tab opens (pick)",
             "the Rectangle of 200 mm is added with no zone by its tile (supports.shape-rectangle), the Fixed nails sub-tab (supports.tab-fixed-nails) opens, and the page title (shell.page-title-button) returns to the supports list with no fixed nail set",
-            "the Images tab (shell.nav-images) is shown on its list, empty. After the import the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows No anchored nails with no choice made",
+            "the Images tab (shell.nav-images) is shown on its list, empty. After the import the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows the Fill placeholder Choose a fill with no choice made",
             "the Spools tab (shell.nav-spools) is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty. The spool is saved with its default name Spool (spools.save-spool-button)",
             "the String tab (shell.nav-string) opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and no editor is opened, so string.support-combo is absent",
         ],
@@ -3232,7 +3243,7 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
-            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"expect": "images.anchored-fill-combo", "value": "", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"go": "shell.nav-spools", "timeout_ms": 10000},
@@ -4511,7 +4522,7 @@ PAGE_SCENARIOS = (
     (
         "images-edit",
         "The Images page adds an image with + (the detection gives its type and mode), and the editor opens "
-        "on Anchored nails, where the scenario chooses No anchored nails before it leaves the editor. A click "
+        "on Anchored nails, where the scenario chooses Edge before it leaves the editor. A click "
         "on its row, or Edit\u2026 in the row menu (the \u2026 button), opens the editor, which replaces the list "
         "inside the page (no dialog, no window). The \u2026 button only opens the menu, and Remove in that menu "
         "deletes the image. A new project imports images/exif-orientation-6.jpg: the row shows the detected "
@@ -4564,7 +4575,7 @@ PAGE_SCENARIOS = (
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
             {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
-            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"set": "images.anchored-fill-combo", "value": "Edge"},
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
             {"go": "shell.nav-images"},
