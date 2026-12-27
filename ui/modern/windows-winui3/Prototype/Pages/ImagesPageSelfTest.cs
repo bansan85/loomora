@@ -6,7 +6,8 @@
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
-// the state of the set dropdown, the Edge options order and the reason that turns the editor fields off.
+// the state of the set dropdown, the label of the set, the minimum of the motif step and of the grid spacing, the Edge options order
+// and the reason that turns the editor fields off.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -56,6 +57,7 @@ internal static class ImagesPageSelfTest
         CheckWidthUnderStage(failures);
         CheckSetBoxEnabled(failures);
         CheckSetLabel(failures);
+        CheckStepMinimums(failures);
         CheckEdgeOptionsFirst(failures);
         CheckEditOffReason(failures);
     }
@@ -618,6 +620,53 @@ internal static class ImagesPageSelfTest
                "the label Anchored nail set must be a text block of its own above the dropdown");
         Expect(failures, page.FindName("AnchoredSetBox") is Microsoft.UI.Xaml.Controls.ComboBox { Header: null, IsEnabled: false },
                "the anchored set dropdown must have no header and be off by default, while the image has no set");
+    }
+
+    // The motif step and the grid spacing are at least the minimum distance, and at most 100 mm (the core range). The defaults are
+    // 10 mm, the default minimum distance, so the default rules hold. A minimum distance change moves the minimum of both boxes, and
+    // raises the value of the box of the chosen fill when it is below.
+    private static void CheckStepMinimums(List<string> failures)
+    {
+        Expect(failures, ImagesPage.StepMinimumOf(10) == 10 && ImagesPage.StepMinimumOf(25) == 25,
+               "the smallest motif step and grid spacing must be the minimum distance");
+        Expect(failures, ImagesPage.StepMinimumOf(0.5) == 1 && ImagesPage.StepMinimumOf(double.NaN) == 1,
+               "a minimum distance below 1 mm, or not a number, must leave the smallest step at 1 mm");
+        Expect(failures, ImagesPage.StepMinimumOf(150) == 100,
+               "a minimum distance above 100 mm must leave the smallest step at the largest, 100 mm");
+        Expect(failures, ImagesPage.DefaultMotifStepMm == 10 && ImagesPage.DefaultGridSpacingMm == 10,
+               "the default motif step and grid spacing must be 10 mm, as the default minimum distance is");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", ImagesPage.DefaultMotifStepMm, ImagesPage.DefaultMinDistanceMm) is null,
+               "the default motif step must be accepted with the default minimum distance");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 10, 10) is null && ImagesPage.StepProblem("Motif step (mm)", 100, 10) is null,
+               "a motif step equal to the minimum distance, or 100 mm, must be accepted");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 5, 10) is { } shortReason
+                         && shortReason.Contains("at least the minimum distance", StringComparison.Ordinal)
+                         && shortReason.Contains("10 mm", StringComparison.Ordinal),
+               "a motif step below the minimum distance must be refused, with the minimum distance named");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 101, 10) is not null && ImagesPage.StepProblem("Motif step (mm)", 0.5, 0.5) is not null,
+               "a motif step outside 1 to 100 mm must be refused");
+        Expect(failures, ImagesPage.StepProblem("Grid spacing (mm)", 5, 10) is not null,
+               "a grid spacing below the minimum distance must be refused");
+
+        var page = new ImagesPage();
+        if (page.FindName("MotifStepBox") is not Microsoft.UI.Xaml.Controls.NumberBox motif
+            || page.FindName("GridSpacingBox") is not Microsoft.UI.Xaml.Controls.NumberBox grid
+            || page.FindName("MinDistanceBox") is not Microsoft.UI.Xaml.Controls.NumberBox minDistance)
+        {
+            failures.Add("images page, the motif step, the grid spacing and the minimum distance must exist on the page");
+            return;
+        }
+        Expect(failures, motif.Minimum == 1 && motif.Maximum == 100 && grid.Minimum == 1 && grid.Maximum == 100,
+               "the motif step and the grid spacing must range from 1 to 100 mm");
+        minDistance.Value = 25;
+        page.ShowStepMinimums(JobsEntry.PlacementMotif);
+        Expect(failures, motif.Minimum == 25 && motif.Value == 25,
+               "the motif step must follow the minimum distance, and be raised to it when it is below");
+        Expect(failures, grid.Minimum == 25 && grid.Value == 10,
+               "the grid spacing must follow the minimum distance, but keep its value while the fill is Motif");
+        page.ShowStepMinimums(JobsEntry.PlacementMesh);
+        Expect(failures, grid.Value == 25,
+               "the grid spacing must be raised to the minimum distance when the fill is Grid following the contours");
     }
 
     // The Edge options go above the Nails group for the Edge fill only.
