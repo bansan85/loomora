@@ -310,6 +310,7 @@
                                           AutomationProperties.HelpText="Choose an anchored nail set of the image. Type a name in the box to rename it, or to name a new set; Enter or leaving the box stores it. Unique in the image."
                                           AutomationProperties.AutomationId="images.anchored-set-combo" />
                                 <Button x:Name="AnchoredAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
+                                        Style="{StaticResource AccentButtonStyle}"
                                         Click="AnchoredAddSet_Click" ToolTipService.ToolTip="New anchored nail set"
                                         AutomationProperties.Name="New anchored nail set"
                                         AutomationProperties.AutomationId="images.anchored-add-set-button" />
