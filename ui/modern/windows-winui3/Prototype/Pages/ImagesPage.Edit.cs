@@ -376,14 +376,25 @@ public sealed partial class ImagesPage
     }
 
     // The type decides which anchored fills are allowed: the fill list follows the type in the box, not the saved one. The type
-    // is stored when it is selected.
+    // is stored when it is selected. A refused change leaves the type the image holds.
     private async void EditType_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_quiet || _edited == null)
             return;
         ShowAnchoredChoices(TypeToken(TagOf(EditTypeBox)), CurrentFill());
         ApplyEditorState();
-        await CommitAsync(StoreTypeAsync);
+        if (!await CommitAsync(StoreTypeAsync))
+            ShowStoredType();
+    }
+
+    // Shows the type the image holds after a refused change: the type box and the Fill list follow it again.
+    private void ShowStoredType()
+    {
+        if (_edited is not { } edited)
+            return;
+        Quietly(() => EditTypeBox.SelectedIndex = edited.Current.Type == TypeSolidShapes ? 0 : 1);
+        ShowAnchoredChoices(TypeToken(edited.Current.Type), CurrentFill());
+        ApplyEditorState();
     }
 
     // ---- replacing the image ----
@@ -490,6 +501,8 @@ public sealed partial class ImagesPage
     private async Task<bool> StoreReplacementAsync(EditedImage edited, ChosenImage chosen)
     {
         string operation = "Edit of \"" + edited.Facts.Name + "\"";
+        if (RefuseTypeChange(edited, chosen.Type, operation))
+            return false;
         var choice = new EditChoice(edited.Facts.Name, chosen.Type, chosen);
         if (!await SaveImageAsync(edited, choice, operation))
             return false;
@@ -549,12 +562,26 @@ public sealed partial class ImagesPage
             || Refused(stored, null, operation, "The image is changed, but its compute parameters are not.", "Try again.");
     }
 
+    // Refuses a change of the image to the type `type` when the image would be Solid shape with no anchored set (ImageSetRules). The
+    // reason is shown and nothing is stored. True when the change is refused.
+    private bool RefuseTypeChange(EditedImage edited, int type, string operation)
+    {
+        if (type == edited.Current.Type)
+            return false;
+        if (ImageSetRules.TypeChangeProblem(TypeToken(type), _sets.Count) is not { } problem)
+            return false;
+        Notice.Error(operation, problem, NothingChanged, ImageSetRules.TypeChangeNextStep);
+        return true;
+    }
+
     // Stores the type of the image through the core, which sets a fill the new type forbids to Edge. The reset is shown on
     // Anchored nails. True when the type is stored, or unchanged.
     private async Task<bool> SaveTypeAsync(EditedImage edited, EditChoice choice, string operation)
     {
         if (choice.Type == edited.Current.Type)
             return true;
+        if (RefuseTypeChange(edited, choice.Type, operation))
+            return false;
         uint id = edited.Facts.Id;
         string type = TypeToken(choice.Type);
         (SessionResult result, string? problem, IReadOnlyList<AnchoredReset> resets) =
