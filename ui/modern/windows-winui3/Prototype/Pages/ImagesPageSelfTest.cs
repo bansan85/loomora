@@ -51,6 +51,7 @@ internal static class ImagesPageSelfTest
         CheckStageImageOnList(failures);
         CheckAnchoredWidthHint(failures);
         CheckAnchoredNailsDefaults(failures);
+        CheckFillKeepsRules(failures);
         CheckAddSetButtonAccent(failures);
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
@@ -616,6 +617,21 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.DefaultMinDistanceMm == 10 && ImagesPage.DefaultRules("edge").MinDistanceMm == 10
                          && page.FindName("MinDistanceBox") is Microsoft.UI.Xaml.Controls.NumberBox { Value: 10 },
                "the default minimum distance of an anchored set is 10 mm");
+    }
+
+    // A fill picked on a set with no rules takes the defaults of the fill. A set that has rules keeps its maximum number of nails,
+    // its minimum distance, its diameter and its seed when the fill changes: only the placement changes.
+    private static void CheckFillKeepsRules(List<string> failures)
+    {
+        AnchoredRules first = ImagesPage.RulesForFill(null, "edge");
+        Expect(failures, first.Fill.Count == 500 && first.MinDistanceMm == 10 && first.NailDiameterMm == 1 && first.Fill.Seed != null
+                         && first.Fill.Placement == "edge",
+               "the first fill of a set must take the defaults: 500 nails, 10 mm, 1 mm and a seed");
+        var typed = new AnchoredRules(ComputeNailsParams.Default with { Placement = "edge", Count = 40, Seed = "0123456789abcdef" }, 12, 2);
+        AnchoredRules later = ImagesPage.RulesForFill(typed, "density");
+        Expect(failures, later.Fill.Placement == "density" && later.Fill.Count == 40 && later.MinDistanceMm == 12 && later.NailDiameterMm == 2
+                         && later.Fill.Seed == "0123456789abcdef",
+               "a fill change must keep the maximum number of nails, the minimum distance, the diameter and the seed");
     }
 
     // The + of the anchored nail sets takes the accent style, as the + of Import image does.

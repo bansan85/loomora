@@ -409,6 +409,12 @@ public sealed partial class ImagesPage
         DefaultMinDistanceMm,
         DefaultDiameterMm);
 
+    // The rules of a fill picked on the page. A set with no rules takes the defaults of the fill (DefaultRules). A set that has rules
+    // keeps its maximum number of nails, its minimum distance, its diameter, its seed and the values of its options: only the placement
+    // changes.
+    internal static AnchoredRules RulesForFill(AnchoredRules? current, string fill) =>
+        current is { } rules ? rules with { Fill = rules.Fill with { Placement = fill } } : DefaultRules(fill);
+
     // The pattern of a motif object (JobsEntry.MotifObject), hatching when it holds none.
     internal static string MotifPatternOf(JsonObject? motif) =>
         motif?["pattern"] is JsonValue pattern && pattern.TryGetValue(out string? name) && name != null ? name : MotifHatching;
@@ -597,7 +603,10 @@ public sealed partial class ImagesPage
         AnchoredRules rules = ReadRules(_rules ?? throw new InvalidOperationException("A fill chosen on the page has its rules."));
         (SessionResult result, string? problem) = await JobsEntry.SetAnchoredRulesAsync(Session, set, rules);
         if (result.Succeeded)
+        {
+            _rules = rules;
             return true;
+        }
         return Refused(result, problem, operation, result.Unchanged, "Correct the anchored nails, then try again.");
     }
 
@@ -843,12 +852,12 @@ public sealed partial class ImagesPage
             ShowAnchoredSetLayout();
     }
 
-    // A fill is picked: its rules take the defaults of the fill, and a new seed.
+    // A fill is picked: a set with no rules takes the defaults of the fill, and a set with rules keeps them (RulesForFill).
     private async void AnchoredFill_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_quiet || _edited == null || CurrentFill() is not { } fill)
             return;
-        _rules = DefaultRules(fill);
+        _rules = RulesForFill(_rules, fill);
         ShowAnchoredValues();
         ShowAnchoredFields();
         ApplyEditorState();
