@@ -299,7 +299,7 @@ Params parse_params(const char *json, std::size_t len) {
     // nailing area they must lie in. The count cannot exceed the maximum.
     p.max_nails = 0;
     if (const Value *max_nails = optional(doc, "max_nails")) {
-        p.max_nails = static_cast<std::uint32_t>(integer_in(*max_nails, "max_nails", 1, 100000));
+        p.max_nails = static_cast<std::uint32_t>(integer_in(*max_nails, "max_nails", 5, 100000));
         if (p.count > p.max_nails)
             refuse("params.value", "count",
                    "must be at most " + loomora::internal::decimal(p.max_nails) +

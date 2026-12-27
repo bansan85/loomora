@@ -68,7 +68,7 @@ struct Params {
     std::uint64_t seed;                          // the 16 hexadecimal digits of compute_nails.seed
     double min_distance_mm;                      // greater than 0, at most 1000
     double nail_diameter_mm;                     // greater than 0, at most 100
-    std::uint32_t max_nails;                     // the layout's maximum (1 to 100000), 0 when it has none
+    std::uint32_t max_nails; // the layout's maximum (5 to 100000), 0 when it has none
     std::vector<std::pair<double, double>>
         nailing_area; // the layout's nailing area (closed polygon, x y), empty when it has none
     // The offset of the layout on its support, in mm, y up (layout_offset of params_json). The run

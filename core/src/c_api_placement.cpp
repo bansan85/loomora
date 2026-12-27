@@ -348,11 +348,12 @@ bool read_motif_request(const char *params_json, lp::MotifRequest &request) {
     request.nail_diameter_mm = positive_number(nail_diameter->value, "nail_diameter_mm", 100.0,
                                                "must be greater than 0 and at most 100");
 
-    // The same rule as the maximum of a layout in jobs.cpp and params.cpp: an integer from 1 to 100000.
+    // The layout maximum rule of jobs.cpp and params.cpp: an integer from 5 to 100000.
     const Value::ConstMemberIterator max_nails = doc.FindMember("max_nails");
     if (max_nails != doc.MemberEnd()) {
-        if (!max_nails->value.IsInt64() || max_nails->value.GetInt64() < 1 || max_nails->value.GetInt64() > 100000)
-            refuse("max_nails", "must be an integer from 1 to 100000");
+        if (!max_nails->value.IsInt64() || max_nails->value.GetInt64() < 5 ||
+            max_nails->value.GetInt64() > 100000)
+            refuse("max_nails", "must be an integer from 5 to 100000");
         request.max_nails = static_cast<std::uint32_t>(max_nails->value.GetInt64());
     }
 

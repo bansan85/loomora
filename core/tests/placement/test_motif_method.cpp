@@ -299,7 +299,7 @@ TEST_CASE("test_motif_method_refusals_are_answers", "[placement][motif]") {
         // support.
         Answer answer;
         const std::vector<uint8_t> gray = square_image(false);
-        run_ok(editor, request(kHatching45, base + ",\"max_nails\":4"), answer, &gray, kWideHalfMm);
+        run_ok(editor, request(kHatching45, base + ",\"max_nails\":5"), answer, &gray, kWideHalfMm);
         CHECK(answer.nails == 0);
         CHECK(text_of(answer.doc, "code") == "nail_cap_exceeded");
     }
@@ -410,6 +410,7 @@ TEST_CASE("test_motif_validate_names_the_member_of_the_request", "[placement][mo
         {"{\"method\":\"motif\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}", "motif"},
         {request(kHatching45, two + ",\"string_diameter_mm\":0"), "string_diameter_mm"},
         {request(kHatching45, two + ",\"max_nails\":0"), "max_nails"},
+        {request(kHatching45, two + ",\"max_nails\":4"), "max_nails"},
         {request(kHatching45, two + ",\"image_type\":\"drawing\""), "image_type"},
     };
     for (std::size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
@@ -476,7 +477,7 @@ TEST_CASE("test_motif_validate_does_not_place", "[placement][motif]") {
     Editor editor;
     const std::string base = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
     const std::string v4 = request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":100}}", base);
-    const std::string v3 = request(kHatching45, base + ",\"max_nails\":4");
+    const std::string v3 = request(kHatching45, base + ",\"max_nails\":5");
     CHECK(run_reason(editor, v4).size() > 0);
     CHECK(run_reason(editor, v3).size() > 0);
     CHECK(validate_of(editor, v4).code == 0);

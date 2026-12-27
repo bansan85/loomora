@@ -246,7 +246,7 @@ struct MotifRequest {
     double string_diameter_mm; // the spool string diameter, greater than 0, at most 100 (V1)
     double nail_diameter_mm;   // the nail diameter, greater than 0, at most 100
     std::uint32_t
-        max_nails;   // the maximum number of nails (V3), from 1 to 100000, 0 when there is none
+        max_nails;   // the maximum number of nails (V3), from 5 to 100000, 0 when there is none
     bool photograph; // the image is a photograph: refused with not_solid_shapes
     // true (the default): run_motif drops a nail or a corner closer than min_distance_mm to the
     // outline. False: nothing is dropped for the outline, and the minimum distance holds between
