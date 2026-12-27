@@ -1,6 +1,7 @@
-// The checks of the String page that need no UI: the sub-tabs, the default name of a new String, the reason Start is
+// The checks of the String page: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
-// anchored count text, the orientation of the String stage, the stored pan of the image and the typed limits of a new String.
+// anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String
+// and the order of the rail. The order check builds a page without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -42,6 +43,32 @@ internal static class StringPageSelfTest
         CheckFillControlRemoved(failures);
         CheckStartNailNeedsFixedSet(failures);
         CheckTypedLimitsKept(failures);
+        CheckAnchoredBlockAfterImage(failures);
+    }
+
+    // The anchored nails follow the image on the rail, because the image is picked first: the rail holds the image and its reset
+    // button, then the anchored nails block, then the spools.
+    private static void CheckAnchoredBlockAfterImage(List<string> failures)
+    {
+        var page = new StringPage();
+        if (page.FindName("Rail") is not Microsoft.UI.Xaml.Controls.StackPanel rail
+            || page.FindName("ImageBox") is not Microsoft.UI.Xaml.Controls.ComboBox image
+            || page.FindName("ResetPlacementButton") is not Microsoft.UI.Xaml.Controls.Button reset
+            || page.FindName("AnchoredSetTitle") is not Microsoft.UI.Xaml.Controls.TextBlock title
+            || page.FindName("AnchoredSetBox") is not Microsoft.UI.Xaml.Controls.ComboBox set
+            || page.FindName("NailProblemText") is not Microsoft.UI.Xaml.Controls.TextBlock problem
+            || page.FindName("SpoolPicker") is not Microsoft.UI.Xaml.Controls.ListView spools)
+        {
+            failures.Add("string page, the rail, the image, the reset button, the anchored nails block and the spools must exist on the page");
+            return;
+        }
+        List<Microsoft.UI.Xaml.UIElement> children = rail.Children.ToList();
+        var order = new Microsoft.UI.Xaml.UIElement[] { image, reset, title, set, problem, spools };
+        int[] indexes = order.Select(child => children.IndexOf(child)).ToArray();
+        bool found = indexes.All(index => index >= 0);
+        bool inOrder = indexes.Zip(indexes.Skip(1), (before, after) => before < after).All(ok => ok);
+        Expect(failures, found && inOrder,
+               "the rail must hold the image, its reset button, the anchored nails title, set and problem text, then the spools, in this order");
     }
 
     // A new String keeps the maximum length and the line count the person typed when its support, image or spool changes. A field the

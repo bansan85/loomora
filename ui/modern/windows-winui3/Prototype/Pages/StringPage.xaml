@@ -137,15 +137,6 @@
                                               SelectionChanged="FixedSetBox_SelectionChanged"
                                               AutomationProperties.Name="Fixed nail set"
                                               AutomationProperties.AutomationId="string.fixed-set-combo" />
-                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails"
-                                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <ComboBox x:Name="AnchoredSetBox" HorizontalAlignment="Stretch"
-                                              SelectionChanged="AnchoredSetBox_SelectionChanged"
-                                              AutomationProperties.Name="Anchored nail set"
-                                              AutomationProperties.AutomationId="string.anchored-set-combo" />
-                                    <TextBlock x:Name="NailProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                               Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
-                                               AutomationProperties.AutomationId="string.nail-problem-text" />
                                     <TextBlock Text="Image" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                     <ComboBox x:Name="ImageBox" PlaceholderText="No image" HorizontalAlignment="Stretch"
                                               SelectionChanged="ImageBox_SelectionChanged"
@@ -169,6 +160,15 @@
                                             Click="ResetPlacement_Click"
                                             AutomationProperties.Name="Reset position and size"
                                             AutomationProperties.AutomationId="string.reset-placement-button" />
+                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails"
+                                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <ComboBox x:Name="AnchoredSetBox" HorizontalAlignment="Stretch"
+                                              SelectionChanged="AnchoredSetBox_SelectionChanged"
+                                              AutomationProperties.Name="Anchored nail set"
+                                              AutomationProperties.AutomationId="string.anchored-set-combo" />
+                                    <TextBlock x:Name="NailProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+                                               AutomationProperties.AutomationId="string.nail-problem-text" />
                                     <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                     <ListView x:Name="SpoolPicker" SelectionMode="Multiple" MaxHeight="200"
                                               ItemTemplate="{StaticResource SpoolPickTemplate}"
