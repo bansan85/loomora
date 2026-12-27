@@ -86,10 +86,6 @@ internal sealed record AnchoredRules(ComputeNailsParams Fill, double MinDistance
 // The fill of an anchored set that a type change reset: the set and the placement it had before the reset (ADR 0046 point 6).
 internal sealed record AnchoredReset(uint Set, string FromPlacement);
 
-// The nail source of a frame (spec 014, contracts/c-api.md section 3): Fixed when it has fixed nails, and BlockedBy the Strings that
-// use one of its anchored sets on it.
-internal sealed record FrameSource(bool Fixed, IReadOnlyList<(uint Id, string Name)> BlockedBy);
-
 // The nail source of an anchored set: BlockedBy the Strings that use it.
 internal sealed record AnchoredSetSource(uint Id, IReadOnlyList<(uint Id, string Name)> BlockedBy);
 
@@ -98,8 +94,8 @@ internal sealed record AnchoredSetSource(uint Id, IReadOnlyList<(uint Id, string
 internal sealed record ImageSource(
     bool Anchored, IReadOnlyList<(uint Id, string Name)> BlockedBy, IReadOnlyList<AnchoredSetSource> Sets);
 
-// The nail sources of the frames and the images of the project, by identifier.
-internal sealed record NailSources(IReadOnlyDictionary<uint, FrameSource> Frames, IReadOnlyDictionary<uint, ImageSource> Images);
+// The nail sources of the images of the project, by identifier.
+internal sealed record NailSources(IReadOnlyDictionary<uint, ImageSource> Images);
 
 // A String of the project (compute.json strings.<id>, spec 014). Id is 0 for a String not saved yet: the project gives it the next
 // identifier. Frame, Layout, Anchored and Image name items of the project. Layout is null when the String has no fixed nails, and
@@ -1004,24 +1000,14 @@ internal static class JobsEntry
     }
 
     private static NailSources EmptySources() =>
-        new NailSources(new Dictionary<uint, FrameSource>(), new Dictionary<uint, ImageSource>());
+        new NailSources(new Dictionary<uint, ImageSource>());
 
     // The nail sources of the JSON of loomora_jobs_nail_sources (contracts/c-api.md section 3).
     private static NailSources ParseNailSources(string text)
     {
-        var frames = new Dictionary<uint, FrameSource>();
         var images = new Dictionary<uint, ImageSource>();
         if (JsonNode.Parse(text) is not JsonObject root)
-            return new NailSources(frames, images);
-        if (root["frames"] is JsonObject frameObjects)
-        {
-            foreach (KeyValuePair<string, JsonNode?> item in frameObjects)
-            {
-                if (uint.TryParse(item.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
-                    item.Value is JsonObject source)
-                    frames[id] = new FrameSource(Flag(source, "fixed") ?? false, BlockedBy(source));
-            }
-        }
+            return new NailSources(images);
         if (root["images"] is JsonObject imageObjects)
         {
             foreach (KeyValuePair<string, JsonNode?> item in imageObjects)
@@ -1032,7 +1018,7 @@ internal static class JobsEntry
                                                  AnchoredSetSources(source["sets"]));
             }
         }
-        return new NailSources(frames, images);
+        return new NailSources(images);
     }
 
     // The anchored sets of an image entry: each {"id", "blocked_by"}, in the order of the array. An entry that cannot be read is left out.

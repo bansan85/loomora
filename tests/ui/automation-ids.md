@@ -294,7 +294,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
 | Panel | `supports.fixed-area-shape-panel` | Pane | The shape panel of the nailing area, with the fields `supports.fixed-area-<field>` (the ids above) |
 | NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Interior fill |
-| TextBlock | `supports.fixed-reason-text` | Text | The reason the nails are not computed (a String blocks the support, or a value is missing or refused), hidden when there is none |
+| TextBlock | `supports.fixed-reason-text` | Text | The reason the nails are not computed (a value is missing or refused), hidden when there is none |
 | ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
 | ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-interior` | ComboBoxItem | Outline, Interior (the interior fill) |
 | ComboBoxItem | `supports.fixed-placement-delaunay`, `supports.fixed-placement-grid` | ComboBoxItem | Delaunay, Grid (the interior placement) |

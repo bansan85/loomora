@@ -2,8 +2,7 @@
 // nail sets of the support, in a dropdown with + and -. A set that a String uses is read only, with a note that names those
 // Strings. A set takes a name, a nailing area shape, an offset, a fill (Outline or Interior) and its options. The nails are computed
 // in real time: each change of a value starts a run of the fill (LatestRunner), and a successful run stores the set with its
-// nails. The name is stored on commit. The sets and their storage come from FixedNailsSession, the Strings that block a support
-// come from JobsEntry.NailSourcesOf. This file holds the page side only.
+// nails. The name is stored on commit. The sets and their storage come from FixedNailsSession. This file holds the page side only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -91,9 +90,8 @@ public sealed partial class SupportsPage
     private FixedNailsSession? _fixedNails;
     private FixedNailsSession Fixed => _fixedNails ??= new FixedNailsSession(Session, XamlRoot);
 
-    // The fixed nail sets of the support being edited, as last read, and the Strings that block it (null when none does).
+    // The fixed nail sets of the support being edited, as last read.
     private IReadOnlyList<FixedSetSummary> _sets = Array.Empty<FixedSetSummary>();
-    private string? _blockReason;
     // The entries the dropdown of the sets lists, as last built (ReadFixedSets).
     private List<(object Key, string Name)> _listedSets = new();
 
@@ -258,20 +256,14 @@ public sealed partial class SupportsPage
         _ = ShowFixedStageAsync();
     }
 
-    // Reads the sets of the support and the Strings that block it, and fills the dropdown: the sets, then New fixed nail set while
-    // a new set is made. A set that is gone leaves the selection on the first set, or on no set when none is left.
+    // Reads the sets of the support, and fills the dropdown: the sets, then New fixed nail set while a new set is made. A set that is
+    // gone leaves the selection on the first set, or on no set when none is left.
     private void ReadFixedSets()
     {
         if (_editing is not SupportItem support || !Session.HasProject)
-        {
             _sets = Array.Empty<FixedSetSummary>();
-            _blockReason = null;
-        }
         else
-        {
             _sets = Fixed.FixedSetsOf((int)support.Id);
-            _blockReason = FixedBlockReason(JobsEntry.NailSourcesOf(Session), support.Id);
-        }
         if (_setId != null && !_sets.Any(set => set.Id == _setId))
         {
             _setId = _sets.FirstOrDefault()?.Id;
@@ -385,7 +377,7 @@ public sealed partial class SupportsPage
         bool stored = set != null;
         bool light = Session.IsReadOnly;
         bool usedSet = !FixedSetIsEditable(set, lightProject: false);
-        bool editable = FixedSetIsEditable(set, light) && !_working;
+        bool editable = FixedFieldsEditable(set, light, _working);
         string? problem = !_setOpen || usedSet ? null : FixedProblem();
         string offReason = FieldsOffReason(usedSet) ?? string.Empty;
         SetFieldEnabled(FixedAreaBox, editable, offReason);
@@ -442,15 +434,13 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(field, enabled ? onHelp : offReason);
     }
 
-    // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a nailing area out
-    // of range, a number that is not filled in, a maximum number of nails that is not a whole number, or a grid spacing that breaks its
-    // rule. A blank name is not a reason: it falls back to the description (NameOfDraft).
+    // The reason a run of the set cannot start, or null when it can: a light project, a nailing area out of range, a number that is not
+    // filled in, a maximum number of nails that is not a whole number, or a grid spacing that breaks its rule. A blank name is not a
+    // reason: it falls back to the description (NameOfDraft).
     private string? FixedProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
             return readOnly;
-        if (_blockReason != null)
-            return _blockReason;
         if (FixedAreaShape.Problem is string shapeProblem)
             return shapeProblem;
         if (!NumbersFilled())
@@ -900,17 +890,6 @@ public sealed partial class SupportsPage
 
     // ---- the rules and the names ----
 
-    // The reason the nails of a support are not computed: the Strings that use it with an image that has anchored nails (spec FR-007).
-    // Null when no String blocks it.
-    internal static string? FixedBlockReason(NailSources sources, uint supportId)
-    {
-        if (!sources.Frames.TryGetValue(supportId, out FrameSource? source) || source.BlockedBy.Count == 0)
-            return null;
-        string names = JoinQuoted(source.BlockedBy.Select(blocked => blocked.Name).ToList());
-        string usage = source.BlockedBy.Count == 1 ? "the String " + names + " uses" : "the Strings " + names + " use";
-        return "The nails are not computed: " + usage + " this support with an image that has anchored nails.";
-    }
-
     // The reason the grid spacing of the Interior fill breaks its rule, or null when it does not. On Grid the spacing is a whole multiple
     // of the minimum distance, so the grid is regular. On Delaunay it is at least the minimum distance. Both are compared in whole
     // micrometres, rounded from the millimetres. A non-positive value is left to the number checks.
@@ -931,7 +910,7 @@ public sealed partial class SupportsPage
     }
 
     // Whether a run of the set shown starts: a set is shown, the set is editable (a set that a String uses is not), and no reason
-    // blocks it (FixedProblem).
+    // refuses it (FixedProblem).
     internal static bool RunStarts(bool setShown, bool editable, string? problem) => setShown && editable && problem == null;
 
     // What a finished run does with its result: a newer change made it stale, so it is dropped whatever it holds. Otherwise a refused
@@ -943,6 +922,10 @@ public sealed partial class SupportsPage
     // String uses are editable otherwise.
     internal static bool FixedSetIsEditable(FixedSetSummary? set, bool lightProject) =>
         !lightProject && (set == null || set.UsedBy.Count == 0);
+
+    // Whether the fields of the set shown are editable: a set that a String uses, a light project and a pending operation turn them off.
+    internal static bool FixedFieldsEditable(FixedSetSummary? set, bool lightProject, bool working) =>
+        FixedSetIsEditable(set, lightProject) && !working;
 
     // The note of a stored set that Strings use: it is read only, and it names those Strings. Empty for a set in no use.
     internal static string StoredSetNote(FixedSetSummary set)

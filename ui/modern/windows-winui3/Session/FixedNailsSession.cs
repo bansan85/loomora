@@ -131,8 +131,7 @@ internal sealed class FixedNailsSession
     }
 
     // Creates or changes a fixed nail set and stores its nails. The nails are those of the run: they replace the nails the set holds,
-    // and an empty list clears them. The offset is checked against the support (CompositionFit) before it is set. The core refusal
-    // jobs.fixed_nails_blocked comes back as its message.
+    // and an empty list clears them. The offset is checked against the support (CompositionFit) before it is set.
     public async Task<SaveResult> SaveFixedSetAsync(FixedSetDraft draft, IReadOnlyList<Native.LoomoraNail> nails, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

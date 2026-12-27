@@ -591,7 +591,7 @@
                                         </StackPanel>
                                     </Expander>
 
-                                    <!-- Why the nails are not computed: the Strings that block the support, or a value that is missing or refused. -->
+                                    <!-- Why the nails are not computed: a value that is missing or refused. -->
                                     <TextBlock x:Name="FixedReason" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                                                AutomationProperties.AutomationId="supports.fixed-reason-text" />
 
