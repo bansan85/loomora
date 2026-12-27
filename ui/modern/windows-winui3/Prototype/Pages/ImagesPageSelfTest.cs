@@ -44,6 +44,7 @@ internal static class ImagesPageSelfTest
         CheckGammaSlider(failures);
         CheckGammaRounding(failures);
         CheckWidth(failures);
+        CheckImageJsonWidth(failures);
         CheckAnchoredPreview(failures);
         CheckNailColour(failures);
         CheckImportBlockReason(failures);
@@ -271,6 +272,21 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.HeightLabel(20) == "Height 20 cm" && ImagesPage.HeightLabel(null) == string.Empty,
                "the height must read Height 20 cm, and nothing when there is none");
     }
+
+    // The image JSON writes the width of the image (width_cm) when it has one and omits it when it has none. A rename, a
+    // replacement or a colour change sends the current width, so the core keeps it.
+    private static void CheckImageJsonWidth(List<string> failures)
+    {
+        System.Text.Json.Nodes.JsonObject? withWidth = ParsedObject(ImagesPage.ImageJson("Logo", "bw", 32, 16, 12.5));
+        Expect(failures, withWidth?["width_cm"]?.GetValue<double>() == 12.5, "an image JSON must write a width that the image has");
+        Expect(failures, withWidth?["width_px"]?.GetValue<int>() == 32, "an image JSON must keep the pixel width next to the width");
+        System.Text.Json.Nodes.JsonObject? withoutWidth = ParsedObject(ImagesPage.ImageJson("Logo", "bw", 32, 16, null));
+        Expect(failures, withoutWidth != null && !withoutWidth.ContainsKey("width_cm"),
+               "an image JSON must omit width_cm when the image has no width");
+    }
+
+    private static System.Text.Json.Nodes.JsonObject? ParsedObject(string json) =>
+        System.Text.Json.Nodes.JsonNode.Parse(json)?.AsObject();
 
     // The sub-tabs of the image editor are Source, Customisation and Anchored nails, in this order.
     private static void CheckTabs(List<string> failures)

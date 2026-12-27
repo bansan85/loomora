@@ -443,21 +443,24 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
 
     // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
     // The colour mode of the image follows the type and the mode (see ColorModeOf). The shape comes from the
-    // dimensions.
+    // dimensions. The width_cm member is written only when the image has a width: the core clears it otherwise.
     private static string ImageJson(string name, DecodedImage image, (int Type, int Mode) chosen) =>
-        ImageJson(name, ColorModeOf(chosen), image.Image.Width, image.Image.Height);
+        ImageJson(name, ColorModeOf(chosen), image.Image.Width, image.Image.Height, null);
 
-    private static string ImageJson(string name, string colorMode, int width, int height)
+    internal static string ImageJson(string name, string colorMode, int width, int height, double? widthCm)
     {
         string shape = width > height ? "landscape" : width < height ? "portrait" : "square";
-        return new JsonObject
+        var item = new JsonObject
         {
             ["name"] = name,
             ["color_mode"] = colorMode,
             ["shape"] = shape,
             ["width_px"] = width,
             ["height_px"] = height,
-        }.ToJsonString();
+        };
+        if (widthCm is double cm)
+            item["width_cm"] = cm;
+        return item.ToJsonString();
     }
 
     // Black and white for solid shapes in gray, gray for a photograph in gray, color in colour.

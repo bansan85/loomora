@@ -652,7 +652,7 @@ public sealed partial class ImagesPage
         {
             if (facts.Width <= 0 || facts.Height <= 0)
                 return SessionResult.Fail(Native.ErrInvalidItem, "The size of this image cannot be read.", NothingChanged);
-            string itemJson = ImageJson(facts.Name, colorMode, (int)facts.Width, (int)facts.Height);
+            string itemJson = ImageJson(facts.Name, colorMode, (int)facts.Width, (int)facts.Height, facts.WidthCm);
             return await DependentsDialog.EditAsync(XamlRoot, Session,
                 (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindImage, id, itemJson, confirm),
                 Native.KindImage, id, DependentsChange.Change, description);
@@ -660,7 +660,7 @@ public sealed partial class ImagesPage
 
         byte[] target = await Images.EncodePngAsync(image.Image);
         byte[] thumbnail = await Images.MakeStoredThumbnailPngAsync(image.Image);
-        string json = ImageJson(facts.Name, colorMode, image.Image.Width, image.Image.Height);
+        string json = ImageJson(facts.Name, colorMode, image.Image.Width, image.Image.Height, facts.WidthCm);
         // The thumbnail and the source are kept inside the edit, before the session tells the pages that it changed.
         return await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) =>
