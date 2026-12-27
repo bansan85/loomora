@@ -259,6 +259,14 @@ TEST_CASE("path request: the refusals of a vector request carry their code", "[p
     }
 }
 
+TEST_CASE("test_eulerian_path_member_is_checked_as_a_motif", "[path][vector]") {
+    // The object of eulerian_path holds spacing_mm alone, checked by the rules of the motif.
+    accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":5}"));
+    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":0.5}", "parameter_out_of_range");
+    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":5.0001}", "too_many_decimals");
+    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"colour\":1}", "foreign_member");
+}
+
 TEST_CASE("path request: algorithms other than greedy are refused", "[path]") {
     // data-model.md, request table, field algorithm: Default "greedy", Rule "`least_squares`, `metaheuristic`
     // refused: field `algorithm`".
