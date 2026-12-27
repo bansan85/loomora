@@ -107,7 +107,7 @@ public sealed partial class TransferPage : Page
     // Stores one change of the export settings. A refused change keeps the stored settings and shows the reason.
     private async void ChangeExport(Func<ExportSettings, ExportSettings> change)
     {
-        ExportChange result = await ExportSettings.ChangeAsync(Session, _export, change);
+        ExportChange result = await ExportSettings.ChangeAsync(Session, change);
         if (result.Settings is { } next)
         {
             _export = next;

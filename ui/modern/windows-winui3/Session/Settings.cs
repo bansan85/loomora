@@ -1,13 +1,14 @@
-// The application settings: the theme, the winding convention, the pace beep, the visual pulse, and the workshop mode and
-// pace, kept in settings.json of the data folder (AppData.Root), as data-model.md gives them. They are presentation
-// preferences, never written into a project file. The same file holds the recent projects (Recents.cs): each class
-// changes only its own members when it saves, so a save of one keeps the other. A missing or corrupt file, or a value
-// that is not in its token list, gives the default. Source: tasks.md T092, data-model.md (application settings file),
-// spec FR-028, requirements §12.1.
+// The application settings: the theme, the winding convention, the pace beep, the visual pulse, the workshop mode and
+// pace, and the export choices of the light projects, kept in settings.json of the data folder (AppData.Root), as
+// data-model.md gives them. They are presentation preferences, never written into a project file. The same file holds
+// the recent projects (Recents.cs): each class changes only its own members when it saves, so a save of one keeps the
+// other. A missing or corrupt file, or a value that is not in its token list, gives the default. Source: tasks.md T092,
+// data-model.md (application settings file), spec FR-028, requirements §12.1.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Loomora.WinUI.Prototype;
 using Loomora.WinUI.Prototype.Pages;
@@ -43,6 +44,10 @@ internal sealed class SettingsFile
     // The index of the last tip the Tips dialog showed (Session/Tips.cs).
     [JsonPropertyName("tip")]
     public int? Tip { get; set; }
+
+    // The export object of each light project, by its key (Settings.ExportChoiceKey).
+    [JsonPropertyName("export_choices")]
+    public Dictionary<string, JsonObject>? ExportChoices { get; set; }
 }
 
 // The settings of the application: Load reads them at start, a setter changes one value in memory and raises Changed
@@ -79,9 +84,10 @@ internal sealed class Settings
     private int lastTip;
     private string workshopMode;
     private int workshopPace;
+    private readonly Dictionary<string, JsonObject> exportChoices;
 
     private Settings(string theme, string winding, bool paceBeep, bool visualPulse, int lastTip, string workshopMode,
-                     int workshopPace)
+                     int workshopPace, Dictionary<string, JsonObject> exportChoices)
     {
         this.theme = theme;
         this.winding = winding;
@@ -90,6 +96,7 @@ internal sealed class Settings
         this.lastTip = lastTip;
         this.workshopMode = workshopMode;
         this.workshopPace = workshopPace;
+        this.exportChoices = exportChoices;
     }
 
     // Raised after a setter changed a value (not when it is set to the value it already has).
@@ -128,7 +135,32 @@ internal sealed class Settings
             file.VisualPulse ?? false,
             file.Tip is >= 0 ? file.Tip.Value : -1,
             OrDefault(file.WorkshopMode, WorkshopModes, DefaultWorkshopMode),
-            PaceOrDefault(file.WorkshopPace));
+            PaceOrDefault(file.WorkshopPace),
+            file.ExportChoices ?? new Dictionary<string, JsonObject>());
+    }
+
+    // The key of the export choices of a light project: its full file path, compared without case on Windows.
+    internal static string ExportChoiceKey(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
+    }
+
+    // The export object text stored for a light project file, or null when none is stored.
+    public string? ExportChoice(string path) =>
+        exportChoices.TryGetValue(ExportChoiceKey(path), out JsonObject? choice) ? choice.ToJsonString() : null;
+
+    // Stores the export object text of a light project file. Raises Changed when the stored object differs. Throws
+    // ArgumentException when the text is not a JSON object.
+    public void SetExportChoice(string path, string json)
+    {
+        JsonObject value = JsonNode.Parse(json) as JsonObject
+                           ?? throw new ArgumentException("The export choice is not a JSON object.", nameof(json));
+        string key = ExportChoiceKey(path);
+        if (exportChoices.TryGetValue(key, out JsonObject? stored) && stored.ToJsonString() == value.ToJsonString())
+            return;
+        exportChoices[key] = value;
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     // Sets the theme. Throws ArgumentException for a value that is not a theme token.
@@ -210,6 +242,7 @@ internal sealed class Settings
         file.Tip = lastTip >= 0 ? lastTip : null;
         file.WorkshopMode = workshopMode;
         file.WorkshopPace = workshopPace;
+        file.ExportChoices = exportChoices;
         file.Recent ??= new List<RecentFileEntry>();
         AppData.WriteJsonAtomic(FileName, file);
     }

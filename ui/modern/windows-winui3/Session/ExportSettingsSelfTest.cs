@@ -1,6 +1,7 @@
 // The export settings as the project holds them: an absent object gives the defaults, a change keeps the other members, a value
 // out of range is refused with its member named, the checked results are unique and unsigned, and a written value is read back
-// unchanged. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+// unchanged, and the choices of a light project are read back from the application settings. Called by Settings.SelfTest.
+// Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 
@@ -71,6 +72,42 @@ internal static class ExportSettingsSelfTest
         Expect(failures, readBack.ToJson() == text, "a written export object is not read back unchanged");
         Expect(failures, readBack.Template.Printer == "Office \"A\"" && readBack.NailFile.Format == NailFileFormat.GCode,
                "the printer or the nail file format is not read back");
+
+        CheckLightChoices(failures);
+    }
+
+    // The choices of a light project, kept in settings.json under its file: the key is stable for one file and different for
+    // another, a stored choice is read back, a file with no stored choice gives the defaults, and a value that is not an
+    // export object is refused.
+    private static void CheckLightChoices(List<string> failures)
+    {
+        const string first = @"C:\projects\first.loomora";
+        const string second = @"C:\projects\second.loomora";
+        Expect(failures, Settings.ExportChoiceKey(first) == Settings.ExportChoiceKey(@"C:\projects\.\first.loomora"),
+               "the export choice key of one project file is not stable");
+        Expect(failures, Settings.ExportChoiceKey(first) != Settings.ExportChoiceKey(second),
+               "two project files share one export choice key");
+
+        Settings.WriteRawForTest("{}");
+        Settings settings = Settings.Load();
+        Expect(failures, ExportSettings.ParseOrDefault(settings.ExportChoice(first), Array.Empty<uint>()).ToJson() == ExportSettings.Defaults.ToJson(),
+               "a light project with no stored choice does not get the defaults");
+        try
+        {
+            settings.SetExportChoice(first, "[1]");
+            failures.Add("a stored export choice that is not an object is not refused");
+        }
+        catch (ArgumentException)
+        {
+        }
+
+        settings.SetExportChoice(first, (ExportSettings.Defaults with { SafetyMarginPercent = 30 }).ToJson());
+        settings.Save();
+        Settings reloaded = Settings.Load();
+        Expect(failures, ExportSettings.ParseOrDefault(reloaded.ExportChoice(first), Array.Empty<uint>()).SafetyMarginPercent == 30,
+               "a stored export choice of a light project is not read back");
+        Expect(failures, reloaded.ExportChoice(second) == null,
+               "the export choice of one light project applies to another");
     }
 
     // The defaults with the G-code feed rate of the nail file changed.

@@ -1,13 +1,15 @@
 // The export settings of the project: the choices of the export pages, kept in the export object of manifest.json. An absent
 // member has its default. The object is read through loomora_editor_export_json and written through loomora_editor_set_export,
 // which replaces the whole object, so a write sends every member. The core refuses a value out of range; Validate refuses it
-// first, with the member named, so nothing invalid is written.
+// first, with the member named, so nothing invalid is written. A light project has no editor: its choices are kept in the
+// application settings under its file (Settings.ExportChoice), and its project file is not written.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Loomora.WinUI.Prototype;
 
 namespace Loomora.WinUI.Session;
 
@@ -56,6 +58,10 @@ internal sealed record ExportSettings(double SafetyMarginPercent, double FeedRat
         new ExportTemplate(ExportPaper.A4, ExportOutput.Pdf, string.Empty, 5, 5),
         new ExportNailFile(NailFileFormat.Csv, 1000),
         ExportPaper.A4);
+
+    // The settings of a stored export object text, or the defaults when no text is stored.
+    public static ExportSettings ParseOrDefault(string? json, IReadOnlyList<uint> results) =>
+        json is null ? Defaults : Parse(json, results);
 
     // The settings of an export object text. `results` are the ids of the results of the project: a checked id that is not one
     // of them is dropped, and so is a repeated one. An absent member keeps its default. Throws InvalidOperationException when
@@ -176,27 +182,25 @@ internal sealed record ExportSettings(double SafetyMarginPercent, double FeedRat
         return null;
     }
 
-    // The settings the pages show, read from the open project. The defaults when there is no project or no editor can be
-    // opened (a light project has none).
+    // The settings the pages show, read from the open project. A light project gives its stored choices. The defaults when
+    // there is no project or no editor can be opened.
     public static async Task<ExportSettings> ReadAsync(ProjectSession session)
     {
-        if (!session.HasProject || !(await session.EnsureEditorAsync()).Succeeded)
+        if (!session.HasProject)
+            return Defaults;
+        if (session.IsReadOnly)
+            return Stored(session);
+        if (!(await session.EnsureEditorAsync()).Succeeded)
             return Defaults;
         return Parse(ReadJson(session.EditorHandle), session.Items(Native.KindResult));
     }
 
-    // Applies `change` to the stored settings (never to `shown`, the copy on the page), checks the result and writes it. A
-    // refused change writes nothing and gives the reason. A light project has no editor: its change is checked and kept by
-    // the page for the session, and nothing is written.
-    public static async Task<ExportChange> ChangeAsync(ProjectSession session, ExportSettings shown,
-                                                       Func<ExportSettings, ExportSettings> change)
+    // Applies `change` to the stored settings, checks the result and writes it. A refused change writes nothing and gives
+    // the reason.
+    public static async Task<ExportChange> ChangeAsync(ProjectSession session, Func<ExportSettings, ExportSettings> change)
     {
         if (session.IsReadOnly)
-        {
-            ExportSettings kept = change(shown);
-            string? problem = kept.Validate();
-            return problem == null ? new ExportChange(kept, null) : new ExportChange(null, problem);
-        }
+            return ChangeStored(session, change);
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return new ExportChange(null, ensured.Reason);
@@ -208,6 +212,27 @@ internal sealed record ExportSettings(double SafetyMarginPercent, double FeedRat
         SessionResult written = await session.EditAsync(editor => Native.EditorSetExport(editor, json));
         return written.Succeeded ? new ExportChange(next, null) : new ExportChange(null, written.Reason);
     }
+
+    // Applies `change` to the choices a light project keeps in the application settings, and stores the result when it is
+    // accepted. The settings file is written here, so a failure is shown with the other settings failures.
+    private static ExportChange ChangeStored(ProjectSession session, Func<ExportSettings, ExportSettings> change)
+    {
+        if (session.Path is not { } path)
+            return new ExportChange(null, "The project has no file to keep its export settings for.");
+        ExportSettings next = change(Stored(session));
+        string? refusal = next.Validate();
+        if (refusal != null)
+            return new ExportChange(null, refusal);
+        Settings.Current.SetExportChoice(path, next.ToJson());
+        ShellWindow.SaveSettings();
+        return new ExportChange(next, null);
+    }
+
+    // The choices a light project keeps in the application settings, or the defaults when none is stored.
+    private static ExportSettings Stored(ProjectSession session) =>
+        session.Path is { } path
+            ? ParseOrDefault(Settings.Current.ExportChoice(path), session.Items(Native.KindResult))
+            : Defaults;
 
     private static bool InRange(double value, double min, double max) => value >= min && value <= max;
 
