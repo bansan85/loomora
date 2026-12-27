@@ -1,6 +1,7 @@
 // The checks of the answer of a placement run that need no project: the report of an ordinary run, the report of an accepted motif
 // (its dropped nails count as requested), the reason of a motif that the core refused, the outcome that each answer gives, the count
-// text of a run for the anchored preview, and the text of the error codes a run can give (a code never shows as a bare number).
+// text of a run for the anchored preview and the fixed nail sets, and the text of the error codes a run can give (a code never shows
+// as a bare number).
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System.Collections.Generic;
 using System.Linq;
@@ -76,8 +77,8 @@ internal static class PlacementRunSelfTest
                "an answer of neither kind must be an internal error");
     }
 
-    // The count text of a run, as the anchored preview shows it: every nail created reads N of N, a shortfall gives its reason, and a
-    // side left out of the triangulation adds its sentence. The name of the run is not in the text.
+    // The count text of a run, as the anchored preview and the fixed nail sets show it: every nail created reads N of N, a shortfall
+    // gives its reason, and a side left out of the triangulation adds its sentence. The name of the run is not in the text.
     private static void CheckCountText(List<string> failures)
     {
         Expect(failures, new PlacementReport(10, 7, "min_distance").CountText()

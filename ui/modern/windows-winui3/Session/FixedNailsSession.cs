@@ -64,7 +64,6 @@ internal sealed class FixedNailsSession
 
     // The core refuses a name another fixed nail set of the project uses. The page shows the text below.
     private const string DuplicateNameText = "The name is already used in the project.";
-    private const string DefaultComputedName = "Computed nails";
     // The refusal of a draft whose fill is not Outline or Interior: the placement of the other fills is the String tab's.
     private const string NoFillReason = "Choose a fill: outline or interior.";
     // The size of the buffer the native fill check writes its reason to (NUL-terminated, truncated to this size).
@@ -127,7 +126,7 @@ internal sealed class FixedNailsSession
             return Refused(RunRefusal(outcome));
 
         using NailSet nails = outcome.Nails!;
-        string report = outcome.Report!.Text(ComputedNameOf(draft.Name));
+        string report = outcome.Report!.CountText();
         return new FillRunResult(true, report, CopyOf(nails), false);
     }
 
@@ -312,8 +311,6 @@ internal sealed class FixedNailsSession
     }
 
     private FrameInfo? FrameOf(int id) => store.Frames().Find((uint)id);
-
-    private static string ComputedNameOf(string name) => name.Length > 0 ? name : DefaultComputedName;
 
     // A copy of the nails of a set, for the caller. The set keeps its nails and is disposed by its owner.
     internal static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)

@@ -25,19 +25,9 @@ internal sealed record PlacementGray(byte[] Luma, int Width, int Height);
 // shortfall (`none` when every nail was placed).
 internal sealed record PlacementReport(long Requested, long Placed, string Reason, long DroppedConstraintSides = 0)
 {
-    // The text of FR-015 (contracts/ui-generate-nails.md): every nail placed, or how many were and why not. The contour mode
-    // (ADR 0036) adds how many sides of the shape the triangulation could not keep, when there are some.
-    public string Text(string name)
-    {
-        string text = Placed == Requested
-            ? Placed.ToString(CultureInfo.InvariantCulture) + " nails created in \"" + name + "\"."
-            : Placed.ToString(CultureInfo.InvariantCulture) + " of " + Requested.ToString(CultureInfo.InvariantCulture) +
-              " nails created: " + ReasonText(Reason) + ".";
-        return DroppedConstraintSides > 0 ? text + " " + ConstraintText(DroppedConstraintSides) : text;
-    }
-
-    // The count of a run for the preview: every nail created, or how many were and why not. The sides of the shape that the
-    // triangulation left out (ADR 0036) follow, when there are some. The name of the run is not in the text.
+    // The count of a run for the preview and the fixed nail sets: every nail created, or how many were and why not.
+    // The sides of the shape that the triangulation left out (ADR 0036) follow, when there are some. The name of the run
+    // is not in the text.
     public string CountText()
     {
         string count = Placed.ToString(CultureInfo.InvariantCulture) + " of " +
