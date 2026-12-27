@@ -224,8 +224,10 @@ public sealed partial class ImagesPage
             PreviewSource source = await PreviewSourceAsync(edited.Facts.Id);
             RgbaImage shown = await CustomisedAsync(source, geometry, adjustments);
             byte[] png = await Images.EncodePngAsync(shown);
+            // The picture is decoded before it replaces the one on the stage, which keeps the previous picture until then.
+            var picture = await PngSource.DecodeAsync(png);
             if (ticket == _previewTicket && IsEditing(edited))
-                SetStageImage(edited.Facts.Id, PngSource.FromPng(png));
+                SetStageImage(edited.Facts.Id, picture);
         }
         catch (ImageException ex)
         {
