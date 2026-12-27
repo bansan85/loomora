@@ -44,7 +44,7 @@ public sealed partial class ImagesPage
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
     private const double DefaultDiameterMm = 1;
-    private const double DefaultMinDistanceMm = 1;
+    internal const double DefaultMinDistanceMm = 10;
     private const double DefaultGridSpacingMm = 5;
     private const double DefaultMotifStepMm = 5;
     private const string DetectorCanny = "canny";
@@ -341,7 +341,7 @@ public sealed partial class ImagesPage
 
     // The default rules of a fill picked on the page: its defaults, a new seed (research R16), and the maximum and the sizes of
     // spec FR-015.
-    private static AnchoredRules DefaultRules(string fill) => new AnchoredRules(
+    internal static AnchoredRules DefaultRules(string fill) => new AnchoredRules(
         ComputeNailsParams.Default with
         {
             Placement = fill,

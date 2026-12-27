@@ -339,7 +339,7 @@
                                                    SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
                                                    AutomationProperties.Name="Nail diameter in millimetres"
                                                    AutomationProperties.AutomationId="images.anchored-diameter-number" />
-                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="1" SmallChange="0.1"
+                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="10" SmallChange="0.1"
                                                    SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
                                                    AutomationProperties.Name="Minimum distance in millimetres"
                                                    AutomationProperties.AutomationId="images.anchored-min-distance-number" />
