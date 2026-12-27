@@ -104,8 +104,9 @@ SUBCODES = {
     "jobs.fill_not_allowed": "compute.json: the anchored placement is not allowed for the image type (data-model.md)",
     "jobs.retired": "compute.json: a member retired by ADR 0044 (compute_nails), kept and not read",
     "jobs.string_incomplete": "compute.json: a String without its frame, layout, image or nail source (kept, warning)",
-    "string.nail_source_conflict": "compute.json: a String with both a layout and an anchored set, or on a frame with fixed nails that names an anchored set",
+    "string.nail_source_conflict": "compute.json: a String with both a layout and an anchored set",
     "string.solid_needs_anchored": "compute.json: a String on a solid shape image that names no anchored set",
+    "image.solid_needs_anchored": "compute.json: a solid shape image of the project that no anchored set belongs to",
     "string.duplicate_name": "compute.json: two Strings have the same name",
     "anchored.duplicate_name": "compute.json: two anchored sets of one image have the same name (ADR 0048)",
     # others
@@ -1364,12 +1365,24 @@ class Checker(object):
                          % (names[string["name"]], sid, string["name"]), "string", int(sid))
             names.setdefault(string["name"], sid)
             self.check_string(sid, string, images)
+        # A solid shape image of the project needs an anchored set (core jobs::validate). A String that names no set on
+        # such an image is refused by check_string, so the image is not reported again.
+        owned = set(doc["image"] for doc in self.anchored.values())
+        refused = set(int(s["image"]) for s in cp.get("strings", {}).values() if s.get("anchored") is None and
+                      images.get(str(s["image"]), {}).get("adjustments", {}).get("type") == "solid_shapes")
+        for key, record in images.items():
+            iid = int(key)
+            if (iid in self.images and iid not in owned and iid not in refused
+                    and record.get("adjustments", {}).get("type") == "solid_shapes"):
+                self.err("image.solid_needs_anchored", "compute.json", "images.%s.adjustments.type: image %d is a solid "
+                         "shape image, which needs an anchored nail set" % (key, iid), "image", iid)
 
     def check_string(self, sid, string, images):
         """The nail source of one String (data-model.md, Nail source): fixed nails from a layout of its frame, nails
-        from an anchored set of its image, or neither (kept with a warning, as an incomplete String). A String on a
-        solid shape image needs an anchored set, whatever its frame: it is refused first, so a missing frame does not
-        hide it. `images` gives the image records of compute.json, by identifier."""
+        from an anchored set of its image, or neither (kept with a warning, as an incomplete String). A support with
+        fixed nails takes a String with an anchored set. A String on a solid shape image needs an anchored set,
+        whatever its frame: it is refused first, so a missing frame does not hide it. `images` gives the image records
+        of compute.json, by identifier."""
         fid, iid, lid, aid = string["frame"], string["image"], string.get("layout"), string.get("anchored")
         ename, ident = "compute.json", int(sid)
         image_type = images.get(str(iid), {}).get("adjustments", {}).get("type")
@@ -1391,16 +1404,13 @@ class Checker(object):
         if lid is not None and aid is not None:
             self.err("string.nail_source_conflict", ename, "strings.%s: layout %d and anchored set %d are both named"
                      % (sid, lid, aid), "string", ident)
-        elif aid is not None and has_layouts:
-            self.err("string.nail_source_conflict", ename, "strings.%s: frame %d has fixed nails and the String names anchored "
-                     "set %d" % (sid, fid, aid), "string", ident)
+        elif aid is not None:
+            self.check_anchored_source(sid, string)
         elif lid is not None and layout is None:
             self.warn("jobs.string_incomplete", ename, "strings.%s.layout: layout %d does not exist" % (sid, lid), "string", ident)
         elif has_layouts:
             if lid is None:
                 self.warn("jobs.string_incomplete", ename, "strings.%s: no layout of frame %d is named" % (sid, fid), "string", ident)
-        elif aid is not None:
-            self.check_anchored_source(sid, string)
         else:
             self.warn("jobs.string_incomplete", ename, "strings.%s: frame %d has no layout and no anchored set is named"
                       % (sid, fid), "string", ident)
