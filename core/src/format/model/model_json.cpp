@@ -101,6 +101,22 @@ void read_layout_motif(const Fields &layout, Layout &out) {
     const Value *member = layout.find("motif");
     if (member == nullptr)
         return;
+    // A layout keeps the object of its own pattern only (motif-layout.md section 1): the writer
+    // writes no other, so another one is refused here.
+    if (member->IsObject()) {
+        static const char *const objects[] = {"hatching", "triangulation", "polygonal_patterns",
+                                              "eulerian_path"};
+        const Value::ConstMemberIterator pattern = member->FindMember("pattern");
+        const std::string owner = pattern != member->MemberEnd() && pattern->value.IsString()
+                                      ? std::string(pattern->value.GetString(), pattern->value.GetStringLength())
+                                      : std::string();
+        for (std::size_t i = 0; i < sizeof objects / sizeof objects[0]; ++i)
+            if (owner != objects[i] && member->HasMember(objects[i]))
+                json::fail(layout.entry(),
+                           ::loomora::placement::refusal_token(
+                               ::loomora::placement::RefusalCode::kForeignMember),
+                           layout.path_of("motif") + ": " + objects[i] + " is not a member of " + owner);
+    }
     // The text goes to the one parser of the motif: it checks the closed member lists, the tokens
     // and the ranges, and gives the refusal code.
     ::loomora::placement::Motif motif;

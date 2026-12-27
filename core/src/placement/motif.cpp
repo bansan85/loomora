@@ -397,33 +397,28 @@ bool parse_motif(const std::string &json, Motif &out, Refusal &refusal) {
         return refuse(refusal, RefusalCode::kUnknownToken,
                       "pattern value " + token + " is not one of " + kPatternList);
 
-    // The motif object is closed: `pattern` and the object named after the pattern.
-    const char *const owner = pattern_token(result.pattern);
-    const char *const members[] = {"pattern", owner};
-    if (!check_members(doc, members, 2, owner, refusal))
+    // The motif object is closed: `pattern` and the four pattern objects. Every present object is
+    // parsed, so that each stored value is valid. The object named by `pattern` is the one the run uses.
+    const char *const members[] = {"pattern", "hatching", "triangulation", "polygonal_patterns",
+                                   "eulerian_path"};
+    if (!check_members(doc, members, 5, "motif", refusal))
         return false;
-    const rapidjson::Value *params = 0;
-    if (!find_params(doc, owner, params, refusal))
+    const rapidjson::Value *hatching = 0;
+    const rapidjson::Value *triangulation = 0;
+    const rapidjson::Value *polygonal = 0;
+    const rapidjson::Value *eulerian = 0;
+    if (!find_params(doc, "hatching", hatching, refusal) ||
+        !find_params(doc, "triangulation", triangulation, refusal) ||
+        !find_params(doc, "polygonal_patterns", polygonal, refusal) ||
+        !find_params(doc, "eulerian_path", eulerian, refusal))
         return false;
+    // An absent object is read as empty, so its members take their defaults.
     const rapidjson::Value none(rapidjson::kObjectType);
-    const rapidjson::Value &object = params != 0 ? *params : none;
-
-    bool parsed = false;
-    switch (result.pattern) {
-    case MotifPattern::kHatching:
-        parsed = parse_hatching(object, result.hatching, refusal);
-        break;
-    case MotifPattern::kTriangulation:
-        parsed = parse_triangulation(object, result.triangulation, refusal);
-        break;
-    case MotifPattern::kPolygonalPatterns:
-        parsed = parse_polygonal(object, result.polygonal, refusal);
-        break;
-    case MotifPattern::kEulerianPath:
-        parsed = parse_eulerian(object, result.eulerian, refusal);
-        break;
-    }
-    if (!parsed)
+    if (!parse_hatching(hatching != 0 ? *hatching : none, result.hatching, refusal) ||
+        !parse_triangulation(triangulation != 0 ? *triangulation : none, result.triangulation,
+                             refusal) ||
+        !parse_polygonal(polygonal != 0 ? *polygonal : none, result.polygonal, refusal) ||
+        !parse_eulerian(eulerian != 0 ? *eulerian : none, result.eulerian, refusal))
         return false;
     out = result;
     return true;

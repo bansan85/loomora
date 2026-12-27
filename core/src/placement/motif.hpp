@@ -293,8 +293,9 @@ bool run_motif(const MotifRequest &request, const SolidShape &image,
 // ---- Parsing of the motif members (data-model.md section 2) ----
 
 // Parses the text of a motif object, such as {"pattern":"hatching","hatching":{"step_mm":5}}, and
-// checks it: the pattern token (`unknown_token`), the closed member lists (a member of another
-// pattern or an unknown member gives `foreign_member`), the ranges (`parameter_out_of_range`), the
+// checks it: the pattern token (`unknown_token`), the closed member list (a member that is neither
+// `pattern` nor a pattern object gives `foreign_member`), every present pattern object (the one
+// named by `pattern` is the one the run uses), the ranges (`parameter_out_of_range`), the
 // number format (at most 3 decimals, else `too_many_decimals`) and the `shape` token
 // (`unknown_token`). An absent member takes its default and the result always holds every member
 // of its pattern. A length is converted from mm to integer micrometres by rounding to the nearest

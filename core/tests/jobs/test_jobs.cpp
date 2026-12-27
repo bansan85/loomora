@@ -2024,12 +2024,44 @@ TEST_CASE("fill: a placement the image type does not allow is refused (jobs.fill
 TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-model.md)", "[anchored]") {
     Doc d;
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    // The motif object is required by the placement and refused for any other placement.
+    // The motif object is required by the motif placement. On another placement it is kept when valid.
     d.accept(placed_on(solid, "motif", kMotifObject));
     d.refuse(placed_on(solid, "motif", ""), "anchored.1.motif");
     d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "anchored.1.motif");
     d.refuse(placed_on(solid, "outline", kMotifObject), "anchored.1.placement");
-    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "anchored.1.motif");
+    d.accept(placed_on(solid, "edge", kMotifObject + std::string(kEdge)));
+    // A value out of range in the motif object is refused on any placement, and the reason names it.
+    d.refuse(placed_on(solid, "edge", std::string(kEdge) + replaced(kMotifObject, "\"step_mm\":5", "\"step_mm\":101")),
+             "anchored.1.motif");
+}
+
+TEST_CASE("fill: every object of an anchored fill is kept whichever placement is chosen", "[anchored]") {
+    Doc d;
+    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    // The motif placement is chosen with the triangulation pattern. The other pattern objects and the
+    // other placement objects are present too: each is checked and kept.
+    const std::string motif =
+        ",\"motif\":{\"pattern\":\"triangulation\",\"hatching\":{\"angle_deg\":30,\"step_mm\":4},"
+        "\"triangulation\":{\"spacing_mm\":6},\"polygonal_patterns\":{\"shape\":\"diamonds\",\"cell_size_mm\":8},"
+        "\"eulerian_path\":{\"spacing_mm\":7}}";
+    const std::string all = std::string(kEdge) + kDensity + kMesh + motif;
+    const std::string text = placed_on(solid, "motif", all);
+    const Validated v = validate(d.e, text);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json == text);
+    // A value out of range in each object that is not chosen is refused, and the reason names the member.
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"step_mm\":4", "\"step_mm\":0")), "hatching.step_mm");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"cell_size_mm\":8", "\"cell_size_mm\":0")),
+             "polygonal_patterns.cell_size_mm");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"spacing_mm\":7", "\"spacing_mm\":1000")),
+             "eulerian_path.spacing_mm");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"high_threshold\":150", "\"high_threshold\":300")),
+             "anchored.1.edge.high_threshold");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"percent\":40", "\"percent\":150")),
+             "anchored.1.density.percent");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"grid_spacing_mm\":10", "\"grid_spacing_mm\":0")),
+             "anchored.1.mesh.grid_spacing_mm");
 }
 
 TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)", "[anchored]") {

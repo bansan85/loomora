@@ -460,19 +460,17 @@ void check_motif(const Value &v, const std::string &path) {
         refuse("jobs.value", path, refusal.reason);
 }
 
-// The parameter objects of a fill (ADR 0025, decision 6): the object of the placement is required
-// and each other is refused. The motif object is checked by check_motif.
+// The parameter objects of a fill: the object of the placement is required. Every other present
+// object is checked and kept, so that a stored value is valid whichever placement is chosen. The
+// motif object is checked by check_motif.
 void check_placement_objects(const Value &f, const std::string &placement,
                              const std::string &path) {
     static const char *const names[] = {"edge", "density", "mesh", "motif", nullptr};
     for (const char *const *name = names; *name != nullptr; ++name) {
         const std::string field = join(path, *name);
         const Value *o = find(f, *name);
-        const bool needed = placement == *name;
-        if (needed && o == nullptr)
+        if (placement == *name && o == nullptr)
             refuse("jobs.missing", field, std::string("required by the placement ") + *name);
-        if (!needed && o != nullptr)
-            refuse("jobs.value", field, "not allowed for the placement " + placement);
         if (o == nullptr)
             continue;
         const std::string kind = *name;
