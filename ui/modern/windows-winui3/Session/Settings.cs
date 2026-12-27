@@ -214,6 +214,7 @@ internal sealed class Settings
             PathStringsSelfTest.Run(failures);
             StringPageSelfTest.Run(failures);
             ImagesPageSelfTest.Run(failures);
+            ImageSetRulesSelfTest.Run(failures);
             StringsSelfTest.Run(failures);
             FixedNailsSelfTest.Run(failures);
             PlacementJsonSelfTest.Run(failures);
