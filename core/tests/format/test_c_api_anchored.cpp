@@ -412,6 +412,49 @@ TEST_CASE("an export keeps the sets of the images it keeps and drops the others"
     CHECK(entry_of(exported, set_entry(ids.image[1], dropped)) == "");
 }
 
+TEST_CASE("the read API lists the anchored sets of a saved project in identifier order",
+          "[format][anchored][c_api]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t first_image = 0, second_image = 0, first = 0, second = 0;
+    REQUIRE(basic_project::add_image(e, &first_image) == 0);
+    REQUIRE(basic_project::add_image(e, &second_image) == 0);
+    REQUIRE(add_set(e, first_image, "Ring", &first) == 0);
+    REQUIRE(add_set(e, second_image, "Band", &second) == 0);
+    const Bytes archive = save_memory(e);
+    loomora_editor_close(e);
+
+    loomora_report *report = nullptr;
+    loomora_project *p = open_memory(archive, &report);
+    const std::string expected = "[" + set_json(first_image, first, "Ring") + "," +
+                                 set_json(second_image, second, "Band") + "]";
+    const int64_t size = loomora_project_anchored_json(p, nullptr, 0);
+    REQUIRE(size == static_cast<int64_t>(expected.size()));
+    std::string text(expected.size(), '\0');
+    REQUIRE(loomora_project_anchored_json(p, reinterpret_cast<uint8_t *>(&text[0]), text.size()) ==
+            size);
+    CHECK(text == expected);
+    CHECK(loomora_project_anchored_json(nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
+    loomora_project_close(p);
+    loomora_report_free(report);
+}
+
+TEST_CASE("the read API lists a project with no anchored set as []", "[format][anchored][c_api]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    const Bytes archive = save_memory(e);
+    loomora_editor_close(e);
+
+    loomora_report *report = nullptr;
+    loomora_project *p = open_memory(archive, &report);
+    std::string text(2, '\0');
+    REQUIRE(loomora_project_anchored_json(p, reinterpret_cast<uint8_t *>(&text[0]), text.size()) ==
+            2);
+    CHECK(text == "[]");
+    loomora_project_close(p);
+    loomora_report_free(report);
+}
+
 namespace {
 
 // The normalised compute.json text that loomora_jobs_validate gives for `json` over the editor `e`.

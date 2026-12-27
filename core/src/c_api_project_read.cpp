@@ -5,6 +5,7 @@
 #include "../include/loomora.h"
 
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "format/codec/sequence_codec.hpp"
 #include "format/io/file.hpp"
 #include "format/io/memory_io.hpp"
+#include "format/item_json.hpp"
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
@@ -235,6 +237,26 @@ int64_t loomora_project_item_json(const loomora_project *p, int32_t kind, uint32
     try {
         const std::vector<uint8_t> bytes = p->reader->read_item_json(kind, id);
         return copy_out(bytes.data(), bytes.size(), buf, cap);
+    } catch (...) {
+        return fail_code();
+    }
+}
+
+int64_t loomora_project_anchored_json(const loomora_project *p, uint8_t *buf, size_t cap) {
+    if (p == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        // The sets in ascending identifier order, the order of the map.
+        const std::map<std::uint32_t, AnchoredRecord> &sets = p->reader->anchored();
+        std::string out = "[";
+        for (std::map<std::uint32_t, AnchoredRecord>::const_iterator it = sets.begin();
+             it != sets.end(); ++it) {
+            if (it != sets.begin())
+                out += ',';
+            out += anchored_json(it->second.set);
+        }
+        out += ']';
+        return copy_out(out.data(), out.size(), buf, cap);
     } catch (...) {
         return fail_code();
     }

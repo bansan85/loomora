@@ -146,6 +146,14 @@ LOOMORA_API int64_t loomora_project_ids(const loomora_project *p, int32_t kind, 
                                         size_t cap);
 LOOMORA_API int64_t loomora_project_item_json(const loomora_project *p, int32_t kind, uint32_t id,
                                               uint8_t *buf, size_t cap);
+/* The anchored nail sets of the opened project as one JSON array, in ascending identifier order,
+   each as {"id", "name", "image"} (ADR 0048), the same members as loomora_editor_items_json gives
+   for LOOMORA_KIND_ANCHORED. "[]" when there is none. Variable-size result: the total length needed
+   (2 or more), or a negative error: LOOMORA_ERR_INVALID for a NULL project, or for a NULL buf when
+   cap holds the text. Bytes are written only when cap is at least that length. No NUL is written.
+ */
+LOOMORA_API int64_t loomora_project_anchored_json(const loomora_project *p, uint8_t *buf,
+                                                  size_t cap);
 LOOMORA_API int64_t loomora_project_entry_size(const loomora_project *p, const char *entry);
 /* Range of any entry: returns the bytes written (fewer than cap at the end). */
 LOOMORA_API int64_t loomora_project_read_entry(const loomora_project *p, const char *entry,
