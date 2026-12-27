@@ -74,12 +74,18 @@ internal static class StringNailRules
     internal static bool AnchoredShowsNoNails(NailFacts facts, NailChoice choice) =>
         choice.Anchored == null && (choice.Layout != null || facts.AnchoredSets.Count == 0);
 
-    // The reason the nail source is not valid, null when it is valid. Both sides set is refused. With no set on either side the
-    // reason names what is missing.
+    // The reason the nail source is not valid, null when it is valid. Both sides set is refused. A solid shape image needs an
+    // anchored set. With no set on either side the reason names what is missing.
     internal static string? RefusalOf(NailFacts facts, NailChoice choice)
     {
         if (choice.Layout != null && choice.Anchored != null)
             return BothNailSourcesReason;
+        if (facts.Solid)
+        {
+            if (choice.Anchored != null)
+                return null;
+            return facts.AnchoredSets.Count == 0 ? SolidNoAnchoredReason : AnchoredNeededReason;
+        }
         if (choice.Layout != null || choice.Anchored != null)
             return null;
         bool fixedSets = facts.FixedSets.Count > 0;

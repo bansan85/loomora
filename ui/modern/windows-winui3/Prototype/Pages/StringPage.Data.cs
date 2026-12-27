@@ -33,9 +33,9 @@ public sealed partial class StringPage
     // The reason the nail source is not valid, null when it is valid.
     private string? NailProblem() => StringNailRules.RefusalOf(CurrentNailFacts(), CurrentNailChoice());
 
-    // The reason the nail source blocks a save, null when it does not. A String without a support or an image is incomplete:
-    // Start names the missing item first, and the save keeps it. Once both are chosen the nail rule applies.
-    private string? SaveNailProblem() => _supportId != null && _imageId != null ? NailProblem() : null;
+    // The reason the nail source blocks a save, null when it does not. A solid shape image always takes the rule. Any other String
+    // is incomplete until its support and its image are chosen: Start names the missing item first, and the save keeps it.
+    private string? SaveNailProblem() => (_supportId != null && _imageId != null) || SolidImage ? NailProblem() : null;
 
     // Shows the reason the nail source cannot be saved under the nail dropdowns, collapsed when there is none.
     private void ShowNailProblem()
@@ -127,9 +127,15 @@ public sealed partial class StringPage
     private IReadOnlyList<FixedSetSummary> FixedSetsOfSupport() =>
         _supportId is uint support ? Fixed.FixedSetsOf((int)support) : Array.Empty<FixedSetSummary>();
 
-    // The reason the fixed nail set dropdown has no set to list: the support has none. Null when it lists sets to choose from.
-    private string? FixedSetReason() =>
-        StringNailRules.FixedBoxEnabled(CurrentNailFacts()) ? null : StringNailRules.NoFixedSetReason;
+    // The reason the fixed nail set dropdown has no set to list: the support has none, or the image is solid. Null when it lists
+    // sets to choose from.
+    private string? FixedSetReason()
+    {
+        NailFacts facts = CurrentNailFacts();
+        if (facts.Solid)
+            return StringNailRules.SolidFixedReason;
+        return StringNailRules.FixedBoxEnabled(facts) ? null : StringNailRules.NoFixedSetReason;
+    }
 
     // The reason the fixed nail set dropdown is disabled. It is the reason of FixedSetReason.
     private string? FixedSetDisabledReason() => FixedSetReason();
