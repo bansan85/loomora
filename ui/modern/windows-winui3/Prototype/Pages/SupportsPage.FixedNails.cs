@@ -30,6 +30,15 @@ internal enum RunOutcomeAction
     Store,
 }
 
+// What can end a fixed nail run in progress: the person leaves the Supports page, the set of the run is removed, or the project
+// is another one (closed or replaced).
+internal enum FixedRunEnd
+{
+    PageLeft,
+    SetRemoved,
+    ProjectClosed,
+}
+
 public sealed partial class SupportsPage
 {
     // The fills of a fixed nail set, by their names in the core: the two fills of the nailing area.
@@ -725,11 +734,11 @@ public sealed partial class SupportsPage
         FillRunResult result;
         try
         {
-            result = await Fixed.RunFixedFillAsync(draft, _lifetime.Token);
+            result = await Fixed.RunFixedFillAsync(draft, _runs.Token);
         }
         catch (OperationCanceledException)
         {
-            // The page was left while the run was pending: its result is dropped.
+            // The run ended (its set removed or its project replaced) while it was pending: its result is dropped.
             return;
         }
         switch (ActionOf(run.Superseded, result.Succeeded))
@@ -755,11 +764,11 @@ public sealed partial class SupportsPage
         SaveResult saved;
         try
         {
-            saved = await Fixed.SaveFixedSetAsync(current, result.Nails, _lifetime.Token);
+            saved = await Fixed.SaveFixedSetAsync(current, result.Nails, _runs.Token);
         }
         catch (OperationCanceledException)
         {
-            // The page was left while the store was pending: nothing is shown.
+            // The run ended (its set removed or its project replaced) while the store was pending: nothing is shown.
             return false;
         }
         if (!saved.Succeeded)
@@ -838,6 +847,8 @@ public sealed partial class SupportsPage
     {
         if (_setId is not int id || _working)
             return;
+        // The run of the set ends before the set is removed, so that no nails are stored for a removed set.
+        EndFixedRuns(FixedRunEnd.SetRemoved);
         SetFixedBusy(true);
         SaveResult deleted;
         try
@@ -856,6 +867,8 @@ public sealed partial class SupportsPage
         ShowFixedRefusal(deleted.Succeeded ? null : deleted.Message);
         if (deleted.Succeeded)
             ChooseFixedSet(_setId);
+        else
+            RequestFixedRun(); // the run ended for a removal that did not happen: the nails are computed again
     }
 
     private void SetFixedBusy(bool busy)
@@ -999,6 +1012,18 @@ public sealed partial class SupportsPage
     // run shows its reason and a successful one is stored.
     internal static RunOutcomeAction ActionOf(bool superseded, bool succeeded) =>
         superseded ? RunOutcomeAction.Drop : succeeded ? RunOutcomeAction.Store : RunOutcomeAction.Refuse;
+
+    // Whether an event ends the fixed nail run in progress. Leaving the page does not: the run finishes and stores its nails.
+    internal static bool CancelsFixedRun(FixedRunEnd end) => end != FixedRunEnd.PageLeft;
+
+    // Ends the fixed nail runs and their stores when the event ends them (CancelsFixedRun). The next run gets a new token.
+    private void EndFixedRuns(FixedRunEnd end)
+    {
+        if (!CancelsFixedRun(end))
+            return;
+        _runs.Cancel();
+        _runs = new CancellationTokenSource();
+    }
 
     // A set that a String uses is read only, and so is every set of a light project. A new set (null) and a stored set that no
     // String uses are editable otherwise.

@@ -102,6 +102,9 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // Ends the pending calls when the page is left. A new source starts each time the page is loaded.
     private CancellationTokenSource _lifetime = new CancellationTokenSource();
 
+    // Ends the fixed nail runs and their stores: a removed set or another project ends them (EndFixedRuns). Leaving the page does not.
+    private CancellationTokenSource _runs = new CancellationTokenSource();
+
     public SupportsPage()
     {
         InitializeComponent();
@@ -205,6 +208,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         string key = ProjectKey();
         bool other = key != _projectKey;
         _projectKey = key;
+        if (other)
+            EndFixedRuns(FixedRunEnd.ProjectClosed);
         bool editorStale = EditorScroll.Visibility == Visibility.Visible && !_working
             && (other || (_editing != null && !_supports.Any(support => support.Id == _editing.Id)));
         bool pickerStale = PickerScroll.Visibility == Visibility.Visible && other;

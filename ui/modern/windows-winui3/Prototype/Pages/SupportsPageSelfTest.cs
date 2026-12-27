@@ -33,6 +33,7 @@ internal static class SupportsPageSelfTest
         CheckAccordion(failures);
         CheckRunStarts(failures);
         CheckRunOutcome(failures);
+        CheckRunEnds(failures);
         CheckGridSpacingRule(failures);
         CheckAreaHandles(failures);
         CheckOutlineColour(failures);
@@ -726,6 +727,17 @@ internal static class SupportsPageSelfTest
             "a refused latest run must show its reason and store nothing");
         Expect(failures, SupportsPage.ActionOf(superseded: false, succeeded: true) == RunOutcomeAction.Store,
             "a successful latest run must be stored");
+    }
+
+    // Leaving the page does not end a fixed nail run, so its nails are stored. Removing its set and closing its project do.
+    private static void CheckRunEnds(List<string> failures)
+    {
+        Expect(failures, !SupportsPage.CancelsFixedRun(FixedRunEnd.PageLeft),
+            "leaving the Supports page must not cancel a fixed nail run");
+        Expect(failures, SupportsPage.CancelsFixedRun(FixedRunEnd.SetRemoved),
+            "removing the set of a fixed nail run must cancel the run");
+        Expect(failures, SupportsPage.CancelsFixedRun(FixedRunEnd.ProjectClosed),
+            "closing the project of a fixed nail run must cancel the run");
     }
 
     private static bool Near(double value, double expected) => Math.Abs(value - expected) <= 0.01;
