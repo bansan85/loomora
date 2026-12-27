@@ -46,8 +46,12 @@ public sealed partial class ImagesPage
     private const string MotifTriangulation = "triangulation";
     private const double DefaultDiameterMm = 1;
     internal const double DefaultMinDistanceMm = 10;
-    private const double DefaultGridSpacingMm = 5;
-    private const double DefaultMotifStepMm = 5;
+    // The defaults of a grid spacing and of a motif step: 10 mm, so that they hold with the default minimum distance.
+    internal const double DefaultGridSpacingMm = 10;
+    internal const double DefaultMotifStepMm = 10;
+    // The range of a motif step and of a grid spacing, in mm, as the core takes it (StepMinimumOf gives the smallest one).
+    internal const double MinStepMm = 1;
+    internal const double MaxStepMm = 100;
     private const string DetectorCanny = "canny";
     private const string DetectorSobel = "sobel";
 
@@ -308,6 +312,44 @@ public sealed partial class ImagesPage
             };
             MotifRadio.SelectedIndex = MotifPatternOf(rules?.Fill.Motif) == MotifTriangulation ? 1 : 0;
         });
+        ShowStepMinimums(CurrentFill());
+    }
+
+    // The smallest motif step and grid spacing for a minimum distance: the minimum distance, kept within the range of a step. A minimum
+    // distance that is not a number leaves the smallest step at MinStepMm.
+    internal static double StepMinimumOf(double minDistanceMm) =>
+        double.IsFinite(minDistanceMm) ? Math.Clamp(minDistanceMm, MinStepMm, MaxStepMm) : MinStepMm;
+
+    // Why a motif step or a grid spacing cannot be stored, or null when it can: a value from 1 to 100 mm, at least the minimum distance
+    // (the core refuses a motif step below it). `label` names the field in the message.
+    internal static string? StepProblem(string label, double stepMm, double minDistanceMm)
+    {
+        if (new FieldRule(label, MinStepMm, MaxStepMm).Problem(stepMm) is { } range)
+            return range;
+        return stepMm < minDistanceMm
+            ? label + ": must be at least the minimum distance, " + FieldRule.Show(minDistanceMm) + " mm."
+            : null;
+    }
+
+    // Sets the minimum of the motif step and of the grid spacing from the minimum distance. The box of the chosen fill is raised to
+    // that minimum when it holds less: the other box keeps its value, as its fill is not chosen. The change is quiet, so the caller
+    // stores the value it shows.
+    internal void ShowStepMinimums(string? fill)
+    {
+        double minimum = StepMinimumOf(MinDistanceBox.Value);
+        Quietly(() =>
+        {
+            MotifStepBox.Minimum = minimum;
+            GridSpacingBox.Minimum = minimum;
+            NumberBox? step = fill switch
+            {
+                JobsEntry.PlacementMotif => MotifStepBox,
+                JobsEntry.PlacementMesh => GridSpacingBox,
+                _ => null,
+            };
+            if (step is { } box && box.Value < minimum)
+                box.Value = minimum;
+        });
     }
 
     // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill and
@@ -455,7 +497,8 @@ public sealed partial class ImagesPage
             .All(value => !double.IsNaN(value));
 
     // The reason the anchored rules cannot be stored, or null. The number boxes count only while a fill is chosen. A maximum number of
-    // nails that is not a whole number in its range is refused with its reason, as on Fixed nails (SupportsPage.FixedProblem).
+    // nails that is not a whole number in its range is refused with its reason, as on Fixed nails (SupportsPage.FixedProblem). A motif
+    // step or a grid spacing below the minimum distance is refused too (StepProblem).
     private string? AnchoredProblem()
     {
         string? fill = CurrentFill();
@@ -469,6 +512,8 @@ public sealed partial class ImagesPage
         {
             JobsEntry.PlacementEdge => EdgeThresholdsProblem(EdgeLowBox.Value, EdgeHighBox.Value),
             JobsEntry.PlacementDensity => PercentProblem(DensityPercentBox.Value),
+            JobsEntry.PlacementMotif => StepProblem("Motif step (mm)", MotifStepBox.Value, MinDistanceBox.Value),
+            JobsEntry.PlacementMesh => StepProblem("Grid spacing (mm)", GridSpacingBox.Value, MinDistanceBox.Value),
             _ => null,
         };
     }
@@ -767,11 +812,12 @@ public sealed partial class ImagesPage
 
     private async void Anchored_SelectionChanged(object sender, SelectionChangedEventArgs e) => await AnchoredChangedAsync();
 
-    // An option or a number changed: the rules are stored when they are valid.
+    // An option or a number changed: the minimums of the steps follow the minimum distance, then the rules are stored when they are valid.
     private async Task AnchoredChangedAsync()
     {
         if (_quiet || _edited == null)
             return;
+        ShowStepMinimums(CurrentFill());
         ApplyEditorState();
         RefreshAnchoredPreview();
         await CommitAsync(StoreAnchoredAsync);

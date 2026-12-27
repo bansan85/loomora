@@ -419,16 +419,19 @@
                                                 <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
                                                              AutomationProperties.AutomationId="images.anchored-motif-triangulation-radio" />
                                             </RadioButtons>
-                                            <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
+                                            <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="10" SmallChange="0.5"
+                                                       Minimum="1" Maximum="100"
                                                        SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
                                                        AutomationProperties.Name="Motif step in millimetres"
-                                                       AutomationProperties.HelpText="From 1 to 100 mm."
+                                                       AutomationProperties.HelpText="From the minimum distance to 100 mm."
                                                        AutomationProperties.AutomationId="images.anchored-motif-step-number" />
                                         </StackPanel>
 
-                                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
+                                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="10" SmallChange="0.5"
+                                                   Minimum="1" Maximum="100"
                                                    SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged" Visibility="Collapsed"
                                                    AutomationProperties.Name="Grid spacing in millimetres"
+                                                   AutomationProperties.HelpText="From the minimum distance to 100 mm."
                                                    AutomationProperties.AutomationId="images.anchored-grid-spacing-number" />
                                     </StackPanel>
                                 </Expander>
