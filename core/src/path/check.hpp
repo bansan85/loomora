@@ -56,6 +56,10 @@ std::int32_t resolve_string(const format::ProjectReader &project, const char *js
 std::int32_t check_project(const format::ProjectReader &project, const Request &rq, Checked *out, char *msg,
                            std::size_t cap);
 
+// True when the placement of an anchored set is the motif (ADR 0044): the set gives a vector fill of its motif.
+// `rules` is the rules of the set, or its entry of compute.json.
+bool is_motif_placement(const format::json::Value &rules);
+
 } // namespace path
 } // namespace loomora
 

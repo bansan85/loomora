@@ -201,6 +201,11 @@ void set_nails(const std::vector<format::model::Nail> &from, format::model::Nail
 
 } // namespace
 
+bool is_motif_placement(const json::Value &rules) {
+    const json::Value *fill = member(rules, "placement");
+    return fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0;
+}
+
 std::int32_t resolve_string(const format::ProjectReader &project, const char *json_text,
                             std::size_t len, std::string *out, char *msg, std::size_t cap) {
     out->assign(json_text, len);
@@ -314,8 +319,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         }
         const json::Value *rules = out->anchored ? &out->anchored_rules : nullptr;
         // The motif fill needs solid shapes (ADR 0044, point 4), as the placement checks it.
-        const json::Value *fill = rules != nullptr ? member(*rules, "placement") : nullptr;
-        if (fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0) {
+        if (rules != nullptr && is_motif_placement(*rules)) {
             const placement::ImageKind kind = is_solid_image(out->compute, out->image)
                                                   ? placement::ImageKind::kSolidShapes
                                                   : placement::ImageKind::kPhotograph;

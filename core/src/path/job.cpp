@@ -407,11 +407,6 @@ placement::Params placement_params_of(const json::Value &rules, std::uint32_t fr
     return p;
 }
 
-// True when the placement of the anchored rules is the motif.
-bool is_motif_fill(const json::Value &rules) {
-    return text_of(checked_member(rules, "placement")) == "motif";
-}
-
 // The motif request of the anchored rules (placement::run_motif): the motif object as JSON text,
 // the sizes of the rules and the string diameter of the spool. The image type is checked by
 // check_project, and passed on as well.
@@ -1810,7 +1805,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             s.image_name = project.image(checked.image)->image.name;
             s.placement_geometry =
                 placement_geometry_of(frame->frame, placement_raster_of(luma, alpha, window));
-            if (is_motif_fill(*rules)) {
+            if (is_motif_placement(*rules)) {
                 s.anchored_motif = true;
                 s.motif_request = motif_request_of(*rules, adjustments.solid, diameter_mm);
                 // The motif of the set feeds the vector run (spec 010). A motif that does not parse
