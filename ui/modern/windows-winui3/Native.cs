@@ -55,6 +55,8 @@ internal static unsafe partial class Native
 
     internal const int ErrIo = -10;                  // LOOMORA_ERR_IO
     internal const int ErrNoMemory = -16;            // LOOMORA_ERR_NO_MEMORY
+    internal const int ErrTooLong = -1;              // LOOMORA_ERR_TOO_LONG
+    internal const int ErrCapacity = -2;             // LOOMORA_ERR_CAPACITY
     internal const int ErrInvalid = -3;              // LOOMORA_ERR_INVALID
     internal const int ErrInternal = -4;             // LOOMORA_ERR_INTERNAL
     internal const int ErrTooLargeForPlatform = -22; // LOOMORA_ERR_TOO_LARGE_FOR_PLATFORM

@@ -863,10 +863,16 @@ internal sealed partial class ProjectSession : IDisposable
         return first != null ? first.Message : CodeText(code);
     }
 
+    // The text of an error code. Every code of loomora.h and the session's own refusals has a text; only a code with no name shows its number.
     internal static string CodeText(int code)
     {
         switch (code)
         {
+            case Native.ErrTooLong: return "The input is too long.";
+            case Native.ErrCapacity: return "The result does not fit the space given for it.";
+            case Native.ErrInvalid: return "The input is not valid.";
+            case Native.ErrInternal: return "An unexpected internal error occurred.";
+            case ErrRefused: return "The operation was refused.";
             case Native.ErrIo: return "The file could not be read or written.";
             case ErrFileNotFound: return "The file was not found.";
             case ErrFolderNotFound: return "The drive or folder was not found.";
@@ -882,6 +888,8 @@ internal sealed partial class ProjectSession : IDisposable
             case Native.ErrTooLargeForPlatform: return "The file is too large for this platform.";
             case Native.ErrInvalidItem: return "The item is not valid.";
             case Native.ErrNotFound: return "The item or entry was not found.";
+            case Native.ErrHasDependents: return "Other items depend on this one.";
+            case Native.ErrAmbiguous: return "More than one item matches this request.";
             default:
                 return "The operation failed (error " + code.ToString(CultureInfo.InvariantCulture) + ").";
         }

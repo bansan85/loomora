@@ -162,18 +162,29 @@ internal static unsafe class PlacementRunBackend
         try
         {
             NailSet? nails = NailSet.FromPlacement(handle);
-            PlacementReport? report = ParseReport(ReportText(handle));
-            if (nails == null || report == null)
-            {
+            PlacementRunOutcome outcome = OutcomeOf(ReportText(handle), nails);
+            if (!outcome.Succeeded)
                 nails?.Dispose();
-                return new PlacementRunOutcome(Native.ErrInternal, string.Empty, string.Empty, null, null);
-            }
-            return new PlacementRunOutcome(0, string.Empty, string.Empty, nails, report);
+            return outcome;
         }
         finally
         {
             Native.PlacementFree(handle);
         }
+    }
+
+    // The outcome of a run from its answer (the JSON of the handle) and its nails (null when they could not be read). An accepted run
+    // succeeds with its nails, which the outcome then holds. A refused motif places no nail: its reason is the outcome's reason, with the
+    // code of a rule refused. An answer of neither kind is an internal error. The caller disposes the nails of a run that did not succeed.
+    internal static PlacementRunOutcome OutcomeOf(string? answer, NailSet? nails)
+    {
+        PlacementReport? report = ParseReport(answer);
+        if (nails != null && report != null)
+            return new PlacementRunOutcome(0, string.Empty, string.Empty, nails, report);
+        string? refusal = ParseRefusal(answer);
+        return refusal != null
+            ? new PlacementRunOutcome(Native.ErrInvalidItem, string.Empty, refusal, null, null)
+            : new PlacementRunOutcome(Native.ErrInternal, string.Empty, string.Empty, null, null);
     }
 
     // Checks the whole input of the run of `request` before its computation (loomora_placement_validate): the same input as
@@ -262,7 +273,9 @@ internal static unsafe class PlacementRunBackend
         return Encoding.UTF8.GetString(buffer);
     }
 
-    private static PlacementReport? ParseReport(string? json)
+    // The report of an answer. An ordinary run answers requested, placed and reason. An accepted motif answers status ok (MotifReport).
+    // Null for a refused motif and for any other text.
+    internal static PlacementReport? ParseReport(string? json)
     {
         if (json == null)
             return null;
@@ -270,8 +283,11 @@ internal static unsafe class PlacementRunBackend
         {
             using JsonDocument document = JsonDocument.Parse(json);
             JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object ||
-                !root.TryGetProperty("requested", out JsonElement requested) || !requested.TryGetInt64(out long asked) ||
+            if (root.ValueKind != JsonValueKind.Object)
+                return null;
+            if (root.TryGetProperty("status", out JsonElement status))
+                return MotifReport(root, status);
+            if (!root.TryGetProperty("requested", out JsonElement requested) || !requested.TryGetInt64(out long asked) ||
                 !root.TryGetProperty("placed", out JsonElement placed) || !placed.TryGetInt64(out long made) ||
                 !root.TryGetProperty("reason", out JsonElement reason) || reason.ValueKind != JsonValueKind.String)
                 return null;
@@ -279,6 +295,42 @@ internal static unsafe class PlacementRunBackend
             long dropped = root.TryGetProperty("dropped_constraint_sides", out JsonElement sides) &&
                            sides.TryGetInt64(out long count) ? count : 0;
             return new PlacementReport(asked, made, reason.GetString() ?? "none", dropped);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // The report of an accepted motif (status ok): its nail count is the nails placed. The nails it dropped at the outline
+    // (dropped_min_distance) were requested too, so they count as requested and their reason is the minimum distance. Null for any
+    // other status. dropped_lines (chords too short for a nail) and refused_strings (String runs) are not nails requested here.
+    private static PlacementReport? MotifReport(JsonElement root, JsonElement status)
+    {
+        if (status.ValueKind != JsonValueKind.String || status.GetString() != "ok" ||
+            !root.TryGetProperty("nail_count", out JsonElement count) || !count.TryGetInt64(out long placed) ||
+            !root.TryGetProperty("dropped_min_distance", out JsonElement dropped) || !dropped.TryGetInt64(out long lost))
+            return null;
+        return lost > 0
+            ? new PlacementReport(placed + lost, placed, "min_distance")
+            : new PlacementReport(placed, placed, "none");
+    }
+
+    // The reason of a refused motif, whose answer is {"status":"refused","code","reason"}. Null for any other answer.
+    internal static string? ParseRefusal(string? json)
+    {
+        if (json == null)
+            return null;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+            return root.ValueKind == JsonValueKind.Object
+                   && root.TryGetProperty("status", out JsonElement status) && status.ValueKind == JsonValueKind.String
+                   && status.GetString() == "refused"
+                   && root.TryGetProperty("reason", out JsonElement reason) && reason.ValueKind == JsonValueKind.String
+                ? reason.GetString()
+                : null;
         }
         catch (JsonException)
         {
