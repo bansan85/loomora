@@ -140,6 +140,32 @@ internal sealed record DependentItem(int Kind, uint Id, string Name)
         : Kind == Native.KindResult ? "Result" : Kind == Native.KindAnchored ? "Anchored nail set" : "Item";
 }
 
+// The last write time (UTC) and the size of a project file, as the session read or wrote the file. A save of the file is refused
+// when the file on disk has another stamp (ProjectSession.SaveAsync).
+internal readonly record struct FileStamp(DateTime LastWriteUtc, long Length)
+{
+    // The stamp of the file at path, or null when there is no such file or it cannot be read (a save then refuses, since the
+    // file cannot be checked).
+    public static FileStamp? Read(string path)
+    {
+        try
+        {
+            FileInfo info = new FileInfo(path);
+            return info.Exists ? new FileStamp(info.LastWriteTimeUtc, info.Length) : null;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                  e is ArgumentException || e is NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // Whether the file changed since `opened` was taken. A missing stamp on either side counts as a change, since the file
+    // cannot be proven unchanged.
+    public static bool Changed(FileStamp? opened, FileStamp? onDisk) =>
+        opened is not { } was || onDisk is not { } now || was != now;
+}
+
 internal sealed partial class ProjectSession : IDisposable
 {
     // Codes of loomora_project.h that Native.cs does not name; used for the reason texts only.
@@ -165,6 +191,7 @@ internal sealed partial class ProjectSession : IDisposable
     private const string ExportLeftAsIs =
         "The open project is unchanged and no export file was written, and a file already at that place was left intact.";
     private const string ChangesKept = " The unsaved changes are still in the project.";
+    private const string ChangedOnDisk = "The file changed on disk since it was opened. Use Save as to keep both versions.";
 
     private static readonly int[] Kinds =
         { Native.KindFrame, Native.KindLayout, Native.KindImage, Native.KindSpool, Native.KindResult };
@@ -175,6 +202,8 @@ internal sealed partial class ProjectSession : IDisposable
     private nint reader;
     private nint editor;
     private bool busy;
+    // The project file as the session last opened or saved it. Null when there is no file.
+    private FileStamp? stamp;
 
     // Raised after every change of the state, the dirty flag, the title, the lists or the handles,
     // on the thread that made the change.
@@ -256,6 +285,7 @@ internal sealed partial class ProjectSession : IDisposable
         ReleaseHandles();
         editor = created;
         Path = null;
+        stamp = null;
         Title = title;
         ProjectId = null;
         IsLight = false;
@@ -293,6 +323,7 @@ internal sealed partial class ProjectSession : IDisposable
             ReleaseHandles();
             reader = outcome.Snapshot.Reader;
             Path = path;
+            stamp = FileStamp.Read(path);
             Title = outcome.Snapshot.Title;
             ProjectId = outcome.Snapshot.ProjectId;
             IsLight = outcome.Snapshot.IsLight;
@@ -485,9 +516,10 @@ internal sealed partial class ProjectSession : IDisposable
     }
 
     // Save (path null: to the file the project was opened from or last saved to; only when there are
-    // changes) or Save as (a path). loomora_editor_save_path on a worker thread with the UI clock;
-    // atomic: after a failure or a cancellation the previous file is intact and the project is as
-    // it was. A light project cannot be saved (it has no editor): the reason is the editor's.
+    // changes, and refused when that file changed on disk since it was opened or saved) or Save as (a path).
+    // loomora_editor_save_path on a worker thread with the UI clock. The save is atomic: after a failure or a
+    // cancellation the previous file is intact and the project is as it was. A light project cannot be saved (it has no
+    // editor): the reason is the editor's.
     public async Task<SessionResult> SaveAsync(string? path = null, Action<ulong, ulong>? progress = null,
                                                CancellationToken cancel = default)
     {
@@ -505,6 +537,8 @@ internal sealed partial class ProjectSession : IDisposable
             if (State != SessionState.Dirty)
                 return Refused("There are no changes to save.", PreviousFileIntact);
             path = Path;
+            if (FileStamp.Changed(stamp, FileStamp.Read(path)))
+                return Refused(ChangedOnDisk, PreviousFileIntact + ChangesKept);
         }
         SessionResult? refused = RefuseWhenBusy(PreviousFileIntact);
         if (refused != null)
@@ -567,6 +601,7 @@ internal sealed partial class ProjectSession : IDisposable
                     "The project was saved, but the saved file could not be read again to refresh the view."));
             }
             Path = target;
+            stamp = FileStamp.Read(target);
             RefreshItems();
             // The thumbnail of the saved image is written before the recent list is told of the save (Save As adds the
             // project to it, a plain Save only refreshes the rows that already show it).
@@ -670,6 +705,7 @@ internal sealed partial class ProjectSession : IDisposable
         RaiseChanged();
         ReleaseHandles();
         Path = null;
+        stamp = null;
         Title = string.Empty;
         ProjectId = null;
         IsLight = false;
