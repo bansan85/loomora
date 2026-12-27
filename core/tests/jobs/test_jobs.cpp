@@ -450,10 +450,11 @@ struct Doc {
                         objects);
     }
     // valid() as a String on the fixed nail set of frame_a. It names no anchored set and the image
-    // keeps none: a String has one nail source (contracts/compute-json.md section 1.2).
+    // keeps none: a String has one nail source (contracts/compute-json.md section 1.2). The set 1
+    // still exists, so next_anchored_id stays (ADR 0048, point 4).
     std::string fixed() const {
         const std::string unanchored =
-            replaced(replaced(valid(), anchored_member(), ""), "\"anchored\":1,", "");
+            replaced(replaced(valid(), anchored_member(), ",\"next_anchored_id\":2"), "\"anchored\":1,", "");
         return replaced(unanchored, "\"frame\":" + frame() + ",\"image\":",
                         "\"frame\":" + std::to_string(ids.frame_a) + ",\"layout\":" + layout() + ",\"image\":");
     }
@@ -1549,7 +1550,8 @@ struct StrDoc {
     // the image records `images` (the text between the braces of "images", empty: none).
     static std::string doc(const std::string &members, const std::string &next,
                            const std::string &images = std::string()) {
-        return "{\"version\":1,\"next_string_id\":" + next + ",\"strings\":{" + members + "}" +
+        // The fixture holds the anchored set 1, so compute.json keeps next_anchored_id 2 (ADR 0048, point 4).
+        return "{\"version\":1,\"next_string_id\":" + next + ",\"next_anchored_id\":2,\"strings\":{" + members + "}" +
                (images.empty() ? std::string() : ",\"images\":{" + images + "}") + "}";
     }
     // Refused with LOOMORA_ERR_INVALID_ITEM, and an error whose message begins with `field`.
