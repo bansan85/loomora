@@ -286,11 +286,18 @@ public sealed partial class ImagesPage
     public string? SubWindowName =>
         EditorScroll.Visibility != Visibility.Visible ? null : _editingNew ? ImportLabel : EditLabel;
 
-    // The state of the controls follows the reason editing is blocked (read-only project, another operation), and the
-    // problem shown is the first reason a change cannot be stored.
+    // The reason the editor's controls are off: no project, a read-only project, or an import or removal of this page.
+    // The session's busy flag is not a reason: a placement preview of the anchored nails sets it while it runs, and disabling
+    // the focused control would lose the focus. The stores still wait behind the preview (they run one after the other) and are
+    // refused while another operation holds the session (RunStoreAsync uses Blocked).
+    internal static string? EditOffReason(bool hasProject, string? readOnlyReason, bool working) =>
+        !hasProject ? NoProjectReason : readOnlyReason ?? (working ? BusyReason : null);
+
+    // The state of the controls follows a read-only project, an import or removal of this page, or no project. The busy flag of
+    // the session does not count (see EditOffReason). The problem shown is the first reason a change cannot be stored.
     private void ApplyEditorState()
     {
-        string? reason = Blocked();
+        string? reason = EditOffReason(Session.HasProject, ReadOnly.Reason(Session), _working);
         IReadOnlyList<string> users = UsersOfChosenSet();
         string? nameProblem = NameProblem(EditNameBox.Text);
         string? choiceProblem = AnchoredProblem();
