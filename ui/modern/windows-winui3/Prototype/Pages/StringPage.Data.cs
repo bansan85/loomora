@@ -177,7 +177,8 @@ public sealed partial class StringPage
             ? StringNailRules.AfterFixedSet((uint)set)
             : StringNailRules.AfterFixedNoNails(CurrentNailFacts());
         SetNailChoice(next);
-        ShowFixedSetBox();
+        // The fixed dropdown raised this event and keeps its items: rebuilding it inside its own SelectionChanged crashes XAML.
+        // Its items depend on the support and the image only, and its selection is the one just chosen.
         ShowAnchoredSetBox();
         ShowParameterControls();
         RangeChanged();
@@ -233,8 +234,8 @@ public sealed partial class StringPage
             ? StringNailRules.AfterAnchoredSet(set)
             : StringNailRules.AfterAnchoredNoNails(CurrentNailFacts());
         SetNailChoice(next);
+        // The anchored dropdown raised this event and keeps its items (see FixedSetBox_SelectionChanged).
         ShowFixedSetBox();
-        ShowAnchoredSetBox();
         ShowParameterControls();
         RangeChanged();
     }
