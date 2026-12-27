@@ -1163,14 +1163,17 @@ TEST_CASE("vector request: the solid-shapes type is read from the image of the S
         CHECK(message.find("not solid shapes") != std::string::npos);
         loomora_project_close(project);
     }
-    SECTION("a solid-shapes image is not refused with not_solid_shapes") {
+    SECTION("a solid-shapes image is read as solid: its String needs an anchored set") {
         compute.replace(compute.find(photograph), photograph.size(), "\"type\":\"solid_shapes\"");
         REQUIRE(store_compute(editor, compute) == 0);
         loomora_project *project = nullptr;
         REQUIRE(save_and_open(editor, dir.file("solid.loomora"), &project));
         loomora_editor_close(editor);
         std::string message;
-        validate_of(project, string_request("", 1), &message);
+        // The String names a layout and no anchored set: the solid rule refuses it before the type
+        // check.
+        CHECK(validate_of(project, string_request("", 1), &message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message.find("anchored nail set") != std::string::npos);
         CHECK(message.find("not solid shapes") == std::string::npos);
         loomora_project_close(project);
     }

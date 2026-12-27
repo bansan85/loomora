@@ -2207,6 +2207,68 @@ TEST_CASE("anchored sets: a String has one nail source, a layout or an anchored 
 
 namespace {
 
+// sets_doc() with the image of `d` as a solid shape (adjustments.type "solid_shapes").
+std::string solid_sets_doc(const StrDoc &d, const std::string &sets, const std::string &next,
+                           const std::string &strings) {
+    return replaced(sets_doc(d, sets, next, strings), "\"type\":\"photograph\"",
+                    "\"type\":\"solid_shapes\"");
+}
+
+} // namespace
+
+TEST_CASE("test_check_string_refuses_solid_image_without_anchored_set", "[anchored][string]") {
+    StrDoc d;
+    // The String is on the fixed nails of frame_a: a layout and no anchored set, on a solid image.
+    const Validated v =
+        validate(d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.fixed()));
+    CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(v.mentions("string.solid_needs_anchored"));
+    CHECK(v.mentions("String Portrait: image " + d.image() +
+                     " is a solid shape image, which needs an anchored nail set"));
+}
+
+TEST_CASE("test_check_string_refuses_solid_image_with_no_nail_source", "[anchored][string]") {
+    StrDoc d;
+    // The String names neither a layout nor an anchored set. A photograph is kept with a warning, a
+    // solid shape is refused.
+    const Validated v = validate(
+        d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored()));
+    CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(v.mentions("string.solid_needs_anchored"));
+    CHECK(v.mentions("String Portrait: image " + d.image() + " is a solid shape image"));
+}
+
+TEST_CASE("test_check_string_accepts_solid_image_with_anchored_set", "[anchored][string]") {
+    StrDoc d;
+    const Validated v = validate(
+        d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored_on("1")));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+}
+
+TEST_CASE("test_check_string_accepts_photograph_without_anchored_set", "[anchored][string]") {
+    StrDoc d;
+    // A photograph keeps the rule of the fixed nails: a layout on a fixed frame needs no anchored
+    // set.
+    d.accept(sets_doc(d, "", "", "\"1\":" + d.fixed()));
+}
+
+TEST_CASE("test_check_string_keeps_solid_string_on_missing_image_with_warning",
+          "[anchored][string]") {
+    StrDoc d;
+    // The image of the String is not in the project: the String is kept, the solid rule does not
+    // apply.
+    const std::string str = replaced(d.fixed(), "\"image\":" + d.image(), "\"image\":4000");
+    const Validated v =
+        validate(d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + str));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.mentions("jobs.string_incomplete"));
+}
+
+namespace {
+
 // The nail sources of the compute.json text `text` over the editor `e`, as the C API writes them.
 std::string nail_sources_of(const loomora_editor *e, const std::string &text) {
     const int64_t n = loomora_jobs_nail_sources(text.c_str(), e, nullptr, 0);
