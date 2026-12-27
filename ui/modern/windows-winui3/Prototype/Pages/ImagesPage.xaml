@@ -276,6 +276,32 @@
                         <StackPanel x:Name="AnchoredPanel" Spacing="16" Visibility="Collapsed">
                             <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support."
                                        Style="{StaticResource Lead}" />
+                            <!-- The anchored nail sets of the image in a dropdown, with + (a new set) and - (delete the chosen set) beside it.
+                                 Enter or the loss of focus stores a name typed in the box (CommitSetNameAsync). -->
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="AnchoredSetBox" Header="Anchored nail set" IsEditable="True" HorizontalAlignment="Stretch"
+                                          SelectionChanged="AnchoredSetBox_SelectionChanged"
+                                          AutomationProperties.Name="Anchored nail set"
+                                          AutomationProperties.HelpText="Choose an anchored nail set of the image. Type a name in the box to rename it, or to name a new set; Enter or leaving the box stores it. Unique in the image."
+                                          AutomationProperties.AutomationId="images.anchored-set-combo" />
+                                <Button x:Name="AnchoredAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
+                                        Click="AnchoredAddSet_Click" ToolTipService.ToolTip="New anchored nail set"
+                                        AutomationProperties.Name="New anchored nail set"
+                                        AutomationProperties.AutomationId="images.anchored-add-set-button" />
+                                <Button x:Name="AnchoredRemoveSetButton" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
+                                        Click="AnchoredRemoveSet_Click" ToolTipService.ToolTip="Delete anchored nail set"
+                                        AutomationProperties.Name="Delete anchored nail set"
+                                        AutomationProperties.HelpText="Deletes the chosen anchored nail set. The dependents dialog lists the Strings it removes."
+                                        AutomationProperties.AutomationId="images.anchored-remove-set-button" />
+                            </Grid>
+                            <!-- Under the dropdown: a set that a String uses is read only, and this note names those Strings. -->
+                            <TextBlock x:Name="AnchoredSetNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="images.anchored-set-note-text" />
                             <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this width. -->
                             <StackPanel Spacing="4">
                                 <StackPanel Orientation="Horizontal" Spacing="16">

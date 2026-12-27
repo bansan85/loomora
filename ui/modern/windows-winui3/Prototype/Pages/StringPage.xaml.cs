@@ -30,7 +30,9 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     private const string SupportReason = "Choose a support first.";
     private const string ImageReason = "Choose an image first.";
     private const string SpoolReason = "Choose a spool first.";
-    private const string NailSourceReason = "Choose a fixed nail set, or an image with anchored nails.";
+    private const string FixedNeededReason = "Choose a fixed nail set.";
+    private const string AnchoredNeededReason = "Choose an anchored nail set.";
+    private const string NoNailSourceReason = "The support has no fixed nail set, and the image has no anchored nail set.";
     private const string Unchanged = "The project is unchanged.";
     private const double TwoColumnsMinWidth = 960;
 
@@ -43,9 +45,12 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     }
 
     // What Start needs from the String: the name, the support, the image, a spool, the parameters (the refusal of the
-    // Parameters sub-tab, null when they are valid) and a nail source (a fixed nail set, or an image with anchored rules).
+    // Parameters sub-tab, null when they are valid) and the nail source (the reason it has none, null when it has one).
     internal sealed record StartState(string Name, bool HasSupport, bool HasImage, bool HasSpool, string? ParametersRefusal,
-        bool HasNailSource);
+        string? NailSourceRefusal);
+
+    // The nail source of a String: a fixed nail set or an anchored set of its image, never both (the core refuses both).
+    internal readonly record struct NailChoice(uint? Layout, uint? Anchored);
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -77,6 +82,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     // image's (images.<id>.geometry and images.<id>.adjustments), read when the editor opens.
     private uint? _supportId;
     private uint? _fixedSetId;
+    private uint? _anchoredSetId;
     private uint? _imageId;
     private StringPlacement _placement = DefaultPlacement;
     private ImageGeometry _geometry = new ImageGeometry(0, false, false);
@@ -249,6 +255,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         // The sole image is not selected when the exclusive rule forbids it with the sole support (spec FR-020).
         if (SupportHasFixed(_supportId) && ImageIsAnchored(_imageId))
             _imageId = null;
+        _anchoredSetId = AnchoredSetOfImage(_imageId);
         _placement = DefaultPlacement;
         _geometry = _imageId is uint image ? JobsEntry.ImageGeometryOf(Session, image) : new ImageGeometry(0, false, false);
         _adjustments = _imageId is uint adjusted ? JobsEntry.ImageAdjustmentsOf(Session, adjusted) : NoAdjustments;
@@ -271,6 +278,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         _stringId = stored.Id;
         _supportId = stored.Frame;
         _fixedSetId = stored.Layout;
+        _anchoredSetId = stored.Anchored;
         _imageId = stored.Image;
         _placement = stored.Placement;
         _geometry = JobsEntry.ImageGeometryOf(Session, stored.Image);
@@ -379,6 +387,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ShowSupportBox();
         ShowImageBox();
         ShowFixedSetBox();
+        ShowAnchoredSetBox();
         ShowPlacement();
         ShowSpools();
         ShowParameterControls();
@@ -481,8 +490,32 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
             return SpoolReason;
         if (state.ParametersRefusal != null)
             return state.ParametersRefusal;
-        return state.HasNailSource ? null : NailSourceReason;
+        return state.NailSourceRefusal;
     }
+
+    // The reason a String has no nail source, or null when it has one. A support with fixed nails takes a fixed nail set, else the
+    // String takes an anchored set of its image.
+    internal static string? NailSourceRefusalOf(bool supportFixed, bool chosen, bool imageHasSets)
+    {
+        if (chosen)
+            return null;
+        if (supportFixed)
+            return FixedNeededReason;
+        return imageHasSets ? AnchoredNeededReason : NoNailSourceReason;
+    }
+
+    // The anchored sets of an image, in the order of the project. The sets of other images are left out.
+    internal static IReadOnlyList<AnchoredSet> SetsOfImage(IReadOnlyList<AnchoredSet> sets, uint image) =>
+        sets.Where(set => set.Image == image).ToList();
+
+    // The nail source of a String after a choice of an anchored set: the set, and no fixed nail set.
+    internal static NailChoice AfterAnchoredChoice(uint set) => new NailChoice(null, set);
+
+    // The nail source of a String after a choice of a fixed nail set: the set, and no anchored set.
+    internal static NailChoice AfterLayoutChoice(uint layout) => new NailChoice(layout, null);
+
+    // The anchored set an image selects after a change: its only set, or none when it has several or none.
+    internal static uint? AnchoredSetAfterImageChange(IReadOnlyList<AnchoredSet> sets) => sets.Count == 1 ? sets[0].Id : null;
 
     // The fixed nail set a support selects after a change: the only one it has, or none when it has several or none.
     internal static int? FixedSetAfterSupportChange(IReadOnlyList<int> setIds) => setIds.Count == 1 ? (int?)setIds[0] : null;

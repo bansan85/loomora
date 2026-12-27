@@ -53,14 +53,14 @@ public sealed partial class StringPage
     // True when the image of the String is a solid-shapes image, which computes in the vector mode.
     private bool SolidImage => _imageId is uint image && JobsEntry.ImageType(Session, image) == SolidShapesType;
 
-    // A vector run draws the motif of a fixed nail set, so an image with anchored nails runs in the photographic mode: the core
+    // A vector run draws the motif of a fixed nail set, so a String with an anchored set runs in the photographic mode: the core
     // refuses a vector run with anchored nails (c_api_path.cpp, check_vector_run).
-    private bool VectorMode => VectorDelivered && SolidImage && !ImageIsAnchored(_imageId);
+    private bool VectorMode => VectorDelivered && SolidImage && _anchoredSetId == null;
 
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        ResultNameBox, NameBox, SupportBox, FixedSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox, FillPatternRadios, HatchAngleBox,
+        ResultNameBox, NameBox, SupportBox, FixedSetBox, AnchoredSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox, FillPatternRadios, HatchAngleBox,
         HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox,
         ResolutionBox, EngineBox,
@@ -477,7 +477,7 @@ public sealed partial class StringPage
 
     // The String of the editor as the core stores it. A choice that is not made is 0, which the core keeps as an incomplete String.
     private StringParams CurrentString() => new StringParams(_stringId ?? 0, NameBox.Text, SupportOrZero, _fixedSetId,
-        ImageOrZero, _placement, _spools, PageParameters(), ResultNameBox.Text);
+        _anchoredSetId, ImageOrZero, _placement, _spools, PageParameters(), ResultNameBox.Text);
 
     // A change of a parameter. The String is saved when its sub-tab or the editor changes, not at each change.
     private void ParameterChanged()
@@ -530,10 +530,14 @@ public sealed partial class StringPage
             }
             else
             {
-                ApplyEditing(control, help, control == FixedSetBox ? FixedSetReason() : null);
+                ApplyEditing(control, help, NailSetReason(control));
             }
         }
     }
+
+    // The reason a nail source dropdown is disabled, null for the other controls and for a dropdown that can be chosen.
+    private string? NailSetReason(Control control) =>
+        control == FixedSetBox ? FixedSetReason() : control == AnchoredSetBox ? AnchoredSetReason() : null;
 
     // The reason the String cannot run, from the page's own range check, then the first refusal of loomora_path_validate for the
     // stored String, verbatim (spec 006 D-UI2). The core checks the saved String only: an unsaved edit is checked when Start saves

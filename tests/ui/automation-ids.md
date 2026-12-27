@@ -170,14 +170,20 @@ Three groups, collapsed by default. Each control updates the preview while it is
 
 ### Anchored nails sub-tab (`images.tab-anchored`)
 
-The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. The Fill starts on "No anchored nails".
+The anchored nail sets of the image (ADR 0048). No nail is placed here. The notice of a fill reset ("Fill of "<set>" set to Edge. ...", one line per reset set) has no automation id yet. A new set starts on "No anchored nails".
+
+The sets come first: a dropdown with + and - beside it, then the width, which is the image's own. The fill, the options and the values below are those of the chosen set. A set that a String uses is read only: its fields are off, its name stays editable, and the note under the dropdown names the Strings.
 
 Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown only for Density, Motif and Grid following the contours. Opening one group closes the other. Open the options group before a test reads or sets its controls.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails (the start), then only the fills the image type allows: Edge, Motif and Grid following the contours for both types, Density for a photograph. A fill that a String blocks is disabled with its reason as help text |
-| NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, above the Fill list: 10 by default, stored on commit (Enter or lost focus). A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
+| ComboBox | `images.anchored-set-combo` | ComboBox | Anchored nail set: the sets of the image, by name. A name typed in the box is stored on Enter or when the box loses focus; it must be unique in the image |
+| Button "+" | `images.anchored-add-set-button` | Button | New anchored nail set: adds a set named "Anchored nails" with the lowest free number, and selects its name in the dropdown |
+| Button "−" | `images.anchored-remove-set-button` | Button | Delete anchored nail set: removes the chosen set, after the dependents dialog lists the Strings it removes. Disabled with no set |
+| TextBlock | `images.anchored-set-note-text` | Text | The note under the dropdown when Strings use the chosen set: it is read only and names those Strings (collapsed otherwise) |
+| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill of the chosen set: No anchored nails (the start), then only the fills the image type allows: Edge, Motif and Grid following the contours for both types, Density for a photograph. Hidden with no set |
+| NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, above the Fill list and under the set dropdown: 10 by default, stored on commit (Enter or lost focus). It is indicative until the image is placed on the support. A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
 | TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
 | Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
 | Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden for No anchored nails) |
@@ -367,6 +373,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
 | ComboBox | `string.support-combo` | ComboBox | Support. A support with fixed nails is disabled while the chosen image has anchored nails, with the reason as help text |
 | ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Disabled and empty when the support has none |
+| ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, under the title "Anchored nails". Shown only when the image has sets. Disabled while the support has fixed nail sets, with the reason as help text |
 | ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
 | NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |

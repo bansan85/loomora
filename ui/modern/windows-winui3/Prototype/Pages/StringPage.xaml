@@ -56,7 +56,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The string links the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="A String takes one support or fixed nail set, or one image with anchored nails, and one spool. Compute path then works out the path of the string between the nails."
+                            <TextBlock Text="A String takes one fixed nail set of its support, or one anchored nail set of its image, and one spool. Compute path then works out the path of the string between the nails."
                                        Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Text="Press + to create your first String." Style="{StaticResource Hint}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -137,6 +137,13 @@
                                               SelectionChanged="FixedSetBox_SelectionChanged"
                                               AutomationProperties.Name="Fixed nail set"
                                               AutomationProperties.AutomationId="string.fixed-set-combo" />
+                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails" Visibility="Collapsed"
+                                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <ComboBox x:Name="AnchoredSetBox" PlaceholderText="No anchored nail set" HorizontalAlignment="Stretch"
+                                              Visibility="Collapsed"
+                                              SelectionChanged="AnchoredSetBox_SelectionChanged"
+                                              AutomationProperties.Name="Anchored nail set"
+                                              AutomationProperties.AutomationId="string.anchored-set-combo" />
                                     <TextBlock Text="Image" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                     <ComboBox x:Name="ImageBox" PlaceholderText="No image" HorizontalAlignment="Stretch"
                                               SelectionChanged="ImageBox_SelectionChanged"

@@ -390,9 +390,8 @@ public sealed partial class StringPage
     // Empty for a String that takes a fixed nail set.
     private void UpdateAnchoredCount()
     {
-        bool anchored = _fixedSetId == null && ImageIsAnchored(_imageId);
-        AnchoredCountBox.Visibility = VisibleIf(anchored);
-        if (!anchored || _imageId is not uint image || JobsEntry.AnchoredRulesOf(Session, image) is not AnchoredRules rules)
+        AnchoredCountBox.Visibility = VisibleIf(_anchoredSetId != null);
+        if (_anchoredSetId is not uint set || JobsEntry.AnchoredRulesOf(Session, set) is not AnchoredRules rules)
         {
             AnchoredCountBox.Text = string.Empty;
             return;
@@ -423,9 +422,10 @@ public sealed partial class StringPage
             parameters = "This saved value is not available in this version: " + string.Join(", ", undelivered) + ".";
         if (parameters == null && _refusal != null && !PathComputationSession.IsEngineRefusal(_refusal))
             parameters = _refusal;
-        bool nailSource = SupportHasFixed(_supportId) ? _fixedSetId != null : ImageIsAnchored(_imageId);
+        bool fixedSupport = SupportHasFixed(_supportId);
+        bool chosen = fixedSupport ? _fixedSetId != null : _anchoredSetId != null;
         return new StartState(NameBox.Text, _supportId != null, _imageId != null, SpoolPicker.SelectedItems.Count > 0,
-            parameters, nailSource);
+            parameters, NailSourceRefusalOf(fixedSupport, chosen, ImageIsAnchored(_imageId)));
     }
 
     private void ResultName_TextChanged(object sender, TextChangedEventArgs e)

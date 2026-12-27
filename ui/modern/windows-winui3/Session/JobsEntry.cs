@@ -4,7 +4,8 @@
 // the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetComputeAsync,
 // loomora_editor_set_compute). A member this class does not edit is kept as it is. This file handles the Strings
 // (strings.<id>: the path parameters, the support, the image, the spools and the placement of the image), the geometry,
-// the adjustments and the anchored rules of each image (images.<id>), the network mode (network.mode, the Network page)
+// the adjustments of each image (images.<id>), the anchored sets of each image (the items, and their rules at anchored.<id>),
+// the network mode (network.mode, the Network page)
 // and the fill records of the nail placements.
 // Source: docs/implementation/specs/014-string-tab/data-model.md and docs/implementation/specs/014-string-tab/contracts/compute-json.md, c-api.md sections 3 and 7.
 using System;
@@ -67,32 +68,48 @@ internal sealed record ImageGeometry(double RotationDeg, bool FlipHorizontal, bo
 internal sealed record ImageAdjustments(
     double Brightness, double Contrast, double Gamma, double Blur, int? Threshold, bool Grayscale, bool Invert, string InvertMode);
 
-// The anchored rules of an image (images.<id>.anchored, spec 014 data-model.md): the fill, whose Count is the maximum number of
-// nails, and the minimum distance and the diameter of the nails.
+// An anchored nail set of an image (ADR 0048): an item of the project, with its name. Its rules are in compute.json (anchored.<id>).
+internal sealed record AnchoredSet(uint Id, string Name, uint Image)
+{
+    // The combo items of the pages show the name of a set.
+    public override string ToString() => Name;
+}
+
+// The rules of an anchored set (anchored.<id> of compute.json, spec 014 data-model.md): the fill, whose Count is the maximum number
+// of nails, and the minimum distance and the diameter of the nails.
 internal sealed record AnchoredRules(ComputeNailsParams Fill, double MinDistanceMm, double NailDiameterMm);
 
+// The fill of an anchored set that a type change reset: the set and the placement it had before the reset (ADR 0046 point 6).
+internal sealed record AnchoredReset(uint Set, string FromPlacement);
+
 // The nail source of a frame (spec 014, contracts/c-api.md section 3): Fixed when it has fixed nails, and BlockedBy the Strings that
-// use it with an image that has anchored rules.
+// use one of its anchored sets on it.
 internal sealed record FrameSource(bool Fixed, IReadOnlyList<(uint Id, string Name)> BlockedBy);
 
-// The nail source of an image: Anchored when it has anchored rules, and BlockedBy the Strings that use it on a frame with fixed nails.
-internal sealed record ImageSource(bool Anchored, IReadOnlyList<(uint Id, string Name)> BlockedBy);
+// The nail source of an anchored set: BlockedBy the Strings that use it.
+internal sealed record AnchoredSetSource(uint Id, IReadOnlyList<(uint Id, string Name)> BlockedBy);
+
+// The nail source of an image: Anchored when it has an anchored set, BlockedBy the Strings that use one of its sets, and Sets its
+// anchored sets in ascending identifier order.
+internal sealed record ImageSource(
+    bool Anchored, IReadOnlyList<(uint Id, string Name)> BlockedBy, IReadOnlyList<AnchoredSetSource> Sets);
 
 // The nail sources of the frames and the images of the project, by identifier.
 internal sealed record NailSources(IReadOnlyDictionary<uint, FrameSource> Frames, IReadOnlyDictionary<uint, ImageSource> Images);
 
 // A String of the project (compute.json strings.<id>, spec 014). Id is 0 for a String not saved yet: the project gives it the next
-// identifier. Frame, Layout and Image name items of the project. Layout is null when the String has no fixed nails. ResultName is
-// empty when the name is absent in the file.
+// identifier. Frame, Layout, Anchored and Image name items of the project. Layout is null when the String has no fixed nails, and
+// Anchored is null when it uses no anchored set. A String holds at most one of them (the core refuses both). ResultName is empty
+// when the name is absent in the file.
 internal sealed record StringParams(
-    uint Id, string Name, uint Frame, uint? Layout, uint Image, StringPlacement Placement, IReadOnlyList<uint> Spools,
-    ComputePathParams Compute, string ResultName)
+    uint Id, string Name, uint Frame, uint? Layout, uint? Anchored, uint Image, StringPlacement Placement,
+    IReadOnlyList<uint> Spools, ComputePathParams Compute, string ResultName)
 {
     // The combo items of the pages show the name of a String (the other items of the pages do too).
     public override string ToString() => Name;
 }
 
-// The parameters of one nails placement (spec 011, section H, spec 014): the fill of the anchored rules of an image, or of a
+// The parameters of one nails placement (spec 011, section H, spec 014): the fill of an anchored set, or of a
 // fixed nail set. Frame, Layout and Image name its items, and ComputedName names the computed nails of a run. Image is null when
 // the project has no image. BlackWhiteThreshold is null when the fill holds none (the page then computes the automatic threshold).
 // Motif is the object of a motif fill (spec 010), null for the other placements. Seed is 16 lowercase hexadecimal digits (ADR 0033),
@@ -141,8 +158,6 @@ internal static class JobsEntry
     // The anchored placements, in the order of the Anchored nails fill list. Each one names the object of its placement too.
     private static readonly string[] AnchoredPlacements = { PlacementEdge, PlacementDensity, PlacementMesh, PlacementMotif };
 
-    // The warning of the core when a type change resets an anchored fill (contracts/c-api.md section 7.2).
-    private const string FillReset = "jobs.fill_reset";
     private const string NoTypeReason = "Choose the image type first.";
     private const string EmptyEntry = "{\"version\":1}";
     private const string Unchanged = "The project is unchanged.";
@@ -271,13 +286,14 @@ internal static class JobsEntry
         return (Number(defaults, "max_length_m"), (int?)Number(defaults, "line_count"));
     }
 
-    // Writes the members of a String into its object: name, frame, layout (only when it has one), image, placement, spools and the
-    // compute object. The members of the object this class does not know are kept.
+    // Writes the members of a String into its object: name, frame, layout and anchored set (each only when it has one), image,
+    // placement, spools and the compute object. The members of the object this class does not know are kept.
     private static void WriteString(JsonObject entry, StringParams s)
     {
         entry["name"] = s.Name;
         entry["frame"] = s.Frame;
         SetOrRemove(entry, "layout", s.Layout is uint layout ? JsonValue.Create(layout) : null);
+        SetOrRemove(entry, "anchored", s.Anchored is uint set ? JsonValue.Create(set) : null);
         entry["image"] = s.Image;
         entry["placement"] = PlacementObject(s.Placement);
         entry["spools"] = IdArray(s.Spools);
@@ -307,9 +323,9 @@ internal static class JobsEntry
             Id(entry, "image") is not uint image)
             return null;
         JsonObject compute = Child(entry, "compute");
-        return new StringParams(id, name, frame, Id(entry, "layout"), image, ReadPlacement(Child(entry, "placement")),
-                                Ids(entry["spools"]) ?? Array.Empty<uint>(), ReadCompute(compute),
-                                Token(compute, "result_name") ?? string.Empty);
+        return new StringParams(id, name, frame, Id(entry, "layout"), Id(entry, "anchored"), image,
+                                ReadPlacement(Child(entry, "placement")), Ids(entry["spools"]) ?? Array.Empty<uint>(),
+                                ReadCompute(compute), Token(compute, "result_name") ?? string.Empty);
     }
 
     private static StringPlacement ReadPlacement(JsonObject placement) => new StringPlacement(
@@ -474,26 +490,36 @@ internal static class JobsEntry
             record["adjustments"] = members;
         });
 
-    // The anchored rules of an image (images.<id>.anchored), or null when it has none.
-    public static AnchoredRules? AnchoredRulesOf(ProjectSession session, uint image) =>
-        ImageRecordOf(session, image)["anchored"] is JsonObject anchored ? ReadAnchored(anchored) : null;
+    // The anchored sets of the project, in ascending identifier order: the items of kind LOOMORA_KIND_ANCHORED of the editor.
+    // Empty when the editor is not open.
+    public static unsafe IReadOnlyList<AnchoredSet> AnchoredSetsOf(ProjectSession session)
+    {
+        if (!session.HasEditor)
+            return Array.Empty<AnchoredSet>();
+        string? text = PathComputationSession.ReadText((buffer, capacity) =>
+            Native.EditorItemsJson(session.EditorHandle, Native.KindAnchored, buffer, capacity));
+        return text == null ? Array.Empty<AnchoredSet>() : ParseAnchoredSets(text);
+    }
 
-    // Saves the anchored rules of an image, or removes them with null. Removing the rules of an image the project does not hold
-    // changes nothing.
-    public static Task<(SessionResult Result, string? Problem)> SetAnchoredRulesAsync(ProjectSession session, uint image,
+    // The rules of an anchored set (anchored.<id> of compute.json), or null when the set has none.
+    public static AnchoredRules? AnchoredRulesOf(ProjectSession session, uint set) =>
+        AnchoredSetObjectOf(ReadRoot(session), set) is JsonObject rules ? ReadAnchoredRules(rules) : null;
+
+    // Saves the rules of an anchored set (anchored.<id> of compute.json, with the image of the set), or removes them with null.
+    // Removing the rules of a set the project does not hold changes nothing.
+    public static Task<(SessionResult Result, string? Problem)> SetAnchoredRulesAsync(ProjectSession session, AnchoredSet set,
                                                                                     AnchoredRules? rules) =>
         UpdateAsync(session, root =>
         {
             if (rules != null)
-                ImageRecordOrNew(root, image)["anchored"] = AnchoredObject(rules);
-            else
-                ImageRecord(root, image)?.Remove("anchored");
+                AnchoredObjectOrNew(root)[Key(set.Id)] = AnchoredSetObject(set, rules);
+            else if (root["anchored"] is JsonObject sets)
+                sets.Remove(Key(set.Id));
         });
 
-    // Sets the type of an image (images.<id>.adjustments.type, spec 014 FR-016). The core resets an anchored fill that the new type
-    // forbids to Edge, with the Edge defaults of the core. ResetFrom is the placement that fill had before the reset, or null when
-    // nothing was reset.
-    public static async Task<(SessionResult Result, string? Problem, string? ResetFrom)> SetImageTypeAsync(
+    // Sets the type of an image (images.<id>.adjustments.type, spec 014 FR-016). The core resets each anchored fill of the image that
+    // the new type forbids to Edge, with the Edge defaults of the core. Resets lists the sets it reset, each with the placement it had.
+    public static async Task<(SessionResult Result, string? Problem, IReadOnlyList<AnchoredReset> Resets)> SetImageTypeAsync(
         ProjectSession session, uint image, string type)
     {
         await Gate.WaitAsync();
@@ -501,19 +527,20 @@ internal static class JobsEntry
         {
             SessionResult ensured = await session.EnsureEditorAsync();
             if (!ensured.Succeeded)
-                return (ensured, null, null);
+                return (ensured, null, Array.Empty<AnchoredReset>());
             string current = Text(session) ?? EmptyEntry;
-            (string? next, bool reset, string refusal) = ImageTypeText(current, image, type);
+            (string? next, string refusal) = ImageTypeText(current, image, type);
             if (next == null)
-                return (SessionResult.Fail(Native.ErrInvalidItem, refusal, Unchanged), refusal, null);
+                return (SessionResult.Fail(Native.ErrInvalidItem, refusal, Unchanged), refusal, Array.Empty<AnchoredReset>());
             JobsCheck check = await session.CheckJobsAsync(next);
             if (!check.Succeeded || check.Normalised == null)
-                return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message, null);
-            if (Encoding.UTF8.GetString(check.Normalised) == current)
-                return (SessionResult.Ok(), null, null);
-            string? resetFrom = reset ? AnchoredPlacementOf(current, image) : null;
+                return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message, Array.Empty<AnchoredReset>());
+            string normalised = Encoding.UTF8.GetString(check.Normalised);
+            if (normalised == current)
+                return (SessionResult.Ok(), null, Array.Empty<AnchoredReset>());
+            IReadOnlyList<AnchoredReset> resets = AnchoredResets(current, normalised, image);
             SessionResult stored = await session.SetComputeAsync(check.Normalised);
-            return (stored, null, stored.Succeeded ? resetFrom : null);
+            return (stored, null, stored.Succeeded ? resets : Array.Empty<AnchoredReset>());
         }
         finally
         {
@@ -715,6 +742,7 @@ internal static class JobsEntry
                 return (SessionResult.Fail(Native.ErrInvalidItem, unreadable, Unchanged), unreadable);
             }
             change(root);
+            KeepNextAnchoredId(root, AnchoredSetsOf(session));
             JobsCheck check = await session.CheckJobsAsync(root.ToJsonString());
             if (!check.Succeeded || check.Normalised == null)
                 return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message);
@@ -797,14 +825,15 @@ internal static class JobsEntry
         Number(adjustments, "blur") ?? 0, (int?)Number(adjustments, "threshold"), Flag(adjustments, "grayscale") ?? false,
         Flag(adjustments, "invert") ?? false, Token(adjustments, "invert_mode") ?? "auto");
 
-    // The anchored object of an image (spec 014 data-model.md): the placement, the maximum number of nails (max_nails), the seed, the
-    // distances and the object of the placement. An anchored mesh has no contours member: it always follows the contours.
-    private static JsonObject AnchoredObject(AnchoredRules rules)
+    // The anchored object of compute.json (anchored.<id>) of a set: its image, the placement, the maximum number of nails (max_nails),
+    // the seed, the distances and the object of the placement. An anchored mesh has no contours member: it always follows the contours.
+    private static JsonObject AnchoredSetObject(AnchoredSet set, AnchoredRules rules)
     {
         ComputeNailsParams fill = rules.Fill;
         JsonObject fillObject = FillObject(fill);
         var anchored = new JsonObject
         {
+            ["image"] = set.Image,
             ["placement"] = fill.Placement,
             ["max_nails"] = fill.Count,
             ["seed"] = fill.Seed ?? throw new InvalidOperationException("An anchored fill needs a seed."),
@@ -821,8 +850,8 @@ internal static class JobsEntry
         return anchored;
     }
 
-    // The anchored rules of an image from its anchored object, or null when a required member is missing.
-    private static AnchoredRules? ReadAnchored(JsonObject anchored)
+    // The rules of an anchored set from its anchored object, or null when a required member is missing.
+    private static AnchoredRules? ReadAnchoredRules(JsonObject anchored)
     {
         string? placement = Token(anchored, "placement");
         int? maxNails = (int?)Number(anchored, "max_nails");
@@ -854,21 +883,40 @@ internal static class JobsEntry
         return new AnchoredRules(fill, minDistance.Value, diameter.Value);
     }
 
-    // The placement of the anchored rules of an image in a compute.json text, or null when it has none.
-    private static string? AnchoredPlacementOf(string text, uint image) =>
-        JsonNode.Parse(text) is JsonObject root && ImageRecord(root, image)?["anchored"] is JsonObject anchored
-            ? Token(anchored, "placement")
-            : null;
+    // The anchored sets of an image whose placement differs between two compute.json texts (a type change), each with the placement
+    // it had in `before`.
+    private static IReadOnlyList<AnchoredReset> AnchoredResets(string before, string after, uint image)
+    {
+        Dictionary<uint, string> placements = AnchoredPlacementsOf(after, image);
+        return AnchoredPlacementsOf(before, image)
+            .Where(item => placements.TryGetValue(item.Key, out string? placement) && placement != item.Value)
+            .Select(item => new AnchoredReset(item.Key, item.Value))
+            .ToList();
+    }
+
+    // The placement of each anchored set of an image in a compute.json text, by set identifier.
+    private static Dictionary<uint, string> AnchoredPlacementsOf(string text, uint image)
+    {
+        var placements = new Dictionary<uint, string>();
+        if (JsonNode.Parse(text) is not JsonObject root || root["anchored"] is not JsonObject sets)
+            return placements;
+        foreach (KeyValuePair<string, JsonNode?> item in sets)
+        {
+            if (uint.TryParse(item.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
+                item.Value is JsonObject set && Id(set, "image") == image && Token(set, "placement") is string placement)
+                placements[id] = placement;
+        }
+        return placements;
+    }
 
     // The compute.json text with the type of an image set (loomora_jobs_set_image_type). A measuring call sizes the text, then the call
-    // writes it. Reset tells whether the core reset an anchored fill (its warning jobs.fill_reset). Refusal is the message when the
-    // text cannot be changed: the first error of the report, else the text of the code.
-    private static unsafe (string? Text, bool Reset, string Refusal) ImageTypeText(string text, uint image, string type)
+    // writes it. Refusal is the message when the text cannot be changed: the first error of the report, else the text of the code.
+    private static unsafe (string? Text, string Refusal) ImageTypeText(string text, uint image, string type)
     {
         long needed = Native.JobsSetImageType(text, image, type, null, (nuint)0, out nint measured);
         List<SessionIssue> issues = ProjectBackend.TakeReport(measured);
         if (needed <= 0)
-            return (null, false, Refusal(issues, (int)needed));
+            return (null, Refusal(issues, (int)needed));
         byte[] bytes = new byte[needed];
         long written;
         nint writtenReport;
@@ -876,8 +924,46 @@ internal static class JobsEntry
             written = Native.JobsSetImageType(text, image, type, buffer, (nuint)bytes.Length, out writtenReport);
         ProjectBackend.TakeReport(writtenReport);
         if (written != needed)
-            return (null, false, Refusal(issues, (int)written));
-        return (Encoding.UTF8.GetString(bytes), issues.Any(issue => issue.Code == FillReset), string.Empty);
+            return (null, Refusal(issues, (int)written));
+        return (Encoding.UTF8.GetString(bytes), string.Empty);
+    }
+
+    // Sets next_anchored_id of a compute.json object to max(saved, highest set identifier + 1), so that an identifier is never reused
+    // and the saved value never decreases (ADR 0048, point 4).
+    private static void KeepNextAnchoredId(JsonObject root, IReadOnlyList<AnchoredSet> sets)
+    {
+        ulong saved = Unsigned(root, "next_anchored_id") ?? 1;
+        ulong above = sets.Select(set => (ulong)set.Id + 1).DefaultIfEmpty(1UL).Max();
+        root["next_anchored_id"] = JsonValue.Create(Math.Max(saved, above));
+    }
+
+    // The anchored object of compute.json (anchored.<id> of each set), created when the entry holds none.
+    private static JsonObject AnchoredObjectOrNew(JsonObject root)
+    {
+        if (root["anchored"] is not JsonObject sets)
+        {
+            sets = new JsonObject();
+            root["anchored"] = sets;
+        }
+        return sets;
+    }
+
+    // The rules object of a set (anchored.<id> of a compute.json object), or null when it holds none.
+    private static JsonObject? AnchoredSetObjectOf(JsonObject? root, uint set) =>
+        root?["anchored"] is JsonObject sets ? sets[Key(set)] as JsonObject : null;
+
+    // The anchored sets of the JSON array of loomora_editor_items_json (kind LOOMORA_KIND_ANCHORED). An entry that cannot be read is left out.
+    private static IReadOnlyList<AnchoredSet> ParseAnchoredSets(string text)
+    {
+        var sets = new List<AnchoredSet>();
+        if (JsonNode.Parse(text) is not JsonArray items)
+            return sets;
+        foreach (JsonNode? item in items)
+        {
+            if (item is JsonObject set && Id(set, "id") is uint id && Token(set, "name") is string name && Id(set, "image") is uint image)
+                sets.Add(new AnchoredSet(id, name, image));
+        }
+        return sets;
     }
 
     private static string Refusal(IReadOnlyList<SessionIssue> issues, int code) =>
@@ -926,13 +1012,28 @@ internal static class JobsEntry
             {
                 if (uint.TryParse(item.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
                     item.Value is JsonObject source)
-                    images[id] = new ImageSource(Flag(source, "anchored") ?? false, BlockedBy(source));
+                    images[id] = new ImageSource(Flag(source, "anchored") ?? false, BlockedBy(source),
+                                                 AnchoredSetSources(source["sets"]));
             }
         }
         return new NailSources(frames, images);
     }
 
-    // The Strings named in the blocked_by list of a frame or an image entry.
+    // The anchored sets of an image entry: each {"id", "blocked_by"}, in the order of the array. An entry that cannot be read is left out.
+    private static IReadOnlyList<AnchoredSetSource> AnchoredSetSources(JsonNode? node)
+    {
+        var list = new List<AnchoredSetSource>();
+        if (node is not JsonArray array)
+            return list;
+        foreach (JsonNode? item in array)
+        {
+            if (item is JsonObject set && Id(set, "id") is uint id)
+                list.Add(new AnchoredSetSource(id, BlockedBy(set)));
+        }
+        return list;
+    }
+
+    // The Strings named in the blocked_by list of a frame, an image or a set entry.
     private static IReadOnlyList<(uint Id, string Name)> BlockedBy(JsonObject source)
     {
         var list = new List<(uint Id, string Name)>();

@@ -3,7 +3,8 @@
 // the maximum number of nails, the reset of the customisation, the threshold of the image, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
 // fit of the box on the stage), the nail colour, the reason that disables the Import button, the empty stage once the list is
-// shown, and the hint under the Width (cm) field.
+// shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
+// duplicate-name message, the note of a set that Strings use, and their controls).
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,12 @@ internal static class ImagesPageSelfTest
         CheckMaxNails(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
+        CheckResetNotices(failures);
+        CheckSetNames(failures);
+        CheckOwnSets(failures);
+        CheckSetNameMessage(failures);
+        CheckSetUsersNote(failures);
+        CheckSetControls(failures);
         CheckThreshold(failures);
         CheckWidth(failures);
         CheckAnchoredPreview(failures);
@@ -386,19 +393,103 @@ internal static class ImagesPageSelfTest
         Expect(failures, again == reset && kept == tones, "a reset of a reset image must change nothing");
     }
 
-    // A type change that resets the anchored fill shows "Fill set to <stored fill>. <previous fill> <reason>.". The stored fill
-    // is read back from the rules, so the notice names what they hold. No reset, no notice (spec FR-016).
+    // A type change that resets an anchored set shows "Fill of "<set>" set to <stored fill>. <previous fill> <reason>.". The stored
+    // fill is read back from the rules, so the notice names what they hold (spec FR-016).
     private static void CheckFillResetNotice(List<string> failures)
     {
-        Expect(failures, ImagesPage.FillResetNotice(null, "edge", "needs solid shapes") is null,
-               "a type change without a fill reset must show no notice");
-        Expect(failures, ImagesPage.FillResetNotice("motif", "edge", "needs solid shapes") == "Fill set to Edge. Motif needs solid shapes.",
-               "a reset of Motif must show the notice Fill set to Edge. Motif needs solid shapes.");
-        Expect(failures, ImagesPage.FillResetNotice("mesh", "density", "needs solid shapes")
-                         == "Fill set to Density. Grid following the contours needs solid shapes.",
+        Expect(failures, ImagesPage.ResetNoticeOf(new[] { new FillReset("Top", "motif", "edge", "needs solid shapes") })
+                         == "Fill of \"Top\" set to Edge. Motif needs solid shapes.",
+               "a reset of the set Top from Motif must show the notice Fill of \"Top\" set to Edge. Motif needs solid shapes.");
+        Expect(failures, ImagesPage.ResetNoticeOf(new[] { new FillReset("Top", "mesh", "density", "needs solid shapes") })
+                         == "Fill of \"Top\" set to Density. Grid following the contours needs solid shapes.",
                "the notice must name the fill that the stored rules hold, not a fixed one");
-        Expect(failures, ImagesPage.FillResetNotice("motif", "edge", "needs solid shapes.") == "Fill set to Edge. Motif needs solid shapes.",
+        Expect(failures, ImagesPage.ResetNoticeOf(new[] { new FillReset("Top", "motif", "edge", "needs solid shapes.") })
+                         == "Fill of \"Top\" set to Edge. Motif needs solid shapes.",
                "the notice must end with one full stop");
+    }
+
+    // A type change that resets sets shows one line per set, in the order of the resets. No reset, no notice.
+    private static void CheckResetNotices(List<string> failures)
+    {
+        Expect(failures, ImagesPage.ResetNoticeOf(Array.Empty<FillReset>()) is null,
+               "a type change that resets no set must show no notice");
+        var resets = new[]
+        {
+            new FillReset("Top", "motif", "edge", "needs solid shapes"),
+            new FillReset("Side", "density", "edge", "needs solid shapes."),
+        };
+        Expect(failures, ImagesPage.ResetNoticeOf(resets)
+                         == "Fill of \"Top\" set to Edge. Motif needs solid shapes.\nFill of \"Side\" set to Edge. Density needs solid shapes.",
+               "a type change that resets two sets must show one line per set, in order");
+    }
+
+    // A new anchored set takes "Anchored nails" with the lowest free number of its image: 1 first, then the first number that no set
+    // of the image holds. A set with another name takes no number.
+    private static void CheckSetNames(List<string> failures)
+    {
+        Expect(failures, ImagesPage.DefaultSetName(Array.Empty<string>()) == "Anchored nails 1",
+               "a new anchored set in an image with no set must be named Anchored nails 1");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Anchored nails 1" }) == "Anchored nails 2",
+               "a new anchored set must take the number after the set Anchored nails 1");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Anchored nails 2" }) == "Anchored nails 1",
+               "a new anchored set must take the lowest free number, here 1");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Anchored nails 1", "Anchored nails 3" }) == "Anchored nails 2",
+               "a new anchored set must fill the gap in the numbers");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Border" }) == "Anchored nails 1",
+               "a set with another name must not take a number of the default name");
+    }
+
+    // The sets of an image are its own: the sets of the other images are left out, and the order of the list is kept.
+    private static void CheckOwnSets(List<string> failures)
+    {
+        var sets = new[] { new AnchoredSet(1, "Top", 1), new AnchoredSet(2, "Other", 2), new AnchoredSet(3, "Edge set", 1) };
+        Expect(failures, ImagesPage.OwnSets(sets, 1).Select(set => set.Id).SequenceEqual(new uint[] { 1, 3 }),
+               "the sets of an image must be the sets of that image only, in their order");
+        Expect(failures, ImagesPage.OwnSets(sets, 4).Count == 0, "an image with no set must hold no set");
+    }
+
+    // The core refuses a name another set of the same image uses: that refusal shows the page's text. Other refusals pass through.
+    private static void CheckSetNameMessage(List<string> failures)
+    {
+        Expect(failures, ImagesPage.SetNameMessage("name \"Top\" is already used by another set of image 3")
+                         == "The name is already used by another set of this image.",
+               "a duplicate set name must show the page's text for a name used in this image");
+        Expect(failures, ImagesPage.SetNameMessage("the image is missing") == "the image is missing",
+               "another refusal must pass through unchanged");
+    }
+
+    // The note of a set that Strings use: the set is read only and the note names those Strings. No note when no String uses it.
+    private static void CheckSetUsersNote(List<string> failures)
+    {
+        Expect(failures, ImagesPage.SetUsersNote("Top", Array.Empty<string>()) == string.Empty,
+               "a set that no String uses must show no note");
+        Expect(failures, ImagesPage.SetUsersNote("Top", new[] { "Portrait" }) == "\"Top\" is read only: the String \"Portrait\" uses it.",
+               "a set used by one String must be read only, with the String named");
+        Expect(failures, ImagesPage.SetUsersNote("Top", new[] { "Portrait", "Ring" })
+                         == "\"Top\" is read only: the Strings \"Portrait\" and \"Ring\" use it.",
+               "a set used by two Strings must name both");
+    }
+
+    // The sets of the image sit above the Width (cm) field: a dropdown with + and - beside it, and the note under it. Each control
+    // keeps its automation name and has its automation id.
+    private static void CheckSetControls(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("AnchoredSetBox") is Microsoft.UI.Xaml.Controls.ComboBox set
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(set) == "images.anchored-set-combo"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(set) == "Anchored nail set",
+               "the anchored nail sets must be a dropdown named Anchored nail set, with the automation id images.anchored-set-combo");
+        Expect(failures, page.FindName("AnchoredAddSetButton") is Microsoft.UI.Xaml.Controls.Button add
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(add) == "images.anchored-add-set-button"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(add) == "New anchored nail set",
+               "the + of the anchored nail sets must be named New anchored nail set, with the automation id images.anchored-add-set-button");
+        Expect(failures, page.FindName("AnchoredRemoveSetButton") is Microsoft.UI.Xaml.Controls.Button remove
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(remove) == "images.anchored-remove-set-button"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(remove) == "Delete anchored nail set",
+               "the - of the anchored nail sets must be named Delete anchored nail set, with the automation id images.anchored-remove-set-button");
+        Expect(failures, page.FindName("AnchoredSetNoteText") is Microsoft.UI.Xaml.Controls.TextBlock note
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(note) == "images.anchored-set-note-text",
+               "the note of a read-only anchored nail set must have the automation id images.anchored-set-note-text");
     }
 
     // The threshold is off (null) while its check is off, whatever the slider shows. While the check is on, it is the slider

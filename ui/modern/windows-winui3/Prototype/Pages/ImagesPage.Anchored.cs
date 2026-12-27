@@ -1,8 +1,9 @@
-// The Anchored nails sub-tab of the image editor (spec 014 FR-013 to FR-016): the fill of the anchored rules of the image, its
-// options, the nail diameter, the minimum distance and the maximum number of nails. "No anchored nails" removes the rules.
-// The Fill list follows the image type, and the Strings that use the image on fixed nails (FR-014, FR-014a). Nothing is
-// placed on this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync). The width
-// of the image, in centimetres, sits above the Fill list: it is stored on commit (StoreWidthAsync).
+// The Anchored nails sub-tab of the image editor (spec 014 FR-013 to FR-016, ADR 0048): the named anchored nail sets of the image,
+// chosen in a dropdown with + and - as the Supports editor does for fixed nail sets. The chosen set has its fill, its options, the
+// nail diameter, the minimum distance and the maximum number of nails. "No anchored nails" removes the rules of the set. A set that
+// a String uses is read only, with a note that names the Strings. Nothing is placed on this tab: the String runs place the nails.
+// The rules are stored as they change (StoreAnchoredAsync). The width of the image, in centimetres, is the image's own: it sits
+// above the Fill list and is stored on commit (StoreWidthAsync).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,11 +15,16 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 // One choice of the Fill list: its token, its text, and whether the person can pick it.
 internal sealed record AnchoredChoice(string Fill, string Text, bool Allowed);
+
+// One anchored set a type change reset: its name, the fill it had (ResetFrom), the fill it holds now (StoredFill) and the core reason
+// of the fill for the type.
+internal sealed record FillReset(string SetName, string ResetFrom, string StoredFill, string Reason);
 
 public sealed partial class ImagesPage
 {
@@ -50,6 +56,10 @@ public sealed partial class ImagesPage
 
     private const string NumbersNeeded = "The anchored nails need a value in each number box.";
 
+    // The name a new anchored set takes before its number, and the text of a name another set of the image uses.
+    internal const string DefaultSetBaseName = "Anchored nails";
+    internal const string DuplicateSetNameText = "The name is already used by another set of this image.";
+
     // The side of the placement icon of a fill, and the square it is centred in, in px (PlacementIcons draws in 36 px).
     private const double FillIconSize = 36;
     private const double FillThumbnailSize = 40;
@@ -60,8 +70,14 @@ public sealed partial class ImagesPage
         JobsEntry.PlacementEdge, JobsEntry.PlacementDensity, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh,
     };
 
-    // The anchored rules of the editor: the rules the image holds, or those of a fill just picked. Null for no rules.
+    // The anchored sets of the image being edited, in identifier order, and the chosen one (null while the image has no set). The
+    // rules of the chosen set, or those of a fill just picked. Null for no rules.
+    private IReadOnlyList<AnchoredSet> _sets = Array.Empty<AnchoredSet>();
+    private uint? _setId;
     private AnchoredRules? _rules;
+
+    // The items of the dropdown of the sets as last built: the dropdown is rebuilt only when they change.
+    private List<(uint Id, string Name)> _listedSets = new();
 
     // The name of a fill as the page shows it: in the Fill list, and in the notice of a reset.
     internal static string AnchoredLabel(string fill) => fill switch
@@ -75,8 +91,7 @@ public sealed partial class ImagesPage
     };
 
     // The Fill list: "No anchored nails" first, then the fills the image type allows, among Edge, Density, Motif and Grid following
-    // the contours. A fill that Strings with fixed nails block is disabled with the names of those Strings. "No anchored nails"
-    // stays available.
+    // the contours. A fill that `blockedBy` names is disabled with those names. "No anchored nails" stays available.
     internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills,
                                                                   IReadOnlyList<string> blockedBy)
     {
@@ -141,29 +156,36 @@ public sealed partial class ImagesPage
     private static string BlockedReason(IReadOnlyList<string> names) =>
         "blocked by the fixed nails of " + string.Join(", ", names.Select(name => "\"" + name + "\""));
 
-    // The notice of a type change that reset the anchored fill: the core reason of the fill, and the fill the rules now hold.
-    // Null when the type change reset nothing. The core reason is used as it is, without its last full stop.
-    internal static string? FillResetNotice(string? resetFrom, string storedFill, string reason)
+    // The notice line of an anchored set that a type change reset: the core reason of its fill, and the fill its rules now hold. The
+    // core reason is used as it is, without its last full stop.
+    private static string FillResetLine(FillReset reset)
     {
-        if (resetFrom == null)
-            return null;
-        string cause = reason.EndsWith('.') ? reason[..^1] : reason;
-        return "Fill set to " + AnchoredLabel(storedFill) + ". " + AnchoredLabel(resetFrom) + " " + cause + ".";
+        string cause = reset.Reason.EndsWith('.') ? reset.Reason[..^1] : reset.Reason;
+        return "Fill of \"" + reset.SetName + "\" set to " + AnchoredLabel(reset.StoredFill) + ". "
+               + AnchoredLabel(reset.ResetFrom) + " " + cause + ".";
     }
 
-    // The notice of a type change that reset the anchored fill: the rules now hold the fill the core set.
-    private void ShowFillReset(uint id, string type, string resetFrom)
+    // The notice of the sets a type change reset: one line per set, in the order given. Null when no set was reset.
+    internal static string? ResetNoticeOf(IReadOnlyList<FillReset> resets) =>
+        resets.Count == 0 ? null : string.Join("\n", resets.Select(FillResetLine));
+
+    // The notice of the sets a type change reset: the fill each set had, and the fill its rules now hold.
+    private void ShowFillReset(uint image, string type, IReadOnlyList<AnchoredReset> resets)
     {
-        _rules = JobsEntry.AnchoredRulesOf(Session, id);
-        string reason = JobsEntry.AnchoredFillsFor(type).FirstOrDefault(entry => entry.Fill == resetFrom)?.Reason ?? string.Empty;
-        _resetNotice = FillResetNotice(resetFrom, _rules?.Fill.Placement ?? JobsEntry.PlacementEdge, reason);
+        IReadOnlyList<AnchoredSet> sets = OwnSets(JobsEntry.AnchoredSetsOf(Session), image);
+        IReadOnlyList<FillAvailability> fills = JobsEntry.AnchoredFillsFor(type);
+        _resetNotice = ResetNoticeOf(resets.Select(reset => new FillReset(
+            sets.First(set => set.Id == reset.Set).Name,
+            reset.FromPlacement,
+            JobsEntry.AnchoredRulesOf(Session, reset.Set)?.Fill.Placement ?? JobsEntry.PlacementEdge,
+            fills.FirstOrDefault(entry => entry.Fill == reset.FromPlacement)?.Reason ?? string.Empty)).ToList());
     }
 
-    // The controls of the anchored rules, the width and the Fill list first. They are off with the reason while editing is blocked.
+    // The controls of the chosen set. The width is the image's own and is not one of them.
     private Control[] AnchoredControls() => new Control[]
     {
         AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, DensityPercentBox, MotifRadio, MotifStepBox,
-        GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox, WidthCmBox,
+        GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox,
     };
 
     // ---- the width of the image ----
@@ -245,13 +267,15 @@ public sealed partial class ImagesPage
             || Refused(result, null, "Edit of \"" + edited.Facts.Name + "\"", result.Unchanged, "Correct the width, then try again.");
     }
 
-    // The token of the fill the Fill list shows, or null while no choice is made (a new image).
-    private string? CurrentFill() => AnchoredFillBox.SelectedItem is ComboBoxItem { Tag: string fill } ? fill : null;
+    // The token of the fill the Fill list shows, or null while no set is chosen (the image has none, or none is laid out yet).
+    private string? CurrentFill() =>
+        _setId != null && AnchoredFillBox.SelectedItem is ComboBoxItem { Tag: string fill } ? fill : null;
 
-    // The Fill list of the image `id` under the type `type`, with `select` chosen (null for none).
-    private void ShowAnchoredChoices(uint id, string type, string? select)
+    // The Fill list under the type `type`, with `select` chosen (null for none). No fill is blocked: a set that a String uses is read
+    // only as a whole (UsersOfChosenSet).
+    private void ShowAnchoredChoices(string type, string? select)
     {
-        IReadOnlyList<AnchoredChoice> choices = AnchoredChoices(JobsEntry.AnchoredFillsFor(type), BlockedNamesOf(id));
+        IReadOnlyList<AnchoredChoice> choices = AnchoredChoices(JobsEntry.AnchoredFillsFor(type), Array.Empty<string>());
         Quietly(() =>
         {
             AnchoredFillBox.Items.Clear();
@@ -260,12 +284,6 @@ public sealed partial class ImagesPage
             AnchoredFillBox.SelectedItem = AnchoredFillBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (item.Tag as string) == select);
         });
     }
-
-    // The names of the Strings that block the anchored fills of the image `id`: those on fixed nails with its support.
-    private IReadOnlyList<string> BlockedNamesOf(uint id) =>
-        JobsEntry.NailSourcesOf(Session).Images.TryGetValue(id, out ImageSource? source)
-            ? source.BlockedBy.Select(block => block.Name).ToArray()
-            : Array.Empty<string>();
 
     // The controls show `_rules`, or the defaults of a fill when the image holds none. Values only: the groups of the fill are laid
     // out by ShowAnchoredFields, which a value commit does not run.
@@ -308,6 +326,7 @@ public sealed partial class ImagesPage
     {
         string? fill = CurrentFill();
         string? options = FillOptionsHeader(fill);
+        AnchoredFillBox.Visibility = VisibleIf(_setId != null);
         AnchoredFields.Visibility = VisibleIf(fill != null && fill != NoAnchoredFill);
         DensityOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementDensity);
         MotifOptions.Visibility = VisibleIf(fill == JobsEntry.PlacementMotif);
@@ -438,31 +457,261 @@ public sealed partial class ImagesPage
         };
     }
 
-    // Stores the anchored rules when a fill is chosen and its numbers are filled. Until a choice is made (a new image), nothing is
-    // stored. True when nothing needs storing, or the rules are stored.
+    // Stores the anchored rules when a set and a fill are chosen and the numbers are filled. Until a choice is made (an image with no
+    // set), nothing is stored. True when nothing needs storing, or the rules are stored.
     private async Task<bool> StoreAnchoredAsync(EditedImage edited)
     {
         if (CurrentFill() == null)
             return true;
         if (AnchoredProblem() != null)
             return false;
-        return await SaveAnchoredAsync(edited.Facts.Id, "Edit of \"" + edited.Facts.Name + "\"");
+        return await SaveAnchoredAsync("Edit of \"" + edited.Facts.Name + "\"");
     }
 
-    // Stores the anchored rules of the controls: none for "No anchored nails". True when stored.
-    private async Task<bool> SaveAnchoredAsync(uint id, string operation)
+    // Stores the anchored rules of the controls on the chosen set: none for "No anchored nails". True when stored.
+    private async Task<bool> SaveAnchoredAsync(string operation)
     {
         string fill = CurrentFill() ?? throw new InvalidOperationException("The anchored choice is made before the editor is saved.");
+        AnchoredSet set = ChosenSet() ?? throw new InvalidOperationException("The anchored set is chosen before the editor is saved.");
         AnchoredRules? rules = fill == NoAnchoredFill
             ? null
             : ReadRules(_rules ?? throw new InvalidOperationException("A fill chosen on the page has its rules."));
-        (SessionResult result, string? problem) = await JobsEntry.SetAnchoredRulesAsync(Session, id, rules);
+        (SessionResult result, string? problem) = await JobsEntry.SetAnchoredRulesAsync(Session, set, rules);
         if (result.Succeeded)
             return true;
         return Refused(result, problem, operation, result.Unchanged, "Correct the anchored nails, then try again.");
     }
 
+    // ---- the anchored sets of the image ----
+
+    // The anchored sets of an image, in identifier order: the sets of the other images are left out (ADR 0048).
+    internal static IReadOnlyList<AnchoredSet> OwnSets(IEnumerable<AnchoredSet> sets, uint image) =>
+        sets.Where(set => set.Image == image).ToList();
+
+    // The name a new set takes: DefaultSetBaseName with the lowest number from 1 whose name no set of the image holds.
+    internal static string DefaultSetName(IEnumerable<string> usedNames)
+    {
+        var used = new HashSet<string>(usedNames, StringComparer.Ordinal);
+        for (int number = 1; ; number++)
+        {
+            string name = DefaultSetBaseName + " " + number.ToString(CultureInfo.InvariantCulture);
+            if (!used.Contains(name))
+                return name;
+        }
+    }
+
+    // The page's text for a refusal of a name another set of the image uses (the core says so). Other refusals pass through.
+    internal static string SetNameMessage(string text) =>
+        text.Contains("is already used by another set", StringComparison.Ordinal) ? DuplicateSetNameText : text;
+
+    // The note under the dropdown of a set that Strings use: the set is read only, and the note names those Strings. Empty when no
+    // String uses it.
+    internal static string SetUsersNote(string name, IReadOnlyList<string> users)
+    {
+        if (users.Count == 0)
+            return string.Empty;
+        var quoted = users.Select(user => "\"" + user + "\"").ToList();
+        string names = quoted.Count == 1 ? quoted[0] : string.Join(", ", quoted.Take(quoted.Count - 1)) + " and " + quoted[^1];
+        return users.Count == 1
+            ? "\"" + name + "\" is read only: the String " + names + " uses it."
+            : "\"" + name + "\" is read only: the Strings " + names + " use it.";
+    }
+
+    // The chosen set of the image, or null while none is chosen.
+    private AnchoredSet? ChosenSet() => _sets.FirstOrDefault(set => set.Id == _setId);
+
+    // The name of the chosen set, or an empty text while none is chosen.
+    private string CurrentSetName() => ChosenSet()?.Name ?? string.Empty;
+
+    // The rules of the chosen set, or null when it has none or none is chosen.
+    private AnchoredRules? ChosenRules() => _setId is uint set ? JobsEntry.AnchoredRulesOf(Session, set) : null;
+
+    // The names of the Strings that use the chosen set (ImageSource.Sets). A set that a String uses is read only.
+    private IReadOnlyList<string> UsersOfChosenSet()
+    {
+        if (_edited is not { } edited || _setId is not uint set
+            || !JobsEntry.NailSourcesOf(Session).Images.TryGetValue(edited.Facts.Id, out ImageSource? source))
+            return Array.Empty<string>();
+        return source.Sets.FirstOrDefault(item => item.Id == set)?.BlockedBy.Select(block => block.Name).ToArray()
+            ?? Array.Empty<string>();
+    }
+
+    // Shows the sets of the image in the dropdown, with the chosen one. The items are rebuilt only when the names change: a rebuild
+    // while the box is typed in would break the typing.
+    private void ShowAnchoredSetNames()
+    {
+        var listed = _sets.Select(set => (set.Id, set.Name)).ToList();
+        Quietly(() =>
+        {
+            if (!listed.SequenceEqual(_listedSets))
+            {
+                AnchoredSetBox.Items.Clear();
+                foreach ((uint id, string name) in listed)
+                    AnchoredSetBox.Items.Add(SetEntry(id, name));
+                _listedSets = listed;
+            }
+            AnchoredSetBox.SelectedItem = AnchoredSetBox.Items.OfType<ComboBoxItem>()
+                .FirstOrDefault(item => item.Tag is uint tag && tag == _setId);
+            AnchoredSetBox.Text = CurrentSetName();
+        });
+    }
+
+    // An entry of the dropdown of the sets: the identifier of the set as its tag, and its name, which is its accessible name too.
+    private static ComboBoxItem SetEntry(uint id, string name)
+    {
+        var item = new ComboBoxItem { Tag = id, Content = new TextBlock { Text = name } };
+        AutomationProperties.SetName(item, name);
+        return item;
+    }
+
+    // Shows the chosen set: the dropdown, the Fill list for the type in the box with the fill of its rules, the values, the groups,
+    // the state of the controls and its preview. Runs when the set changes or the editor opens, never after a value commit.
+    private void ShowAnchoredSetLayout()
+    {
+        if (_edited == null)
+            return;
+        ShowAnchoredSetNames();
+        ShowAnchoredChoices(TypeToken(TagOf(EditTypeBox)), OpeningFill(_rules?.Fill.Placement));
+        ShowAnchoredValues();
+        ShowAnchoredFields();
+        ApplyEditorState();
+        RefreshAnchoredPreview();
+    }
+
+    // Chooses the set `set` of the image: its rules are loaded and its layout is shown.
+    private void ChooseSet(uint set)
+    {
+        _setId = set;
+        _rules = ChosenRules();
+        ShowAnchoredSetLayout();
+    }
+
+    // Enter and the loss of focus of the text box of the dropdown store the name typed in it. The hooks are removed before they are
+    // added, so a second load keeps one hook.
+    private void HookSetNameBox()
+    {
+        if (FindNameBox(AnchoredSetBox) is not { } box)
+            return;
+        box.KeyDown -= AnchoredSetBox_KeyDown;
+        box.KeyDown += AnchoredSetBox_KeyDown;
+        box.LostFocus -= AnchoredSetBox_LostFocus;
+        box.LostFocus += AnchoredSetBox_LostFocus;
+    }
+
+    // The text box that edits the dropdown (its template part EditableText), or null when the template has none.
+    private static TextBox? FindNameBox(DependencyObject parent)
+    {
+        for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is TextBox { Name: "EditableText" } box)
+                return box;
+            if (FindNameBox(child) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    // Focuses the name in the dropdown with its whole text selected, so that the name typed next replaces it.
+    private void SelectSetName()
+    {
+        if (FindNameBox(AnchoredSetBox) is not { } box)
+            return;
+        box.Focus(FocusState.Programmatic);
+        box.SelectAll();
+    }
+
+    // The name typed in the dropdown is stored on Enter or when the box loses focus. A blank name is not stored: the box shows the name
+    // the set has. A name is stored only when it differs from the stored one.
+    private async Task CommitSetNameAsync()
+    {
+        if (_quiet || _edited == null || _setId is not uint set)
+            return;
+        string name = AnchoredSetBox.Text.Trim();
+        if (name.Length == 0)
+            ShowAnchoredSetNames();
+        else if (name != CurrentSetName())
+            await CommitAsync(_ => RenameSetAsync(set, name));
+    }
+
+    // Renames a set. The core refuses a name another set of the image uses, and the page shows its text.
+    private async Task<bool> RenameSetAsync(uint set, string name)
+    {
+        SessionResult renamed = await Session.EditAsync(editor => Native.EditorAnchoredRename(editor, set, name));
+        string operation = "Rename of the anchored nail set \"" + CurrentSetName() + "\"";
+        return renamed.Succeeded
+            || Refused(renamed, SetNameMessage(renamed.Reason), operation, renamed.Unchanged, "Type another name, then press Enter.");
+    }
+
+    // Adds a set to the image, named with the lowest free number, and chooses it. Its rules are none (No anchored nails).
+    private async Task<bool> AddSetAsync(EditedImage edited)
+    {
+        uint image = edited.Facts.Id;
+        string json = new JsonObject { ["name"] = DefaultSetName(_sets.Select(set => set.Name)) }.ToJsonString();
+        uint added = 0;
+        SessionResult result = await Session.EditAsync(editor => Native.EditorAddAnchored(editor, image, json, out added));
+        if (!result.Succeeded)
+            return Refused(result, null, "Add of an anchored nail set", result.Unchanged, "Try again.");
+        _setId = added;
+        return true;
+    }
+
+    // Removes a set through the dependents dialog, which lists the Strings it removes and asks first. True when removed.
+    private async Task<bool> RemoveSetAsync(uint set, string name)
+    {
+        SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
+            (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindAnchored, set, confirm),
+            Native.KindAnchored, set, DependentsChange.Remove, "Removing the anchored nail set \"" + name + "\"");
+        if (removed.Cancelled)
+            return false;
+        return removed.Succeeded
+            || Refused(removed, null, "Removal of the anchored nail set \"" + name + "\"", removed.Unchanged, "Try again.");
+    }
+
     // ---- events ----
+
+    // A set is picked in the dropdown. The pending values of the set shown are stored first. A set is left only when its values are
+    // valid: otherwise the dropdown shows the set shown again, and the reason shows under the fields.
+    private async void AnchoredSetBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_quiet || _edited == null || AnchoredSetBox.SelectedItem is not ComboBoxItem { Tag: uint id } || id == _setId)
+            return;
+        await FlushStoresAsync();
+        if (AnchoredProblem() != null)
+        {
+            ShowAnchoredSetNames();
+            ApplyEditorState();
+            return;
+        }
+        ChooseSet(id);
+    }
+
+    private async void AnchoredSetBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (FieldGate.IsCommitKey(e.Key))
+            await CommitSetNameAsync();
+    }
+
+    private async void AnchoredSetBox_LostFocus(object sender, RoutedEventArgs e) => await CommitSetNameAsync();
+
+    // + adds a set named with the lowest free number, and shows it with its name selected: the name is typed over.
+    private async void AnchoredAddSet_Click(object sender, RoutedEventArgs e)
+    {
+        if (_edited == null || !await CommitAsync(AddSetAsync))
+            return;
+        ShowAnchoredSetLayout();
+        SelectSetName();
+    }
+
+    // - removes the chosen set. The pending values are stored first, so the set removed is the set shown.
+    private async void AnchoredRemoveSet_Click(object sender, RoutedEventArgs e)
+    {
+        await FlushStoresAsync();
+        if (_edited == null || ChosenSet() is not { } set)
+            return;
+        if (await CommitAsync(_ => RemoveSetAsync(set.Id, set.Name)))
+            ShowAnchoredSetLayout();
+    }
 
     // A fill is picked: its rules take the defaults of the fill, and a new seed. "No anchored nails" removes the rules.
     private async void AnchoredFill_SelectionChanged(object sender, SelectionChangedEventArgs e)
