@@ -13,7 +13,7 @@ Reading notes:
 - The words "must" / "may" are normative: *must* = requirement, *may* = option.
 - Items marked **[Proposal]** were not explicitly requested; they fill a gap noticed during the consolidation and are to be validated.
 - Annex A traces each user request to its section; Annex B is the revision history.
-- **Backend language (since 2026-11-12, ADR 0001)**: the backend is one C++11 code base behind a handwritten C API; Rust, Cargo, `cbindgen` and UniFFI are abandoned. Where this document still names a Rust crate or tool (`rayon`, `wgpu`, `axum`, `tokio`, `btleplug`, `rusqlite`, `fluent-rs`, `gtk-rs`, `wasm-bindgen`, `parry3d`, the `loomora-*` crate names…), read the role it plays (parallel CPU engine, GPU compute, embedded server, BLE, persistence, translation, geometry); the C++ library for each role is chosen when the feature is built, and the phase 0 probe tried none of them.
+- **Backend language (since 2026-11-12, ADR 0001)**: the backend is one C++11 code base behind a handwritten C API. Rust, Cargo, `cbindgen` and UniFFI are abandoned. Where this document still names a Rust crate or tool (`rayon`, `wgpu`, `axum`, `tokio`, `btleplug`, `fluent-rs`, `gtk-rs`, `wasm-bindgen`, `parry3d`, the `loomora-*` crate names…), read the role it plays (parallel CPU engine, GPU compute, embedded server, BLE, persistence, translation, geometry); the C++ library for each role is chosen when the feature is built, and the phase 0 probe tried none of them.
 
 ---
 
@@ -917,7 +917,7 @@ loomora/
 │   ├── loomora-pdf/          # 1:1 PDF templates, tiling, data sheet, printing
 │   ├── loomora-ar/           # Camera frames: contour and marker detection, pose estimation, nail projection (§8.4); capture and drawing stay in the UIs
 │   ├── loomora-net/          # HTTP/WebSocket server (axum, tokio), QR, BLE (btleplug)
-│   ├── loomora-storage/      # Transactional persistence (SQLite via rusqlite)
+│   ├── loomora-storage/      # Atomic file persistence (.loomora file, progress of §10.2)
 │   ├── loomora-app/          # States, use cases, view-models, UI-independent; system service interfaces
 │   ├── loomora-ffi/          # Glue without logic: JNI (Android), `LibraryImport` declarations (C#); today `bridge/` and the UI projects
 │   ├── loomora-capi/         # Handwritten stable C API `loomora.h` (C89), the only boundary; today `core/include/`
@@ -929,7 +929,7 @@ loomora/
 └── cli/                      # Batch computation, headless server, tests (not built)
 ```
 
-Indicative libraries (Rust crate names, historic: see the reading note on the backend language): `nalgebra` or `glam`, `geo`, `lyon_geom`, `image`, `rayon`, `wgpu`, `naga`, `axum`, `tokio`, `btleplug`, `rusqlite`, `fluent`, `uniffi`, `wasm-bindgen`, `gtk4`, `parry3d` (BVH, intersections), `stl_io`, `tobj`, `ply-rs`, `gltf`.
+Indicative libraries (Rust crate names, historic: see the reading note on the backend language): `nalgebra` or `glam`, `geo`, `lyon_geom`, `image`, `rayon`, `wgpu`, `naga`, `axum`, `tokio`, `btleplug`, `fluent`, `uniffi`, `wasm-bindgen`, `gtk4`, `parry3d` (BVH, intersections), `stl_io`, `tobj`, `ply-rs`, `gltf`.
 
 ---
 
@@ -947,7 +947,7 @@ Indicative libraries (Rust crate names, historic: see the reading note on the ba
 
 ### 15.1 Phase 0 — Technical validation and PoC
 
-**Objective**: confirm, through experiment, that the technical choices (Rust, FFI, native UIs, GPU, SQLite, server, Bluetooth, voice, WebAssembly, 3D…) hold up on the **oldest targeted systems**, and decide, before any substantial development, what is kept, restricted or abandoned.
+**Objective**: confirm, through experiment, that the technical choices (Rust, FFI, native UIs, GPU, atomic file writes, server, Bluetooth, voice, WebAssembly, 3D…) hold up on the **oldest targeted systems**, and decide, before any substantial development, what is kept, restricted or abandoned.
 
 #### 15.1.1 Method
 1. **Inventory**: each technical choice in the document is a hypothesis to validate, listed in the matrix of §15.1.4 with a measurable success criterion and a fallback.
@@ -973,7 +973,7 @@ Indicative libraries (Rust crate names, historic: see the reading note on the ba
 The PoC exercises, on each target, the whole technical chain with fixed reference data:
 1. Load an embedded test image; compute with the **greedy** algorithm a 1,000-line path on 200 nails (circle), **CPU** engine; on the targets that allow it, repeat with the **GPU** engine and compare.
 2. Write then read back a **`.loomora`** file (§9.1); compare byte by byte with the reference file produced on another architecture, including a **big-endian** one.
-3. Save the progress in **SQLite** at each step, then kill the process abruptly and verify the resume.
+3. Save the progress with an **atomic write** at each step, then kill the process abruptly and verify the resume.
 4. Display the path in the platform's **native view** (5,000 segments) with the three themes (light, dark, high contrast).
 5. Speak "Nail 84, clockwise" with the **system speech synthesis**; attempt recognition of "Next" (or cleanly note its absence).
 6. Generate a **1:1 PDF template** and print it; measure the scale with calipers.
@@ -999,7 +999,7 @@ Each step produces a success or failure result and measurements (time, peak memo
 | V8 | **iOS 15 UI** | SwiftUI | Same; light, dark and contrast themes | Occasional UIKit |
 | V9 | **Windows UI** | WinUI 3 (minimum Windows version to be set); MFC on XP (`v141_xp`) | Preview screen, list, dialog boxes, printing; themes drawn on XP | MFC only, or abandon XP |
 | V10 | **Linux UI** | GTK 4 versus Slint on Ubuntu 20.04, Debian 11, ARM 32-bit; Flatpak and AppImage | Starts; Arabic, CJK and RTL correct; high contrast | Slint, or tier C (web UI) |
-| V11 | **SQLite persistence** | All, including XP, ARM 32-bit and big-endian | Synchronous write at each nail; survives abrupt shutdown and power cut; acceptable latency on slow storage | Home-made append-only journal |
+| V11 | **Atomic persistence** | All, including XP, ARM 32-bit and big-endian | Synchronous write at each nail; survives abrupt shutdown and power cut; acceptable latency on slow storage | Home-made append-only journal |
 | V12 | **Embedded server and QR** | XP (without `tokio`), Android client (cleartext HTTP, API ≥ 28), iOS (local network) | PC → phone transfer with resume (`Range`) | File transfer only |
 | V13 | **Bluetooth Low Energy** | Android API 21, iOS 15, Windows 10, macOS 11, Linux (BlueZ); XP excluded | Transfer of 15 to 40 KB with CRC, negotiated MTU and resume | BLE removed; file and HTTP |
 | V14 | **System voice** | Android API 21, iOS 15, Windows (SAPI from XP to 11), macOS, Linux | Multilingual synthesis and recognition of 3 words; absence handled by clean disabling | Synthesis only |
@@ -1031,7 +1031,7 @@ These decisions remain **provisional** until they are validated by the phase 0 P
 |---|---|---|
 | 1 | UI | **Native UI per platform**, two per platform (Legacy and Modern, ADR 0008): Kotlin and Java views (Android), SwiftUI and Objective-C (iOS, iPadOS, macOS; not built), PWA / WebAssembly (web); Windows: WinUI 3 + Win32 (no. 8); Linux: see no. 9. **Tauri ruled out** (§2.2) |
 | 2 | Minimum iOS | **iOS 15.0**, with possible functional restrictions on missing APIs (the spec 001 target iOS 5 is untried until a trial; owner decision 2026-11-15) |
-| 3 | Persistence | **SQLite (`rusqlite`, embedded SQLite)** — chosen by default, the user having no preference: transactional, portable across 32 / 64-bit and little / big-endian, mature tooling. `redb` ruled out (less proven on exotic architectures) |
+| 3 | Persistence | **Atomic file writes**: the `.loomora` file (§9.1) and the progress file of the application data (§10.2), each written to a temporary file that then replaces the old one. No database engine. |
 | 4 | Speech recognition | **System API only**; feature disabled if it is absent (§10.1) |
 | 5 | `.loomora` format | Validated; specified in §9.1 (rewritten 2026-11-17 from spec 002): a **project** of several frames (2D and 3D), layouts, images, spools and results; **no weaving progress in the file** (application data, §10.2); **no hard limit** on elements or size (warnings above thresholds, refusal only for an abnormal decompression ratio or a failed allocation or write); `light` and `full` profiles; export of a subset of results |
 | 6 | PWA / WebAssembly | **In scope** (P2) |
