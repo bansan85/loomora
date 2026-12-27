@@ -261,6 +261,19 @@ inline std::string anchored_set_member(std::uint32_t set_id, std::uint32_t image
            "\"low_threshold\":50,\"high_threshold\":150}}";
 }
 
+// Adds the anchored set item `set_id` of `image` to the editor (ADR 0048 point 1): the item that
+// anchored_set_member names. The validation prunes a set of compute.json that has no item. Set ids
+// are allocated in order, so the sets 1 .. set_id - 1 must exist first. Returns the editor's error,
+// or LOOMORA_ERR_INVALID when the editor gives another identifier.
+inline int32_t add_anchored_set(loomora_editor *e, std::uint32_t image, std::uint32_t set_id) {
+    const std::string json = "{\"name\":\"Set " + num(set_id) + "\"}";
+    std::uint32_t id = 0;
+    const int32_t rc = loomora_editor_add_anchored(e, image, json.c_str(), &id);
+    if (rc != 0)
+        return rc;
+    return id == set_id ? 0 : LOOMORA_ERR_INVALID;
+}
+
 // compute.json with the members `strings` (String members, comma separated, may be empty), `images`
 // (image members, may be empty) and `sets` (anchored set members, comma separated, may be empty).
 // The identifier of the next String is `next_string_id`. With sets, next_anchored_id is

@@ -96,6 +96,20 @@ int32_t add_other_image(loomora_editor *e, uint32_t *id) {
                                     image.size(), &thumb[0], thumb.size(), id);
 }
 
+// Adds the anchored set items 1 .. count of the image `image` (ADR 0048 point 1): the sets that the
+// rules of compute.json name. Set ids are allocated in order, so set k is the k-th item.
+int32_t add_anchored_sets(loomora_editor *e, uint32_t image, unsigned count) {
+    for (unsigned i = 1; i <= count; ++i) {
+        const std::string json = "{\"name\":\"Set " + path_reference::uint_text(i) + "\"}";
+        uint32_t set = 0;
+        const int32_t rc = loomora_editor_add_anchored(e, image, json.c_str(), &set);
+        if (rc != 0)
+            return rc;
+        REQUIRE(set == i);
+    }
+    return 0;
+}
+
 // An anchored set (anchored.<set> of compute.json) of the image `image`: the Edge rules,
 // `max_nails` nails and `min_distance_mm` between them.
 std::string edge_set_json(uint32_t image, unsigned max_nails, unsigned min_distance_mm) {
@@ -200,17 +214,18 @@ std::string density_compute(const path_reference::Ids &ids, unsigned max_nails,
 // The compute text of an anchored project, built from its items (anchored_compute or one of its fills).
 using ComputeText = std::string (*)(const path_reference::Ids &, unsigned, unsigned);
 
-// Builds the anchored project with the compute text `compute`, saves it to `path` and opens it read-only into
-// *project. *ids holds its items.
-bool open_anchored_with(const std::string &path, ComputeText compute, unsigned max_nails,
-                        unsigned min_distance_mm, path_reference::Ids *ids,
+// Builds the anchored project with the compute text `compute` and `set_count` anchored set items on
+// its image, saves it to `path` and opens it read-only into *project. *ids holds its items.
+bool open_anchored_with(const std::string &path, ComputeText compute, unsigned set_count,
+                        unsigned max_nails, unsigned min_distance_mm, path_reference::Ids *ids,
                         loomora_project **project) {
     *project = nullptr;
     loomora_editor *editor = nullptr;
     if (loomora_editor_create(path_reference::project_random(), kName, path_reference::kCreatedAt,
                               &editor) != 0)
         return false;
-    const bool added = add_anchored_items(editor, ids) == 0;
+    const bool added = add_anchored_items(editor, ids) == 0 &&
+                       add_anchored_sets(editor, ids->image, set_count) == 0;
     const bool built = added && path_reference::set_compute_text(
                                     editor, compute(*ids, max_nails, min_distance_mm)) == 0;
     const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;
@@ -227,8 +242,8 @@ bool open_anchored_with(const std::string &path, ComputeText compute, unsigned m
 // and opens it read-only into *project. *ids holds its items.
 bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_distance_mm,
                    path_reference::Ids *ids, loomora_project **project, bool motif = false) {
-    return open_anchored_with(path, motif ? motif_compute : anchored_compute, max_nails, min_distance_mm, ids,
-                              project);
+    return open_anchored_with(path, motif ? motif_compute : anchored_compute, 1, max_nails,
+                              min_distance_mm, ids, project);
 }
 
 // Creates a job of the String 1 on `target`, a square of kTargetSide pixels, with 1 GiB available.
@@ -566,7 +581,7 @@ TEST_CASE("anchored String: the second of two anchored sets of its image places 
     fstest::ScratchDir dir("anchored-second-set");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored_with(dir.file("second-set.loomora"), two_sets_compute, 40, 2, &ids,
+    REQUIRE(open_anchored_with(dir.file("second-set.loomora"), two_sets_compute, 2, 40, 2, &ids,
                                &project));
     const std::vector<std::uint8_t> target = disk_rgba();
     loomora_path_job *job = nullptr;
@@ -596,6 +611,7 @@ TEST_CASE("anchored String: a set that belongs to another image is refused", "[a
     REQUIRE(add_anchored_items(editor, &ids) == 0);
     uint32_t other = 0;
     REQUIRE(add_other_image(editor, &other) == 0);
+    REQUIRE(add_anchored_sets(editor, other, 1) == 0);
     const std::string compute =
         compute_with_sets(ids, 1, "\"1\":" + edge_set_json(other, 120, 2), 2);
     CHECK(path_reference::set_compute_text(editor, compute) == LOOMORA_ERR_INVALID_ITEM);
@@ -606,8 +622,8 @@ TEST_CASE("anchored String: a set that the project lacks is refused by the job",
     fstest::ScratchDir dir("anchored-missing-set");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored_with(dir.file("missing-set.loomora"), missing_set_compute, 120, 2, &ids,
-                               &project));
+    REQUIRE(open_anchored_with(dir.file("missing-set.loomora"), missing_set_compute, 1, 120, 2,
+                               &ids, &project));
     const std::string request = "{\"string\":1}";
     char msg[256] = {0};
     CHECK(loomora_path_validate(project, request.c_str(), kAvailableBytes, msg, sizeof msg) ==
@@ -649,7 +665,8 @@ TEST_CASE("anchored String: a density fill places no nail on a transparent borde
     fstest::ScratchDir dir("anchored-density-transparent");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored_with(dir.file("density.loomora"), density_compute, 50, 2, &ids, &project));
+    REQUIRE(
+        open_anchored_with(dir.file("density.loomora"), density_compute, 1, 50, 2, &ids, &project));
     const std::vector<std::uint8_t> target = transparent_border_rgba();
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, target, &job) == 0);

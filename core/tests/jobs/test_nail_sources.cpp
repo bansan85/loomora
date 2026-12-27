@@ -58,6 +58,17 @@ std::string who(const std::string &id, const std::string &name) {
     return "{\"string\":" + id + ",\"name\":\"" + name + "\"}";
 }
 
+// Adds the anchored set items 1 .. count of the image `image` (ADR 0048 point 1), the sets that
+// compute_text names. Set ids are allocated in order, so set k is the k-th item.
+void add_sets(loomora_editor *e, std::uint32_t image, unsigned count) {
+    for (unsigned i = 1; i <= count; ++i) {
+        const std::string json = "{\"name\":\"Set " + std::to_string(i) + "\"}";
+        std::uint32_t set = 0;
+        REQUIRE(loomora_editor_add_anchored(e, image, json.c_str(), &set) == 0);
+        REQUIRE(set == i);
+    }
+}
+
 } // namespace
 
 TEST_CASE("nail sources: every frame and image of the project is listed", "[string]") {
@@ -93,6 +104,7 @@ TEST_CASE("nail sources: a String with a layout on a fixed frame blocks nothing"
     loomora_editor *e = nullptr;
     multi_project::Ids ids;
     REQUIRE(multi_project::build_small(&e, &ids) == 0);
+    add_sets(e, ids.image[0], 1);
     const std::string image = std::to_string(ids.image[0]);
     const std::string compute =
         compute_text(image, anchored_set("1", image),
@@ -116,6 +128,7 @@ TEST_CASE("nail sources: a String that uses an anchored set blocks its frame and
     uint32_t bare = 0;
     const std::string frame = multi_project::rect_json("Bare", 500, 500);
     REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
+    add_sets(e, ids.image[0], 1);
     const std::string image = std::to_string(ids.image[0]);
     const std::string compute =
         compute_text(image, anchored_set("1", image),
@@ -139,6 +152,7 @@ TEST_CASE("nail sources: an image with two sets lists both sets, each with its S
     uint32_t bare = 0;
     const std::string frame = multi_project::rect_json("Bare", 500, 500);
     REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
+    add_sets(e, ids.image[0], 2);
     const std::string image = std::to_string(ids.image[0]);
     const std::string on_bare = std::to_string(bare);
     // Strings 1 and 3 use set 1, String 2 uses set 2.

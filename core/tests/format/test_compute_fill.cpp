@@ -65,8 +65,8 @@ int32_t collect(void *user, const std::uint8_t *data, std::size_t len) {
     return 0;
 }
 
-// A project with one 2D frame that has no layout, one spool and one image of 64 x 64 px (the image of
-// the String).
+// A project with one 2D frame that has no layout, one spool, one image of 64 x 64 px (the image of
+// the String) and its anchored set 1 (ADR 0048 point 1).
 struct Project {
     loomora_editor *e;
     uint32_t frame;
@@ -77,6 +77,9 @@ struct Project {
         REQUIRE(loomora_editor_add_frame(e, json.c_str(), &frame) == 0);
         REQUIRE(basic_project::add_spools(e, 1) == 0);
         REQUIRE(basic_project::add_image(e, &image, 64) == 0);
+        uint32_t set = 0;
+        REQUIRE(loomora_editor_add_anchored(e, image, "{\"name\":\"Edge\"}", &set) == 0);
+        REQUIRE(set == 1);
     }
     ~Project() { loomora_editor_close(e); }
     Project(const Project &) = delete;

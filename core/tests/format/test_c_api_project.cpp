@@ -69,6 +69,7 @@ TEST_CASE(
                                      1),
         2, multi_project::photo_image_member(ids.image[2]),
         multi_project::anchored_set_member(1, ids.image[2]), 2);
+    REQUIRE(multi_project::add_anchored_set(e, ids.image[2], 1) == 0);
     REQUIRE(set_compute(e, blocked) == 0);
 
     const std::vector<loomora_nail> nails = multi_project::ring_2d(8, 40);

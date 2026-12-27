@@ -130,15 +130,19 @@ bool build_project(const std::string &path, const std::string &type, const std::
                               &editor) != 0)
         return false;
     path_reference::Ids ids;
+    std::uint32_t set = 0;
     const std::string frame = path_reference::frame_json(kSupportMm);
     path_reference::Bytes source = path_reference::make_gradient_png(kSide, kSide);
     path_reference::Bytes thumb = path_reference::make_gradient_png(kThumbSide, kThumbSide);
+    // The anchored set 1 of the image, which compute_text names (ADR 0048 point 1).
     const bool added =
         loomora_editor_add_frame(editor, frame.c_str(), &ids.frame) == 0 &&
         loomora_editor_add_image(editor, image_json().c_str(), &source[0], source.size(),
                                  &source[0], source.size(), &thumb[0], thumb.size(),
                                  &ids.image) == 0 &&
-        loomora_editor_add_spool(editor, path_reference::spool_json().c_str(), &ids.spool) == 0;
+        loomora_editor_add_spool(editor, path_reference::spool_json().c_str(), &ids.spool) == 0 &&
+        loomora_editor_add_anchored(editor, ids.image, "{\"name\":\"Bench set\"}", &set) == 0 &&
+        set == 1;
     const bool built = added && path_reference::set_compute_text(
                                     editor, compute_text(ids, type, fill, fill_object)) == 0;
     const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;

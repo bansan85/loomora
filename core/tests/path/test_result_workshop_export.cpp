@@ -210,6 +210,7 @@ TEST_CASE("workshop and machine export of an anchored result read its stored nai
     loomora_editor *editor = nullptr;
     REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, &ids) == 0);
     REQUIRE(loomora_editor_remove_item(editor, LOOMORA_KIND_LAYOUT, ids.layout, 0) == 0);
+    REQUIRE(multi_project::add_anchored_set(editor, ids.image, 1) == 0);
     REQUIRE(fx::set_compute_text(
                 editor, multi_project::compute_text(
                             multi_project::string_member(1, "Anchored", ids.frame, 0, ids.image,
