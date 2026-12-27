@@ -444,6 +444,13 @@ bool inside_frame(const placement::Geometry &geometry, std::int64_t x_um, std::i
     return true;
 }
 
+// A nail of an anchored motif run: the placed nail, and whether it is a corner nail. A corner nail takes no part in
+// the hatching pairs (ADR 0043, points 3 and 4).
+struct AnchoredNail {
+    placement::PlacedNail placed;
+    bool corner;
+};
+
 // The nails of a motif run on the image of the placement geometry (research R1): the nails of the
 // motif, then the corner nails, as placement nails. The outline of the geometry is the support edge
 // the nails keep away from. A refusal of the run is returned in `refusal` and the function returns
@@ -452,7 +459,7 @@ bool inside_frame(const placement::Geometry &geometry, std::int64_t x_um, std::i
 // the run and the pattern is not clipped to the frame, which leaves gaps at its edge. Clip the
 // pattern to the frame when a gap matters.
 bool motif_nails_of(const placement::MotifRequest &request, const placement::Geometry &geometry,
-                    std::vector<placement::PlacedNail> &nails, placement::Refusal &refusal) {
+                    std::vector<AnchoredNail> &nails, placement::Refusal &refusal) {
     const TracedImage image = trace_geometry(geometry);
     placement::MotifRequest with_edge = request;
     with_edge.outline = geometry.outline;
@@ -465,8 +472,9 @@ bool motif_nails_of(const placement::MotifRequest &request, const placement::Geo
         const placement::Nail &found = run.placement.nails[i];
         if (!inside_frame(geometry, found.x_um, found.y_um))
             continue;
-        const placement::PlacedNail nail = {static_cast<std::uint32_t>(placement::kKindInterior),
-                                            found.x_um, found.y_um};
+        const placement::PlacedNail placed = {static_cast<std::uint32_t>(placement::kKindInterior),
+                                              found.x_um, found.y_um};
+        const AnchoredNail nail = {placed, false};
         nails.push_back(nail);
     }
     for (std::size_t c = 0; c < run.corners.size(); ++c) {
@@ -476,8 +484,9 @@ bool motif_nails_of(const placement::MotifRequest &request, const placement::Geo
         const placement::NailKind kind = found.side == placement::ContourSide::kOuter
                                              ? placement::kKindBoundary
                                              : placement::kKindExclusionBoundary;
-        const placement::PlacedNail nail = {static_cast<std::uint32_t>(kind), found.x_um,
-                                            found.y_um};
+        const placement::PlacedNail placed = {static_cast<std::uint32_t>(kind), found.x_um,
+                                              found.y_um};
+        const AnchoredNail nail = {placed, true};
         nails.push_back(nail);
     }
     return true;
@@ -1557,7 +1566,7 @@ void Job::Impl::set_run_nails(const std::vector<NailGeometry> &nails,
 std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
     // 53-bit doubles on 32-bit x86 without SSE2, as the layout run.
     placement::FpPrecisionGuard guard;
-    std::vector<placement::PlacedNail> found_nails;
+    std::vector<AnchoredNail> found_nails;
     double nail_diameter_mm = placement_params.nail_diameter_mm;
     if (anchored_motif) {
         placement::Refusal refusal;
@@ -1583,7 +1592,10 @@ std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
             stop_reason = 5;
             return LOOMORA_ERR_CANCELLED;
         }
-        found_nails = result.nails;
+        for (std::size_t i = 0; i < result.nails.size(); ++i) {
+            const AnchoredNail nail = {result.nails[i], false};
+            found_nails.push_back(nail);
+        }
     }
     if (found_nails.size() < 2) {
         failure = "string: image " + image_name + ": " + json::dec(found_nails.size()) +
@@ -1599,7 +1611,7 @@ std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
     nails.reserve(found_nails.size());
     centres.reserve(found_nails.size());
     for (std::size_t i = 0; i < found_nails.size(); ++i) {
-        const placement::PlacedNail &found = found_nails[i];
+        const placement::PlacedNail &found = found_nails[i].placed;
         JobNail nail;
         nail.id = static_cast<std::uint32_t>(i);
         nail.x_mm = static_cast<double>(found.x_um) / 1000.0;
@@ -1612,7 +1624,7 @@ std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
         n.centre.x = found.x_um;
         n.centre.y = found.y_um;
         n.radius = radius_um;
-        n.corner = false;
+        n.corner = found_nails[i].corner;
         nails.push_back(n);
         centres.push_back(n.centre);
         nail_ids.push_back(nail.id);
