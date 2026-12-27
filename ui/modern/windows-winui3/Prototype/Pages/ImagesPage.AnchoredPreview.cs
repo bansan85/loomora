@@ -117,7 +117,7 @@ public sealed partial class ImagesPage
     // request cancelled shows nothing.
     private async Task ShowAnchoredPreviewAsync()
     {
-        if (_edited is not { } edited || _tab != Tab.Anchored || CurrentFill() is not { } fill || fill == NoAnchoredFill
+        if (_edited is not { } edited || _tab != Tab.Anchored || CurrentFill() == null
             || _rules is not { } basis)
         {
             _anchoredShown = null;

@@ -28,9 +28,6 @@ internal sealed record FillReset(string SetName, string ResetFrom, string Stored
 
 public sealed partial class ImagesPage
 {
-    // No longer a choice of the Fill list: kept only for the comparison in ImagesPage.AnchoredPreview.cs, removed with it.
-    internal const string NoAnchoredFill = "none";
-
     // The range and the default of the maximum number of nails of a set of anchored rules (spec FR-015).
     internal const int MaxNailsMinimum = 5;
     internal const int MaxNailsMaximum = 100000;
