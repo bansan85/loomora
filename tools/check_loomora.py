@@ -2254,8 +2254,8 @@ def selftest():
         check(rep.codes("error") == want and not rep.warnings, "compute.json %r: %s" % (doc, rep.codes()))
     rep = compute_codes(jobs(layout=None))
     check(rep.codes() == ["jobs.string_incomplete"], "String without its layout on a frame with layouts: %s" % rep.codes())
-    # the solid shape rule (core check_string): a solid image needs an anchored set, even when its frame is missing;
-    # a photograph with no set, and a String whose image is missing, are kept with a warning
+    # the solid shape rule (core check_string): a String on a solid image needs an anchored set, even when its frame is
+    # missing; a photograph with no set, and a String whose image is missing, are kept with a warning
     rep = compute_codes(jobs(), bare=True)
     check(rep.codes() == ["jobs.string_incomplete"], "photograph String with no set on a bare support: %s" % rep.codes())
     frame_missing = jobs(kind="solid_shapes")
@@ -2263,19 +2263,18 @@ def selftest():
     rep = compute_codes(frame_missing)
     check(rep.codes("error") == ["string.solid_needs_anchored"] and not rep.warnings,
           "solid String on a missing frame: %s" % rep.codes())
-    # a String on a missing image is kept with a warning. Image 1 of the record is a solid shape with no set, which the
-    # image rule refuses (core jobs::validate)
+    # a String on a missing image is kept with a warning. Image 1 of the record is a solid shape with no set: the image
+    # needs no set of its own, so it is accepted
     image_missing = jobs(kind="solid_shapes")
     image_missing["strings"]["1"]["image"] = 2
     rep = compute_codes(image_missing)
-    check(rep.codes("error") == ["image.solid_needs_anchored"] and rep.codes("warning") == ["jobs.string_incomplete"],
+    check(rep.codes("error") == [] and rep.codes("warning") == ["jobs.string_incomplete"],
           "solid String on a missing image: %s" % rep.codes())
-    # a solid shape image of the project needs an anchored set, whether a String names one or not
+    # a solid shape image of the project needs no anchored set: only a String on it does
     solid_image = {"version": 1, "images": {"1": {"adjustments": dict(adjustments, type="solid_shapes"),
                                                   "geometry": geometry}}}
     rep = compute_codes(solid_image)
-    check(rep.codes("error") == ["image.solid_needs_anchored"] and not rep.warnings,
-          "solid image with no set: %s" % rep.codes())
+    check(rep.codes("error") == [] and not rep.warnings, "solid image with no set: %s" % rep.codes())
     rep = compute_codes(dict(solid_image, anchored={"1": dict(rules, image=1)}, next_anchored_id=2))
     check(rep.codes("error") == [] and not rep.warnings, "solid image with a set: %s" % rep.codes())
     for doc, want in ((jobs(rules), []),

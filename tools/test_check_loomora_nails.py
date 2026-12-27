@@ -42,7 +42,6 @@ COMPUTE = {"mode": "photo", "fill_pattern": "none", "line_count": 3000, "resolut
 
 CONFLICT = "string.nail_source_conflict"
 SOLID_NEEDS_ANCHORED = "string.solid_needs_anchored"
-IMAGE_NEEDS_SET = "image.solid_needs_anchored"
 NOT_ALLOWED = "jobs.fill_not_allowed"
 INCOMPLETE = "jobs.string_incomplete"
 MISSING = "jobs.missing"
@@ -222,14 +221,14 @@ class SolidShapesStringTest(unittest.TestCase):
 
     def test_solid_shapes_on_a_missing_image_is_kept_with_a_warning(self):
         # The String's image is missing, so the solid rule of the String does not reach it. Image 1 of the record is a
-        # solid shape with no set, which the image rule refuses.
+        # solid shape with no set: the image needs no set of its own, so it is accepted.
         rep = check_project(compute_json(kind="solid_shapes", image=2))
-        self.assertEqual(rep.codes("error"), [IMAGE_NEEDS_SET])
+        self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.codes("warning"), [INCOMPLETE])
 
-    def test_solid_shapes_image_with_no_set_is_refused(self):
+    def test_solid_shapes_image_with_no_set_is_accepted(self):
         rep = check_project(solid_image_doc())
-        self.assertEqual(rep.codes("error"), [IMAGE_NEEDS_SET])
+        self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.warnings, [])
 
     def test_solid_shapes_image_with_a_set_is_accepted(self):
