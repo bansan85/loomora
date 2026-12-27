@@ -411,7 +411,7 @@ public sealed partial class SupportsPage
         // The dropdown lists the stored sets and the new set being made, and it is empty with no set. + starts a new set from a stored
         // one or from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the
         // main action of the rail, in the accent colour.
-        FixedSetBox.IsEnabled = FixedSetBoxEnabled(_working);
+        FixedSetBox.IsEnabled = FixedSetBoxEnabled(_working, _sets.Count > 0, _setOpen && _setId == null);
         FixedSetBox.IsEditable = SetNameEditable(_setOpen, light);
         FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
@@ -979,8 +979,8 @@ public sealed partial class SupportsPage
     // The name is typed in the dropdown of the sets while a set is shown, on a project that is not light (a light project is read only).
     internal static bool SetNameEditable(bool setShown, bool lightProject) => setShown && !lightProject;
 
-    // The dropdown of the fixed nail sets is off only while an operation is pending, with or without a set.
-    internal static bool FixedSetBoxEnabled(bool working) => !working;
+    // The dropdown of the fixed nail sets is off while an operation is pending, and with no set to choose: no stored set and no new set open.
+    internal static bool FixedSetBoxEnabled(bool working, bool supportHasSets, bool newSetOpen) => !working && (supportHasSets || newSetOpen);
 
     // The description of the nailing area as its fields give it now: the name of the shape and its size, as ShapeSpec.Description gives it.
     private string DescriptionNow() => FixedAreaShape.Spec.Description;
