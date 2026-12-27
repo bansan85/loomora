@@ -165,6 +165,8 @@ CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"
 NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an image"}
 # Optional fields that the writer always writes: a file never leaves them out, so the matrix holds their values and
 # no absent case (spec 002 project-format.md: always written, read as 0 when absent).
+# Optional arrays the writer leaves out when they are empty: the absent member is their smallest length.
+EMPTY_IS_ABSENT = {"result.bookmarks": "written only when it holds a step"}
 ALWAYS_WRITTEN = {"layout.x_mm": "always written, read as 0 when absent",
                   "layout.y_mm": "always written, read as 0 when absent",
                   "result.added_nails": "always written (spec 010), an empty list when the run added none",
@@ -677,7 +679,10 @@ def coverage_failures(nodes, recs):
                 out.append("%s: optional field never left out" % key)
             if key in EXEMPT_VALUES:
                 continue
-            out.extend(value_failures(key, sub, rec.values(path), rec.lens.get(path)))
+            lens = rec.lens.get(path)
+            if key in EMPTY_IS_ABSENT and path in rec.absent:
+                lens = set(lens or ()) | {0}
+            out.extend(value_failures(key, sub, rec.values(path), lens))
     return out
 
 
@@ -1231,8 +1236,9 @@ def build_model():
     small_nails = [0, 1, 2, 3]
     ico_nails = [n["id"] for n in layouts_by_case["max"]["nails"]["nails"]]
     d3_nails = [n["id"] for n in layouts_by_case["3d"]["nails"]["nails"]]
-    big = [(ico_nails[(k * 7) % len(ico_nails)], (k // 3) % 2, 1 if k < 3 else 2 if k >= 197 else 0, k % 3, 0)
-           for k in range(200)]
+    # As many steps as the largest number of bookmarks of a result (256), so that the max result can hold them all.
+    big = [(ico_nails[(k * 7) % len(ico_nails)], (k // 3) % 2, 1 if k < 3 else 2 if k >= 253 else 0, k % 3, 0)
+           for k in range(256)]
 
     def view(proj, pos, target, up, size_or_fov, weight):
         v = OrderedDict([("position", pos), ("target", target), ("up", up), ("projection", proj)])
@@ -1337,6 +1343,10 @@ def build_model():
             if case in ("typical", "max"):
                 st["size"] = len(canon(settings))
             doc["settings"] = st
+        if case == "typical":
+            doc["bookmarks"] = [_od(("step", 3)), _od(("step", 7))]
+        elif case == "max":
+            doc["bookmarks"] = [_od(("step", k + 1)) for k in range(len(seq))]
         # an anchored run writes its nails in results/<rid>/nails.json, on the outline of its frame (the heart). Its
         # sequence names some of them.
         nails = OrderedDict([("nails", anchored_nails)]) if anchored else None
@@ -1672,6 +1682,49 @@ def refusal_failures(cases):
     return out
 
 
+# The export settings of the manifest (project-format.md section 3) per manifest case, None: no `export` member.
+# `checked` names result cases, which assemble() turns into the identifiers of those the model holds. The text cases leave members out and set the
+# printer name, and together with min and max they reach every token and the smallest and largest numbers.
+def _export(safety=None, feed=None, transfer=None, template=None, nail_file=None, nail_plan=None):
+    """The `export` member. transfer: (profile, results, checked result cases). template: (paper, output, printer,
+    margin_mm, overlap_mm). nail_file: (format, feed_rate). nail_plan: the paper."""
+    out = OrderedDict()
+    if safety is not None:
+        out["safety_margin_percent"] = safety
+    if feed is not None:
+        out["feed_rate"] = feed
+    if transfer is not None:
+        out["transfer"] = _od(*zip(("profile", "results", "checked"), transfer))
+    if template is not None:
+        out["template"] = _od(*zip(("paper", "output", "printer", "margin_mm", "overlap_mm"), template))
+    if nail_file is not None:
+        out["nail_file"] = _od(*zip(("format", "feed_rate"), nail_file))
+    if nail_plan is not None:
+        out["nail_plan"] = _od(("paper", nail_plan))
+    return out
+
+
+def export_settings(case):
+    def template(printer_case):
+        return ("A4", "pdf", text_value(printer_case, u"Office printer", 1024), 10, 5)
+    if case == "typical":
+        return _export(5, 1500, ("full", "selected", ["typical", "absent"]), template(case), ("gcode", 1500), "A4")
+    if case == "min":
+        return _export(0, EPS, ("light", "all", []), ("A3", "printer", u"", 0, 0), ("csv", EPS), "A3")
+    if case == "max":
+        return _export(100, 100000, ("full", "selected", ["min", "max", "typical"]),
+                       ("A4", "pdf", longest(1024), 50, BIG_MM), ("json", 100000), "A4")
+    if case == "text-combining":
+        return _export(template=template(case), nail_file=("dxf", 1500))
+    if case == "text-emoji":
+        return _export(template=template(case), nail_file=("svg", 1500))
+    if case == "text-spaces":
+        return _export(template=template(case))
+    if case == "text-longest":
+        return _export(12.5, 250)
+    raise MatrixError("no export settings for the manifest case %s" % case)
+
+
 def manifest_fields(case):
     gen = OrderedDict([("application", u"Loomora"), ("version", u"0.1.0"), ("platform", u"windows"),
                        ("architecture", u"x86_64")])
@@ -1815,6 +1868,13 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
                                ("spools", [s["id"] for s in spools]),
                                ("results", [e["id"] for e in model.results] if results else [])])),
         ("required_features", sorted(features)), ("entries", entries)])
+    if not empty:           # an empty project has no export settings
+        export = export_settings(manifest_case)
+        transfer = export.get("transfer")
+        if transfer is not None:
+            ids = dict((e["case"], e["id"]) for e in results)
+            transfer["checked"] = [ids[c] for c in transfer["checked"] if c in ids]
+        man["export"] = export
     if mf["extensions"] is not None:
         man["extensions"] = mf["extensions"]
     E["manifest.json"] = spec_json(man)
@@ -2042,7 +2102,7 @@ def build_document(schema_dir):
                   "anchored-* results: anchored String, no layout, nails in results/<id>/nails.json"),
         ("exclusive minimum", "the smallest value used is %s" % EPS),
         ("unbounded", "numbers without upper bound: lengths up to %d mm, string length up to %d mm, images up to "
-                      "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
+                      "160 x 160 px, meshes up to 162 vertices, sequences up to 256 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
         ("jobs", "compute.json (ADR 0029): its ranges and closed token lists are defined "
                  "in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 100, "
@@ -2051,7 +2111,8 @@ def build_document(schema_dir):
         ("refusals", "compute.json documents the schemas must refuse: each one names the field the refusal reports"),
         ("exempt", OrderedDict(sorted(EXEMPT_VALUES.items()))),
         ("never set", OrderedDict(sorted(NEVER_SET.items()))),
-        ("always written", OrderedDict(sorted(ALWAYS_WRITTEN.items())))])
+        ("always written", OrderedDict(sorted(ALWAYS_WRITTEN.items()))),
+        ("empty is absent", OrderedDict(sorted(EMPTY_IS_ABSENT.items())))])
     doc["texts"] = OrderedDict(TEXTS)
     doc["project"] = OrderedDict([("title", mf["title"]), ("project_id", mf["project_id"]),
                                   ("created_at", mf["created_at"]), ("modified_at", mf["modified_at"]),
@@ -2096,6 +2157,8 @@ UI_RULES = [
     ("manifest.profile", "unreachable", "chosen with the Save as options (scenario export-profiles)"),
     ("manifest.editable", "derived", "follows the profile"),
     ("manifest.extensions*", "unreachable", "kept as it is: the application has no control for the extension members"),
+    ("manifest.export*", "unreachable", "the export settings: no export page is typed by this matrix, expect_file checks "
+                                        "that the saved file kept them"),
     ("manifest.*", "derived", "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"),
     ("frame.id", "derived", "allocated by the editor"),
     ("frame.name", "typed", "supports.name-box"),
@@ -2144,6 +2207,7 @@ UI_RULES = [
     ("spool.available_length_mm", "typed", "spools.length-number (in metres)"),
     ("result.name", "typed", "the Rename item of the menu of a result row (transfer.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
+    ("result.bookmarks*", "unreachable", "the Workshop bookmarks are not typed by this matrix"),
     ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
     ("jobs.layouts.*.outline", "typed", "supports.fixed-outline-check"),
     ("jobs.strings.*.compute.*", "blocked", "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),

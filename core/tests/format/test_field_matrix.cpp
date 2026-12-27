@@ -297,6 +297,15 @@ Entries subset_of(const Entries &full, const std::set<std::uint32_t> &results) {
     for (std::set<std::string>::const_iterator i = features.begin(); i != features.end(); ++i)
         feat.PushBack(Value(i->c_str(), a), a);
     d["required_features"] = feat;
+    // An export keeps the checked results it writes.
+    if (d.HasMember("export") && d["export"].HasMember("transfer")) {
+        Value kept(rapidjson::kArrayType);
+        Value &checked = d["export"]["transfer"]["checked"];
+        for (Value::ValueIterator i = checked.Begin(); i != checked.End(); ++i)
+            if (results.count(i->GetUint()))
+                kept.PushBack(i->GetUint(), a);
+        checked = kept;
+    }
     m.bytes = to_bytes(dump(d));
     return out;
 }

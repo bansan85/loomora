@@ -4,7 +4,7 @@
   "rules": {
     "cases": "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, text-longest, levels and view-* (fixed nails), plus rows for the enumeration values those do not reach. anchored-* results: anchored String, no layout, nails in results/<id>/nails.json",
     "exclusive minimum": "the smallest value used is 0.001",
-    "unbounded": "numbers without upper bound: lengths up to 100000 mm, string length up to 1000000000 mm, images up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
+    "unbounded": "numbers without upper bound: lengths up to 100000 mm, string length up to 1000000000 mm, images up to 160 x 160 px, meshes up to 162 vertices, sequences up to 256 steps",
     "text": "free text: maxLength of the schema, 1024 when it sets none",
     "jobs": "compute.json (ADR 0029): its ranges and closed token lists are defined in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 100, line_count 100000)",
     "compare": "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored",
@@ -52,7 +52,8 @@
       "result.added_strings": "always written (spec 010), 0 when none",
       "result.duplicated_strings": "always written (spec 010), 0 when none",
       "result.left_out_strings": "always written (spec 010), 0 when none"
-    }
+    },
+    "empty is absent": {"result.bookmarks": "written only when it holds a step"}
   },
   "texts": {
     "text-combining": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
@@ -255,6 +256,25 @@
     "manifest.entries.*",
     "manifest.entries.*.size",
     "manifest.entries.*.sha256",
+    "manifest.export",
+    "manifest.export.safety_margin_percent",
+    "manifest.export.feed_rate",
+    "manifest.export.transfer",
+    "manifest.export.transfer.profile",
+    "manifest.export.transfer.results",
+    "manifest.export.transfer.checked",
+    "manifest.export.transfer.checked[]",
+    "manifest.export.template",
+    "manifest.export.template.paper",
+    "manifest.export.template.output",
+    "manifest.export.template.printer",
+    "manifest.export.template.margin_mm",
+    "manifest.export.template.overlap_mm",
+    "manifest.export.nail_file",
+    "manifest.export.nail_file.format",
+    "manifest.export.nail_file.feed_rate",
+    "manifest.export.nail_plan",
+    "manifest.export.nail_plan.paper",
     "manifest.extensions",
     "frame.id",
     "frame.name",
@@ -433,6 +453,9 @@
     "result.settings",
     "result.settings.entry",
     "result.settings.size",
+    "result.bookmarks",
+    "result.bookmarks[]",
+    "result.bookmarks[].step",
     "jobs.version",
     "jobs.network",
     "jobs.network.mode",
@@ -537,8 +560,8 @@
     },
     "manifest.json": {
       "compare": "json",
-      "size": 21625,
-      "sha256": "46c4f12a56e04808928df9520a6ed6a95bfe42abced56a312c78531092273ac6",
+      "size": 21919,
+      "sha256": "ac02d86e0aeb227fc2fa76ebeb8c5f8e90cce24dfaa23fd1d792407fa5ac4c78",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -559,6 +582,14 @@
           "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
         },
         "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+        "export": {
+          "safety_margin_percent": 5,
+          "feed_rate": 1500,
+          "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+          "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+          "nail_file": {"format": "gcode", "feed_rate": 1500},
+          "nail_plan": {"paper": "A4"}
+        },
         "extensions": {"acme.note": "kept as it is", "acme.count": 3}
       }
     },
@@ -2293,8 +2324,8 @@
     },
     "results/1/result.json": {
       "compare": "json",
-      "size": 847,
-      "sha256": "c47f869087d4a72ac04e5d7742b2ac367706667ef9f04c10a14f15e2559d069c",
+      "size": 883,
+      "sha256": "0424e18211ad024f462dd1bf84dfb06a08877e00cf2cda1ddc0727b4792232d1",
       "json": {
         "id": 1,
         "name": "Result typical",
@@ -2329,7 +2360,8 @@
         "duplicated_strings": 2,
         "left_out_strings": 3,
         "stop_reason": 6,
-        "settings": {"entry": "results/1/settings.json", "size": 122}
+        "settings": {"entry": "results/1/settings.json", "size": 122},
+        "bookmarks": [{"step": 3}, {"step": 7}]
       }
     },
     "results/1/sequence.bin": {
@@ -3965,8 +3997,8 @@
     },
     "results/4294967295/result.json": {
       "compare": "json",
-      "size": 1500,
-      "sha256": "61a60c2f9e22c4d742d935d7bee1699feec64be3814d29a20ae4003872fd2e11",
+      "size": 4734,
+      "sha256": "4127a31d903f1c234012eedb029b28dbce0ad74fedd5c5ea59e023a470aa4bda",
       "json": {
         "id": 4294967295,
         "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -3979,7 +4011,7 @@
           {"spool": 1, "length_mm": 199999.5},
           {"spool": 2, "length_mm": 5}
         ],
-        "steps": 200,
+        "steps": 256,
         "levels": false,
         "string": {
           "id": 4294967295,
@@ -4005,14 +4037,272 @@
         "duplicated_strings": 100000,
         "left_out_strings": 100000,
         "stop_reason": 5,
-        "settings": {"entry": "results/4294967295/settings.json", "size": 123}
+        "settings": {"entry": "results/4294967295/settings.json", "size": 123},
+        "bookmarks": [
+          {"step": 1},
+          {"step": 2},
+          {"step": 3},
+          {"step": 4},
+          {"step": 5},
+          {"step": 6},
+          {"step": 7},
+          {"step": 8},
+          {"step": 9},
+          {"step": 10},
+          {"step": 11},
+          {"step": 12},
+          {"step": 13},
+          {"step": 14},
+          {"step": 15},
+          {"step": 16},
+          {"step": 17},
+          {"step": 18},
+          {"step": 19},
+          {"step": 20},
+          {"step": 21},
+          {"step": 22},
+          {"step": 23},
+          {"step": 24},
+          {"step": 25},
+          {"step": 26},
+          {"step": 27},
+          {"step": 28},
+          {"step": 29},
+          {"step": 30},
+          {"step": 31},
+          {"step": 32},
+          {"step": 33},
+          {"step": 34},
+          {"step": 35},
+          {"step": 36},
+          {"step": 37},
+          {"step": 38},
+          {"step": 39},
+          {"step": 40},
+          {"step": 41},
+          {"step": 42},
+          {"step": 43},
+          {"step": 44},
+          {"step": 45},
+          {"step": 46},
+          {"step": 47},
+          {"step": 48},
+          {"step": 49},
+          {"step": 50},
+          {"step": 51},
+          {"step": 52},
+          {"step": 53},
+          {"step": 54},
+          {"step": 55},
+          {"step": 56},
+          {"step": 57},
+          {"step": 58},
+          {"step": 59},
+          {"step": 60},
+          {"step": 61},
+          {"step": 62},
+          {"step": 63},
+          {"step": 64},
+          {"step": 65},
+          {"step": 66},
+          {"step": 67},
+          {"step": 68},
+          {"step": 69},
+          {"step": 70},
+          {"step": 71},
+          {"step": 72},
+          {"step": 73},
+          {"step": 74},
+          {"step": 75},
+          {"step": 76},
+          {"step": 77},
+          {"step": 78},
+          {"step": 79},
+          {"step": 80},
+          {"step": 81},
+          {"step": 82},
+          {"step": 83},
+          {"step": 84},
+          {"step": 85},
+          {"step": 86},
+          {"step": 87},
+          {"step": 88},
+          {"step": 89},
+          {"step": 90},
+          {"step": 91},
+          {"step": 92},
+          {"step": 93},
+          {"step": 94},
+          {"step": 95},
+          {"step": 96},
+          {"step": 97},
+          {"step": 98},
+          {"step": 99},
+          {"step": 100},
+          {"step": 101},
+          {"step": 102},
+          {"step": 103},
+          {"step": 104},
+          {"step": 105},
+          {"step": 106},
+          {"step": 107},
+          {"step": 108},
+          {"step": 109},
+          {"step": 110},
+          {"step": 111},
+          {"step": 112},
+          {"step": 113},
+          {"step": 114},
+          {"step": 115},
+          {"step": 116},
+          {"step": 117},
+          {"step": 118},
+          {"step": 119},
+          {"step": 120},
+          {"step": 121},
+          {"step": 122},
+          {"step": 123},
+          {"step": 124},
+          {"step": 125},
+          {"step": 126},
+          {"step": 127},
+          {"step": 128},
+          {"step": 129},
+          {"step": 130},
+          {"step": 131},
+          {"step": 132},
+          {"step": 133},
+          {"step": 134},
+          {"step": 135},
+          {"step": 136},
+          {"step": 137},
+          {"step": 138},
+          {"step": 139},
+          {"step": 140},
+          {"step": 141},
+          {"step": 142},
+          {"step": 143},
+          {"step": 144},
+          {"step": 145},
+          {"step": 146},
+          {"step": 147},
+          {"step": 148},
+          {"step": 149},
+          {"step": 150},
+          {"step": 151},
+          {"step": 152},
+          {"step": 153},
+          {"step": 154},
+          {"step": 155},
+          {"step": 156},
+          {"step": 157},
+          {"step": 158},
+          {"step": 159},
+          {"step": 160},
+          {"step": 161},
+          {"step": 162},
+          {"step": 163},
+          {"step": 164},
+          {"step": 165},
+          {"step": 166},
+          {"step": 167},
+          {"step": 168},
+          {"step": 169},
+          {"step": 170},
+          {"step": 171},
+          {"step": 172},
+          {"step": 173},
+          {"step": 174},
+          {"step": 175},
+          {"step": 176},
+          {"step": 177},
+          {"step": 178},
+          {"step": 179},
+          {"step": 180},
+          {"step": 181},
+          {"step": 182},
+          {"step": 183},
+          {"step": 184},
+          {"step": 185},
+          {"step": 186},
+          {"step": 187},
+          {"step": 188},
+          {"step": 189},
+          {"step": 190},
+          {"step": 191},
+          {"step": 192},
+          {"step": 193},
+          {"step": 194},
+          {"step": 195},
+          {"step": 196},
+          {"step": 197},
+          {"step": 198},
+          {"step": 199},
+          {"step": 200},
+          {"step": 201},
+          {"step": 202},
+          {"step": 203},
+          {"step": 204},
+          {"step": 205},
+          {"step": 206},
+          {"step": 207},
+          {"step": 208},
+          {"step": 209},
+          {"step": 210},
+          {"step": 211},
+          {"step": 212},
+          {"step": 213},
+          {"step": 214},
+          {"step": 215},
+          {"step": 216},
+          {"step": 217},
+          {"step": 218},
+          {"step": 219},
+          {"step": 220},
+          {"step": 221},
+          {"step": 222},
+          {"step": 223},
+          {"step": 224},
+          {"step": 225},
+          {"step": 226},
+          {"step": 227},
+          {"step": 228},
+          {"step": 229},
+          {"step": 230},
+          {"step": 231},
+          {"step": 232},
+          {"step": 233},
+          {"step": 234},
+          {"step": 235},
+          {"step": 236},
+          {"step": 237},
+          {"step": 238},
+          {"step": 239},
+          {"step": 240},
+          {"step": 241},
+          {"step": 242},
+          {"step": 243},
+          {"step": 244},
+          {"step": 245},
+          {"step": 246},
+          {"step": 247},
+          {"step": 248},
+          {"step": 249},
+          {"step": 250},
+          {"step": 251},
+          {"step": 252},
+          {"step": 253},
+          {"step": 254},
+          {"step": 255},
+          {"step": 256}
+        ]
       }
     },
     "results/4294967295/sequence.bin": {
       "compare": "bytes",
-      "size": 612,
-      "sha256": "fa7e1aa4fa47a1b2ea95124f5309f47a4d3d5c3f760c92d02b859a8e3f2cb46f",
-      "base64": "TE1TUQEEyAEAAgAHCgEOEgIVAQAcCQEjEQIqAAAxCAE4EAI/AQBGCQEFEQIMAAATCAEaEAIhAQAoCQEvEQI2AAA9CAFEEAIDAQAKCQEREQIYAAAfCAEmEAItAQA0CQE7EQJCAAABCAEIEAIPAQAWCQEdEQIkAAArCAEyEAI5AQBACQFHEQIGAAANCAEUEAIbAQAiCQEpEQIwAAA3CAE+EAJFAQAECQELEQISAAAZCAEgEAInAQAuCQE1EQI8AABDCAECEAIJAQAQCQEXEQIeAAAlCAEsEAIzAQA6CQFBEQIAAAAHCAEOEAIVAQAcCQEjEQIqAAAxCAE4EAI/AQBGCQEFEQIMAAATCAEaEAIhAQAoCQEvEQI2AAA9CAFEEAIDAQAKCQEREQIYAAAfCAEmEAItAQA0CQE7EQJCAAABCAEIEAIPAQAWCQEdEQIkAAArCAEyEAI5AQBACQFHEQIGAAANCAEUEAIbAQAiCQEpEQIwAAA3CAE+EAJFAQAECQELEQISAAAZCAEgEAInAQAuCQE1EQI8AABDCAECEAIJAQAQCQEXEQIeAAAlCAEsEAIzAQA6CQFBEQIAAAAHCAEOEAIVAQAcCQEjEQIqAAAxCAE4EAI/AQBGCQEFEQIMAAATCAEaEAIhAQAoCQEvEQI2AAA9CAFEEAIDAQAKCQEREQIYAAAfCAEmEAItAQA0CQE7EQJCAAABCAEIEAIPAQAWCQEdEQIkAAArCAEyEAI5AQBACQFHEQIGAAANCAEUEAIbAQAiCQEpEQIwAAA3CAE+EAJFAQAECQELFQISBAAZDAGL3O+n"
+      "size": 780,
+      "sha256": "32e742bc6dfe66f8670e30de985c14f747e9fa3ace23e7b8dee7d688805d4fa7",
+      "base64": "TE1TUQEEgAIAAgAHCgEOEgIVAQAcCQEjEQIqAAAxCAE4EAI/AQBGCQEFEQIMAAATCAEaEAIhAQAoCQEvEQI2AAA9CAFEEAIDAQAKCQEREQIYAAAfCAEmEAItAQA0CQE7EQJCAAABCAEIEAIPAQAWCQEdEQIkAAArCAEyEAI5AQBACQFHEQIGAAANCAEUEAIbAQAiCQEpEQIwAAA3CAE+EAJFAQAECQELEQISAAAZCAEgEAInAQAuCQE1EQI8AABDCAECEAIJAQAQCQEXEQIeAAAlCAEsEAIzAQA6CQFBEQIAAAAHCAEOEAIVAQAcCQEjEQIqAAAxCAE4EAI/AQBGCQEFEQIMAAATCAEaEAIhAQAoCQEvEQI2AAA9CAFEEAIDAQAKCQEREQIYAAAfCAEmEAItAQA0CQE7EQJCAAABCAEIEAIPAQAWCQEdEQIkAAArCAEyEAI5AQBACQFHEQIGAAANCAEUEAIbAQAiCQEpEQIwAAA3CAE+EAJFAQAECQELEQISAAAZCAEgEAInAQAuCQE1EQI8AABDCAECEAIJAQAQCQEXEQIeAAAlCAEsEAIzAQA6CQFBEQIAAAAHCAEOEAIVAQAcCQEjEQIqAAAxCAE4EAI/AQBGCQEFEQIMAAATCAEaEAIhAQAoCQEvEQI2AAA9CAFEEAIDAQAKCQEREQIYAAAfCAEmEAItAQA0CQE7EQJCAAABCAEIEAIPAQAWCQEdEQIkAAArCAEyEAI5AQBACQFHEQIGAAANCAEUEAIbAQAiCQEpEQIwAAA3CAE+EAJFAQAECQELEQISAAAZCAEgEAInAQAuCQE1EQI8AABDCAECEAIJAQAQCQEXEQIeAAAlCAEsEAIzAQA6CQFBEQIAAAAHCAEOEAIVAQAcCQEjEQIqAAAxCAE4EAI/AQBGCQEFEQIMAAATCAEaEAIhAQAoCQEvEQI2AAA9CAFEEAIDAQAKCQEREQIYAAAfCAEmEAItAQA0CQE7EQJCAAABCAEIEAIPAQAWCQEdEQIkAAArDAEyFAI5BQDtel8g"
     },
     "results/4294967295/thumb.png": {
       "compare": "thumbnail",
@@ -4132,8 +4422,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21694,
-          "sha256": "e31ec4a4a742ee53ea2c350d3a0038bb64ada27fb524ef9571edb8ef4b7c652a",
+          "size": 21856,
+          "sha256": "0eac7aadffb2b5dd72f936c490afca40082cb301696b67a873e9c0a838df0050",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4165,6 +4455,16 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "template": {
+                "paper": "A4",
+                "output": "pdf",
+                "printer": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+                "margin_mm": 10,
+                "overlap_mm": 5
+              },
+              "nail_file": {"format": "dxf", "feed_rate": 1500}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -4269,8 +4569,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21714,
-          "sha256": "b96cda989ab3b79f9083f1886886bbcd95c9135d3d466f20a752b2ac1e4b3e5c",
+          "size": 21880,
+          "sha256": "21a77abbc46b6d2a198582142b28fb35bd287a7f4e9bd731c0e63d7a004d3137",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4302,6 +4602,16 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "template": {
+                "paper": "A4",
+                "output": "pdf",
+                "printer": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+                "margin_mm": 10,
+                "overlap_mm": 5
+              },
+              "nail_file": {"format": "svg", "feed_rate": 1500}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -4406,8 +4716,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21669,
-          "sha256": "233ad6e85bfa52db2b3eef351e85c4f3da3c8e400aa6fc2494c2b74a8dddfbcd",
+          "size": 21780,
+          "sha256": "34d74f2fe8f05811be6d4a1e128fb968726bbafddd835e3fdee13e91681c3891",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4439,6 +4749,9 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "template": {"paper": "A4", "output": "pdf", "printer": "  padded  text  ", "margin_mm": 10, "overlap_mm": 5}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -4543,8 +4856,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 26710,
-          "sha256": "dd8de25e6c0902caf02056bb3427a360707ceecacc35e0cb8ca670db2ce6c0c5",
+          "size": 26766,
+          "sha256": "458d8577fa09a89db19e102182217d624830a53a55f63d4ec22921153dea8096",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4576,6 +4889,7 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {"safety_margin_percent": 12.5, "feed_rate": 250},
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -4684,8 +4998,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21529,
-          "sha256": "8eb79492779f1e164ee19cbb258fd021938cd91414666f370caf49ebd721f8b6",
+          "size": 21805,
+          "sha256": "21b33d2c3d7009d00b1ffab7f7ea0f48fb3c59501bec2c926f8792e60a820708",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4711,7 +5025,15 @@
               "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
-            "required_features": ["multi_view_target", "string_levels", "surface_mesh"]
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 0,
+              "feed_rate": 0.001,
+              "transfer": {"profile": "light", "results": "all", "checked": []},
+              "template": {"paper": "A3", "output": "printer", "printer": "", "margin_mm": 0, "overlap_mm": 0},
+              "nail_file": {"format": "csv", "feed_rate": 0.001},
+              "nail_plan": {"paper": "A3"}
+            }
           }
         },
         "images/1/anchored/1/anchored.json": {
@@ -4814,8 +5136,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 26746,
-          "sha256": "254ff07f6ab2931f27dbecb8b319a03ac72d3fc38965d753f1d660cd3875d2f8",
+          "size": 28071,
+          "sha256": "82c1c1e330f1429f68a434453545445e8a5ed50660f66d0241c029f3a0f05bbd",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4847,6 +5169,20 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 100,
+              "feed_rate": 100000,
+              "transfer": {"profile": "full", "results": "selected", "checked": [0, 4294967295, 1]},
+              "template": {
+                "paper": "A4",
+                "output": "pdf",
+                "printer": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+                "margin_mm": 50,
+                "overlap_mm": 100000
+              },
+              "nail_file": {"format": "json", "feed_rate": 100000},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -4985,8 +5321,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21499,
-          "sha256": "0c85ecde04b65770ec895d3d695b30930da40c05b3360b21a6ca093458988318",
+          "size": 21793,
+          "sha256": "366db58796995d8343799833b47417dd04af0871b8c03ee4f24157b526ac5efd",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5013,6 +5349,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -5278,8 +5622,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 17716,
-          "sha256": "b101e00afe61977c54395004c6fd734c3ca6c56d3a12a1abf10a69b1efdad548",
+          "size": 18010,
+          "sha256": "6c62d66008d614bcdf8c3f5d3c5d60da2d779cbce6dbb889013cd939e81eee45",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5306,6 +5650,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -5583,8 +5935,8 @@
         },
         "results/1/result.json": {
           "compare": "json",
-          "size": 789,
-          "sha256": "590dc80940280bf334405feeabf75c12d819862fbe6e44b0a4730c140efe0673",
+          "size": 825,
+          "sha256": "20c74cfb22ddf218349865c9d230500e4285edce84127ec878dec70894fb0fec",
           "json": {
             "id": 1,
             "name": "Result typical",
@@ -5618,7 +5970,8 @@
             "added_strings": 1,
             "duplicated_strings": 2,
             "left_out_strings": 3,
-            "stop_reason": 6
+            "stop_reason": 6,
+            "bookmarks": [{"step": 3}, {"step": 7}]
           }
         },
         "results/3/result.json": {
@@ -6513,8 +6866,8 @@
         },
         "results/4294967295/result.json": {
           "compare": "json",
-          "size": 1433,
-          "sha256": "cc462653f96d56fecb625990e0c196e0a6a1573932610ef3225661ade1d107a4",
+          "size": 4667,
+          "sha256": "e18c6e4403efc40a65513ecdc34d61e5343163bd4302692e98ea593920a06afc",
           "json": {
             "id": 4294967295,
             "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -6527,7 +6880,7 @@
               {"spool": 1, "length_mm": 199999.5},
               {"spool": 2, "length_mm": 5}
             ],
-            "steps": 200,
+            "steps": 256,
             "levels": false,
             "string": {
               "id": 4294967295,
@@ -6556,7 +6909,265 @@
             "added_strings": 100000,
             "duplicated_strings": 100000,
             "left_out_strings": 100000,
-            "stop_reason": 5
+            "stop_reason": 5,
+            "bookmarks": [
+              {"step": 1},
+              {"step": 2},
+              {"step": 3},
+              {"step": 4},
+              {"step": 5},
+              {"step": 6},
+              {"step": 7},
+              {"step": 8},
+              {"step": 9},
+              {"step": 10},
+              {"step": 11},
+              {"step": 12},
+              {"step": 13},
+              {"step": 14},
+              {"step": 15},
+              {"step": 16},
+              {"step": 17},
+              {"step": 18},
+              {"step": 19},
+              {"step": 20},
+              {"step": 21},
+              {"step": 22},
+              {"step": 23},
+              {"step": 24},
+              {"step": 25},
+              {"step": 26},
+              {"step": 27},
+              {"step": 28},
+              {"step": 29},
+              {"step": 30},
+              {"step": 31},
+              {"step": 32},
+              {"step": 33},
+              {"step": 34},
+              {"step": 35},
+              {"step": 36},
+              {"step": 37},
+              {"step": 38},
+              {"step": 39},
+              {"step": 40},
+              {"step": 41},
+              {"step": 42},
+              {"step": 43},
+              {"step": 44},
+              {"step": 45},
+              {"step": 46},
+              {"step": 47},
+              {"step": 48},
+              {"step": 49},
+              {"step": 50},
+              {"step": 51},
+              {"step": 52},
+              {"step": 53},
+              {"step": 54},
+              {"step": 55},
+              {"step": 56},
+              {"step": 57},
+              {"step": 58},
+              {"step": 59},
+              {"step": 60},
+              {"step": 61},
+              {"step": 62},
+              {"step": 63},
+              {"step": 64},
+              {"step": 65},
+              {"step": 66},
+              {"step": 67},
+              {"step": 68},
+              {"step": 69},
+              {"step": 70},
+              {"step": 71},
+              {"step": 72},
+              {"step": 73},
+              {"step": 74},
+              {"step": 75},
+              {"step": 76},
+              {"step": 77},
+              {"step": 78},
+              {"step": 79},
+              {"step": 80},
+              {"step": 81},
+              {"step": 82},
+              {"step": 83},
+              {"step": 84},
+              {"step": 85},
+              {"step": 86},
+              {"step": 87},
+              {"step": 88},
+              {"step": 89},
+              {"step": 90},
+              {"step": 91},
+              {"step": 92},
+              {"step": 93},
+              {"step": 94},
+              {"step": 95},
+              {"step": 96},
+              {"step": 97},
+              {"step": 98},
+              {"step": 99},
+              {"step": 100},
+              {"step": 101},
+              {"step": 102},
+              {"step": 103},
+              {"step": 104},
+              {"step": 105},
+              {"step": 106},
+              {"step": 107},
+              {"step": 108},
+              {"step": 109},
+              {"step": 110},
+              {"step": 111},
+              {"step": 112},
+              {"step": 113},
+              {"step": 114},
+              {"step": 115},
+              {"step": 116},
+              {"step": 117},
+              {"step": 118},
+              {"step": 119},
+              {"step": 120},
+              {"step": 121},
+              {"step": 122},
+              {"step": 123},
+              {"step": 124},
+              {"step": 125},
+              {"step": 126},
+              {"step": 127},
+              {"step": 128},
+              {"step": 129},
+              {"step": 130},
+              {"step": 131},
+              {"step": 132},
+              {"step": 133},
+              {"step": 134},
+              {"step": 135},
+              {"step": 136},
+              {"step": 137},
+              {"step": 138},
+              {"step": 139},
+              {"step": 140},
+              {"step": 141},
+              {"step": 142},
+              {"step": 143},
+              {"step": 144},
+              {"step": 145},
+              {"step": 146},
+              {"step": 147},
+              {"step": 148},
+              {"step": 149},
+              {"step": 150},
+              {"step": 151},
+              {"step": 152},
+              {"step": 153},
+              {"step": 154},
+              {"step": 155},
+              {"step": 156},
+              {"step": 157},
+              {"step": 158},
+              {"step": 159},
+              {"step": 160},
+              {"step": 161},
+              {"step": 162},
+              {"step": 163},
+              {"step": 164},
+              {"step": 165},
+              {"step": 166},
+              {"step": 167},
+              {"step": 168},
+              {"step": 169},
+              {"step": 170},
+              {"step": 171},
+              {"step": 172},
+              {"step": 173},
+              {"step": 174},
+              {"step": 175},
+              {"step": 176},
+              {"step": 177},
+              {"step": 178},
+              {"step": 179},
+              {"step": 180},
+              {"step": 181},
+              {"step": 182},
+              {"step": 183},
+              {"step": 184},
+              {"step": 185},
+              {"step": 186},
+              {"step": 187},
+              {"step": 188},
+              {"step": 189},
+              {"step": 190},
+              {"step": 191},
+              {"step": 192},
+              {"step": 193},
+              {"step": 194},
+              {"step": 195},
+              {"step": 196},
+              {"step": 197},
+              {"step": 198},
+              {"step": 199},
+              {"step": 200},
+              {"step": 201},
+              {"step": 202},
+              {"step": 203},
+              {"step": 204},
+              {"step": 205},
+              {"step": 206},
+              {"step": 207},
+              {"step": 208},
+              {"step": 209},
+              {"step": 210},
+              {"step": 211},
+              {"step": 212},
+              {"step": 213},
+              {"step": 214},
+              {"step": 215},
+              {"step": 216},
+              {"step": 217},
+              {"step": 218},
+              {"step": 219},
+              {"step": 220},
+              {"step": 221},
+              {"step": 222},
+              {"step": 223},
+              {"step": 224},
+              {"step": 225},
+              {"step": 226},
+              {"step": 227},
+              {"step": 228},
+              {"step": 229},
+              {"step": 230},
+              {"step": 231},
+              {"step": 232},
+              {"step": 233},
+              {"step": 234},
+              {"step": 235},
+              {"step": 236},
+              {"step": 237},
+              {"step": 238},
+              {"step": 239},
+              {"step": 240},
+              {"step": 241},
+              {"step": 242},
+              {"step": 243},
+              {"step": 244},
+              {"step": 245},
+              {"step": 246},
+              {"step": 247},
+              {"step": 248},
+              {"step": 249},
+              {"step": 250},
+              {"step": 251},
+              {"step": 252},
+              {"step": 253},
+              {"step": 254},
+              {"step": 255},
+              {"step": 256}
+            ]
           }
         }
       }
@@ -6567,8 +7178,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "25427f3134c50861cb876e70dcea319835bde00e3a1f95208248d869c6efe946",
+          "size": 21795,
+          "sha256": "7283f56dbd00d0a86e8b171e6010fb5d58a753b73bcd17451879765082d236af",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6595,6 +7206,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -6679,8 +7298,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "8e4dd17f4065b3d612f3af3aa100e4c248af69e11efd73dde71ea0023e56ba6e",
+          "size": 21795,
+          "sha256": "234a3b91aa9c513137d787178d9afd951867540e70c9f2c2e59a71147d9a38b8",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6707,6 +7326,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -6793,8 +7420,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "5d86e8e3a52d6cf3033a2d1ff1c9b4083b8c496b617fb8b3f86e8ca8c6a150ee",
+          "size": 21795,
+          "sha256": "8a459e04f4246a76ecd56e1c5c77bf8c7e5b252c23983dcd12b00e0475b67297",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6821,6 +7448,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -6907,8 +7542,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "313808869c1c22bb33a319d1a5a0cc98f92630305f6e3bd5ad7dc9f9b5bfbf62",
+          "size": 21795,
+          "sha256": "ec16841b6ebcb425c7eeb6c48100fdbb14a0ca4146fe837c721e08993609ea5f",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6935,6 +7570,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7021,8 +7664,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "c2e85cb1d7ef3f29a650d75d6e666b9d8d6eecf72ecaf0249c22454a689515e2",
+          "size": 21795,
+          "sha256": "be1e623ca8bc420fcb28728677936ba6e7782b31e4be73f8d55551776d4dda8f",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7049,6 +7692,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7135,8 +7786,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "240c16807c35469c2a4349e01b17d1be8bf6ca398bc3772e740f270279ca2979",
+          "size": 21795,
+          "sha256": "316fce5f3fd384945c4d24ae4e24154868ef9d13b6690c846cca5cf65964c308",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7163,6 +7814,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7248,8 +7907,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "99e20fa5476b6c6b3c04a5c77c88581bf086d23dca397f85547a0c84684ff393",
+          "size": 21919,
+          "sha256": "77966cb3d8890eb1299b6be64463197537a9e095944a8adfa1c14936089d3e98",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7276,6 +7935,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7373,8 +8040,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "b856ec80de760e623c646b4eb5aa87eb386c53a1bbeec2ff098c284b49275547",
+          "size": 21919,
+          "sha256": "d3c327b65c89f2821b61f01496fdfbf736180de97f48042f2307fb0dce2e8f98",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7401,6 +8068,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7495,8 +8170,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "5f8951dc52335c743c044d6ac1c662889b3581a55b173510452ebaf9f4dd904d",
+          "size": 21919,
+          "sha256": "0946c00a44ef5bbe50add59598f15081301534ca746eff7aa6955df6088b7123",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7523,6 +8198,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7620,8 +8303,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "8f6068baa928900178630ba84de81ccb715c067dd96be0d51c4bc4bfb253fee2",
+          "size": 21919,
+          "sha256": "c667116f7af3f6ce7930539fe61c440a847f60711f2dd49aa646cb5d083c55f2",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7648,6 +8331,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7745,8 +8436,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "e3891dcc7dc9e2929d078fc4d108bab411e26ecabb63531fd97bfa7c3701240e",
+          "size": 21919,
+          "sha256": "3b14783f0c9ccba23769074f3e382e464d1c770f6a7ba3c2c3a5e343e112262b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7773,6 +8464,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -7870,8 +8569,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "889e2363d152de65469edb3081e432d2116e2ae56e6a5182a8ddd67b8f36df8f",
+          "size": 21919,
+          "sha256": "fea87b96ad3ee5a6824ff15390d3817219a9bc6388a691f9861d6b4fe9a3f36f",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7898,6 +8597,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -8001,8 +8708,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "13b6017aec384b22220df7f6502896942fff6d383833894367003b1510f3d54a",
+          "size": 21919,
+          "sha256": "e360e24313371e8b768f9960a466dd38a3e086a88b25ef81b6f1267d4c0d674c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8029,6 +8736,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -8126,8 +8841,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "acbf44d0dc2dc1c83a315aa4832d5b09642c71da5486bad8b150c93a4f83dafb",
+          "size": 21919,
+          "sha256": "90b706a8e86cbbf542f9fac67b8c7cb3dc193ad915b95ad050edc8ca5047b512",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8154,6 +8869,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -8251,8 +8974,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "d9e84f2e2f6b37ca35be7ff1d2558a9a7cf10ea4044ca883108656e8e5d484e5",
+          "size": 21919,
+          "sha256": "cca7167c5d4eeb2861e8c997ddb923c88f8ef698955860cf6b8fbaa339afc448",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8279,6 +9002,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
@@ -8376,8 +9107,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21625,
-          "sha256": "b8f6bd36368c4d0dd96c416ccfa1fc6744922f69ca3e74c675b99e2792fcb82f",
+          "size": 21919,
+          "sha256": "b5faf0032e8cbb382623aa9518b3a6852cd7ef3033875c38d84b96cf936bbc6d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8404,6 +9135,14 @@
               "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
             },
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "export": {
+              "safety_margin_percent": 5,
+              "feed_rate": 1500,
+              "transfer": {"profile": "full", "results": "selected", "checked": [1, 2]},
+              "template": {"paper": "A4", "output": "pdf", "printer": "Office printer", "margin_mm": 10, "overlap_mm": 5},
+              "nail_file": {"format": "gcode", "feed_rate": 1500},
+              "nail_plan": {"paper": "A4"}
+            },
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },

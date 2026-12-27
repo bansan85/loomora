@@ -201,6 +201,7 @@ class Builder {
         add_anchored_sets();
         for (std::size_t i = 0; i < added[LOOMORA_KIND_RESULT].size(); ++i)
             add_result(added[LOOMORA_KIND_RESULT][i]);
+        set_export();
         for (int k = 0; k < 5; ++k) {
             std::vector<std::uint32_t> order;
             const Value &o = man["order"][names[k]];
@@ -350,6 +351,7 @@ class Builder {
         d.RemoveMember("steps");
         d.RemoveMember("thumbnail");
         d.RemoveMember("settings");
+        d.RemoveMember("bookmarks"); // set after the add call, which holds the steps they name
         const Sequence seq = decode_sequence(spec(base + "sequence.bin").bytes);
         const Bytes thumb = spec(base + "thumb.png").bytes;
         std::string settings;
@@ -360,10 +362,22 @@ class Builder {
         REQUIRE(loomora_editor_add_result(e_, json.c_str(), seq.steps.empty() ? nullptr : &seq.steps[0], seq.steps.size(), &thumb[0],
                                           thumb.size(), settings.empty() ? nullptr : settings.c_str(), &id) == 0);
         ids_.kind[LOOMORA_KIND_RESULT][matrix_id] = id;
+        if (doc.HasMember("bookmarks"))
+            REQUIRE(loomora_editor_set_result_bookmarks(e_, id, dump(doc["bookmarks"]).c_str()) == 0);
         return id;
     }
 
   private:
+    // The export settings of the manifest, after the results: `checked` names their identifiers in the project.
+    void set_export() {
+        if (!manifest_->HasMember("export"))
+            return;
+        Document d;
+        d.CopyFrom((*manifest_)["export"], d.GetAllocator());
+        map_checked_results(d, ids_);
+        REQUIRE(loomora_editor_set_export(e_, dump(d).c_str()) == 0);
+    }
+
     // One anchored set per entry images/<image>/anchored/<set>/anchored.json (ADR 0048), after the
     // images.
     void add_anchored_sets() {
