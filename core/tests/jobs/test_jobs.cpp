@@ -1963,7 +1963,10 @@ TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
         vector_request(d.ids, layout, "triangulation", "\"triangulation\":{\"spacing_mm\":10}");
     msg[0] = '\0';
     CHECK(loomora_path_validate(saved.p, triangulation.c_str(), kVectorAvailableBytes, msg, sizeof msg) != 0);
-    CHECK(std::strstr(msg, "the layout is the motif of hatching, not of triangulation") != nullptr);
+    const std::string reason =
+        "fill_pattern: the request fills with triangulation, but the layout " +
+        std::to_string(layout) + " has the motif hatching";
+    CHECK(std::strstr(msg, reason.c_str()) != nullptr);
     // Another parameter is refused, and the reason names it (V5).
     const std::string angle =
         vector_request(d.ids, layout, "hatching", "\"hatching\":{\"angle_deg\":30,\"step_mm\":5}");
