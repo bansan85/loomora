@@ -1,0 +1,52 @@
+{
+  "name": "workshop-mode-bookmark",
+  "description": "Workshop mode, pace and bookmark: a result of the workshop is started, the pace is set to 7 seconds, the step moves on once with the Next nail button and a bookmark is added at step 2. The mode is set to automatic last. The step, the pace and the bookmark leave the project file unchanged until the project is saved, and the save writes the bookmark into the result. After a restart (a fresh session on the same application data folder) and a reopen, the mode and the pace are read back from the application settings, and the bookmark is listed from the saved file.",
+  "assumptions": [
+    "The automatic mode moves the step by itself, one step per pace, while a result is open (WorkshopPage.xaml.cs, UpdateMode). So the pace is set and the bookmark is added in manual mode, at step 2, and the automatic mode is chosen after the bookmark, just before the save.",
+    "The Mode and pace expander (workshop.mode-and-pace-section) starts collapsed. Invoking it expands it, because an expander has no invoke peer and the runner flips it (Peers.cs).",
+    "The pace slider (workshop.pace-slider) takes whole seconds from 3 to 10 and starts at 5 (WorkshopPage.xaml).",
+    "The mode and the pace are saved at once in the application settings (WorkshopPage.xaml.cs, ShellWindow.SaveSettings). The project file holds neither.",
+    "A navigation to another page would read the values from memory (Settings.Current), so the restart is the step that shows they reached the settings file.",
+    "A bookmark is added to the result in the session: the project becomes dirty and the Save button says Writes the changes. The file changes only at the save (FR-041, ADR 0049 point 3), so the same-bytes check after the bookmark proves it.",
+    "The Save button says like Save as once the project has no change left. The scenario waits for that text before it validates the file with the backend.",
+    "The bookmark row reads Step 2, nail 1 (WorkshopPage.xaml.cs, BookmarkText). The nail of step 2 is 1 in workshop/long-result.loomora (the walk of long_result_bytes in tools/gen_ui_scenarios.py).",
+    "The same-bytes checks compare the bytes and the modification time with the copy made at the start of the run. The first two are placed before the save, where the file is still the fixture.",
+    "After the reopen the bookmark list is read from the saved file (WorkshopBookmarks.FromItem), so the row shows the bookmark of the saved result."
+  ],
+  "files": [
+    "workshop/long-result.loomora"
+  ],
+  "steps": [
+    {"pick": "workshop/long-result.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-workshop"},
+    {"invoke": "workshop.result1-start-button"},
+    {"expect": "workshop.step-text", "contains": "Step 1 of"},
+    {"invoke": "workshop.mode-and-pace-section"},
+    {"set": "workshop.pace-slider", "value": 7},
+    {"invoke": "workshop.next-nail-button"},
+    {"expect": "workshop.step-text", "contains": "Step 2 of"},
+    {"expect_file": "workshop/long-result.loomora", "check": "same-bytes"},
+    {"invoke": "workshop.add-bookmark-button"},
+    {"expect": "workshop.bookmark-status-text", "contains": "Bookmark added at step 2"},
+    {"expect_file": "workshop/long-result.loomora", "check": "same-bytes"},
+    {"set": "workshop.automatic-mode-radio", "value": true},
+    {"expect": "workshop.mode-text", "contains": "Mode: automatic. A new step every 7 seconds."},
+    {"expect_enabled": "project.save-button", "help": "Writes the changes", "timeout_ms": 10000},
+    {"invoke": "project.save-button", "timeout_ms": 10000},
+    {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 10000},
+    {"expect_file": "workshop/long-result.loomora", "check": "validate"},
+    {"restart": true},
+    {"pick": "workshop/long-result.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-workshop"},
+    {"invoke": "workshop.result1-continue-button"},
+    {"invoke": "workshop.mode-and-pace-section"},
+    {"expect": "workshop.automatic-mode-radio", "value": true},
+    {"expect": "workshop.mode-text", "contains": "Mode: automatic. A new step every 7 seconds."},
+    {"expect": "workshop.pace-slider", "value": 7},
+    {"expect_list": "workshop.bookmark-list", "rows": [["Step 2, nail 1"]]}
+  ]
+}
