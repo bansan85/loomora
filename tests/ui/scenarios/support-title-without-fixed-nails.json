@@ -5,7 +5,7 @@
     "no fixture: the project is created by New project on the Home page, as support-add-saves.json does",
     "the Rectangle tile (supports.shape-rectangle) adds the Rectangle of 200 mm at once and opens its editor on the Shape sub-tab. No Next or Finish button exists there",
     "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to the list. The support is the first of the project, so the Images tab opens on its list (FirstRunFlow, SupportsPage.CloseEditorToList)",
-    "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown enabled and empty (support-fixed-nails-set-list.json)"
+    "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown disabled and empty (support-fixed-nails-set-list.json)"
   ],
   "files": [],
   "steps": [
@@ -24,6 +24,6 @@
     {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
     {"invoke": "supports.edit-menu-item"},
     {"go": "supports.tab-fixed-nails"},
-    {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000}
+    {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000}
   ]
 }

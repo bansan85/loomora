@@ -392,14 +392,20 @@ internal static class SupportsPageSelfTest
             "the dropdown of the sets must not be editable on a light project");
     }
 
-    // The dropdown of the fixed nail sets stays enabled with no set, so the rail keeps the same controls: it is disabled only while an
+    // The dropdown of the fixed nail sets is enabled with a set to choose: a stored set, or the new set being made. It is off while an
     // operation is pending.
     private static void CheckFixedSetBoxEnabled(List<string> failures)
     {
-        Expect(failures, SupportsPage.FixedSetBoxEnabled(working: false),
-            "the dropdown of the fixed nail sets must stay enabled with no fixed nail set");
-        Expect(failures, !SupportsPage.FixedSetBoxEnabled(working: true),
+        Expect(failures, !SupportsPage.FixedSetBoxEnabled(working: false, supportHasSets: false, newSetOpen: false),
+            "the dropdown of the fixed nail sets must be disabled with no fixed nail set and no new set");
+        Expect(failures, SupportsPage.FixedSetBoxEnabled(working: false, supportHasSets: true, newSetOpen: false),
+            "the dropdown of the fixed nail sets must be enabled when the support has a fixed nail set");
+        Expect(failures, SupportsPage.FixedSetBoxEnabled(working: false, supportHasSets: false, newSetOpen: true),
+            "the dropdown of the fixed nail sets must be enabled while a new fixed nail set is made");
+        Expect(failures, !SupportsPage.FixedSetBoxEnabled(working: true, supportHasSets: true, newSetOpen: false),
             "the dropdown of the fixed nail sets must be disabled while an operation is pending");
+        Expect(failures, !SupportsPage.FixedSetBoxEnabled(working: true, supportHasSets: false, newSetOpen: true),
+            "the dropdown of the fixed nail sets must be disabled while an operation is pending on a new set");
     }
 
     // A name that another fixed nail set of the project uses is refused with the page's reason. Any other refusal keeps its text.
