@@ -256,6 +256,15 @@ void check_hatching(const Value &v, const std::string &path) {
     number_in(*find(v, "step_mm"), join(path, "step_mm"), 1, 100);
 }
 
+// triangulation: a closed object whose spacing_mm is optional, from 1 to 100 (compute.schema.json).
+void check_triangulation(const Value &v, const std::string &path) {
+    static const char *const names[] = {"spacing_mm", nullptr};
+    object_at(v, path);
+    unknown_members(v, path, names);
+    if (const Value *spacing = find(v, "spacing_mm"))
+        number_in(*spacing, join(path, "spacing_mm"), 1, 100);
+}
+
 // polygonal_patterns: a closed object (ADR 0028, point 2).
 void check_polygonal(const Value &v, const std::string &path) {
     static const char *const names[] = {"shape", "cell_size_mm", nullptr};
@@ -297,21 +306,6 @@ void check_spools(const Value &v, const std::string &path) {
         if (!seen.insert(id).second)
             refuse("jobs.value", path, "spool " + format::json::dec(static_cast<std::uint64_t>(id)) + " is listed twice");
     }
-}
-
-// An object of compute named like a choice (the fill_pattern or the algorithm token `value`):
-// checked when it is present, refused when the choice `taken` is not the one it is for (ADR 0028,
-// point 2). When it is absent it is supplied with the defaults of the page by
-// complete_compute_path.
-typedef void (*Check)(const Value &, const std::string &);
-void choice_object(const Value &p, const std::string &path, const char *name, bool taken, const char *field,
-                   const std::string &value, Check check) {
-    const Value *o = find(p, name);
-    if (o == nullptr)
-        return;
-    if (!taken)
-        refuse("jobs.value", join(path, name), std::string("not allowed for ") + field + " " + value);
-    check(*o, join(path, name));
 }
 
 // A key of `layouts`, `images` or `strings`: a canonical decimal integer (digits only, no leading
@@ -391,15 +385,20 @@ void check_compute_path(const Value &p, const std::string &path) {
     token_in(required(p, "resolution", path), join(path, "resolution"), kResolutions);
     token_in(required(p, "engine", path), join(path, "engine"), kEngines);
     token_in(required(p, "strategy", path), join(path, "strategy"), kStrategies);
-    // The object of the chosen pattern (ADR 0028, point 2).
-    const std::string fill = str_of(*find(p, "fill_pattern"));
-    choice_object(p, path, "hatching", fill == "hatching", "fill_pattern", fill, check_hatching);
-    choice_object(p, path, "polygonal_patterns", fill == "polygonal_patterns", "fill_pattern", fill, check_polygonal);
+    // Every pattern object is kept whichever pattern is chosen: each present one is checked.
+    // complete_compute_path supplies the absent hatching or polygonal_patterns object of the chosen pattern.
+    if (const Value *o = find(p, "hatching"))
+        check_hatching(*o, join(path, "hatching"));
+    if (const Value *o = find(p, "triangulation"))
+        check_triangulation(*o, join(path, "triangulation"));
+    if (const Value *o = find(p, "polygonal_patterns"))
+        check_polygonal(*o, join(path, "polygonal_patterns"));
     // Both algorithm objects are kept whichever algorithm is chosen: each present one is checked.
     if (const Value *o = find(p, "least_squares"))
         check_least_squares(*o, join(path, "least_squares"));
     if (const Value *o = find(p, "metaheuristic"))
         check_metaheuristic(*o, join(path, "metaheuristic"));
+    const std::string fill = str_of(*find(p, "fill_pattern"));
     // pairing (spec 010, FR-021, D3): read by triangulation and polygonal_patterns only. Another pattern refuses it as a
     // member of another pattern. complete_compute_path supplies greedy_local when it is absent.
     if (const Value *pairing = find(p, "pairing")) {

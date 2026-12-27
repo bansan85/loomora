@@ -1016,18 +1016,29 @@ TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, f
     CHECK(absent.json.find("black_white_threshold") == std::string::npos);
 }
 
-TEST_CASE("jobs_validate: hatching is present exactly when fill_pattern is hatching", "[jobs]") {
+TEST_CASE("jobs_validate: hatching is checked when present, whichever fill_pattern", "[jobs]") {
     Doc d;
     const std::string hatch_base = replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\"");
-    d.refuse(add_to_path(d.valid(), kHatching), "strings.1.compute.hatching"); // fill_pattern none
-    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\""),
-                         kHatching),
-             "strings.1.compute.hatching");
-    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\""),
-                         kHatching),
-             "strings.1.compute.hatching");
+    // The object of a pattern that is not chosen is kept: it is accepted when valid.
+    d.accept(add_to_path(d.valid(), kHatching)); // fill_pattern none
+    d.accept(add_to_path(
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\""),
+        kHatching));
+    d.accept(add_to_path(
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\""),
+        kHatching));
     d.accept(add_to_path(hatch_base, kHatching));
-    d.refuse(add_to_path(hatch_base, kPolygonal), "strings.1.compute.polygonal_patterns");
+    // A value out of range is refused with its member named, whichever pattern is chosen.
+    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"",
+                                  "\"fill_pattern\":\"polygonal_patterns\""),
+                         "\"hatching\":{\"angle_deg\":45,\"step_mm\":0}"),
+             "strings.1.compute.hatching.step_mm");
+    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"",
+                                  "\"fill_pattern\":\"triangulation\""),
+                         "\"hatching\":{\"angle_deg\":181,\"step_mm\":5}"),
+             "strings.1.compute.hatching.angle_deg");
+    d.refuse(add_to_path(hatch_base, "\"hatching\":{\"angle_deg\":45,\"step_mm\":0}"),
+             "strings.1.compute.hatching.step_mm");
 }
 
 TEST_CASE("jobs_validate: hatching angle_deg from 0 to 180, step_mm from 1 to 100, both required", "[jobs]") {
@@ -1055,7 +1066,8 @@ TEST_CASE("jobs_validate: hatching angle_deg from 0 to 180, step_mm from 1 to 10
     d.refuse(add_to_path(base, "\"hatching\":[45,5]"), "strings.1.compute.hatching");
 }
 
-TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_pattern is polygonal_patterns", "[jobs]") {
+TEST_CASE("jobs_validate: polygonal_patterns is checked when present, whichever fill_pattern",
+          "[jobs]") {
     Doc d;
     const std::string base =
         replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\"");
@@ -1078,7 +1090,47 @@ TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_patter
              "strings.1.compute.polygonal_patterns.shape");
     d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10,\"angle\":1}"),
              "strings.1.compute.polygonal_patterns.angle");
-    d.refuse(add_to_path(d.valid(), kPolygonal), "strings.1.compute.polygonal_patterns"); // fill_pattern none
+    // The object of a pattern that is not chosen is kept: it is accepted when valid and checked
+    // when present.
+    d.accept(add_to_path(d.valid(), kPolygonal)); // fill_pattern none
+    d.accept(add_to_path(
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
+        kPolygonal));
+    d.refuse(add_to_path(
+                 replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
+                 "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":0}"),
+             "strings.1.compute.polygonal_patterns.cell_size_mm");
+}
+
+TEST_CASE("jobs_validate: triangulation is checked when present, whichever fill_pattern",
+          "[jobs]") {
+    Doc d;
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":10}")); // fill_pattern none
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{}")); // spacing_mm is optional
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":1}"));
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":100}"));
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":0.99}"),
+             "strings.1.compute.triangulation.spacing_mm");
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":100.1}"),
+             "strings.1.compute.triangulation.spacing_mm");
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":10,\"offset\":1}"),
+             "strings.1.compute.triangulation.offset");
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":5"), "strings.1.compute.triangulation");
+}
+
+TEST_CASE("jobs_validate: an object of another pattern is kept and read back", "[jobs]") {
+    Doc d;
+    const std::string tri =
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\"");
+    const Validated v = validate(d.e, add_to_path(tri, kHatching));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find("\"fill_pattern\":\"triangulation\"") != std::string::npos);
+    CHECK(v.json.find(kHatching) != std::string::npos);
+    CHECK(validate(d.e, v.json).json == v.json); // written once, the text is accepted and unchanged
+    const Validated poly = validate(d.e, add_to_path(tri, kPolygonal));
+    REQUIRE(poly.status >= 0);
+    CHECK(poly.json.find(kPolygonal) != std::string::npos);
 }
 
 TEST_CASE("jobs_validate: least_squares is checked when present, whichever algorithm", "[jobs]") {
