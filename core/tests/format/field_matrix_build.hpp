@@ -301,9 +301,12 @@ class Builder {
         if (doc.HasMember("target"))
             target = spec(doc["target"]["entry"].GetString()).bytes;
         const Bytes thumb = spec(doc["thumbnail"]["entry"].GetString()).bytes;
-        const std::string json = std::string("{\"name\":") + dump(doc["name"]) + ",\"color_mode\":" + dump(doc["color_mode"]) +
-                                 ",\"shape\":" + dump(doc["shape"]) + ",\"width_px\":" + dump(doc["width_px"]) +
-                                 ",\"height_px\":" + dump(doc["height_px"]) + "}";
+        std::string json = std::string("{\"name\":") + dump(doc["name"]) + ",\"color_mode\":" + dump(doc["color_mode"]) +
+                           ",\"shape\":" + dump(doc["shape"]) + ",\"width_px\":" + dump(doc["width_px"]) +
+                           ",\"height_px\":" + dump(doc["height_px"]);
+        if (doc.HasMember("width_cm"))
+            json += ",\"width_cm\":" + dump(doc["width_cm"]);
+        json += "}";
         std::uint32_t id = 0;
         INFO("add_image of the matrix image " << matrix_id << ": " << json << ", source " << source.size() << " bytes, target " << target.size()
                                               << " bytes, thumbnail " << thumb.size() << " bytes");
