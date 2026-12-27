@@ -114,25 +114,45 @@
                         <ColumnDefinition Width="340" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
-                    <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
-                            VerticalAlignment="Top">
-                        <Grid RowDefinitions="*,Auto">
-                            <Image x:Name="CustomisationPreview" Stretch="Uniform"
-                                   AutomationProperties.Name="Preview of the customised image"
-                                   AutomationProperties.AutomationId="images.customisation-preview" />
-                            <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
-                            <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
-                                    SizeChanged="AnchoredPreviewCanvas_SizeChanged"
-                                    AutomationProperties.Name="Anchored nails preview"
-                                    AutomationProperties.AutomationId="images.anchored-preview-canvas" />
-                            <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
-                            <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
-                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                       AutomationProperties.LiveSetting="Polite"
-                                       AutomationProperties.AutomationId="images.anchored-preview-text" />
-                        </Grid>
-                    </Border>
+                    <!-- The left column: the stage, and under it the width of the image on the Anchored nails sub-tab. -->
+                    <StackPanel Spacing="16" VerticalAlignment="Top">
+                        <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
+                        <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
+                                VerticalAlignment="Top">
+                            <Grid RowDefinitions="*,Auto">
+                                <Image x:Name="CustomisationPreview" Stretch="Uniform"
+                                       AutomationProperties.Name="Preview of the customised image"
+                                       AutomationProperties.AutomationId="images.customisation-preview" />
+                                <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
+                                <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
+                                        SizeChanged="AnchoredPreviewCanvas_SizeChanged"
+                                        AutomationProperties.Name="Anchored nails preview"
+                                        AutomationProperties.AutomationId="images.anchored-preview-canvas" />
+                                <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
+                                <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="images.anchored-preview-text" />
+                            </Grid>
+                        </Border>
+
+                        <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this
+                             width. It sits under the stage, on the Anchored nails sub-tab (ShowSubTab). -->
+                        <StackPanel x:Name="WidthPanel" Spacing="4" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <NumberBox x:Name="WidthCmBox" Header="Width (cm)" Width="200" Value="10" SmallChange="0.5" LargeChange="5"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="Width_ValueChanged"
+                                           AutomationProperties.Name="Width of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-width-number" />
+                                <TextBlock x:Name="HeightCmText" VerticalAlignment="Bottom" Margin="0,0,0,8"
+                                           AutomationProperties.Name="Height of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-height-text" />
+                            </StackPanel>
+                            <!-- Under the width field: the width is indicative until the image is placed on the support. -->
+                            <TextBlock x:Name="WidthHintText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       Text="Indicative only, for a first estimate of the nail positions. The final size is set when the image is placed on the support." />
+                        </StackPanel>
+                    </StackPanel>
 
                     <StackPanel x:Name="RailHost" Grid.Column="1" Spacing="24">
                         <SelectorBar x:Name="EditTabBar" SelectionChanged="EditTabBar_SelectionChanged"
@@ -302,21 +322,6 @@
                             <!-- Under the dropdown: a set that a String uses is read only, and this note names those Strings. -->
                             <TextBlock x:Name="AnchoredSetNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                                        AutomationProperties.AutomationId="images.anchored-set-note-text" />
-                            <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this width. -->
-                            <StackPanel Spacing="4">
-                                <StackPanel Orientation="Horizontal" Spacing="16">
-                                    <NumberBox x:Name="WidthCmBox" Header="Width (cm)" Width="200" Value="10" SmallChange="0.5" LargeChange="5"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="Width_ValueChanged"
-                                               AutomationProperties.Name="Width of the image in centimetres"
-                                               AutomationProperties.AutomationId="images.anchored-width-number" />
-                                    <TextBlock x:Name="HeightCmText" VerticalAlignment="Bottom" Margin="0,0,0,8"
-                                               AutomationProperties.Name="Height of the image in centimetres"
-                                               AutomationProperties.AutomationId="images.anchored-height-text" />
-                                </StackPanel>
-                                <!-- Under the width field: the width is indicative until the image is placed on the support. -->
-                                <TextBlock x:Name="WidthHintText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                           Text="Indicative only, for a first estimate of the nail positions. The final size is set when the image is placed on the support." />
-                            </StackPanel>
                             <ComboBox x:Name="AnchoredFillBox" Header="Fill" PlaceholderText="Choose a fill" HorizontalAlignment="Stretch"
                                       SelectionChanged="AnchoredFill_SelectionChanged"
                                       AutomationProperties.Name="Fill"

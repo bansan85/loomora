@@ -3,7 +3,7 @@
 // nail diameter, the minimum distance and the maximum number of nails. "No anchored nails" removes the rules of the set. A set that
 // a String uses is read only, with a note that names the Strings. Nothing is placed on this tab: the String runs place the nails.
 // The rules are stored as they change (StoreAnchoredAsync). The width of the image, in centimetres, is the image's own: it sits
-// above the Fill list and is stored on commit (StoreWidthAsync).
+// under the stage and is stored on commit (StoreWidthAsync).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
