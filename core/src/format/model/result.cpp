@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "internal/decimal.hpp"
+
 namespace loomora {
 namespace format {
 namespace model {
@@ -108,7 +110,7 @@ void check_result(const Result &r, FrameKind frame_kind, Profile profile, const 
         add_value_error(report, entry, kItemResult, r.id, "an added nail index appears twice");
     if (r.bookmarks.size() > kMaxBookmarks)
         add_value_error(report, entry, kItemResult, r.id,
-                        "bookmarks holds " + std::to_string(r.bookmarks.size()) +
+                        "bookmarks holds " + loomora::internal::decimal(r.bookmarks.size()) +
                             " steps, at most 256");
     std::vector<std::uint64_t> steps;
     steps.reserve(r.bookmarks.size());

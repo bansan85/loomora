@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "internal/decimal.hpp"
 #include "path/canvas.hpp"
 #include "path/fixed_math.hpp"
 #include "path/greedy_internal.hpp"
@@ -258,7 +259,8 @@ Search::Search(GreedyInput input, MemoryBudget *budget)
       stop_(kStopNone) {
     // One vector and one flag for each of the two states of a nail.
     if (!budget_.charge(2 * nails_ * (sizeof(std::vector<Candidate>) + sizeof(char))))
-        throw MemoryBudgetExceeded("the search tables of " + std::to_string(nails_) + " nails");
+        throw MemoryBudgetExceeded("the search tables of " + loomora::internal::decimal(nails_) +
+                                   " nails");
     const detail::ErrorSum initial = detail::initial_error_sum(canvas_, in_.transparency);
     masked_ = initial.count;
     diff_sum_ = initial.sum;
@@ -298,9 +300,9 @@ void Search::build(std::size_t state, MemoryBudget &budget) {
     // each growth of the vector instead, when a run must stay within the limit to the byte.
     if (!budget.charge(heap.capacity() * sizeof(Candidate))) {
         std::vector<Candidate>().swap(heap);
-        throw MemoryBudgetExceeded("the candidate heap of nail " + std::to_string(i) + ", " +
-                                   (ri == kClockwise ? "clockwise" : "counter-clockwise") + ", at line " +
-                                   std::to_string(lines_));
+        throw MemoryBudgetExceeded("the candidate heap of nail " + loomora::internal::decimal(i) +
+                                   ", " + (ri == kClockwise ? "clockwise" : "counter-clockwise") +
+                                   ", at line " + loomora::internal::decimal(lines_));
     }
 }
 

@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "internal/config.hpp"
+#include "internal/decimal.hpp"
 #include "path/gpu/d3d12_device.hpp"
 #include "path/gpu/gpu_capability.hpp"
 
@@ -101,7 +102,8 @@ const KernelFile kKernelFiles[] = {
 // Name of a feature level value, for example "11_1" for 0xb100 (data-model.md, GPU capability
 // report).
 std::string feature_level_name(std::uint32_t level) {
-    return std::to_string(level >> 12) + "_" + std::to_string((level >> 8) & 0xf);
+    return loomora::internal::decimal(level >> 12) + "_" +
+           loomora::internal::decimal((level >> 8) & 0xf);
 }
 
 // Report of a usable adapter with the level and the budget that the check measured.
