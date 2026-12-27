@@ -183,6 +183,20 @@ public sealed partial class PositioningPage : Page
             ChangeExport(settings => settings with { NailFile = change(settings.NailFile) });
     }
 
+    // Sets the output radio without storing it: the system lacks the printer, which is no choice of the person.
+    private void ShowOutput(int index)
+    {
+        _showingExport = true;
+        try
+        {
+            OutputRadios.SelectedIndex = index;
+        }
+        finally
+        {
+            _showingExport = false;
+        }
+    }
+
     // Sets the controls from the stored settings. A text box keeps what the person typed when it reads as the same number.
     private void ShowExport()
     {
@@ -248,7 +262,7 @@ public sealed partial class PositioningPage : Page
             LocalPrinterRadio.IsEnabled = printReason == null;
             AutomationProperties.SetHelpText(LocalPrinterRadio, printReason ?? LocalPrinterHelp);
             if (printReason != null && OutputRadios.SelectedIndex == LocalPrinterIndex)
-                OutputRadios.SelectedIndex = 0;
+                ShowOutput(0);
 
             bool printing = OutputRadios.SelectedIndex == LocalPrinterIndex;
             string? templateReason = printing
