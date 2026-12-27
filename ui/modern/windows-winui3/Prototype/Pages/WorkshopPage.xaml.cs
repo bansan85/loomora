@@ -23,6 +23,7 @@ public sealed partial class WorkshopPage : Page
     private static int Convention => WindingConvention.FromToken(Settings.Current.Winding);
 
     // The indexes of ModeButtons.
+    private const int ManualMode = 0;
     private const int AutomaticMode = 1;
     private const int VoiceMode = 2;
 
@@ -77,11 +78,13 @@ public sealed partial class WorkshopPage : Page
         Loaded += (sender, e) => ShowSettings();
     }
 
-    // Shown each time the page is shown: the pulse switch takes the stored value, and an open result is described again,
-    // since the Settings page may have changed the winding convention.
+    // Shown each time the page is shown: the pulse switch, the mode and the pace take the stored values, and an open result
+    // is described again, since the Settings page may have changed the winding convention.
     private void ShowSettings()
     {
         PulseSwitch.IsOn = Settings.Current.VisualPulse;
+        ModeButtons.SelectedIndex = ModeIndex(Settings.Current.WorkshopMode);
+        PaceSlider.Value = Settings.Current.WorkshopPace;
         if (_open != null)
         {
             UpdatePlayer();
@@ -553,19 +556,49 @@ public sealed partial class WorkshopPage : Page
         });
     }
 
+    // A mode chosen is saved at once. The value ShowSettings sets is the stored one, so it saves nothing.
     private void ModeButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ModeText == null)
             return;
+        string mode = ModeToken(ModeButtons.SelectedIndex);
+        if (mode != Settings.Current.WorkshopMode)
+        {
+            Settings.Current.SetWorkshopMode(mode);
+            ShellWindow.SaveSettings();
+        }
         UpdateMode();
     }
 
+    // A pace chosen is saved at once, as a mode is. The slider steps by one second, so the value is whole.
     private void PaceSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (ModeText == null)
             return;
+        int pace = (int)Math.Round(PaceSlider.Value);
+        if (pace != Settings.Current.WorkshopPace)
+        {
+            Settings.Current.SetWorkshopPace(pace);
+            ShellWindow.SaveSettings();
+        }
         UpdateMode();
     }
+
+    // The settings token of a mode radio (Settings.WorkshopMode).
+    private static string ModeToken(int index) => index switch
+    {
+        AutomaticMode => "automatic",
+        VoiceMode => "voice",
+        _ => "manual",
+    };
+
+    // The radio of a settings token (Settings.WorkshopMode).
+    private static int ModeIndex(string token) => token switch
+    {
+        "automatic" => AutomaticMode,
+        "voice" => VoiceMode,
+        _ => ManualMode,
+    };
 
     // The mode text, and the automatic timer: it runs only in automatic mode with a result open and steps left.
     private void UpdateMode()
