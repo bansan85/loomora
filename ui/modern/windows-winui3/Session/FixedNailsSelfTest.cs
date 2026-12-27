@@ -28,6 +28,7 @@ internal static class FixedNailsSelfTest
         CheckRunMesh(failures);
         CheckRunRequest(failures);
         CheckEmptyRunWrites(failures);
+        CheckCandidateEdited(failures);
         CheckEditCarriesTypedValues(failures);
         CheckNewSetIsValuesFirst(failures);
 
@@ -202,6 +203,16 @@ internal static class FixedNailsSelfTest
     private static FixedSetDraft DraftWithFill(string fill, bool outline = false, string method = "delaunay") =>
         new FixedSetDraft(null, 1, "Top", new Prototype.ShapeSpec("Circle", 150, 150, new Prototype.ShapeDetails()), 0, 0, fill,
                           10, 5, 1.2, 2, outline, method);
+
+    // A candidate offset check marks the project edited only when the stored offset could not be put back: the candidate then
+    // stays in the editor. A put-back that succeeds, whatever the check answered, marks nothing.
+    private static void CheckCandidateEdited(List<string> failures)
+    {
+        Expect(failures, !CompositionFitBackend.MustMarkEdited(restoreCode: 0),
+            "a candidate offset check whose stored offset is put back must not mark the project edited");
+        Expect(failures, CompositionFitBackend.MustMarkEdited(restoreCode: 1),
+            "a candidate offset check whose stored offset cannot be put back must mark the project edited");
+    }
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

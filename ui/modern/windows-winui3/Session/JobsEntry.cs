@@ -466,7 +466,7 @@ internal static class JobsEntry
     {
         if (session.IsBusy || session.State == SessionState.Saving)
             return new CompositionFitAnswer(false, string.Empty, "Another operation is in progress.");
-        return CompositionFitBackend.CheckAt(session.EditorHandle, frame, layout, stored, candidate);
+        return CompositionFitBackend.CheckAt(session, frame, layout, stored, candidate);
     }
 
     // ---- images (spec 014, data-model.md) ----
