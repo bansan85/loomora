@@ -372,9 +372,6 @@ public sealed partial class ImagesPage
         _ => null,
     };
 
-    // The Edge options sit above the Nails group for the Edge fill only.
-    internal static bool EdgeOptionsFirst(string? fill) => fill == JobsEntry.PlacementEdge;
-
     // The layout of the chosen fill: its fields, its options group and the expanded state of the two groups. None while no fill is
     // chosen (FR-014). A shown fill opens the Nails group and closes the options group. It runs when the fill changes or the editor
     // opens an image, never after a value commit.
@@ -391,21 +388,8 @@ public sealed partial class ImagesPage
         FillOptionsSection.Visibility = VisibleIf(options != null);
         FillOptionsSection.Header = options;
         AutomationProperties.SetName(FillOptionsSection, options ?? string.Empty);
-        OrderAnchoredGroups(EdgeOptionsFirst(fill));
         FillOptionsSection.IsExpanded = false;
         NailsSection.IsExpanded = true;
-    }
-
-    // Puts the options group above the Nails group, or below it, when the order differs from `edgeFirst`. A group that does
-    // not move keeps the focus, so a move happens only when the order must change.
-    private void OrderAnchoredGroups(bool edgeFirst)
-    {
-        bool edgeFirstNow = AnchoredFields.Children.IndexOf(FillOptionsSection) < AnchoredFields.Children.IndexOf(NailsSection);
-        if (edgeFirstNow == edgeFirst)
-            return;
-        AnchoredFields.Children.Remove(FillOptionsSection);
-        int nailsAt = AnchoredFields.Children.IndexOf(NailsSection);
-        AnchoredFields.Children.Insert(edgeFirst ? nailsAt : nailsAt + 1, FillOptionsSection);
     }
 
     // The default rules of a fill picked on the page: its defaults, a new seed (research R16), and the maximum and the sizes of

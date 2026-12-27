@@ -337,29 +337,7 @@
                                       AutomationProperties.AutomationId="images.anchored-fill-combo" />
 
                             <StackPanel x:Name="AnchoredFields" Spacing="12" Visibility="Collapsed">
-                                <!-- Nails: the diameter, the minimum distance and the maximum number of nails. Open at first. -->
-                                <Expander x:Name="NailsSection" Header="Nails" HorizontalAlignment="Stretch"
-                                          HorizontalContentAlignment="Stretch" IsExpanded="True"
-                                          AutomationProperties.Name="Nails"
-                                          AutomationProperties.AutomationId="images.anchored-nails-section">
-                                    <StackPanel Spacing="12">
-                                        <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact"
-                                                   AutomationProperties.Name="Nail diameter in millimetres"
-                                                   AutomationProperties.AutomationId="images.anchored-diameter-number" />
-                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="10" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact"
-                                                   AutomationProperties.Name="Minimum distance in millimetres"
-                                                   AutomationProperties.AutomationId="images.anchored-min-distance-number" />
-                                        <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
-                                                   Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
-                                                   ValueChanged="Anchored_ValueChanged"
-                                                   AutomationProperties.Name="Maximum number of nails"
-                                                   AutomationProperties.AutomationId="images.anchored-max-number" />
-                                    </StackPanel>
-                                </Expander>
-
-                                <!-- The options of the chosen fill, named after the fill. Hidden for a fill with no option, closed at first. -->
+                                <!-- The options of the chosen fill, named after the fill, above the Nails group. Hidden for a fill with no option, closed at first. -->
                                 <Expander x:Name="FillOptionsSection" HorizontalAlignment="Stretch"
                                           HorizontalContentAlignment="Stretch" IsExpanded="False" Visibility="Collapsed"
                                           AutomationProperties.AutomationId="images.anchored-options-section">
@@ -459,6 +437,28 @@
                                                    AutomationProperties.Name="Grid spacing in millimetres"
                                                    AutomationProperties.HelpText="From the minimum distance to 100 mm."
                                                    AutomationProperties.AutomationId="images.anchored-grid-spacing-number" />
+                                    </StackPanel>
+                                </Expander>
+
+                                <!-- Nails, the last group for every fill: the diameter, the minimum distance and the maximum number of nails. Open at first. -->
+                                <Expander x:Name="NailsSection" Header="Nails" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" IsExpanded="True"
+                                          AutomationProperties.Name="Nails"
+                                          AutomationProperties.AutomationId="images.anchored-nails-section">
+                                    <StackPanel Spacing="12">
+                                        <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact"
+                                                   AutomationProperties.Name="Nail diameter in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-diameter-number" />
+                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="10" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact"
+                                                   AutomationProperties.Name="Minimum distance in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-min-distance-number" />
+                                        <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
+                                                   Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
+                                                   ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Maximum number of nails"
+                                                   AutomationProperties.AutomationId="images.anchored-max-number" />
                                     </StackPanel>
                                 </Expander>
                             </StackPanel>

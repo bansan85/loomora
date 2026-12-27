@@ -6,7 +6,7 @@
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
-// the state of the set dropdown, the label of the set, the four motif patterns with their parameters, their motif objects and their readback, the minimum of the motif step and of the grid spacing, the Edge options order
+// the state of the set dropdown, the label of the set, the four motif patterns with their parameters, their motif objects and their readback, the minimum of the motif step and of the grid spacing, the order of the anchored groups
 // and the reason that turns the editor fields off.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
@@ -58,7 +58,7 @@ internal static class ImagesPageSelfTest
         CheckStepMinimums(failures);
         CheckMotifPatterns(failures);
         CheckMotifObjects(failures);
-        CheckEdgeOptionsFirst(failures);
+        CheckNailsGroupLast(failures);
         CheckEditOffReason(failures);
     }
 
@@ -734,13 +734,24 @@ internal static class ImagesPageSelfTest
         return false;
     }
 
-    // The Edge options go above the Nails group for the Edge fill only.
-    private static void CheckEdgeOptionsFirst(List<string> failures)
+    // The Nails group is the last group of the anchored fields, for every fill, and the options group of the fill sits above it.
+    // The order is the XAML order of AnchoredFields: the layout of a fill never moves the groups.
+    private static void CheckNailsGroupLast(List<string> failures)
     {
-        Expect(failures, ImagesPage.EdgeOptionsFirst("edge") && !ImagesPage.EdgeOptionsFirst("density")
-                         && !ImagesPage.EdgeOptionsFirst("motif") && !ImagesPage.EdgeOptionsFirst("mesh")
-                         && !ImagesPage.EdgeOptionsFirst(null),
-               "the Edge options sit above the Nails group only for the Edge fill");
+        var page = new ImagesPage();
+        if (page.FindName("AnchoredFields") is not Microsoft.UI.Xaml.Controls.StackPanel fields
+            || page.FindName("NailsSection") is not Microsoft.UI.Xaml.Controls.Expander nails
+            || page.FindName("FillOptionsSection") is not Microsoft.UI.Xaml.Controls.Expander options)
+        {
+            failures.Add("images page, the anchored fields, the Nails group and the fill options group must exist on the page");
+            return;
+        }
+        List<Microsoft.UI.Xaml.UIElement> children = fields.Children.ToList();
+        int nailsAt = children.IndexOf(nails);
+        Expect(failures, nailsAt >= 0 && nailsAt == children.Count - 1,
+               "the Nails group must be the last group of the anchored fields, after the options group of the fill");
+        Expect(failures, children.IndexOf(options) >= 0 && children.IndexOf(options) < nailsAt,
+               "the options group of the fill must sit above the Nails group");
     }
 
     // The reason that turns the editor fields off is a read-only project, an operation of the page or no project. A placement preview
