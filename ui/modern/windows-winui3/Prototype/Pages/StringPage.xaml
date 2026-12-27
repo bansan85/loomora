@@ -137,10 +137,9 @@
                                               SelectionChanged="FixedSetBox_SelectionChanged"
                                               AutomationProperties.Name="Fixed nail set"
                                               AutomationProperties.AutomationId="string.fixed-set-combo" />
-                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails" Visibility="Collapsed"
+                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails"
                                                Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <ComboBox x:Name="AnchoredSetBox" PlaceholderText="No anchored nail set" HorizontalAlignment="Stretch"
-                                              Visibility="Collapsed"
+                                    <ComboBox x:Name="AnchoredSetBox" HorizontalAlignment="Stretch"
                                               SelectionChanged="AnchoredSetBox_SelectionChanged"
                                               AutomationProperties.Name="Anchored nail set"
                                               AutomationProperties.AutomationId="string.anchored-set-combo" />
