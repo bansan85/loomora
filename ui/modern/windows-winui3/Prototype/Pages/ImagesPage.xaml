@@ -255,7 +255,7 @@
                                             Value="0" ValueChanged="Customisation_ValueChanged"
                                             AutomationProperties.Name="Contrast"
                                             AutomationProperties.AutomationId="images.contrast-slider" />
-                                    <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01"
+                                    <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.1" SmallChange="0.1"
                                             Value="1" ValueChanged="Customisation_ValueChanged"
                                             AutomationProperties.Name="Gamma"
                                             AutomationProperties.AutomationId="images.gamma-slider" />
