@@ -6,7 +6,7 @@
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
-// the state of the set dropdown, the label of the set, the minimum of the motif step and of the grid spacing, the Edge options order
+// the state of the set dropdown, the label of the set, the four motif patterns with their parameters and motif objects, the minimum of the motif step and of the grid spacing, the Edge options order
 // and the reason that turns the editor fields off.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
@@ -58,6 +58,8 @@ internal static class ImagesPageSelfTest
         CheckSetBoxEnabled(failures);
         CheckSetLabel(failures);
         CheckStepMinimums(failures);
+        CheckMotifPatterns(failures);
+        CheckMotifObjects(failures);
         CheckEdgeOptionsFirst(failures);
         CheckEditOffReason(failures);
     }
@@ -672,6 +674,101 @@ internal static class ImagesPageSelfTest
         page.ShowAnchoredValues();
         Expect(failures, motif.Value == 10 && motif.Minimum == 10,
                "the motif step shown must be its stored value (10 mm by default), whatever minimum an earlier image left");
+    }
+
+    // The Motif pattern group lists Hatching, Triangulation, Polygonal patterns and Eulerian path, in this order. Each pattern shows
+    // its own parameters: hatching the angle and the step, triangulation and Eulerian path the step (their spacing), polygonal patterns
+    // the shape and the cell size. Eulerian path starts from the minimum distance, and each size is at least the minimum distance.
+    private static void CheckMotifPatterns(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("MotifRadio") is not Microsoft.UI.Xaml.Controls.RadioButtons radios
+            || page.FindName("MotifAngleBox") is not Microsoft.UI.Xaml.Controls.NumberBox angle
+            || page.FindName("MotifStepBox") is not Microsoft.UI.Xaml.Controls.NumberBox step
+            || page.FindName("PolygonShapeBox") is not Microsoft.UI.Xaml.Controls.ComboBox shape
+            || page.FindName("CellSizeBox") is not Microsoft.UI.Xaml.Controls.NumberBox cell
+            || page.FindName("MinDistanceBox") is not Microsoft.UI.Xaml.Controls.NumberBox minDistance)
+        {
+            failures.Add("images page, the motif pattern, angle, step, shape, cell size and minimum distance must exist on the page");
+            return;
+        }
+        string[] patterns = radios.Items.OfType<Microsoft.UI.Xaml.Controls.RadioButton>()
+            .Select(radio => radio.Tag as string ?? string.Empty).ToArray();
+        Expect(failures, patterns.SequenceEqual(new[] { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" }),
+               "the motif pattern group must list Hatching, Triangulation, Polygonal patterns and Eulerian path, in this order");
+        string[] shapes = shape.Items.OfType<Microsoft.UI.Xaml.Controls.ComboBoxItem>()
+            .Select(item => item.Tag as string ?? string.Empty).ToArray();
+        Expect(failures, shapes.SequenceEqual(new[] { "squares", "diamonds", "honeycomb" }),
+               "the polygon shape must list Squares, Diamonds and Honeycomb, in this order");
+        Expect(failures, angle.Minimum == 0 && angle.Maximum == 180 && angle.Value == 45,
+               "the hatching angle must range from 0 to 180 degrees, and default to 45");
+        Expect(failures, ImagesPage.AngleProblem(45) is null && ImagesPage.AngleProblem(180) is null
+                         && ImagesPage.AngleProblem(181) is not null && ImagesPage.AngleProblem(-1) is not null,
+               "a hatching angle from 0 to 180 degrees must be accepted, and any other angle refused");
+
+        // Each pattern shows its own parameters only.
+        var shown = new (string Pattern, bool Angle, bool Step, bool Shape, bool Cell)[]
+        {
+            ("hatching", true, true, false, false),
+            ("triangulation", false, true, false, false),
+            ("polygonal_patterns", false, false, true, true),
+            ("eulerian_path", false, true, false, false),
+        };
+        foreach ((string pattern, bool hasAngle, bool hasStep, bool hasShape, bool hasCell) in shown)
+        {
+            radios.SelectedIndex = Array.IndexOf(patterns, pattern);
+            page.ShowMotifFields();
+            Expect(failures, Shown(angle) == hasAngle && Shown(step) == hasStep && Shown(shape) == hasShape && Shown(cell) == hasCell,
+                   "the motif " + pattern + " must show its own parameters only");
+        }
+
+        // Eulerian path starts from the minimum distance, and each size of the motif is at least the minimum distance.
+        Expect(failures, ImagesPage.DefaultEulerianSpacingMm(25) == 25 && ImagesPage.DefaultEulerianSpacingMm(0.5) == 1,
+               "the default spacing of Eulerian path must be the minimum distance, and at least 1 mm");
+        minDistance.Value = 25;
+        page.ShowStepMinimums(JobsEntry.PlacementMotif);
+        Expect(failures, step.Minimum == 25 && cell.Minimum == 25,
+               "the step, the spacing and the cell size of a motif must be at least the minimum distance");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 20, 25) is not null
+                         && ImagesPage.StepProblem("Motif step (mm)", ImagesPage.DefaultEulerianSpacingMm(25), 25) is null,
+               "a spacing of Eulerian path below the minimum distance must be refused, and the minimum distance accepted");
+    }
+
+    // The motif object of each pattern holds the pattern and the object named after it, with the member names the core parser reads
+    // (core/src/placement/motif.cpp), and no other member.
+    private static void CheckMotifObjects(List<string> failures)
+    {
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("hatching", 45, 10, JobsEntry.SquaresShape, 10)).ToJsonString()
+                         == "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":10}}",
+               "the hatching motif must hold the angle_deg and step_mm members of its object");
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("triangulation", 45, 10, JobsEntry.SquaresShape, 10)).ToJsonString()
+                         == "{\"pattern\":\"triangulation\",\"triangulation\":{\"spacing_mm\":10}}",
+               "the triangulation motif must hold the spacing_mm member of its object");
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("polygonal_patterns", 45, 10, "diamonds", 12)).ToJsonString()
+                         == "{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":\"diamonds\",\"cell_size_mm\":12}}",
+               "the polygonal motif must hold the shape and cell_size_mm members of its object");
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("eulerian_path", 45, 25, JobsEntry.SquaresShape, 10)).ToJsonString()
+                         == "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":25}}",
+               "the Eulerian path motif must hold the spacing_mm member of its object");
+        Expect(failures, Throws(() => JobsEntry.MotifObject(new MotifParams("spiral", 45, 10, JobsEntry.SquaresShape, 10))),
+               "a motif pattern the page does not offer must be refused");
+    }
+
+    // Whether a motif control is shown.
+    private static bool Shown(Microsoft.UI.Xaml.UIElement element) => element.Visibility == Microsoft.UI.Xaml.Visibility.Visible;
+
+    // Whether `action` throws an ArgumentOutOfRangeException.
+    private static bool Throws(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return true;
+        }
+        return false;
     }
 
     // The Edge options go above the Nails group for the Edge fill only.
