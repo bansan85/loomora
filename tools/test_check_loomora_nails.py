@@ -41,6 +41,7 @@ COMPUTE = {"mode": "photo", "fill_pattern": "none", "line_count": 3000, "resolut
            "result_name": "Portrait"}
 
 CONFLICT = "string.nail_source_conflict"
+SOLID_NEEDS_ANCHORED = "string.solid_needs_anchored"
 NOT_ALLOWED = "jobs.fill_not_allowed"
 INCOMPLETE = "jobs.string_incomplete"
 MISSING = "jobs.missing"
@@ -146,11 +147,6 @@ class FixedNailsStringTest(unittest.TestCase):
         self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.warnings, [])
 
-    def test_fixed_string_on_solid_shapes_is_accepted(self):
-        rep = check_project(compute_json(kind="solid_shapes"))
-        self.assertEqual(rep.codes("error"), [])
-        self.assertEqual(rep.warnings, [])
-
     def test_fixed_string_with_a_start_nail_is_accepted(self):
         rep = check_project(compute_json(compute=dict(COMPUTE, start_nail=3)))
         self.assertEqual(rep.codes("error"), [])
@@ -191,6 +187,32 @@ class AnchoredStringTest(unittest.TestCase):
                 rep = check_project(compute_json(rule, layout=None, kind="solid_shapes"), set_project())
                 self.assertEqual(rep.codes("error"), [])
                 self.assertEqual(rep.warnings, [])
+
+
+@unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
+class SolidShapesStringTest(unittest.TestCase):
+    """A String on a solid shape image needs an anchored set of its image, whatever its frame has, missing or not
+    (string.solid_needs_anchored). A String whose image is missing is kept with a warning instead."""
+
+    def test_solid_shapes_with_fixed_nails_and_no_set_is_refused(self):
+        rep = check_project(compute_json(kind="solid_shapes"))
+        self.assertEqual(rep.codes("error"), [SOLID_NEEDS_ANCHORED])
+        self.assertEqual(rep.warnings, [])
+
+    def test_solid_shapes_with_no_nail_source_is_refused(self):
+        rep = check_project(compute_json(kind="solid_shapes", layout=None), bare_project())
+        self.assertEqual(rep.codes("error"), [SOLID_NEEDS_ANCHORED])
+        self.assertEqual(rep.warnings, [])
+
+    def test_solid_shapes_on_a_missing_frame_is_refused(self):
+        rep = check_project(compute_json(kind="solid_shapes", frame=9))
+        self.assertEqual(rep.codes("error"), [SOLID_NEEDS_ANCHORED])
+        self.assertEqual(rep.warnings, [])
+
+    def test_solid_shapes_on_a_missing_image_is_kept_with_a_warning(self):
+        rep = check_project(compute_json(kind="solid_shapes", image=2))
+        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.codes("warning"), [INCOMPLETE])
 
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)

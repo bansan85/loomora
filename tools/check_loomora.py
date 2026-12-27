@@ -2226,7 +2226,7 @@ def selftest():
                       ({"version": 1, "layouts": {"4294967296": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, ["jobs.key"]),
                       ({"version": 1, "layouts": {"0": {"min_distance_mm": 0, "nail_diameter_mm": 1}}}, ["jobs.value"]),
                       (jobs(layout=1), []),
-                      (jobs(layout=1, kind="solid_shapes"), []),
+                      (jobs(layout=1, kind="solid_shapes"), ["string.solid_needs_anchored"]),
                       (jobs(layout=1, compute=dict(compute, start_nail=3)), []),
                       (jobs(rules, layout=1), ["string.nail_source_conflict"]),
                       (jobs(rules, layout=1, compute=dict(compute, start_nail=3)), ["string.nail_source_conflict"])):
@@ -2234,8 +2234,22 @@ def selftest():
         check(rep.codes("error") == want and not rep.warnings, "compute.json %r: %s" % (doc, rep.codes()))
     rep = compute_codes(jobs(layout=None))
     check(rep.codes() == ["jobs.string_incomplete"], "String without its layout on a frame with layouts: %s" % rep.codes())
+    # the solid shape rule (core check_string): a solid image needs an anchored set, even when its frame is missing;
+    # a photograph with no set, and a String whose image is missing, are kept with a warning
+    rep = compute_codes(jobs(), bare=True)
+    check(rep.codes() == ["jobs.string_incomplete"], "photograph String with no set on a bare support: %s" % rep.codes())
+    frame_missing = jobs(kind="solid_shapes")
+    frame_missing["strings"]["1"]["frame"] = 9
+    rep = compute_codes(frame_missing)
+    check(rep.codes("error") == ["string.solid_needs_anchored"] and not rep.warnings,
+          "solid String on a missing frame: %s" % rep.codes())
+    image_missing = jobs(kind="solid_shapes")
+    image_missing["strings"]["1"]["image"] = 2
+    rep = compute_codes(image_missing)
+    check(rep.codes() == ["jobs.string_incomplete"], "solid String on a missing image: %s" % rep.codes())
     for doc, want in ((jobs(rules), []),
                       (jobs(rules, kind="solid_shapes"), []),
+                      (jobs(kind="solid_shapes"), ["string.solid_needs_anchored"]),
                       (jobs(dict(without(rules, "edge"), placement="mesh", mesh=mesh), "solid_shapes"), []),
                       (jobs(dict(without(rules, "edge"), placement="motif", motif=motif), "solid_shapes"), []),
                       (jobs(dict(without(rules, "edge"), placement="mesh", mesh=mesh)), ["jobs.fill_not_allowed"]),
