@@ -259,6 +259,25 @@ TEST_CASE("path request: the refusals of a vector request carry their code", "[p
     }
 }
 
+TEST_CASE("path request: a pattern object of another pattern is a foreign member",
+          "[path][vector]") {
+    // A request holds only the object of the pattern it uses (the UI sends that one). An object of
+    // another pattern is refused, whatever its values, and the object of the chosen pattern is
+    // accepted.
+    vector_refusal("\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5},"
+                   "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10}",
+                   "foreign_member");
+    vector_refusal("\"fill_pattern\":\"triangulation\",\"triangulation\":{\"spacing_mm\":10},"
+                   "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10}",
+                   "foreign_member");
+    vector_refusal("\"fill_pattern\":\"polygonal_patterns\","
+                   "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10},"
+                   "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}",
+                   "foreign_member");
+    accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"polygonal_patterns\","
+                     "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10}"));
+}
+
 TEST_CASE("test_eulerian_path_member_is_refused", "[path][vector]") {
     // compute.json declares no object for eulerian_path, so the member is refused whatever it
     // holds.
