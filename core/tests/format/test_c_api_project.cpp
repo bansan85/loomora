@@ -1,6 +1,6 @@
 // The library functions of loomora_project.h: loomora_format_version, loomora_format_limit,
-// loomora_uuid4_from_random. Then the refusal of a layout on a frame that a String blocks, and the
-// nails of a result (spec 014, contracts/c-api.md sections 4 and 5).
+// loomora_uuid4_from_random. Then a layout on a frame that a String uses, and the nails of a result
+// (spec 014, contracts/c-api.md sections 4 and 5).
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -53,14 +53,14 @@ int32_t set_compute(loomora_editor *e, const std::string &text) {
 
 } // namespace
 
-TEST_CASE(
-    "add_layout is refused on a frame that an anchored String blocks, and allowed once it is gone",
-    "[format][c-api][dependents]") {
+TEST_CASE("add_layout is allowed on a frame that an anchored String uses, before and after it is "
+          "gone",
+          "[format][c-api][dependents]") {
     loomora_editor *e = nullptr;
     multi_project::Ids ids;
     REQUIRE(multi_project::build_small(&e, &ids) == 0);
-    // A frame with no layout, used by a String that names an anchored set of its image: a new
-    // layout would have no room.
+    // A frame with no layout, used by a String that names an anchored set of its image. A layout is
+    // accepted on it: a String takes one nail source, and a fixed nail set does not block the frame.
     uint32_t frame = 0;
     REQUIRE(multi_project::add_frame_json(e, multi_project::rect_json("Empty", 300, 300), &frame) ==
             0);
@@ -75,10 +75,14 @@ TEST_CASE(
     const std::vector<loomora_nail> nails = multi_project::ring_2d(8, 40);
     uint32_t layout = 0;
     CHECK(loomora_editor_add_layout(e, frame, "{\"name\":\"Late\"}", &nails[0], nails.size(),
-                                    &layout) == LOOMORA_ERR_INVALID_ITEM);
-    CHECK(layout == 0);
+                                    &layout) == 0);
+    CHECK(layout != 0);
 
-    REQUIRE(set_compute(e, multi_project::compute_text(std::string(), 2)) == 0);
+    // The String is gone. The set stays, so compute.json keeps next_anchored_id (ADR 0048, point 4).
+    REQUIRE(set_compute(e, multi_project::compute_text(std::string(), 2,
+                                                       multi_project::photo_image_member(ids.image[2]),
+                                                       multi_project::anchored_set_member(1, ids.image[2]),
+                                                       2)) == 0);
     CHECK(loomora_editor_add_layout(e, frame, "{\"name\":\"Late\"}", &nails[0], nails.size(),
                                     &layout) == 0);
     CHECK(layout != 0);
