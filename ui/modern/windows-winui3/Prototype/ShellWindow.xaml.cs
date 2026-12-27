@@ -23,6 +23,13 @@ public sealed partial class ShellWindow : Window
 {
     public static new ShellWindow? Current { get; private set; }
 
+    // The default size (px). The width leaves a page of 960 px beside the open pane, so that the rail of the Supports editor stands
+    // beside its stage (SupportsPage.RailBesideStageAt). The 16 px over 1200 allow for the window frame, which takes part of the width.
+    internal const int DefaultWidth = 1216;
+    internal const int DefaultHeight = 780;
+    // The open width of the navigation pane (px). It equals OpenPaneLength of Nav in ShellWindow.xaml.
+    internal const int NavPaneOpenWidth = 240;
+
     public ElementTheme Theme { get; private set; } = ElementTheme.Default;
 
     // Raised when the theme changes, so that the open secondary windows follow it.
@@ -56,7 +63,7 @@ public sealed partial class ShellWindow : Window
         // The Spools icon follows the theme in use: drawn when the window is laid out, and again at each theme change.
         RootGrid.Loaded += (sender, args) => _ = LoadSpoolIconAsync();
         RootGrid.ActualThemeChanged += (sender, args) => _ = LoadSpoolIconAsync();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(DefaultWidth, DefaultHeight));
         // The title bar holds the project commands: the window drags by its empty parts, and the caption buttons keep their room.
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(ShellBar.DragBar);

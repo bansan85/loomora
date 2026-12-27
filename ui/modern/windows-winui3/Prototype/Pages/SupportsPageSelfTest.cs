@@ -534,6 +534,8 @@ internal static class SupportsPageSelfTest
         Expect(failures, SupportsPage.RailWidth == 340, "the rail of the editor must be 340 px wide");
         Expect(failures, SupportsPage.RailBesideStageAt(960), "the rail must stand beside the stage on a page of 960 px");
         Expect(failures, !SupportsPage.RailBesideStageAt(959.5), "the rail must go under the stage on a page narrower than 960 px");
+        Expect(failures, SupportsPage.RailBesideStageAt(ShellWindow.DefaultWidth - ShellWindow.NavPaneOpenWidth),
+            "the default window must leave a page of 960 px beside the open navigation pane, so that the rail stands beside the stage");
     }
 
     // The stage of Shape names the width and the height of the support it draws, in mm, with one decimal.
