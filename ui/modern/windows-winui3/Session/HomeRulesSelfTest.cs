@@ -1,6 +1,6 @@
 // The checks of the rules of the title bar and of the Home page that need no UI: the tip rotation and its setting, the text
-// of the validation report, the "Opened ..." words, the route of Save and the question of New. Called by Settings.SelfTest;
-// each failing check is added to the list as a sentence.
+// of the validation report, the "Opened ..." words, the route of Save, the busy notice of Save and the question of New. Called by
+// Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype;
@@ -16,6 +16,7 @@ internal static class HomeRulesSelfTest
         CheckReportText(failures);
         CheckRelativeTime(failures);
         CheckSaveRoute(failures);
+        CheckSaveBusy(failures);
         CheckNewPrompt(failures);
         CheckTitleBarInset(failures);
     }
@@ -150,6 +151,14 @@ internal static class HomeRulesSelfTest
         Expect(failures, ProjectCommands.SaveFallbackReason(true, false, true, true, false) == null &&
                          ProjectCommands.SaveFallbackReason(true, false, false, false, false) == null,
             "save: no fallback reason when Save writes the file, or when a new project asks for its file");
+    }
+
+    // A Save that comes while New or Open runs says so. An idle Save gives no busy notice.
+    private static void CheckSaveBusy(List<string> failures)
+    {
+        Expect(failures, ProjectCommands.SaveBusyText(true) == "Save is busy: wait for New or Open to finish, then save again.",
+            "save: a save while a command runs must say that save is busy and what to wait for");
+        Expect(failures, ProjectCommands.SaveBusyText(false) == null, "save: an idle save must give no busy notice");
     }
 
     private static void Expect(List<string> failures, bool passed, string check)

@@ -130,6 +130,10 @@ internal static class ProjectCommands
         return true;
     }
 
+    // The notice of a Save that comes while a project command runs. Null when none runs.
+    internal static string? SaveBusyText(bool running) =>
+        running ? "Save is busy: wait for New or Open to finish, then save again." : null;
+
     // Why Export does nothing now; null when it can run. An export is made from the saved file, so a project
     // with no file yet or with unsaved changes cannot be exported: Export stays disabled until Save or Save as
     // has run (the person is told which one), instead of offering a second Save inside the export.
@@ -379,8 +383,11 @@ internal static class ProjectCommands
     // result of the save when one ran (the caller may show it), null when nothing was done.
     public static async Task<SessionResult?> SaveAsync()
     {
-        if (running)
+        if (SaveBusyText(running) is string busy)
+        {
+            ShellWindow.Current?.Notify(busy);
             return null;
+        }
         string? reason = SaveDisabledReason();
         if (reason != null)
         {
