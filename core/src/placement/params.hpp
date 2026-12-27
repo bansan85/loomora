@@ -59,6 +59,10 @@ struct Params {
     bool has_contours;                           // mesh only: true when mesh.contours is in params_json (ADR 0036)
     bool contours;                               // mesh only, meaningful when has_contours: the contours of the shape
     bool outline;                                // interior fill only: the nailing area outline takes nails
+    // The support edge rule: true (the default) keeps every nail at least the minimum distance from
+    // the outline of the support. False drops that rule, so the minimum distance holds between
+    // nails only, and the nails stay in the outline.
+    bool support_edge_rule = true;
 
     std::uint32_t count;                         // 5 to 100000 (ADR 0033)
     std::uint64_t seed;                          // the 16 hexadecimal digits of compute_nails.seed

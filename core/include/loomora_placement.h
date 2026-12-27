@@ -11,8 +11,10 @@
    nail_diameter_mm of the chosen layout (section 2). Its optional outline boolean (false when
    absent) is for the interior fill (mesh without contours), with either mesh.method, and is refused
    for any other fill. True adds the nails of the outline of the nailing area, at the grid spacing.
-   False, a Delaunay mesh keeps no nail on that outline. Its optional layout_offset object (x_mm,
-   y_mm, finite, in mm from the centre of the support, y up)
+   False, a Delaunay mesh keeps no nail on that outline. Its optional support_edge_rule boolean
+   (true when absent) turns off the minimum distance to the outline of the support when false: the
+   minimum distance then holds between nails only, and every nail still lies in the outline. Its
+   optional layout_offset object (x_mm, y_mm, finite, in mm from the centre of the support, y up)
    gives the offset of the layout for the run: a layout that is not stored yet has none in the
    editor. Without it the stored offset of the layout is used, and no shift when the layout is not
    stored. */
@@ -111,6 +113,7 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
    The outline of the input is the support edge: a nail closer than min_distance_mm to it is not kept,
    and counts in dropped_min_distance. When the image fills the support, the nails on its outline are
    never kept.
+   With "support_edge_rule":false, nothing is dropped for the outline, and those nails are kept.
    The sharp corners of the image's outlines get one nail each: a boundary nail on an outer ring, an
    exclusion_boundary nail on a hole, with the flag LOOMORA_NAIL_FLAG_CORNER. A corner nearer than
    min_distance_mm to a hatching end, to another kept corner or to the outline of the input is dropped.
