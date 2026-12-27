@@ -371,10 +371,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
-| ComboBox | `string.support-combo` | ComboBox | Support. A support with fixed nails is disabled while the chosen image has anchored nails, with the reason as help text |
-| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Enabled and empty when the support has none, with the reason as placeholder and help text. Disabled while the chosen image has anchored nails, with the reason as placeholder and help text |
-| ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, under the title "Anchored nails". Shown only when the image has sets. Disabled while the support has fixed nail sets, with the reason as help text |
-| ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
+| ComboBox | `string.support-combo` | ComboBox | Support. The nail sets do not disable it. A change of support chooses the nail source that the new support gives: its only fixed nail set, or else the anchored set of the image |
+| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support, and No nails. Disabled when the support has no fixed nail set, or when the image is solid shapes (a solid shape image takes an anchored set), with the reason as placeholder and help text. No nails is enabled when the image is not solid shapes and has anchored sets. An anchored set of a photograph does not disable it: the String page shows the nail choice rules instead |
+| ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, and No nails, under the title "Anchored nails". Always shown. Disabled when the image has no anchored set, with the reason as placeholder and help text. No nails is enabled when the image is not solid shapes and the support has fixed nail sets |
+| TextBlock | `string.nail-problem-text` | Text | The reason the nail source cannot be saved, under the nail dropdowns. Collapsed when there is none |
+| ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). The nail sets do not disable it. A change of image chooses the nail source that the new image gives: a solid shape image takes its anchored set |
 | NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |
 | Button | `string.reset-placement-button` | Button | Reset position and size (0, 0, 100) |
