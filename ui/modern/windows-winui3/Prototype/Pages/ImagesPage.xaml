@@ -299,22 +299,30 @@
                             <!-- The anchored nail sets of the image in a dropdown, with + (a new set) and - (delete the chosen set) beside it.
                                  Enter or the loss of focus stores a name typed in the box (CommitSetNameAsync). -->
                             <Grid ColumnSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="AnchoredSetBox" Header="Anchored nail set" IsEditable="True" HorizontalAlignment="Stretch"
+                                <!-- The label is a text block of its own: a disabled dropdown would dim its header. The dropdown is off while the
+                                     image has no set. -->
+                                <TextBlock x:Name="AnchoredSetLabel" Text="Anchored nail set" Grid.ColumnSpan="3"
+                                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <ComboBox x:Name="AnchoredSetBox" Grid.Row="1" IsEditable="True" IsEnabled="False" HorizontalAlignment="Stretch"
                                           SelectionChanged="AnchoredSetBox_SelectionChanged"
                                           AutomationProperties.Name="Anchored nail set"
                                           AutomationProperties.HelpText="Choose an anchored nail set of the image. Type a name in the box to rename it, or to name a new set; Enter or leaving the box stores it. Unique in the image."
                                           AutomationProperties.AutomationId="images.anchored-set-combo" />
-                                <Button x:Name="AnchoredAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
+                                <Button x:Name="AnchoredAddSetButton" Grid.Row="1" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
                                         Style="{StaticResource AccentButtonStyle}"
                                         Click="AnchoredAddSet_Click" ToolTipService.ToolTip="New anchored nail set"
                                         AutomationProperties.Name="New anchored nail set"
                                         AutomationProperties.AutomationId="images.anchored-add-set-button" />
-                                <Button x:Name="AnchoredRemoveSetButton" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
+                                <Button x:Name="AnchoredRemoveSetButton" Grid.Row="1" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
                                         Click="AnchoredRemoveSet_Click" ToolTipService.ToolTip="Delete anchored nail set"
                                         AutomationProperties.Name="Delete anchored nail set"
                                         AutomationProperties.HelpText="Deletes the chosen anchored nail set. The dependents dialog lists the Strings it removes."
