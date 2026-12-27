@@ -199,6 +199,12 @@ void set_nails(const std::vector<format::model::Nail> &from, format::model::Nail
         to.add(from[i]);
 }
 
+// True for an object of compute that belongs to one pattern (jobs.cpp keeps each one, whichever
+// pattern is chosen).
+bool is_pattern_object(const std::string &name) {
+    return name == "hatching" || name == "triangulation" || name == "polygonal_patterns";
+}
+
 } // namespace
 
 bool is_motif_placement(const json::Value &rules) {
@@ -245,12 +251,20 @@ std::int32_t resolve_string(const format::ProjectReader &project, const char *js
         }
 
         // The compute parameters: a given member must equal the String's, a missing one takes it.
+        // The objects of the patterns that the String does not use are left out: they are neither
+        // copied nor compared.
         const json::Value *parameters = member(*string_object, "compute");
         if (parameters == nullptr || !parameters->IsObject())
             return refuse(msg, cap, "string", "the String has no compute parameters");
+        const json::Value *fill = member(*parameters, "fill_pattern");
+        const std::string chosen = fill != nullptr && fill->IsString()
+                                       ? std::string(fill->GetString(), fill->GetStringLength())
+                                       : std::string();
         for (json::Value::ConstMemberIterator it = parameters->MemberBegin();
              it != parameters->MemberEnd(); ++it) {
             const std::string key(it->name.GetString(), it->name.GetStringLength());
+            if (key != chosen && is_pattern_object(key))
+                continue;
             const json::Value *given = member(request, key.c_str());
             if (given == nullptr)
                 add_copy(request, key.c_str(), it->value);

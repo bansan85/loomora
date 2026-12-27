@@ -1057,7 +1057,37 @@ int32_t validate_string(const loomora_project *project, char *msg, std::size_t c
     return loomora_path_validate(project, request.c_str(), kAvailableBytes, msg, cap);
 }
 
+// vector_hatching_compute with a polygonal_patterns object beside the chosen hatching object. The
+// String fills with hatching, so the polygonal object is one of another pattern.
+std::string vector_hatching_with_polygonal_compute(const path_reference::Ids &ids,
+                                                   unsigned max_nails, unsigned min_distance_mm) {
+    return replace_text(
+        vector_hatching_compute(ids, max_nails, min_distance_mm), "\"fill_pattern\":\"hatching\"",
+        "\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5},"
+        "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10}");
+}
+
 } // namespace
+
+TEST_CASE("test_anchored_string_ignores_unchosen_pattern_object_when_stale", "[anchored][vector]") {
+    fstest::ScratchDir dir("anchored-unchosen-object");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("unchosen-object.loomora"),
+                               vector_hatching_with_polygonal_compute, 1, 200, 2, &ids, &project));
+
+    // The stored compute holds the chosen hatching object and a polygonal_patterns object that
+    // hatching does not use. The request {"string":1} is not refused: the copy of the compute
+    // leaves the unchosen object out.
+    char msg[1024];
+    std::memset(msg, 0, sizeof msg);
+    CHECK(validate_string(project, msg, sizeof msg) == 0);
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, disk_rgba(), &job) == 0);
+    REQUIRE(job != nullptr);
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
 
 TEST_CASE("test_anchored_string_vector_fill_from_set", "[anchored][vector]") {
     fstest::ScratchDir dir("anchored-vector-from-set");
