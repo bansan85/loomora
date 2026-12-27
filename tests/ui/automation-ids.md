@@ -301,7 +301,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the last successful run: the nails placed and missing, with the reason. Hidden until a run reports |
 | CheckBox "Show fixed nail area" | `supports.fixed-show-area-check` | CheckBox | Show fixed nail area, under the stage: checked by default. A cleared box stops the drawing of the nailing area and its handles. Shown on Fixed nails only. A view option, not stored |
 | CheckBox "Show nails" | `supports.fixed-show-nails-check` | CheckBox | Show nails, under the stage: checked by default. A cleared box stops the drawing of the nails. Shown on Fixed nails only. A view option, not stored |
-| CheckBox "Enlarge nails" | `supports.fixed-enlarge-nails-check` | CheckBox | Enlarge nails, under the stage: unchecked by default, so the nails are drawn at their real size. Checked, each nail is drawn at least 5 px across. Shown on Fixed nails only. A view option, not stored |
+| CheckBox "Enlarge nails" | `supports.fixed-enlarge-nails-check` | CheckBox | Enlarge nails, under the stage: checked by default, so each nail is drawn at least 5 px across. Cleared, the nails are drawn at their real size. Shown on Fixed nails only. A view option, not stored |
 
 ## Spools (`spools.`)
 
