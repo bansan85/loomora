@@ -367,8 +367,8 @@ internal static class JobsEntry
 
     // Sets the members of the compute object of a String: the parameters of `s.Compute` and result_name, removed when it is empty.
     // The fill is the pattern of `motif`, the motif of the anchored set of the String, or none without one. The object of the chosen
-    // pattern mirrors the motif, and the object of each other pattern is removed, so that what is stored is what is used (ADR 0028,
-    // points 2 and 3). The members this class does not know are kept.
+    // pattern takes the values of the motif over its stored object, and the objects of the other patterns are kept as stored. The
+    // members this class does not know are kept.
     private static void FillCompute(JsonObject compute, StringParams s, JsonObject? motif)
     {
         ComputePathParams p = s.Compute;
@@ -386,20 +386,23 @@ internal static class JobsEntry
         compute["seed"] = p.Seed;
         compute["compare_strategies"] = p.CompareStrategies;
         SetOrRemove(compute, "result_name", string.IsNullOrEmpty(s.ResultName) ? null : JsonValue.Create(s.ResultName));
-        SetOrRemove(compute, HatchingPattern, fill != HatchingPattern ? null : new JsonObject
-        {
-            ["angle_deg"] = ImagesPage.MotifAngleOf(motif),
-            ["step_mm"] = ImagesPage.MotifStepOf(motif) ?? ImagesPage.DefaultMotifStepMm,
-        });
-        SetOrRemove(compute, PolygonalPattern, fill != PolygonalPattern ? null : new JsonObject
-        {
-            ["shape"] = ImagesPage.MotifShapeOf(motif),
-            ["cell_size_mm"] = ImagesPage.MotifCellOf(motif),
-        });
-        SetOrRemove(compute, TriangulationPattern, fill != TriangulationPattern ? null : new JsonObject
-        {
-            ["spacing_mm"] = ImagesPage.MotifStepOf(motif) ?? ImagesPage.DefaultMotifStepMm,
-        });
+        if (fill == HatchingPattern)
+            compute[HatchingPattern] = MergedObject(compute[HatchingPattern], new JsonObject
+            {
+                ["angle_deg"] = ImagesPage.MotifAngleOf(motif),
+                ["step_mm"] = ImagesPage.MotifStepOf(motif) ?? ImagesPage.DefaultMotifStepMm,
+            });
+        if (fill == PolygonalPattern)
+            compute[PolygonalPattern] = MergedObject(compute[PolygonalPattern], new JsonObject
+            {
+                ["shape"] = ImagesPage.MotifShapeOf(motif),
+                ["cell_size_mm"] = ImagesPage.MotifCellOf(motif),
+            });
+        if (fill == TriangulationPattern)
+            compute[TriangulationPattern] = MergedObject(compute[TriangulationPattern], new JsonObject
+            {
+                ["spacing_mm"] = ImagesPage.MotifStepOf(motif) ?? ImagesPage.DefaultMotifStepMm,
+            });
         SetOrRemove(compute, LeastSquares, p.Algorithm != LeastSquares ? null : new JsonObject
         {
             ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
@@ -628,9 +631,10 @@ internal static class JobsEntry
         return array;
     }
 
-    // The motif object of a fill (spec 010, data-model section 2): the pattern, and the one object named after it with the members the
-    // core parser reads (core/src/placement/motif.cpp). Throws for a pattern the pages do not offer (a caller error).
-    internal static JsonObject MotifObject(MotifParams motif)
+    // The motif object of a fill (spec 010, data-model section 2): the pattern, and the object of each pattern it keeps, with the members
+    // the core parser reads (core/src/placement/motif.cpp). The object of `motif` is written under its pattern. The objects of the other
+    // patterns are kept from `stored`, the motif the fill held before. Throws for a pattern the pages do not offer (a caller error).
+    internal static JsonObject MotifObject(MotifParams motif, JsonObject? stored = null)
     {
         JsonObject parameters = motif.Pattern switch
         {
@@ -639,8 +643,51 @@ internal static class JobsEntry
             "polygonal_patterns" => new JsonObject { ["shape"] = motif.Shape, ["cell_size_mm"] = motif.CellSizeMm },
             _ => throw new ArgumentOutOfRangeException(nameof(motif), motif.Pattern, "The motif pattern is not one the pages offer."),
         };
-        return new JsonObject { ["pattern"] = motif.Pattern, [motif.Pattern] = parameters };
+        JsonObject result = stored is null ? new JsonObject() : CopyObject(stored);
+        result["pattern"] = motif.Pattern;
+        result[motif.Pattern] = parameters;
+        return result;
     }
+
+    // A copy of a JSON object. A JSON node has one parent, so a stored object is copied before it is written elsewhere.
+    internal static JsonObject CopyObject(JsonObject source) => JsonNode.Parse(source.ToJsonString()) as JsonObject ?? new JsonObject();
+
+    // The stored object `stored` with the members of `values` written over it. The members that `values` does not name are kept.
+    private static JsonObject MergedObject(JsonNode? stored, JsonObject values)
+    {
+        JsonObject merged = stored is JsonObject existing ? CopyObject(existing) : new JsonObject();
+        foreach (KeyValuePair<string, JsonNode?> member in values)
+            merged[member.Key] = member.Value?.DeepClone();
+        return merged;
+    }
+
+    // The edge object of an edge fill: the detector, the two thresholds, and the black and white threshold when it is set.
+    private static JsonObject EdgeObject(ComputeNailsParams parameters)
+    {
+        var edge = new JsonObject
+        {
+            ["detector"] = parameters.Detector,
+            ["low_threshold"] = parameters.LowThreshold,
+            ["high_threshold"] = parameters.HighThreshold,
+        };
+        if (parameters.BlackWhiteThreshold is int blackWhite)
+            edge["black_white_threshold"] = blackWhite;
+        return edge;
+    }
+
+    // The density object of a density fill: the method and the percent.
+    private static JsonObject DensityObject(ComputeNailsParams parameters) => new JsonObject
+    {
+        ["method"] = parameters.DensityMethod,
+        ["percent"] = parameters.DensityPercent,
+    };
+
+    // The mesh object of a mesh fill: the method and the grid spacing, without the contours member.
+    private static JsonObject MeshObject(ComputeNailsParams parameters) => new JsonObject
+    {
+        ["method"] = parameters.MeshMethod,
+        ["grid_spacing_mm"] = parameters.GridSpacingMm,
+    };
 
     // The fill object of a placement (spec 011, section H): the placement, the count, the seed and the object of the placement
     // (edge, density, mesh or motif). The frame, layout, image and computed name are not part of it.
@@ -655,32 +702,17 @@ internal static class JobsEntry
         switch (parameters.Placement)
         {
             case PlacementEdge:
-                {
-                    var edge = new JsonObject
-                    {
-                        ["detector"] = parameters.Detector,
-                        ["low_threshold"] = parameters.LowThreshold,
-                        ["high_threshold"] = parameters.HighThreshold,
-                    };
-                    if (parameters.BlackWhiteThreshold is int blackWhite)
-                        edge["black_white_threshold"] = blackWhite;
-                    fill["edge"] = edge;
-                }
+                fill["edge"] = EdgeObject(parameters);
                 break;
             case PlacementDensity:
-                fill["density"] = new JsonObject
-                {
-                    ["method"] = parameters.DensityMethod,
-                    ["percent"] = parameters.DensityPercent,
-                };
+                fill["density"] = DensityObject(parameters);
                 break;
             case PlacementMesh:
-                fill["mesh"] = new JsonObject
                 {
-                    ["method"] = parameters.MeshMethod,
-                    ["grid_spacing_mm"] = parameters.GridSpacingMm,
-                    ["contours"] = parameters.Contours,
-                };
+                    JsonObject mesh = MeshObject(parameters);
+                    mesh["contours"] = parameters.Contours;
+                    fill["mesh"] = mesh;
+                }
                 break;
             case PlacementMotif:
                 {
@@ -847,11 +879,11 @@ internal static class JobsEntry
         Flag(adjustments, "invert") ?? false, Token(adjustments, "invert_mode") ?? "auto");
 
     // The anchored object of compute.json (anchored.<id>) of a set: its image, the placement, the maximum number of nails (max_nails),
-    // the seed, the distances and the object of the placement. An anchored mesh has no contours member: it always follows the contours.
-    private static JsonObject AnchoredSetObject(AnchoredSet set, AnchoredRules rules)
+    // the seed, the distances, the edge, density and mesh objects, and the motif with the object of each pattern. Every option is kept,
+    // so a choice made back restores its values. An anchored mesh has no contours member: it always follows the contours.
+    internal static JsonObject AnchoredSetObject(AnchoredSet set, AnchoredRules rules)
     {
         ComputeNailsParams fill = rules.Fill;
-        JsonObject fillObject = FillObject(fill);
         var anchored = new JsonObject
         {
             ["image"] = set.Image,
@@ -860,19 +892,17 @@ internal static class JobsEntry
             ["seed"] = fill.Seed ?? throw new InvalidOperationException("An anchored fill needs a seed."),
             ["min_distance_mm"] = rules.MinDistanceMm,
             ["nail_diameter_mm"] = rules.NailDiameterMm,
+            ["edge"] = EdgeObject(fill),
+            ["density"] = DensityObject(fill),
+            ["mesh"] = MeshObject(fill),
         };
-        foreach (string member in AnchoredPlacements)
-        {
-            if (fillObject[member] is JsonNode node)
-                anchored[member] = JsonNode.Parse(node.ToJsonString());
-        }
-        if (anchored["mesh"] is JsonObject mesh)
-            mesh.Remove("contours");
+        if (fill.Motif is { } motif)
+            anchored["motif"] = CopyObject(motif);
         return anchored;
     }
 
     // The rules of an anchored set from its anchored object, or null when a required member is missing.
-    private static AnchoredRules? ReadAnchoredRules(JsonObject anchored)
+    internal static AnchoredRules? ReadAnchoredRules(JsonObject anchored)
     {
         string? placement = Token(anchored, "placement");
         int? maxNails = (int?)Number(anchored, "max_nails");

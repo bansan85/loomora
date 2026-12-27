@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 
@@ -52,6 +53,7 @@ internal static class ImagesPageSelfTest
         CheckAnchoredWidthHint(failures);
         CheckAnchoredNailsDefaults(failures);
         CheckFillKeepsRules(failures);
+        CheckAnchoredObjectsKept(failures);
         CheckAddSetButtonAccent(failures);
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
@@ -814,6 +816,30 @@ internal static class ImagesPageSelfTest
 
     // The motif object of each pattern holds the pattern and the object named after it, with the member names the core parser reads
     // (core/src/placement/motif.cpp), and no other member.
+    // Every option of an anchored set is written, and a value typed for one pattern or placement is kept when another is chosen. The
+    // motif keeps the object of each pattern, the set keeps the edge, density and mesh objects, and the set reads back its rules.
+    private static void CheckAnchoredObjectsKept(List<string> failures)
+    {
+        JsonObject hatching = JobsEntry.MotifObject(new MotifParams("hatching", 30, 12, JobsEntry.SquaresShape, 10));
+        JsonObject motif = JobsEntry.MotifObject(new MotifParams("triangulation", 45, 7, JobsEntry.SquaresShape, 10), hatching);
+        Expect(failures, motif["pattern"]?.GetValue<string>() == "triangulation" && motif["hatching"]?["step_mm"]?.GetValue<double>() == 12
+                         && motif["triangulation"]?["spacing_mm"]?.GetValue<double>() == 7,
+               "a motif written over a stored motif must keep the hatching object and write the chosen triangulation object");
+        Expect(failures, ImagesPage.MotifStepShown(new JsonObject { ["pattern"] = "eulerian_path" }, 25) == 25
+                         && ImagesPage.MotifStepShown(JobsEntry.MotifObject(new MotifParams("eulerian_path", 45, 9, JobsEntry.SquaresShape, 10)), 25) == 9,
+               "an Eulerian path with no stored spacing must show the minimum distance, and a stored spacing must be shown");
+        var rules = new AnchoredRules(ComputeNailsParams.Default with
+        {
+            Placement = "triangulation", Count = 40, Seed = "0123456789abcdef", Motif = motif,
+        }, 10, 1);
+        JsonObject stored = JobsEntry.AnchoredSetObject(new AnchoredSet(3, "Set", 2), rules);
+        Expect(failures, stored["edge"] is JsonObject && stored["density"] is JsonObject && stored["mesh"] is JsonObject,
+               "a set must write its edge, density and mesh objects, not only the chosen placement");
+        AnchoredRules? read = JobsEntry.ReadAnchoredRules(stored);
+        Expect(failures, read is { } back && back.Fill.Count == 40 && back.Fill.Motif?["hatching"]?["step_mm"]?.GetValue<double>() == 12,
+               "a set read back must keep its count and the hatching object of its motif");
+    }
+
     private static void CheckMotifObjects(List<string> failures)
     {
         Expect(failures, JobsEntry.MotifObject(new MotifParams("hatching", 45, 10, JobsEntry.SquaresShape, 10)).ToJsonString()

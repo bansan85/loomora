@@ -304,11 +304,6 @@ public sealed partial class ImagesPage
             // The minimums first: a step box keeps its value within the minimum it holds, which an earlier image may have set.
             ShowStepMinimums(CurrentFill());
             GridSpacingBox.Value = rules?.Fill.GridSpacingMm ?? DefaultGridSpacingMm;
-            MotifAngleBox.Value = MotifAngleOf(rules?.Fill.Motif);
-            MotifStepBox.Value = MotifStepOf(rules?.Fill.Motif) ?? DefaultMotifStepMm;
-            CellSizeBox.Value = MotifCellOf(rules?.Fill.Motif);
-            string shape = MotifShapeOf(rules?.Fill.Motif);
-            PolygonShapeBox.SelectedItem = PolygonShapeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (item.Tag as string) == shape);
             DensityRadio.SelectedIndex = rules?.Fill.DensityMethod switch
             {
                 DensityVoronoi => 1,
@@ -317,9 +312,29 @@ public sealed partial class ImagesPage
             };
             MotifRadio.SelectedIndex = Math.Max(0, Array.IndexOf(MotifPatterns, MotifPatternOf(rules?.Fill.Motif)));
         });
+        ShowMotifValues();
         ShowMotifFields();
         ShowStepMinimums(CurrentFill());
     }
+
+    // The motif controls show the values of the chosen pattern that `_rules` holds, and the defaults of those it does not hold.
+    private void ShowMotifValues()
+    {
+        JsonObject? motif = _rules?.Fill.Motif;
+        string shape = MotifShapeOf(motif);
+        Quietly(() =>
+        {
+            MotifAngleBox.Value = MotifAngleOf(motif);
+            MotifStepBox.Value = MotifStepShown(motif, MinDistanceBox.Value);
+            CellSizeBox.Value = MotifCellOf(motif);
+            PolygonShapeBox.SelectedItem = PolygonShapeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (item.Tag as string) == shape);
+        });
+    }
+
+    // The step the motif step box shows: the step the motif stores for its pattern, else the default of the pattern. Eulerian path has
+    // no default step of its own: it takes the minimum distance until its spacing is stored.
+    internal static double MotifStepShown(JsonObject? motif, double minDistanceMm) =>
+        MotifStepOf(motif) ?? (MotifPatternOf(motif) == MotifEulerian ? DefaultEulerianSpacingMm(minDistanceMm) : DefaultMotifStepMm);
 
     // The smallest motif step and grid spacing for a minimum distance: the minimum distance, kept within the range of a step. A minimum
     // distance that is not a number leaves the smallest step at MinStepMm.
@@ -460,7 +475,7 @@ public sealed partial class ImagesPage
         {
             Count = (int)MaxNailsBox.Value,
             GridSpacingMm = GridSpacingBox.Value,
-            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifControls()) : null,
+            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifControls(), basis.Fill.Motif) : basis.Fill.Motif,
         };
         if (fill == JobsEntry.PlacementEdge)
             parameters = WithEdge(parameters, DetectorToken(), EdgeLowBox.Value, EdgeHighBox.Value);
@@ -888,15 +903,24 @@ public sealed partial class ImagesPage
 
     private async void Anchored_SelectionChanged(object sender, SelectionChangedEventArgs e) => await AnchoredChangedAsync();
 
-    // A motif pattern is picked: Eulerian path takes its default spacing, and the controls of the pattern show.
+    // A motif pattern is picked: the rules name it, and the controls show the values that pattern holds (its stored object, else its
+    // defaults). The objects of the other patterns stay in the rules.
     private async void MotifRadio_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_quiet || _edited == null)
+        if (_quiet || _edited == null || _rules is not { } rules)
             return;
-        if (MotifToken() == MotifEulerian)
-            Quietly(() => MotifStepBox.Value = DefaultEulerianSpacingMm(MinDistanceBox.Value));
+        _rules = rules with { Fill = rules.Fill with { Motif = MotifNamed(rules.Fill.Motif, MotifToken()) } };
+        ShowMotifValues();
         ShowMotifFields();
         await AnchoredChangedAsync();
+    }
+
+    // A copy of a motif object that names `pattern` as its chosen pattern. The objects of all the patterns are kept.
+    private static JsonObject MotifNamed(JsonObject? motif, string pattern)
+    {
+        JsonObject named = motif is null ? new JsonObject() : JobsEntry.CopyObject(motif);
+        named["pattern"] = pattern;
+        return named;
     }
 
     // An option or a number changed: the minimums of the steps follow the minimum distance, then the rules are stored when they are valid.
