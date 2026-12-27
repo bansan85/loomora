@@ -444,6 +444,12 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorSetOrder(nint editor, int kind, uint* ids, nuint count);
 
+    // Replaces the bookmarks of a result by the steps of a JSON array ("[]" removes them all).
+    [LibraryImport(Library, EntryPoint = "loomora_editor_set_result_bookmarks")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSetResultBookmarks(nint editor, uint result,
+                                                         [MarshalAs(UnmanagedType.LPUTF8Str)] string json);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_items_json")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long EditorItemsJson(nint editor, int kind, byte* buffer, nuint capacity);

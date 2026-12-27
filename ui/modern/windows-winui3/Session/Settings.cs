@@ -225,6 +225,7 @@ internal sealed class Settings
             BusySelfTest.Run(failures);
             SpoolItemsSelfTest.Run(failures);
             NetworkModeSelfTest.Run(failures);
+            WorkshopBookmarksSelfTest.Run(failures);
         }
         catch (Exception exception)
         {
