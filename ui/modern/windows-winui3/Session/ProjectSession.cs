@@ -863,7 +863,7 @@ internal sealed partial class ProjectSession : IDisposable
         return first != null ? first.Message : CodeText(code);
     }
 
-    // The text of an error code. Every code of loomora.h and the session's own refusals has a text; only a code with no name shows its number.
+    // The text of an error code. Every code of loomora.h and the session's own refusals has a text. Only a code with no name shows its number.
     internal static string CodeText(int code)
     {
         switch (code)
