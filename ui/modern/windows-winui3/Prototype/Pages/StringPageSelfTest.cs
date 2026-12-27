@@ -39,6 +39,20 @@ internal static class StringPageSelfTest
         CheckStageOrientation(failures);
         CheckPanUp(failures);
         CheckFillControlRemoved(failures);
+        CheckStartNailNeedsFixedSet(failures);
+    }
+
+    // A start nail is kept for a fixed nail set only: an anchored set has none, and a fixed set keeps the typed one.
+    private static void CheckStartNailNeedsFixedSet(List<string> failures)
+    {
+        var fixedSet = new NailChoice(7, null);
+        var anchoredSet = new NailChoice(null, 4);
+        Expect(failures, StringNailRules.StartNailOf(fixedSet, 3) == 3, "a fixed nail set must keep the typed start nail");
+        Expect(failures, StringNailRules.StartNailOf(fixedSet, null) == null, "an empty start nail must stay empty with a fixed nail set");
+        Expect(failures, StringNailRules.StartNailOf(anchoredSet, 3) == null, "an anchored nail set must give no start nail");
+        Expect(failures, StringNailRules.StartNailReason(anchoredSet) == StringNailRules.AnchoredStartNailReason,
+            "the start nail must be disabled with its reason for an anchored nail set");
+        Expect(failures, StringNailRules.StartNailReason(fixedSet) == null, "the start nail must be enabled for a fixed nail set");
     }
 
     // The fill is not chosen on the String page: its controls and their list are not members of the page (the fill of a String comes

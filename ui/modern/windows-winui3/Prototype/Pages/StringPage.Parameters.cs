@@ -392,10 +392,18 @@ public sealed partial class StringPage
     {
         ShowImagePanels();
         ShowVectorFill();
+        ShowStartNail();
         UpdateAlgorithm();
         UpdateEngine();
         UpdateCompare();
         UpdateLayer();
+    }
+
+    // An anchored set takes no start nail: its box shows empty, and the typed value is not kept for a fixed set chosen later.
+    private void ShowStartNail()
+    {
+        if (StringNailRules.StartNailReason(CurrentNailChoice()) != null)
+            Quietly(() => StartNailBox.Value = double.NaN);
     }
 
     // A new String takes the lines and the maximum length the core gives for it (JobsEntry.StringDefaultsOf). The core gives none
@@ -441,7 +449,8 @@ public sealed partial class StringPage
         VectorMode ? JobsEntry.ModeVector : JobsEntry.ModePhoto,
         AlgorithmChosen(),
         DoubleOf(MaxLengthBox.Value), DoubleOf(ErrorThresholdBox.Value),
-        double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value),
+        StringNailRules.StartNailOf(CurrentNailChoice(),
+                                    double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value)),
         IntOf(LinesBox.Value),
         Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
         Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
@@ -509,14 +518,16 @@ public sealed partial class StringPage
             {
                 // The fixed nail set dropdown gives its placeholder reason as help text too, so assistive tools read it.
                 string normalHelp = control == FixedSetBox ? (FixedSetReason() ?? help) : help;
-                ApplyEditing(control, normalHelp, NailSetReason(control));
+                ApplyEditing(control, normalHelp, NailReason(control));
             }
         }
     }
 
-    // The reason a nail source dropdown is disabled, null for the other controls and for a dropdown that can be chosen.
-    private string? NailSetReason(Control control) =>
-        control == FixedSetBox ? FixedSetDisabledReason() : control == AnchoredSetBox ? AnchoredSetReason() : null;
+    // The reason a nail source dropdown or the start nail is disabled, null for the other controls and for one that can be used.
+    private string? NailReason(Control control) => control == FixedSetBox ? FixedSetDisabledReason()
+        : control == AnchoredSetBox ? AnchoredSetReason()
+        : control == StartNailBox ? StringNailRules.StartNailReason(CurrentNailChoice())
+        : null;
 
     // The reason the String cannot run, from the page's own range check, then the first refusal of loomora_path_validate for the
     // stored String, verbatim (spec 006 D-UI2). The core checks the saved String only: an unsaved edit is checked when Start saves

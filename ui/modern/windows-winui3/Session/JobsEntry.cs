@@ -378,7 +378,8 @@ internal static class JobsEntry
         compute["fill_pattern"] = fill;
         compute["max_length_m"] = p.MaxLengthM;
         compute["error_threshold_pct"] = p.ErrorThresholdPct;
-        compute["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
+        uint? start = StringNailRules.StartNailOf(new NailChoice(s.Layout, s.Anchored), p.StartNail);
+        compute["start_nail"] = start.HasValue ? JsonValue.Create(start.Value) : null;
         compute["line_count"] = p.LineCount;
         compute["resolution"] = p.Resolution;
         compute["engine"] = p.Engine;

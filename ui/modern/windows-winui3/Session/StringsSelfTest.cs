@@ -28,6 +28,7 @@ internal static class StringsSelfTest
     {
         CheckRequest(failures);
         CheckRoundTrip(failures);
+        CheckStartNailOnlyWithFixedSet(failures);
         CheckSetMotifFill(failures);
         CheckSetMotifPatterns(failures);
         // The project checks await the core. They run on a worker thread, so that no UI context waits for them.
@@ -272,6 +273,24 @@ internal static class StringsSelfTest
     // Anchored rules with the Edge defaults of the fill, a minimum distance of 2 mm and nails of 1 mm in diameter.
     private static AnchoredRules Rules(string placement, int maxNails) => new AnchoredRules(
         ComputeNailsParams.Default with { Placement = placement, Count = maxNails, Seed = AnchoredSeed }, 2, 1);
+
+    // A start nail is written for a fixed nail set only: the core refuses one with an anchored set, so an anchored String writes none.
+    private static void CheckStartNailOnlyWithFixedSet(List<string> failures)
+    {
+        StringParams fixedNails = WithStartNail(SampleString(3, 5), 4);
+        StringParams anchored = WithStartNail(SampleString(4, null) with { Anchored = 2 }, 4);
+        var root = new JsonObject { ["version"] = 1 };
+        JobsEntry.SetString(root, fixedNails);
+        JobsEntry.SetString(root, anchored);
+        IReadOnlyList<StringParams> read = JobsEntry.ReadStrings(root);
+        Expect(failures, read.Single(s => s.Id == 3).Compute.StartNail == 4, "a fixed nail set must store its start nail");
+        Expect(failures, read.Single(s => s.Id == 4).Compute.StartNail == null, "an anchored set must store no start nail");
+        Expect(failures, JsonNode.Parse(JobsEntry.RequestText(null, anchored))?["start_nail"] == null,
+            "the request of an anchored set must carry no start nail");
+    }
+
+    // The String with its start nail set to `start`.
+    private static StringParams WithStartNail(StringParams s, uint? start) => s with { Compute = s.Compute with { StartNail = start } };
 
     private static bool SameString(StringParams a, StringParams b) =>
         a.Id == b.Id && a.Name == b.Name && a.Frame == b.Frame && a.Layout == b.Layout && a.Anchored == b.Anchored && a.Image == b.Image

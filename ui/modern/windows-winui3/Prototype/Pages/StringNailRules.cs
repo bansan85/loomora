@@ -23,6 +23,14 @@ internal static class StringNailRules
     internal const string SolidFixedReason = "A solid shape image takes an anchored nail set.";
     internal const string NoFixedSetReason = "This support has no fixed nail set.";
     internal const string NoAnchoredSetReason = "This image has no anchored nail set.";
+    internal const string AnchoredStartNailReason = "An anchored nail set has no start nail.";
+
+    // The start nail a String keeps: the typed one with a fixed nail set or with no set, none with an anchored set (the core refuses
+    // a start nail with an anchored set).
+    internal static uint? StartNailOf(NailChoice choice, uint? typed) => choice.Anchored == null ? typed : null;
+
+    // The reason the start nail is disabled, null when it can be typed.
+    internal static string? StartNailReason(NailChoice choice) => choice.Anchored == null ? null : AnchoredStartNailReason;
 
     // A support change selects the only fixed set of the new support (a solid image never takes a fixed set). The anchored
     // side keeps its set when it has one, else it takes the only anchored set of the image.
