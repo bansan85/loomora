@@ -72,6 +72,15 @@ struct Opened {
             REQUIRE(loomora_project_read_entry(p, entry, 0, reinterpret_cast<std::uint8_t *>(&s[0]), s.size()) == n);
         return s;
     }
+    // The anchored sets, as the JSON array of loomora_project_anchored_json.
+    std::string anchored_sets() const {
+        const int64_t n = loomora_project_anchored_json(p, nullptr, 0);
+        REQUIRE(n >= 2);
+        std::string s(static_cast<std::size_t>(n), '\0');
+        REQUIRE(loomora_project_anchored_json(p, reinterpret_cast<std::uint8_t *>(&s[0]),
+                                              s.size()) == n);
+        return s;
+    }
     std::vector<std::uint32_t> ids(int32_t kind) const {
         const int64_t n = loomora_project_ids(p, kind, nullptr, 0);
         REQUIRE(n >= 0);
@@ -505,6 +514,8 @@ TEST_CASE("jobs_validate: the result is variable-size and the editor is left unt
     Doc d;
     const std::string text = d.valid();
     const std::string before = state_of(d.e);
+    // The fixture's anchored set already gives the project a compute.json (next_anchored_id).
+    const std::string compute = Opened(save_memory(d.e)).text(kCompute);
     std::vector<std::uint8_t> buf(text.size() + 8, 0xAA);
     // Too small: the length needed is returned and nothing is written.
     CHECK(loomora_jobs_validate(text.c_str(), d.e, &buf[0], text.size() - 1, nullptr) ==
@@ -520,8 +531,7 @@ TEST_CASE("jobs_validate: the result is variable-size and the editor is left unt
     CHECK(loomora_jobs_validate(text.c_str(), d.e, nullptr, text.size(), nullptr) == LOOMORA_ERR_INVALID);
     // Validation stores nothing.
     CHECK(state_of(d.e) == before);
-    const Opened s(save_memory(d.e));
-    CHECK_FALSE(s.has(kCompute));
+    CHECK(Opened(save_memory(d.e)).text(kCompute) == compute);
 }
 
 TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
@@ -762,9 +772,19 @@ TEST_CASE("jobs_validate: edge, density and mesh follow the placement", "[jobs]"
     d.refuse(d.placed("outline", edge), "anchored.1.placement");
     d.refuse(d.placed("outline", density), "anchored.1.placement");
     d.refuse(d.placed("outline", mesh), "anchored.1.placement");
-    d.refuse(d.placed("edge", edge + density), "anchored.1.density");
-    d.refuse(d.placed("density", density + mesh), "anchored.1.mesh");
-    d.refuse(d.solid_placed("mesh", edge + mesh), "anchored.1.edge");
+    // The object of another placement is kept and checked (ADR 0049, point 5).
+    const std::string others[] = {d.placed("edge", edge + density),
+                                  d.placed("density", density + mesh),
+                                  d.solid_placed("mesh", edge + mesh)};
+    for (int i = 0; i < 3; ++i) {
+        d.accept(others[i]);
+        CHECK(validate(d.e, others[i]).json == others[i]);
+    }
+    d.refuse(d.placed("edge", edge + replaced(density, "40", "101")), "anchored.1.density.percent");
+    d.refuse(d.placed("density", density + replaced(mesh, "10", "0")),
+             "anchored.1.mesh.grid_spacing_mm");
+    d.refuse(d.solid_placed("mesh", replaced(edge, "150", "256") + mesh),
+             "anchored.1.edge.high_threshold");
     d.refuse(d.with(edge, ",\"edge\":5"), "anchored.1.edge");
     // edge members.
     d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""),
@@ -892,9 +912,11 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.ids.image[0], 1) == 0);
     const Validated v = validate(d.e, d.valid());
     REQUIRE(v.status >= 0);
-    // The images entry of the image is pruned, and the String that names it is kept incomplete: two warnings.
-    CHECK(v.warnings == 2);
+    // The images entry of the image and the rules of its anchored set are pruned, and the String
+    // that names the image is kept incomplete: three warnings (ADR 0048, point 9).
+    CHECK(v.warnings == 3);
     CHECK(v.mentions("images." + d.image()));
+    CHECK(v.mentions("anchored.1: no anchored set 1, pruned"));
     CHECK(v.mentions("strings.1.image: no image " + d.image()));
     CHECK(v.json.find("\"strings\"") != std::string::npos);
     CHECK(v.json.find("\"compute\"") != std::string::npos);
@@ -2181,6 +2203,7 @@ TEST_CASE("fill: a String whose named set is removed is kept incomplete (ADR 003
     Doc d;
     // The set that the String names is removed: the String has no nail source, and is kept with one
     // warning.
+    REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_ANCHORED, 1, 1) == 0);
     const Validated v = validate(d.e, replaced(d.valid(), d.anchored_member(), ""));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
@@ -2246,12 +2269,16 @@ TEST_CASE("anchored sets: next_anchored_id is required and greater than every se
           "[anchored]") {
     StrDoc d;
     const std::string one = "\"1\":" + set_text(d.image());
-    const std::string two = one + ",\"5\":" + set_text(d.image());
+    const std::string two = one + ",\"2\":" + set_text(d.image());
     d.accept(sets_doc(d, one, "2", ""));
-    d.accept(sets_doc(d, two, "6", ""));
     d.refuse_at(sets_doc(d, one, "1", ""), "next_anchored_id");
-    d.refuse_at(sets_doc(d, two, "5", ""), "next_anchored_id");
     d.refuse_at(sets_doc(d, one, "", ""), "next_anchored_id");
+    std::uint32_t second = 0;
+    REQUIRE(loomora_editor_add_anchored(d.e, d.big, "{\"name\":\"Second\"}", &second) == 0);
+    REQUIRE(second == 2);
+    d.accept(sets_doc(d, two, "3", ""));
+    d.accept(sets_doc(d, two, "6", ""));
+    d.refuse_at(sets_doc(d, two, "2", ""), "next_anchored_id");
     const char *const bad[] = {"0", "-1", "1.5", "\"2\"", "null", "18446744073709551616"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("next_anchored_id " << bad[i]);
@@ -2304,9 +2331,11 @@ TEST_CASE("anchored sets: a String names an anchored set of its own image", "[an
 TEST_CASE("anchored sets: a String names a set of another image and is refused", "[anchored]") {
     StrDoc d;
     // The set belongs to another image of the project, not to the image of the String.
-    const std::string rules = "\"1\":" + set_text(std::to_string(d.ids.image[0]));
-    const std::string str = replaced(d.anchored(), "\"image\":", "\"anchored\":1,\"image\":");
-    d.refuse_at(sets_doc(d, rules, "2", "\"1\":" + str), "strings.1.anchored");
+    std::uint32_t other = 0;
+    REQUIRE(loomora_editor_add_anchored(d.e, d.ids.image[0], "{\"name\":\"Other\"}", &other) == 0);
+    REQUIRE(other == 2);
+    const std::string rules = "\"2\":" + set_text(std::to_string(d.ids.image[0]));
+    d.refuse_at(sets_doc(d, rules, "3", "\"1\":" + d.anchored_on("2")), "strings.1.anchored");
 }
 
 TEST_CASE("anchored sets: a String naming an unknown set is kept with a warning", "[anchored]") {
@@ -2514,7 +2543,7 @@ TEST_CASE("anchored: removing the last anchored set of a solid shape image is ac
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_ANCHORED, 1, 1) == 0);
     // The set is gone and the image stays a solid shape: a String on it is what needs a set.
     const Opened s(save_memory(d.e));
-    CHECK(s.ids(LOOMORA_KIND_ANCHORED).empty());
+    CHECK(s.anchored_sets() == "[]");
 }
 
 TEST_CASE("anchored: removing one of two anchored sets of a solid shape image is accepted",
@@ -2527,5 +2556,7 @@ TEST_CASE("anchored: removing one of two anchored sets of a solid shape image is
     REQUIRE(set_compute(d.e, typed_image_doc(d.big, "solid_shapes", ",\"next_anchored_id\":3").c_str()) == 0);
     CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_ANCHORED, 1, 0) == 0);
     const Opened s(save_memory(d.e));
-    CHECK(s.ids(LOOMORA_KIND_ANCHORED) == std::vector<std::uint32_t>(1, 2));
+    const std::string sets = s.anchored_sets();
+    CHECK(sets.find("{\"id\":2,\"name\":\"Second\",") != std::string::npos);
+    CHECK(sets.find("\"id\":1,") == std::string::npos);
 }

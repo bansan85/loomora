@@ -30,10 +30,10 @@ std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::ui
 // as in place_on_contour, and the result is empty when n is 0 or the chain has no length.
 std::vector<PointUm> place_on_open_arc(const std::vector<Point> &chain, std::uint32_t n);
 
-// The n nails of one open chain of the outline fill (FR-007a). The count is capped at
-// floor(L / min_um), where L is the open length of the chain rounded to the micrometre, as
-// place_outline rounds its closed lengths. The nails are those of place_on_open_arc. The caller
-// drops the nails outside the layout. min_um is at least 1.
+// The n nails of one open chain of the outline fill that no placed nail blocks (FR-007a). The count
+// is capped at floor(L / min_um), where L is the open length of the chain rounded to the
+// micrometre, as place_outline rounds its closed lengths. The nails are those of place_on_open_arc.
+// The caller drops the nails outside the layout. min_um is at least 1.
 std::vector<PointUm> place_on_open_chain(const std::vector<Point> &chain, std::uint32_t n,
                                          std::int64_t min_um);
 
