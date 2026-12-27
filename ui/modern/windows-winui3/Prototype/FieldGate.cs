@@ -21,11 +21,21 @@ internal sealed class FieldGate
     // The key that commits a typed value. A field also commits when it loses focus, but not on each keystroke.
     public static bool IsCommitKey(VirtualKey key) => key == VirtualKey.Enter;
 
-    // Takes the text typed in a number box into its Value, as its commit does. Text that is not a number keeps the Value.
+    // The number that a typed text stands for, or NaN when the text is not a number (an empty text included). NaN is refused by the
+    // field check ("must be a number"), so a text that is not a number is never stored.
+    internal static double TypedValue(string text)
+    {
+        return double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out double typed)
+            ? typed
+            : double.NaN;
+    }
+
+    // Takes the text typed in a number box into its Value, as its commit does. A value that changes is set, a text that is not a
+    // number sets NaN.
     internal static void TakeTypedText(NumberBox box)
     {
-        if (double.TryParse(box.Text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out double typed)
-            && typed != box.Value)
+        double typed = TypedValue(box.Text);
+        if (!typed.Equals(box.Value))
             box.Value = typed;
     }
 
