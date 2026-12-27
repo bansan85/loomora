@@ -1684,15 +1684,16 @@ TEST_CASE("strings: crop width and height are at least 16 px; the crop may lie o
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":-11,\"top\":0.1,\"width\":0.8,\"height\":0.8}"), field + ".left");
 }
 
-TEST_CASE("images: rotation is finite and normalised to [0, 360) when saved", "[string]") {
+TEST_CASE("images: rotation is kept as typed in [-180, 180]", "[string]") {
     StrDoc d;
     const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2", d.plain_images());
     struct Row {
         const char *in;
         double out;
     };
-    const Row rows[] = {{"0", 0.0},    {"90", 90.0},  {"359.5", 359.5}, {"360", 0.0},
-                        {"450", 90.0}, {"720", 0.0},  {"-90", 270.0},   {"-0.5", 359.5}};
+    // Both ends are accepted, and a value is stored as given (-90 is not read as 270).
+    const Row rows[] = {{"0", 0.0},    {"90", 90.0},   {"-90", -90.0}, {"-180", -180.0},
+                        {"180", 180.0}, {"-0.5", -0.5}, {"179.5", 179.5}};
     for (std::size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
         INFO("rotation " << rows[i].in);
         const Validated v = validate(d.e, replaced(base, "\"rotation\":90", std::string("\"rotation\":") + rows[i].in));
@@ -1700,6 +1701,11 @@ TEST_CASE("images: rotation is finite and normalised to [0, 360) when saved", "[
         CHECK(v.errors == 0);
         CHECK(std::fabs(number_after(v.json, "\"rotation\":") - rows[i].out) < 1e-9);
     }
+    // Outside [-180, 180] the rotation is refused, the edges included in the range.
+    const std::string field = "images." + d.image() + ".geometry.rotation";
+    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":181"), field);
+    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":-180.5"), field);
+    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":360"), field);
 }
 
 TEST_CASE("images: flips are booleans, and absent geometry members take their defaults", "[string]") {

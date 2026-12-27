@@ -525,18 +525,13 @@ void check_anchored(const Value &a, const std::string &path, loomora::placement:
 
 // The geometry of an image (images.<id>.geometry, data-model.md, Image). It is a closed object
 // whose members are optional, an absent one taking its default (complete_geometry). The rotation is
-// finite here and normalised when the document is returned.
+// a degree from -180 to 180, kept as typed.
 void check_geometry(const Value &g, const std::string &path) {
     static const char *const names[] = {"rotation", "flip_horizontal", "flip_vertical", nullptr};
     object_at(g, path);
     unknown_members(g, path, names);
-    if (const Value *rotation = find(g, "rotation")) {
-        if (!rotation->IsNumber())
-            refuse("jobs.type", join(path, "rotation"),
-                   "must be a number, found " + type_name(*rotation));
-        if (!std::isfinite(rotation->GetDouble()))
-            refuse("jobs.value", join(path, "rotation"), "must be a finite number");
-    }
+    if (const Value *rotation = find(g, "rotation"))
+        number_in(*rotation, join(path, "rotation"), -180, 180);
     if (const Value *flip = find(g, "flip_horizontal"))
         boolean_at(*flip, join(path, "flip_horizontal"));
     if (const Value *flip = find(g, "flip_vertical"))
@@ -985,8 +980,7 @@ void complete_compute_path(Value &p, Allocator &a) {
 }
 
 // The geometry of an image (data-model.md, Image): an absent geometry takes the defaults (rotation
-// 0, no flip), and an absent member of it too. The rotation is normalised to [0, 360)
-// (data-model.md). A value already in range keeps its text.
+// 0, no flip), and an absent member of it too. The rotation is kept as typed.
 void complete_geometry(Value &record, Allocator &a) {
     Value::MemberIterator m = record.FindMember("geometry");
     if (m == record.MemberEnd()) {
@@ -1004,14 +998,6 @@ void complete_geometry(Value &record, Allocator &a) {
         put_bool(g, "flip_horizontal", false, a);
     if (find(g, "flip_vertical") == nullptr)
         put_bool(g, "flip_vertical", false, a);
-    Value &rotation = g["rotation"];
-    double r = std::fmod(rotation.GetDouble(), 360.0);
-    if (r < 0.0)
-        r += 360.0;
-    if (r >= 360.0)
-        r = 0.0; // a negative remainder too small to be kept by the addition above
-    if (r != rotation.GetDouble())
-        rotation.SetDouble(r);
 }
 
 // The Edge object of a reset anchored fill (contracts/c-api.md section 7.2).

@@ -45,7 +45,7 @@ struct ItemIds {
 // placement and the geometry of a String, an anchored set, and the parameter objects
 // of a fill). The members an entry saved before ADR 0028 lacks get the defaults of the page, added
 // at the end of their object, so the text returned is complete. The image geometry gets its
-// defaults (rotation 0, flips false), and its rotation is normalised to [0, 360). The entries of
+// defaults (rotation 0, flips false), and its rotation is kept as typed, from -180 to 180. The entries of
 // `layouts`, `images` and `anchored` that name an id absent from `items` are removed, one warning
 // of code "jobs.pruned" for each. An anchored set that is pruned is not checked (a removed image
 // leaves its sets behind). A String is never pruned: one that names a missing frame, layout or
