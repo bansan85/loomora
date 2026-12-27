@@ -1,8 +1,7 @@
 // The checks of the String page that need no UI: the sub-tabs, the default name of a new String, the reason Start is
-// disabled, the fixed nail set chosen when the support changes, the enabled state and the placeholder reason of the fixed
-// nail set dropdown, the anchored sets of an image and the choice of a nail source, the support and the image a new String
-// starts with, the anchored count text, the orientation of the String stage and the stored pan of the image. Called by
-// Settings.SelfTest. Each failing check is added to the list as a sentence.
+// disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
+// anchored count text, the orientation of the String stage and the stored pan of the image. Called by Settings.SelfTest.
+// Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,9 +15,7 @@ internal static class StringPageSelfTest
     private const string SupportReason = "Choose a support first.";
     private const string ImageReason = "Choose an image first.";
     private const string SpoolReason = "Choose a spool first.";
-    private const string FixedNeededReason = "Choose a fixed nail set.";
     private const string AnchoredNeededReason = "Choose an anchored nail set.";
-    private const string NoNailSourceReason = "The support has no fixed nail set, and the image has no anchored nail set.";
     private const string RefusedParameters = "The line count is out of range.";
 
     internal static void Run(List<string> failures)
@@ -26,13 +23,16 @@ internal static class StringPageSelfTest
         CheckTabs(failures);
         CheckDefaultName(failures);
         CheckStartRefusal(failures);
-        CheckFixedSetAfterSupportChange(failures);
-        CheckFixedSetBoxEnabled(failures);
-        CheckFixedSetReason(failures);
         CheckAnchoredSetsOfImage(failures);
-        CheckNailChoice(failures);
-        CheckAnchoredSetAfterImageChange(failures);
-        CheckNailSourceRefusal(failures);
+        CheckChoiceForcesOtherNoNails(failures);
+        CheckNoNailsKeepsOtherSet(failures);
+        CheckSupportChangeSelectsItsSet(failures);
+        CheckImageChangeSelectsItsSet(failures);
+        CheckBothNoNailsRefused(failures);
+        CheckSupportAndImageTakeOneSource(failures);
+        CheckAnchoredBoxWhenNoSet(failures);
+        CheckSolidImageTakesAnchoredSet(failures);
+        CheckSolidImageWithoutAnchoredSetRefused(failures);
         CheckSoleSupportAndImage(failures);
         CheckAnchoredCountText(failures);
         CheckStageOrientation(failures);
@@ -97,77 +97,162 @@ internal static class StringPageSelfTest
         Expect(failures, StringPage.SetsOfImage(sets, 1).Count == 0, "an image with no anchored set must list none");
     }
 
-    // Choosing an anchored set clears the fixed nail set, and choosing a fixed nail set clears the anchored set: the core
-    // refuses a String with both.
-    private static void CheckNailChoice(List<string> failures)
+    // A set chosen on one side gives No nails on the other side, so a String takes one nail source.
+    private static void CheckChoiceForcesOtherNoNails(List<string> failures)
     {
-        Expect(failures, StringPage.AfterAnchoredChoice(4) == new StringPage.NailChoice(null, 4),
-            "choosing an anchored set must clear the fixed nail set");
-        Expect(failures, StringPage.AfterLayoutChoice(2) == new StringPage.NailChoice(2, null),
-            "choosing a fixed nail set must clear the anchored set");
+        var facts = Facts(new uint[] { 3 }, new uint[] { 4 });
+        Expect(failures, StringNailRules.AfterFixedSet(3) == new NailChoice(3, null),
+            "choosing a fixed nail set must give No nails on the anchored side");
+        Expect(failures, StringNailRules.AfterAnchoredSet(4) == new NailChoice(null, 4),
+            "choosing an anchored set must give No nails on the fixed side");
+        Expect(failures, !StringNailRules.FixedShowsNoNails(facts, new NailChoice(3, null)),
+            "the fixed side must not show No nails while a fixed nail set is chosen");
+        Expect(failures, StringNailRules.AnchoredShowsNoNails(facts, new NailChoice(3, null)),
+            "the anchored side must show No nails while a fixed nail set is chosen");
+        Expect(failures, StringNailRules.FixedShowsNoNails(facts, new NailChoice(null, 4)),
+            "the fixed side must show No nails while an anchored set is chosen");
+        Expect(failures, !StringNailRules.AnchoredShowsNoNails(facts, new NailChoice(null, 4)),
+            "the anchored side must not show No nails while an anchored set is chosen");
     }
 
-    // An image with exactly one anchored set selects it, as a support with exactly one fixed nail set does.
-    private static void CheckAnchoredSetAfterImageChange(List<string> failures)
+    // No nails on one side keeps the only set of the other side. Several sets leave the other side empty for the user to pick.
+    private static void CheckNoNailsKeepsOtherSet(List<string> failures)
     {
-        var edge = new AnchoredSet(3, "Edge", 7);
-        var motif = new AnchoredSet(4, "Motif", 7);
-        Expect(failures, StringPage.AnchoredSetAfterImageChange(Array.Empty<AnchoredSet>()) == null,
-            "an image with no anchored set must leave the anchored set choice empty");
-        Expect(failures, StringPage.AnchoredSetAfterImageChange(new[] { edge }) == 3,
-            "an image with exactly one anchored set must select it");
-        Expect(failures, StringPage.AnchoredSetAfterImageChange(new[] { edge, motif }) == null,
-            "an image with several anchored sets must leave the choice empty, so the user picks one");
+        var oneEach = Facts(new uint[] { 3 }, new uint[] { 4 });
+        var severalAnchored = Facts(new uint[] { 3 }, new uint[] { 4, 5 });
+        var severalFixed = Facts(new uint[] { 3, 9 }, new uint[] { 4 });
+        Expect(failures, StringNailRules.AfterFixedNoNails(oneEach) == new NailChoice(null, 4),
+            "No nails on the fixed side must keep the only anchored set of the image");
+        Expect(failures, StringNailRules.AfterFixedNoNails(severalAnchored) == new NailChoice(null, null),
+            "No nails on the fixed side must leave the anchored choice empty when the image has several sets");
+        Expect(failures, StringNailRules.AfterAnchoredNoNails(oneEach) == new NailChoice(3, null),
+            "No nails on the anchored side must keep the only fixed set of the support");
+        Expect(failures, StringNailRules.AfterAnchoredNoNails(severalFixed) == new NailChoice(null, null),
+            "No nails on the anchored side must leave the fixed choice empty when the support has several sets");
     }
 
-    // The reason a String has no nail source: a fixed nail set when the support has fixed nails, else an anchored set of its image.
-    private static void CheckNailSourceRefusal(List<string> failures)
+    // A support change selects the only fixed set of the new support, and keeps the anchored set of the image.
+    private static void CheckSupportChangeSelectsItsSet(List<string> failures)
     {
-        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: true, chosen: true, imageHasSets: false) == null,
-            "a support with fixed nails and a chosen fixed nail set must have a nail source");
-        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: true, chosen: false, imageHasSets: true) == FixedNeededReason,
-            "a support with fixed nails and no fixed nail set must give the reason of the fixed nail set");
-        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: false, chosen: true, imageHasSets: true) == null,
-            "a chosen anchored set must be a nail source");
-        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: false, chosen: false, imageHasSets: true) == AnchoredNeededReason,
-            "an image with anchored sets and no chosen set must give the reason of the anchored set");
-        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: false, chosen: false, imageHasSets: false) == NoNailSourceReason,
-            "an image with no anchored set and a support with no fixed nails must give the reason of the nail source");
+        var onlyFixed = Facts(new uint[] { 7 }, Array.Empty<uint>());
+        var severalFixed = Facts(new uint[] { 7, 9 }, new uint[] { 4 });
+        var noFixed = Facts(Array.Empty<uint>(), new uint[] { 4 });
+        var noSets = Facts(Array.Empty<uint>(), Array.Empty<uint>());
+        Expect(failures, StringNailRules.AfterSupportChange(onlyFixed, new NailChoice(null, null)) == new NailChoice(7, null),
+            "a support change must select the only fixed set of the new support");
+        Expect(failures, StringNailRules.AfterSupportChange(severalFixed, new NailChoice(null, 4)) == new NailChoice(null, 4),
+            "a support change must keep the anchored set of the image");
+        Expect(failures, StringNailRules.AfterSupportChange(noSets, new NailChoice(7, null)) == new NailChoice(null, null),
+            "a support change must drop the fixed set of the old support");
+        Expect(failures, StringNailRules.AfterSupportChange(noFixed, new NailChoice(null, null)) == new NailChoice(null, 4),
+            "a support change with no fixed set must select the only anchored set of the image");
     }
 
-    // A support change clears the fixed nail set of the String. The new support selects its set when it has exactly one.
-    private static void CheckFixedSetAfterSupportChange(List<string> failures)
+    // An image change selects the only anchored set of the new image. An image with no anchored set leaves the fixed set of
+    // the support to the user when the support has several sets.
+    private static void CheckImageChangeSelectsItsSet(List<string> failures)
     {
-        Expect(failures, StringPage.FixedSetAfterSupportChange(Array.Empty<int>()) == null,
-            "a support with no fixed nail set must leave the Fixed nail set choice empty");
-        Expect(failures, StringPage.FixedSetAfterSupportChange(new[] { 7 }) == 7,
-            "a support with exactly one fixed nail set must select it");
-        Expect(failures, StringPage.FixedSetAfterSupportChange(new[] { 7, 9 }) == null,
-            "a support with several fixed nail sets must leave the choice empty, so the user picks one");
+        var oneAnchored = Facts(new uint[] { 7 }, new uint[] { 4 });
+        var severalAnchored = Facts(new uint[] { 7 }, new uint[] { 4, 5 });
+        var noAnchored = Facts(new uint[] { 7 }, Array.Empty<uint>());
+        var severalFixed = Facts(new uint[] { 7, 9 }, Array.Empty<uint>());
+        Expect(failures, StringNailRules.AfterImageChange(oneAnchored, new NailChoice(7, null)) == new NailChoice(null, 4),
+            "an image change must select the only anchored set of the new image");
+        Expect(failures, StringNailRules.AfterImageChange(severalAnchored, new NailChoice(7, null)) == new NailChoice(7, null),
+            "an image with several anchored sets must keep the fixed set chosen");
+        Expect(failures, StringNailRules.AfterImageChange(noAnchored, new NailChoice(null, null)) == new NailChoice(7, null),
+            "an image with no anchored set must select the only fixed set of the support");
+        Expect(failures, StringNailRules.AfterImageChange(severalFixed, new NailChoice(null, null)) == new NailChoice(null, null),
+            "an image with no anchored set must leave the fixed choice empty when the support has several sets");
     }
 
-    // The fixed nail set dropdown stays enabled with no fixed nail set. The core refuses a String with a fixed set and an
-    // anchored set, so the dropdown is off only while the image has anchored nails.
-    private static void CheckFixedSetBoxEnabled(List<string> failures)
+    // A String with No nails on both sides is refused. The reason names the side that must take a set.
+    private static void CheckBothNoNailsRefused(List<string> failures)
     {
-        Expect(failures, StringPage.FixedSetBoxEnabled(imageAnchored: false),
-            "the fixed nail set dropdown must stay enabled with no fixed nail set");
-        Expect(failures, !StringPage.FixedSetBoxEnabled(imageAnchored: true),
-            "the fixed nail set dropdown must be disabled with an image that has anchored nails");
+        var noSets = Facts(Array.Empty<uint>(), Array.Empty<uint>());
+        var fixedOnly = Facts(new uint[] { 3 }, Array.Empty<uint>());
+        var anchoredOnly = Facts(Array.Empty<uint>(), new uint[] { 4 });
+        var both = Facts(new uint[] { 3 }, new uint[] { 4 });
+        var noneChosen = new NailChoice(null, null);
+        Expect(failures, StringNailRules.RefusalOf(noSets, noneChosen) == StringNailRules.NoNailSourceReason,
+            "a String with no fixed and no anchored nail set must be refused with the reason of the nail source");
+        Expect(failures, StringNailRules.RefusalOf(fixedOnly, noneChosen) == StringNailRules.FixedNeededReason,
+            "a String whose only source is a fixed nail set must be refused until that set is chosen");
+        Expect(failures, StringNailRules.RefusalOf(anchoredOnly, noneChosen) == StringNailRules.AnchoredNeededReason,
+            "a String whose only source is an anchored set must be refused until that set is chosen");
+        Expect(failures, StringNailRules.RefusalOf(both, noneChosen) == StringNailRules.FixedOrAnchoredNeededReason,
+            "a String with both kinds of sets available must be refused until one of them is chosen");
+        Expect(failures, StringNailRules.RefusalOf(both, new NailChoice(3, null)) == null,
+            "a chosen fixed nail set must be a valid nail source when the image has anchored sets");
+        Expect(failures, StringNailRules.RefusalOf(both, new NailChoice(null, 4)) == null,
+            "a chosen anchored set must be a valid nail source when the support has fixed nails");
+        Expect(failures, StringNailRules.RefusalOf(fixedOnly, new NailChoice(3, null)) == null,
+            "a chosen fixed nail set must be a valid nail source when the image has no anchored set");
+        Expect(failures, StringNailRules.RefusalOf(both, new NailChoice(3, 4)) == StringNailRules.BothNailSourcesReason,
+            "a String with a fixed nail set and an anchored set must be refused with the reason of both sources");
     }
 
-    // The placeholder of the fixed nail set dropdown gives its reason: the support has no set, or the image has anchored nails.
-    // A dropdown that lists the sets of a support has no reason while the image has no anchored nails.
-    private static void CheckFixedSetReason(List<string> failures)
+    // A support change followed by an image change leaves the anchored set of the image as the one nail source.
+    private static void CheckSupportAndImageTakeOneSource(List<string> failures)
     {
-        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: false, imageAnchored: false) == StringPage.NoFixedSetReason,
-            "the placeholder of the fixed nail set dropdown must give the reason when the support has no fixed nail set");
-        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: true, imageAnchored: false) == null,
-            "the fixed nail set dropdown must give no reason when the support has sets and the image has no anchored nails");
-        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: true, imageAnchored: true) == StringPage.ImageAnchoredReason,
-            "the placeholder of the fixed nail set dropdown must give the reason of the anchored nails of the image");
-        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: false, imageAnchored: true) == StringPage.NoFixedSetReason,
-            "an image with anchored nails and a support with no fixed nail set must give the reason of the support");
+        var facts = Facts(new uint[] { 7 }, new uint[] { 4 });
+        var choice = StringNailRules.AfterImageChange(facts, StringNailRules.AfterSupportChange(facts, new NailChoice(null, null)));
+        Expect(failures, choice == new NailChoice(null, 4) && StringNailRules.RefusalOf(facts, choice) == null,
+            "a support with fixed nails and an image with anchored nails can both be chosen, and the String takes one of them");
+    }
+
+    // An image with no anchored set has no anchored choice, so its dropdown is disabled and shows No nails.
+    private static void CheckAnchoredBoxWhenNoSet(List<string> failures)
+    {
+        var fixedOnly = Facts(new uint[] { 3 }, Array.Empty<uint>());
+        var noSets = Facts(Array.Empty<uint>(), Array.Empty<uint>());
+        Expect(failures, !StringNailRules.AnchoredBoxEnabled(fixedOnly),
+            "the anchored set dropdown must be disabled when the image has no anchored set");
+        Expect(failures, StringNailRules.AnchoredShowsNoNails(fixedOnly, new NailChoice(3, null)),
+            "the anchored set dropdown must show No nails when the image has no anchored set and a fixed set is chosen");
+        Expect(failures, StringNailRules.AnchoredShowsNoNails(noSets, new NailChoice(null, null)),
+            "the anchored set dropdown must show No nails when neither side has a set");
+        Expect(failures, StringNailRules.AnchoredBoxEnabled(Facts(new uint[] { 3 }, new uint[] { 4 })),
+            "the anchored set dropdown must be enabled when the image has anchored sets");
+        Expect(failures, !StringNailRules.FixedNoNailsEnabled(fixedOnly),
+            "the No nails entry of the fixed side must be disabled when the image has no anchored set");
+        Expect(failures, !StringNailRules.AnchoredNoNailsEnabled(Facts(Array.Empty<uint>(), new uint[] { 4 })),
+            "the No nails entry of the anchored side must be disabled when the support has no fixed set");
+    }
+
+    // A solid shape image takes an anchored set. The fixed side stays on No nails and cannot change, and the anchored side
+    // has no No nails entry.
+    private static void CheckSolidImageTakesAnchoredSet(List<string> failures)
+    {
+        var solid = Facts(new uint[] { 7 }, new uint[] { 4 }, solid: true);
+        Expect(failures, !StringNailRules.FixedBoxEnabled(solid),
+            "a solid shape image must disable the fixed nail set dropdown");
+        Expect(failures, !StringNailRules.FixedNoNailsEnabled(solid),
+            "a solid shape image must not offer No nails on the fixed side");
+        Expect(failures, !StringNailRules.AnchoredNoNailsEnabled(solid),
+            "a solid shape image must not offer No nails on the anchored side");
+        Expect(failures, StringNailRules.FixedShowsNoNails(solid, new NailChoice(null, 4)),
+            "a solid shape image with an anchored set must show No nails on the fixed side");
+        Expect(failures, StringNailRules.AfterImageChange(solid, new NailChoice(7, null)) == new NailChoice(null, 4),
+            "a solid shape image must take its only anchored set on an image change");
+        Expect(failures, StringNailRules.RefusalOf(solid, new NailChoice(null, 4)) == null,
+            "a solid shape image with an anchored set must not be refused");
+    }
+
+    // A solid shape image needs an anchored set, so a fixed set alone is refused.
+    private static void CheckSolidImageWithoutAnchoredSetRefused(List<string> failures)
+    {
+        var solidNoAnchored = Facts(new uint[] { 7 }, Array.Empty<uint>(), solid: true);
+        var solidSeveralAnchored = Facts(new uint[] { 7 }, new uint[] { 4, 5 }, solid: true);
+        var solidOneAnchored = Facts(new uint[] { 7 }, new uint[] { 4 }, solid: true);
+        Expect(failures, StringNailRules.RefusalOf(solidNoAnchored, new NailChoice(7, null)) == StringNailRules.SolidNoAnchoredReason,
+            "a solid shape image with no anchored set must be refused even when a fixed nail set is chosen");
+        Expect(failures, StringNailRules.RefusalOf(solidNoAnchored, new NailChoice(null, null)) == StringNailRules.SolidNoAnchoredReason,
+            "a solid shape image with no anchored set must be refused when no set is chosen");
+        Expect(failures, StringNailRules.RefusalOf(solidSeveralAnchored, new NailChoice(null, null)) == StringNailRules.AnchoredNeededReason,
+            "a solid shape image with several anchored sets must be refused until one of them is chosen");
+        Expect(failures, StringNailRules.RefusalOf(solidOneAnchored, new NailChoice(7, null)) == StringNailRules.AnchoredNeededReason,
+            "a solid shape image with an anchored set available must be refused when a fixed nail set is chosen");
     }
 
     // A new String starts with the support or the image of the project when the project has exactly one of them.
@@ -235,6 +320,8 @@ internal static class StringPageSelfTest
         StringGeometry back = StringStage.ToStage(new ImageGeometry(0, false, false), placement, (100, 100), (100, 100));
         Expect(failures, Near(back.PanY, 0.1), "the stored pan must come back to the String stage unchanged");
     }
+
+    private static NailFacts Facts(uint[] fixedSets, uint[] anchoredSets, bool solid = false) => new NailFacts(fixedSets, anchoredSets, solid);
 
     private static bool Near(double read, double expected) => Math.Abs(read - expected) < 1e-9;
 
