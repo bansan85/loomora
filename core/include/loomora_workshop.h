@@ -15,7 +15,7 @@ extern "C" {
 #define LOOMORA_WINDING_TECHNICAL_CW 2  /* "technical": the stored names CW / CCW */
 #define LOOMORA_WINDING_TECHNICAL_CCW 3 /* "technical": the same rotation read from the back of the nail */
 
-/* Bookmarks of one progress record (loomora_progress.bookmarks has room for this many). */
+/* Size of the field loomora_progress.bookmarks, which no progress record uses (ABI only). */
 #define LOOMORA_PROGRESS_MAX_BOOKMARKS 256
 
 /* Unweaving: several steps match the nails given; answer another nail or the direction of the move. */
@@ -36,7 +36,8 @@ typedef struct loomora_workshop_step {
     size_t line_len;    /* bytes of the line (no terminator), set on every call that gets past the arguments */
 } loomora_workshop_step;
 
-/* One progress record: the step reached and the bookmarks (steps kept by the user), with the time it was saved. */
+/* One progress record: the step reached and the time it was saved. The bookmark fields are unused:
+   a loaded record has them at 0, and a save refuses a bookmark_count other than 0. */
 typedef struct loomora_progress {
     uint64_t step;
     uint32_t bookmark_count;
@@ -67,17 +68,20 @@ LOOMORA_API int32_t loomora_workshop_describe(const loomora_workshop *ws, uint64
 LOOMORA_API int32_t loomora_workshop_unweave(const loomora_workshop *ws, uint64_t current_step, const uint32_t *nails,
                                              size_t count, uint64_t *found);
 
-/* Saves the progress of one result of one project as one file of the folder `dir` (which must exist). The file is
-   written to a temporary file that then replaces the previous record: after a failure the previous record is intact.
-   project_id is the canonical lowercase UUID of the project; updated_at is the caller's time (ISO 8601 UTC, at most
-   39 bytes, without quote or backslash). Returns 0, LOOMORA_ERR_INVALID (NULL argument, bad identifier or time, or
-   more than LOOMORA_PROGRESS_MAX_BOOKMARKS bookmarks) or LOOMORA_ERR_IO. */
+/* Saves the progress of one result of one project as one file of the folder `dir` (which must
+   exist). The file is written to a temporary file that then replaces the previous record: after a
+   failure the previous record is intact. project_id is the canonical lowercase UUID of the project;
+   updated_at is the caller's time (ISO 8601 UTC, at most 39 bytes, without quote or backslash).
+   Returns 0, LOOMORA_ERR_INVALID (NULL argument, bad identifier or time, or a bookmark_count other
+   than 0) or LOOMORA_ERR_IO. */
 LOOMORA_API int32_t loomora_progress_save(const char *dir, const char *project_id, uint32_t result_id,
                                           const loomora_progress *state, const char *updated_at);
-/* Loads the record saved for (project_id, result_id) into *state; state->updated_at receives the time it was saved
-   with. Returns 0, LOOMORA_ERR_NOT_FOUND (no record: nothing is written), LOOMORA_ERR_CORRUPT (a damaged file, a file
-   of another project or result, or a file that is not a progress record: the next save replaces it), LOOMORA_ERR_IO
-   or LOOMORA_ERR_INVALID (NULL argument or bad identifier). *state is left unchanged on failure. */
+/* Loads the record saved for (project_id, result_id) into *state, and state->updated_at receives the
+   time it was saved with. Returns 0, LOOMORA_ERR_NOT_FOUND (no record: nothing is written),
+   LOOMORA_ERR_CORRUPT (a damaged file, a file of another project or result, or a file that is not a
+   progress record, a record with a bookmarks member included: the next save replaces it),
+   LOOMORA_ERR_IO or LOOMORA_ERR_INVALID (NULL argument or bad identifier). *state is left unchanged
+   on failure. */
 LOOMORA_API int32_t loomora_progress_load(const char *dir, const char *project_id, uint32_t result_id,
                                           loomora_progress *state);
 
