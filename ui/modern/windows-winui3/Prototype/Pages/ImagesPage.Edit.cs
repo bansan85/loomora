@@ -310,7 +310,7 @@ public sealed partial class ImagesPage
         foreach (Control control in CustomisationControls())
             control.IsEnabled = reason == null;
         ThresholdSlider.IsEnabled = reason == null && ThresholdCheck.IsChecked == true;
-        AnchoredSetBox.IsEnabled = reason == null;
+        AnchoredSetBox.IsEnabled = SetBoxEnabled(_sets.Count, reason);
         AnchoredAddSetButton.IsEnabled = reason == null;
         AnchoredRemoveSetButton.IsEnabled = reason == null && _setId != null;
         WidthCmBox.IsEnabled = reason == null;

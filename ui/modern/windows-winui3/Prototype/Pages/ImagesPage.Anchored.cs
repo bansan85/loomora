@@ -517,6 +517,9 @@ public sealed partial class ImagesPage
             : "\"" + name + "\" is read only: the Strings " + names + " use it.";
     }
 
+    // The set dropdown is on when the image has a set and no reason keeps the editor off.
+    internal static bool SetBoxEnabled(int setCount, string? offReason) => offReason == null && setCount > 0;
+
     // The chosen set of the image, or null while none is chosen.
     private AnchoredSet? ChosenSet() => _sets.FirstOrDefault(set => set.Id == _setId);
 
