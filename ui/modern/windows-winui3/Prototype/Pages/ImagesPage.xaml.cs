@@ -403,7 +403,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
 
     // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
     // The colour mode of the image follows the type and the mode (see ColorModeOf). The shape comes from the
-    // dimensions. The width_cm member is written only when the image has a width: the core clears it otherwise.
+    // dimensions. The width_cm member is written only when the image has a width: the core keeps the stored width when the JSON has none.
     private static string ImageJson(string name, DecodedImage image, (int Type, int Mode) chosen) =>
         ImageJson(name, ColorModeOf(chosen), image.Image.Width, image.Image.Height, null);
 
