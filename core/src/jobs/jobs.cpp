@@ -1485,6 +1485,30 @@ std::string anchored_rules_of_string(const char *json, std::size_t len, std::uin
     return out;
 }
 
+std::map<std::uint32_t, std::string> anchored_placements(const char *json, std::size_t len) {
+    format::json::Document doc;
+    if (!parse_object(json, len, doc))
+        refuse("jobs.type", kEntryName, "must be a JSON object");
+    std::map<std::uint32_t, std::string> placements;
+    Value::MemberIterator sets = doc.FindMember("anchored");
+    if (sets == doc.MemberEnd() || !sets->value.IsObject())
+        return placements;
+    for (Value::MemberIterator rules = sets->value.MemberBegin(); rules != sets->value.MemberEnd();
+         ++rules) {
+        const std::uint32_t set = id_key(rules->name, "anchored");
+        const std::string path = join("anchored", key_of(rules->name));
+        if (!rules->value.IsObject())
+            refuse("jobs.type", path, "must be an object");
+        const Value *placement = find(rules->value, "placement");
+        if (placement == nullptr)
+            continue;
+        if (!placement->IsString())
+            refuse("jobs.type", join(path, "placement"), "must be a string");
+        placements[set] = str_of(*placement);
+    }
+    return placements;
+}
+
 std::string string_defaults(const char *json, std::size_t len, const StringSizes &sizes) {
     format::json::Document doc;
     if (!parse_object(json, len, doc))

@@ -20,6 +20,7 @@
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "jobs/jobs.hpp"
 
 using namespace loomora::format;
 
@@ -242,18 +243,36 @@ int64_t loomora_project_item_json(const loomora_project *p, int32_t kind, uint32
     }
 }
 
+namespace {
+// The placement of each anchored set, from compute.json, which the reader does not keep. Empty when
+// the archive has no compute.json.
+std::map<std::uint32_t, std::string> placements_of(const ProjectReader &reader) {
+    const ZipEntry *entry = reader.find_entry(kComputeName);
+    if (entry == nullptr)
+        return std::map<std::uint32_t, std::string>();
+    std::string text(static_cast<std::size_t>(entry->size), '\0');
+    if (reader.read_entry(kComputeName, 0, &text[0], text.size()) != text.size())
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, "compute.json could not be read whole");
+    return loomora::jobs::anchored_placements(text.data(), text.size());
+}
+} // namespace
+
 int64_t loomora_project_anchored_json(const loomora_project *p, uint8_t *buf, size_t cap) {
     if (p == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
         // The sets in ascending identifier order, the order of the map.
         const std::map<std::uint32_t, AnchoredRecord> &sets = p->reader->anchored();
+        const std::map<std::uint32_t, std::string> placements = placements_of(*p->reader);
         std::string out = "[";
         for (std::map<std::uint32_t, AnchoredRecord>::const_iterator it = sets.begin();
              it != sets.end(); ++it) {
             if (it != sets.begin())
                 out += ',';
-            out += anchored_json(it->second.set);
+            const std::map<std::uint32_t, std::string>::const_iterator placement =
+                placements.find(it->first);
+            out += anchored_listing_json(
+                it->second.set, placement == placements.end() ? nullptr : &placement->second);
         }
         out += ']';
         return copy_out(out.data(), out.size(), buf, cap);

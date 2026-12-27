@@ -142,6 +142,12 @@ std::string nail_sources_json(const NailSources &sources);
 // when the text is not a well-formed JSON object.
 std::string anchored_rules_of_string(const char *json, std::size_t len, std::uint32_t string_id);
 
+// The placement token of each anchored set of the text `json` that has rules: the member
+// "placement" of anchored.<set>, keyed by set identifier. A set with no rules is absent. Throws
+// format::FormatError (LOOMORA_ERR_INVALID_ITEM) when the text is not a well-formed JSON object, or
+// when a set key or a placement is not as the format requires.
+std::map<std::uint32_t, std::string> anchored_placements(const char *json, std::size_t len);
+
 // The sizes, in mm, that the default lines and length of a String need (contracts/c-api.md
 // section 7.1). The caller reads them from the project: a spool gives its available length when it
 // has one, a support gives the smaller side of its outline bounding box, and a layout gives the

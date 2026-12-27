@@ -361,6 +361,22 @@ std::string anchored_json(const model::AnchoredSet &set) {
     return out;
 }
 
+std::string anchored_listing_json(const model::AnchoredSet &set, const std::string *placement) {
+    std::string out;
+    JsonWriter w(out);
+    w.begin_object();
+    w.field_uint("id", set.id);
+    w.field_string("name", set.name);
+    w.field_uint("image", set.image);
+    w.key("placement");
+    if (placement == nullptr)
+        w.null_value();
+    else
+        w.string(*placement);
+    w.end_object();
+    return out;
+}
+
 std::string image_json(const model::Image &img) {
     std::string out;
     JsonWriter w(out);

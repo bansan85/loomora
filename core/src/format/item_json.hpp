@@ -41,6 +41,9 @@ std::string spool_json(const model::Spool &spool);                // one element
 std::string frame_json(const model::Frame &frame);
 std::string layout_json(const model::Layout &layout);
 std::string anchored_json(const model::AnchoredSet &set);
+// anchored_json with a "placement" member: the token of the set's rules, or null when `placement`
+// is null (the set has no rules yet).
+std::string anchored_listing_json(const model::AnchoredSet &set, const std::string *placement);
 std::string image_json(const model::Image &image);
 std::string result_json(const model::Result &result);
 std::string manifest_json(const model::Manifest &manifest);
