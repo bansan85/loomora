@@ -415,6 +415,15 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
                                      "fill): it gives no vector "
                                      "fill",
                                  msg, cap);
+        // The fill of the String is the pattern of its set: another pattern is refused, the
+        // parameters are the set's.
+        if (token != motif_token(set_motif.pattern))
+            return refuse_vector(
+                placement::RefusalCode::kMotifOfOtherPattern,
+                "fill_pattern: the String " + loomora::format::json::dec(checked->string_id) +
+                    " fills with " + token + ", but its anchored nail set has the motif " +
+                    motif_token(set_motif.pattern),
+                msg, cap);
         stored = &set_motif;
     } else if (layout->layout.has_motif) {
         stored = &layout->layout.motif;
