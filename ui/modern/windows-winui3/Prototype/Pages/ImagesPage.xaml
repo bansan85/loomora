@@ -336,11 +336,11 @@
                                           AutomationProperties.AutomationId="images.anchored-nails-section">
                                     <StackPanel Spacing="12">
                                         <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                   SpinButtonPlacementMode="Compact"
                                                    AutomationProperties.Name="Nail diameter in millimetres"
                                                    AutomationProperties.AutomationId="images.anchored-diameter-number" />
                                         <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="10" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                   SpinButtonPlacementMode="Compact"
                                                    AutomationProperties.Name="Minimum distance in millimetres"
                                                    AutomationProperties.AutomationId="images.anchored-min-distance-number" />
                                         <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"

@@ -123,6 +123,10 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     public StringPage()
     {
         InitializeComponent();
+        // The decimal spin steps of the opacity, the lambda and the error threshold (SpinStep).
+        SpinStep.Attach(OpacityBox, 0.05m, Opacity_ValueChanged);
+        SpinStep.Attach(LambdaBox, 0.01m, Lambda_ValueChanged);
+        SpinStep.Attach(ErrorThresholdBox, 0.1m, SavedNumber_ValueChanged);
         // The image of the introduction of the list (ExplodedView).
         StringIntroImage.Source = ExplodedView.Source(ExplodedView.StringsFile);
         StringIntroPlainImage.Source = ExplodedView.Source(ExplodedView.PlainFile);

@@ -49,6 +49,9 @@ public sealed partial class SupportsPage
     internal static string NailCountRange => string.Format(CultureInfo.InvariantCulture, "{0} to {1:N0}, default {2}",
         NailCountMin, NailCountMax, NailCountDefault);
 
+    // The maximum number of nails is a whole number in its range: a decimal is refused (FixedProblem), and its spin step is 1.
+    internal static readonly FieldRule NailCountRule = new FieldRule("Maximum number of nails", NailCountMin, NailCountMax, Whole: true);
+
     private const string ShapeRectangle = "rectangle";
     private const string ShapeCsv = "free";
     private const string CsvLabel = "CSV coordinates";
@@ -151,6 +154,11 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
         FixedMinDistanceBox.Header = FixedMinDistanceLabel;
         AutomationProperties.SetName(FixedMinDistanceBox, FixedMinDistanceName);
+        // The decimal boxes take their spin steps of 0.1 (SpinStep). Their changes reach FixedNumber_ValueChanged once per value.
+        SpinStep.Attach(FixedOffsetXBox, 0.1m, FixedNumber_ValueChanged);
+        SpinStep.Attach(FixedOffsetYBox, 0.1m, FixedNumber_ValueChanged);
+        SpinStep.Attach(FixedDiameterBox, 0.1m, FixedNumber_ValueChanged);
+        SpinStep.Attach(FixedMinDistanceBox, 0.1m, FixedNumber_ValueChanged);
         _fixedBlocks = new Accordion(FixedLayoutBlock, FixedSizeBlock, FixedNailsBlock);
         // Enter and the loss of focus of the text box of the dropdown store the name typed in it: that box exists once the dropdown is loaded.
         FixedSetBox.Loaded += (_, _) => HookSetNameBox();
@@ -435,8 +443,8 @@ public sealed partial class SupportsPage
     }
 
     // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a nailing area out
-    // of range, a number that is not filled in, or a grid spacing that breaks its rule. A blank name is not a reason: it falls back to
-    // the description (NameOfDraft).
+    // of range, a number that is not filled in, a maximum number of nails that is not a whole number, or a grid spacing that breaks its
+    // rule. A blank name is not a reason: it falls back to the description (NameOfDraft).
     private string? FixedProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
@@ -447,6 +455,8 @@ public sealed partial class SupportsPage
             return shapeProblem;
         if (!NumbersFilled())
             return NumbersNeeded;
+        if (NailCountRule.Problem(FixedCountBox.Value) is string countProblem)
+            return countProblem;
         return GridSpacingReason(_fill, _method, FixedGridSpacingBox.Value, FixedMinDistanceBox.Value);
     }
 

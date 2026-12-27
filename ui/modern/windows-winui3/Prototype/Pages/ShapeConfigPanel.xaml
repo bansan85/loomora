@@ -298,7 +298,7 @@
             <Border x:Name="ExponentFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                 <NumberBox x:Name="ExponentBox" Value="1" SmallChange="0.1"
                            SpinButtonPlacementMode="Compact"
-                           ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m"
+                           AutomationProperties.Name="Exponent m"
                            AutomationProperties.AutomationId="shape.exponent-number" />
             </Border>
         </Grid>

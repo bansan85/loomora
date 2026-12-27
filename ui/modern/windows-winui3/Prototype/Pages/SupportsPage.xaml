@@ -557,11 +557,11 @@
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <NumberBox x:Name="FixedOffsetXBox" Header="X (mm)" SmallChange="0.1"
-                                                           SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                           SpinButtonPlacementMode="Compact"
                                                            AutomationProperties.Name="Nailing area x offset in millimetres"
                                                            AutomationProperties.AutomationId="supports.fixed-area-offset-x-number" />
                                                 <NumberBox x:Name="FixedOffsetYBox" Grid.Column="1" Header="Y (mm)" SmallChange="0.1"
-                                                           SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                           SpinButtonPlacementMode="Compact"
                                                            AutomationProperties.Name="Nailing area y offset in millimetres"
                                                            AutomationProperties.AutomationId="supports.fixed-area-offset-y-number" />
                                             </Grid>
@@ -576,12 +576,12 @@
                                                        AutomationProperties.Name="Maximum number of nails"
                                                        AutomationProperties.AutomationId="supports.fixed-count-number" />
                                             <NumberBox x:Name="FixedDiameterBox" Header="Diameter (mm)" SmallChange="0.1"
-                                                       SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                       SpinButtonPlacementMode="Compact"
                                                        AutomationProperties.Name="Nail diameter in millimetres"
                                                        AutomationProperties.AutomationId="supports.fixed-diameter-number" />
                                             <!-- The header and the accessible name are set by InitFixedNails. -->
                                             <NumberBox x:Name="FixedMinDistanceBox" SmallChange="0.1"
-                                                       SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged"
+                                                       SpinButtonPlacementMode="Compact"
                                                        AutomationProperties.AutomationId="supports.fixed-min-distance-number" />
                                         </StackPanel>
                                     </Expander>

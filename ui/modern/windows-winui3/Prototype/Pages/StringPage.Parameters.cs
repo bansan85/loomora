@@ -41,9 +41,6 @@ public sealed partial class StringPage
     // vector mode with its fill pattern. Set to false to compute such an image as a photograph again.
     private const bool VectorDelivered = true;
 
-    // Regularisation lambda: its spin step is the SmallChange of the field (0.01), redone in decimal (see SpinStep).
-    private readonly SpinStep _lambdaStep = new SpinStep(0.01m, 0.1);
-
     // The number fields of the parameters and their rules (FieldRules): a value out of range is flagged and not saved.
     private readonly FieldGate _gate = new FieldGate();
 
@@ -109,7 +106,6 @@ public sealed partial class StringPage
         HatchStepBox.Value = p.Hatching.StepMm;
         PolygonShapeBox.SelectedIndex = Math.Max(0, Array.IndexOf(PolygonShapes, p.Polygonal.Shape));
         CellSizeBox.Value = p.Polygonal.CellSizeMm;
-        _lambdaStep.Set(p.LeastSquares.RegularisationLambda);
         LambdaBox.Value = p.LeastSquares.RegularisationLambda;
         NonNegativeCheck.IsChecked = p.LeastSquares.NonNegative;
         MetaheuristicVariantRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Variants, p.Metaheuristic.Variant));
@@ -310,7 +306,6 @@ public sealed partial class StringPage
 
     private void Lambda_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        _lambdaStep.Changed(sender);
         ParameterChanged();
     }
 

@@ -95,6 +95,9 @@ public sealed partial class ImagesPage
         MaxNailsBox.Minimum = MaxNailsMinimum;
         MaxNailsBox.Maximum = MaxNailsMaximum;
         AutomationProperties.SetHelpText(MaxNailsBox, MaxNailsHint);
+        // The decimal spin steps of the nail diameter and the minimum distance (SpinStep).
+        SpinStep.Attach(DiameterBox, 0.1m, Anchored_ValueChanged);
+        SpinStep.Attach(MinDistanceBox, 0.1m, Anchored_ValueChanged);
         // Wired in code, after the XAML is loaded: a handler set in the XAML runs while the groups are being
         // created, when the other group does not exist yet (its IsExpanded="True" would throw on load).
         NailsSection.Expanding += AnchoredGroup_Expanding;
