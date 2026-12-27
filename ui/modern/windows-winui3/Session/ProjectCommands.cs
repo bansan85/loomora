@@ -35,6 +35,17 @@ internal enum NewPrompt
     Unsaved,
 }
 
+// The project command that runs now. None when no command runs.
+internal enum ProjectCommand
+{
+    None,
+    New,
+    Open,
+    Save,
+    SaveAs,
+    Export,
+}
+
 internal static class ProjectCommands
 {
     // The name of a new project until the person renames it in the title bar.
@@ -51,8 +62,8 @@ internal static class ProjectCommands
     internal const string UntitledTitle = "Untitled project";
 
     // One command at a time: a second request (a repeated shortcut, a click while a picker is open)
-    // is ignored, like the second request of the unsaved prompt.
-    private static bool running;
+    // is ignored. Its busy notice names the running command (BusyText).
+    private static ProjectCommand current = ProjectCommand.None;
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -130,9 +141,34 @@ internal static class ProjectCommands
         return true;
     }
 
-    // The notice of a Save that comes while a project command runs. Null when none runs.
-    internal static string? SaveBusyText(bool running) =>
-        running ? "Save is busy: wait for New or Open to finish, then save again." : null;
+    // The notice of `requested` while `running` runs: the running command, then the one asked for. Null when none runs.
+    internal static string? BusyText(ProjectCommand running, ProjectCommand requested)
+    {
+        if (running == ProjectCommand.None)
+            return null;
+        return CommandName(running) + " is running: wait for it to finish, then " +
+               CommandName(requested).ToLowerInvariant() + " again.";
+    }
+
+    // The name of a command in the notice text.
+    private static string CommandName(ProjectCommand command) => command switch
+    {
+        ProjectCommand.New => "New",
+        ProjectCommand.Open => "Open",
+        ProjectCommand.Save => "Save",
+        ProjectCommand.SaveAs => "Save as",
+        ProjectCommand.Export => "Export",
+        _ => throw new ArgumentOutOfRangeException(nameof(command)),
+    };
+
+    // Tells the person that `requested` waits for the running command. True when another command runs.
+    private static bool CommandBusy(ProjectCommand requested)
+    {
+        if (BusyText(current, requested) is not { } text)
+            return false;
+        ShellWindow.Current?.Notify(text);
+        return true;
+    }
 
     // Why Export does nothing now; null when it can run. An export is made from the saved file, so a project
     // with no file yet or with unsaved changes cannot be exported: Export stays disabled until Save or Save as
@@ -162,7 +198,7 @@ internal static class ProjectCommands
     // nothing ran (not available, one command already running, or the picker was cancelled).
     public static async Task<ExportRun?> ExportAsync(ExportProfile profile, IReadOnlyList<uint>? resultIds)
     {
-        if (running)
+        if (current != ProjectCommand.None)
             return null;
         string? reason = ExportDisabledReason();
         if (reason != null)
@@ -170,7 +206,7 @@ internal static class ProjectCommands
             ShellWindow.Current?.Notify("Export is not available. " + reason);
             return null;
         }
-        running = true;
+        current = ProjectCommand.Export;
         try
         {
             string suggested = UnsavedPrompt.SuggestedFileName(Session.Title) +
@@ -185,7 +221,7 @@ internal static class ProjectCommands
         }
         finally
         {
-            running = false;
+            current = ProjectCommand.None;
         }
     }
 
@@ -301,9 +337,9 @@ internal static class ProjectCommands
     // The title bar button, Ctrl+N and the Home page button all run this command.
     public static async Task<bool> NewAsync()
     {
-        if (running)
+        if (current != ProjectCommand.None)
             return false;
-        running = true;
+        current = ProjectCommand.New;
         try
         {
             XamlRoot? root = Root();
@@ -325,7 +361,7 @@ internal static class ProjectCommands
         }
         finally
         {
-            running = false;
+            current = ProjectCommand.None;
         }
     }
 
@@ -339,9 +375,9 @@ internal static class ProjectCommands
 
     private static async Task OpenFileAsync(string? recentPath)
     {
-        if (running)
+        if (current != ProjectCommand.None)
             return;
-        running = true;
+        current = ProjectCommand.Open;
         try
         {
             XamlRoot? root = Root();
@@ -375,7 +411,7 @@ internal static class ProjectCommands
         }
         finally
         {
-            running = false;
+            current = ProjectCommand.None;
         }
     }
 
@@ -383,11 +419,8 @@ internal static class ProjectCommands
     // result of the save when one ran (the caller may show it), null when nothing was done.
     public static async Task<SessionResult?> SaveAsync()
     {
-        if (SaveBusyText(running) is string busy)
-        {
-            ShellWindow.Current?.Notify(busy);
+        if (CommandBusy(ProjectCommand.Save))
             return null;
-        }
         string? reason = SaveDisabledReason();
         if (reason != null)
         {
@@ -396,7 +429,7 @@ internal static class ProjectCommands
         }
         if (BusyNotified())
             return null;
-        running = true;
+        current = ProjectCommand.Save;
         try
         {
             if (!await CommitEditorAsync())
@@ -405,14 +438,14 @@ internal static class ProjectCommands
         }
         finally
         {
-            running = false;
+            current = ProjectCommand.None;
         }
     }
 
     // Save as: the picker, then the save to the chosen file, which becomes the file of the project.
     public static async Task<SessionResult?> SaveAsAsync()
     {
-        if (running)
+        if (current != ProjectCommand.None)
             return null;
         string? reason = SaveAsDisabledReason();
         if (reason != null)
@@ -422,7 +455,7 @@ internal static class ProjectCommands
         }
         if (BusyNotified())
             return null;
-        running = true;
+        current = ProjectCommand.SaveAs;
         try
         {
             if (!await CommitEditorAsync())
@@ -431,7 +464,7 @@ internal static class ProjectCommands
         }
         finally
         {
-            running = false;
+            current = ProjectCommand.None;
         }
     }
 

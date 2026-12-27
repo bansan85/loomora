@@ -1,5 +1,5 @@
 // The checks of the rules of the title bar and of the Home page that need no UI: the tip rotation and its setting, the text
-// of the validation report, the "Opened ..." words, the route of Save, the busy notice of Save and the question of New. Called by
+// of the validation report, the "Opened ..." words, the route of Save, the busy notice of a command and the question of New. Called by
 // Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,7 @@ internal static class HomeRulesSelfTest
         CheckReportText(failures);
         CheckRelativeTime(failures);
         CheckSaveRoute(failures);
-        CheckSaveBusy(failures);
+        CheckBusyText(failures);
         CheckNewPrompt(failures);
         CheckTitleBarInset(failures);
     }
@@ -153,12 +153,23 @@ internal static class HomeRulesSelfTest
             "save: no fallback reason when Save writes the file, or when a new project asks for its file");
     }
 
-    // A Save that comes while New or Open runs says so. An idle Save gives no busy notice.
-    private static void CheckSaveBusy(List<string> failures)
+    // A command that comes while another one runs names both: the running command, then the requested one. An idle
+    // project gives no busy notice.
+    private static void CheckBusyText(List<string> failures)
     {
-        Expect(failures, ProjectCommands.SaveBusyText(true) == "Save is busy: wait for New or Open to finish, then save again.",
-            "save: a save while a command runs must say that save is busy and what to wait for");
-        Expect(failures, ProjectCommands.SaveBusyText(false) == null, "save: an idle save must give no busy notice");
+        var rows = new (ProjectCommand Running, ProjectCommand Requested, string Notice)[]
+        {
+            (ProjectCommand.New, ProjectCommand.Save, "New is running: wait for it to finish, then save again."),
+            (ProjectCommand.Open, ProjectCommand.Save, "Open is running: wait for it to finish, then save again."),
+            (ProjectCommand.Save, ProjectCommand.Save, "Save is running: wait for it to finish, then save again."),
+            (ProjectCommand.SaveAs, ProjectCommand.Save, "Save as is running: wait for it to finish, then save again."),
+            (ProjectCommand.Export, ProjectCommand.Save, "Export is running: wait for it to finish, then save again."),
+        };
+        foreach (var (running, requested, notice) in rows)
+            Expect(failures, ProjectCommands.BusyText(running, requested) == notice,
+                   "busy: " + requested + " while " + running + " runs must name the running command");
+        Expect(failures, ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Save) == null,
+               "busy: an idle save must give no busy notice");
     }
 
     private static void Expect(List<string> failures, bool passed, string check)
