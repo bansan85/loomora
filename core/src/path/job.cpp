@@ -467,13 +467,19 @@ bool motif_nails_of(const placement::MotifRequest &request, const placement::Geo
     if (!placement::run_motif(with_edge, solid_image_of(image.shapes), corner_points_of(image), run,
                               refusal))
         return false;
+    // The nails of the Eulerian path lie on the outline of the shapes, so they are boundary nails.
+    // shortcut: a nail on a hole is a boundary nail too, not an exclusion boundary nail, because
+    // the ring of each nail is not read. Read the ring when the kind of a hole nail is reported.
+    const placement::NailKind pattern_kind =
+        run.motif.pattern == placement::MotifPattern::kEulerianPath ? placement::kKindBoundary
+                                                                    : placement::kKindInterior;
     nails.clear();
     for (std::size_t i = 0; i < run.placement.nails.size(); ++i) {
         const placement::Nail &found = run.placement.nails[i];
         if (!inside_frame(geometry, found.x_um, found.y_um))
             continue;
-        const placement::PlacedNail placed = {static_cast<std::uint32_t>(placement::kKindInterior),
-                                              found.x_um, found.y_um};
+        const placement::PlacedNail placed = {static_cast<std::uint32_t>(pattern_kind), found.x_um,
+                                              found.y_um};
         const AnchoredNail nail = {placed, false};
         nails.push_back(nail);
     }
