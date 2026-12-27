@@ -5297,15 +5297,14 @@ PAGE_SCENARIOS = (
     ),
     (
         "support-fixed-nails-set-list",
-        "Spec 014, the Fixed nails dropdown: it is disabled while the support has no fixed nail set, enabled "
-        "while it has one, and + lists and selects the new set at once, with the dropdown enabled. The Name "
-        "field sits under the dropdown, outside the Layout, Size and position and Nails blocks. Nothing is saved: the file "
-        "keeps its bytes.",
+        "Spec 014, the Fixed nails dropdown: it stays enabled with or without a fixed nail set, and + lists and "
+        "selects the new set at once. The Name field sits under the dropdown, outside the Layout, Size and position "
+        "and Nails blocks. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "
             "committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 and Nailing area 2, "
             "and the support Circle 200 (id 2) with no fixed nail set",
-            "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and it is "
+            "the dropdown supports.fixed-set-combo is enabled on Circle 200 (no set, + not yet pressed), and it is "
             "not editable",
             "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects "
             "it, the dropdown is enabled and editable, and its whole text, the description of the new set, is "
@@ -5323,7 +5322,7 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.support2-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
             {"go": "supports.tab-fixed-nails"},
-            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
             {"invoke": "supports.fixed-add-set-button"},
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
             {"expect_enabled": "supports.fixed-set-combo"},
@@ -5352,7 +5351,7 @@ PAGE_SCENARIOS = (
             "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to "
             "the list. The support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
             "SupportsPage.CloseEditorToList)",
-            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown disabled and "
+            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown enabled and "
             "empty (support-fixed-nails-set-list.json)",
         ],
         [],
@@ -5372,7 +5371,7 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
             {"go": "supports.tab-fixed-nails"},
-            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
         ],
     ),
     (
