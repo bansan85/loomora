@@ -274,6 +274,8 @@ const char *motif_token(placement::MotifPattern pattern) {
         return "triangulation";
     case placement::MotifPattern::kPolygonalPatterns:
         return "polygonal_patterns";
+    case placement::MotifPattern::kEulerianPath:
+        return "eulerian_path";
     }
     return "";
 }

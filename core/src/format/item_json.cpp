@@ -123,6 +123,13 @@ void write_motif(JsonWriter &w, const ::loomora::placement::Motif &m) {
         w.field_number("cell_size_mm", static_cast<double>(m.polygonal.cell_size_um) / 1000.0);
         w.end_object();
         break;
+    case MotifPattern::kEulerianPath:
+        w.field_string("pattern", "eulerian_path");
+        w.key("eulerian_path");
+        w.begin_object();
+        w.field_number("spacing_mm", static_cast<double>(m.eulerian.spacing_um) / 1000.0);
+        w.end_object();
+        break;
     }
     w.end_object();
 }

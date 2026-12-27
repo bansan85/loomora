@@ -385,6 +385,8 @@ const char *pattern_token(lp::MotifPattern pattern) {
         return "hatching";
     case lp::MotifPattern::kTriangulation:
         return "triangulation";
+    case lp::MotifPattern::kEulerianPath:
+        return "eulerian_path";
     case lp::MotifPattern::kPolygonalPatterns:
         break;
     }
@@ -421,6 +423,9 @@ void write_motif(JsonWriter &writer, const lp::Motif &motif) {
     case lp::MotifPattern::kPolygonalPatterns:
         writer.field_string("shape", shape_token(motif.polygonal.shape));
         writer.field_number("cell_size_mm", static_cast<double>(motif.polygonal.cell_size_um) / 1000.0);
+        break;
+    case lp::MotifPattern::kEulerianPath:
+        writer.field_number("spacing_mm", static_cast<double>(motif.eulerian.spacing_um) / 1000.0);
         break;
     }
     writer.end_object();
