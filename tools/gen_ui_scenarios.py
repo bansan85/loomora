@@ -2546,18 +2546,20 @@ STRING_SCENARIOS = (
     ),
     (
         "string-run-vector",
-        "String tab run with a solid-shapes image (spec 010, ADR 0042): the Parameters sub-tab shows no fill control, a run finishes "
-        "and the saved result is listed in the Workshop. Stale: the fixture holds fixed nails, which a solid-shapes String refuses now.",
+        "String tab run with a solid-shapes image from its anchored nail set with a hatching motif (spec 010, ADR 0042): the "
+        "Parameters sub-tab shows the fill line and no photograph panel, a vector run finishes and the saved result is listed in "
+        "the Workshop.",
         [
             "tests/ui/fixtures/path/solid-vector.loomora (python tools/gen_ui_scenarios.py --fixtures writes it, vector_project_bytes): "
             "the title Solid vector, a 2D frame of 100 mm side with no exclusion zone, an image of 64 x 64 px in black and white saved "
-            "as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, and the String Test on them, "
-            "complete, so Start is enabled.",
+            "as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, the anchored nail set Anchored of "
+            "the image (a hatching motif at 45 degrees with a step of 5 mm), and the String Test on that set, complete, so Start is "
+            "enabled.",
             "the String Test is opened on the String list. The fill of a String comes from its anchored nail set (Images > Anchored "
             "nails > Motif pattern), so the String page has no fill control: string.hatching-radio, string.hatch-angle-number and "
             "string.hatch-step-number are gone from tests/ui/automation-ids.md.",
-            "stale: a solid-shapes String needs an anchored nail set with a hatching motif, and vector_project_bytes still stores "
-            "fixed nails on the image. Not reworked here, so this scenario does not pass until the fixture is changed.",
+            "a vector run is the one of a solid-shapes String whose set has a motif: the Parameters sub-tab shows its fill in "
+            "string.vector-fill-text, and the photograph panel is hidden, so string.algorithm-section is absent.",
         ],
         [VECTOR_FIXTURES[0]],
         open_steps(VECTOR_FIXTURES[0]) + [
@@ -2565,6 +2567,9 @@ STRING_SCENARIOS = (
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
             {"expect": "string.name-box", "value": PATH_STRING, "timeout_ms": 10000},
             {"go": "string.tab-parameters"},
+            {"expect": "string.vector-fill-text", "value": "The fill comes from the motif of the anchored nail set: Hatching.",
+             "timeout_ms": 10000},
+            {"expect_absent": "string.algorithm-section"},
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Vector test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
