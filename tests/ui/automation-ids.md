@@ -172,9 +172,9 @@ Three groups, collapsed by default. Each control updates the preview while it is
 
 The anchored nail sets of the image (ADR 0048). No nail is placed here. The notice of a fill reset ("Fill of "<set>" set to Edge. ...", one line per reset set) has no automation id yet. A new set has no fill: its Fill box shows the placeholder Choose a fill and no entry is selected.
 
-The sets come first: a dropdown with + and - beside it, then the width, which is the image's own. The fill, the options and the values below are those of the chosen set. A set that a String uses is read only: its fields are off, its name stays editable, and the note under the dropdown names the Strings.
+The sets come first: a dropdown with + and - beside it. The width, which is the image's own, sits under the stage in the left column. The fill, the options and the values below are those of the chosen set. A set that a String uses is read only: its fields are off, its name stays editable, and the note under the dropdown names the Strings.
 
-Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown only for Density, Motif and Grid following the contours. Opening one group closes the other. Open the options group before a test reads or sets its controls.
+Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown for Edge, Density, Motif and Grid following the contours. For Edge the options group sits above Nails, for the other fills below it. Opening one group closes the other. Open the options group before a test reads or sets its controls.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
