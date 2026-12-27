@@ -1,6 +1,7 @@
 // The checks of the anchored nail set rule of an image of type Solid shape (ImageSetRules): such an image may have no anchored set.
 // A change to Solid shape and the removal of its last set are allowed, and the Anchored nails tab notes the missing set. The note names
-// the String use, because only a String that uses the image needs a set. A photograph needs no set. The checks need no UI.
+// the String use, because only a String that uses the image needs a set. A photograph needs no set. The issues of an image in the
+// Images list (IssuesOf) follow the same rule, and a set with no fill. The checks need no UI.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -17,6 +18,42 @@ internal static class ImageSetRulesSelfTest
         CheckSolidNeedsSet(failures);
         CheckChangesAllowed(failures);
         CheckNoteText(failures);
+        CheckSolidWithoutSetIssue(failures);
+        CheckSolidWithFilledSetNoIssue(failures);
+        CheckSetWithoutFillIssue(failures);
+        CheckPhotographWithoutSetNoIssue(failures);
+    }
+
+    // A Solid shape image with no anchored set has one issue, the missing set, as the Images list warns about it.
+    private static void CheckSolidWithoutSetIssue(List<string> failures)
+    {
+        IReadOnlyList<string> issues = ImageSetRules.IssuesOf(SolidShapes, Array.Empty<SetFill>());
+        Expect(failures, issues.Count == 1 && issues[0] == ImageSetRules.NoSetIssue,
+            "a Solid shape image with no anchored set must have one issue, the missing set");
+    }
+
+    // A Solid shape image whose anchored set has a fill has no issue.
+    private static void CheckSolidWithFilledSetNoIssue(List<string> failures)
+    {
+        Expect(failures, ImageSetRules.IssuesOf(SolidShapes, new[] { new SetFill("Anchored nails 1", "edge") }).Count == 0,
+            "a Solid shape image whose anchored set has a fill must have no issue");
+    }
+
+    // An anchored set with no fill has one issue, which names the set in straight quotes.
+    private static void CheckSetWithoutFillIssue(List<string> failures)
+    {
+        IReadOnlyList<string> issues = ImageSetRules.IssuesOf(SolidShapes, new[] { new SetFill("Anchored nails 1", null) });
+        Expect(failures, issues.Count == 1 && issues[0] == ImageSetRules.NoFillIssue("Anchored nails 1"),
+            "an anchored set with no fill must have one issue, which names the set");
+        Expect(failures, ImageSetRules.NoFillIssue("Anchored nails 1") == "Anchored nail set \"Anchored nails 1\" has no fill.",
+            "the issue of a set with no fill must read: Anchored nail set \"<name>\" has no fill.");
+    }
+
+    // A photograph with no anchored set has no issue: it needs no set.
+    private static void CheckPhotographWithoutSetNoIssue(List<string> failures)
+    {
+        Expect(failures, ImageSetRules.IssuesOf(Photograph, Array.Empty<SetFill>()).Count == 0,
+            "a photograph with no anchored set must have no issue");
     }
 
     // A Solid shape image with no anchored set is noted on the Anchored nails tab. One with a set and a photograph are not.

@@ -11,6 +11,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}" CornerRadius="4"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}">
@@ -29,7 +30,17 @@
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
-                <Button Grid.Column="2" Tag="window" Click="ImageActions_Click" Tapped="ImageActions_Tapped" VerticalAlignment="Center"
+                <!-- The warning of the row, shown only while its image has an issue (ImageSetRules.IssuesOf). A click, Enter or Space opens
+                     the issues in a flyout, and the tooltip lists them. It stays enabled: a warning edits nothing. -->
+                <Button Grid.Column="2" Tag="window" Click="ImageWarning_Click" Tapped="ImageActions_Tapped" VerticalAlignment="Center"
+                        Visibility="{Binding WarningVisibility}"
+                        ToolTipService.ToolTip="{Binding WarningText}"
+                        AutomationProperties.Name="{Binding WarningName}"
+                        AutomationProperties.HelpText="{Binding WarningText}"
+                        AutomationProperties.AutomationId="{Binding WarningId}">
+                    <FontIcon Glyph="&#xE7BA;" />
+                </Button>
+                <Button Grid.Column="3" Tag="window" Click="ImageActions_Click" Tapped="ImageActions_Tapped" VerticalAlignment="Center"
                         IsEnabled="{Binding CanEdit}"
                         ToolTipService.ToolTip="{Binding ActionsHelp}"
                         AutomationProperties.Name="{Binding ActionsName}"
@@ -93,7 +104,7 @@
                           ItemTemplate="{StaticResource ImageItemTemplate}"
                           ItemClick="ImageList_ItemClick"
                           AutomationProperties.Name="Images of the project"
-                          AutomationProperties.HelpText="The images the computations can use. Click a row to edit it, or use its … button to edit or remove it."
+                          AutomationProperties.HelpText="The images the computations can use. Click a row to edit it, or use its … button to edit or remove it. A row with a warning button has an issue: the button lists it."
                           AutomationProperties.AutomationId="images.image-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>

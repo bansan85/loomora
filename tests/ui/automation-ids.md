@@ -120,7 +120,7 @@ Source: `ui/modern/windows-winui3/Prototype/TipsDialog.cs`. A ContentDialog with
 
 ## Images (`images.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import button (shown as "+") is above the list. A click on a row opens its editor; each row also ends with a "…" button that opens the row menu (Edit and Remove).
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import button (shown as "+") is above the list. A click on a row opens its editor; each row also ends with a "…" button that opens the row menu (Edit and Remove). A row whose image has an issue shows a warning button before the "…" button.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -132,6 +132,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | SelectorBarItem "Customisation" | `images.tab-customisation` | SelectorBarItem | Customisation (see its section below) |
 | SelectorBarItem "Anchored nails" | `images.tab-anchored` | SelectorBarItem | Anchored nails (see its section below) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
+| Button of a row (warning icon) | `images.image<N>-warning-button` | Button | Warning for <name of the image>: its issues, as the tooltip and the help text. Shown only while the image has one. A click, Enter or Space opens a flyout with each issue in full |
 | MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 

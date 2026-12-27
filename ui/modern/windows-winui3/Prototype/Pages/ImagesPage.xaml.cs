@@ -48,6 +48,20 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
     // One id per row (tests/ui/automation-ids.md, Images): images.image<N>-actions-button.
     public string ActionsId => "images.image" + Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 
+    // The issues of the image, as the Images list warns about them (ImageSetRules.IssuesOf). Set by the page before the list is shown.
+    public IReadOnlyList<string> Issues { get; set; } = Array.Empty<string>();
+
+    // The warning button of the row is shown only while the image has an issue.
+    public Visibility WarningVisibility => Issues.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    // The issues, one per line: the tooltip and the help text of the warning button.
+    public string WarningText => string.Join("\n", Issues);
+
+    public string WarningName => "Warning for " + Name;
+
+    // One id per row (tests/ui/automation-ids.md, Images): images.image<N>-warning-button.
+    public string WarningId => "images.image" + Id.ToString(CultureInfo.InvariantCulture) + "-warning-button";
+
     public override string ToString() => Name;
 
     // What the row shows beside the name; null (the placeholder icon stays) when the image has no thumbnail.
@@ -89,6 +103,9 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
     // True while an import or a removal runs: the controls are disabled, so that one of them runs at a time.
     private bool _working;
 
+    // The project (ProjectKey) whose editor the list asked for: the list asks once per project (OpenSetsAsync).
+    private string _setsAskedFor = string.Empty;
+
     public ImagesPage()
     {
         InitializeComponent();
@@ -103,6 +120,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             ProjectState.Changed -= ProjectState_Changed;
             ProjectState.Changed += ProjectState_Changed;
             Refresh(null);
+            _ = OpenSetsAsync();
         };
         Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         Refresh(null);
@@ -115,7 +133,31 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         ExplodedView.Blink(ImagesIntroImage, ImagesIntroPlainImage);
     }
 
-    private void ProjectState_Changed(object? sender, EventArgs e) => Refresh(null);
+    private void ProjectState_Changed(object? sender, EventArgs e)
+    {
+        Refresh(null);
+        _ = OpenSetsAsync();
+    }
+
+    // The issues of the list read the anchored sets from the project editor (JobsEntry.AnchoredSetsOf), which a project opened from its
+    // file has not created yet (research D4). The list opens it once per project, while the page is shown. A light project has no editor,
+    // and a busy session is asked again when its operation ends. A failure is shown once and not asked again, so it does not loop.
+    private async Task OpenSetsAsync()
+    {
+        if (!Session.HasProject)
+        {
+            _setsAskedFor = string.Empty;
+            return;
+        }
+        string key = ProjectKey();
+        if (Session.HasEditor || Session.IsLight || Session.IsBusy || key == _setsAskedFor)
+            return;
+        _setsAskedFor = key;
+        SessionResult ensured = await Session.EnsureEditorAsync();
+        if (!ensured.Succeeded && !ensured.Cancelled)
+            Notice.Error("Read of the anchored nail sets", ensured.Reason,
+                "The list shows no warning about the anchored nail sets.", "Fix the project file, then show the Images tab again.");
+    }
 
     // ---- the list ----
 
@@ -133,20 +175,36 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         CloseEditorIfGone();
     }
 
-    // The images of the project in the order of the session, each with the type saved for it.
+    // The images of the project in the order of the session, each with the type saved for it and its issues.
     internal static ImageItem[] Rows()
     {
         if (!Session.HasProject)
             return Array.Empty<ImageItem>();
         JsonObject? jobs = JobsBase(out _);
         Dictionary<uint, ImageFacts> facts = ReadImageFacts();
+        IReadOnlyList<AnchoredSet> sets = JobsEntry.AnchoredSetsOf(Session);
         return Session.Items(Native.KindImage).Select(id =>
         {
             ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Image " + id, 0, 0);
             string? type = Token(jobs, id, "type");
             return new ImageItem(id, known.Name, Summary(jobs, known), Session.ImageThumbnail(id),
-                                 type == null ? string.Empty : TypeText(type));
+                                 type == null ? string.Empty : TypeText(type))
+            {
+                Issues = IssuesOfImage(type, sets, id),
+            };
         }).ToArray();
+    }
+
+    // The issues of an image in the list (ImageSetRules.IssuesOf). None while the editor is closed: the sets are read from the editor, and
+    // AnchoredSetsOf is empty then, so a set issue would be wrong. The list shows them once the editor is open (OpenSetsAsync).
+    private static IReadOnlyList<string> IssuesOfImage(string? type, IReadOnlyList<AnchoredSet> sets, uint image)
+    {
+        if (!Session.HasEditor)
+            return Array.Empty<string>();
+        List<SetFill> fills = OwnSets(sets, image)
+            .Select(set => new SetFill(set.Name, JobsEntry.AnchoredRulesOf(Session, set.Id)?.Fill.Placement))
+            .ToList();
+        return ImageSetRules.IssuesOf(type ?? string.Empty, fills);
     }
 
     // "Photograph, 2400 × 3000 px": the type saved for the image, then its size.
@@ -195,8 +253,26 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             ShowMenu(anchor, image);
     }
 
-    // Keeps a tap on the "…" button from reaching the row (ItemClick), so that the button does not open the editor.
+    // Keeps a tap on a button of the row (the warning or the "…" button) from reaching the row (ItemClick), so that the button does
+    // not open the editor.
     private void ImageActions_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    // The warning button of a row: its issues in full, in a flyout below the button. A click, Enter or Space opens it.
+    private void ImageWarning_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ImageItem image } anchor)
+            ShowWarning(anchor, image);
+    }
+
+    // One text block per issue, in a flyout that the warning button opens.
+    private static void ShowWarning(FrameworkElement anchor, ImageItem image)
+    {
+        var issues = new StackPanel { Spacing = 8, MaxWidth = 320 };
+        foreach (string issue in image.Issues)
+            issues.Children.Add(new TextBlock { Text = issue, TextWrapping = TextWrapping.Wrap });
+        var flyout = new Flyout { Content = issues };
+        flyout.ShowAt(anchor);
+    }
 
     // A click on a row opens its editor, as Edit… does (OpenEditor checks Blocked).
     private void ImageList_ItemClick(object sender, ItemClickEventArgs e)

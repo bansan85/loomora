@@ -7,7 +7,7 @@
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
 // the state of the set dropdown, the label of the set, the four motif patterns with their parameters, their motif objects and their readback, the minimum of the motif step and of the grid spacing, the order of the anchored groups
-// and the reason that turns the editor fields off.
+// the reason that turns the editor fields off, and the warning button of a row.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -60,6 +60,21 @@ internal static class ImagesPageSelfTest
         CheckMotifObjects(failures);
         CheckNailsGroupLast(failures);
         CheckEditOffReason(failures);
+        CheckWarningRow(failures);
+    }
+
+    // A row shows its warning button only while its image has an issue. The button is named after the image, and its id is in the
+    // images pattern (tests/ui/automation-ids.md).
+    private static void CheckWarningRow(List<string> failures)
+    {
+        var clean = new ImageItem(3, "Shape", "Solid shapes");
+        var flagged = new ImageItem(4, "Shape", "Solid shapes") { Issues = new[] { ImageSetRules.NoSetIssue } };
+        Expect(failures, clean.WarningVisibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+            "a row with no issue must hide its warning button");
+        Expect(failures, flagged.WarningVisibility == Microsoft.UI.Xaml.Visibility.Visible && flagged.WarningText == ImageSetRules.NoSetIssue,
+            "a row with an issue must show its warning button, with the issue as its text");
+        Expect(failures, flagged.WarningName == "Warning for Shape" && flagged.WarningId == "images.image4-warning-button",
+            "the warning button of a row must be named after its image, with the id images.image<N>-warning-button");
     }
 
     // The stage shows the image of the editor only. Once the list is shown, the stage holds no image: the image of an earlier editor
